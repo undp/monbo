@@ -94,6 +94,7 @@ export const ManualFarmFields: React.FC<{
         </Box>
         {textField("producerName")}
         {textField("productionDate", { type: "date" })}
+        {textField("productionDateEnd", { type: "date" })}
         {textField("productionQuantity", {
           ...decimal,
           onChange: (event) =>

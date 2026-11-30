@@ -6,8 +6,10 @@ How a user adds a farm without a file, on the upload step: drawing its polygon (
 ### Requirement: A farm can be added manually
 
 The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields are those of the template:
-- **mandatory:** producer name, production date, production quantity, its unit and crop type;
-- **optional:** ID, region, association, and up to 3 documents.
+- **mandatory:** producer name, production date (start), production quantity, its unit and crop type;
+- **optional:** production end date, right under the start date, filled in only for a range; ID, region, association, and up to 3 documents.
+
+Both dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
 
 The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
 
@@ -40,7 +42,7 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 #### Scenario: What is missing, as the user types
 
 - **WHEN** the user has drawn the farm and filled only the producer's name
-- **THEN** the footer reads "Faltan datos: Fecha producción, Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
+- **THEN** the footer reads "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
 
 #### Scenario: A unit outside the list
 
@@ -56,6 +58,21 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 
 - **WHEN** the user opens the modal on a 1440 px wide screen
 - **THEN** the map and its tools are on the left, the farm's fields are in a side panel on the right, and "Add" is in the footer
+
+#### Scenario: A production range
+
+- **WHEN** the user picks 2024-01-01 as the start date and 2024-06-30 as the end date and presses "Add"
+- **THEN** the farm is added with `productionDate` `2024-01-01` and `productionDateEnd` `2024-06-30`
+
+#### Scenario: End before start
+
+- **WHEN** the user picks 2024-06-30 as the start date and 2024-01-01 as the end date and presses "Add"
+- **THEN** the farm is not added, and the end field says it must not be before the start date
+
+#### Scenario: Editing keeps the days
+
+- **WHEN** the user edits, in `America/Bogota`, a manual farm saved with the range 2024-01-01 to 2024-06-30
+- **THEN** the form shows 2024-01-01 and 2024-06-30
 
 ### Requirement: The farm is drawn on the map
 

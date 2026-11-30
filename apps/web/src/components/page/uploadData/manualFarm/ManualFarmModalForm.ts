@@ -1,8 +1,8 @@
 import { TFunction } from "i18next";
-import { format } from "date-fns";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { Drawing, drawingToGeometryFields } from "@/utils/drawing";
 import { EXCEL_MANDATORY_HEADERS, validateData } from "@/utils/excel";
+import { readProductionDay } from "@/utils/productionDate";
 
 // The manual farm modal's form: its values, the row they make with the drawing,
 // and their validation. Kept apart from the component so it can be tested without
@@ -15,6 +15,8 @@ export interface ManualFarmValues {
   producerName: string;
   // yyyy-MM-dd, as a date input gives it
   productionDate: string;
+  // yyyy-MM-dd, or "" when the production is a single date
+  productionDateEnd: string;
   productionQuantity: string;
   productionQuantityUnit: string;
   cropType: string;
@@ -30,7 +32,7 @@ export type TextField = Exclude<keyof ManualFarmValues, "documents">;
 export type DocumentField = `documentName.${number}` | `documentUrl.${number}`;
 export type FieldName = TextField | DocumentField;
 
-export type FieldError = "required" | "number" | "positive" | "url";
+export type FieldError = "required" | "number" | "positive" | "url" | "beforeStart";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
 // The template's mandatory columns, as form fields (the coordinates come from the
@@ -66,6 +68,7 @@ export const emptyValues = (): ManualFarmValues => ({
   id: "",
   producerName: "",
   productionDate: "",
+  productionDateEnd: "",
   productionQuantity: "",
   productionQuantityUnit: "",
   cropType: "",
@@ -106,18 +109,6 @@ const isHttpUrl = (value: string) => {
   }
 };
 
-// A date input's value as the Excel loader writes dates: the ISO string of local
-// midnight, so it shows as the same day.
-const dateInputToIso = (value: string) => {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day).toISOString();
-};
-
-const isoToDateInput = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : format(date, "yyyy-MM-dd");
-};
-
 const text = (value: unknown) =>
   value === null || value === undefined ? "" : String(value);
 
@@ -133,9 +124,8 @@ export const rowToValues = (
   return {
     id: text(row.id),
     producerName: text(row.producerName),
-    productionDate: row.productionDate
-      ? isoToDateInput(row.productionDate)
-      : "",
+    productionDate: readProductionDay(row.productionDate) ?? "",
+    productionDateEnd: readProductionDay(row.productionDateEnd) ?? "",
     productionQuantity: number(row.productionQuantity),
     productionQuantityUnit: text(row.productionQuantityUnit),
     cropType: text(row.cropType),
@@ -185,6 +175,10 @@ export const validateManualFarm = ({
     if (!trimmed(field)) fieldErrors[field] = "required";
   });
 
+  const start = trimmed("productionDate");
+  const end = trimmed("productionDateEnd");
+  if (end && start && end < start) fieldErrors.productionDateEnd = "beforeStart";
+
   const positiveNumber = (field: TextField) => {
     if (!trimmed(field)) {
       fieldErrors[field] = "required";
@@ -216,7 +210,8 @@ export const validateManualFarm = ({
   const row: FarmRow = {
     id: optional("id"),
     producerName: trimmed("producerName"),
-    productionDate: dateInputToIso(trimmed("productionDate")),
+    productionDate: start,
+    productionDateEnd: optional("productionDateEnd"),
     productionQuantity,
     productionQuantityUnit: trimmed("productionQuantityUnit"),
     region: optional("region"),
