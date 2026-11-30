@@ -37,8 +37,6 @@ export interface FlowColumn<T> extends DataColumn<T> {
   /** Plain text of the header, for the filter button's name. */
   headerText: string;
   render: (row: T) => React.ReactNode;
-  /** The sort items' wording in the column menu. Default "text". */
-  sortKind?: "text" | "number";
   headerSx?: SxProps<Theme>;
   cellSx?: SxProps<Theme>;
 }
@@ -169,7 +167,7 @@ export function FlowDataTable<T>({
         <TableHead
           sx={{
             position: "sticky",
-            top: APP_HEADER_HEIGHT,
+            top: { xs: 0, md: APP_HEADER_HEIGHT },
             zIndex: 2,
             backgroundColor: FLOW_COLORS.white,
           }}
@@ -274,7 +272,7 @@ export function FlowDataTable<T>({
           <TableFooter
             sx={{
               position: "sticky",
-              bottom: "var(--monbo-step-footer-height, 0px)",
+              bottom: { xs: 0, md: "var(--monbo-step-footer-height, 0px)" },
               backgroundColor: "rgba(255, 255, 255, 0.7)",
             }}
           >

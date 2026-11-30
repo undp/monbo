@@ -60,6 +60,33 @@ describe("SnackbarProvider", () => {
     }
   );
 
+  it("closes a notice 6 seconds after it opened, whatever opens or closes meanwhile", async () => {
+    vi.useFakeTimers();
+    const opener: { open?: (message: string) => void } = {};
+    const Opener = () => {
+      const { openSnackbar } = useContext(SnackbarContext);
+      useEffect(() => {
+        opener.open = (message) => openSnackbar({ message, type: "success" });
+      }, [openSnackbar]);
+      return null;
+    };
+    await act(async () => {
+      render(
+        <SnackbarProvider closeLabel="Cerrar">
+          <Opener />
+        </SnackbarProvider>
+      );
+    });
+
+    await act(async () => opener.open!("Primera"));
+    await advance(5000);
+    await act(async () => opener.open!("Segunda"));
+    await advance(2000);
+
+    expect(screen.queryByText("Primera")).toBeNull();
+    expect(screen.queryByText("Segunda")).not.toBeNull();
+  });
+
   it.each<SnackbarType>(["warning", "error"])(
     "announces a %s notice as an alert and keeps it until it is closed",
     async (type) => {

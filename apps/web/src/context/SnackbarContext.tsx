@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -149,12 +150,18 @@ const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
   type,
   closeLabel,
 }) => {
+  // The provider passes a new function on every render; the timer must not restart with it
+  const closeRef = useRef(handleClose);
+  useEffect(() => {
+    closeRef.current = handleClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     if (type !== "success" && type !== "info") return;
-    const timer = setTimeout(handleClose, NOTICE_AUTO_CLOSE_MS);
+    const timer = setTimeout(() => closeRef.current(), NOTICE_AUTO_CLOSE_MS);
     return () => clearTimeout(timer);
-  }, [handleClose, open, type]);
+  }, [open, type]);
 
   return (
     <Grow in={open} timeout={300} unmountOnExit>

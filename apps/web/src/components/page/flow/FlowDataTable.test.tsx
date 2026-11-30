@@ -47,7 +47,6 @@ const COLUMNS: FlowColumn<Row>[] = [
     headerText: "N",
     render: (row) => row.n,
     sortValue: (row) => row.n,
-    sortKind: "number",
     filter: { value: (row) => String(row.n) },
   },
 ];
@@ -152,14 +151,39 @@ describe("FlowDataTable layout", () => {
     expect(getComputedStyle(frame).overflowY).toBe("visible");
     expect(RESULTS_TABLE_FRAME.overflowX).toEqual({ xs: "auto", md: "clip" });
     expect(getComputedStyle(head).position).toBe("sticky");
-    expect(getComputedStyle(head).top).toBe(`${APP_HEADER_HEIGHT}px`);
+  });
+
+  it("offsets the sticky header and footer only from md up", async () => {
+    await renderTable({ footer: { id: "Total" } });
+
+    const table = screen.getByRole("table");
+    const head = table.querySelector("thead")!;
+    const foot = table.querySelector("tfoot")!;
+    // jsdom has no layout and skips media rules: read the rules the page injected
+    const rulesOf = (el: Element) => {
+      const cls = [...el.classList].find((name) => name.startsWith("css-"))!;
+      return [...document.querySelectorAll("style")]
+        .map((style) => style.textContent ?? "")
+        .join("")
+        .split("}")
+        .filter((rule) => rule.includes(`.${cls}`))
+        .join("}");
+    };
+    const sticky = (rules: string, side: string, md: string) =>
+      expect(rules).toMatch(
+        new RegExp(
+          `min-width:0px\\)\\{[^}]*\\{${side}:0;\\}@media \\(min-width:900px\\)\\{[^}]*\\{${side}:${md}`
+        )
+      );
+
+    sticky(rulesOf(head), "top", `${APP_HEADER_HEIGHT}px`);
+    sticky(rulesOf(foot), "bottom", "var\\(--monbo-step-footer-height, 0px\\)");
   });
 
   it("has a sticky footer only when given one", async () => {
     const { unmount } = await renderTable({ footer: { id: "Total" } });
     const foot = screen.getByRole("table").querySelector("tfoot")!;
     expect(getComputedStyle(foot).position).toBe("sticky");
-    expect(getComputedStyle(foot).bottom).toBe("var(--monbo-step-footer-height, 0px)");
     expect(within(foot).getByText("Total")).toBeTruthy();
     unmount();
 

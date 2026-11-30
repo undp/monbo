@@ -308,7 +308,6 @@ export const ValidationResultsTable: React.FC = () => {
         ...header("production"),
         render: ({ farm }) => productionText(farm, i18n.language),
         sortValue: ({ farm }) => farm.production,
-        sortKind: "number",
         headerSx: { ...NARROW, textAlign: "right" },
         cellSx: { ...NARROW, textAlign: "right" },
       },
@@ -334,7 +333,6 @@ export const ValidationResultsTable: React.FC = () => {
           );
         },
         sortValue: ({ farm }) => knownArea(farm.polygon.area) ?? -1,
-        sortKind: "number",
         headerSx: { ...NARROW, textAlign: "right" },
         cellSx: { ...NARROW, textAlign: "right" },
       },

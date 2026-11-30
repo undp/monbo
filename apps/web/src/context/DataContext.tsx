@@ -117,10 +117,10 @@ export interface DataContextValue {
    * they came from no list. Equal to it: the list didn't change since. */
   farmsSourcesRevision: number | null;
   setFarmsSourcesRevision: Dispatch<SetStateAction<number | null>>;
-  // Drops the loaded farms, every result and the analysis and report params.
   /** The last flow page opened, without its locale ("/report-generation"); null before any. */
   lastFlowPath: string | null;
   setLastFlowPath: Dispatch<SetStateAction<string | null>>;
+  // Drops the loaded farms, every result and the analysis and report params.
   resetAnalysis: () => void;
 }
 

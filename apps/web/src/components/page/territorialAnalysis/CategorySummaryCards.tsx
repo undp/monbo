@@ -8,6 +8,7 @@ import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysis
 import { summarizeCategories, type ResultClass } from "@/utils/layerResults";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
+import { AS_TEXT } from "@/utils/asText";
 import { formatNumber } from "@/utils/numbers";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import { FONT_SIZE } from "@/config/typeScale";
@@ -180,6 +181,7 @@ export const CategorySummaryCards: React.FC = () => {
                       <Box component="p" sx={{ margin: "4px 0 0" }}>
                         {t("territorialAnalysis:results.noDataFarms", {
                           ids: unknownFarmIds.slice(0, NO_DATA_IDS_SHOWN).join(", "),
+                          ...AS_TEXT,
                         })}
                         {unknownFarmIds.length > NO_DATA_IDS_SHOWN &&
                           ` ${t("territorialAnalysis:results.noDataMore", {

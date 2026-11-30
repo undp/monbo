@@ -193,7 +193,6 @@ export const LayerResultsTable: React.FC = () => {
             const value = valueOf(farm);
             return value === null || !rule ? null : findingRatio(value, rule.polarity);
           },
-          sortKind: "number",
           filter: {
             value: (farm) => classifyResult(valueOf(farm), rule),
             label: (key) => classLabels[key as ResultClass],

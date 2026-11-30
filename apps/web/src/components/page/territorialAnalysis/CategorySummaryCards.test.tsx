@@ -71,6 +71,7 @@ describe("CategorySummaryCards", () => {
   it("lists at most 10 farms without data in the tooltip", async () => {
     const i18n = await createTestI18n("es");
     const ids = Array.from({ length: 12 }, (_, i) => `F${String(i + 1).padStart(2, "0")}`);
+    ids[0] = "O'Higgins & Co";
     render(
       <I18nextProvider i18n={i18n}>
         <DataContext.Provider
