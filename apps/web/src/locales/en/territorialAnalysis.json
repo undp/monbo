@@ -30,7 +30,9 @@
       "idsAndMore_other": "{{ids}} and {{count}} more",
       "valid": "Valid only ({{count}})",
       "all": "All ({{count}})",
-      "seePolygons": "See polygons"
+      "seePolygons": "See polygons",
+      "validateLeftOut_one": "Validate it now",
+      "validateLeftOut_other": "Validate them now"
     },
     "polygonsLabel_one": "polygon",
     "polygonsLabel_other": "polygons",
