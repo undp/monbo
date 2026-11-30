@@ -89,7 +89,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
           <Box
             component="p"
             id={subtitleId}
-            sx={{ margin: 0, fontSize: 13.5, lineHeight: 1.45, color: FLOW_COLORS.muted }}
+            sx={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: FLOW_COLORS.muted }}
           >
             {subtitle}
           </Box>

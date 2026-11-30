@@ -37,7 +37,7 @@ const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = 
       placeItems: "center",
       fontFamily: HEADING_FONT,
       fontWeight: 800,
-      fontSize: 15,
+      fontSize: 14,
       lineHeight: 1,
       border: "2px solid rgba(255, 255, 255, 0.35)",
       color: "rgba(255, 255, 255, 0.75)",
@@ -148,7 +148,7 @@ export const FlowStepper: React.FC = () => {
                       display: "block",
                       fontFamily: HEADING_FONT,
                       fontWeight: 700,
-                      fontSize: 15,
+                      fontSize: 14,
                       lineHeight: 1.2,
                       opacity: state === "locked" ? 0.55 : 1,
                     }}

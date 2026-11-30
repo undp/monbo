@@ -207,10 +207,10 @@ export function FlowDataTable<T>({
                       >
                         {isColumnFilterActive(rows, column, filters) ? (
                           <FilterAltIcon
-                            sx={{ fontSize: 18, color: FLOW_COLORS.blue }}
+                            sx={{ fontSize: 20, color: FLOW_COLORS.blue }}
                           />
                         ) : (
-                          <FilterAltOutlinedIcon sx={{ fontSize: 18 }} />
+                          <FilterAltOutlinedIcon sx={{ fontSize: 20 }} />
                         )}
                       </IconButton>
                     )}

@@ -49,7 +49,7 @@ export const FlowHeader: React.FC = () => {
             alignItems: "center",
             columnGap: 1.25,
             rowGap: 1,
-            fontSize: 13,
+            fontSize: 14,
             marginBottom: 2,
           }}
         >

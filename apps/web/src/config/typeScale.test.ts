@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { offendingFontSizes } from "@/test/typeScaleScan";
 
-const SWEPT_PATHS = ["config"];
+const SWEPT_PATHS = [
+  "config",
+  "components/page/flow",
+  "components/reusable/Header",
+  "components/reusable/Modals",
+  "context",
+];
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
 

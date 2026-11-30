@@ -31,4 +31,11 @@ describe("offendingFontSizes", () => {
     const source = ["const a = {", "  fontSize: 14,", "  fontSize: 15,", "};"].join("\n");
     expect(offendingFontSizes(source)).toEqual([{ line: 3, value: 15 }]);
   });
+
+  it("reads the size inside a font shorthand", () => {
+    expect(offendingFontSizes('font: "800 10px/1.05 var(--font-heading)"')).toEqual([
+      { line: 1, value: 10 },
+    ]);
+    expect(offendingFontSizes('font: "800 12px/1.05 var(--font-heading)"')).toEqual([]);
+  });
 });

@@ -18,7 +18,7 @@ export const FLOW_TABLE_FRAME = {
 export const FLOW_TABLE_SX = {
   "& th": {
     padding: "12px 16px",
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: "0.06em",
     textTransform: "uppercase",
@@ -60,5 +60,5 @@ export const FLOW_RESULT_PILL = {
 export const FLOW_TABLE_COMPACT_SX = {
   ...FLOW_TABLE_SX,
   "& th": { ...FLOW_TABLE_SX["& th"], padding: "8px 14px" },
-  "& td": { ...FLOW_TABLE_SX["& td"], padding: "8px 14px", fontSize: 13.5 },
+  "& td": { ...FLOW_TABLE_SX["& td"], padding: "8px 14px", fontSize: 14 },
 } as const;
