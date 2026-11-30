@@ -81,6 +81,7 @@ const POINT_FARM: FarmData = {
   origin: null,
   polygon: {
     type: "point",
+    areaEstimated: false,
     details: { center: { lng: -84.1, lat: 10.1 }, radius: 89.2 },
     area: 25_000,
   },
@@ -103,6 +104,7 @@ const SMALL_POINT_FARM: FarmData = {
   origin: null,
   polygon: {
     type: "point",
+    areaEstimated: false,
     details: { center: { lng: -84.12, lat: 10.11 }, radius: 3.57 },
     area: 40,
   },

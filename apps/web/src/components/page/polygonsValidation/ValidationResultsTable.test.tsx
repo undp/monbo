@@ -55,7 +55,7 @@ const FARMS: FarmData[] = [
   makeFarm({
     id: "CO-008",
     producer: "Rosa León",
-    polygon: { type: "point", area: 35.93, details: { center: { lat: 0, lng: 0 }, radius: 3 } },
+    polygon: { type: "point", areaEstimated: true, area: 35.93, details: { center: { lat: 0, lng: 0 }, radius: 3 } },
   }),
   makeFarm({
     id: "CO-009",
@@ -254,7 +254,23 @@ describe("ValidationResultsTable", () => {
     expect(within(rowOf("CO-001")).getByText("1 ha")).toBeTruthy();
     expect(within(rowOf("CO-001")).getByText("fincas.xlsx")).toBeTruthy();
     // A small polygon in m², not "0 ha"
-    expect(within(rowOf("CO-008")).getByText("36 m²")).toBeTruthy();
+    expect(within(rowOf("CO-008")).getByText("36 m² (estimado)")).toBeTruthy();
+  });
+
+  it("explains an estimated area", async () => {
+    await renderTable();
+    fireEvent.click(tab(VALID_TAB));
+
+    expect(within(rowOf("CO-001")).getByText("1 ha").textContent).toBe("1 ha");
+    expect(within(rowOf("CO-001")).queryByText(/estimado/)).toBeNull();
+
+    const mark = within(rowOf("CO-008")).getByText("36 m² (estimado)");
+    expect(mark.tabIndex).toBe(0);
+    fireEvent.mouseOver(mark);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toBe(
+      "El archivo no trae la superficie de este punto: se usa 36 m² por defecto."
+    );
   });
 
   it("clamps the origin, with its full text on hover, and sorts Tipo and Origen", async () => {

@@ -63,6 +63,8 @@
     "error": "con error de geometría: corrígelos en tu archivo"
   },
   "results": {
+    "estimatedArea": "{{area}} (estimado)",
+    "estimatedAreaRule": "El archivo no trae la superficie de este punto: se usa {{area}} por defecto.",
     "title": "Resultado de la validación",
     "items_one": "{{count}} elemento",
     "items_other": "{{count}} elementos",

@@ -32,6 +32,7 @@ const farm = (id: string) =>
     id,
     polygon: {
       type: "point",
+      areaEstimated: false,
       area: 10000,
       details: { center: { lat: id.charCodeAt(0), lng: 0 }, radius: 56 },
     },

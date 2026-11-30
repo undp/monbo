@@ -154,6 +154,7 @@ describe("reconcileManualValidations", () => {
       id,
       polygon: {
         type: "point",
+        areaEstimated: false,
         area: 10000,
         details: { center: { lat: polygon.charCodeAt(0), lng: 0 }, radius: 56 },
       },

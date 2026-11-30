@@ -63,6 +63,8 @@
     "error": "with a geometry error: fix them in your file"
   },
   "results": {
+    "estimatedArea": "{{area}} (estimated)",
+    "estimatedAreaRule": "The file gives no area for this point: {{area}} is used by default.",
     "title": "Validation result",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",

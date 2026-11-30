@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useContext, useMemo, useState } from "react";
-import { Box, Button, Tab, Tabs } from "@mui/material";
+import { Box, Button, Tab, Tabs, Tooltip } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -315,7 +315,24 @@ export const ValidationResultsTable: React.FC = () => {
       {
         attr: "area",
         ...header("area"),
-        render: ({ farm }) => formatArea(farm.polygon.area, i18n.language),
+        render: ({ farm }) => {
+          const area = formatArea(farm.polygon.area, i18n.language);
+          if (farm.polygon.type !== "point" || farm.polygon.areaEstimated !== true) return area;
+          return (
+            <Tooltip
+              describeChild
+              title={t("polygonValidation:results:estimatedAreaRule", { area })}
+            >
+              <Box
+                component="span"
+                tabIndex={0}
+                sx={{ borderBottom: `1px dotted ${FLOW_COLORS.muted}`, cursor: "help" }}
+              >
+                {t("polygonValidation:results:estimatedArea", { area })}
+              </Box>
+            </Tooltip>
+          );
+        },
         sortValue: ({ farm }) => knownArea(farm.polygon.area) ?? -1,
         sortKind: "number",
         headerSx: { ...NARROW, textAlign: "right" },
