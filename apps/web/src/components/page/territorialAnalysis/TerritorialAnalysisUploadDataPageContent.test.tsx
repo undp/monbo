@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
@@ -17,15 +17,11 @@ vi.mock("@/components/page/uploadData/FarmsUploadStep", () => ({
   FarmsUploadStep: ({
     onSubmit,
     submitLabel,
-    keepBar,
   }: {
     onSubmit: (rows: unknown[]) => void;
     submitLabel: string;
-    keepBar?: boolean;
   }) => (
-    <button data-keep-bar={keepBar} onClick={() => onSubmit([{ id: "new-1" }])}>
-      {submitLabel}
-    </button>
+    <button onClick={() => onSubmit([{ id: "new-1" }])}>{submitLabel}</button>
   ),
 }));
 
@@ -44,7 +40,7 @@ const renderPage = async (overrides: Partial<DataContextValue>) => {
 
 const pressContinue = () =>
   act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elegir capas" }));
   });
 
 describe("TerritorialAnalysisUploadDataPageContent", () => {
@@ -54,7 +50,7 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
 
     expect(screen.getByRole("heading", { name: "Análisis territorial" })).toBeTruthy();
     expect(screen.getByText("Etapa 2 de 3")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Elegir capas" })).toBeTruthy();
   });
 
   it("parses the list and goes to the layers, without analysing", async () => {
@@ -119,22 +115,9 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     await pressContinue();
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Elegir capas" })).toBeTruthy()
     );
     expect(context.setFarmsData).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
-  });
-
-  it("keeps the bar on an emptied list while farms are loaded from it", async () => {
-    await renderPage({ farmsData: [makeFarm({ id: "old" })] });
-    expect(
-      screen.getByRole("button", { name: "Continuar" }).getAttribute("data-keep-bar")
-    ).toBe("true");
-
-    cleanup();
-    await renderPage({ farmsData: null });
-    expect(
-      screen.getByRole("button", { name: "Continuar" }).getAttribute("data-keep-bar")
-    ).toBe("false");
   });
 });

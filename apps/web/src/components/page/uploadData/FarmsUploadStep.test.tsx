@@ -148,25 +148,24 @@ describe("FarmsUploadStep", () => {
     expect(screen.getByRole("button", { name: "Campos aceptados" })).toBeTruthy();
   });
 
-  it("starts with an empty list and no submit bar", async () => {
+  it("starts with an empty list", async () => {
     await renderStep(uploadState());
 
     const list = screen.getByRole("region", { name: "Polígonos y puntos cargados" });
     expect(within(list).getByText("Aún no hay elementos.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Quitar todos" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Validar polígonos/ })).toBeNull();
   });
 
-  it("keeps the bar, with its button off, on an emptied list with farms loaded from it", async () => {
-    await renderStep(uploadState(), { keepBar: true });
+  it("shows the footer on an empty list, with the reason the button is off", async () => {
+    await renderStep(uploadState());
 
+    const footer = screen.getByRole("region", { name: "Avance de la etapa" });
+    expect(within(footer).getByText("Sube o dibuja al menos una finca.")).toBeTruthy();
+    const submit = within(footer).getByRole("button", { name: "Validar polígonos" });
+    expect(submit).toHaveProperty("disabled", true);
     expect(
-      screen.getByText("La lista está vacía: agrega polígonos para continuar.")
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Validar polígonos" })).toHaveProperty(
-      "disabled",
-      true
-    );
+      document.getElementById(submit.getAttribute("aria-describedby")!)?.textContent
+    ).toBe("Sube o dibuja al menos una finca.");
   });
 
   it("counts what each method loaded and submits every row", async () => {
@@ -184,7 +183,8 @@ describe("FarmsUploadStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     expect(upload.removeAll).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: /Validar polígonos/ }));
+    const footer = screen.getByRole("region", { name: "Avance de la etapa" });
+    fireEvent.click(within(footer).getByRole("button", { name: /Validar polígonos/ }));
     const excelOrigin = { method: "excel", fileName: "fincas.xlsx" };
     expect(onSubmit).toHaveBeenCalledWith([
       { ...row("F1"), origin: excelOrigin },

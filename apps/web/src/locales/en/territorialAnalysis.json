@@ -8,8 +8,9 @@
     "title": "Territorial analysis",
     "subtitle": "Choose which {{country}} layers to cross your polygons with.",
     "uploadSubtitle": "Upload them however you like. You can combine methods: everything goes into the same list.",
-    "continue": "Continue",
+    "chooseLayers": "Choose layers",
     "analyze": "Analyze",
+    "noLayerReason": "Choose at least one layer.",
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",

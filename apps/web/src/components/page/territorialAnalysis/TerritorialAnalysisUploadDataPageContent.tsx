@@ -147,10 +147,9 @@ export function TerritorialAnalysisUploadDataPageContent() {
         variant="page"
         upload={upload}
         country={selectedCountry}
-        submitLabel={t("territorialAnalysis:uploadDataPage:continue")}
+        submitLabel={t("territorialAnalysis:uploadDataPage:chooseLayers")}
         onSubmit={onContinue}
         // Emptying the list doesn't drop the farms loaded from it on its own
-        keepBar={!!farmsData}
       />
     </UploadPageContent>
   );

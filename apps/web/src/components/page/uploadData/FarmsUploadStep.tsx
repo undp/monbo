@@ -14,13 +14,12 @@ import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Accept } from "react-dropzone";
 import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
 import { Text } from "@/components/reusable/Text";
 import { sum } from "lodash";
-import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
+import { StepFooter } from "@/components/page/flow/StepFooter";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { SummaryStat } from "@/components/page/flow/SummaryStat";
 import {
@@ -86,17 +85,11 @@ interface FarmsUploadStepProps {
   onSubmit: (rows: FarmRow[]) => void;
   disabled?: boolean;
   /**
-   * "page": the methods and the list as two cards, and a bar at the bottom with
+   * "page": the methods and the list as two cards, and the step footer with
    * the counts and the button (both stages' upload pages). "embedded": all of it
    * inside the card of a page that has its own bar.
    */
   variant?: "page" | "embedded";
-  /**
-   * Keep the bottom bar when the list is emptied: farms were loaded from it, and
-   * an emptied list must not look confirmed. The button stays off until the list
-   * has a farm again.
-   */
-  keepBar?: boolean;
 }
 
 /**
@@ -112,7 +105,6 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   onSubmit,
   disabled,
   variant = "embedded",
-  keepBar = false,
 }) => {
   const { t, i18n } = useTranslation();
   const { openSnackbar } = useContext(SnackbarContext);
@@ -132,6 +124,14 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const summary = uploadSummary(sources);
   const canSubmit =
     !disabled && !reading && sources.length > 0 && sources.every(isUploadable);
+  const footerReason =
+    sources.length === 0 && !reading
+      ? t("common:farmsUpload:summary:emptyReason")
+      : summary.sourcesWithProblems > 0
+        ? t("common:farmsUpload:summary:sourcesWithProblems", {
+            count: summary.sourcesWithProblems,
+          })
+        : null;
   const examples = getUploadExamples(i18n.language);
   const loadedByMethod = (key: Method) =>
     sum(
@@ -446,47 +446,34 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         >
           {list}
         </FlowSection>
-        {(sources.length > 0 || reading || keepBar) && (
-          <FlowBottomBar
-            action={
-              <Button
-                variant="contained"
-                onClick={submit}
-                disabled={!canSubmit}
-                endIcon={<ArrowForwardRoundedIcon />}
-              >
-                {submitLabel}
-              </Button>
-            }
-          >
-            <SummaryStat
-              icon={<PentagonOutlinedIcon fontSize="small" />}
-              count={summary.polygons}
-              label={t("common:farmsUpload:summary:polygonsLabel", {
-                count: summary.polygons,
-              })}
-            />
-            <SummaryStat
-              icon={<PlaceOutlinedIcon fontSize="small" />}
-              count={summary.points}
-              label={t("common:farmsUpload:summary:pointsLabel", {
-                count: summary.points,
-              })}
-            />
-            {sources.length === 0 && !reading && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
-                {t("common:farmsUpload:summary:emptyList")}
-              </Box>
-            )}
-            {summary.sourcesWithProblems > 0 && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.warn }}>
-                {t("common:farmsUpload:summary:sourcesWithProblems", {
-                  count: summary.sourcesWithProblems,
+        <StepFooter
+          label={t("flow:stepFooter.label")}
+          counters={
+            <>
+              <SummaryStat
+                icon={<PentagonOutlinedIcon fontSize="small" />}
+                count={summary.polygons}
+                label={t("common:farmsUpload:summary:polygonsLabel", {
+                  count: summary.polygons,
                 })}
-              </Box>
-            )}
-          </FlowBottomBar>
-        )}
+              />
+              <SummaryStat
+                icon={<PlaceOutlinedIcon fontSize="small" />}
+                count={summary.points}
+                label={t("common:farmsUpload:summary:pointsLabel", {
+                  count: summary.points,
+                })}
+              />
+            </>
+          }
+          reason={footerReason}
+          primary={{
+            label: submitLabel,
+            onClick: submit,
+            disabled: !canSubmit,
+            icon: "forward",
+          }}
+        />
         {hidden}
       </>
     );

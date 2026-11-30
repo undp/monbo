@@ -69,14 +69,16 @@ const renderPage = async (overrides: Partial<DataContextValue>) => {
 /** Lets pending effects and promises settle. */
 const settle = () => act(async () => {});
 
-/** The bottom bar's counts, as read: "3 polígonos · 2 capas en 2 categorías". */
-const summary = () =>
-  screen
-    .getByRole("button", { name: "Analizar" })
-    .closest("div")!
-    .parentElement!.textContent!.replace("Analizar", "")
-    .replace(/(\d)([a-zá])/g, "$1 $2")
+const footer = () => screen.getByRole("region", { name: "Avance de la etapa" });
+
+/** The footer's counts, as read: "3 polígonos · 2 capas en 2 categorías". */
+const summary = () => {
+  const copy = footer().cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("button").forEach((button) => button.remove());
+  return copy
+    .textContent!.replace(/(\d)([a-zá])/g, "$1 $2")
     .replace(/s(\d)/g, "s · $1");
+};
 
 const isChosen = (name: string) =>
   screen.getByRole("radio", { name }).getAttribute("aria-checked") === "true";
@@ -328,6 +330,40 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     cleanup();
     await renderPage({ polygonsValidationResults: validation });
     fireEvent.click(screen.getByRole("button", { name: "Ver polígonos" }));
+    expect(router.push).toHaveBeenLastCalledWith("/polygons-validation");
+  });
+
+  it("says why Analizar is off when no layer is ticked", async () => {
+    await renderPage({ analysisDraft: { polygonsSubset: "valid", selectedMapIds: [] } });
+
+    const analyze = within(footer()).getByRole("button", { name: "Analizar" });
+    expect(analyze).toHaveProperty("disabled", true);
+    expect(
+      document.getElementById(analyze.getAttribute("aria-describedby")!)?.textContent
+    ).toBe("Elige al menos una capa.");
+
+  });
+
+  it("gives no reason once a layer is ticked", async () => {
+    await renderPage({
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw] },
+    });
+
+    expect(within(footer()).queryByText("Elige al menos una capa.")).toBeNull();
+    expect(within(footer()).getByRole("button", { name: "Analizar" })).toHaveProperty(
+      "disabled",
+      false
+    );
+  });
+
+  it("goes back from the footer to the upload, or to the validation when there is one", async () => {
+    await renderPage({});
+    fireEvent.click(within(footer()).getByRole("button", { name: "Volver" }));
+    expect(router.push).toHaveBeenLastCalledWith("/territorial-analysis/upload-data");
+
+    cleanup();
+    await renderPage({ polygonsValidationResults: validation });
+    fireEvent.click(within(footer()).getByRole("button", { name: "Volver" }));
     expect(router.push).toHaveBeenLastCalledWith("/polygons-validation");
   });
 
