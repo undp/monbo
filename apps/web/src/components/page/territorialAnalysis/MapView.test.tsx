@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "@/config/theme";
@@ -19,8 +19,17 @@ import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
 import { MapView } from "./MapView";
 
 // Leaflet doesn't run in jsdom; the groups and their counts are what's under test.
+const mapProps = vi.hoisted(() => ({
+  current: null as null | {
+    layerOpacity: number;
+    onBackgroundClick: () => void;
+  },
+}));
 vi.mock("./SelectedPolygonsMap", () => ({
-  SelectedPolygonsMap: () => null,
+  SelectedPolygonsMap: (props: NonNullable<typeof mapProps.current>) => {
+    mapProps.current = props;
+    return null;
+  },
 }));
 
 const farms = ["F01", "F02", "F03", "F04", "F05"].map((id) =>
@@ -80,6 +89,7 @@ const listedFarms = (panel: HTMLElement) =>
     .sort();
 
 beforeEach(() => {
+  mapProps.current = null;
   setRuntimeConfig({
     deforestationThresholdPercentage: 50,
     overlapThresholdPercentage: 1,
@@ -104,7 +114,13 @@ describe("MapView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sin dato (1)" }));
     expect(listedFarms(screen.getByRole("radiogroup", { name: "Polígonos" }))).toEqual(["F05"]);
     // Its chip uses the tab's wording, not "N/D".
-    expect(within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByText("Sin dato")).toBeTruthy();
+    expect(
+      within(
+        within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByRole("radio", {
+          name: /^F05/,
+        })
+      ).getByText("Sin dato")
+    ).toBeTruthy();
   });
 
   it("names and fills the groups with a required layer's category", async () => {
@@ -192,6 +208,74 @@ describe("MapView", () => {
 
     const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
     expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(255, 0, 0)");
+  });
+
+  it("names the list's first row after the active result filter", async () => {
+    await renderMapView();
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+
+    expect(within(list).getAllByRole("radio")[0].getAttribute("aria-label")).toBe(
+      "Con deforestación (1)"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Libre de deforestación (3)" }));
+    expect(within(list).getAllByRole("radio")[0].getAttribute("aria-label")).toBe(
+      "Libre de deforestación (3)"
+    );
+  });
+
+  it("folds the legend and says whether it is expanded", async () => {
+    await renderMapView();
+    const disclaimer = /imagen satelital de Google Maps/;
+
+    const hide = screen.getByRole("button", { name: "Ocultar leyenda" });
+    expect(hide.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText(disclaimer)).toBeTruthy();
+
+    fireEvent.click(hide);
+
+    expect(screen.queryByText(disclaimer)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Mostrar leyenda" }).getAttribute("aria-expanded")
+    ).toBe("false");
+  });
+
+  it("gives the map the layer's opacity from the legend's slider", async () => {
+    await renderMapView();
+    const slider = screen.getByRole("slider", { name: "Opacidad de la capa" });
+
+    expect(slider.getAttribute("aria-valuenow")).toBe("0.5");
+    expect(mapProps.current?.layerOpacity).toBe(0.5);
+
+    fireEvent.change(slider, { target: { value: 0.8 } });
+
+    expect(mapProps.current?.layerOpacity).toBe(0.8);
+  });
+
+  it("shows the chosen farm's detail in the side panel until it is closed", async () => {
+    await renderMapView();
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
+
+    fireEvent.click(within(list).getByRole("radio", { name: /^F04 Ana: / }));
+
+    const detail = screen.getByRole("region", { name: "Detalle del polígono" });
+    expect(within(detail).getByText("F04")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
+
+    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
+    expect(within(list).getAllByRole("radio")[0].getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("closes the detail when the map's background is clicked", async () => {
+    await renderMapView();
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+    fireEvent.click(within(list).getByRole("radio", { name: /^F04 Ana: / }));
+
+    act(() => mapProps.current?.onBackgroundClick());
+
+    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
   });
 
   it("gives the map a definite height below md so it isn't blank", async () => {

@@ -48,6 +48,7 @@ export interface CircleObject extends MapObject {
 interface MapProps {
   mapType?: "satellite" | "roadmap" | "hybrid" | "terrain";
   center?: Coordinates;
+  defaultBounds?: google.maps.LatLngBoundsLiteral | null;
   objects?: (PolygonObject | CircleObject)[];
   autoZoom?: boolean;
   zoom?: number;
@@ -57,6 +58,7 @@ interface MapProps {
 
 export const Map: React.FC<MapProps> = ({
   center,
+  defaultBounds,
   objects = [],
   mapType = "roadmap",
   zoom,
@@ -68,9 +70,10 @@ export const Map: React.FC<MapProps> = ({
     <APIProvider apiKey={GCP_MAPS_PLATFORM_API_KEY}>
       <GoogleMap
         mapId={"test"}
-        defaultZoom={zoom || 15}
+        {...(defaultBounds
+          ? { defaultBounds }
+          : { defaultZoom: zoom || 15, defaultCenter: center })}
         disableDefaultUI={true}
-        defaultCenter={center}
         mapTypeId={mapType}
       >
         <MapControl position={ControlPosition.RIGHT_BOTTOM}>
@@ -239,18 +242,48 @@ const generateCircle = (
 interface AutoZoomMapProps {
   objects: (PolygonObject | CircleObject)[];
 }
-const AutoZoomMap = ({ objects }: AutoZoomMapProps) => {
+const hasSize = (map: google.maps.Map) => {
+  const div = map.getDiv();
+  return div.clientWidth > 0 && div.clientHeight > 0;
+};
+
+export const AutoZoomMap = ({ objects }: AutoZoomMapProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const previousObjectsRef = useRef<string[]>([]);
+  const sizedRef = useRef(false);
+  const objectsRef = useRef(objects);
 
+  useEffect(() => {
+    objectsRef.current = objects;
+  }, [objects]);
+
+  // A map whose box has no size yet can't be fitted: fitBounds would land on a
+  // world zoom and the ids would count as done
   useEffect(() => {
     if (!map) return;
     if (!objects.length) return;
+    if (!hasSize(map)) return;
     const objsIds = objects.map((o) => o.id);
     if (isEqual(previousObjectsRef.current, objsIds)) return;
     previousObjectsRef.current = objsIds;
+    sizedRef.current = true;
     centerMap(map, objects);
   }, [map, objects]);
+
+  // The box can get its size after the map was created (a flex layout)
+  useEffect(() => {
+    if (!map || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (sizedRef.current || !hasSize(map)) return;
+      const current = objectsRef.current;
+      if (!current.length) return;
+      sizedRef.current = true;
+      previousObjectsRef.current = current.map((o) => o.id);
+      centerMap(map, current);
+    });
+    observer.observe(map.getDiv());
+    return () => observer.disconnect();
+  }, [map]);
 
   return null;
 };

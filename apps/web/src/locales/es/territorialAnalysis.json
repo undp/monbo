@@ -83,6 +83,13 @@
     "tickedOfTotal_other": "{{ticked}} de {{count}} capas"
   },
   "mapLegend": "Leyenda de la capa",
+  "mapLegendHide": "Ocultar leyenda",
+  "mapLegendShow": "Mostrar leyenda",
+  "layerOpacity": "Opacidad de la capa",
+  "farmDetails": {
+    "title": "Detalle del polígono",
+    "close": "Cerrar detalle"
+  },
   "mapFilters": "Filtrar por resultado",
   "footer": {
     "ok": "sin observaciones",

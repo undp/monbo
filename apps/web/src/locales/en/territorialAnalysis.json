@@ -83,6 +83,13 @@
     "tickedOfTotal_other": "{{ticked}} of {{count}} layers"
   },
   "mapLegend": "Layer legend",
+  "mapLegendHide": "Hide legend",
+  "mapLegendShow": "Show legend",
+  "layerOpacity": "Layer opacity",
+  "farmDetails": {
+    "title": "Polygon details",
+    "close": "Close details"
+  },
   "mapFilters": "Filter by result",
   "footer": {
     "ok": "with no findings",

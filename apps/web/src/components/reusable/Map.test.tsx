@@ -1,0 +1,102 @@
+import { render } from "@testing-library/react";
+import { GoogleMapsContext } from "@vis.gl/react-google-maps";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoZoomMap, type PolygonObject } from "./Map";
+
+class FakeBounds {
+  extend = vi.fn();
+  union = vi.fn();
+}
+
+/** Stand-in for ResizeObserver: only fires for an element it was asked to observe. */
+let observers: FakeResizeObserver[] = [];
+class FakeResizeObserver {
+  observed: Element | null = null;
+  constructor(private callback: () => void) {
+    observers.push(this);
+  }
+  observe(element: Element) {
+    this.observed = element;
+  }
+  disconnect() {
+    this.observed = null;
+  }
+  unobserve() {}
+  /** The browser reporting a size change on what is observed. */
+  fire() {
+    if (this.observed) this.callback();
+  }
+}
+
+const farm = (id: string): PolygonObject => ({
+  id,
+  type: "polygon",
+  color: "yellow",
+  parts: [
+    {
+      exterior: [
+        { lat: 1, lng: 1 },
+        { lat: 1, lng: 2 },
+        { lat: 2, lng: 2 },
+      ],
+      holes: [],
+    },
+  ],
+});
+
+const sizeDiv = (div: HTMLElement, width: number, height: number) => {
+  Object.defineProperty(div, "clientWidth", { value: width, configurable: true });
+  Object.defineProperty(div, "clientHeight", { value: height, configurable: true });
+};
+
+const setup = (width: number, height: number) => {
+  const div = document.createElement("div");
+  sizeDiv(div, width, height);
+  const map = { fitBounds: vi.fn(), getDiv: () => div } as unknown as google.maps.Map;
+  const ui = (objects: PolygonObject[]) => (
+    <GoogleMapsContext.Provider value={{ map } as never}>
+      <AutoZoomMap objects={objects} />
+    </GoogleMapsContext.Provider>
+  );
+  return { div, map, ui, fitBounds: map.fitBounds as ReturnType<typeof vi.fn> };
+};
+
+beforeEach(() => {
+  observers = [];
+  vi.stubGlobal("google", { maps: { LatLngBounds: FakeBounds } });
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("AutoZoomMap", () => {
+  it("doesn't fit a map with no size, and fits once when it gets one", () => {
+    const { div, ui, fitBounds } = setup(0, 0);
+    render(ui([farm("F01")]));
+
+    expect(fitBounds).not.toHaveBeenCalled();
+
+    sizeDiv(div, 800, 600);
+    observers.forEach((observer) => observer.fire());
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+
+    // A later resize is the user's or the layout's, never a refit
+    sizeDiv(div, 900, 600);
+    observers.forEach((observer) => observer.fire());
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("fits again only when the set of farms changes", () => {
+    const { ui, fitBounds } = setup(800, 600);
+    const { rerender } = render(ui([farm("F01")]));
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+
+    rerender(ui([farm("F01")]));
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+
+    rerender(ui([farm("F01"), farm("F02")]));
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+  });
+});
