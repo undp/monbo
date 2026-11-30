@@ -23,6 +23,7 @@ import {
   drawingBounds,
   drawingToGeometryFields,
   farmRowToDrawing,
+  unionBounds,
 } from "@/utils/drawing";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { CoordinatesInput } from "./CoordinatesInput";
@@ -50,6 +51,8 @@ interface ManualFarmModalProps {
   country: string | null;
   // Edit mode when given
   initialRow?: FarmRow | null;
+  // The farms already listed: the map opens on them and draws them as outlines
+  referenceRows?: FarmRow[];
   onCancel: () => void;
   // A validated row
   onSave: (row: FarmRow) => void;
@@ -112,7 +115,15 @@ const MissingLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const ManualFarmModalContent: React.FC<
   Omit<ManualFarmModalProps, "open"> & { mapReady: boolean; subtitleId: string }
-> = ({ country, initialRow, onCancel, onSave, mapReady, subtitleId }) => {
+> = ({
+  country,
+  initialRow,
+  referenceRows = [],
+  onCancel,
+  onSave,
+  mapReady,
+  subtitleId,
+}) => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const editing = !!initialRow;
@@ -138,11 +149,34 @@ const ManualFarmModalContent: React.FC<
   const radius = areaToRadius(
     area && area > 0 ? area : DEFAULT_POINT_AREA_HECTARES
   );
-  // Where the map opens: the farm being edited, else the selected country
+  // The listed farms, read once when the modal opens; a point gets the circle of its area
+  const [references] = useState(() =>
+    referenceRows.flatMap((row) => {
+      const listed = farmRowToDrawing(row);
+      if (!listed.editable) return [];
+      const hectares =
+        typeof row.area === "number"
+          ? row.area
+          : parseLocaleNumber(String(row.area ?? "").trim(), language);
+      return [
+        {
+          drawing: listed.drawing,
+          radius: areaToRadius(
+            hectares && hectares > 0 ? hectares : DEFAULT_POINT_AREA_HECTARES
+          ),
+        },
+      ];
+    })
+  );
+  // Where the map opens: the farm being edited, else the listed farms, else the country
   const [initialBounds] = useState(() =>
     initial.drawing
       ? drawingBounds(initial.drawing, radius)
-      : getCountryBounds(country)
+      : (unionBounds(
+          references.map((reference) =>
+            drawingBounds(reference.drawing, reference.radius)
+          )
+        ) ?? getCountryBounds(country))
   );
   const hasGeometry = !!drawing && !!drawingToGeometryFields(drawing);
   const missing = {
@@ -203,6 +237,7 @@ const ManualFarmModalContent: React.FC<
                   radius={radius}
                   selectedVertex={farm.selectedVertex}
                   initialBounds={initialBounds}
+                  references={references}
                   focus={focus}
                   onMapClick={farm.onMapClick}
                   onVertexClick={farm.onVertexClick}

@@ -14,8 +14,12 @@ import { FarmsUploadStep } from "./FarmsUploadStep";
 import { UploadSourcesState } from "./useUploadSources";
 
 // The drawing modal needs Google Maps; these tests only open the methods.
+let modalProps: { referenceRows?: FarmRow[] } | null = null;
 vi.mock("./manualFarm/ManualFarmModal", () => ({
-  ManualFarmModal: () => <div data-testid="manual-farm-modal" />,
+  ManualFarmModal: (props: { referenceRows?: FarmRow[] }) => {
+    modalProps = props;
+    return <div data-testid="manual-farm-modal" />;
+  },
 }));
 
 const row = (id: string, geometryType = "Polygon"): FarmRow => ({
@@ -109,6 +113,49 @@ const drawArea = () =>
   });
 
 describe("FarmsUploadStep", () => {
+  it("hands the drawing map the listed farms, but not the one being edited", async () => {
+    const drawn = manual({ ...row("M1"), producerName: "José" });
+    await renderStep(
+      uploadState([excel([row("F1"), row("F2"), row("F3")]), drawn])
+    );
+    fireEvent.click(method(/Dibujar en el mapa/));
+
+    fireEvent.click(drawArea());
+    expect(modalProps?.referenceRows?.map((farm) => farm.id)).toEqual([
+      "F1",
+      "F2",
+      "F3",
+      "M1",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Editar/ }));
+    expect(modalProps?.referenceRows?.map((farm) => farm.id)).toEqual([
+      "F1",
+      "F2",
+      "F3",
+    ]);
+  });
+
+  it("draws the area without the forest photo", async () => {
+    await renderStep(uploadState());
+    fireEvent.click(method(/Dibujar en el mapa/));
+
+    const area = drawArea();
+    const rules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          Array.from(area.classList).some((name) =>
+            rule.selectorText.includes(`.${name}`)
+          )
+      );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule.cssText).not.toContain("aerial-river-rainforest.jpg");
+    }
+  });
+
   it("shows one method at a time, with its steps and its control", async () => {
     await renderStep(uploadState());
 

@@ -51,6 +51,18 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     expect(screen.getByRole("heading", { name: "Análisis territorial" })).toBeTruthy();
     expect(screen.getByText("Etapa 2 de 3")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Elegir capas" })).toBeTruthy();
+    expect(
+      screen.getByText("Sube polígonos ya validados para cruzarlos con capas.")
+    ).toBeTruthy();
+  });
+
+  it("keeps the upload subtitle when farms are already loaded", async () => {
+    await renderPage({ farmsData: [makeFarm({ id: "old" })] });
+
+    expect(screen.getByText(/^Súbelos como prefieras\./)).toBeTruthy();
+    expect(
+      screen.queryByText("Sube polígonos ya validados para cruzarlos con capas.")
+    ).toBeNull();
   });
 
   it("parses the list and goes to the layers, without analysing", async () => {

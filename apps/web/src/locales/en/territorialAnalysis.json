@@ -8,6 +8,7 @@
     "title": "Territorial analysis",
     "subtitle": "Choose which {{country}} layers to cross your polygons with.",
     "uploadSubtitle": "Upload them however you like. You can combine methods: everything goes into the same list.",
+    "uploadSubtitleEmpty": "Upload already validated polygons to cross them with layers.",
     "chooseLayers": "Choose layers",
     "analyze": "Analyze",
     "noLayerReason": "Choose at least one layer.",

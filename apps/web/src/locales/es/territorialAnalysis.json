@@ -8,6 +8,7 @@
     "title": "Análisis territorial",
     "subtitle": "Elige con qué capas de {{country}} quieres cruzar tus polígonos.",
     "uploadSubtitle": "Súbelos como prefieras. Puedes combinar métodos: todo se suma en la misma lista.",
+    "uploadSubtitleEmpty": "Sube polígonos ya validados para cruzarlos con capas.",
     "chooseLayers": "Elegir capas",
     "analyze": "Analizar",
     "noLayerReason": "Elige al menos una capa.",

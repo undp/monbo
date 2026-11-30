@@ -141,7 +141,11 @@ export function TerritorialAnalysisUploadDataPageContent() {
   return (
     <UploadPageContent
       title={t("territorialAnalysis:uploadDataPage:title")}
-      subtitle={t("territorialAnalysis:uploadDataPage:uploadSubtitle")}
+      subtitle={t(
+        farmsData
+          ? "territorialAnalysis:uploadDataPage:uploadSubtitle"
+          : "territorialAnalysis:uploadDataPage:uploadSubtitleEmpty"
+      )}
     >
       <FarmsUploadStep
         variant="page"

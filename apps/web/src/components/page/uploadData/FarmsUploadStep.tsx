@@ -78,6 +78,15 @@ const methodOf = (source: UploadSource): Method => {
   return source.excel ? "geoExcel" : "geoData";
 };
 
+/** Every listed farm of every source but the drawn one being edited. */
+const referenceRowsFor = (
+  sources: UploadSource[],
+  editingKey: string | undefined
+): FarmRow[] =>
+  sources
+    .filter((source) => source.key !== editingKey)
+    .flatMap((source) => sourceRows(source));
+
 interface FarmsUploadStepProps {
   upload: UploadSourcesState;
   country: string | null;
@@ -414,6 +423,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           open={manualFarm.open}
           country={country}
           initialRow={manualFarm.editing?.row ?? null}
+          referenceRows={referenceRowsFor(sources, manualFarm.editing?.key)}
           onCancel={() => setManualFarm({ open: false, editing: null })}
           onSave={(row) => {
             upload.saveManual(row, manualFarm.editing?.key);

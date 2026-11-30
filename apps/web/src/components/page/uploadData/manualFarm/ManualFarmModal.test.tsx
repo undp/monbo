@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestI18n } from "@/test/i18n";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryBounds } from "@/utils/countryBounds";
+import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
 import type { DrawingMapProps } from "./DrawingMap";
 import { ManualFarmModal } from "./ManualFarmModal";
 import {
@@ -128,6 +129,62 @@ describe("ManualFarmModal", () => {
   it("opens the map on the selected country", async () => {
     await renderModal();
     expect(map().initialBounds).toEqual(getCountryBounds("CL"));
+  });
+
+  describe("with the farms already listed", () => {
+    const listed = (id: string, west: number): FarmRow => ({
+      id,
+      producerName: "Ana",
+      cropType: "Cacao",
+      productionQuantity: 1,
+      productionQuantityUnit: "kg",
+      coordinatesFormat: "GeoJSON",
+      geometryType: "Polygon",
+      farmCoordinates: JSON.stringify([
+        [
+          [west, -33],
+          [west + 0.01, -33],
+          [west + 0.01, -32.99],
+          [west, -32.99],
+          [west, -33],
+        ],
+      ]),
+      documents: [],
+    });
+    const first = listed("F1", -70);
+    const second = listed("F2", -60);
+    const wkt: FarmRow = {
+      ...listed("F3", 0),
+      coordinatesFormat: "WKT",
+      farmCoordinates: "POINT (0 0)",
+    };
+    const boundsOf = (farm: FarmRow) => {
+      const result = farmRowToDrawing(farm);
+      if (!result.editable) throw new Error("Not editable");
+      return drawingBounds(result.drawing, 0);
+    };
+
+    it("opens on the listed farms and draws them as references", async () => {
+      await renderModal({ referenceRows: [first, second, wkt] });
+
+      expect(map().initialBounds).toEqual(
+        unionBounds([boundsOf(first), boundsOf(second)])
+      );
+      expect(map().references).toHaveLength(2);
+    });
+
+    it("opens on the farm being edited, not on the listed ones", async () => {
+      await renderModal({ initialRow: first, referenceRows: [first, second] });
+
+      expect(map().initialBounds).toEqual(boundsOf(first));
+    });
+
+    it("opens on the country when no listed farm can be drawn", async () => {
+      await renderModal({ referenceRows: [wkt] });
+
+      expect(map().initialBounds).toEqual(getCountryBounds("CL"));
+      expect(map().references).toHaveLength(0);
+    });
   });
 
   it("is named by its title alone, and described by its subtitle", async () => {
