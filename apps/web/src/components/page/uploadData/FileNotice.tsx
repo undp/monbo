@@ -6,6 +6,7 @@ import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutl
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { RemoveButton } from "@/components/reusable/RemoveButton";
 import {
   ManualSource,
   UploadSource,
@@ -134,14 +135,12 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
             {t("common:farmsUpload:attachExcel")}
           </Button>
         )}
-        <Button
-          size="small"
-          color="inherit"
+        <RemoveButton
           onClick={onRemove}
           aria-label={named(t("common:farmsUpload:removeFile"))}
         >
           {t("common:farmsUpload:removeFile")}
-        </Button>
+        </RemoveButton>
       </Box>
     </Box>
   );

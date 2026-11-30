@@ -42,7 +42,7 @@ export const ResultsMapSelector: React.FC = () => {
                   fontWeight: 700,
                 }}
               >
-                <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 18 }} />
+                <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 20 }} />
                 {category
                   ? localizedText(category.name, i18n.language)
                   : t("territorialAnalysis:categories.uncategorized")}

@@ -114,6 +114,13 @@ CI runs these per app (`.github/workflows/ci.yml`):
   screen-specific and in `components/reusable/` when generic. Hooks go one per file in `hooks/`.
 - Component files are PascalCase (`MapComponent.tsx`), and hooks are camelCase with a `use`
   prefix. Styling is MUI (`sx` and the theme in `config/theme.ts`).
+- Text uses only the six sizes of `config/typeScale.ts` (12, 14, 16, 20, 28, 42 px, through
+  `FONT_SIZE` or a theme variant). `config/typeScale.test.ts` fails on any other `fontSize` or
+  `font:` size in `src/`, except the PDF report (`utils/report/`). Map colours live in
+  `config/mapStyles.ts`.
+- A flow page moves forward through `StepFooter` (`components/page/flow/`): one primary button,
+  and a visible reason when it is off. Results tables use `FlowDataTable`. See
+  `docs/onboarding.md` §2.2.
 
 ### Map layers
 

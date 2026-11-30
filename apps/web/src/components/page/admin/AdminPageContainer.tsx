@@ -78,7 +78,7 @@ export const AdminPageContainer: React.FC<Props> = ({
                 "&:hover": { textDecoration: "underline" },
               }}
             >
-              <ArrowBackIcon sx={{ fontSize: 18 }} aria-hidden />
+              <ArrowBackIcon sx={{ fontSize: 20 }} aria-hidden />
               {back.label}
             </Box>
           )}

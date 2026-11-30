@@ -465,7 +465,7 @@ export const RasterUploadSection: React.FC<Props> = ({
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Text color="secondary" sx={{ fontSize: 15, maxWidth: 760, marginTop: -1 }}>
+      <Text color="secondary" sx={{ fontSize: 14, maxWidth: 760, marginTop: -1 }}>
         {t("admin:raster:intro")}
       </Text>
       <RasterSteps steps={stepsFor(t, state)} />
@@ -680,7 +680,7 @@ const FileCard: React.FC<{
           borderRadius: "8px",
           backgroundColor: alpha(theme.palette.primary.main, 0.1),
           color: "primary.main",
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 700,
           display: "flex",
           alignItems: "center",
@@ -701,7 +701,7 @@ const FileCard: React.FC<{
         >
           {file.name}
         </Text>
-        <Text color="secondary" sx={{ fontSize: 13 }}>
+        <Text color="secondary" sx={{ fontSize: 14 }}>
           {status}
         </Text>
       </Box>
@@ -775,7 +775,7 @@ const ValidatedNotice: React.FC<{ filename: string }> = ({ filename }) => {
     >
       <CheckCircleIcon sx={{ color: "primary.main", marginTop: "1px" }} />
       <Box>
-        <Text bold sx={{ color: "primary.main", fontSize: 15 }}>
+        <Text bold sx={{ color: "primary.main", fontSize: 14 }}>
           {t("admin:raster:validated:title")}
         </Text>
         <Text sx={{ fontSize: 14 }}>

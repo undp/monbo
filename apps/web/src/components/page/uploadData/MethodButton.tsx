@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, ButtonBase } from "@mui/material";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
 
@@ -38,30 +39,17 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         padding: "14px",
         textAlign: "left",
         borderRadius: "12px",
-        // A method not picked looks muted, like a disabled control, but stays
-        // clickable: hovering it brings its colors back
-        border: `1.5px solid ${selected ? FLOW_COLORS.blue : FLOW_COLORS.idleLine}`,
-        backgroundColor: selected ? FLOW_COLORS.blue25 : FLOW_COLORS.idleBackground,
+        border: `1.5px solid ${selected ? FLOW_COLORS.blue : FLOW_COLORS.fieldLine}`,
+        backgroundColor: selected ? FLOW_COLORS.blue25 : FLOW_COLORS.white,
         boxShadow: selected ? "0 0 0 3px rgba(13, 100, 160, 0.08)" : "none",
         transition: "border-color .15s, background-color .15s",
         "& .method-icon": {
-          backgroundColor: selected ? FLOW_COLORS.blue50 : FLOW_COLORS.idleIconBackground,
-          color: selected ? FLOW_COLORS.blue : FLOW_COLORS.idleIcon,
-          transition: "background-color .15s, color .15s",
+          backgroundColor: FLOW_COLORS.blue50,
+          color: FLOW_COLORS.blue,
         },
-        "& .method-title": { color: selected ? FLOW_COLORS.ink : FLOW_COLORS.idleTitle },
-        "& .method-description": {
-          color: selected ? FLOW_COLORS.muted : FLOW_COLORS.idleText,
-        },
-        "&:hover": selected
-          ? { borderColor: FLOW_COLORS.blue }
-          : {
-              borderColor: FLOW_COLORS.blueLine,
-              backgroundColor: FLOW_COLORS.white,
-              "& .method-icon": { backgroundColor: FLOW_COLORS.blue50, color: FLOW_COLORS.blue },
-              "& .method-title": { color: FLOW_COLORS.ink },
-              "& .method-description": { color: FLOW_COLORS.muted },
-            },
+        "& .method-title": { color: FLOW_COLORS.ink },
+        "& .method-description": { color: FLOW_COLORS.muted },
+        "&:hover": { borderColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.blueLine },
         "&.Mui-focusVisible": { outline: `2px solid ${FLOW_COLORS.blue}`, outlineOffset: 2 },
       }}
     >
@@ -69,6 +57,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         aria-hidden
         className="method-icon"
         sx={{
+          position: "relative",
           width: 34,
           height: 34,
           borderRadius: "9px",
@@ -77,12 +66,25 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         }}
       >
         {icon}
+        {selected && (
+          <CheckCircleRoundedIcon
+            sx={{
+              position: "absolute",
+              top: -6,
+              right: -6,
+              fontSize: 20,
+              color: FLOW_COLORS.blue,
+              backgroundColor: FLOW_COLORS.white,
+              borderRadius: "50%",
+            }}
+          />
+        )}
       </Box>
       <Box
         component="span"
         sx={{
           fontFamily: HEADING_FONT,
-          fontSize: 15,
+          fontSize: 14,
           fontWeight: 700,
           lineHeight: 1.2,
         }}
@@ -93,7 +95,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
       <Box
         component="span"
         className="method-description"
-        sx={{ fontSize: 12.5, lineHeight: 1.35 }}
+        sx={{ fontSize: 12, lineHeight: 1.35 }}
       >
         {description}
       </Box>

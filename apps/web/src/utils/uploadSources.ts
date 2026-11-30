@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import { FarmRow } from "@/interfaces/FarmRow";
-import { FarmOrigin, ImportedFile } from "@/interfaces/Farm";
+import { FarmData, FarmOrigin, ImportedFile } from "@/interfaces/Farm";
 import {
   COORDINATE_COLUMNS,
   GEO_FILE_EXCEL_MANDATORY_HEADERS,
@@ -372,6 +372,32 @@ export const withoutRow = (
     : [...source.removedRows, index];
   const left = { ...source, removedRows };
   return sourceListedRows(left).length > 0 ? left : null;
+};
+
+/**
+ * The list without the row a loaded farm came from, found by its position: the farms are
+ * the listed rows in list order. Null when the list and the farms don't line up (the
+ * row's own ID, when it has one, must be the farm's). A farm without an ID in its file
+ * gets one from the API, so the position decides and the ID only checks.
+ */
+export const withoutFarmRow = (
+  sources: UploadSource[],
+  farms: FarmData[],
+  farmId: string
+): UploadSource[] | null => {
+  const listed = sources.flatMap((source) =>
+    sourceListedRows(source).map(({ row, index }) => ({ source, row, index }))
+  );
+  if (listed.length !== farms.length) return null;
+  const target = listed[farms.findIndex(({ id }) => id === farmId)];
+  if (!target) return null;
+  const rowId = normalizeFarmId(target.row.id);
+  if (rowId !== null && rowId !== farmId) return null;
+  return sources.flatMap((item) => {
+    if (item.key !== target.source.key) return [item];
+    const left = withoutRow(item, target.index);
+    return left ? [left] : [];
+  });
 };
 
 /** How the farms of the source reached the upload, as /farms/parse echoes it. */

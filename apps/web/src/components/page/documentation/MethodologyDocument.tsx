@@ -146,7 +146,7 @@ export const MethodologyDocument: React.FC<{ content: DocumentationContent }> = 
               fontFamily: HEADING_FONT,
               fontWeight: 800,
               lineHeight: 1.15,
-              fontSize: { xs: 30, md: 38 },
+              fontSize: { xs: 28, md: 42 },
               letterSpacing: "-.015em",
               mt: 1.25,
             }}

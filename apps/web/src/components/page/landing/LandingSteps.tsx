@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { EntryStage } from "@/hooks/useStageEntry";
 import { getUploadFileTemplatePath } from "@/utils/excel";
 import { localizedPath } from "@/utils/languageChange";
+import { FONT_SIZE } from "@/config/typeScale";
 import { StepArrow } from "./StepArrow";
 import { StepCard } from "./StepCard";
 import { entrance } from "./entrance";
@@ -25,10 +26,50 @@ const CATEGORIES = [
   { key: "agriculturalFrontier", Icon: SpaOutlinedIcon },
 ] as const;
 
+const UPLOAD_FORMATS = ["excel", "geoJsonKml", "shapefile", "drawing"] as const;
+const REPORT_FORMATS = ["pdf", "geoJson"] as const;
+
 // A sample report built from the example farms (see public/files/examples/README.md).
 const SAMPLE_REPORT: Record<string, string> = {
   es: "/files/examples/es/ejemplo-reporte.pdf",
   en: "/files/examples/en/example-report.pdf",
+};
+
+/** Neutral labels for the formats a step takes in or gives out. */
+const FormatChips: React.FC<{ keys: readonly string[] }> = ({ keys }) => {
+  const { t } = useTranslation();
+  const colors = useTheme().palette.landing;
+  return (
+    <Box
+      component="ul"
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "6px",
+        listStyle: "none",
+        margin: "10px 0 0",
+        padding: 0,
+      }}
+    >
+      {keys.map((key) => (
+        <Box
+          component="li"
+          key={key}
+          sx={{
+            padding: "4px 10px",
+            borderRadius: 999,
+            fontSize: FONT_SIZE.xs,
+            fontWeight: 500,
+            border: `1px solid ${colors.line}`,
+            backgroundColor: "common.white",
+            color: colors.inkSecondary,
+          }}
+        >
+          {t(`home:landing:formats:${key}`)}
+        </Box>
+      ))}
+    </Box>
+  );
 };
 
 interface LandingStepsProps {
@@ -63,14 +104,14 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           sx={{
             margin: 0,
             fontFamily: "var(--font-heading)",
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 700,
             letterSpacing: "-.015em",
           }}
         >
           {t("home:landing:stepsTitle")}
         </Box>
-        <Box component="p" sx={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
+        <Box component="p" sx={{ margin: 0, fontSize: 14, opacity: 0.75 }}>
           {t("home:landing:stepsSubtitle")}
         </Box>
       </Box>
@@ -96,7 +137,9 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
             kind: "download",
           }}
           onOpen={() => onOpenStage(1)}
-        />
+        >
+          <FormatChips keys={UPLOAD_FORMATS} />
+        </StepCard>
         <StepArrow delay={0.28} />
         <StepCard
           step={2}
@@ -133,7 +176,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                     gap: "6px",
                     padding: "4px 10px 4px 6px",
                     borderRadius: 999,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: 500,
                     backgroundColor: tint,
                     color: main,
@@ -152,7 +195,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                       color: "common.white",
                     }}
                   >
-                    <Icon sx={{ fontSize: 13 }} />
+                    <Icon sx={{ fontSize: 14 }} />
                   </Box>
                   {t(`home:landing:categories:${key}`)}
                 </Box>
@@ -171,7 +214,9 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
             href: SAMPLE_REPORT[locale] ?? SAMPLE_REPORT.es,
             kind: "newTab",
           }}
-        />
+        >
+          <FormatChips keys={REPORT_FORMATS} />
+        </StepCard>
       </Box>
     </Box>
   );

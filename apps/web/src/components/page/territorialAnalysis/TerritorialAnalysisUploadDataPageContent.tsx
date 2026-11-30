@@ -141,16 +141,19 @@ export function TerritorialAnalysisUploadDataPageContent() {
   return (
     <UploadPageContent
       title={t("territorialAnalysis:uploadDataPage:title")}
-      subtitle={t("territorialAnalysis:uploadDataPage:uploadSubtitle")}
+      subtitle={t(
+        farmsData
+          ? "territorialAnalysis:uploadDataPage:uploadSubtitle"
+          : "territorialAnalysis:uploadDataPage:uploadSubtitleEmpty"
+      )}
     >
       <FarmsUploadStep
         variant="page"
         upload={upload}
         country={selectedCountry}
-        submitLabel={t("territorialAnalysis:uploadDataPage:continue")}
+        submitLabel={t("territorialAnalysis:uploadDataPage:chooseLayers")}
         onSubmit={onContinue}
         // Emptying the list doesn't drop the farms loaded from it on its own
-        keepBar={!!farmsData}
       />
     </UploadPageContent>
   );

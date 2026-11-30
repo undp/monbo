@@ -6,7 +6,7 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 /** A small uppercase label over a group of controls, as the "how to" panel's. */
 export const EYEBROW = {
   margin: 0,
-  fontSize: 11.5,
+  fontSize: 12,
   fontWeight: 700,
   lineHeight: 1.4,
   letterSpacing: "0.12em",

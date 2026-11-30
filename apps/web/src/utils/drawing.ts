@@ -734,3 +734,19 @@ export const drawingBounds = (
     east: Math.max(...lngs) + dLng,
   };
 };
+
+/** The box that holds every box given, or null for none. */
+export const unionBounds = (
+  boxes: (google.maps.LatLngBoundsLiteral | null)[]
+): google.maps.LatLngBoundsLiteral | null => {
+  const real = boxes.filter(
+    (box): box is google.maps.LatLngBoundsLiteral => !!box
+  );
+  if (!real.length) return null;
+  return {
+    south: Math.min(...real.map((b) => b.south)),
+    north: Math.max(...real.map((b) => b.north)),
+    west: Math.min(...real.map((b) => b.west)),
+    east: Math.max(...real.map((b) => b.east)),
+  };
+};

@@ -42,14 +42,13 @@ const stageTexts = () =>
     .filter(Boolean);
 
 describe("FlowHeader", () => {
-  it("names the country and links to the landing page to change it", async () => {
+  it("shows the free-use note and no country row", async () => {
     await renderHeader("/polygons-validation/upload-data");
 
-    expect(screen.getByText("Colombia")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Cambiar país" }).getAttribute("href")).toBe("/");
-    expect(
-      screen.getByText("Gratis · tus polígonos no se guardan en nuestros servidores")
-    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cambiar país" })).toBeNull();
+    expect(screen.queryByText(/Análisis en/)).toBeNull();
+    const note = screen.getByText("Gratis · tus polígonos no se guardan en nuestros servidores");
+    expect(getComputedStyle(note.parentElement as HTMLElement).opacity).not.toBe("0.85");
   });
 
   it("normal entry: here, go straight to stage 2, stage 3 waits", async () => {
@@ -67,12 +66,32 @@ describe("FlowHeader", () => {
     );
   });
 
-  it("direct entry to stage 2: stage 1 is optional and stage 3 can't be pressed", async () => {
+  it("direct entry to stage 2: stage 1 is recommended and stage 3 can't be pressed", async () => {
     await renderHeader("/territorial-analysis/upload-data");
 
-    expect(stageTexts()[0]).toBe("1ValidaciónSin realizar · opcional");
+    expect(stageTexts()[0]).toBe("1ValidaciónSin realizar · recomendado");
     expect(screen.queryByRole("button", { name: /Reporte/ })).toBeNull();
     expect(screen.getByText("Con los resultados de la etapa 2")).toBeTruthy();
+  });
+
+  it("draws the stepper as a glass panel over the forest image", async () => {
+    await renderHeader("/polygons-validation/upload-data");
+
+    const list = within(stepper()).getByRole("list");
+    expect(getComputedStyle(list).backgroundColor).toBe("rgba(255, 255, 255, 0.08)");
+    // jsdom doesn't expose backdrop-filter: read the rules the page injected
+    const cls = [...list.classList].find((name) => name.startsWith("css-"))!;
+    const rules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("")
+      .split("}")
+      .filter((rule) => rule.includes(`.${cls}`))
+      .join("}");
+    expect(rules).toContain("backdrop-filter:blur(6px)");
+    expect(getComputedStyle(screen.getByText("Reporte")).opacity).toBe("0.55");
+    expect(
+      getComputedStyle(screen.getByText("Con los resultados de la etapa 2")).opacity
+    ).toBe("0.7");
   });
 
   it("stage 1 is completed once the polygons are validated", async () => {

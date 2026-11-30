@@ -8,8 +8,10 @@
     "title": "Análisis territorial",
     "subtitle": "Elige con qué capas de {{country}} quieres cruzar tus polígonos.",
     "uploadSubtitle": "Súbelos como prefieras. Puedes combinar métodos: todo se suma en la misma lista.",
-    "continue": "Continuar",
+    "uploadSubtitleEmpty": "Sube polígonos ya validados para cruzarlos con capas.",
+    "chooseLayers": "Elegir capas",
     "analyze": "Analizar",
+    "noLayerReason": "Elige al menos una capa.",
     "mapSelectionStep": {
       "stepTitle": "Capas para el análisis",
       "subtitle": "Agrupadas por categoría. Las definió el equipo de {{country}}.",
@@ -29,7 +31,9 @@
       "idsAndMore_other": "{{ids}} y {{count}} más",
       "valid": "Solo los válidos ({{count}})",
       "all": "Todos ({{count}})",
-      "seePolygons": "Ver polígonos"
+      "seePolygons": "Ver polígonos",
+      "validateLeftOut_one": "Validarlo ahora",
+      "validateLeftOut_other": "Validarlos ahora"
     },
     "polygonsLabel_one": "polígono",
     "polygonsLabel_other": "polígonos",
@@ -56,11 +60,16 @@
     "uncategorized": "Sin categoría"
   },
   "results": {
+    "totalNoObservations": "Total sin observaciones",
     "summaryLabel": "Resumen por categoría",
     "layerCount_one": "{{count}} capa",
     "layerCount_other": "{{count}} capas",
     "okOfTotal": "{{ok}} de {{total}}",
-    "flaggedAndNoData": "{{flagged}} con observaciones · {{unknown}} sin dato",
+    "flaggedCount": "{{count}} con observaciones",
+    "noDataCount": "{{count}} sin dato",
+    "noDataRule": "Una finca queda sin dato en esta categoría cuando ninguna de sus capas la marca y al menos una no tiene resultado para ella.",
+    "noDataFarms": "Fincas: {{ids}}",
+    "noDataMore": "y {{count}} más",
     "title": "Resultados del análisis territorial",
     "subtitle": "{{polygons}} cruzados con {{layers}} de {{country}}.",
     "polygonCount_one": "{{count}} polígono",
@@ -76,8 +85,25 @@
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} de {{count}} capa",
-    "tickedOfTotal_other": "{{ticked}} de {{count}} capas"
+    "tickedOfTotal_other": "{{ticked}} de {{count}} capas",
+    "selectAll": "Seleccionar todas",
+    "clearAll": "Quitar todas",
+    "selectAllIn": "Seleccionar todas las capas de {{category}}",
+    "clearAllIn": "Quitar todas las capas de {{category}}"
   },
   "mapLegend": "Leyenda de la capa",
-  "mapFilters": "Filtrar por resultado"
+  "mapLegendHide": "Ocultar leyenda",
+  "mapLegendShow": "Mostrar leyenda",
+  "layerOpacity": "Opacidad de la capa",
+  "farmDetails": {
+    "title": "Detalle del polígono",
+    "close": "Cerrar detalle"
+  },
+  "mapFilters": "Filtrar por resultado",
+  "footer": {
+    "ok": "sin observaciones",
+    "flagged": "con observaciones",
+    "unknown": "sin dato",
+    "toReport": "Ir al reporte"
+  }
 }

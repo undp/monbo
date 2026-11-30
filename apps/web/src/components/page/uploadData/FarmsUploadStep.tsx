@@ -14,13 +14,13 @@ import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Accept } from "react-dropzone";
 import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
+import { RemoveButton } from "@/components/reusable/RemoveButton";
 import { Text } from "@/components/reusable/Text";
 import { sum } from "lodash";
-import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
+import { StepFooter } from "@/components/page/flow/StepFooter";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { SummaryStat } from "@/components/page/flow/SummaryStat";
 import {
@@ -53,7 +53,7 @@ import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
-import { HOW_TO_LINK, HowToLink } from "./uploadStepStyles";
+import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
 
 const EXCEL_EXTENSIONS = Object.values(EXCEL_ACCEPT).flat().join(",");
@@ -78,6 +78,15 @@ const methodOf = (source: UploadSource): Method => {
   return source.excel ? "geoExcel" : "geoData";
 };
 
+/** Every listed farm of every source but the drawn one being edited. */
+const referenceRowsFor = (
+  sources: UploadSource[],
+  editingKey: string | undefined
+): FarmRow[] =>
+  sources
+    .filter((source) => source.key !== editingKey)
+    .flatMap((source) => sourceRows(source));
+
 interface FarmsUploadStepProps {
   upload: UploadSourcesState;
   country: string | null;
@@ -86,17 +95,11 @@ interface FarmsUploadStepProps {
   onSubmit: (rows: FarmRow[]) => void;
   disabled?: boolean;
   /**
-   * "page": the methods and the list as two cards, and a bar at the bottom with
+   * "page": the methods and the list as two cards, and the step footer with
    * the counts and the button (both stages' upload pages). "embedded": all of it
    * inside the card of a page that has its own bar.
    */
   variant?: "page" | "embedded";
-  /**
-   * Keep the bottom bar when the list is emptied: farms were loaded from it, and
-   * an emptied list must not look confirmed. The button stays off until the list
-   * has a farm again.
-   */
-  keepBar?: boolean;
 }
 
 /**
@@ -112,7 +115,6 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   onSubmit,
   disabled,
   variant = "embedded",
-  keepBar = false,
 }) => {
   const { t, i18n } = useTranslation();
   const { openSnackbar } = useContext(SnackbarContext);
@@ -132,6 +134,14 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const summary = uploadSummary(sources);
   const canSubmit =
     !disabled && !reading && sources.length > 0 && sources.every(isUploadable);
+  const footerReason =
+    sources.length === 0 && !reading
+      ? t("common:farmsUpload:summary:emptyReason")
+      : summary.sourcesWithProblems > 0
+        ? t("common:farmsUpload:summary:sourcesWithProblems", {
+            count: summary.sourcesWithProblems,
+          })
+        : null;
   const examples = getUploadExamples(i18n.language);
   const loadedByMethod = (key: Method) =>
     sum(
@@ -331,14 +341,9 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const removeAll =
     sources.length > 0 ? (
-      <Box
-        component="button"
-        type="button"
-        onClick={upload.removeAll}
-        sx={HOW_TO_LINK}
-      >
+      <RemoveButton onClick={upload.removeAll}>
         {t("common:farmsUpload:removeAll")}
-      </Box>
+      </RemoveButton>
     ) : null;
 
   const fileSources = sources.filter(
@@ -418,6 +423,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           open={manualFarm.open}
           country={country}
           initialRow={manualFarm.editing?.row ?? null}
+          referenceRows={referenceRowsFor(sources, manualFarm.editing?.key)}
           onCancel={() => setManualFarm({ open: false, editing: null })}
           onSave={(row) => {
             upload.saveManual(row, manualFarm.editing?.key);
@@ -446,47 +452,34 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         >
           {list}
         </FlowSection>
-        {(sources.length > 0 || reading || keepBar) && (
-          <FlowBottomBar
-            action={
-              <Button
-                variant="contained"
-                onClick={submit}
-                disabled={!canSubmit}
-                endIcon={<ArrowForwardRoundedIcon />}
-              >
-                {submitLabel}
-              </Button>
-            }
-          >
-            <SummaryStat
-              icon={<PentagonOutlinedIcon fontSize="small" />}
-              count={summary.polygons}
-              label={t("common:farmsUpload:summary:polygonsLabel", {
-                count: summary.polygons,
-              })}
-            />
-            <SummaryStat
-              icon={<PlaceOutlinedIcon fontSize="small" />}
-              count={summary.points}
-              label={t("common:farmsUpload:summary:pointsLabel", {
-                count: summary.points,
-              })}
-            />
-            {sources.length === 0 && !reading && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
-                {t("common:farmsUpload:summary:emptyList")}
-              </Box>
-            )}
-            {summary.sourcesWithProblems > 0 && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.warn }}>
-                {t("common:farmsUpload:summary:sourcesWithProblems", {
-                  count: summary.sourcesWithProblems,
+        <StepFooter
+          label={t("flow:stepFooter.label")}
+          counters={
+            <>
+              <SummaryStat
+                icon={<PentagonOutlinedIcon fontSize="small" />}
+                count={summary.polygons}
+                label={t("common:farmsUpload:summary:polygonsLabel", {
+                  count: summary.polygons,
                 })}
-              </Box>
-            )}
-          </FlowBottomBar>
-        )}
+              />
+              <SummaryStat
+                icon={<PlaceOutlinedIcon fontSize="small" />}
+                count={summary.points}
+                label={t("common:farmsUpload:summary:pointsLabel", {
+                  count: summary.points,
+                })}
+              />
+            </>
+          }
+          reason={footerReason}
+          primary={{
+            label: submitLabel,
+            onClick: submit,
+            disabled: !canSubmit,
+            icon: "forward",
+          }}
+        />
         {hidden}
       </>
     );

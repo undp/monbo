@@ -56,7 +56,7 @@ export const CountryTabs: React.FC<CountryTabsProps> = ({ countries, selected, o
             sx={{
               minHeight: 44,
               textTransform: "none",
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: 500,
               color: colors.inkSecondary,
               "&.Mui-selected": { color: colors.forest },

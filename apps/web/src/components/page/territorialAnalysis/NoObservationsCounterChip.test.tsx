@@ -4,6 +4,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
 import theme from "@/config/theme";
 import { createTestI18n } from "@/test/i18n";
+import { makeCategory } from "@/test/factories";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
 import { NoObservationsCounterChip } from "./NoObservationsCounterChip";
 
@@ -35,5 +36,24 @@ describe("NoObservationsCounterChip", () => {
     const style = getComputedStyle(chip.closest(".MuiChip-root")!);
     expect(style.backgroundColor).toBe("rgb(213, 213, 213)");
     expect(style.color).toBe("rgb(103, 103, 103)");
+  });
+
+  it("keeps the icon white whichever chip was styled first", async () => {
+    const i18n = await createTestI18n("es");
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider theme={theme}>
+          <NoObservationsCounterChip count={3} category={makeCategory()} />
+          <NoObservationsCounterChip
+            count={3}
+            category={makeCategory()}
+            sx={{ marginLeft: 2 }}
+          />
+        </ThemeProvider>
+      </I18nextProvider>
+    );
+    const icons = container.querySelectorAll(".MuiChip-icon");
+    expect(icons).toHaveLength(2);
+    icons.forEach((icon) => expect(getComputedStyle(icon).color).toBe("rgb(255, 255, 255)"));
   });
 });

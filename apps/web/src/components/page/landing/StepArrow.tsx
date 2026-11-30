@@ -20,7 +20,7 @@ export const StepArrow: React.FC<{ delay: number }> = ({ delay }) => {
         ...entrance(delay),
       }}
     >
-      <ArrowForwardIcon sx={{ fontSize: 26 }} />
+      <ArrowForwardIcon sx={{ fontSize: 28 }} />
     </Box>
   );
 };

@@ -27,6 +27,7 @@ import {
   segmentsIntersect,
   startDrawing,
   startRing,
+  unionBounds,
 } from "./drawing";
 import { getCountryBounds } from "./countryBounds";
 import { FarmRow } from "@/interfaces/FarmRow";
@@ -596,5 +597,25 @@ describe("getCountryBounds", () => {
   it("is null for an unknown code or no country", () => {
     expect(getCountryBounds("ZZ")).toBeNull();
     expect(getCountryBounds(null)).toBeNull();
+  });
+});
+
+describe("unionBounds", () => {
+  const a = { south: -10, north: -5, west: -70, east: -65 };
+  const b = { south: -8, north: 2, west: -72, east: -60 };
+
+  it("is null for no box", () => {
+    expect(unionBounds([])).toBeNull();
+    expect(unionBounds([null])).toBeNull();
+  });
+
+  it("is the box that holds every box, ignoring the null ones", () => {
+    expect(unionBounds([a, b])).toEqual({
+      south: -10,
+      north: 2,
+      west: -72,
+      east: -60,
+    });
+    expect(unionBounds([null, a, null])).toEqual(a);
   });
 });

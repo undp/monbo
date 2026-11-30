@@ -1,17 +1,16 @@
 "use client";
 
-import { Popover, Box, Select, MenuItem, IconButton } from "@mui/material";
+import { Menu, MenuItem, Button } from "@mui/material";
 import { useCallback, useState } from "react";
 import LanguageIcon from "@mui/icons-material/Language";
-import { Text } from "@/components/reusable/Text";
 import { useTranslation } from "react-i18next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import i18nConfig from "@/i18nConfig";
 import { localizedPath, startLanguageChange } from "@/utils/languageChange";
 
 const languages = [
-  { name: "common:language:es", locale: "es" },
-  { name: "common:language:en", locale: "en" },
+  { name: "common:language:nameEs", locale: "es" },
+  { name: "common:language:nameEn", locale: "en" },
 ];
 
 export const LanguageMenu: React.FC = ({}) => {
@@ -57,44 +56,41 @@ export const LanguageMenu: React.FC = ({}) => {
     [currentPathname, router, searchParams]
   );
 
+  const pick = (locale: string) => {
+    if (locale === currentLocale) return handleClose();
+    handleChangeLanguage(locale);
+  };
+
   return (
     <>
-      <IconButton
+      <Button
         aria-label={t("common:language:select")}
-        sx={{ color: "inherit" }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        startIcon={<LanguageIcon />}
+        sx={{ color: "inherit", minWidth: 0 }}
         onClick={handleOpen}
       >
-        <LanguageIcon />
-      </IconButton>
-      <Popover
+        {currentLocale.toUpperCase()}
+      </Button>
+      <Menu
         open={open}
         anchorEl={anchorEl}
         onClose={handleClose}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "right",
-        }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
       >
-        <Box
-          sx={{ padding: 2, display: "flex", flexDirection: "column", gap: 1 }}
-        >
-          <Text variant="h4" bold>
-            {t("common:language:select")}
-          </Text>
-          <Select
-            value={currentLocale}
-            onChange={(e) => handleChangeLanguage(e.target.value as string)}
-            sx={{ width: 141 }}
-            margin="dense"
+        {languages.map(({ name, locale }) => (
+          <MenuItem
+            key={locale}
+            lang={locale}
+            selected={locale === currentLocale}
+            onClick={() => pick(locale)}
           >
-            {languages.map((language) => (
-              <MenuItem key={language.locale} value={language.locale}>
-                {t(language.name)}
-              </MenuItem>
-            ))}
-          </Select>
-        </Box>
-      </Popover>
+            {t(name)}
+          </MenuItem>
+        ))}
+      </Menu>
     </>
   );
 };

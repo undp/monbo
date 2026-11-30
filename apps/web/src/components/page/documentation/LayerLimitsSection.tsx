@@ -36,7 +36,7 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
 
   return (
     <Box sx={{ mt: 1 }}>
-      <Typography component="h3" sx={{ font: `700 18px/1.3 ${HEADING_FONT}`, color: colors.ink, mb: 1.5 }}>
+      <Typography component="h3" sx={{ font: `700 20px/1.3 ${HEADING_FONT}`, color: colors.ink, mb: 1.5 }}>
         {t("methodology:limits:country", { country: countryName })}
       </Typography>
       <CatalogStatus state={catalog} countryName={countryName} />
@@ -87,7 +87,7 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
                     )}
                     {map.references.length > 0 && (
                       <>
-                        <Typography component="h4" sx={{ fontWeight: 600, fontSize: 15, mt: 2, mb: 1 }}>
+                        <Typography component="h4" sx={{ fontWeight: 600, fontSize: 14, mt: 2, mb: 1 }}>
                           {t("methodology:limits:references")}
                         </Typography>
                         <Box component="ul" sx={{ pl: 2.5, m: 0 }}>

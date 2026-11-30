@@ -145,6 +145,13 @@ describe("the report's cover", () => {
     expect(cover).not.toContain("Sin dato");
   });
 
+  it("names the country instead of its code", async () => {
+    const [cover] = pagesText(await renderReport());
+    expect(cover).toMatch(/País de origen\s*:\s*Costa Rica/);
+    const [coverEn] = pagesText(await renderReport({ locale: "en" }));
+    expect(coverEn).toContain("Costa Rica");
+  });
+
   it("links its index to the sections", async () => {
     const tree = pdfTree(await renderReport());
     const [cover] = findAll(tree, "PAGE");
@@ -190,6 +197,16 @@ describe("a farm's sheet", () => {
     // 18% outside the agricultural frontier (required, threshold 5)
     expect(sheet).toMatch(/UPRA\) 2023 Hallazgo 18% FUERA DE LA FRONTERA AGRÍCOLA/);
     expect(sheet).toContain("1 de 3 categorías sin observaciones");
+  });
+
+  it("names the country in the place, or keeps an unknown code", async () => {
+    const pages = pagesText(
+      await renderReport({
+        farms: [F01, makeFarm({ id: "F09", country: "XX" })],
+      })
+    );
+    expect(sheetOf(pages, "F01")).toContain("Costa Rica / Alajuela");
+    expect(sheetOf(pages, "F09")).toContain("XX / Alajuela");
   });
 
   it("shows a null result as No data, without a finding", async () => {

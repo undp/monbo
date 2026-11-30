@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
+import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
   InconsistentPolygonData,
@@ -54,7 +55,7 @@ const FARMS: FarmData[] = [
   makeFarm({
     id: "CO-008",
     producer: "Rosa León",
-    polygon: { type: "point", area: 35.93, details: { center: { lat: 0, lng: 0 }, radius: 3 } },
+    polygon: { type: "point", areaEstimated: true, area: 35.93, details: { center: { lat: 0, lng: 0 }, radius: 3 } },
   }),
   makeFarm({
     id: "CO-009",
@@ -93,34 +94,57 @@ const FLOW_LIST: UploadSource[] = [
 /** The flow's upload list: kept, emptied after the farms were parsed from it, or none. */
 type ListState = "kept" | "emptied" | "none";
 
-const Harness = ({ list }: { list: ListState }) => {
-  const [results, setResults] = useState<ValidateFarmsResponse | null>(RESULTS);
+const openSnackbar = vi.fn();
+
+const Harness = ({
+  list,
+  initial,
+}: {
+  list: ListState;
+  initial: ValidateFarmsResponse;
+}) => {
+  const [results, setResults] = useState<ValidateFarmsResponse | null>(initial);
+  const [farms, setFarms] = useState<FarmData[] | null>(FARMS);
+  // The router's replace changes the URL the page reads, as in the app
+  const [, setUrl] = useState("");
+  router.replace.mockImplementation((url: string) => {
+    setSearchParams(Object.fromEntries(new URL(url, "http://test").searchParams));
+    setUrl(url);
+  });
   return (
-    <DataContext.Provider
-      value={makeDataContext({
-        farmsData: FARMS,
-        polygonsValidationResults: results,
-        setPolygonsValidationResults: setResults,
-        uploadSources: list === "kept" ? FLOW_LIST : [],
-        farmsSourcesRevision: list === "none" ? null : 3,
-      })}
-    >
-      <ValidationResultsTable />
-    </DataContext.Provider>
+    <SnackbarContext.Provider value={{ openSnackbar }}>
+      <DataContext.Provider
+        value={makeDataContext({
+          farmsData: farms,
+          setFarmsData: setFarms,
+          polygonsValidationResults: results,
+          territorialAnalysisResults: null,
+          setPolygonsValidationResults: setResults,
+          uploadSources: list === "kept" ? FLOW_LIST : [],
+          farmsSourcesRevision: list === "none" ? null : 3,
+        })}
+      >
+        <ValidationResultsTable />
+      </DataContext.Provider>
+    </SnackbarContext.Provider>
   );
 };
 
-const renderTable = async ({ list = "kept" as ListState } = {}) => {
+const renderTable = async ({
+  list = "kept" as ListState,
+  results = RESULTS,
+} = {}) => {
+  setPathname("/es/polygons-validation");
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness list={list} />
+      <Harness list={list} initial={results} />
     </I18nextProvider>
   );
 };
 
-/** The results row of a farm; also while a modal hides the page behind it. */
-const rowOf = (id: string) =>
+/** The results row of a farm, if the table lists it. */
+const findRow = (id: string) =>
   screen
     .getAllByRole("row", { hidden: true })
     .find(
@@ -128,40 +152,150 @@ const rowOf = (id: string) =>
         !row.closest('[role="dialog"]') &&
         row.closest("tbody") &&
         within(row).queryByText(id)
-    )!;
+    );
+
+/** The results row of a farm; also while a modal hides the page behind it. */
+const rowOf = (id: string) => findRow(id)!;
+
+const tab = (name: string) => screen.getByRole("tab", { name, hidden: true });
+const VALID_TAB = "Polígonos válidos (2)";
+const INCONSISTENT_TAB = "Polígonos inconsistentes (5)";
+
+const filterKeeping = (column: string, hide: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Filtrar ${column}` }));
+  fireEvent.click(screen.getByRole("checkbox", { name: hide }));
+  fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+};
 
 describe("ValidationResultsTable", () => {
-  it("shows every farm in one table, without tabs, with its status", async () => {
+  it("opens on the inconsistent tab, with the count of each tab", async () => {
     await renderTable();
 
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(tab(VALID_TAB).getAttribute("aria-selected")).toBe("false");
+    expect(tab(INCONSISTENT_TAB).getAttribute("aria-selected")).toBe("true");
     expect(screen.getAllByRole("table")).toHaveLength(1);
-    expect(within(rowOf("CO-001")).getByText("Listo")).toBeTruthy();
-    expect(within(rowOf("CO-001")).queryByRole("button", { name: /Revisar/ })).toBeNull();
+    ["CO-003", "CO-006", "CO-007", "CO-005", "CO-009"].forEach((id) =>
+      expect(findRow(id)).toBeTruthy()
+    );
+    expect(findRow("CO-001")).toBeUndefined();
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
+      tab(INCONSISTENT_TAB).id
+    );
+  });
+
+  it("opens on the valid tab when every farm is valid", async () => {
+    await renderTable({
+      results: {
+        farmResults: RESULTS.farmResults.map(({ farmId }) => ({
+          farmId,
+          status: "VALID",
+        })),
+        inconsistencies: [],
+      },
+    });
+
+    expect(tab("Polígonos válidos (7)").getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(tab("Polígonos inconsistentes (0)"));
+    expect(screen.getByText("No hay polígonos inconsistentes.")).toBeTruthy();
+  });
+
+  it("reads the tab from the URL, and ignores an old filter", async () => {
+    setSearchParams({ status: "valid" });
+    await renderTable();
+
+    expect(tab(VALID_TAB).getAttribute("aria-selected")).toBe("true");
+    expect(findRow("CO-001")).toBeTruthy();
+    expect(findRow("CO-008")).toBeTruthy();
+    expect(findRow("CO-003")).toBeUndefined();
+  });
+
+  it("falls back to the default tab for an old status in the URL", async () => {
+    setSearchParams({ status: "overlap" });
+    await renderTable();
+
+    expect(tab(INCONSISTENT_TAB).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps the search in the URL when a tab is chosen", async () => {
+    setSearchParams({ search: "Marta" });
+    await renderTable();
+
+    fireEvent.click(tab(VALID_TAB));
+
+    expect(router.replace).toHaveBeenCalledWith(
+      "/es/polygons-validation?search=Marta&status=valid",
+      { scroll: false }
+    );
+  });
+
+  it("shows each farm's status in its tab", async () => {
+    await renderTable();
+
     expect(within(rowOf("CO-003")).getByText("Se superpone con CO-006")).toBeTruthy();
     expect(within(rowOf("CO-006")).getByText("Se superpone con 2 polígonos")).toBeTruthy();
     expect(within(rowOf("CO-005")).getByText("El polígono no tiene vértices")).toBeTruthy();
+
+    fireEvent.click(tab(VALID_TAB));
+    expect(within(rowOf("CO-001")).getByText("Listo")).toBeTruthy();
+    expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
   });
 
   it("shows the area after the validation, and its origin", async () => {
     await renderTable();
 
-    expect(within(rowOf("CO-001")).getByText("1 ha")).toBeTruthy();
-    expect(within(rowOf("CO-001")).getByText("fincas.xlsx")).toBeTruthy();
     expect(within(rowOf("CO-007")).getByText("Dibujo")).toBeTruthy();
     // Without area or origin
     expect(within(rowOf("CO-005")).getAllByText("—")).toHaveLength(2);
-    // A small polygon in m², not "0 ha"; an area that failed is not a number
-    expect(within(rowOf("CO-008")).getByText("36 m²")).toBeTruthy();
+    // An area that failed is not a number
     expect(within(rowOf("CO-009")).getAllByText("—")).toHaveLength(2);
+
+    fireEvent.click(tab(VALID_TAB));
+    expect(within(rowOf("CO-001")).getByText("1 ha")).toBeTruthy();
+    expect(within(rowOf("CO-001")).getByText("fincas.xlsx")).toBeTruthy();
+    // A small polygon in m², not "0 ha"
+    expect(within(rowOf("CO-008")).getByText("36 m² (estimado)")).toBeTruthy();
   });
 
-  it("validates a farm with two neighbours from its review", async () => {
+  it("explains an estimated area", async () => {
+    await renderTable();
+    fireEvent.click(tab(VALID_TAB));
+
+    expect(within(rowOf("CO-001")).getByText("1 ha").textContent).toBe("1 ha");
+    expect(within(rowOf("CO-001")).queryByText(/estimado/)).toBeNull();
+
+    const mark = within(rowOf("CO-008")).getByText("36 m² (estimado)");
+    expect(mark.tabIndex).toBe(0);
+    fireEvent.mouseOver(mark);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toBe(
+      "El archivo no trae la superficie de este punto: se usa 36 m² por defecto."
+    );
+  });
+
+  it("clamps the origin, with its full text on hover, and sorts Tipo and Origen", async () => {
+    setSearchParams({ status: "valid" });
+    await renderTable();
+
+    expect(within(rowOf("CO-001")).getByText("fincas.xlsx").getAttribute("title")).toBe(
+      "fincas.xlsx"
+    );
+    ["Tipo", "Origen"].forEach((name) =>
+      expect(
+        within(screen.getByRole("columnheader", { name: new RegExp(name) })).getByRole(
+          "button",
+          { name }
+        )
+      ).toBeTruthy()
+    );
+  });
+
+  it("validates a farm with two neighbours from its review, which moves it to the valid tab", async () => {
     // The overlap percentages are shown against the API's threshold
     setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revisar CO-006" }));
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Superposiciones de CO-006")).toBeTruthy();
     expect(within(dialog).getByText("CO-003")).toBeTruthy();
@@ -169,18 +303,173 @@ describe("ValidationResultsTable", () => {
 
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Validar CO-006 manualmente" }));
 
-    expect(within(rowOf("CO-006")).getByText("Validado manualmente")).toBeTruthy();
+    // Gone from this tab, with the review still open, the counts moved
+    expect(findRow("CO-006")).toBeUndefined();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(tab("Polígonos válidos (3)")).toBeTruthy();
+    expect(tab("Polígonos inconsistentes (4)")).toBeTruthy();
+    expect(openSnackbar).toHaveBeenCalledTimes(1);
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "CO-006 pasó a Polígonos válidos",
+      type: "info",
+    });
     // The neighbours keep their own status
     expect(within(rowOf("CO-003")).getByText("Se superpone con CO-006")).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("checkbox"));
+    expect(openSnackbar).toHaveBeenLastCalledWith({
+      message: "CO-006 volvió a Polígonos inconsistentes",
+      type: "info",
+    });
+  });
+
+  it("removes a farm from its overlap review, and its neighbour keeps its other overlap", async () => {
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-003" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-003" })
+    );
+    const confirmation = screen.getByRole("dialog", { name: "¿Quitar CO-003?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Quitar" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(findRow("CO-003")).toBeUndefined();
+    expect(within(rowOf("CO-006")).getByText("Se superpone con CO-007")).toBeTruthy();
+    expect(tab("Polígonos inconsistentes (4)")).toBeTruthy();
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "CO-003 se quitó de la lista",
+      type: "info",
+    });
+  });
+
+  it("removes a farm from its geometry error, and cancelling keeps it", async () => {
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-005" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "¿Quitar CO-005?" })).getByRole("button", {
+        name: "Cancelar",
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "¿Quitar CO-005?" })).toBeNull()
+    );
+    expect(findRow("CO-005")).toBeTruthy();
+    expect(openSnackbar).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-005" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "¿Quitar CO-005?" })).getByRole("button", {
+        name: "Quitar",
+      })
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(findRow("CO-005")).toBeUndefined();
+    expect(tab("Polígonos inconsistentes (4)")).toBeTruthy();
+  });
+
+  it("shows the overlap modal's headers whole", async () => {
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
+
+    const header = within(screen.getByRole("dialog")).getByRole("columnheader", {
+      name: /Superficie superpuesta/,
+    });
+    expect(getComputedStyle(header).whiteSpace).toBe("normal");
+  });
+
+  it("names each status's action", async () => {
+    await renderTable();
+
+    const validate = within(rowOf("CO-003")).getByRole("button", {
+      name: "Validar manualmente CO-003",
+    });
+    expect(validate.textContent).toBe("Validar manualmente");
+    const seeError = within(rowOf("CO-005")).getByRole("button", {
+      name: "Ver el error de CO-005",
+    });
+    expect(seeError.textContent).toBe("Ver error");
+
+    fireEvent.click(tab(VALID_TAB));
+    expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
+  });
+
+  it("undoes a manual validation from its row", async () => {
+    await renderTable({
+      results: {
+        ...RESULTS,
+        farmResults: RESULTS.farmResults.map((result) =>
+          result.farmId === "CO-007"
+            ? { ...result, status: "VALID_MANUALLY" as const }
+            : result
+        ),
+      },
+    });
+
+    fireEvent.click(tab("Polígonos válidos (3)"));
+    fireEvent.click(
+      within(rowOf("CO-007")).getByRole("button", {
+        name: "Deshacer la validación manual de CO-007",
+      })
+    );
+
+    expect(findRow("CO-007")).toBeUndefined();
+    expect(tab("Polígonos válidos (2)")).toBeTruthy();
+    expect(openSnackbar).toHaveBeenLastCalledWith({
+      message: "CO-007 volvió a Polígonos inconsistentes",
+      type: "info",
+    });
   });
 
   it("opens a geometry error without a manual validation", async () => {
     await renderTable();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revisar CO-005" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("filters the status by kind, listing what the tab has", async () => {
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar Estado" }));
+    expect(
+      screen
+        .getAllByRole("checkbox")
+        .slice(1)
+        .map((box) => box.closest("label")!.textContent)
+    ).toEqual(["Error de geometría (2)", "Superposición (3)"]);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Superposición (3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+
+    expect(findRow("CO-005")).toBeTruthy();
+    expect(findRow("CO-009")).toBeTruthy();
+    expect(findRow("CO-003")).toBeUndefined();
+  });
+
+  it("keeps the column filters when the tab changes", async () => {
+    await renderTable();
+
+    filterKeeping("Productor", "Luis Pérez (1)");
+    expect(findRow("CO-006")).toBeUndefined();
+
+    fireEvent.click(tab(VALID_TAB));
+    fireEvent.click(tab(INCONSISTENT_TAB));
+
+    expect(findRow("CO-006")).toBeUndefined();
+    expect(findRow("CO-003")).toBeTruthy();
   });
 
   it("filters by the search", async () => {
@@ -188,7 +477,22 @@ describe("ValidationResultsTable", () => {
     await renderTable();
 
     expect(screen.getByText("CO-007")).toBeTruthy();
-    expect(screen.queryByText("CO-001")).toBeNull();
+    expect(screen.queryByText("CO-003")).toBeNull();
+  });
+
+  it("counts the rows a search leaves", async () => {
+    setSearchParams({ search: "Marta" });
+    await renderTable();
+
+    expect(screen.getByText("1 de 5 elementos")).toBeTruthy();
+  });
+
+  it("counts the rows a column filter leaves", async () => {
+    await renderTable();
+
+    filterKeeping("Estado", "Superposición (3)");
+
+    expect(screen.getByText("2 de 5 elementos")).toBeTruthy();
   });
 
   it("titles the results with what they hold", async () => {
@@ -196,25 +500,6 @@ describe("ValidationResultsTable", () => {
 
     expect(screen.getByRole("heading", { name: "Resultado de la validación" })).toBeTruthy();
     expect(screen.getByText("7 elementos · 2 polígonos y 5 puntos")).toBeTruthy();
-  });
-
-  it("shows only the farms of the summary card chosen, until all are asked for", async () => {
-    setPathname("/es/polygons-validation");
-    setSearchParams({ status: "overlap", search: "Marta" });
-    await renderTable();
-
-    // The overlapping farms, narrowed by the search
-    expect(rowOf("CO-007")).toBeTruthy();
-    expect(screen.queryByText("Ana Gómez")).toBeNull();
-    expect(screen.queryByText("Coop. Río")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar todos" }));
-
-    // The search stays
-    expect(router.replace).toHaveBeenCalledWith(
-      "/es/polygons-validation?search=Marta",
-      { scroll: false }
-    );
   });
 
   it("goes back to the upload list to add more polygons, without starting over", async () => {
@@ -238,13 +523,13 @@ describe("ValidationResultsTable", () => {
     expect(screen.getByRole("button", { name: "Agregar más polígonos" })).toBeTruthy();
   });
 
-  it("scrolls the rows inside the frame only, so the header stays in view", async () => {
+  it("lets the page scroll the results", async () => {
     await renderTable();
 
-    const frame = screen.getByTestId("results-frame");
-    const container = frame.querySelector(".MuiTableContainer-root")!;
-    expect(getComputedStyle(frame).overflow).toBe("auto");
-    expect(getComputedStyle(container).overflowX).toBe("visible");
-    expect(getComputedStyle(container).overflowY).toBe("visible");
+    const region = screen.getByRole("region", { name: "Resultado de la validación" });
+    expect(["", "none"]).toContain(getComputedStyle(region).maxHeight);
+    const frame = within(region).getByTestId("results-frame");
+    expect(getComputedStyle(frame).overflowY).toBe("visible");
+    expect(getComputedStyle(frame.querySelector("thead")!).position).toBe("sticky");
   });
 });

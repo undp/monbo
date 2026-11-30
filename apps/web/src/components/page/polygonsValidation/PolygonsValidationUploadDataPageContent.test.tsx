@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
 import { DataContext } from "@/context/DataContext";
+import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
   InconsistentPolygonData,
@@ -20,16 +21,8 @@ vi.mock("@/api/farms", () => ({ generateFarmsData: vi.fn() }));
 vi.mock("@/api/polygonValidation", () => ({ validatePolygons: vi.fn() }));
 // The upload step itself is covered elsewhere: here it only hands rows over.
 vi.mock("@/components/page/uploadData/FarmsUploadStep", () => ({
-  FarmsUploadStep: ({
-    onSubmit,
-    keepBar,
-  }: {
-    onSubmit: (rows: unknown[]) => void;
-    keepBar?: boolean;
-  }) => (
-    <button data-keep-bar={keepBar} onClick={() => onSubmit([{ id: "A" }])}>
-      upload
-    </button>
+  FarmsUploadStep: ({ onSubmit }: { onSubmit: (rows: unknown[]) => void }) => (
+    <button onClick={() => onSubmit([{ id: "A" }])}>upload</button>
   ),
 }));
 
@@ -39,6 +32,7 @@ const farm = (id: string) =>
     id,
     polygon: {
       type: "point",
+      areaEstimated: false,
       area: 10000,
       details: { center: { lat: id.charCodeAt(0), lng: 0 }, radius: 56 },
     },
@@ -75,6 +69,7 @@ const AFTER: ValidateFarmsResponse = {
 
 const setFarmsSourcesRevision = vi.fn();
 const setReportGenerationParams = vi.fn();
+const openSnackbar = vi.fn();
 
 /** The page over real farms and results state, as the flow keeps them. */
 const Harness = () => {
@@ -86,6 +81,7 @@ const Harness = () => {
       <output data-testid="state">
         {JSON.stringify({ farms: farms?.map(({ id }) => id) ?? null, results })}
       </output>
+      <SnackbarContext.Provider value={{ openSnackbar }}>
       <DataContext.Provider
         value={makeDataContext({
           selectedCountry: "CO",
@@ -102,6 +98,7 @@ const Harness = () => {
       >
         <PolygonsValidationUploadDataPageContent />
       </DataContext.Provider>
+      </SnackbarContext.Provider>
     </>
   );
 };
@@ -131,6 +128,7 @@ const statusOf = (farmId: string) =>
 
 describe("PolygonsValidationUploadDataPageContent", () => {
   beforeEach(() => {
+    openSnackbar.mockClear();
     vi.mocked(generateFarmsData).mockResolvedValue([farm("A"), farm("B"), farm("N")]);
   });
 
@@ -202,23 +200,71 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(statusOf("A")).toBe("VALID_MANUALLY");
   });
 
-  it("keeps the bar on an emptied list while farms are loaded from it", async () => {
-    const renderWith = async (farmsData: ReturnType<typeof farm>[] | null) => {
-      const i18n = await createTestI18n("es");
-      render(
-        <I18nextProvider i18n={i18n}>
-          <DataContext.Provider
-            value={makeDataContext({ selectedCountry: "CO", farmsData, uploadSources: [] })}
-          >
-            <PolygonsValidationUploadDataPageContent />
-          </DataContext.Provider>
-        </I18nextProvider>
-      );
-      return screen.getByRole("button", { name: "upload" }).getAttribute("data-keep-bar");
-    };
+  it("sums up the validation in one notice, counting farms", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue(
+      ["A", "B", "C", "N"].map(farm)
+    );
+    vi.mocked(validatePolygons).mockResolvedValue({
+      farmResults: [
+        { farmId: "A", status: "NOT_VALID" },
+        { farmId: "B", status: "NOT_VALID" },
+        { farmId: "C", status: "NOT_VALID" },
+        { farmId: "N", status: "VALID" },
+      ],
+      inconsistencies: [overlap("A", "B"), overlap("A", "C")],
+    });
+    await renderPage();
 
-    expect(await renderWith([farm("A")])).toBe("true");
-    cleanup();
-    expect(await renderWith(null)).toBe("false");
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "Validación lista: 1 listo, 3 por revisar",
+      type: "warning",
+    });
+    const messages = openSnackbar.mock.calls.map(([{ message }]) => message);
+    expect(messages.filter((message) => /^Validación lista/.test(message))).toHaveLength(1);
+    expect(messages).not.toContain("Datos analizados correctamente");
+    expect(messages.some((message) => /Se encontr/.test(message))).toBe(false);
+  });
+
+  it("says the validation is done when nothing needs a review", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue(
+      ["A", "B", "N"].map(farm)
+    );
+    vi.mocked(validatePolygons).mockResolvedValue({
+      farmResults: ["A", "B", "N"].map((farmId) => ({ farmId, status: "VALID" })),
+      inconsistencies: [],
+    });
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledTimes(1);
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "Validación lista: 3 listos",
+      type: "success",
+    });
+  });
+
+  it("keeps the dropped manual validations as their own warning", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue(
+      ["A", "B", "C"].map(farm)
+    );
+    // A, validated manually over B before, now also overlaps C
+    vi.mocked(validatePolygons).mockResolvedValue({
+      farmResults: ["A", "B", "C"].map((farmId) => ({
+        farmId,
+        status: "NOT_VALID",
+      })),
+      inconsistencies: [overlap("A", "B"), overlap("A", "C")],
+    });
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: expect.stringContaining("Se quitó 1 validación manual"),
+      type: "warning",
+    });
   });
 });

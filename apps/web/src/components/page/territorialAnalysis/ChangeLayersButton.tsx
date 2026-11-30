@@ -14,21 +14,26 @@ import { localizedPath } from "@/utils/languageChange";
  * results on screen (an unanalysed draft is dropped). That page starts nothing
  * until "Analizar" is pressed, and the results don't change until it succeeds.
  */
-export const ChangeLayersButton: React.FC = () => {
-  const { t, i18n } = useTranslation();
+export const useChangeLayers = () => {
+  const { i18n } = useTranslation();
   const router = useRouter();
   const { setAnalysisDraft } = useContext(DataContext);
+
+  return () => {
+    setAnalysisDraft(null);
+    router.push(localizedPath("/territorial-analysis/layers", i18n.language));
+  };
+};
+
+export const ChangeLayersButton: React.FC = () => {
+  const { t } = useTranslation();
+  const changeLayers = useChangeLayers();
 
   return (
     <Button
       variant="outlined"
       startIcon={<LayersOutlinedIcon />}
-      onClick={() => {
-        setAnalysisDraft(null);
-        router.push(
-          localizedPath("/territorial-analysis/layers", i18n.language)
-        );
-      }}
+      onClick={changeLayers}
       sx={{ height: PAGE_ACTION_HEIGHT, whiteSpace: "nowrap" }}
     >
       {t("territorialAnalysis:results.changeLayers")}

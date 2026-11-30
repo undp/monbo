@@ -26,11 +26,15 @@ The stage 2 selection page (`/territorial-analysis/layers`) SHALL show the selec
 layers in a "Capas para el análisis" section, grouped by category in the order `GET /categories`
 returns them. The section SHALL link "Cómo leer cada capa" to the methodology page, opened in a new
 tab. Each category SHALL be a card with its icon, color, name and description in the UI language,
-and how many of its layers are ticked out of how many it has ("3 de 3 capas"). Each layer SHALL be
-a card with a checkbox, its name and, when known, its source, its period
-(`baseline → comparedAgainst`) and its resolution; a ticked layer's card SHALL be outlined in its
-category's color. A category with no layer for the country SHALL NOT be shown. Ticking a layer
-SHALL NOT start the analysis.
+how many of its layers are ticked out of how many it has ("3 de 3 capas"), and a button that ticks
+all its layers ("Seleccionar todas") or, when all are ticked, unticks them ("Quitar todas"). Each
+layer SHALL be a card with a checkbox, its name and, when known, its source, its period
+(`baseline → comparedAgainst`) and its resolution. The resolution SHALL be shown short ("30 × 30
+m" for "30 x 30 metros (correspondiente a…)"), with the full text in a tooltip when it was
+shortened; no badge SHALL be in uppercase. A ticked layer's card SHALL be outlined in the flow's
+blue with a checked box; an unticked card SHALL stay neutral, also on hover. A category with no
+layer for the country SHALL NOT be shown. Ticking a layer, or a whole category, SHALL NOT start
+the analysis.
 
 #### Scenario: Three categories in Colombia
 
@@ -42,8 +46,19 @@ SHALL NOT start the analysis.
 #### Scenario: Ticking layers
 
 - **WHEN** the user ticks two of the three deforestation layers
-- **THEN** the deforestation card reads "2 de 3 capas", the two layer cards are outlined in the
-  category's color, and no analysis starts
+- **THEN** the deforestation card reads "2 de 3 capas", the two layer cards are outlined in blue,
+  and no analysis starts
+
+#### Scenario: Selecting a whole category
+
+- **WHEN** the user presses "Seleccionar todas" on the deforestation card
+- **THEN** its three layers are ticked, the card reads "3 de 3 capas", the button reads "Quitar
+  todas", and no analysis starts
+
+#### Scenario: A long resolution
+
+- **WHEN** a layer's resolution is "30 x 30 metros (correspondiente a la resolución de Landsat)"
+- **THEN** its badge reads "30 × 30 m" and its tooltip the full text
 
 ### Requirement: The polygon subset is chosen on the page
 
@@ -215,17 +230,22 @@ when any of them classifies it `unknown`; otherwise `ok`.
 
 The stage 2 results table SHALL be in a "Resultado por polígono y capa" section, subtitled
 "Porcentaje del polígono que coincide con cada capa", with the search and the map toggle in the
-section's header. It SHALL use the flow's table style: the ID in blue, uppercase headers, and the
-farm columns ID and Productor. It SHALL show a header row that groups the layer columns by
-category, with the category's icon, color and name over its layers, and layer columns ordered by
-category. Each cell SHALL be a pill with the result of its layer for the farm: a check and the
-category's `ok` label when `ok`; the finding percentage and the category's `flagged` label when
-`flagged`, in the flagged color; "Sin dato" when `unknown`. The finding SHALL be `value` for
-`avoid` and `1 − value` for `required`. A flagged finding SHALL never read as "0%" nor as the
-threshold itself: with a threshold of 0, a finding under 0.1% reads "< 0,1%"; with a threshold of
-5, a finding of 5.04% reads "> 5%". The table SHALL keep its search, sorting and per-layer `ok`
-counter, and SHALL keep the props the report stage uses (`tableProps`, `mapsSubset`); the report
-stage SHALL keep its own farm columns.
+section's header. It SHALL be the shared results table (see `results-data-table`) in the flow's
+table style: the ID in blue, uppercase headers, and the farm columns ID and Productor. It SHALL show
+a header row that groups the layer columns by category, with the category's icon, color and name
+over its layers, and layer columns ordered by category. Each cell SHALL be a pill with the result
+of its layer for the farm: a check and the category's `ok` label when `ok`; the finding percentage
+and the category's `flagged` label when `flagged`, in the flagged color; "Sin dato" when `unknown`.
+The finding SHALL be `value` for `avoid` and `1 − value` for `required`. A flagged finding SHALL
+never read as "0%" nor as the threshold itself: with a threshold of 0, a finding under 0.1% reads
+"< 0,1%"; with a threshold of 5, a finding of 5.04% reads "> 5%".
+
+Every column SHALL sort: ID (as numbers when every ID is a number), Productor (ignoring accents),
+and each layer by its finding. ID and Productor SHALL filter by value. Each layer column SHALL
+filter by result class, listing the category's `ok` label, its `flagged` label and "Sin dato" with
+how many farms have each; a layer without a category lists only "Sin dato". The table SHALL keep
+its search and its footer row with each layer's `ok` counter; the footer SHALL be hidden while the
+search or any column filter narrows the rows, since the counters count every farm.
 
 #### Scenario: A farm outside the agricultural frontier
 
@@ -258,23 +278,37 @@ stage SHALL keep its own farm columns.
 #### Scenario: Searching
 
 - **WHEN** the user types "CO-0002" in the section's search
-- **THEN** the table shows only that farm
+- **THEN** the table shows only that farm, and the footer row of counters is hidden
+
+#### Scenario: Filtering a layer by result
+
+- **WHEN** GFW has 3 farms "Libre de deforestación", 1 "Con deforestación" and 1 "Sin dato", and
+  the user keeps only "Con deforestación" in GFW's menu
+- **THEN** the table shows that farm, GFW's header shows the filled funnel, and the footer row of
+  counters is hidden
 
 ### Requirement: The map uses the layer's category
 
 The stage 2 map view SHALL name its farm groups with the selected layer's category labels
 (`flagged`, `ok`, and "Sin dato" when it has farms), classify farms with that category's rule,
 and group the layer selector by category, with the category's color and icon. A layer's counter
-of farms without findings SHALL show the category's icon on the theme's success color (green),
-never on the category's color, so it doesn't read as a finding. A farm with no data SHALL read
-"Sin dato" in its group, its chip and the counters alike. Layer tiles SHALL keep their current
-color.
+of farms without findings SHALL show the category's icon in white on the theme's success color
+(green), never on the category's color, so it doesn't read as a finding. The icon SHALL be white
+wherever the counter is shown: in the layer selector, open or closed, and in the results table's
+footer. A farm with no data SHALL read "Sin dato" in its group, its chip and the counters alike.
+Layer tiles SHALL keep their current color.
 
 #### Scenario: Selecting a frontier layer on the map
 
 - **WHEN** the user selects UPRA in the map's layer selector
 - **THEN** the groups read "Fuera de la frontera agrícola" and "Dentro de la frontera agrícola",
   and a farm with value `0.82` is in the first one
+
+#### Scenario: The counter in the closed selector
+
+- **WHEN** the user opens "Ver mapa" after viewing the results table, and the selector shows the
+  chosen layer with its counter
+- **THEN** the counter's category icon is white on the green, as in the table's footer
 
 ### Requirement: Stage 2 texts are translated
 
@@ -288,20 +322,27 @@ descriptions and result labels SHALL be shown in the UI language from the texts 
 
 ### Requirement: The results page follows the flow's layout
 
-The stage 2 results page (`/territorial-analysis`) SHALL use the flow's page layout, as wide as the
-stepper. Its head SHALL show "Etapa 2 de 3", the title "Resultados del análisis territorial", and
-how many polygons were crossed with how many layers of the country. "Cambiar capas" and the
-download (Excel or GeoJSON) SHALL be at the head's right. "Cambiar capas" SHALL open
+The stage 2 results page (`/territorial-analysis`) SHALL use the flow's page layout at the screen's
+full width, so the results table can use it; the flow header's stepper keeps its own width. Its
+head SHALL show "Etapa 2 de 3", the title "Resultados del análisis territorial", and how many
+polygons were crossed with how many layers of the country. "Cambiar capas" and the download (Excel
+or GeoJSON) SHALL be at the head's right. "Cambiar capas" SHALL open
 `/territorial-analysis/layers` with the choices of the results on screen. The section's
 "Ver en el mapa" SHALL switch it to the map (`?view=map`), and the map SHALL offer "Ver tabla" to
-switch back. The page SHALL end with the next-stage card for "Reporte", whose "Continuar" opens the
-report layer modal.
+switch back. The page SHALL end with the flow's step footer: how many farms have no findings, have findings
+and have no data across the analysed categories, "Cambiar capas" as its back link (as the head's
+button), and "Ir al reporte", which opens `/report-generation`.
 
 #### Scenario: The head
 
 - **WHEN** 5 polygons were analysed with 5 layers in Colombia
 - **THEN** the head reads "Resultados del análisis territorial" and "5 polígonos cruzados con 5
   capas de Colombia.", with "Cambiar capas" and the download at its right
+
+#### Scenario: A wide screen
+
+- **WHEN** the user opens the results on a 1920 px wide screen
+- **THEN** the head, the summary cards and the table span the page's width, not 1,180 px
 
 #### Scenario: To the map and back
 
@@ -312,6 +353,12 @@ report layer modal.
 
 - **WHEN** the user presses "Cambiar capas"
 - **THEN** the browser goes to `/territorial-analysis/layers` with the analysed layers ticked
+
+#### Scenario: The footer
+
+- **WHEN** 7 farms were analysed and 1 has no findings, 4 have findings and 2 have no data
+- **THEN** the footer reads "1 sin observaciones", "4 con observaciones" and "2 sin dato", and
+  "Ir al reporte" opens `/report-generation`
 
 ### Requirement: Analysed layer texts follow the UI language
 
@@ -381,4 +428,168 @@ beside the list, as before.
 
 - **WHEN** the user opens the map view on a 1280 px wide screen
 - **THEN** the map fills the height beside the 320 px farm list, as before
+
+### Requirement: The layers page's footer says what is missing and leads back
+
+The layers page SHALL end with the flow's step footer: how many polygons are analysed and how many
+layers in how many categories are ticked, a "Volver" link and "Analizar". "Volver" SHALL open the
+validation results when the polygons were validated, and the stage 2 upload otherwise. While no
+layer is ticked, "Analizar" SHALL be off and the footer SHALL say "Elige al menos una capa.".
+
+#### Scenario: No layer ticked
+
+- **WHEN** the user unticks every layer
+- **THEN** "Analizar" is off and the footer says "Elige al menos una capa."
+
+#### Scenario: Back after a validation
+
+- **WHEN** the polygons were validated and the user presses "Volver"
+- **THEN** the browser goes to `/polygons-validation`
+
+### Requirement: The results table labels its totals and links to how to read the layers
+
+The stage 2 results table's footer row of counters SHALL be labelled "Total sin observaciones" in
+its Productor cell, so the counters under the layer columns read as totals. The label SHALL be
+generic, since each category names its `ok` result differently. The cell of the category row over
+the ID and Productor columns SHALL hold one link, "Cómo leer cada capa", to the methodology's layers
+section (`/documentation#layers`, in the UI's language), opening in a new tab. The table SHALL have
+no per-row explanation of why layers disagree.
+
+#### Scenario: The total row
+
+- **WHEN** the results show the footer row of counters, with 3 farms free of deforestation in GFW
+- **THEN** the row reads "Total sin observaciones" under Productor and "3" under GFW
+
+#### Scenario: The footer row is hidden
+
+- **WHEN** the user searches a farm
+- **THEN** neither the counters nor "Total sin observaciones" show
+
+#### Scenario: How to read the layers
+
+- **WHEN** the user presses "Cómo leer cada capa" above the ID and Productor headers
+- **THEN** the methodology's layers section opens in a new tab
+
+### Requirement: Left-out polygons can be validated from the subset banner
+
+While the layers page's subset is "Solo los válidos" and it leaves out at least one polygon, the
+banner that names them SHALL offer "Validarlos ahora" ("Validarlo ahora" for one), a link to the stage
+1 results on their "Polígonos inconsistentes" tab (`/polygons-validation?status=inconsistent`, in the
+UI's language). Without polygons left out, or with "Todos", the link SHALL NOT show.
+
+#### Scenario: Three polygons left out
+
+- **WHEN** the subset is "Solo los válidos" and F05, F06 and F10 didn't pass the validation
+- **THEN** the banner reads "F05, F06, F10 quedan fuera porque no pasaron la validación." with
+  "Validarlos ahora", which opens `/polygons-validation?status=inconsistent`
+
+#### Scenario: Every polygon chosen
+
+- **WHEN** the user chooses "Todos"
+- **THEN** the banner shows no "Validarlos ahora"
+
+### Requirement: The results map frames the farms
+
+The results map SHALL open on the selected country's bounding box and SHALL fit the farms it
+shows as soon as its area on the page has a width and a height, also when that area only gets
+its size after the map was created. It SHALL fit them again when the set of farms it shows
+changes, and SHALL NOT refit when the user pans, zooms or the page is resized afterwards.
+
+#### Scenario: Opening the map view
+
+- **WHEN** the user opens the map view of an analysis of 5 farms in Colombia
+- **THEN** the map shows the 5 farms framed, not the continent
+
+#### Scenario: A map laid out after it was created
+
+- **WHEN** the map is created while its area has no height and the area gets its height later
+- **THEN** the map fits the farms once the area has its height
+
+#### Scenario: The user's zoom is kept
+
+- **WHEN** the user zooms into one farm and the window is resized
+- **THEN** the map keeps the user's zoom
+
+### Requirement: The layer is see-through, with an opacity control
+
+The layer's tiles SHALL be drawn at 50 % opacity when the map opens. The legend SHALL offer an
+opacity control from 0 % to 100 %, named "Opacidad de la capa", that changes the tiles' opacity
+without loading them again. The farms SHALL be drawn as outlines, without a fill.
+
+#### Scenario: Default opacity
+
+- **WHEN** the user opens the map view
+- **THEN** the layer's tiles are drawn at 50 % opacity and the farms' outlines and the satellite
+  image show through them
+
+#### Scenario: Changing the opacity
+
+- **WHEN** the user moves "Opacidad de la capa" to 80 %
+- **THEN** the tiles are drawn at 80 % opacity and no tile is requested again
+
+### Requirement: The legend folds and the farm's detail is in the side panel
+
+The legend SHALL have a button that hides its body ("Ocultar leyenda") and shows it again
+("Mostrar leyenda"), and SHALL say whether it is expanded. Choosing a farm, in the list or on the
+map, SHALL show its detail (producer, ID, area, crop type and the selected layer's result) in
+the side panel, in a section named "Detalle del polígono", and SHALL NOT show a card over the
+map. "Cerrar detalle", or a click on the map away from the farms, SHALL close the detail and show
+every farm again. An area that could not be computed SHALL read "—".
+
+#### Scenario: Folding the legend
+
+- **WHEN** the user presses "Ocultar leyenda"
+- **THEN** the legend shows only the layer's name and "Mostrar leyenda", and the farm under it is
+  visible
+
+#### Scenario: A farm's detail
+
+- **WHEN** the user clicks farm F01 on the map
+- **THEN** the side panel shows "Detalle del polígono" with F01's producer, ID, area, crop type and
+  result, and nothing covers the map
+
+#### Scenario: Closing the detail
+
+- **WHEN** the detail of F01 is open and the user presses "Cerrar detalle"
+- **THEN** the detail closes and the map shows every farm of the list
+
+### Requirement: The farm list names the active filter
+
+The first row of the map's farm list SHALL be named after the active result filter, with its
+count ("Con deforestación (2)"), not "Todos". While a search is active the list SHALL have no
+first row, as before.
+
+#### Scenario: Filter on flagged farms
+
+- **WHEN** the filter "Con deforestación" is active and two farms are flagged
+- **THEN** the list's first row reads "Con deforestación (2)"
+
+### Requirement: Stage 2's upload says what it is for
+
+Stage 2's upload page (`/territorial-analysis/upload-data`), opened without loaded polygons,
+SHALL read "Sube polígonos ya validados para cruzarlos con capas." under its title. With polygons
+loaded it SHALL keep its current subtitle.
+
+#### Scenario: Direct entry to stage 2
+
+- **WHEN** the user opens stage 2 from the start page with nothing loaded
+- **THEN** the upload page reads "Sube polígonos ya validados para cruzarlos con capas."
+
+### Requirement: The summary cards explain "sin dato"
+
+A category's summary card SHALL show how many farms have findings and how many are "sin dato".
+When at least one farm is "sin dato", that count SHALL be a control with a hint that states the
+rule (a farm is "sin dato" in a category when none of its layers flags it and at least one has no
+result for it) and lists the IDs of those farms, at most 10, followed by how many more there are.
+
+#### Scenario: Two layers free, one without data
+
+- **WHEN** F07 is "Libre" in two deforestation layers and has no result in the third, and the user
+  points at or focuses "1 sin dato"
+- **THEN** the hint states the rule and lists "F07"
+
+#### Scenario: Many farms without data
+
+- **WHEN** 25 farms are "sin dato" in a category
+- **THEN** the hint lists 10 IDs and "y 15 más"
 

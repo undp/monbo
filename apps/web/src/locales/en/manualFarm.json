@@ -47,7 +47,8 @@
     "discard": {
       "part": "Discard part",
       "hole": "Discard hole"
-    }
+    },
+    "finishHint": "A polygon needs at least {{min}} vertices ({{count}} of {{min}})"
   },
   "goTo": {
     "title": "Go to coordinates",
@@ -83,6 +84,7 @@
     "part": "Close or discard the part to add the farm.",
     "hole": "Close or discard the hole to add the farm."
   },
+  "missingFields": "Missing: {{fields}}.",
   "fields": {
     "mandatoryTitle": "Production data",
     "optionalTitle": "Optional",
@@ -97,12 +99,28 @@
     "association": "Cooperative",
     "documents": "Documents",
     "documentName": "Document name {{number}}",
-    "documentUrl": "Document link {{number}}"
+    "documentUrl": "Document link {{number}}",
+    "unitOptions": {
+      "kg": "kg (kilograms)",
+      "t": "t (tonnes)",
+      "qq": "qq (quintals)",
+      "other": "Other"
+    },
+    "otherUnit": "Other unit"
   },
   "fieldErrors": {
     "required": "Mandatory",
     "number": "Enter a number, e.g. 1,200.5",
     "positive": "Must be greater than 0",
     "url": "Enter a link starting with http:// or https://"
+  },
+  "crops": {
+    "cocoa": "Cocoa",
+    "coffee": "Coffee",
+    "oilPalm": "Oil palm",
+    "soy": "Soy",
+    "rubber": "Rubber",
+    "wood": "Wood",
+    "cattle": "Cattle"
   }
 }

@@ -46,26 +46,25 @@ outside these routes SHALL have no current stage and SHALL NOT show the flow hea
 
 Every stage page SHALL show, below the application header, a flow header with a forest
 background that holds:
-- "Análisis en {country} · Cambiar país", where `{country}` is the selected country's name in
-  the current language and "Cambiar país" goes to the landing page;
-- the note "Gratis · tus polígonos no se guardan en nuestros servidores";
+- the note "Gratis · tus polígonos no se guardan en nuestros servidores", in a solid colour;
 - the stage stepper.
 
-The background image SHALL be served by the web app itself, without requests to third parties.
-The header's and the stepper's titles SHALL use the application's heading font when it is
-defined (`--font-heading`) and the body font otherwise.
+The flow header SHALL NOT name the country nor offer to change it: the application header's
+country selector does both. The background image SHALL be served by the web app itself, without
+requests to third parties. The header's and the stepper's titles SHALL use the application's
+heading font when it is defined (`--font-heading`) and the body font otherwise.
 
 #### Scenario: Header on the validation page
 
 - **WHEN** the selected country is CO, the language is Spanish and the user opens
   `/polygons-validation/upload-data`
-- **THEN** the flow header reads "Análisis en Colombia · Cambiar país" and shows the free-use note
-  and the stepper
+- **THEN** the flow header shows the free-use note and the stepper, and neither "Análisis en
+  Colombia" nor "Cambiar país"
 
 #### Scenario: Changing the country
 
-- **WHEN** the user presses "Cambiar país"
-- **THEN** the browser goes to the landing page, where the country is chosen
+- **WHEN** the user wants another country while on a stage page
+- **THEN** the application header's country selector offers it, with the usual confirmation
 
 ### Requirement: Each stage's state is derived from the flow in the browser
 
@@ -74,12 +73,13 @@ whether polygon validation results exist and whether analysis results exist in t
 flow state. No new state SHALL be stored, on the server or in the browser, to compute it.
 
 - Stage 1: "Estás aquí" on stage 1; otherwise "Completada" when validation results exist;
-  otherwise "Sin realizar · opcional".
+  otherwise "Sin realizar · recomendado".
 - Stage 2: "Estás aquí" on stage 2; otherwise "Completada" when analysis results exist;
-  otherwise "Puedes ir directo" before stage 2, and "Sin realizar · opcional" after it.
+  otherwise "Puedes ir directo" before stage 2, and "Sin realizar · recomendado" after it.
 - Stage 3: "Estás aquí" on stage 3; otherwise "Disponible" when analysis results exist;
   otherwise "Con los resultados de la etapa 2".
 
+A stage SHALL read "Disponible" or "Puedes ir directo" only when pressing it opens it.
 Results that were invalidated because a layer changed SHALL NOT count as analysis results.
 
 #### Scenario: Normal entry
@@ -97,7 +97,7 @@ Results that were invalidated because a layer changed SHALL NOT count as analysi
 #### Scenario: Direct entry to stage 2
 
 - **WHEN** the user opens stage 2 without having validated any polygon
-- **THEN** stage 1 is "Sin realizar · opcional" and stage 2 is "Estás aquí"
+- **THEN** stage 1 is "Sin realizar · recomendado" and stage 2 is "Estás aquí"
 
 #### Scenario: Analysis finished
 
@@ -210,27 +210,6 @@ bars SHALL be hidden, and the flow header SHALL fit the viewport's width.
 - **THEN** the three stages are stacked, and the flow header and the stepper add no horizontal
   scroll
 
-### Requirement: A next-stage card closes stages 1 and 2
-
-The validation results page SHALL end with a "Siguiente etapa" card for "Análisis territorial",
-and the analysis results page with one for "Reporte". Each card SHALL show the next stage's
-number, its name, a one-line description and a "Continuar" button. "Continuar" SHALL go to the
-stage 2 layers page from stage 1, where the polygon subset and the layers are chosen, and to
-`/report-generation` from stage 2, where the report's polygons and layers are chosen. Neither
-opens a dialog. These cards SHALL replace the fixed footer's "Analizar" and "Crear reporte"
-buttons. Stage 3 SHALL have no next-stage card.
-
-#### Scenario: From validation to analysis
-
-- **WHEN** the user is on the validation results and presses "Continuar" on the card
-- **THEN** the browser goes to `/territorial-analysis/layers`, with the polygon subset and the
-  layer choice
-
-#### Scenario: From analysis to report
-
-- **WHEN** the user is on the analysis results and presses "Continuar" on the card
-- **THEN** the browser goes to `/report-generation`, and no dialog opens
-
 ### Requirement: The application header has no stage buttons
 
 The application header SHALL NOT show buttons for the validation, analysis and report modules:
@@ -266,4 +245,79 @@ namespace, with every key in `es` and `en`.
 - **WHEN** the language is English
 - **THEN** the stepper reads "Validation", "Territorial analysis" and "Report", with their states in
   English
+
+### Requirement: Every flow page ends with one step footer
+
+The flow's pages SHALL move forward through one shared footer, fixed to the bottom of the viewport.
+The footer SHALL show the page's counts at its left and its actions at its right: at most one
+"back" link, and exactly one filled blue button, named with a verb and an object (never
+"Continuar"). Only the report page MAY add a second, outlined, button. When the filled button is
+off, the footer SHALL say why next to the counts, and the button SHALL point at that text as its
+description. The page SHALL leave room under its content at least as tall as the footer, so its
+last row can always be scrolled above the footer.
+
+#### Scenario: The button is off
+
+- **WHEN** a flow page's footer has its button off with the reason "Elige al menos una capa."
+- **THEN** the footer shows "Elige al menos una capa." at its left, and the button's accessible
+  description is that text
+
+#### Scenario: The end of a long page
+
+- **WHEN** a flow page with a footer is scrolled to its end
+- **THEN** its last row is fully visible above the footer
+
+#### Scenario: One filled button
+
+- **WHEN** any flow page shows its footer
+- **THEN** the footer has exactly one contained (filled) button
+
+### Requirement: The progress bars fill only with finished stages
+
+Each of the stepper's two bars SHALL be empty until the stage before it is done or the user is
+past it, and full after that. A bar SHALL NOT be partly filled while the user is on the stage
+before it.
+
+#### Scenario: On stage 1 with nothing done
+
+- **WHEN** the user opens stage 1 with nothing loaded
+- **THEN** both bars are empty
+
+#### Scenario: Validation finished, still on stage 1
+
+- **WHEN** the polygons were validated and the user is still on stage 1
+- **THEN** the first bar is full and the second is empty
+
+#### Scenario: On stage 2 before the analysis
+
+- **WHEN** the user is on stage 2 without analysis results
+- **THEN** the first bar is full and the second is empty
+
+### Requirement: A stage page opens at its top
+
+Opening a flow page, from the stepper, a footer button or the header, SHALL show the page from its
+top, with the flow header and the stepper in view. Changing only the page's query (a tab, a
+filter, the map view) SHALL NOT move the page.
+
+#### Scenario: From the validation results to the layers
+
+- **WHEN** the user has scrolled to the bottom of the validation results and opens the layers page
+- **THEN** the layers page shows from its top, with the stepper in full
+
+#### Scenario: Changing the validation tab
+
+- **WHEN** the user switches from "Polígonos inconsistentes" to "Polígonos válidos"
+- **THEN** the page doesn't scroll
+
+### Requirement: The stepper is a glass panel over the forest image
+
+The stepper SHALL draw its stages on a translucent white panel (`rgba(255, 255, 255, 0.08)`) with
+a background blur over the flow header's forest image and a hairline translucent border. A locked
+stage's name SHALL be dimmed, and every stage's state line SHALL be drawn lighter than its name.
+
+#### Scenario: A locked stage 3
+
+- **WHEN** the user is on stage 1 without analysis results
+- **THEN** the stepper is the translucent blurred panel, "Reporte" is dimmed and "Con los
+  resultados de la etapa 2" is drawn lighter than the stage names
 

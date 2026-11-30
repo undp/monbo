@@ -2562,6 +2562,11 @@
             "title": "Area",
             "type": "number"
           },
+          "areaEstimated": {
+            "default": false,
+            "title": "Areaestimated",
+            "type": "boolean"
+          },
           "details": {
             "$ref": "#/components/schemas/PointDetails"
           },
@@ -2574,7 +2579,8 @@
         "required": [
           "type",
           "details",
-          "area"
+          "area",
+          "areaEstimated"
         ],
         "title": "PointSummary",
         "type": "object"

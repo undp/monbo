@@ -56,7 +56,7 @@ export const RasterDropZone: React.FC<{ onFile: (file: File) => void }> = ({
       >
         <FileUploadOutlinedIcon />
       </Box>
-      <Box sx={{ fontSize: 18, fontWeight: 500, color: "text.primary" }}>
+      <Box sx={{ fontSize: 20, fontWeight: 500, color: "text.primary" }}>
         {isDragActive ? t("admin:raster:drop:active") : t("admin:raster:drop:title")}
       </Box>
       <Box sx={{ fontSize: 14, color: "text.secondary" }}>
@@ -65,7 +65,7 @@ export const RasterDropZone: React.FC<{ onFile: (file: File) => void }> = ({
       <Button variant="contained" onClick={open} sx={rasterButtonSx}>
         {t("admin:raster:drop:button")}
       </Button>
-      <Box sx={{ fontSize: 13, color: "text.secondary" }}>
+      <Box sx={{ fontSize: 14, color: "text.secondary" }}>
         {t("admin:raster:drop:hint")}
       </Box>
     </Box>

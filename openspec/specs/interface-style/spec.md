@@ -47,12 +47,21 @@ The web's notices (snackbars), its loading screen and its progress dialogs SHALL
 
 ### Requirement: Icon-only controls are named
 
-Every control that shows only an icon SHALL have an accessible name in the user's language, and a button that opens a menu of formats SHALL say what it does in its text.
+Every control that shows only an icon SHALL have an accessible name in the user's language. The
+download of the validation results and of the analysis results SHALL be an outlined button that
+shows only the download icon, named "Descargar" ("Download" in English), with that name in a
+tooltip, and SHALL open the list of formats. The report page's "Descargar" SHALL keep its text.
 
 #### Scenario: Downloading the results
 
 - **WHEN** the user looks for the download on the validation or analysis results
-- **THEN** an outlined button reads "Descargar" and opens the list of formats
+- **THEN** an outlined button shows only the download icon, a screen reader announces it as
+  "Descargar", hovering it shows "Descargar", and pressing it opens the list of formats
+
+#### Scenario: The report's download
+
+- **WHEN** the user is on the report page
+- **THEN** its download button reads "Descargar" in its text
 
 #### Scenario: The detail map's controls
 
@@ -86,4 +95,252 @@ the stage pages' light blue (`#f4f9fd`).
 
 - **WHEN** the user opens the methodology page
 - **THEN** the "Metodología" eyebrow is painted in a green with at least 4.5:1 contrast on its background
+
+### Requirement: Secondary and status texts meet AA contrast
+
+The web's secondary text color (subtitles, table headers, helper texts), the "Listo" status text,
+the overlap warning text and the start page's category chips SHALL have a contrast of at least
+4.5:1 against every background the app draws them on. They SHALL be defined once, as tokens, and
+components SHALL read them from there.
+
+#### Scenario: A table header
+
+- **WHEN** the validation results table shows its column headers in the secondary color
+- **THEN** the headers have at least 4.5:1 contrast against the table's white background
+
+#### Scenario: The "Listo" badge
+
+- **WHEN** a farm passes the validation and its status reads "Listo"
+- **THEN** the green text has at least 4.5:1 contrast against the badge's light green background
+
+#### Scenario: The start page's category chips
+
+- **WHEN** the start page shows "Deforestación", "Áreas protegidas" and "Frontera agrícola"
+- **THEN** each chip's text has at least 4.5:1 contrast against its tint
+
+### Requirement: The six type sizes are defined once
+
+The web SHALL define its six font sizes (12, 14, 16, 20, 28 and 42 px) in one module, and every
+text variant of the theme SHALL resolve to one of them. A test SHALL fail when a swept source file
+sets a font size outside the six.
+
+#### Scenario: A theme heading
+
+- **WHEN** a component renders `Typography` with the `h1` variant and no size of its own
+- **THEN** its font size is 42 px
+
+#### Scenario: A size off the scale
+
+- **WHEN** a swept file sets `fontSize: 13.5`
+- **THEN** the type-scale test fails and names the file, the line and 13.5
+
+### Requirement: Notices close on their own and stay clear of the footer
+
+A success or information notice SHALL close by itself after 6 seconds; a warning or an error SHALL
+stay until the user closes it. Notices SHALL show above the flow's step footer, never over it.
+Success and information notices SHALL be announced politely (`role="status"`), and warnings and
+errors as alerts (`role="alert"`), inside a live region that exists before any notice opens.
+
+#### Scenario: A success notice
+
+- **WHEN** a success notice opens and the user does nothing
+- **THEN** it closes after 6 seconds
+
+#### Scenario: A warning notice
+
+- **WHEN** a warning notice opens and the user does nothing for a minute
+- **THEN** it is still open
+
+#### Scenario: A page with a step footer
+
+- **WHEN** a notice opens on a page whose step footer is 72 px tall
+- **THEN** the notice's bottom edge is above the footer
+
+### Requirement: Text uses a six-size type scale
+
+Every text size of the web app SHALL be one of six sizes: 12, 14, 16, 20, 28 and 42 px. This holds
+for the start page, the flow, the methodology page and the admin, and for the size of an icon glyph
+set through `fontSize`. A decorative illustration larger than 42 px SHALL be sized by its width and
+height, not by its font size. The PDF report built in the browser is outside this rule: it keeps its
+own scale in points. A guard test SHALL fail when a swept source file sets a size off the scale,
+whether through `fontSize` (a number, a `"<N>px"` string, or a responsive object) or through a
+`font:` shorthand.
+
+#### Scenario: A page title
+
+- **WHEN** the user opens the validation results on a 1366 px wide screen
+- **THEN** the page title "Valida tus polígonos" is 28 px
+
+#### Scenario: A table header
+
+- **WHEN** the user looks at a results table's column headers
+- **THEN** they are 12 px
+
+#### Scenario: An off-scale size in a swept file
+
+- **WHEN** a developer writes `fontSize: 13` in a component of the flow and runs the web tests
+- **THEN** the type-scale test fails and names that file, line and value
+
+#### Scenario: The PDF report
+
+- **WHEN** the user downloads the PDF report
+- **THEN** its texts keep the report's own sizes in points
+
+### Requirement: The start page keeps its fit on the type scale
+
+The start page and the shared components SHALL use only the six sizes of the type scale. The start
+page's headline SHALL be 42 px from the `md` breakpoint up and 28 px below it. Its lead paragraph
+and its step cards' titles SHALL be 16 px, so the hero, the three step cards and the
+"Empezar en {país}" button still fit a 1366×768 viewport without scrolling. On a roomy screen
+(at least 1440×860) the lead SHALL be 20 px and the headline SHALL stay at 42 px.
+
+#### Scenario: Laptop screen
+
+- **WHEN** the start page is opened at a 1366×768 viewport
+- **THEN** the headline is 42 px, the lead 16 px, and the three step cards and the
+  "Empezar en …" button are visible without scrolling
+
+#### Scenario: Phone
+
+- **WHEN** the start page is opened at a 390×844 viewport
+- **THEN** the headline is 28 px
+
+#### Scenario: A chip of a layer category
+
+- **WHEN** the methodology page shows a category chip
+- **THEN** its text is 12 px
+
+### Requirement: The upload step is on the type scale
+
+The upload step of stages 1 and 2 and the manual drawing modal SHALL use only the six sizes of the
+type scale. A method card's description and its "selected" badge SHALL be 12 px, the drawing toolbar's
+buttons 14 px, and the small uppercase labels over a group of controls 12 px.
+
+#### Scenario: Method cards
+
+- **WHEN** the user opens `/polygons-validation/upload-data`
+- **THEN** each method card's title is 14 px, and its description and "selected" badge 12 px
+
+#### Scenario: The drawing modal
+
+- **WHEN** the user opens "Dibujar en el mapa"
+- **THEN** the toolbar's buttons are 14 px and the coordinate list's part headings 12 px
+
+### Requirement: The results screens are on the type scale
+
+The validation results and the territorial analysis pages (layer selection, results table, summary
+cards and map view) SHALL use only the six sizes of the type scale. A summary card's main number
+SHALL be 28 px. A layer card's resolution and period tags SHALL be 12 px. An illustration larger
+than 42 px, such as the empty results' Monbo icon, SHALL keep its size through its width and height.
+
+#### Scenario: Summary cards
+
+- **WHEN** the user opens the validation results or the territorial results
+- **THEN** each summary card's main number is 28 px
+
+#### Scenario: A layer card's tags
+
+- **WHEN** the user opens `/territorial-analysis/layers`
+- **THEN** each layer's resolution and period tags are 12 px
+
+#### Scenario: Empty results
+
+- **WHEN** a search leaves the validation results empty
+- **THEN** the Monbo illustration is still 64 px wide and tall
+
+### Requirement: The report page and the methodology page are on the type scale
+
+The report page (`/report-generation`, its controls and preview panel) and the methodology page
+(`/documentation`) SHALL use only the six sizes of the type scale. The methodology page's title SHALL
+be 28 px below the `md` breakpoint and 42 px from it up. Its section headings SHALL be 28 px. The
+preview panel's empty-state illustration SHALL keep its 56 px through its width and height. The PDF
+report the page downloads SHALL keep its own sizes.
+
+#### Scenario: Methodology title
+
+- **WHEN** the user opens `/documentation` on a 1366 px wide screen
+- **THEN** the page title is 42 px and each section heading 28 px
+
+#### Scenario: Methodology on a phone
+
+- **WHEN** the user opens `/documentation` on a 390 px wide screen
+- **THEN** the page title and the section headings are 28 px
+
+#### Scenario: The preview's empty state
+
+- **WHEN** the user opens the report page before generating a preview
+- **THEN** the document illustration is 56 px wide and tall
+
+### Requirement: The admin is on the type scale and the guard covers the whole web
+
+The admin (`/admin` and its sections) SHALL use only the six sizes of the type scale. The type-scale
+guard test SHALL scan every source file of the web app except test files and the PDF report's
+`utils/report` folder. A new component anywhere else in the web source that sets a size off the
+scale SHALL make it fail.
+
+#### Scenario: The usage dashboard
+
+- **WHEN** an admin opens `/admin/usage`
+- **THEN** the headline count is 42 px and the section titles 20 px
+
+#### Scenario: A new screen off the scale
+
+- **WHEN** a developer adds a component under `apps/web/src/hooks` or a new page folder with
+  `fontSize: 15` and runs the web tests
+- **THEN** the type-scale test fails and names that file, line and value
+
+#### Scenario: The PDF report
+
+- **WHEN** the web tests run
+- **THEN** the sizes in `utils/report` (in points) are not checked against the scale
+
+### Requirement: Search fields are named
+
+Every search field of the web SHALL have an accessible name, not only a placeholder. A search field
+without its own name SHALL be named by its placeholder.
+
+#### Scenario: The results search
+
+- **WHEN** a screen reader reaches the stage 1 results search, whose placeholder reads "Buscar
+  polígono o productor"
+- **THEN** it announces the field as "Buscar polígono o productor"
+
+### Requirement: Maps share one style
+
+Every map that shows farms as results, the validation modals' maps and the stage 2 results map,
+SHALL use satellite imagery. A farm SHALL be drawn with a thick dark outline under a light stroke,
+and the farm a modal is about SHALL also have a translucent fill. Neighbours SHALL take their
+colours from one shared palette, in which every colour has at least 4.5:1 contrast against the
+dark outline; overlap areas SHALL be red and filled. The colour dots of a modal's list SHALL use
+the same colours as its map, with the same dark edge.
+
+#### Scenario: Reviewing an overlap
+
+- **WHEN** the user opens the overlaps of CO-007, which overlaps CO-002
+- **THEN** the map is satellite imagery, CO-007 is drawn with a dark outline and a translucent
+  fill, CO-002 in the palette's first colour, the overlap in red, and CO-002's dot in the list has
+  the colour of its outline on the map
+
+#### Scenario: Same farm, same style
+
+- **WHEN** the user opens a farm's detail in stage 1 and later finds it on the stage 2 map
+- **THEN** both maps are satellite imagery and draw the farm with the same outline
+
+### Requirement: Removing has one look, and a destructive answer is not blue
+
+Every text action that removes something from the user's list ("Quitar todos", "Quitar archivo")
+SHALL use one style: a small text button in the error colour with a delete icon, at least 32 px
+high, with at least 4.5:1 contrast. In a confirmation dialog, the answer that discards the user's
+work SHALL use the error colour, never the primary blue.
+
+#### Scenario: Removing on the upload step
+
+- **WHEN** the list has a KMZ with problems
+- **THEN** "Quitar todos" and the notice's "Quitar archivo" look the same: red text with a delete
+  icon
+
+#### Scenario: Changing the country after an analysis
+
+- **WHEN** the user picks another country after an analysis and the confirmation opens
+- **THEN** "Empezar de nuevo" is drawn in the error colour and "Cancelar" stays outlined
 

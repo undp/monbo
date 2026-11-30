@@ -112,7 +112,7 @@ export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
                 sx={{
                   height: 34,
                   borderRadius: "17px",
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: 600,
                   border: "1px solid",
                   borderColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.fieldLine,
