@@ -17,7 +17,10 @@ export const FlowPage: React.FC<{ children: React.ReactNode; wide?: boolean }> =
       background: stagePageBackground,
       paddingX: { xs: 2, md: 3 },
       paddingTop: { xs: 3, md: 3.75 },
-      paddingBottom: { xs: 1.5, md: 3 },
+      paddingBottom: {
+        xs: "calc(var(--monbo-step-footer-height, 0px) + 12px)",
+        md: "calc(var(--monbo-step-footer-height, 0px) + 24px)",
+      },
       // A full-width band inside (the upload's bottom bar) reaches the viewport's
       // edges; `clip` keeps it from adding a horizontal scroll, and unlike
       // `hidden` it keeps that band sticky.

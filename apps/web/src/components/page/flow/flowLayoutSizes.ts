@@ -3,6 +3,7 @@
 export const APP_HEADER_HEIGHT = 64;
 export const FLOW_BOTTOM_BAR_HEIGHT = 72;
 export const NEXT_STAGE_BAR_HEIGHT = 88;
+export const STEP_FOOTER_HEIGHT = 72;
 export const BAR_GAP = 32;
 
 /**

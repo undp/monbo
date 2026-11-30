@@ -32,5 +32,9 @@
       "title": "Reporte",
       "description": "Elige los polígonos y descarga el reporte para tu debida diligencia."
     }
+  },
+  "stepFooter": {
+    "label": "Avance de la etapa",
+    "back": "Volver"
   }
 }

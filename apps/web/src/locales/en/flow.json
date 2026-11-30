@@ -32,5 +32,9 @@
       "title": "Report",
       "description": "Choose the polygons and download the report for your due diligence."
     }
+  },
+  "stepFooter": {
+    "label": "Step progress",
+    "back": "Back"
   }
 }

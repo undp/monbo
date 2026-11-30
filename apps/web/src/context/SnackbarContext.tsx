@@ -10,6 +10,8 @@ import React, {
   useState,
 } from "react";
 
+export const NOTICE_AUTO_CLOSE_MS = 6000;
+
 export type SnackbarType = "success" | "info" | "error" | "warning";
 
 // The v2 look: a white card with the type's color on its icon and left edge, as
@@ -111,9 +113,13 @@ export const SnackbarProvider: React.FC<SnackbarProviderProps> = ({
         sx={{
           mt: "env(safe-area-inset-top)",
           mb: "env(safe-area-inset-bottom)",
+          bottom: {
+            xs: "calc(var(--monbo-step-footer-height, 0px) + 8px)",
+            sm: "calc(var(--monbo-step-footer-height, 0px) + 24px)",
+          },
         }}
       >
-        <Stack gap={1} flexDirection="column">
+        <Stack gap={1} flexDirection="column" aria-live="polite">
           {snackbarPool.map(({ id, open, ...other }) => (
             <CustomSnackbar
               key={id}
@@ -145,14 +151,15 @@ const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
 }) => {
   useEffect(() => {
     if (!open) return;
-    setTimeout(() => {
-      handleClose();
-    }, 15000);
-  }, [handleClose, open]);
+    if (type !== "success" && type !== "info") return;
+    const timer = setTimeout(handleClose, NOTICE_AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [handleClose, open, type]);
 
   return (
     <Grow in={open} timeout={300} unmountOnExit>
       <Alert
+        role={type === "success" || type === "info" ? "status" : "alert"}
         onClose={handleClose}
         closeText={closeLabel}
         severity={type}

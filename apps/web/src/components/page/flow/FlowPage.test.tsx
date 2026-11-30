@@ -18,4 +18,14 @@ describe("FlowPage", () => {
 
     expect(getComputedStyle(contentBox(container)).maxWidth).toBe("none");
   });
+
+  it("pads its bottom by the step footer's height,", () => {
+    render(<FlowPage>content</FlowPage>);
+
+    const css = Array.from(document.querySelectorAll("style"))
+      .map((style) => style.textContent ?? "")
+      .join("");
+    expect(css).toContain("padding-bottom:calc(var(--monbo-step-footer-height, 0px) + 12px)");
+    expect(css).toContain("padding-bottom:calc(var(--monbo-step-footer-height, 0px) + 24px)");
+  });
 });
