@@ -584,6 +584,13 @@ export interface paths {
          *         - contentDate: Period covered by the data
          *         - updateFrequency: How often the data is updated
          *         - publishDate: When the map data was published/released
+         *         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
+         *           (None when unknown)
+         *         - periodEnd: Last day of the changes the layer counts (None likewise)
+         *         - datasetVersion: The source dataset's version as its provider names it
+         *           (None when unknown)
+         *         - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd
+         *           (None when unknown)
          *         - references: Reference URLs for the data source
          *         - considerations: Special considerations and notes about the layer
          *           (in Markdown format)
@@ -742,6 +749,16 @@ export interface components {
             considerations: {
                 [key: string]: string | null;
             };
+            /**
+             * Dataset Release Date
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            dataset_release_date: string | null;
+            /**
+             * Dataset Version
+             * @description Null when unknown or when the index holds an invalid value
+             */
+            dataset_version: string | null;
             /** Enabled */
             enabled: boolean;
             /** Has Raster */
@@ -753,6 +770,16 @@ export interface components {
              * @description Why the layer can't be public even with a usable category: an index field has an invalid type (`invalid_fields`), its years don't fit the category's `temporal` (`years_mismatch`), or it has no raster (`missing_raster`). Null when nothing stops it.
              */
             layer_issue: ("invalid_fields" | "years_mismatch" | "missing_raster") | null;
+            /**
+             * Period End
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_end: string | null;
+            /**
+             * Period Start
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_start: string | null;
             /**
              * Pixel Size
              * @description Pixel size in meters; null when the index holds an invalid value
@@ -810,10 +837,30 @@ export interface components {
             country: string | null;
             /** Coverage */
             coverage: string | null;
+            /**
+             * Datasetreleasedate
+             * @description The source dataset's publication date, ISO yyyy-mm-dd. null when unknown.
+             */
+            datasetReleaseDate: string | null;
+            /**
+             * Datasetversion
+             * @description The source dataset's version as its provider names it. null when unknown.
+             */
+            datasetVersion: string | null;
             /** Id */
             id: number;
             /** Name */
             name: string | null;
+            /**
+             * Periodend
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodEnd: string | null;
+            /**
+             * Periodstart
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodStart: string | null;
             /** Pixelsize */
             pixelSize: number;
             /** Publishdate */
@@ -1409,6 +1456,26 @@ export interface components {
             /** Compared Against */
             compared_against?: number | null;
             considerations?: components["schemas"]["LocalizedConsiderations"];
+            /**
+             * Dataset Release Date
+             * @description The source dataset's publication date, ISO yyyy-mm-dd.
+             */
+            dataset_release_date?: string | null;
+            /**
+             * Dataset Version
+             * @description The source dataset's version as its provider names it.
+             */
+            dataset_version?: string | null;
+            /**
+             * Period End
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_end?: string | null;
+            /**
+             * Period Start
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_start?: string | null;
             /**
              * Pixel Size
              * @description Pixel size in meters

@@ -29,6 +29,30 @@ class BaseMapData(BaseModel):
     contentDate: str | None
     updateFrequency: str | None
     publishDate: str | None
+    periodStart: str | None = Field(
+        description=(
+            "First day of the changes the layer counts, ISO yyyy-mm-dd. "
+            "null when unknown."
+        )
+    )
+    periodEnd: str | None = Field(
+        description=(
+            "Last day of the changes the layer counts, ISO yyyy-mm-dd. "
+            "null when unknown."
+        )
+    )
+    datasetVersion: str | None = Field(
+        description=(
+            "The source dataset's version as its provider names it. "
+            "null when unknown."
+        )
+    )
+    datasetReleaseDate: str | None = Field(
+        description=(
+            "The source dataset's publication date, ISO yyyy-mm-dd. "
+            "null when unknown."
+        )
+    )
     references: list[str]
     considerations: str | None
     availableCountriesCodes: list[str]

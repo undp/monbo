@@ -120,7 +120,9 @@ CI runs these per app (`.github/workflows/ci.yml`):
 A new or changed layer touches these together:
 
 - its entry in `app/maps/index.json`: a unique `id`, `pixel_size` in meters, `baseline`,
-  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`;
+  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`. An entry also carries
+  `period_start`, `period_end`, `dataset_version` and `dataset_release_date` (`null` when
+  unknown);
 - its category: `category_id` (missing means `deforestation`, the only category of the
   flat layout) must name a category of its country (`<CC>/categories.json` in the
   per-country layout), or the layer is hidden from the public app;
