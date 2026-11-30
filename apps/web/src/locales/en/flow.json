@@ -21,18 +21,6 @@
     }
   },
   "stageOf": "Stage {{stage}} of 3",
-  "nextStage": {
-    "eyebrow": "Next stage",
-    "continue": "Continue",
-    "analysis": {
-      "title": "Territorial analysis",
-      "description": "Cross your polygons with the layers available for {{country}}."
-    },
-    "report": {
-      "title": "Report",
-      "description": "Choose the polygons and download the report for your due diligence."
-    }
-  },
   "stepFooter": {
     "label": "Step progress",
     "back": "Back"

@@ -314,8 +314,9 @@ polygons were crossed with how many layers of the country. "Cambiar capas" and t
 or GeoJSON) SHALL be at the head's right. "Cambiar capas" SHALL open
 `/territorial-analysis/layers` with the choices of the results on screen. The section's
 "Ver en el mapa" SHALL switch it to the map (`?view=map`), and the map SHALL offer "Ver tabla" to
-switch back. The page SHALL end with the next-stage bar for "Reporte", whose "Continuar" opens
-`/report-generation`.
+switch back. The page SHALL end with the flow's step footer: how many farms have no findings, have findings
+and have no data across the analysed categories, "Cambiar capas" as its back link (as the head's
+button), and "Ir al reporte", which opens `/report-generation`.
 
 #### Scenario: The head
 
@@ -337,6 +338,12 @@ switch back. The page SHALL end with the next-stage bar for "Reporte", whose "Co
 
 - **WHEN** the user presses "Cambiar capas"
 - **THEN** the browser goes to `/territorial-analysis/layers` with the analysed layers ticked
+
+#### Scenario: The footer
+
+- **WHEN** 7 farms were analysed and 1 has no findings, 4 have findings and 2 have no data
+- **THEN** the footer reads "1 sin observaciones", "4 con observaciones" and "2 sin dato", and
+  "Ir al reporte" opens `/report-generation`
 
 ### Requirement: Analysed layer texts follow the UI language
 

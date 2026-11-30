@@ -109,5 +109,15 @@
     "validateHint": "Lo incluye en el análisis aunque se superponga con estos polígonos. Cada vecino se valida desde su propia fila."
   },
   "manualValidationsDropped_one": "Se quitó {{count}} validación manual: el polígono cambió o sus superposiciones ya no son las mismas. Revísalo de nuevo.",
-  "manualValidationsDropped_other": "Se quitaron {{count}} validaciones manuales: los polígonos cambiaron o sus superposiciones ya no son las mismas. Revísalos de nuevo."
+  "manualValidationsDropped_other": "Se quitaron {{count}} validaciones manuales: los polígonos cambiaron o sus superposiciones ya no son las mismas. Revísalos de nuevo.",
+  "footer": {
+    "ready_one": "listo",
+    "ready_other": "listos",
+    "review": "por revisar",
+    "error": "con error",
+    "editUpload": "Editar carga",
+    "analyze_one": "Analizar {{count}} polígono",
+    "analyze_other": "Analizar {{count}} polígonos",
+    "toAnalysis": "Ir al análisis"
+  }
 }

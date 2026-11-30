@@ -7,6 +7,7 @@ import type {
 import {
   farmValidationViews,
   manualValidationsOf,
+  countByKind,
   countsInKpi,
   defaultValidationTab,
   parseValidationTab,
@@ -307,5 +308,35 @@ describe("the summary cards and the tabs", () => {
   it("opens on the inconsistent tab only when there is an inconsistent farm", () => {
     expect(defaultValidationTab(views)).toBe("inconsistent");
     expect(defaultValidationTab([views[0], views[3]])).toBe("valid");
+  });
+});
+
+describe("countByKind", () => {
+  it("counts each farm once: ready, to review or with an error", () => {
+    const ids = ["V1", "V2", "V3", "V4", "V5", "V6", "M", "O1", "O2", "E"];
+    const views = farmValidationViews(
+      ids.map((id) => makeFarm({ id })),
+      results(
+        {
+          V1: "VALID",
+          V2: "VALID",
+          V3: "VALID",
+          V4: "VALID",
+          V5: "VALID",
+          V6: "VALID",
+          M: "VALID_MANUALLY",
+          O1: "NOT_VALID",
+          O2: "NOT_VALID",
+          E: "NOT_VALID",
+        },
+        [overlap("O1", "O2"), invalid("E"), overlap("E", "O1")]
+      )
+    );
+
+    expect(countByKind(views)).toEqual({ ready: 7, review: 2, error: 1 });
+  });
+
+  it("is zero for no farms", () => {
+    expect(countByKind([])).toEqual({ ready: 0, review: 0, error: 0 });
   });
 });

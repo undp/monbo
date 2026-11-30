@@ -80,5 +80,11 @@
     "tickedOfTotal_other": "{{ticked}} of {{count}} layers"
   },
   "mapLegend": "Layer legend",
-  "mapFilters": "Filter by result"
+  "mapFilters": "Filter by result",
+  "footer": {
+    "ok": "with no findings",
+    "flagged": "with findings",
+    "unknown": "no data",
+    "toReport": "Go to the report"
+  }
 }

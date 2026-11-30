@@ -109,5 +109,15 @@
     "validateHint": "It is included in the analysis even though it overlaps these polygons. Each neighbour is validated from its own row."
   },
   "manualValidationsDropped_one": "{{count}} manual validation was removed: the polygon changed or its overlaps are no longer the same. Review it again.",
-  "manualValidationsDropped_other": "{{count}} manual validations were removed: the polygons changed or their overlaps are no longer the same. Review them again."
+  "manualValidationsDropped_other": "{{count}} manual validations were removed: the polygons changed or their overlaps are no longer the same. Review them again.",
+  "footer": {
+    "ready_one": "ready",
+    "ready_other": "ready",
+    "review": "to review",
+    "error": "with errors",
+    "editUpload": "Edit upload",
+    "analyze_one": "Analyze {{count}} polygon",
+    "analyze_other": "Analyze {{count}} polygons",
+    "toAnalysis": "Go to the analysis"
+  }
 }

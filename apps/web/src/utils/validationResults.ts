@@ -242,3 +242,24 @@ export const defaultValidationTab = (views: FarmValidationView[]): ValidationTab
   views.some((view) => validationTabOf(view) === "inconsistent")
     ? "inconsistent"
     : "valid";
+
+/** The farms ready to analyze, to review (an overlap) and with a geometry error. */
+export interface KindCounts {
+  ready: number;
+  review: number;
+  error: number;
+}
+
+/**
+ * Each farm counted once, so the three add up to the farms: the valid tab is
+ * ready, and the inconsistent tab splits into a geometry error and the rest.
+ */
+export const countByKind = (views: FarmValidationView[]): KindCounts => {
+  const counts: KindCounts = { ready: 0, review: 0, error: 0 };
+  for (const view of views) {
+    if (validationTabOf(view) === "valid") counts.ready += 1;
+    else if (view.kind === "geometryError") counts.error += 1;
+    else counts.review += 1;
+  }
+  return counts;
+};

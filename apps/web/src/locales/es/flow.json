@@ -21,18 +21,6 @@
     }
   },
   "stageOf": "Etapa {{stage}} de 3",
-  "nextStage": {
-    "eyebrow": "Siguiente etapa",
-    "continue": "Continuar",
-    "analysis": {
-      "title": "Análisis territorial",
-      "description": "Cruza tus polígonos con las capas disponibles para {{country}}."
-    },
-    "report": {
-      "title": "Reporte",
-      "description": "Elige los polígonos y descarga el reporte para tu debida diligencia."
-    }
-  },
   "stepFooter": {
     "label": "Avance de la etapa",
     "back": "Volver"

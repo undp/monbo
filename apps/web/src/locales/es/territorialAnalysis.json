@@ -80,5 +80,11 @@
     "tickedOfTotal_other": "{{ticked}} de {{count}} capas"
   },
   "mapLegend": "Leyenda de la capa",
-  "mapFilters": "Filtrar por resultado"
+  "mapFilters": "Filtrar por resultado",
+  "footer": {
+    "ok": "sin observaciones",
+    "flagged": "con observaciones",
+    "unknown": "sin dato",
+    "toReport": "Ir al reporte"
+  }
 }
