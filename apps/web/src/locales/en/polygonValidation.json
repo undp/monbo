@@ -53,6 +53,8 @@
     "title": "Validation result",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
+    "itemsOf_one": "{{shown}} of {{count}} item",
+    "itemsOf_other": "{{shown}} of {{count}} items",
     "tabs": {
       "valid": "Valid polygons ({{amount}})",
       "inconsistent": "Inconsistent polygons ({{amount}})"

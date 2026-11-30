@@ -57,6 +57,7 @@
     "uncategorized": "Sin categoría"
   },
   "results": {
+    "totalNoObservations": "Total sin observaciones",
     "summaryLabel": "Resumen por categoría",
     "layerCount_one": "{{count}} capa",
     "layerCount_other": "{{count}} capas",

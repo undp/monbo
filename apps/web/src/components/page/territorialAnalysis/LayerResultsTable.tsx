@@ -9,7 +9,9 @@ import { removeDiacritics } from "@/utils/strings";
 import { useSearchParams } from "next/navigation";
 import { useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Chip } from "@mui/material";
+import { Box, Chip, Link } from "@mui/material";
+import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
+import { localizedPath } from "@/utils/languageChange";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
 import { useLayerRules } from "@/hooks/useLayerRules";
@@ -24,6 +26,7 @@ import {
   type ResultClass,
 } from "@/utils/layerResults";
 import { FLOW_RESULT_PILL, FLOW_TABLE_ID } from "@/components/page/flow/flowTable";
+import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { layerLabel } from "@/utils/layerLabel";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
@@ -219,9 +222,16 @@ export const LayerResultsTable: React.FC = () => {
           />
         ),
       }),
-      {}
+      {
+        producer: (
+          <Box component="span" sx={{ fontWeight: 700, color: FLOW_COLORS.ink }}>
+            {t("territorialAnalysis:results.totalNoObservations")}
+          </Box>
+        ),
+      }
     );
   }, [
+    t,
     searchValue,
     territorialAnalysisResults,
     noObservationsCountByMap,
@@ -232,7 +242,29 @@ export const LayerResultsTable: React.FC = () => {
 
   const headerGroups = useMemo<HeaderGroup[]>(
     () => [
-      { key: "farm", span: FARM_COLUMNS },
+      {
+        key: "farm",
+        span: FARM_COLUMNS,
+        label: (
+          <Link
+            href={localizedPath("/documentation#layers", i18n.language)}
+            target="_blank"
+            rel="noopener"
+            underline="hover"
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 0.5,
+              textTransform: "none",
+              letterSpacing: 0,
+              color: FLOW_COLORS.blue,
+            }}
+          >
+            {t("territorialAnalysis:uploadDataPage:mapSelectionStep:howToRead")}
+            <NorthEastRoundedIcon sx={{ fontSize: 16 }} aria-hidden />
+          </Link>
+        ),
+      },
       ...groups.map(({ category, layers }) => {
         const { color } = categoryTints(category?.color);
         return {

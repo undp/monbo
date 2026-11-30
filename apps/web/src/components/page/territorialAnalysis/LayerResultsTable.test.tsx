@@ -59,6 +59,8 @@ describe("LayerResultsTable", () => {
     expect(screen.getAllByText("Sin dato")).toHaveLength(1);
     // The footer counter agrees with the cells.
     expect(screen.getByText("3")).toBeTruthy();
+    const footer = screen.getAllByRole("rowgroup").find((group) => group.tagName === "TFOOT")!;
+    expect(within(footer).getByText("Total sin observaciones")).toBeTruthy();
   });
 
   it("groups the layer columns under their category", async () => {
@@ -79,7 +81,7 @@ describe("LayerResultsTable", () => {
     const [groupRow, headerRow] = screen.getAllByRole("row");
     const groupCells = within(groupRow).getAllByRole("columnheader");
     expect(groupCells.map((cell) => cell.textContent)).toEqual([
-      "",
+      "Cómo leer cada capa",
       "Deforestación",
       "Frontera agrícola",
     ]);
@@ -88,6 +90,9 @@ describe("LayerResultsTable", () => {
       "2",
       "1",
     ]);
+    const howToRead = within(groupCells[0]).getByRole("link", { name: "Cómo leer cada capa" });
+    expect(howToRead.getAttribute("href")).toBe("/documentation#layers");
+    expect(howToRead.getAttribute("target")).toBe("_blank");
     // Layer columns follow the categories' order, then the layer ids.
     expect(
       within(headerRow)
@@ -212,6 +217,7 @@ describe("LayerResultsTable", () => {
       expect(bodyIds()).toEqual(["F04"]);
       expect(screen.getByRole("button", { name: "Filtrar GFW (filtro aplicado)" })).toBeTruthy();
       expect(screen.queryByText("3")).toBeNull();
+      expect(screen.queryByText("Total sin observaciones")).toBeNull();
     });
 
     it("filters the ID and the producer, and a layer without category by no data", async () => {

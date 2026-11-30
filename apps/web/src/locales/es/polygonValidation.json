@@ -53,6 +53,8 @@
     "title": "Resultado de la validación",
     "items_one": "{{count}} elemento",
     "items_other": "{{count}} elementos",
+    "itemsOf_one": "{{shown}} de {{count}} elemento",
+    "itemsOf_other": "{{shown}} de {{count}} elementos",
     "tabs": {
       "valid": "Polígonos válidos ({{amount}})",
       "inconsistent": "Polígonos inconsistentes ({{amount}})"

@@ -57,6 +57,7 @@
     "uncategorized": "No category"
   },
   "results": {
+    "totalNoObservations": "Total with no findings",
     "summaryLabel": "Summary by category",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",

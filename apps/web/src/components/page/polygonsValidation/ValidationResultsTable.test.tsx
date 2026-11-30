@@ -353,6 +353,21 @@ describe("ValidationResultsTable", () => {
     expect(screen.queryByText("CO-003")).toBeNull();
   });
 
+  it("counts the rows a search leaves", async () => {
+    setSearchParams({ search: "Marta" });
+    await renderTable();
+
+    expect(screen.getByText("1 de 5 elementos")).toBeTruthy();
+  });
+
+  it("counts the rows a column filter leaves", async () => {
+    await renderTable();
+
+    filterKeeping("Estado", "Superposición (3)");
+
+    expect(screen.getByText("2 de 5 elementos")).toBeTruthy();
+  });
+
   it("titles the results with what they hold", async () => {
     await renderTable();
 

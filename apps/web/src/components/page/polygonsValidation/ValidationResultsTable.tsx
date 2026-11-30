@@ -26,7 +26,11 @@ import { DataContext } from "@/context/DataContext";
 import { useSearch } from "@/hooks/useSearch";
 import { useValidationTab } from "@/hooks/useValidationTab";
 import { FarmData } from "@/interfaces/Farm";
-import { hasActiveFilters, type ColumnFilters } from "@/utils/dataTable";
+import {
+  applyColumnFilters,
+  hasActiveFilters,
+  type ColumnFilters,
+} from "@/utils/dataTable";
 import { formatNumber } from "@/utils/numbers";
 import { formatArea, knownArea } from "@/utils/polygons";
 import { removeDiacritics } from "@/utils/strings";
@@ -247,13 +251,6 @@ export const ValidationResultsTable: React.FC = () => {
       t("common:farmsUpload:summary:polygons", { count: views.length - points }),
     points > 0 && t("common:farmsUpload:summary:points", { count: points }),
   ].filter(Boolean);
-  const subtitle = [
-    t("polygonValidation:results:items", { count: views.length }),
-    kinds.join(` ${t("common:farmsUpload:summary:and")} `),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   // Looked up among all the views, not the tab's: validating the farm moves it to
   // the other tab and the review stays open
   const reviewedView =
@@ -403,7 +400,24 @@ export const ValidationResultsTable: React.FC = () => {
     </Box>
   );
 
-  const noRows = !searchValue && !hasActiveFilters(rows, columns, filters);
+  const narrowed = !!searchValue || hasActiveFilters(rows, columns, filters);
+  const shownCount = useMemo(
+    () => applyColumnFilters(rows, columns, filters).length,
+    [rows, columns, filters]
+  );
+  const subtitle = narrowed
+    ? t("polygonValidation:results:itemsOf", {
+        shown: shownCount,
+        count: tabViews.length,
+      })
+    : [
+        t("polygonValidation:results:items", { count: views.length }),
+        kinds.join(` ${t("common:farmsUpload:summary:and")} `),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+  const noRows = !narrowed;
   const empty = (
     <Box
       sx={{
