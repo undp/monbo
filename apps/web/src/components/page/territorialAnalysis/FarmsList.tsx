@@ -148,7 +148,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 title={farm.producer}
                 sx={{
                   display: "block",
-                  fontSize: 13,
+                  fontSize: 14,
                   color: FLOW_COLORS.muted,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
@@ -164,7 +164,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 flex: "none",
                 padding: "3px 10px",
                 borderRadius: "999px",
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: 600,
                 ...FLOW_RESULT_PILL[resultClass],
               }}

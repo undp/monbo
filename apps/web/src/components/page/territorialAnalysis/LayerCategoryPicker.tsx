@@ -27,7 +27,7 @@ const Tag: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box
     component="span"
     sx={{
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: 700,
       lineHeight: 1,
       letterSpacing: "0.1em",
@@ -110,7 +110,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                     display: "block",
                     fontFamily: HEADING_FONT,
                     fontWeight: 700,
-                    fontSize: 17,
+                    fontSize: 16,
                     color: FLOW_COLORS.ink,
                   }}
                 >
@@ -118,7 +118,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                 </Box>
                 <Box
                   component="span"
-                  sx={{ display: "block", fontSize: 13.5, color: FLOW_COLORS.muted }}
+                  sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
                 >
                   {localizedText(category.description, i18n.language)}
                 </Box>
@@ -128,7 +128,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                 sx={{
                   marginLeft: "auto",
                   flex: "none",
-                  fontSize: 13.5,
+                  fontSize: 14,
                   color: FLOW_COLORS.muted,
                 }}
               >
@@ -196,7 +196,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                         component="span"
                         sx={{
                           display: "block",
-                          fontSize: 14.5,
+                          fontSize: 14,
                           fontWeight: 600,
                           color: FLOW_COLORS.ink,
                         }}
@@ -212,7 +212,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: "vertical",
                             overflow: "hidden",
-                            fontSize: 13,
+                            fontSize: 14,
                             color: FLOW_COLORS.muted,
                             marginTop: 0.25,
                           }}

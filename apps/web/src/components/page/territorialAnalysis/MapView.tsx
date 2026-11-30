@@ -150,7 +150,7 @@ export const MapView: React.FC = () => {
                       padding: "5px 10px",
                       borderRadius: "999px",
                       fontFamily: "inherit",
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: selected ? 600 : 500,
                       textAlign: "left",
                       border: "1px solid",
@@ -221,7 +221,7 @@ export const MapView: React.FC = () => {
             borderRadius: "12px",
             backgroundColor: "rgba(255, 255, 255, 0.95)",
             boxShadow: "0 4px 16px rgba(11, 37, 69, 0.18)",
-            fontSize: 13,
+            fontSize: 14,
             color: FLOW_COLORS.ink2,
             pointerEvents: "none",
           }}
@@ -263,7 +263,7 @@ export const MapView: React.FC = () => {
               {categoryName}
             </Box>
           </Box>
-          <Box sx={{ marginTop: 0.75, fontSize: 11.5, color: FLOW_COLORS.muted }}>
+          <Box sx={{ marginTop: 0.75, fontSize: 12, color: FLOW_COLORS.muted }}>
             {t("territorialAnalysis:satelliteImageryDisclaimer")}
           </Box>
         </Box>

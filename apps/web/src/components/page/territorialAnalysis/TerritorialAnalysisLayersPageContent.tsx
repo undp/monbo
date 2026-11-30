@@ -435,7 +435,7 @@ export function TerritorialAnalysisLayersPageContent() {
               display: "inline-flex",
               alignItems: "center",
               gap: 0.5,
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: 500,
               color: FLOW_COLORS.blue,
               whiteSpace: "nowrap",

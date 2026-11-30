@@ -47,7 +47,7 @@ const RESULT_CHIP_SX = {
   maxWidth: 220,
   borderRadius: "999px",
   textTransform: "none",
-  fontSize: 13,
+  fontSize: 14,
   fontWeight: 600,
   "& .MuiChip-label": {
     display: "inline-flex",
@@ -250,7 +250,7 @@ export const LayerResultsTable: React.FC = () => {
                 fontWeight: 700,
               }}
             >
-              <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 18 }} />
+              <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 20 }} />
               {category
                 ? localizedText(category.name, i18n.language)
                 : t("territorialAnalysis:categories.uncategorized")}

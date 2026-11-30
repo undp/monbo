@@ -18,7 +18,7 @@ import { ResultsMapSelector } from "./ResultsMapSelector";
 
 const VIEW_LINK_SX = {
   textTransform: "none",
-  fontSize: 15,
+  fontSize: 14,
   fontWeight: 500,
   color: FLOW_COLORS.blue,
   whiteSpace: "nowrap",

@@ -65,7 +65,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         border: `1px solid ${FLOW_COLORS.line}`,
         backgroundColor: FLOW_COLORS.blue50,
         color: FLOW_COLORS.ink,
-        fontSize: 14.5,
+        fontSize: 14,
       }}
     >
       <InfoOutlinedIcon fontSize="small" sx={{ color: FLOW_COLORS.blue }} aria-hidden />
@@ -131,7 +131,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         type="button"
         underline="hover"
         onClick={onSeePolygons}
-        sx={{ fontSize: 14.5, fontWeight: 500, color: FLOW_COLORS.blue }}
+        sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
       >
         {t("territorialAnalysis:uploadDataPage:subset.seePolygons")}
       </Link>
@@ -157,7 +157,7 @@ const SubsetOption: React.FC<{
       paddingY: 0.5,
       borderRadius: "8px",
       fontFamily: "inherit",
-      fontSize: 13.5,
+      fontSize: 14,
       fontWeight: checked ? 600 : 500,
       color: checked ? FLOW_COLORS.white : FLOW_COLORS.ink2,
       backgroundColor: checked ? FLOW_COLORS.blue : "transparent",

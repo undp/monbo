@@ -112,7 +112,7 @@ export const CategorySummaryCards: React.FC = () => {
               </Box>
               <Box
                 component="span"
-                sx={{ marginLeft: "auto", fontSize: 13, color: FLOW_COLORS.muted }}
+                sx={{ marginLeft: "auto", fontSize: 14, color: FLOW_COLORS.muted }}
               >
                 {t("territorialAnalysis:results.layerCount", {
                   count: layerIds.length,
@@ -125,7 +125,7 @@ export const CategorySummaryCards: React.FC = () => {
                 sx={{
                   fontFamily: HEADING_FONT,
                   fontWeight: 800,
-                  fontSize: 30,
+                  fontSize: 28,
                   lineHeight: 1,
                   color: FLOW_COLORS.ink,
                 }}
@@ -135,7 +135,7 @@ export const CategorySummaryCards: React.FC = () => {
                   total: formatNumber(total, 0),
                 })}
               </Box>{" "}
-              <Box component="span" sx={{ fontSize: 15, color: FLOW_COLORS.ink2 }}>
+              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
                 {localizedText(category.resultLabels.ok, i18n.language)}
               </Box>
             </Box>
@@ -160,7 +160,7 @@ export const CategorySummaryCards: React.FC = () => {
                 />
               ))}
             </Box>
-            <Box sx={{ fontSize: 13, color: FLOW_COLORS.muted }}>
+            <Box sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
               {t("territorialAnalysis:results.flaggedAndNoData", {
                 flagged: formatNumber(counts.flagged, 0),
                 unknown: formatNumber(counts.unknown, 0),

@@ -116,7 +116,7 @@ const Kpi: React.FC<{
           sx={{
             display: "block",
             fontFamily: HEADING_FONT,
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: 800,
             lineHeight: 1,
             color: FLOW_COLORS.ink,
@@ -124,7 +124,7 @@ const Kpi: React.FC<{
         >
           {count}
         </Box>
-        <Box component="span" sx={{ display: "block", fontSize: 13, color: FLOW_COLORS.ink2 }}>
+        <Box component="span" sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.ink2 }}>
           {label}
         </Box>
       </Box>

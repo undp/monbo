@@ -140,7 +140,7 @@ const StatusCell: React.FC<{
           gap: 0.75,
           borderRadius: 999,
           padding: "4px 10px",
-          fontSize: 12.5,
+          fontSize: 12,
           fontWeight: 700,
           lineHeight: 1.3,
           color,
@@ -165,7 +165,7 @@ const StatusCell: React.FC<{
           sx={{
             minWidth: 0,
             padding: "2px 6px",
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: 500,
             textTransform: "none",
             whiteSpace: "nowrap",
@@ -396,7 +396,7 @@ export const ValidationResultsTable: React.FC = () => {
         <Button
           startIcon={<AddRoundedIcon />}
           onClick={() => router.push("/polygons-validation/upload-data")}
-          sx={{ textTransform: "none", fontSize: 15, fontWeight: 500 }}
+          sx={{ textTransform: "none", fontSize: 14, fontWeight: 500 }}
         >
           {t("polygonValidation:results:addMore")}
         </Button>
@@ -417,7 +417,7 @@ export const ValidationResultsTable: React.FC = () => {
         minHeight: 240,
       }}
     >
-      <MomboIcon sx={{ fontSize: 64 }} />
+      <MomboIcon sx={{ width: 64, height: 64 }} />
       <Text variant="h3" bold>
         {noRows
           ? t(
@@ -460,7 +460,7 @@ export const ValidationResultsTable: React.FC = () => {
             })}
             sx={{
               textTransform: "none",
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: 600,
               color: FLOW_COLORS.ink2,
               "&.Mui-selected": { color: FLOW_COLORS.blue },
