@@ -111,7 +111,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
                   gap: "7px",
                   padding: "6px 12px",
                   borderRadius: 999,
-                  fontSize: 13,
+                  fontSize: 14,
                   lineHeight: 1.3,
                   ...(highlighted
                     ? {
@@ -149,13 +149,13 @@ export const LandingHero: React.FC = memo(function LandingHero() {
             id="landing-title"
             sx={{
               fontFamily: "var(--font-heading)",
-              fontSize: { xs: 34, md: 42 },
+              fontSize: { xs: 28, md: 42 },
               fontWeight: 800,
               lineHeight: 1.15,
               letterSpacing: "-.015em",
               margin: "8px 0",
               "& em": { fontStyle: "normal", color: colors.leafLight, whiteSpace: "nowrap" },
-              [ROOMY_SCREEN]: { fontSize: 56, margin: "12px 0" },
+              [ROOMY_SCREEN]: { fontSize: 42, margin: "12px 0" },
             }}
           >
             <Trans
@@ -167,7 +167,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
             component="p"
             sx={{
               margin: 0,
-              fontSize: 18,
+              fontSize: 16,
               lineHeight: 1.5,
               color: "rgba(255,255,255,.82)",
               maxWidth: 540,

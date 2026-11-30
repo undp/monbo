@@ -7,6 +7,8 @@ import { offendingFontSizes } from "@/test/typeScaleScan";
 const SWEPT_PATHS = [
   "config",
   "components/page/flow",
+  "components/page/landing",
+  "components/reusable",
   "components/reusable/Header",
   "components/reusable/Modals",
   "context",

@@ -63,14 +63,14 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           sx={{
             margin: 0,
             fontFamily: "var(--font-heading)",
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 700,
             letterSpacing: "-.015em",
           }}
         >
           {t("home:landing:stepsTitle")}
         </Box>
-        <Box component="p" sx={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
+        <Box component="p" sx={{ margin: 0, fontSize: 14, opacity: 0.75 }}>
           {t("home:landing:stepsSubtitle")}
         </Box>
       </Box>
@@ -133,7 +133,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                     gap: "6px",
                     padding: "4px 10px 4px 6px",
                     borderRadius: 999,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: 500,
                     backgroundColor: tint,
                     color: main,
@@ -152,7 +152,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                       color: "common.white",
                     }}
                   >
-                    <Icon sx={{ fontSize: 13 }} />
+                    <Icon sx={{ fontSize: 14 }} />
                   </Box>
                   {t(`home:landing:categories:${key}`)}
                 </Box>
