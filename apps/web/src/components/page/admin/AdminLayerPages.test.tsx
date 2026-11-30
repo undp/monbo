@@ -225,6 +225,14 @@ describe("layer form", () => {
     expect(document.getElementById("raster")).toBeTruthy();
   });
 
+  it("warns in the coverage section to update the dataset fields when the raster is replaced", async () => {
+    mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    expect(
+      await screen.findByText(/When you replace the layer's raster, update the period/)
+    ).toBeTruthy();
+  });
+
   it("saves the typed coverage period and dataset version", async () => {
     const layer = makeAdminLayer({ id: 6, enabled: false });
     mockApi([layer], [makeAdminCategory()]);

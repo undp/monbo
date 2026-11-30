@@ -223,7 +223,7 @@
       "texts": "Texts per language",
       "raster": "Raster"
     },
-    "coverageHelp": "These fields are the evidence the report cites. Leave them empty when the source doesn't publish them.",
+    "coverageHelp": "These fields are the evidence the report cites. Leave them empty when the source doesn't publish them. When you replace the layer's raster, update the period, the dataset version and the release date: uploading doesn't change them.",
     "periodStart": "Period start",
     "periodEnd": "Period end",
     "datasetVersion": "Dataset version",

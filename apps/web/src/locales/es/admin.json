@@ -223,7 +223,7 @@
       "texts": "Textos por idioma",
       "raster": "Raster"
     },
-    "coverageHelp": "Estos campos son la evidencia que cita el informe. Déjalos vacíos si la fuente no los publica.",
+    "coverageHelp": "Estos campos son la evidencia que cita el informe. Déjalos vacíos si la fuente no los publica. Al reemplazar el raster de la capa, actualiza el período, la versión y la fecha de publicación del dataset: la carga no los cambia.",
     "periodStart": "Inicio del período",
     "periodEnd": "Fin del período",
     "datasetVersion": "Versión del dataset",
