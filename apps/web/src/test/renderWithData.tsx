@@ -48,6 +48,8 @@ export const makeDataContext = (
   uploadSourcesRevision: 0,
   farmsSourcesRevision: null,
   setFarmsSourcesRevision: vi.fn(),
+  lastFlowPath: null,
+  setLastFlowPath: vi.fn(),
   resetAnalysis: vi.fn(),
   ...overrides,
 });

@@ -5,6 +5,8 @@ import {
   stageFromPathname,
   stageAction,
   stageHref,
+  resumePath,
+  withoutLocale,
   type FlowFlags,
   type FlowStage,
 } from "./flowStages";
@@ -91,13 +93,81 @@ describe("deriveFlowStages", () => {
 
 describe("flowProgress", () => {
   it.each<[FlowStage, FlowFlags, [number, number]]>([
-    [1, NOTHING, [0.35, 0]],
+    [1, NOTHING, [0, 0]],
     [1, VALIDATED, [1, 0]],
-    [2, NOTHING, [1, 0.35]],
+    [2, NOTHING, [1, 0]],
+    [2, VALIDATED, [1, 0]],
     [2, BOTH, [1, 1]],
     [3, BOTH, [1, 1]],
   ])("on stage %i", (current, flags, progress) => {
     expect(flowProgress(current, flags)).toEqual(progress);
+  });
+});
+
+describe("an openable stage", () => {
+  it("is never the current one, and stage 3 needs analysis results", () => {
+    for (const current of [null, 1, 2, 3] as const) {
+      for (const flags of [NOTHING, VALIDATED, ANALYZED_DIRECTLY, BOTH]) {
+        deriveFlowStages(current, flags).forEach(({ stage, state }) => {
+          if (state !== "available") return;
+          expect(stage).not.toBe(current);
+          if (stage === 3) expect(flags.analysisDone).toBe(true);
+          expect(stageAction(stage, current)).toBe("navigate");
+        });
+      }
+    }
+  });
+});
+
+describe("withoutLocale", () => {
+  it.each([
+    ["/en/report-generation", "/report-generation"],
+    ["/polygons-validation", "/polygons-validation"],
+    ["/en", "/"],
+  ])("maps %s to %s", (pathname, expected) => {
+    expect(withoutLocale(pathname)).toBe(expected);
+  });
+});
+
+describe("resumePath", () => {
+  const NONE = { hasValidation: false, hasAnalysis: false, farmsLoaded: false };
+  const flagSets = [
+    NONE,
+    { ...NONE, hasValidation: true },
+    { ...NONE, hasAnalysis: true },
+    { hasValidation: true, hasAnalysis: true, farmsLoaded: true },
+  ];
+
+  it("falls back to the validation or the analysis, else the upload page", () => {
+    expect(resumePath(null, NONE)).toBe("/polygons-validation/upload-data");
+    expect(resumePath(null, flagSets[1])).toBe("/polygons-validation");
+    expect(resumePath(null, flagSets[2])).toBe("/territorial-analysis");
+    expect(resumePath(null, flagSets[3])).toBe("/territorial-analysis");
+  });
+
+  it("goes back to the report only with analysis results", () => {
+    expect(resumePath("/report-generation", flagSets[2])).toBe("/report-generation");
+    expect(resumePath("/report-generation", NONE)).toBe("/polygons-validation/upload-data");
+    expect(resumePath("/report-generation", flagSets[1])).toBe("/polygons-validation");
+  });
+
+  it("goes back to the layers only with farms loaded", () => {
+    expect(resumePath("/territorial-analysis/layers", flagSets[3])).toBe(
+      "/territorial-analysis/layers"
+    );
+    expect(resumePath("/territorial-analysis/layers", NONE)).toBe(
+      "/polygons-validation/upload-data"
+    );
+  });
+
+  it("goes back to an upload page with nothing loaded", () => {
+    expect(resumePath("/territorial-analysis/upload-data", NONE)).toBe(
+      "/territorial-analysis/upload-data"
+    );
+  });
+
+  it("ignores a page outside the flow", () => {
+    expect(resumePath("/documentation", NONE)).toBe("/polygons-validation/upload-data");
   });
 });
 

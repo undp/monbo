@@ -16,7 +16,7 @@
       "done": "Completed",
       "direct": "You can go straight there",
       "available": "Available",
-      "skipped": "Not done · optional",
+      "skipped": "Not done · recommended",
       "locked": "With the results of stage 2"
     }
   },

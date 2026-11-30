@@ -67,12 +67,25 @@ describe("FlowHeader", () => {
     );
   });
 
-  it("direct entry to stage 2: stage 1 is optional and stage 3 can't be pressed", async () => {
+  it("direct entry to stage 2: stage 1 is recommended and stage 3 can't be pressed", async () => {
     await renderHeader("/territorial-analysis/upload-data");
 
-    expect(stageTexts()[0]).toBe("1ValidaciónSin realizar · opcional");
+    expect(stageTexts()[0]).toBe("1ValidaciónSin realizar · recomendado");
     expect(screen.queryByRole("button", { name: /Reporte/ })).toBeNull();
     expect(screen.getByText("Con los resultados de la etapa 2")).toBeTruthy();
+  });
+
+  it("draws the stepper on a solid veil, with no text dimmed by opacity", async () => {
+    await renderHeader("/polygons-validation/upload-data");
+
+    expect(getComputedStyle(within(stepper()).getByRole("list")).backgroundColor).toBe(
+      "rgb(11, 37, 69)"
+    );
+    const stage = screen.getByText("Reporte");
+    const line = screen.getByText("Con los resultados de la etapa 2");
+    expect(getComputedStyle(stage).opacity).toBe("1");
+    expect(getComputedStyle(line).opacity).toBe("1");
+    expect(getComputedStyle(stage).color).toBe("rgb(138, 163, 187)");
   });
 
   it("stage 1 is completed once the polygons are validated", async () => {

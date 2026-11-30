@@ -22,7 +22,7 @@ The header SHALL show, on every page, the Monbo logo followed by a thin separato
 The header SHALL show the links "Inicio", "Análisis" and "Metodología" ("Home", "Analysis", "Methodology" in English) after the brand, on the light and the dark header. On the admin pages, "Inicio" and "Análisis" SHALL be replaced by the admin sections, as today, and "Metodología" SHALL still be shown. The link of the current section SHALL be marked as active (`aria-current="page"`).
 
 - "Inicio" SHALL open the start page. It SHALL be active on the start page.
-- "Análisis" SHALL resume the flow: it SHALL open the territorial analysis page when an analysis result exists, the polygon validation page when validation results exist, and the stage 1 upload page otherwise. It SHALL be active on every page under `/polygons-validation`, `/territorial-analysis` and `/report-generation`.
+- "Análisis" SHALL resume the flow: it SHALL open the last flow page the user opened in this flow, while that page still has what it shows (the validation results need validation results, the analysis results and the report need analysis results, the layers page needs loaded farms; an upload page always qualifies). Otherwise it SHALL open the territorial analysis page when an analysis result exists, the polygon validation page when validation results exist, and the stage 1 upload page otherwise. The remembered page SHALL be dropped with the rest of the flow. It SHALL be active on every page under `/polygons-validation`, `/territorial-analysis` and `/report-generation`.
 - "Metodología" SHALL open the documentation page (`/documentation`) in the current language. It SHALL be active there.
 
 The header SHALL NOT show the former module buttons ("Validación polígonos", "Análisis deforestación", "Generación reporte"); their removal belongs to GC-10.
@@ -34,8 +34,18 @@ The header SHALL NOT show the former module buttons ("Validación polígonos", "
 
 #### Scenario: Resume after an analysis
 
-- **WHEN** an analysis result exists and the user, on the documentation page, clicks "Análisis"
+- **WHEN** an analysis result exists, no flow page was opened in this flow yet, and the user, on the documentation page, clicks "Análisis"
 - **THEN** the browser opens `/territorial-analysis`
+
+#### Scenario: Back to the report
+
+- **WHEN** analysis results exist, the user was on the report, opened the documentation and clicks "Análisis"
+- **THEN** the browser opens `/report-generation`
+
+#### Scenario: The remembered page lost its results
+
+- **WHEN** the user was on the report, the country was changed (dropping the flow) and the user clicks "Análisis"
+- **THEN** the browser opens `/polygons-validation/upload-data`
 
 #### Scenario: Active link
 

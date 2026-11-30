@@ -118,6 +118,9 @@ export interface DataContextValue {
   farmsSourcesRevision: number | null;
   setFarmsSourcesRevision: Dispatch<SetStateAction<number | null>>;
   // Drops the loaded farms, every result and the analysis and report params.
+  /** The last flow page opened, without its locale ("/report-generation"); null before any. */
+  lastFlowPath: string | null;
+  setLastFlowPath: Dispatch<SetStateAction<string | null>>;
   resetAnalysis: () => void;
 }
 
@@ -211,6 +214,8 @@ export const DataContext = createContext<DataContextValue>({
   uploadSourcesRevision: 0,
   farmsSourcesRevision: null,
   setFarmsSourcesRevision: () => {},
+  lastFlowPath: null,
+  setLastFlowPath: () => {},
   resetAnalysis: () => {},
 });
 
@@ -229,7 +234,8 @@ type KeptKey =
   | "reportGenerationParams"
   | "uploadSources"
   | "uploadSourcesRevision"
-  | "farmsSourcesRevision";
+  | "farmsSourcesRevision"
+  | "lastFlowPath";
 const keptState: Partial<Pick<DataContextValue, KeptKey>> = {};
 
 // The texts of each layer seen in each UI language, so an analysed layer that is
@@ -324,6 +330,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     "farmsSourcesRevision",
     null
   );
+  const [lastFlowPath, setLastFlowPath] = useKeptState("lastFlowPath", null);
 
   const invalidateAnalysis = useCallback(() => {
     // The API results and report used previous calculation inputs. Hide them
@@ -384,7 +391,9 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setReportGenerationParams(initialReportGenerationParams);
     setUploadSources([]);
     setFarmsSourcesRevision(null);
+    setLastFlowPath(null);
   }, [
+    setLastFlowPath,
     setUploadSources,
     setFarmsSourcesRevision,
     setAnalysisDraft,
@@ -718,6 +727,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       uploadSourcesRevision,
       farmsSourcesRevision,
       setFarmsSourcesRevision,
+      lastFlowPath,
+      setLastFlowPath,
       resetAnalysis,
     };
   }, [
@@ -753,6 +764,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     uploadSourcesRevision,
     farmsSourcesRevision,
     setFarmsSourcesRevision,
+    lastFlowPath,
+    setLastFlowPath,
     resetAnalysis,
   ]);
 

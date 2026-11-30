@@ -75,6 +75,26 @@ describe("MainNavigation", () => {
     expect(hrefOf("Análisis")).toBe("/territorial-analysis");
   });
 
+  it("goes back to the report once the user was on it", async () => {
+    setPathname("/documentation");
+    await renderNavigation(
+      "es",
+      makeDataContext({
+        territorialAnalysisResults: [makeMapResults(1, {})],
+        lastFlowPath: "/report-generation",
+      })
+    );
+
+    expect(hrefOf("Análisis")).toBe("/report-generation");
+  });
+
+  it("ignores a remembered report without analysis results", async () => {
+    setPathname("/documentation");
+    await renderNavigation("es", makeDataContext({ lastFlowPath: "/report-generation" }));
+
+    expect(hrefOf("Análisis")).toBe("/polygons-validation/upload-data");
+  });
+
   it.each([
     ["/", "Inicio"],
     ["/polygons-validation", "Análisis"],

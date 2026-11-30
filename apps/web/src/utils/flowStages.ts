@@ -44,6 +44,10 @@ export const stageFromPathname = (pathname: string): FlowStage | null => {
   return FLOW_STAGES.find((stage) => STAGE_ROUTES[stage] === first) ?? null;
 };
 
+/** A pathname without its locale prefix: `/en/report-generation` → `/report-generation`. */
+export const withoutLocale = (pathname: string) =>
+  pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "") || "/";
+
 const stageState = (
   stage: FlowStage,
   current: FlowStage | null,
@@ -83,15 +87,16 @@ export const deriveFlowStages = (
 
 /**
  * How much of each of the two bars between the stages is filled, from 0 to 1:
- * full once the stage before it is done or passed, partly on the stage itself.
+ * full once the stage before it is done or passed, empty otherwise: a bar never
+ * fills for the stage the user is on.
  */
 export const flowProgress = (
   current: FlowStage | null,
   { validationDone, analysisDone }: FlowFlags
 ): [number, number] => {
   const at = current ?? 0;
-  const first = at > 1 || validationDone ? 1 : 0.35;
-  const second = at > 2 || analysisDone ? 1 : at === 2 ? 0.35 : 0;
+  const first = at > 1 || validationDone ? 1 : 0;
+  const second = at > 2 || analysisDone ? 1 : 0;
   return [first, second];
 };
 
@@ -129,3 +134,29 @@ export type StageAction = "none" | "navigate";
 
 export const stageAction = (stage: FlowStage, current: FlowStage | null): StageAction =>
   stage === current ? "none" : "navigate";
+
+export interface ResumeFlags {
+  hasValidation: boolean;
+  hasAnalysis: boolean;
+  farmsLoaded: boolean;
+}
+
+const fallbackPath = ({ hasValidation, hasAnalysis }: ResumeFlags) =>
+  hasAnalysis
+    ? "/territorial-analysis"
+    : hasValidation
+      ? "/polygons-validation"
+      : "/polygons-validation/upload-data";
+
+/** Where "Análisis" goes: the last flow page visited, while it still has what it shows. */
+export const resumePath = (lastPath: string | null, flags: ResumeFlags): string => {
+  if (!lastPath) return fallbackPath(flags);
+  const needs: Record<string, boolean> = {
+    "/polygons-validation": flags.hasValidation,
+    "/territorial-analysis": flags.hasAnalysis,
+    "/territorial-analysis/layers": flags.farmsLoaded,
+    "/report-generation": flags.hasAnalysis,
+  };
+  const ok = needs[lastPath] ?? stageFromPathname(lastPath) !== null;
+  return ok ? lastPath : fallbackPath(flags);
+};
