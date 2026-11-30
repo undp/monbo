@@ -34,7 +34,13 @@ import { ManualFarmFields } from "./ManualFarmFields";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
 import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 import { PRIMARY_BUTTON, TEXT_BUTTON } from "./manualFarmStyles";
-import { emptyValues, parseLocaleNumber, rowToValues } from "./ManualFarmModalForm";
+import {
+  emptyValues,
+  missingFields,
+  parseLocaleNumber,
+  rowToValues,
+} from "./ManualFarmModalForm";
+import { FONT_SIZE } from "@/config/typeScale";
 import { useFarmDrawing } from "./useFarmDrawing";
 import { useManualFarmForm } from "./useManualFarmForm";
 
@@ -97,6 +103,13 @@ export const ManualFarmModal: React.FC<ManualFarmModalProps> = ({
   );
 };
 
+const MissingLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+    <InfoOutlinedIcon aria-hidden sx={{ fontSize: FONT_SIZE.md }} />
+    {children}
+  </Box>
+);
+
 const ManualFarmModalContent: React.FC<
   Omit<ManualFarmModalProps, "open"> & { mapReady: boolean; subtitleId: string }
 > = ({ country, initialRow, onCancel, onSave, mapReady, subtitleId }) => {
@@ -132,6 +145,11 @@ const ManualFarmModalContent: React.FC<
       : getCountryBounds(country)
   );
   const hasGeometry = !!drawing && !!drawingToGeometryFields(drawing);
+  const missing = {
+    geometry: !hasGeometry,
+    fields: missingFields(form.values, farm.mode === "point"),
+  };
+  const footerId = useId();
 
   const submit = () => {
     const row = form.validate(drawing);
@@ -273,25 +291,37 @@ const ManualFarmModalContent: React.FC<
           borderTop: `1px solid ${FLOW_COLORS.line}`,
         }}
       >
-        {!hasGeometry && (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              marginRight: "auto",
-              fontSize: 14,
-              color: FLOW_COLORS.muted,
-            }}
-          >
-            <InfoOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />
-            {t(
-              polygon?.open && polygon.parts.length
-                ? `manualFarm:openRing:${polygon.open.kind}`
-                : "manualFarm:missingGeometry"
-            )}
-          </Box>
-        )}
+        <Box
+          id={footerId}
+          role="status"
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.5,
+            marginRight: "auto",
+            fontSize: FONT_SIZE.sm,
+            color: FLOW_COLORS.muted,
+          }}
+        >
+          {missing.geometry && (
+            <MissingLine>
+              {t(
+                polygon?.open && polygon.parts.length
+                  ? `manualFarm:openRing:${polygon.open.kind}`
+                  : "manualFarm:missingGeometry"
+              )}
+            </MissingLine>
+          )}
+          {missing.fields.length > 0 && (
+            <MissingLine>
+              {t("manualFarm:missingFields", {
+                fields: missing.fields
+                  .map((field) => t(`manualFarm:fields:${field}`))
+                  .join(", "),
+              })}
+            </MissingLine>
+          )}
+        </Box>
         <Button onClick={onCancel} sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}>
           {t("manualFarm:actions:cancel")}
         </Button>
@@ -299,6 +329,9 @@ const ManualFarmModalContent: React.FC<
           variant="contained"
           onClick={submit}
           disabled={!hasGeometry}
+          aria-describedby={
+            missing.geometry || missing.fields.length > 0 ? footerId : undefined
+          }
           sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
         >
           {editing ? t("manualFarm:actions:save") : t("manualFarm:actions:add")}

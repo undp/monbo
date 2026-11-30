@@ -2,7 +2,13 @@
 
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import {
+  Box,
+  Button,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -103,15 +109,25 @@ export const DrawingToolbar: React.FC<{
         }}
       >
         {polygon?.open && (
-          <Button
-            size="small"
-            variant="contained"
-            onClick={farm.finish}
-            disabled={polygon.open.vertices.length < MIN_POLYGON_VERTICES}
-            sx={{ ...PRIMARY_BUTTON, ...SMALL }}
+          // A disabled button gets no pointer events: the span carries the tooltip
+          <Tooltip
+            title={t("manualFarm:actions:finishHint", {
+              min: MIN_POLYGON_VERTICES,
+              count: polygon.open.vertices.length,
+            })}
           >
-            {t("manualFarm:actions:finish")}
-          </Button>
+            <span>
+              <Button
+                size="small"
+                variant="contained"
+                onClick={farm.finish}
+                disabled={polygon.open.vertices.length < MIN_POLYGON_VERTICES}
+                sx={{ ...PRIMARY_BUTTON, ...SMALL }}
+              >
+                {t("manualFarm:actions:finish")}
+              </Button>
+            </span>
+          </Tooltip>
         )}
         {polygon?.open && polygon.parts.length > 0 && (
           <Button size="small" onClick={farm.discardRing} sx={{ ...TEXT_BUTTON, ...SMALL }}>

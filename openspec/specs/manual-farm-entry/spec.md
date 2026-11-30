@@ -9,6 +9,10 @@ The upload step's drawing method SHALL show an area that says "Draw a polygon or
 - **mandatory:** producer name, production date, production quantity, its unit and crop type;
 - **optional:** ID, region, association, and up to 3 documents.
 
+The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
+
+The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty. "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
+
 Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. The modal SHALL keep the entered values only until it is closed.
 
 The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
@@ -32,6 +36,21 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 
 - **WHEN** the user presses "Add" without a crop type
 - **THEN** the farm is not added, and the field is marked as mandatory
+
+#### Scenario: What is missing, as the user types
+
+- **WHEN** the user has drawn the farm and filled only the producer's name
+- **THEN** the footer reads "Faltan datos: Fecha producción, Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
+
+#### Scenario: A unit outside the list
+
+- **WHEN** the user picks "Otra" and types "sacos"
+- **THEN** the farm is added with the unit "sacos"
+
+#### Scenario: Closing a ring too early
+
+- **WHEN** the ring being drawn has 2 vertices and the user points at "Cerrar polígono"
+- **THEN** a tooltip reads "Un polígono necesita al menos 3 vértices (2 de 3)"
 
 #### Scenario: The modal matches the stage pages
 
