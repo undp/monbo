@@ -9,7 +9,7 @@ import {
 } from "vitest";
 import type { ReactElement } from "react";
 import { pdf } from "@react-pdf/renderer";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 
@@ -20,7 +20,7 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
   pdf: vi.fn(() => ({ toBlob: async () => new Blob(["%PDF"]) })),
 }));
 
-const CONFIG = { deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 };
+const CONFIG = makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
 const CATEGORIES = [makeCategory(), makeCategory({ id: "agricultural_frontier" })];
 
 // The worker module (which sets `self.onmessage`) and its translations are loaded

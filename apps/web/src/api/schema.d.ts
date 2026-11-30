@@ -291,7 +291,8 @@ export interface paths {
         /**
          * Get Config
          * @description Product settings the frontend needs, owned by the API's environment so there is a
-         *     single place to set them. The frontend loads them once at startup.
+         *     single place to set them, plus the deployed Monbo version. The frontend loads them
+         *     once at startup.
          */
         get: operations["get_config_config_get"];
         put?: never;
@@ -1018,6 +1019,11 @@ export interface components {
         ConfigData: {
             /** Deforestationthresholdpercentage */
             deforestationThresholdPercentage: number;
+            /**
+             * Monboversion
+             * @description The deployed Monbo version, as GET /health reports it
+             */
+            monboVersion: string;
             /** Overlapthresholdpercentage */
             overlapThresholdPercentage: number;
         };

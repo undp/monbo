@@ -1030,6 +1030,11 @@
             "title": "Deforestationthresholdpercentage",
             "type": "number"
           },
+          "monboVersion": {
+            "description": "The deployed Monbo version, as GET /health reports it",
+            "title": "Monboversion",
+            "type": "string"
+          },
           "overlapThresholdPercentage": {
             "title": "Overlapthresholdpercentage",
             "type": "number"
@@ -1037,7 +1042,8 @@
         },
         "required": [
           "overlapThresholdPercentage",
-          "deforestationThresholdPercentage"
+          "deforestationThresholdPercentage",
+          "monboVersion"
         ],
         "title": "ConfigData",
         "type": "object"
@@ -3999,7 +4005,7 @@
     },
     "/config": {
       "get": {
-        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them. The frontend loads them once at startup.",
+        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them, plus the deployed Monbo version. The frontend loads them\nonce at startup.",
         "operationId": "get_config_config_get",
         "responses": {
           "200": {

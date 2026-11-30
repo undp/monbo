@@ -11,6 +11,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
@@ -80,10 +81,10 @@ const listedFarms = (panel: HTMLElement) =>
     .sort();
 
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 50,
     overlapThresholdPercentage: 1,
-  });
+  }));
   setSearchParams({ selectedMap: "1" });
 });
 

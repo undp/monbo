@@ -9,7 +9,7 @@ import type {
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { makeFarm } from "@/test/factories";
+import { makeFarm, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router, setPathname, setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
@@ -158,7 +158,7 @@ describe("ValidationResultsTable", () => {
 
   it("validates a farm with two neighbours from its review", async () => {
     // The overlap percentages are shown against the API's threshold
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Revisar CO-006" }));

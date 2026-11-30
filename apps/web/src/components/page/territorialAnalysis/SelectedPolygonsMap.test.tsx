@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { FarmData } from "@/interfaces/Farm";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
@@ -43,7 +43,7 @@ const renderCard = async (farm: FarmData) => {
 const surface = () => screen.getByText(/^Área/).nextElementSibling?.textContent;
 
 beforeEach(() => {
-  setRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
+  setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 }));
   setSearchParams({ selectedMap: "1" });
 });
 

@@ -5,7 +5,7 @@ import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { setRuntimeConfig } from "@/config/runtime";
 import type { DataContextValue } from "@/context/DataContext";
 import { deferred } from "@/test/deferred";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { setParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
@@ -62,7 +62,7 @@ vi.mock("@/utils/reportSize", async (importOriginal) => ({
   isLargeReport: vi.fn(() => false),
 }));
 
-const CONFIG = { deforestationThresholdPercentage: 1, overlapThresholdPercentage: 0 };
+const CONFIG = makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 0 });
 const gfw = makeMap({ id: 1, alias: "GFW" });
 const categories = [makeCategory()];
 const f1 = makeFarm({ id: "F01" });

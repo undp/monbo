@@ -5,6 +5,7 @@ import type {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { RuntimeConfig } from "@/config/runtime";
 import type {
   FarmValidationStatus,
   ValidateFarmsResponse,
@@ -249,5 +250,14 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
     },
   },
   considerations: { en: null, es: null },
+  ...overrides,
+});
+
+export const makeRuntimeConfig = (
+  overrides: Partial<RuntimeConfig> = {},
+): RuntimeConfig => ({
+  overlapThresholdPercentage: 0,
+  deforestationThresholdPercentage: 0,
+  monboVersion: "0.0.0-test",
   ...overrides,
 });
