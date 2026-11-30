@@ -412,8 +412,11 @@ def test_farm_inside_another_farms_hole_doesnt_overlap_it():
         _farm("ring", _box(0, 0, 10, 10), [_box(3, 3, 7, 7)]),
         _farm("inside", _box(4, 4, 6, 6)),
     )
-    assert inconsistencies == []
-    assert statuses == {"ring": "VALID", "inside": "VALID"}
+    assert _overlaps(inconsistencies) == []
+    assert [(i["type"], i["farmIds"]) for i in inconsistencies] == [
+        ("polygon_with_holes", ["ring"])
+    ]
+    assert statuses == {"ring": "NOT_VALID", "inside": "VALID"}
 
 
 @pytest.mark.usefixtures("overlap_threshold_1")
@@ -457,17 +460,55 @@ def test_overlap_area_keeps_its_hole():
 )
 def test_bad_holes_and_parts_are_invalid_geometries(farm):
     statuses, inconsistencies = _validate(farm, _farm("far", _box(20, 20, 21, 21)))
-    [inconsistency] = inconsistencies
-    assert inconsistency["type"] == "invalid_geometry"
+    [inconsistency] = [i for i in inconsistencies if i["type"] == "invalid_geometry"]
     assert inconsistency["farmIds"] == ["bad"]
+    # An invalid farm that also has a hole is flagged for it too
+    assert {i["type"] for i in inconsistencies} <= {
+        "invalid_geometry",
+        "polygon_with_holes",
+    }
     assert statuses == {"bad": "NOT_VALID", "far": "VALID"}
 
 
-def test_farm_with_a_hole_and_two_parts_is_valid():
+def test_farm_with_one_hole_is_flagged():
+    statuses, inconsistencies = _validate(
+        _farm("holed", _box(0, 0, 4, 4), [_box(1, 1, 2, 2)])
+    )
+    assert inconsistencies == [
+        {"type": "polygon_with_holes", "farmIds": ["holed"], "data": {"holes": 1}}
+    ]
+    assert statuses == {"holed": "NOT_VALID"}
+
+
+def test_holes_are_counted_across_the_parts_of_a_farm():
+    statuses, inconsistencies = _validate(
+        _multi_farm(
+            "farm",
+            (_box(0, 0, 4, 4), [_box(1, 1, 2, 2)]),
+            (_box(6, 0, 10, 4), [_box(7, 1, 8, 2)]),
+        )
+    )
+    [inconsistency] = inconsistencies
+    assert inconsistency["type"] == "polygon_with_holes"
+    assert inconsistency["data"] == {"holes": 2}
+    assert statuses == {"farm": "NOT_VALID"}
+
+
+def test_farm_with_a_hole_and_two_parts_is_only_flagged_for_its_hole():
     statuses, inconsistencies = _validate(
         _multi_farm(
             "farm", (_box(0, 0, 4, 4), [_box(1, 1, 2, 2)]), (_box(6, 0, 8, 2), [])
         )
+    )
+    [inconsistency] = inconsistencies
+    assert inconsistency["type"] == "polygon_with_holes"
+    assert inconsistency["data"] == {"holes": 1}
+    assert statuses == {"farm": "NOT_VALID"}
+
+
+def test_farm_of_two_parts_without_holes_is_valid():
+    statuses, inconsistencies = _validate(
+        _multi_farm("farm", (_box(0, 0, 4, 4), []), (_box(6, 0, 8, 2), []))
     )
     assert inconsistencies == []
     assert statuses == {"farm": "VALID"}
@@ -709,6 +750,37 @@ def test_geojson_polygon_with_a_malformed_hole_is_rejected():
         parse_farm_coordinates_string("GeoJSON", "Polygon", geojson)
 
 
+@pytest.mark.parametrize(
+    "geojson",
+    [
+        pytest.param(json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]), id="exterior"),
+        pytest.param(
+            json.dumps([OUTER, [[0.004, 0.004], [0.006, 0.004], [0.006, 0.006]]]),
+            id="hole",
+        ),
+        pytest.param(
+            json.dumps([[OUTER], [[[2, 2], [3, 2], [3, 3], [2, 3]]]]),
+            id="part of a multipolygon",
+        ),
+    ],
+)
+def test_geojson_polygon_with_an_open_ring_is_rejected(geojson):
+    with pytest.raises(ValueError, match="closed"):
+        parse_farm_coordinates_string("GeoJSON", "Polygon", geojson)
+
+
+def test_open_wkt_ring_is_rejected():
+    with pytest.raises(ValueError):
+        parse_farm_coordinates_string(
+            "WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 1))"
+        )
+
+
+def test_closed_geojson_ring_is_accepted():
+    polygon = parse_farm_coordinates_string("GeoJSON", "Polygon", json.dumps([OUTER]))
+    assert polygon.is_valid
+
+
 def _upload_row(coordinates_format, coordinates, geometry_type="Polygon"):
     return {
         "id": "F01",
@@ -745,6 +817,15 @@ def test_coordinates_outside_wgs84_are_a_bad_request(
     )
     assert response.status_code == 400, response.text
     assert "latitude" in response.text or "longitude" in response.text
+
+
+def test_open_geojson_ring_is_a_bad_request():
+    response = client.post(
+        "/farms/parse",
+        json=[_upload_row("GeoJSON", json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]))],
+    )
+    assert response.status_code == 400, response.text
+    assert "Invalid farm coordinates" in response.text
 
 
 def _parse_farm(coordinates_format, coordinates, geometry_type="Polygon"):

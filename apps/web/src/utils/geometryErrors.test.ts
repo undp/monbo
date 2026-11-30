@@ -22,6 +22,14 @@ const EMPTY: GeometryInconsistency = {
   data: null,
 };
 
+const HOLES: GeometryInconsistency = {
+  type: "polygon_with_holes",
+  farmIds: ["F01"],
+  data: { holes: 2 },
+};
+
+const UNKNOWN = { type: "point_area_over_limit", farmIds: ["F01"], data: {} } as never;
+
 const square = (side: number) =>
   makePolygonFarm({
     polygon: {
@@ -69,6 +77,11 @@ describe("geometryErrorPoint", () => {
     ).toBeNull();
     expect(geometryErrorPoint(EMPTY)).toBeNull();
   });
+
+  it("has no place for an inconsistency without a reason", () => {
+    expect(geometryErrorPoint(HOLES)).toBeNull();
+    expect(geometryErrorPoint(UNKNOWN)).toBeNull();
+  });
 });
 
 describe("errorPointRadius", () => {
@@ -106,6 +119,14 @@ describe("geometryErrorText and geometryErrorDetail", () => {
       "La geometría no es válida"
     );
     expect(geometryErrorText(EMPTY, t)).toBe("El polígono no tiene vértices");
+  });
+
+  it("says a polygon has holes, and falls back for a member without a reason", async () => {
+    const t = await tOf();
+
+    expect(geometryErrorText(HOLES, t)).toBe("El polígono tiene huecos");
+    expect(geometryErrorDetail(HOLES, t, "es")).toBe("El polígono tiene huecos");
+    expect(geometryErrorText(UNKNOWN, t)).toBe("La geometría no es válida");
   });
 
   it("says where a located error is", async () => {

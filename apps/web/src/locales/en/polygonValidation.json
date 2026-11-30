@@ -3,7 +3,8 @@
   "inconsistenciesTypes": {
     "overlap": "Overlap",
     "empty_polygon": "Empty Polygon",
-    "invalid_geometry": "Invalid Geometry"
+    "invalid_geometry": "Invalid Geometry",
+    "polygon_with_holes": "Polygon with holes"
   },
   "searchPlaceholder": "Search polygon or producer",
   "noResults": "No results found",
@@ -99,6 +100,7 @@
       "tooFewPoints": "The polygon has fewer than 3 vertices",
       "holeOutside": "A hole lies outside the polygon",
       "invalidGeometry": "The geometry is not valid",
+      "hasHoles": "The polygon has holes",
       "selfIntersectionAt": "The edges cross at lat. {{lat}}, long. {{lng}}.",
       "errorAt": "Check the point at lat. {{lat}}, long. {{lng}}."
     },

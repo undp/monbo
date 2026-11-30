@@ -16,11 +16,16 @@ const PLACE = new RegExp(`\\[\\s*(${NUMBER})\\s+(${NUMBER})\\s*\\]\\s*$`, "i");
 const METRES_PER_DEGREE = 111320;
 const MIN_ERROR_RADIUS = 3;
 
+const hasReason = (
+  inconsistency: GeometryInconsistency
+): inconsistency is Extract<GeometryInconsistency, { data: { reason: string } }> =>
+  "reason" in (inconsistency.data ?? {});
+
 /** GEOS ends its reason with the error's place, "[x y]": longitude, then latitude. */
 export const geometryErrorPoint = (
   inconsistency: GeometryInconsistency
 ): GeometryErrorPoint | null => {
-  if (inconsistency.type === "empty_polygon") return null;
+  if (inconsistency.type === "empty_polygon" || !hasReason(inconsistency)) return null;
   const match = PLACE.exec(inconsistency.data.reason);
   if (!match) return null;
   const x = Number(match[1]);
@@ -54,8 +59,12 @@ export const geometryErrorText = (
   inconsistency: GeometryInconsistency,
   t: Translate
 ) => {
+  if (inconsistency.type === "polygon_with_holes")
+    return t("polygonValidation:results:status:hasHoles");
   if (inconsistency.type === "empty_polygon")
     return t("polygonValidation:results:status:emptyPolygon");
+  if (!hasReason(inconsistency))
+    return t("polygonValidation:results:status:invalidGeometry");
   const reason = inconsistency.data.reason.toLowerCase();
   if (isSelfIntersection(inconsistency))
     return t("polygonValidation:results:status:selfIntersection");

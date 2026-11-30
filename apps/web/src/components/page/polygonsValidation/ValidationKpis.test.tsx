@@ -32,14 +32,14 @@ const RESULTS: ValidateFarmsResponse = {
   ],
 };
 
-const renderKpis = async () => {
+const renderKpis = async (results: ValidateFarmsResponse = RESULTS) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
       <DataContext.Provider
         value={makeDataContext({
-          farmsData: ["A", "B", "C", "D"].map((id) => makeFarm({ id })),
-          polygonsValidationResults: RESULTS,
+          farmsData: results.farmResults.map(({ farmId: id }) => makeFarm({ id })),
+          polygonsValidationResults: results,
         })}
       >
         <ValidationKpis />
@@ -57,6 +57,19 @@ describe("ValidationKpis", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(card(/listos para analizar/).textContent).toMatch(/^2/);
     expect(card(/se superponen/).textContent).toMatch(/^1/);
+    expect(card(/error de geometría/).textContent).toMatch(/^1/);
+  });
+
+  it("counts a polygon with holes in the geometry error card", async () => {
+    await renderKpis({
+      farmResults: [
+        { farmId: "A", status: "VALID" },
+        { farmId: "B", status: "NOT_VALID" },
+      ],
+      inconsistencies: [{ type: "polygon_with_holes", farmIds: ["B"], data: { holes: 1 } }],
+    });
+
+    expect(card(/listos para analizar/).textContent).toMatch(/^1/);
     expect(card(/error de geometría/).textContent).toMatch(/^1/);
   });
 

@@ -242,6 +242,9 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
   const router = useRouter();
 
   const headers = generateHeaders(t);
+  const reasonOwner = row?.data?.data;
+  const systemReason =
+    reasonOwner && "reason" in reasonOwner ? reasonOwner.reason : "";
 
   const handleModalClose = useCallback(() => {
     setOpenedRows([]);
@@ -343,7 +346,7 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
             {geometryErrorDetail(row.data, t, i18n.language)}
           </Text>
         )}
-        {!!row?.data?.data?.reason && (
+        {!!systemReason && (
           <Box component="details">
             <Box component="summary" sx={{ cursor: "pointer" }}>
               <Text variant="body2" component="span">
@@ -351,7 +354,7 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
               </Text>
             </Box>
             <Text variant="body2" component="code">
-              {row.data.data.reason}
+              {systemReason}
             </Text>
           </Box>
         )}

@@ -137,10 +137,22 @@ def get_overlap_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
     return inconsistencies
 
 
+def count_holes(geometry: BaseGeometry) -> int:
+    """The holes of a polygon, or of every part of a multipolygon."""
+    if isinstance(geometry, Polygon):
+        parts: list[Polygon] = [geometry]
+    elif isinstance(geometry, MultiPolygon):
+        parts = list(geometry.geoms)
+    else:
+        return 0
+    return sum(len(part.interiors) for part in parts)
+
+
 def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
     """
     Check for other types of polygon inconsistencies:
-    - Invalid polygons (not valid geometry)
+    - Empty and invalid polygons (not valid geometry)
+    - Polygons with holes, which TRACES rejects
 
     Args:
         farms (list[FarmWithPolygon]): List of farms with polygon data
@@ -172,6 +184,16 @@ def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
                     "data": {
                         "reason": explain_validity(polygon),
                     },
+                }
+            )
+
+        holes = count_holes(polygon)
+        if holes > 0:
+            inconsistencies.append(
+                {
+                    "type": "polygon_with_holes",
+                    "farmIds": [farm.id],
+                    "data": {"holes": holes},
                 }
             )
 
