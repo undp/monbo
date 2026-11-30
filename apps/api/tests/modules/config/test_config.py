@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from app.config import env
 from app.main import create_app
 
-
 PYPROJECT = Path(__file__).resolve().parents[3] / "pyproject.toml"
 
 
