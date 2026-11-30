@@ -110,7 +110,7 @@ export const ReportPreviewPanel: React.FC = () => {
               <Box
                 component="span"
                 id="report-stale-reason"
-                sx={{ display: "block", fontSize: 13, color: FLOW_COLORS.muted }}
+                sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
               >
                 {t(`reportGeneration:actions.${missing}`)}
               </Box>
@@ -144,7 +144,7 @@ export const ReportPreviewPanel: React.FC = () => {
       >
         {previewState === "idle" && (
           <Box sx={{ textAlign: "center", maxWidth: 360, padding: 3, color: FLOW_COLORS.muted }}>
-            <DescriptionOutlinedIcon sx={{ fontSize: 56, color: FLOW_COLORS.line }} aria-hidden />
+            <DescriptionOutlinedIcon sx={{ width: 56, height: 56, color: FLOW_COLORS.line }} aria-hidden />
             <Box
               component="p"
               sx={{ margin: 0, marginTop: 1, fontWeight: 700, color: FLOW_COLORS.ink }}

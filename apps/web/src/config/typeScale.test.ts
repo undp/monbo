@@ -15,6 +15,8 @@ const SWEPT_PATHS = [
   "context",
   "components/page/polygonsValidation",
   "components/page/territorialAnalysis",
+  "components/page/reportGeneration",
+  "components/page/documentation",
 ];
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");

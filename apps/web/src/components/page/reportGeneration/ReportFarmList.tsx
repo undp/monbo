@@ -150,7 +150,7 @@ const FarmRow = memo<RowProps>(function FarmRow({ farm, checked, results, onTogg
           <Box
             component="span"
             sx={{
-              fontSize: 12.5,
+              fontSize: 12,
               color: FLOW_COLORS.muted,
               overflow: "hidden",
               textOverflow: "ellipsis",

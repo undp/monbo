@@ -52,7 +52,7 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
           color: colors.ink,
           "& th": {
             textAlign: "left",
-            font: "700 11px/1.2 var(--font-roboto), sans-serif",
+            font: "700 12px/1.2 var(--font-roboto), sans-serif",
             letterSpacing: ".12em",
             textTransform: "uppercase",
             color: colors.muted,
@@ -88,7 +88,7 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
             },
             "& td::before": {
               content: "attr(data-label)",
-              font: "700 11px/1.6 var(--font-roboto), sans-serif",
+              font: "700 12px/1.6 var(--font-roboto), sans-serif",
               letterSpacing: ".08em",
               textTransform: "uppercase",
               color: colors.muted,
