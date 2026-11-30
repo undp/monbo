@@ -218,7 +218,7 @@ const ColorSwatches: React.FC = () => {
                 "&:hover": { backgroundColor: swatch, opacity: 0.85 },
               }}
             >
-              {selected && <CheckIcon sx={{ fontSize: 18 }} />}
+              {selected && <CheckIcon sx={{ fontSize: 20 }} />}
             </IconButton>
           </Tooltip>
         );
