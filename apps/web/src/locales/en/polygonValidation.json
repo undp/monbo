@@ -23,6 +23,14 @@
     "movedToValid": "{{id}} moved to Valid polygons",
     "movedToInconsistent": "{{id}} moved back to Inconsistent polygons"
   },
+  "removeFarm": {
+    "button": "Remove",
+    "buttonFor": "Remove {{id}}",
+    "title": "Remove {{id}}?",
+    "description": "It leaves the list and the results. Its overlaps with other polygons no longer count.",
+    "confirm": "Remove",
+    "done": "{{id}} was removed from the list"
+  },
   "uploadDataPage": {
     "loadingText": "Loading the data",
     "title": "Validate your polygons",

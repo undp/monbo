@@ -5,6 +5,7 @@ import { CircleObject, PolygonObject } from "@/components/reusable/Map";
 import { RowData, Header } from "@/components/reusable/Table";
 import { Text } from "@/components/reusable/Text";
 import { BasePolygonModal } from "./BasePolygonModal";
+import { RemoveFarmButton } from "./RemoveFarmButton";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
 import { issueMapColor, multipleObjectsMapColors } from "@/config/theme";
 import {
@@ -303,6 +304,12 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
       }}
       footer={
         <>
+          {row?.data && (
+            <RemoveFarmButton
+              farmId={row.data.farmIds[0]}
+              onRemoved={handleModalClose}
+            />
+          )}
           {/* Only when the farms came from the flow's upload list */}
           {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
             <Button

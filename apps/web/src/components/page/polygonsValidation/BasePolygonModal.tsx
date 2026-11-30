@@ -111,6 +111,7 @@ export function BasePolygonModal<T>({
                 flexDirection: "column",
                 // The stage pages' compact table, under the title's band
                 ...FLOW_TABLE_COMPACT_SX,
+                "& th.MuiTableCell-head": { whiteSpace: "normal" },
               }}
             >
               <Box

@@ -15,6 +15,7 @@ import {
   reconcileManualValidations,
   validationTabOf,
   withFarmStatus,
+  withoutFarm,
 } from "./validationResults";
 
 const overlap = (a: string, b: string, area = 1200): InconsistentPolygonData => ({
@@ -105,6 +106,44 @@ describe("withFarmStatus", () => {
 
     expect(statusOf(changed, "A")).toBe("VALID_MANUALLY");
     expect(statusOf(changed, "B")).toBe("NOT_VALID");
+  });
+});
+
+describe("withoutFarm", () => {
+  const before = (): ValidateFarmsResponse =>
+    results(
+      {
+        A: "NOT_VALID",
+        B: "VALID_MANUALLY",
+        C: "NOT_VALID",
+        D: "NOT_VALID",
+        E: "NOT_VALID",
+      },
+      [overlap("A", "B"), overlap("A", "C"), overlap("C", "D"), invalid("E")]
+    );
+
+  it("drops the farm and its overlaps, and frees the farms left without one", () => {
+    const left = withoutFarm(before(), "A");
+
+    expect(left.farmResults.map(({ farmId }) => farmId)).toEqual(["B", "C", "D", "E"]);
+    expect(statusOf(left, "B")).toBe("VALID");
+    expect(statusOf(left, "C")).toBe("NOT_VALID");
+    expect(statusOf(left, "D")).toBe("NOT_VALID");
+    expect(statusOf(left, "E")).toBe("NOT_VALID");
+    expect(left.inconsistencies).toEqual([overlap("C", "D"), invalid("E")]);
+  });
+
+  it("keeps the manual validation of a farm that still overlaps another", () => {
+    const left = withoutFarm(
+      results({ A: "NOT_VALID", B: "VALID_MANUALLY", C: "NOT_VALID" }, [
+        overlap("A", "B"),
+        overlap("B", "C"),
+      ]),
+      "A"
+    );
+
+    expect(statusOf(left, "B")).toBe("VALID_MANUALLY");
+    expect(statusOf(left, "C")).toBe("NOT_VALID");
   });
 });
 

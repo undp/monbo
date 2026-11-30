@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -104,6 +104,7 @@ const Harness = ({
   initial: ValidateFarmsResponse;
 }) => {
   const [results, setResults] = useState<ValidateFarmsResponse | null>(initial);
+  const [farms, setFarms] = useState<FarmData[] | null>(FARMS);
   // The router's replace changes the URL the page reads, as in the app
   const [, setUrl] = useState("");
   router.replace.mockImplementation((url: string) => {
@@ -114,8 +115,10 @@ const Harness = ({
     <SnackbarContext.Provider value={{ openSnackbar }}>
       <DataContext.Provider
         value={makeDataContext({
-          farmsData: FARMS,
+          farmsData: farms,
+          setFarmsData: setFarms,
           polygonsValidationResults: results,
+          territorialAnalysisResults: null,
           setPolygonsValidationResults: setResults,
           uploadSources: list === "kept" ? FLOW_LIST : [],
           farmsSourcesRevision: list === "none" ? null : 3,
@@ -302,6 +305,71 @@ describe("ValidationResultsTable", () => {
       message: "CO-006 volvió a Polígonos inconsistentes",
       type: "info",
     });
+  });
+
+  it("removes a farm from its overlap review, and its neighbour keeps its other overlap", async () => {
+    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-003" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-003" })
+    );
+    const confirmation = screen.getByRole("dialog", { name: "¿Quitar CO-003?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Quitar" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(findRow("CO-003")).toBeUndefined();
+    expect(within(rowOf("CO-006")).getByText("Se superpone con CO-007")).toBeTruthy();
+    expect(tab("Polígonos inconsistentes (4)")).toBeTruthy();
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "CO-003 se quitó de la lista",
+      type: "info",
+    });
+  });
+
+  it("removes a farm from its geometry error, and cancelling keeps it", async () => {
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-005" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "¿Quitar CO-005?" })).getByRole("button", {
+        name: "Cancelar",
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "¿Quitar CO-005?" })).toBeNull()
+    );
+    expect(findRow("CO-005")).toBeTruthy();
+    expect(openSnackbar).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Quitar CO-005" })
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "¿Quitar CO-005?" })).getByRole("button", {
+        name: "Quitar",
+      })
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(findRow("CO-005")).toBeUndefined();
+    expect(tab("Polígonos inconsistentes (4)")).toBeTruthy();
+  });
+
+  it("shows the overlap modal's headers whole", async () => {
+    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    await renderTable();
+
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
+
+    const header = within(screen.getByRole("dialog")).getByRole("columnheader", {
+      name: /Superficie superpuesta/,
+    });
+    expect(getComputedStyle(header).whiteSpace).toBe("normal");
   });
 
   it("names each status's action", async () => {

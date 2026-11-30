@@ -18,6 +18,7 @@ import { formatOverlapPercentage } from "@/utils/numbers";
 import { formatArea } from "@/utils/polygons";
 import { FarmValidationView, withFarmStatus } from "@/utils/validationResults";
 import { BasePolygonModal } from "./BasePolygonModal";
+import { RemoveFarmButton } from "./RemoveFarmButton";
 
 const colorAt = (index: number) =>
   multipleObjectsMapColors[index % multipleObjectsMapColors.length];
@@ -182,9 +183,12 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
       }
       tableProps={{ headers }}
       footer={
-        <Button variant="contained" onClick={onClose}>
-          {t("common:close")}
-        </Button>
+        <>
+          <RemoveFarmButton farmId={farm.id} onRemoved={onClose} />
+          <Button variant="contained" onClick={onClose}>
+            {t("common:close")}
+          </Button>
+        </>
       }
     >
       <Box

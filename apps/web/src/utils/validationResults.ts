@@ -89,6 +89,31 @@ export const withFarmStatus = (
 });
 
 /**
+ * The results without a farm: its result and every inconsistency it is part of are dropped,
+ * and a farm left with none is valid (overlaps are detected pair by pair, so this is what a
+ * new validation would say). Every other status is kept, manual validations included.
+ */
+export const withoutFarm = (
+  results: ValidateFarmsResponse,
+  farmId: string
+): ValidateFarmsResponse => {
+  const inconsistencies = results.inconsistencies.filter(
+    ({ farmIds }) => !farmIds.includes(farmId)
+  );
+  const flagged = new Set(inconsistencies.flatMap(({ farmIds }) => farmIds));
+  return {
+    farmResults: results.farmResults
+      .filter((result) => result.farmId !== farmId)
+      .map((result) =>
+        flagged.has(result.farmId) || result.status === FarmValidationStatus.VALID
+          ? result
+          : { ...result, status: FarmValidationStatus.VALID }
+      ),
+    inconsistencies,
+  };
+};
+
+/**
  * A farm's geometry as text. It names the same farm across parses whatever ID
  * the API gives it: farms without an ID get theirs by position, or at random,
  * so deleting a row can hand a validated farm's ID to another one.
