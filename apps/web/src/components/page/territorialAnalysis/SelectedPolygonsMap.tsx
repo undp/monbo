@@ -6,7 +6,10 @@ import { useCallback, useContext, useMemo } from "react";
 import { LayerTilesOverlay } from "./LayerTilesOverlay";
 import { DataContext } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
+import { MAP_FARM_COLOR } from "@/config/mapStyles";
 import { getCountryBounds } from "@/utils/countryBounds";
+
+const FARM_STYLE = { color: MAP_FARM_COLOR } as const;
 
 interface SelectedPolygonsMapProps {
   farmsData: FarmData[];
@@ -43,7 +46,7 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
               id: d.id,
               type: "polygon",
               parts: d.polygon.details?.parts ?? [],
-              color: "yellow",
+              ...FARM_STYLE,
               onClick: () => handlePolygonClick(d.id),
             } as PolygonObject;
           } else {
@@ -52,7 +55,7 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
               type: "circle",
               center: d.polygon.details?.center ?? null,
               radius: d.polygon.details?.radius ?? 0,
-              color: "yellow",
+              ...FARM_STYLE,
               onClick: () => handlePolygonClick(d.id),
             } as CircleObject;
           }

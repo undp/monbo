@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext } from "@/context/DataContext";
 import { makeFarm, makePolygonFarm } from "@/test/factories";
 import { makeDataContext } from "@/test/renderWithData";
+import { MAP_FARM_COLOR } from "@/config/mapStyles";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { SelectedPolygonsMap } from "./SelectedPolygonsMap";
 
 type MapProps = Record<string, unknown> & {
-  objects: { id: string; fill?: boolean }[];
+  objects: { id: string; color: string; fill?: boolean }[];
 };
 const mapProps = vi.hoisted(() => ({ current: null as unknown }));
 const overlayProps = vi.hoisted(() => ({ current: null as unknown }));
@@ -76,6 +77,13 @@ describe("SelectedPolygonsMap", () => {
 
     expect(props.objects.map(({ id }) => id)).toEqual(["F01", "F02"]);
     expect(props.objects.every(({ fill }) => !fill)).toBe(true);
+  });
+
+  it("draws every farm in the shared farm colour", () => {
+    const props = renderMap("CO");
+
+    expect(props.objects).toHaveLength(2);
+    expect(props.objects.every(({ color }) => color === MAP_FARM_COLOR)).toBe(true);
   });
 
   it("gives the layer's overlay the opacity it was handed", () => {

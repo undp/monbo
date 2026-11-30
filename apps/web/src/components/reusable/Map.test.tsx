@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { GoogleMapsContext } from "@vis.gl/react-google-maps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AutoZoomMap, type PolygonObject } from "./Map";
+import { MAP_HALO_COLOR } from "@/config/mapStyles";
+import { AutoZoomMap, MapPolygon, type PolygonObject } from "./Map";
 
 class FakeBounds {
   extend = vi.fn();
@@ -98,5 +99,63 @@ describe("AutoZoomMap", () => {
 
     rerender(ui([farm("F01"), farm("F02")]));
     expect(fitBounds).toHaveBeenCalledTimes(2);
+  });
+});
+
+class FakePolygon {
+  static instances: FakePolygon[] = [];
+  options: Record<string, unknown> = {};
+  map: unknown = undefined;
+  setOptions = vi.fn((options: Record<string, unknown>) => {
+    this.options = { ...this.options, ...options };
+  });
+  setPaths = vi.fn();
+  setMap = vi.fn((map: unknown) => {
+    this.map = map;
+  });
+  addListener = vi.fn(() => ({}));
+  constructor() {
+    FakePolygon.instances.push(this);
+  }
+}
+
+class FakeCircle {
+  setOptions = vi.fn();
+  setCenter = vi.fn();
+  setRadius = vi.fn();
+  setMap = vi.fn();
+  addListener = vi.fn(() => ({}));
+}
+
+describe("MapPolygon", () => {
+  beforeEach(() => {
+    FakePolygon.instances = [];
+    vi.stubGlobal("google", {
+      maps: {
+        Polygon: FakePolygon,
+        Circle: FakeCircle,
+        event: { removeListener: vi.fn() },
+      },
+    });
+  });
+
+  it("puts a dark halo under the stroke, and takes both off with it", () => {
+    const map = {} as google.maps.Map;
+    const square = farm("F01").parts[0];
+    const { unmount } = render(
+      <GoogleMapsContext.Provider value={{ map } as never}>
+        <MapPolygon part={square} color="#4dd0e1" />
+      </GoogleMapsContext.Provider>
+    );
+
+    expect(FakePolygon.instances).toHaveLength(2);
+    const onMap = FakePolygon.instances.filter((p) => p.map === map);
+    const halo = onMap.find((p) => p.options.strokeColor === MAP_HALO_COLOR);
+    const shape = onMap.find((p) => p.options.strokeColor === "#4dd0e1");
+    expect(halo?.options).toMatchObject({ clickable: false, zIndex: 1 });
+    expect(shape?.options.strokeWeight).toBe(3);
+
+    unmount();
+    expect(FakePolygon.instances.every((p) => p.map === null)).toBe(true);
   });
 });

@@ -2,14 +2,14 @@
 
 import React, { useContext } from "react";
 import { Box, Button, Checkbox, FormControlLabel } from "@mui/material";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useTranslation } from "react-i18next";
 import { CircleObject, PolygonObject } from "@/components/reusable/Map";
 import { Header, RowData } from "@/components/reusable/Table";
+import { MapSwatch } from "@/components/reusable/MapSwatch";
 import { Text } from "@/components/reusable/Text";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { issueMapColor, multipleObjectsMapColors } from "@/config/theme";
+import { MAP_ISSUE_COLOR, mapColorAt } from "@/config/mapStyles";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmData } from "@/interfaces/Farm";
@@ -20,9 +20,6 @@ import { FarmValidationView, withFarmStatus } from "@/utils/validationResults";
 import { BasePolygonModal } from "./BasePolygonModal";
 import { RemoveFarmButton } from "./RemoveFarmButton";
 
-const colorAt = (index: number) =>
-  multipleObjectsMapColors[index % multipleObjectsMapColors.length];
-
 // The stage pages' tones, as the status chips of the results table
 const CRITICALITY_COLORS = {
   HIGH: { color: FLOW_COLORS.bad, backgroundColor: FLOW_COLORS.badBackground },
@@ -31,7 +28,8 @@ const CRITICALITY_COLORS = {
 
 const farmObject = (
   farm: FarmData,
-  color: string
+  color: string,
+  fill?: boolean
 ): CircleObject | PolygonObject =>
   farm.polygon.type === "point"
     ? {
@@ -40,6 +38,7 @@ const farmObject = (
         center: farm.polygon.details.center,
         radius: farm.polygon.details.radius,
         color,
+        fill,
         showPoints: true,
       }
     : {
@@ -47,6 +46,7 @@ const farmObject = (
         type: "polygon",
         parts: farm.polygon.details?.parts ?? [],
         color,
+        fill,
         showPoints: true,
       };
 
@@ -109,10 +109,7 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
         id: {
           value: (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <FiberManualRecordIcon
-                aria-hidden
-                sx={{ width: 15, height: 15, color: colorAt(index + 1) }}
-              />
+              <MapSwatch color={mapColorAt(index + 1)} />
               {neighbourId}
             </Box>
           ),
@@ -133,17 +130,17 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
     }));
 
   const mapObjectsGenerator = () => [
-    farmObject(farm, colorAt(0)),
+    farmObject(farm, mapColorAt(0), true),
     ...overlaps.flatMap(({ neighbourId }, index) => {
       const other = neighbour(neighbourId);
-      return other ? [farmObject(other, colorAt(index + 1))] : [];
+      return other ? [farmObject(other, mapColorAt(index + 1))] : [];
     }),
     ...overlaps.map(
       ({ neighbourId, data }): PolygonObject => ({
         id: `overlap-${neighbourId}`,
         type: "polygon",
         parts: data.parts,
-        color: issueMapColor,
+        color: MAP_ISSUE_COLOR,
         fill: true,
       })
     ),
@@ -155,10 +152,7 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
       title={
         // The dot is the farm's color on the map, as the table's rows have theirs
         <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-          <FiberManualRecordIcon
-            aria-hidden
-            sx={{ width: 15, height: 15, color: colorAt(0) }}
-          />
+          <MapSwatch color={mapColorAt(0)} />
           {t("polygonValidation:farmOverlapsModal:title", {
             id: farm.id,
             interpolation: { escapeValue: false },

@@ -91,7 +91,12 @@ export function BasePolygonModal<T>({
             }}
           >
             <Box sx={{ height: "100%", borderRadius: "12px", overflow: "hidden" }}>
-              <Map center={mapCenter} objects={mapObjects} autoZoom />
+              <Map
+                mapType="satellite"
+                center={mapCenter}
+                objects={mapObjects}
+                autoZoom
+              />
             </Box>
           </Box>
           <Box

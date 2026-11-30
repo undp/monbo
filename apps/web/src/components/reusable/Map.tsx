@@ -21,6 +21,7 @@ import { isEqual } from "lodash";
 import { Box, IconButton } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { haloOptions, shapeOptions } from "@/config/mapStyles";
 
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
@@ -60,7 +61,7 @@ export const Map: React.FC<MapProps> = ({
   center,
   defaultBounds,
   objects = [],
-  mapType = "roadmap",
+  mapType = "satellite",
   zoom,
   autoZoom,
   onMapClick,
@@ -85,7 +86,7 @@ export const Map: React.FC<MapProps> = ({
           switch (obj.type) {
             case "polygon":
               return obj.parts.map((part, partIdx) => (
-                <Polygon
+                <MapPolygon
                   key={`${idx}-${partIdx}`}
                   part={part}
                   color={obj.color}
@@ -226,18 +227,19 @@ const generateCircle = (
   obj: google.maps.Circle,
   center: Coordinates,
   radius: number,
-  color: string,
-  fillOpacity: number = 0
+  options: google.maps.CircleOptions
 ) => (
-  obj.setOptions({
-    strokeColor: color,
-    fillColor: color,
-    strokeWeight: 2,
-    fillOpacity: fillOpacity,
-  }),
+  obj.setOptions(options),
   obj.setCenter(center),
   obj.setRadius(radius)
 );
+
+const dotOptions = (color: string): google.maps.CircleOptions => ({
+  strokeColor: color,
+  fillColor: color,
+  strokeWeight: 2,
+  fillOpacity: 1,
+});
 
 interface AutoZoomMapProps {
   objects: (PolygonObject | CircleObject)[];
@@ -307,12 +309,15 @@ const CircleMarker = ({
 }: CircleMarkerProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const circle = useRef(new google.maps.Circle()).current;
+  const haloCircle = useRef(new google.maps.Circle()).current;
   const centerCircle = useRef(new google.maps.Circle()).current;
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
-  generateCircle(circle, center, radius, color, fill ? 0.2 : 0);
+  generateCircle(circle, center, radius, shapeOptions(color, fill));
+  generateCircle(haloCircle, center, radius, haloOptions());
 
   useEffect(() => {
     if (map) {
+      haloCircle.setMap(map);
       circle.setMap(map);
       if (clickListenerRef.current) {
         google.maps.event.removeListener(clickListenerRef.current);
@@ -321,15 +326,16 @@ const CircleMarker = ({
       clickListenerRef.current = circle.addListener("click", () => onClick?.());
 
       if (showPoints) {
-        generateCircle(centerCircle, center, 3, color, 1);
+        generateCircle(centerCircle, center, 3, dotOptions(color));
         centerCircle.setMap(map);
       }
     }
     return () => {
+      haloCircle.setMap(null);
       circle.setMap(null);
       centerCircle.setMap(null);
     };
-  }, [center, centerCircle, circle, color, map, onClick, showPoints]);
+  }, [center, centerCircle, circle, haloCircle, color, map, onClick, showPoints]);
 
   return null;
 };
@@ -341,25 +347,24 @@ interface PolygonProps {
   showPoints?: boolean;
   onClick?: () => void;
 }
-const Polygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
+export const MapPolygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const polygon = useRef(new google.maps.Polygon()).current;
+  const halo = useRef(new google.maps.Polygon()).current;
   // The exterior, then the holes
   const paths = useMemo(() => [part.exterior, ...part.holes], [part]);
   const vertices = useMemo(() => paths.flat(), [paths]);
   const points = useRef(vertices.map(() => new google.maps.Circle())).current;
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
 
-  polygon.setOptions({
-    fillOpacity: fill ? 0.2 : 0,
-    fillColor: color,
-    strokeColor: color,
-    strokeWeight: 2,
-  });
+  polygon.setOptions(shapeOptions(color, fill));
   polygon.setPaths(paths);
+  halo.setOptions(haloOptions());
+  halo.setPaths(paths);
 
   useEffect(() => {
     if (map) {
+      halo.setMap(map);
       polygon.setMap(map);
       if (clickListenerRef.current) {
         google.maps.event.removeListener(clickListenerRef.current);
@@ -371,17 +376,18 @@ const Polygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
 
       if (showPoints) {
         vertices.forEach((point, idx) => {
-          generateCircle(points[idx], point, 3, color, 1);
+          generateCircle(points[idx], point, 3, dotOptions(color));
           points[idx].setMap(map);
         });
       }
     }
 
     return () => {
+      halo.setMap(null);
       polygon.setMap(null);
       points.forEach((point) => point.setMap(null));
     };
-  }, [color, map, onClick, vertices, points, polygon, showPoints]);
+  }, [color, map, onClick, vertices, points, polygon, halo, showPoints]);
 
   return null;
 };

@@ -3,11 +3,12 @@
 import React, { useCallback, useContext, useState } from "react";
 import { CircleObject, PolygonObject } from "@/components/reusable/Map";
 import { RowData, Header } from "@/components/reusable/Table";
+import { MapSwatch } from "@/components/reusable/MapSwatch";
 import { Text } from "@/components/reusable/Text";
 import { BasePolygonModal } from "./BasePolygonModal";
 import { RemoveFarmButton } from "./RemoveFarmButton";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
-import { issueMapColor, multipleObjectsMapColors } from "@/config/theme";
+import { MAP_ISSUE_COLOR, mapColorAt } from "@/config/mapStyles";
 import {
   errorPointRadius,
   geometryErrorDetail,
@@ -31,7 +32,6 @@ import { TFunction } from "i18next";
 import { DataContext } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
 import { PolygonTypeIcon } from "@/components/reusable/PolygonTypeIcon";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 
 const generateHeaders = (t: TFunction<"translation", undefined>) => {
   const headers: Header[] = [
@@ -144,13 +144,7 @@ const generateRows = (
         producer: {
           value: (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <FiberManualRecordIcon
-                sx={{
-                  width: 15,
-                  height: 15,
-                  color: multipleObjectsMapColors[idx % 2],
-                }}
-              />
+              <MapSwatch color={mapColorAt(idx)} />
               {farm.producer}
             </Box>
           ),
@@ -202,7 +196,7 @@ const generateMapObjects = (
           type: "circle",
           center: farm.polygon.details.center,
           radius: farm.polygon.details.radius,
-          color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+          color: mapColorAt(i),
           showPoints: true,
         };
       }
@@ -210,7 +204,7 @@ const generateMapObjects = (
         id: farmId,
         type: "polygon",
         parts: farm.polygon.details?.parts ?? [],
-        color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+        color: mapColorAt(i),
         showPoints: true,
       };
     }
@@ -223,7 +217,7 @@ const generateMapObjects = (
       id: "error-point",
       type: "circle",
       center: point,
-      color: issueMapColor,
+      color: MAP_ISSUE_COLOR,
       fill: true,
       radius: errorPointRadius(farm),
     });
