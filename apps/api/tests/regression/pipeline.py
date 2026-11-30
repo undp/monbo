@@ -46,6 +46,7 @@ HEADER_KEYWORDS = {
     "id": ("id", "id"),
     "producerName": ("nombre productor", "producer name"),
     "productionDate": ("fecha producción", "production date"),
+    "productionDateEnd": ("fecha producción fin", "production end date"),
     "productionQuantity": ("cantidad producción", "production quantity"),
     "productionQuantityUnit": (
         "unidad cantidad producción",
