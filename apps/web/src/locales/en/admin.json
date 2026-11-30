@@ -219,9 +219,15 @@
     "back": "Back to layers",
     "sections": {
       "layer": "Layer data",
+      "coverage": "Coverage and dataset",
       "texts": "Texts per language",
       "raster": "Raster"
     },
+    "coverageHelp": "These fields are the evidence the report cites. Leave them empty when the source doesn't publish them.",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "datasetVersion": "Dataset version",
+    "datasetReleaseDate": "Dataset release date",
     "pixelSize": "Pixel size (meters)",
     "baseline": "Baseline year",
     "comparedAgainst": "Comparison year",
@@ -289,6 +295,9 @@
       "reference": "Must start with http:// or https://",
       "invalid": "Check the highlighted fields.",
       "category": "Choose a category",
+      "date": "A valid date between the years 1900 and 2100",
+      "periodStartAfterEnd": "The period start can't be after the period end",
+      "datasetVersionLength": "At most 100 characters",
       "categoryInvalid": "Choose a valid category"
     },
     "category": "Category",
