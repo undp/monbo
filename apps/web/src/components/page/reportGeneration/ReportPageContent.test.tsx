@@ -12,7 +12,9 @@ import { stubObjectUrls } from "@/test/objectUrls";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { fetchLayerImages } from "@/utils/layerImages";
 import type { FarmData } from "@/interfaces/Farm";
+import { FLOW_BOTTOM_BAR_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { ReportPageContent } from "./ReportPageContent";
+import { PREVIEW_PANEL_HEIGHT } from "./ReportPreviewPanel";
 
 const client = vi.hoisted(() => ({ render: vi.fn(), terminate: vi.fn() }));
 vi.mock("@/workers/reportPdfClient", async (importOriginal) => ({
@@ -202,13 +204,36 @@ describe("ReportPageContent", () => {
     ).toBeTruthy();
   });
 
+  it("puts the preview and the download in the page's footer bar", async () => {
+    await renderPage({
+      initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [f1], downloadType: null },
+    });
+
+    const bar = screen.getByRole("region", { name: "Acciones del reporte" });
+    expect(within(bar).getByRole("button", { name: "Generar vista previa" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Descargar" })).toBeTruthy();
+    expect(getComputedStyle(bar).position).toBe("sticky");
+
+    const sidebar = screen.getByRole("complementary", { name: "Opciones del reporte" });
+    expect(within(sidebar).queryByRole("button", { name: "Generar vista previa" })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Descargar" })).toBeNull();
+  });
+
+  it("keeps the preview panel's bottom edge above the footer bar", () => {
+    expect(PREVIEW_PANEL_HEIGHT).toContain(`${FLOW_BOTTOM_BAR_HEIGHT}px`);
+  });
+
   it("turns the preview button off, and says why, without polygons", async () => {
     await renderPage({
       initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [], downloadType: null },
     });
 
     expect(previewButton().disabled).toBe(true);
-    expect(screen.getByText("Elige al menos un polígono.")).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Acciones del reporte" })).getByText(
+        "Elige al menos un polígono."
+      )
+    ).toBeTruthy();
     expect((screen.getByRole("button", { name: "Descargar" }) as HTMLButtonElement).disabled).toBe(
       true
     );

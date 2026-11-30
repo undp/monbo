@@ -8,6 +8,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { ReportContext } from "@/context/ReportContext";
 import { useReportPreviewRequest } from "@/hooks/useReportPreviewRequest";
 import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
+import { FLOW_BOTTOM_BAR_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 
 // Read by screen readers, not shown
 const VISUALLY_HIDDEN = {
@@ -19,8 +20,13 @@ const VISUALLY_HIDDEN = {
   whiteSpace: "nowrap",
 } as const;
 
-/** The panel's height on a wide screen: the viewport under the app header. */
-export const PREVIEW_PANEL_HEIGHT = "calc(100vh - 96px)";
+const PREVIEW_PANEL_TOP = 80;
+
+/**
+ * The panel's height on a wide screen: the viewport under the app header, ending
+ * 16 px above the footer bar so the bar never hides its bottom edge.
+ */
+export const PREVIEW_PANEL_HEIGHT = `calc(100vh - ${PREVIEW_PANEL_TOP}px - ${FLOW_BOTTOM_BAR_HEIGHT}px - 16px)`;
 
 /**
  * The report's preview: an empty state until it is asked for, then the PDF
@@ -69,7 +75,7 @@ export const ReportPreviewPanel: React.FC = () => {
         height: { xs: "75vh", md: PREVIEW_PANEL_HEIGHT },
         minHeight: 420,
         position: { md: "sticky" },
-        top: { md: 80 },
+        top: { md: PREVIEW_PANEL_TOP },
       }}
     >
       {/* Always in the page, so screen readers hear the notice when it appears */}

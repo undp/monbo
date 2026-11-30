@@ -43,4 +43,15 @@ describe("next-stage cards", () => {
     expect(router.push).toHaveBeenCalledWith("/report-generation");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it.each([
+    ["stage 1", <ValidationPageFooter key="1" />],
+    ["stage 2", <AnalysisPageFooter key="2" />],
+  ])("keeps the %s bar at the bottom of the viewport", async (_name, footer) => {
+    await renderCard(footer);
+
+    const style = getComputedStyle(card());
+    expect(style.position).toBe("sticky");
+    expect(style.minHeight).toBe("88px");
+  });
 });

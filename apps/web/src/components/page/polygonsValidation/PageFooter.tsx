@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { DataContext } from "@/context/DataContext";
 import { getCountryName } from "@/utils/countries";
 import { localizedPath } from "@/utils/languageChange";
-import { NextStageCard } from "@/components/page/flow/NextStageCard";
+import { NextStageBar } from "@/components/page/flow/NextStageBar";
 
 /**
- * Closes stage 1: the card to the territorial analysis. Its page asks for the
+ * Closes stage 1: the bar to the territorial analysis. Its page asks for the
  * polygon subset and the layers, and starts nothing until "Analizar".
  */
 export const PageFooter: React.FC = () => {
@@ -22,7 +22,7 @@ export const PageFooter: React.FC = () => {
     : "";
 
   return (
-    <NextStageCard
+    <NextStageBar
       stage={2}
       title={t("flow:nextStage.analysis.title")}
       description={t("flow:nextStage.analysis.description", { country })}

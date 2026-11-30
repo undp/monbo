@@ -8,15 +8,17 @@ import { useTranslation } from "react-i18next";
 import { ReportContext } from "@/context/ReportContext";
 import { useReportDownload } from "@/hooks/useReportDownload";
 import { useReportPreviewRequest } from "@/hooks/useReportPreviewRequest";
+import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { ZipProgress } from "./ZipProgress";
 import { DownloadFormatModal } from "./DownloadFormatModal";
 
 /**
- * Under the choices: "Generar vista previa" renders the preview of the current
+ * The page's footer bar: "Generar vista previa" renders the preview of the current
  * choice (and is off, saying why, when there is nothing to render or it is already
  * shown), and "Descargar" opens the format modal for the current choice, with or
- * without a preview.
+ * without a preview. The ZIP progress and the format modal sit outside the bar:
+ * its stacking context would cap the progress card under the app header.
  */
 export const ReportActions: React.FC = () => {
   const { t } = useTranslation();
@@ -52,37 +54,47 @@ export const ReportActions: React.FC = () => {
   }, [farmCount, downloadLargeReport]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      <Button
-        variant="contained"
-        size="large"
-        startIcon={<VisibilityOutlinedIcon />}
-        disabled={!!reason || rendering}
-        onClick={onPreview}
-        aria-describedby={reason ? "report-preview-reason" : undefined}
+    <>
+      <FlowBottomBar
+        label={t("reportGeneration:actions.barLabel")}
+        action={
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<VisibilityOutlinedIcon />}
+              disabled={!!reason || rendering}
+              onClick={onPreview}
+              aria-describedby={reason ? "report-preview-reason" : undefined}
+              sx={{ flex: { xs: 1, sm: "none" } }}
+            >
+              {previewState === "idle"
+                ? t("reportGeneration:actions.generatePreview")
+                : t("reportGeneration:actions.updatePreview")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<DownloadRoundedIcon />}
+              disabled={!!missing || !!progress}
+              onClick={() => setIsModalOpen(true)}
+              sx={{ flex: { xs: 1, sm: "none" } }}
+            >
+              {t("reportGeneration:buttons:download")}
+            </Button>
+          </Box>
+        }
       >
-        {previewState === "idle"
-          ? t("reportGeneration:actions.generatePreview")
-          : t("reportGeneration:actions.updatePreview")}
-      </Button>
-      {reason && (
-        <Box
-          id="report-preview-reason"
-          component="p"
-          sx={{ margin: 0, fontSize: 13, color: FLOW_COLORS.muted, textAlign: "center" }}
-        >
-          {t(`reportGeneration:actions.${reason}`)}
-        </Box>
-      )}
-      <Button
-        variant="outlined"
-        size="large"
-        startIcon={<DownloadRoundedIcon />}
-        disabled={!!missing || !!progress}
-        onClick={() => setIsModalOpen(true)}
-      >
-        {t("reportGeneration:buttons:download")}
-      </Button>
+        {reason && (
+          <Box
+            id="report-preview-reason"
+            component="p"
+            sx={{ margin: 0, fontSize: 13, color: FLOW_COLORS.muted }}
+          >
+            {t(`reportGeneration:actions.${reason}`)}
+          </Box>
+        )}
+      </FlowBottomBar>
       {progress && (
         <ZipProgress
           done={progress.done}
@@ -95,6 +107,6 @@ export const ReportActions: React.FC = () => {
         handleClose={() => setIsModalOpen(false)}
         onDownloadLargeReport={onDownloadLargeReport}
       />
-    </Box>
+    </>
   );
 };

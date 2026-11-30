@@ -15,6 +15,7 @@
     "layersSubtitle": "{{selected}} of {{total}} analysed layers"
   },
   "actions": {
+    "barLabel": "Report actions",
     "generatePreview": "Generate preview",
     "updatePreview": "Update preview",
     "noFarms": "Choose at least one polygon.",

@@ -15,6 +15,7 @@
     "layersSubtitle": "{{selected}} de {{total}} capas analizadas"
   },
   "actions": {
+    "barLabel": "Acciones del reporte",
     "generatePreview": "Generar vista previa",
     "updatePreview": "Actualizar vista previa",
     "noFarms": "Elige al menos un polígono.",
