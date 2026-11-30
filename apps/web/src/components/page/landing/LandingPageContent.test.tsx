@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeFarm } from "@/test/factories";
 import { router } from "@/test/navigation";
@@ -67,6 +67,29 @@ describe("LandingPageContent", () => {
     for (const chip of ["Deforestación", "Áreas protegidas", "Frontera agrícola"]) {
       expect(screen.getByText(chip)).toBeTruthy();
     }
+  });
+
+  it("lists the input formats on step 1 and the output formats on step 3", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const step1 = within(screen.getByTestId("step-1"));
+    for (const chip of ["Excel", "GeoJSON · KML", "Shapefile", "Dibujo en mapa"]) {
+      expect(step1.getByText(chip)).toBeTruthy();
+    }
+    const step3 = within(screen.getByTestId("step-3"));
+    for (const chip of ["PDF", "GeoJSON"]) {
+      expect(step3.getByText(chip)).toBeTruthy();
+    }
+  });
+
+  it("recommends starting with step 1", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    expect(
+      screen.getByText(
+        "Te recomendamos partir por el paso 1. Si ya tienes tus polígonos validados, puedes ir directo al 2."
+      )
+    ).toBeTruthy();
   });
 
   it.each([

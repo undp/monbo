@@ -87,7 +87,7 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look muted, like a disabled control (a light gray background, a gray icon and gray texts with at least 4.5:1 contrast), and SHALL stay clickable, taking their usual colors on hover; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order. A method whose farms are in the list SHALL show how many it loaded.
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order. A method whose farms are in the list SHALL show how many it loaded.
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -137,7 +137,7 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: The selected method stands out
 
 - **WHEN** the user opens the upload step
-- **THEN** "Plantilla Excel" has a blue border and tint, the other three methods look muted, and pointing at one of them brings back its usual colors
+- **THEN** "Plantilla Excel" has a blue border, a blue tint and a check, and the other three methods are white with a neutral border and their usual colors
 
 ### Requirement: Option 3 has its own Excel template
 

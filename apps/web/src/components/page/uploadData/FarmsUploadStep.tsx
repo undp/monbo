@@ -17,6 +17,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import { Accept } from "react-dropzone";
 import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
+import { RemoveButton } from "@/components/reusable/RemoveButton";
 import { Text } from "@/components/reusable/Text";
 import { sum } from "lodash";
 import { StepFooter } from "@/components/page/flow/StepFooter";
@@ -52,7 +53,7 @@ import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
-import { HOW_TO_LINK, HowToLink } from "./uploadStepStyles";
+import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
 
 const EXCEL_EXTENSIONS = Object.values(EXCEL_ACCEPT).flat().join(",");
@@ -331,14 +332,9 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const removeAll =
     sources.length > 0 ? (
-      <Box
-        component="button"
-        type="button"
-        onClick={upload.removeAll}
-        sx={HOW_TO_LINK}
-      >
+      <RemoveButton onClick={upload.removeAll}>
         {t("common:farmsUpload:removeAll")}
-      </Box>
+      </RemoveButton>
     ) : null;
 
   const fileSources = sources.filter(

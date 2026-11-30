@@ -238,10 +238,17 @@ describe("FarmsUploadStep", () => {
     const upload = uploadState([kmzMissingData()]);
     await renderStep(upload);
 
+    const removeAll = screen.getByRole("button", { name: "Quitar todos" });
+    expect(getComputedStyle(removeAll).color).toBe("rgb(184, 50, 39)");
+    expect(removeAll.querySelector("svg")).not.toBeNull();
+
     const notice = screen.getByRole("alert");
     expect(notice.textContent).toContain("lotes.kmz");
     expect(notice.textContent).toContain("12");
-    fireEvent.click(within(notice).getByRole("button", { name: "Quitar archivo: lotes.kmz" }));
+    const removeFile = within(notice).getByRole("button", { name: "Quitar archivo: lotes.kmz" });
+    expect(getComputedStyle(removeFile).color).toBe("rgb(184, 50, 39)");
+    expect(removeFile.querySelector("svg")).not.toBeNull();
+    fireEvent.click(removeFile);
     expect(upload.remove).toHaveBeenCalledOnce();
     expect(within(notice).getByRole("button", { name: "Adjuntar Excel de producción: lotes.kmz" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
