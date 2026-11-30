@@ -31,7 +31,7 @@ describe("LandingPageContent", () => {
     for (const badge of [
       "Gratis y de libre acceso",
       "Sin registro",
-      "No guardamos tus polígonos",
+      "No guardamos tus datos",
     ]) {
       expect(screen.getByText(badge)).toBeTruthy();
     }
@@ -42,6 +42,9 @@ describe("LandingPageContent", () => {
       "Paso 2: Análisis territorial",
       "Paso 3: Descarga tu reporte",
     ]);
+    const reportCard = within(screen.getByTestId("step-3"));
+    expect(reportCard.getByText("Para presentar en tu proceso de debida diligencia.")).toBeTruthy();
+    expect(reportCard.queryByText(/EUDR/)).toBeNull();
     expect(stepButton("Empezar en Colombia")).toBeTruthy();
     expect(screen.queryByText(/mapas disponibles/i)).toBeNull();
   });

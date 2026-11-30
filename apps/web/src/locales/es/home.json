@@ -15,7 +15,7 @@
     "badges": {
       "free": "Gratis y de libre acceso",
       "noSignUp": "Sin registro",
-      "noStorage": "No guardamos tus polígonos"
+      "noStorage": "No guardamos tus datos"
     },
     "eyebrow": "Monbo · Producción sostenible",
     "title": "Revisa tu producción en <highlight>3 pasos</highlight>.",
@@ -37,7 +37,7 @@
       },
       "report": {
         "title": "Descarga tu reporte",
-        "description": "Para presentar en tu proceso de debida diligencia (EUDR).",
+        "description": "Para presentar en tu proceso de debida diligencia.",
         "link": "Ver ejemplo de reporte"
       }
     },

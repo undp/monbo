@@ -74,17 +74,24 @@ describe("FlowHeader", () => {
     expect(screen.getByText("Con los resultados de la etapa 2")).toBeTruthy();
   });
 
-  it("draws the stepper on a solid veil, with no text dimmed by opacity", async () => {
+  it("draws the stepper as a glass panel over the forest image", async () => {
     await renderHeader("/polygons-validation/upload-data");
 
-    expect(getComputedStyle(within(stepper()).getByRole("list")).backgroundColor).toBe(
-      "rgb(11, 37, 69)"
-    );
-    const stage = screen.getByText("Reporte");
-    const line = screen.getByText("Con los resultados de la etapa 2");
-    expect(getComputedStyle(stage).opacity).toBe("1");
-    expect(getComputedStyle(line).opacity).toBe("1");
-    expect(getComputedStyle(stage).color).toBe("rgb(138, 163, 187)");
+    const list = within(stepper()).getByRole("list");
+    expect(getComputedStyle(list).backgroundColor).toBe("rgba(255, 255, 255, 0.08)");
+    // jsdom doesn't expose backdrop-filter: read the rules the page injected
+    const cls = [...list.classList].find((name) => name.startsWith("css-"))!;
+    const rules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("")
+      .split("}")
+      .filter((rule) => rule.includes(`.${cls}`))
+      .join("}");
+    expect(rules).toContain("backdrop-filter:blur(6px)");
+    expect(getComputedStyle(screen.getByText("Reporte")).opacity).toBe("0.55");
+    expect(
+      getComputedStyle(screen.getByText("Con los resultados de la etapa 2")).opacity
+    ).toBe("0.7");
   });
 
   it("stage 1 is completed once the polygons are validated", async () => {

@@ -15,7 +15,7 @@
     "badges": {
       "free": "Free and open access",
       "noSignUp": "No sign-up",
-      "noStorage": "We don't keep your polygons"
+      "noStorage": "We don't keep your data"
     },
     "eyebrow": "Monbo · Sustainable production",
     "title": "Check your production in <highlight>3 steps</highlight>.",
@@ -37,7 +37,7 @@
       },
       "report": {
         "title": "Download your report",
-        "description": "Ready for your due diligence process (EUDR).",
+        "description": "Ready for your due diligence process.",
         "link": "See a sample report"
       }
     },

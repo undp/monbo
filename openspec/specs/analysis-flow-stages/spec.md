@@ -293,18 +293,6 @@ before it.
 - **WHEN** the user is on stage 2 without analysis results
 - **THEN** the first bar is full and the second is empty
 
-### Requirement: The stepper's texts sit on a solid veil
-
-The stepper SHALL draw its stages on an opaque dark background, not on a translucent one over the
-forest image, and SHALL NOT dim any of its texts with opacity. Every stage name and state line
-SHALL have at least 4.5:1 contrast against that background.
-
-#### Scenario: A locked stage 3
-
-- **WHEN** the user is on stage 1 without analysis results
-- **THEN** "Reporte" and "Con los resultados de la etapa 2" are drawn in solid colours with at
-  least 4.5:1 contrast on the stepper's background
-
 ### Requirement: A stage page opens at its top
 
 Opening a flow page, from the stepper, a footer button or the header, SHALL show the page from its
@@ -320,4 +308,16 @@ filter, the map view) SHALL NOT move the page.
 
 - **WHEN** the user switches from "Polígonos inconsistentes" to "Polígonos válidos"
 - **THEN** the page doesn't scroll
+
+### Requirement: The stepper is a glass panel over the forest image
+
+The stepper SHALL draw its stages on a translucent white panel (`rgba(255, 255, 255, 0.08)`) with
+a background blur over the flow header's forest image and a hairline translucent border. A locked
+stage's name SHALL be dimmed, and every stage's state line SHALL be drawn lighter than its name.
+
+#### Scenario: A locked stage 3
+
+- **WHEN** the user is on stage 1 without analysis results
+- **THEN** the stepper is the translucent blurred panel, "Reporte" is dimmed and "Con los
+  resultados de la etapa 2" is drawn lighter than the stage names
 
