@@ -4,7 +4,8 @@ import type {
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { analysisExclusions } from "./analysisExclusions";
+import { createTestI18n } from "@/test/i18n";
+import { analysisExclusions, exclusionReasonText } from "./analysisExclusions";
 
 const overlap = (a: string, b: string): InconsistentPolygonData => ({
   type: "overlap",
@@ -111,5 +112,34 @@ describe("analysisExclusions", () => {
       "F02",
       "F04",
     ]);
+  });
+});
+
+describe("exclusionReasonText", () => {
+  const reason = (inconsistency: InconsistentPolygonData) =>
+    ({ kind: "geometry", inconsistency }) as Parameters<typeof exclusionReasonText>[0];
+
+  it.each([
+    ["es", "El polígono se cruza consigo mismo", "El polígono tiene huecos"],
+    ["en", "The polygon crosses itself", "The polygon has holes"],
+  ] as const)("words a geometry error in %s", async (locale, crossing, holesText) => {
+    const t = (await createTestI18n(locale)).getFixedT(locale);
+    const selfIntersection: InconsistentPolygonData = {
+      ...invalid,
+      data: { reason: "Self-intersection[1 2]" },
+    };
+
+    expect(exclusionReasonText(reason(selfIntersection), t)).toBe(crossing);
+    expect(exclusionReasonText(reason(holes), t)).toBe(holesText);
+  });
+
+  it("words an overlap that wasn't validated manually", async () => {
+    const es = (await createTestI18n("es")).getFixedT("es");
+    const en = (await createTestI18n("en")).getFixedT("en");
+
+    expect(exclusionReasonText({ kind: "overlap" }, es)).toBe(
+      "Se superpone con otro polígono y no se validó manualmente"
+    );
+    expect(exclusionReasonText({ kind: "overlap" }, en)).toMatch(/overlaps another polygon/);
   });
 });

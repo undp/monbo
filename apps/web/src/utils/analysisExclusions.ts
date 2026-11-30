@@ -1,6 +1,8 @@
+import type { TFunction } from "i18next";
 import type { AnalysisDraft } from "@/context/DataContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
+import { geometryErrorText } from "./geometryErrors";
 import { farmValidationViews, type GeometryInconsistency } from "./validationResults";
 
 /** Why a farm is left out of an analysis. */
@@ -12,6 +14,19 @@ export interface ExcludedFarm {
   farmId: string;
   reason: ExclusionReason;
 }
+
+/** A farm the report lists as left out: what its section prints. */
+export interface ReportExcludedFarm {
+  farmId: string;
+  producer: string;
+  reason: ExclusionReason;
+}
+
+/** Why a farm was left out, in words. */
+export const exclusionReasonText = (reason: ExclusionReason, t: TFunction) =>
+  reason.kind === "geometry"
+    ? geometryErrorText(reason.inconsistency, t)
+    : t("reportGeneration:excludedFarms:overlapNotValidated");
 
 /**
  * The farms an analysis leaves out, in upload order: a farm with a geometry error

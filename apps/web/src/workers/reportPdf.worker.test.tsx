@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { pdf } from "@react-pdf/renderer";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 
 // The worker hands the categories and the satellite flag to the document. pdf() is
@@ -22,6 +23,20 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
 
 const CONFIG = { deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 };
 const CATEGORIES = [makeCategory(), makeCategory({ id: "agricultural_frontier" })];
+const EXCLUDED: ReportExcludedFarm[] = [
+  {
+    farmId: "F10",
+    producer: "Ana",
+    reason: {
+      kind: "geometry",
+      inconsistency: {
+        type: "invalid_geometry",
+        farmIds: ["F10"],
+        data: { reason: "Self-intersection[1 2]" },
+      },
+    },
+  },
+];
 
 // The worker module (which sets `self.onmessage`) and its translations are loaded
 // once, with room for a cold import on a busy machine. Each test then only sends
@@ -65,6 +80,7 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: true,
       images: [],
+      excludedFarms: EXCLUDED,
     };
 
     const response = await send({ id: 1, request });
@@ -74,6 +90,7 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: true,
       language: "es",
+      excludedFarms: EXCLUDED,
     });
   });
 
@@ -88,6 +105,7 @@ describe("the report worker", () => {
         maps: [makeMap()],
         categories: CATEGORIES,
         satelliteBackground: false,
+        excludedFarms: EXCLUDED,
       },
     });
     const added = await send({
@@ -106,5 +124,39 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: false,
     });
+  });
+
+  it("gives a ZIP job's excluded farms to every farm it adds", async () => {
+    await send({
+      id: 20,
+      job: 8,
+      zip: {
+        op: "start",
+        locale: "es",
+        config: CONFIG,
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        excludedFarms: EXCLUDED,
+      },
+    });
+    for (const [id, farmId] of [
+      [21, "F01"],
+      [22, "F02"],
+    ] as const)
+      await send({
+        id,
+        job: 8,
+        zip: {
+          op: "add",
+          farm: makeFarm({ id: farmId }),
+          results: [makeMapResults(1, { [farmId]: 0.5 })],
+          images: [],
+        },
+      });
+
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(2);
+    expect(documentProps(0).excludedFarms).toEqual(EXCLUDED);
+    expect(documentProps(1).excludedFarms).toEqual(EXCLUDED);
   });
 });

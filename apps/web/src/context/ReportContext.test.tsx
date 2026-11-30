@@ -119,6 +119,24 @@ beforeEach(() => {
   setRuntimeConfig(CONFIG);
 });
 
+const f10 = makeFarm({ id: "F10", producerId: "P10", producer: "Luis" });
+const excludedF10 = {
+  farmId: "F10",
+  reason: {
+    kind: "geometry" as const,
+    inconsistency: {
+      type: "invalid_geometry" as const,
+      farmIds: ["F10"],
+      data: { reason: "Self-intersection[1 2]" },
+    },
+  },
+};
+const withExcluded = (excludedFarms: (typeof excludedF10)[]) =>
+  reportContext([f1, f2], {
+    farmsData: [f1, f2, f10],
+    territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms },
+  });
+
 describe("ReportProvider without a selection", () => {
   it("has nothing to preview or download", async () => {
     const { result } = await renderReport(reportContext([]));
@@ -159,6 +177,53 @@ describe("ReportProvider before the preview is asked for", () => {
     expect(await report.text()).toBe("complete:true");
     expect(requests()).toHaveLength(1);
     expect(requests()[0]).toMatchObject({ farms: [f1, f2], showLinks: true });
+  });
+});
+
+describe("ReportProvider with farms left out of the analysis", () => {
+  const expected = [{ ...excludedF10, producer: "P10 / Luis" }];
+
+  it("sends them to the worker, whatever farms are ticked for the report", async () => {
+    const { result } = await renderReport(withExcluded([excludedF10]));
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0]).toMatchObject({ farms: [f1, f2], excludedFarms: expected });
+  });
+
+  it("sends them to the worker with the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderReport(withExcluded([excludedF10]));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ excludedFarms: expected })
+    );
+  });
+
+  it("sends none when the analysis left nothing out", async () => {
+    const { result } = await renderReport();
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].excludedFarms).toEqual([]);
+  });
+
+  it("leaves the preview stale when a new analysis changes them", async () => {
+    const rendered = await renderPreviewed();
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+
+    rendered.setContext(withExcluded([excludedF10]));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(true);
   });
 });
 

@@ -15,6 +15,7 @@ const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest 
   categories: [],
   satelliteBackground: false,
   images: [],
+  excludedFarms: [],
 });
 
 /** A ZIP job's `start`, with the categories its PDFs read the results with. */
@@ -24,6 +25,7 @@ const START = {
   maps: [],
   categories: [makeCategory()],
   satelliteBackground: true,
+  excludedFarms: [],
 };
 
 /** The id the client gave the n-th message it posted to `worker`. */

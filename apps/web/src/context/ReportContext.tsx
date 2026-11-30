@@ -25,6 +25,7 @@ import {
   includesSatelliteBackground,
   mapsWithResults,
 } from "@/utils/layerImages";
+import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
 import {
@@ -63,6 +64,8 @@ interface Selection {
   /** The country's categories: each layer's rule and texts in the report. */
   categories: LayerCategory[];
   results: LayerAnalysisMapResults[];
+  /** The farms the analysis left out, listed in every PDF of the report. */
+  excludedFarms: ReportExcludedFarm[];
   locale: string;
   /** Its farm pages: a sheet per farm and a map per (farm, layer) with a result. */
   farmPages: number;
@@ -169,6 +172,12 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
     );
   });
 
+/** The producer as the farm's sheet shows it; empty when the farm has none. */
+const farmProducer = (farm: FarmData) =>
+  farm.producerId && farm.producer
+    ? `${farm.producerId} / ${farm.producer}`
+    : farm.producerId || farm.producer || "";
+
 /** Only `farm`'s results, per layer: all that its PDF needs. */
 const farmResults = (
   farm: FarmData,
@@ -218,6 +227,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     invalidateAnalysis,
+    farmsData,
+    territorialAnalysisParams: { excludedFarms: analysisExcludedFarms },
   } = useContext(DataContext);
 
   const selection = useMemo<Selection | null>(() => {
@@ -239,7 +250,20 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       // A category edited by the admin changes the report's results and texts.
       availableCategories,
     ]);
-    const key = JSON.stringify([imagesKey, selectedMaps.map(layerTextsOf)]);
+    // Every farm the analysis left out, whatever farms are ticked for the report.
+    const excludedFarms = analysisExcludedFarms.map(({ farmId, reason }) => {
+      const farm = farmsData?.find(({ id }) => id === farmId);
+      return {
+        farmId,
+        producer: farm ? farmProducer(farm) : "",
+        reason,
+      };
+    });
+    const key = JSON.stringify([
+      imagesKey,
+      selectedMaps.map(layerTextsOf),
+      excludedFarms,
+    ]);
     const farmPages = countFarmPages(selectedFarms, results);
     return {
       key,
@@ -249,6 +273,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       maps: selectedMaps,
       categories: availableCategories,
       results,
+      excludedFarms,
       locale,
       farmPages,
       isLarge: isLargeReport(farmPages),
@@ -259,6 +284,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedFarms,
     selectedCountry,
     availableCategories,
+    analysisExcludedFarms,
+    farmsData,
     locale,
   ]);
 
@@ -300,6 +327,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        excludedFarms: s.excludedFarms,
       });
     },
     [workerClient]
@@ -330,6 +358,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        excludedFarms: s.excludedFarms,
       });
     },
     [workerClient]
@@ -376,6 +405,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         maps: s.maps,
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
+        excludedFarms: s.excludedFarms,
       });
       const limit = pLimit(20);
       const total = s.farms.length;
