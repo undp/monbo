@@ -71,10 +71,13 @@ them to `/farms/parse`, into `yyyy-mm-dd` days, the same way for the Excel templ
 (cards 1 and 3), a geo file's attributes and a geo file joined to an Excel:
 
 - an Excel date cell SHALL be the calendar day it shows, in any browser time zone;
-- a date-time written by a machine (`yyyy-mm-ddThh:mm:ss`, as the API's import
-  returns a geo file's date field, or with a zone such as `Z`, as Monbo's exports
-  wrote it before 2026-11) SHALL be its calendar day in the browser's time zone; a
-  geo file's `yyyy-mm-dd` date field is text and follows the next rule;
+- a date-time written by a machine SHALL be read by its form; a geo file's
+  `yyyy-mm-dd` date field is text and follows the next rule:
+  - with a zone (such as `Z` or `+01:00`, as Monbo's exports wrote it before 2026-11)
+    it SHALL be the UTC day of the nearest UTC midnight, that is, of the instant plus
+    12 hours, the same in any browser time zone;
+  - without a zone (`yyyy-mm-ddThh:mm:ss`, as the API's import returns a geo file's
+    date field) it SHALL be its date part;
 - text SHALL follow the rule of "A production date is a calendar day in one of two
   formats": `yyyy-mm-dd` or `dd/mm/yyyy`, day first in every language.
 
@@ -101,6 +104,11 @@ such a problem SHALL not be uploadable, as with any other row problem.
 
 - **WHEN** the production date is an Excel date cell for 15 January 2025, read in `America/Bogota`, `UTC` or `Asia/Tokyo`
 - **THEN** the farm is sent with `productionDate` `2025-01-15`
+
+#### Scenario: An export made in Madrid uploaded in Bogotá
+
+- **WHEN** a file exported in Madrid has the production date `2024-11-24T23:00:00.000Z` (25 November, local midnight) and is uploaded from `America/Bogota`, `UTC` or `Asia/Tokyo`
+- **THEN** the farm is sent with `productionDate` `2024-11-25`
 
 #### Scenario: Month-first text
 

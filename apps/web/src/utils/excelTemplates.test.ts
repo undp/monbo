@@ -4,7 +4,11 @@ import { readPublicFile, toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import { shortFormatDateByLanguage } from "./dates";
-import { getUploadFileTemplatePath, loadExcelFileFarmsData } from "./excel";
+import {
+  getGeoUploadTemplatePath,
+  getUploadFileTemplatePath,
+  loadExcelFileFarmsData,
+} from "./excel";
 
 // The upload templates users download (public/files/), read the way the upload page
 // reads them. The API's regression suite checks the same files.
@@ -107,6 +111,23 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
     expect(sheet["C3"].v).toContain(format);
     expect(sheet["C3"].v).toContain("25/11/2024");
     expect(sheet["D3"].v).toContain(format);
+  });
+
+  it.each([
+    ["the farm template", getUploadFileTemplatePath],
+    ["the geo template", getGeoUploadTemplatePath],
+  ])("formats the production date cells of %s as text", (_name, pathOf) => {
+    // sheetStubs keeps the empty styled cells, whose number format is the evidence.
+    const workbook = XLSX.read(readPublicFile(pathOf(locale).replace(/^\//, "")), {
+      type: "array",
+      cellNF: true,
+      sheetStubs: true,
+    });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    for (const address of ["C4", "D4", "C200", "D200"]) {
+      expect(sheet[address]?.z, address).toBe("@");
+    }
+    expect(sheet["E4"]?.z).not.toBe("@");
   });
 
   it("doesn't recognize a renamed header", async () => {

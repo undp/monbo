@@ -6,6 +6,8 @@ const DATE_TIME =
   /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/;
 
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+
 const calendarDay = (year: number, month: number, day: number): string | null => {
   const date = new Date(year, month - 1, day);
   return date.getFullYear() === year &&
@@ -17,8 +19,10 @@ const calendarDay = (year: number, month: number, day: number): string | null =>
 
 /**
  * A production date as a `yyyy-MM-dd` day, or null when it can't be read. A date
- * cell (or a date-time) gives its local calendar day; text must be `yyyy-mm-dd` or
- * `dd/mm/yyyy`, day first in every language.
+ * cell gives its local calendar day; a date-time without a zone gives its date part;
+ * one with a zone gives the UTC day of the nearest UTC midnight (instant + 12 h), so
+ * an old export's local-midnight instant reads the same in any browser time zone.
+ * Text must be `yyyy-mm-dd` or `dd/mm/yyyy`, day first in every language.
  */
 export const readProductionDay = (value: unknown): string | null => {
   if (value instanceof Date) {
@@ -42,7 +46,8 @@ export const readProductionDay = (value: unknown): string | null => {
       return calendarDay(Number(dateTime[1]), Number(dateTime[2]), Number(dateTime[3]));
     }
     const instant = new Date(text);
-    return isValid(instant) ? format(instant, "yyyy-MM-dd") : null;
+    if (!isValid(instant)) return null;
+    return new Date(instant.getTime() + HALF_DAY_MS).toISOString().slice(0, 10);
   }
   return null;
 };
