@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { DataContext } from "@/context/DataContext";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
@@ -55,13 +56,27 @@ describe("LayerResultsSection", () => {
     expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=table");
   });
 
-  it("keeps the header in view while the table scrolls inside its frame", async () => {
+  it("lets the page scroll the table", async () => {
     await renderSection("table");
 
+    const region = screen.getByRole("region", { name: "Resultado por polígono y capa" });
+    expect(["", "none"]).toContain(getComputedStyle(region).maxHeight);
     const frame = screen.getByTestId("results-frame");
-    const container = frame.querySelector(".MuiTableContainer-root")!;
-    expect(getComputedStyle(frame).overflow).toBe("auto");
-    expect(getComputedStyle(container).overflowX).toBe("visible");
-    expect(getComputedStyle(container).overflowY).toBe("visible");
+    expect(getComputedStyle(frame).overflowY).toBe("visible");
+    const head = frame.querySelector("thead")!;
+    expect(getComputedStyle(head).position).toBe("sticky");
+    // jsdom skips media rules: read the rules the page injected
+    const cls = [...head.classList].find((name) => name.startsWith("css-"))!;
+    const rules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("")
+      .split("}")
+      .filter((rule) => rule.includes(`.${cls}`))
+      .join("}");
+    expect(rules).toMatch(
+      new RegExp(
+        `min-width:0px\\)\\{[^}]*\\{top:0;\\}@media \\(min-width:900px\\)\\{[^}]*\\{top:${APP_HEADER_HEIGHT}px`
+      )
+    );
   });
 });

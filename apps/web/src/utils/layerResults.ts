@@ -166,24 +166,36 @@ export const groupLayersByCategory = <Layer extends Pick<MapData, "id" | "catego
   return groups;
 };
 
+const countClasses = (classes: ResultClass[]): Record<ResultClass, number> => {
+  const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
+  for (const resultClass of classes) counts[resultClass] += 1;
+  return counts;
+};
+
 export interface CategorySummary {
   category: LayerCategory;
   /** The analysed layers of the category. */
   layerIds: number[];
   /** Farms by their class in the category (see classifyFarmInCategory). */
   counts: Record<ResultClass, number>;
+  /** The ids of the farms that are unknown in the category, in the order of `farms`. */
+  unknownFarmIds: string[];
 }
 
-/**
- * Per category with analysed layers, how many of `farms` are ok, flagged or unknown
- * in it. Layers whose category is missing have no rule and no summary.
- */
-export const summarizeCategories = (
+interface CategoryFarmClasses {
+  category: LayerCategory;
+  layerIds: number[];
+  /** Each farm's class in the category, in the order of `farms`. */
+  farmClasses: ResultClass[];
+}
+
+/** Every farm's class in each category with analysed layers (see classifyFarmInCategory). */
+const classifyFarmsByCategory = (
   farms: { id: string }[],
   results: LayerAnalysisMapResults[],
   layers: Pick<MapData, "id" | "categoryId">[],
   categories: LayerCategory[]
-): CategorySummary[] => {
+): CategoryFarmClasses[] => {
   const analysed = layers.filter(({ id }) => results.some(({ mapId }) => mapId === id));
   const valuesByLayer = new Map(
     results.map(({ mapId, farmResults }) => [
@@ -194,13 +206,59 @@ export const summarizeCategories = (
   return groupLayersByCategory(analysed, categories).flatMap(({ category, layers }) => {
     if (!category) return [];
     const rule = categoryRule(category);
-    const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
-    farms.forEach((farm) => {
-      const classes = layers.map(({ id }) =>
-        classifyResult(valuesByLayer.get(id)?.get(farm.id), rule)
-      );
-      counts[classifyFarmInCategory(classes)] += 1;
-    });
-    return [{ category, layerIds: layers.map(({ id }) => id), counts }];
+    const farmClasses = farms.map((farm) =>
+      classifyFarmInCategory(
+        layers.map(({ id }) =>
+          classifyResult(valuesByLayer.get(id)?.get(farm.id), rule)
+        )
+      )
+    );
+    return [{ category, layerIds: layers.map(({ id }) => id), farmClasses }];
   });
+};
+
+/**
+ * Per category with analysed layers, how many of `farms` are ok, flagged or unknown
+ * in it. Layers whose category is missing have no rule and no summary.
+ */
+export const summarizeCategories = (
+  farms: { id: string }[],
+  results: LayerAnalysisMapResults[],
+  layers: Pick<MapData, "id" | "categoryId">[],
+  categories: LayerCategory[]
+): CategorySummary[] =>
+  classifyFarmsByCategory(farms, results, layers, categories).map(
+    ({ category, layerIds, farmClasses }) => {
+      const unknownFarmIds: string[] = [];
+      farms.forEach((farm, index) => {
+        const farmClass = farmClasses[index];
+        if (farmClass === "unknown") unknownFarmIds.push(farm.id);
+      });
+      return {
+        category,
+        layerIds,
+        counts: countClasses(farmClasses),
+        unknownFarmIds,
+      };
+    }
+  );
+
+/**
+ * How many of `farms` are ok, flagged or unknown across every analysed category,
+ * with the category rule applied over the farm's classes in each one. With no
+ * analysed category every farm is unknown.
+ */
+export const summarizeFarmResults = (
+  farms: { id: string }[],
+  results: LayerAnalysisMapResults[],
+  layers: Pick<MapData, "id" | "categoryId">[],
+  categories: LayerCategory[]
+): Record<ResultClass, number> => {
+  const byCategory = classifyFarmsByCategory(farms, results, layers, categories);
+  const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
+  farms.forEach((_farm, index) => {
+    const perCategory = byCategory.map(({ farmClasses }) => farmClasses[index]);
+    counts[classifyFarmInCategory(perCategory)] += 1;
+  });
+  return counts;
 };

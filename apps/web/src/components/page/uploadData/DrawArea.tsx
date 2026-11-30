@@ -4,7 +4,8 @@ import { Box, ButtonBase } from "@mui/material";
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { useTranslation } from "react-i18next";
-import { FLOW_COLORS, FOREST_IMAGE } from "@/components/page/flow/flowStyles";
+import { FONT_SIZE } from "@/config/typeScale";
+import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 
 /** The "Dibujar en el mapa" method's control: the whole area opens the map. */
 export const DrawArea: React.FC<{ disabled?: boolean; onClick: () => void }> = ({
@@ -22,7 +23,7 @@ export const DrawArea: React.FC<{ disabled?: boolean; onClick: () => void }> = (
         minHeight: 160,
         borderRadius: "12px",
         border: `1.5px dashed #a9c4dc`,
-        background: `linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)), url(${FOREST_IMAGE}) center / cover`,
+        backgroundColor: FLOW_COLORS.blue25,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -63,15 +64,16 @@ export const DrawArea: React.FC<{ disabled?: boolean; onClick: () => void }> = (
           display: "inline-flex",
           alignItems: "center",
           gap: 0.75,
-          borderRadius: "8px",
-          padding: "5px 12px",
-          fontSize: 13,
+          minHeight: 36,
+          borderRadius: "10px",
+          padding: "8px 16px",
+          fontSize: FONT_SIZE.sm,
           fontWeight: 600,
           color: FLOW_COLORS.white,
           backgroundColor: FLOW_COLORS.blue,
         }}
       >
-        <AddLocationAltOutlinedIcon sx={{ fontSize: 18 }} />
+        <AddLocationAltOutlinedIcon sx={{ fontSize: 20 }} />
         {t("common:farmsUpload:openMap")}
       </Box>
     </ButtonBase>

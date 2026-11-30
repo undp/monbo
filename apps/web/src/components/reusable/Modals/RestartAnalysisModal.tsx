@@ -45,6 +45,7 @@ export const RestartAnalysisModal: React.FC<RestartAnalysisModalProps> = ({
           title: t("common:countrySelection:restartModal:confirm"),
           handler: onConfirm,
           variant: "contained",
+          color: "error",
         },
       ]}
     />

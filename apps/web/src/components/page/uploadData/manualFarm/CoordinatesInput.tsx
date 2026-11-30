@@ -110,7 +110,7 @@ export const CoordinatesInput: React.FC<CoordinatesInputProps> = ({
       {typed.invalid && (
         <Box
           component="p"
-          sx={{ margin: "6px 0 0", fontSize: 12.5, color: FLOW_COLORS.bad }}
+          sx={{ margin: "6px 0 0", fontSize: 12, color: FLOW_COLORS.bad }}
         >
           {t("manualFarm:goTo:invalid")}
         </Box>

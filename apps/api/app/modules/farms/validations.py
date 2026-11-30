@@ -196,6 +196,11 @@ def validate_farm_coordinates(
         )
 
 
+def is_area_missing(area: str | int | float | None) -> bool:
+    """No area in the row: the point gets the default one."""
+    return not area
+
+
 def validate_area(area: str | int | float | None, locale: str) -> float:
     """
     Validates and parses farm area value based on locale.
@@ -212,7 +217,7 @@ def validate_area(area: str | int | float | None, locale: str) -> float:
         HTTPException: If area value cannot be parsed as a valid number for the given
         locale
     """
-    if not area:
+    if area is None or is_area_missing(area):
         return FarmDefaults.DEFAULT_POINT_AREA_HECTARES
     try:
         return parse_float_string(area, locale)
@@ -288,6 +293,7 @@ def parse_farms_validation(
                 cropType=farm.cropType,
                 association=farm.association,
                 area=validate_area(farm.area, locale),
+                areaEstimated=is_area_missing(farm.area),
                 documents=validate_documents(farm.documents),
                 origin=farm.origin,
             )

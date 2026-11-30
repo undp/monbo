@@ -72,4 +72,10 @@ describe("FarmRowsTable's row problems", () => {
     expect(screen.getByText("M01")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
   });
+
+  it("shows the ID in the ink colour, as plain text", async () => {
+    await renderTable([excel([])]);
+
+    expect(getComputedStyle(screen.getByText("F01")).color).toBe("rgb(11, 37, 69)");
+  });
 });

@@ -17,17 +17,20 @@ import { FLOW_RESULT_PILL } from "@/components/page/flow/flowTable";
 
 interface FarmsListProps {
   farmsData: FarmData[];
+  /** Names the first row: the result filter whose farms the list was given. */
+  allLabel: string;
   selectedValue?: string;
   onChange: (id: string) => void;
 }
 
 /**
  * The map's farms, largest finding first: one row each with its ID, its producer
- * and its finding for the selected layer, and "Todos" above them (unless
- * searching). Choosing a row shows that farm alone on the map.
+ * and its finding for the selected layer, and a first row named after the
+ * result filter above them (unless searching). Choosing a row shows that farm alone on the map.
  */
 export const FarmsList: React.FC<FarmsListProps> = ({
   farmsData,
+  allLabel,
   selectedValue,
   onChange,
 }) => {
@@ -102,10 +105,10 @@ export const FarmsList: React.FC<FarmsListProps> = ({
           focusable={focusable === "all"}
           checked={selectedValue === "all"}
           onSelect={() => onChange("all")}
-          label={`${t("common:all")} (${formatNumber(farmsData?.length || 0, 0)})`}
+          label={`${allLabel} (${formatNumber(farmsData?.length || 0, 0)})`}
         >
           <Box component="span" sx={{ fontWeight: 600, color: FLOW_COLORS.ink }}>
-            {t("common:all")}
+            {allLabel}
           </Box>
           <Box component="span" sx={{ marginLeft: "auto", color: FLOW_COLORS.muted }}>
             {formatNumber(farmsData?.length || 0, 0)}
@@ -148,7 +151,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 title={farm.producer}
                 sx={{
                   display: "block",
-                  fontSize: 13,
+                  fontSize: 14,
                   color: FLOW_COLORS.muted,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
@@ -164,7 +167,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 flex: "none",
                 padding: "3px 10px",
                 borderRadius: "999px",
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: 600,
                 ...FLOW_RESULT_PILL[resultClass],
               }}

@@ -23,6 +23,7 @@ import {
   drawingBounds,
   drawingToGeometryFields,
   farmRowToDrawing,
+  unionBounds,
 } from "@/utils/drawing";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { CoordinatesInput } from "./CoordinatesInput";
@@ -34,7 +35,13 @@ import { ManualFarmFields } from "./ManualFarmFields";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
 import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 import { PRIMARY_BUTTON, TEXT_BUTTON } from "./manualFarmStyles";
-import { emptyValues, parseLocaleNumber, rowToValues } from "./ManualFarmModalForm";
+import {
+  emptyValues,
+  missingFields,
+  parseLocaleNumber,
+  rowToValues,
+} from "./ManualFarmModalForm";
+import { FONT_SIZE } from "@/config/typeScale";
 import { useFarmDrawing } from "./useFarmDrawing";
 import { useManualFarmForm } from "./useManualFarmForm";
 
@@ -44,6 +51,8 @@ interface ManualFarmModalProps {
   country: string | null;
   // Edit mode when given
   initialRow?: FarmRow | null;
+  // The farms already listed: the map opens on them and draws them as outlines
+  referenceRows?: FarmRow[];
   onCancel: () => void;
   // A validated row
   onSave: (row: FarmRow) => void;
@@ -97,9 +106,24 @@ export const ManualFarmModal: React.FC<ManualFarmModalProps> = ({
   );
 };
 
+const MissingLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+    <InfoOutlinedIcon aria-hidden sx={{ fontSize: FONT_SIZE.md }} />
+    {children}
+  </Box>
+);
+
 const ManualFarmModalContent: React.FC<
   Omit<ManualFarmModalProps, "open"> & { mapReady: boolean; subtitleId: string }
-> = ({ country, initialRow, onCancel, onSave, mapReady, subtitleId }) => {
+> = ({
+  country,
+  initialRow,
+  referenceRows = [],
+  onCancel,
+  onSave,
+  mapReady,
+  subtitleId,
+}) => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const editing = !!initialRow;
@@ -125,13 +149,41 @@ const ManualFarmModalContent: React.FC<
   const radius = areaToRadius(
     area && area > 0 ? area : DEFAULT_POINT_AREA_HECTARES
   );
-  // Where the map opens: the farm being edited, else the selected country
+  // The listed farms, read once when the modal opens; a point gets the circle of its area
+  const [references] = useState(() =>
+    referenceRows.flatMap((row) => {
+      const listed = farmRowToDrawing(row);
+      if (!listed.editable) return [];
+      const hectares =
+        typeof row.area === "number"
+          ? row.area
+          : parseLocaleNumber(String(row.area ?? "").trim(), language);
+      return [
+        {
+          drawing: listed.drawing,
+          radius: areaToRadius(
+            hectares && hectares > 0 ? hectares : DEFAULT_POINT_AREA_HECTARES
+          ),
+        },
+      ];
+    })
+  );
+  // Where the map opens: the farm being edited, else the listed farms, else the country
   const [initialBounds] = useState(() =>
     initial.drawing
       ? drawingBounds(initial.drawing, radius)
-      : getCountryBounds(country)
+      : (unionBounds(
+          references.map((reference) =>
+            drawingBounds(reference.drawing, reference.radius)
+          )
+        ) ?? getCountryBounds(country))
   );
   const hasGeometry = !!drawing && !!drawingToGeometryFields(drawing);
+  const missing = {
+    geometry: !hasGeometry,
+    fields: missingFields(form.values, farm.mode === "point"),
+  };
+  const footerId = useId();
 
   const submit = () => {
     const row = form.validate(drawing);
@@ -185,6 +237,7 @@ const ManualFarmModalContent: React.FC<
                   radius={radius}
                   selectedVertex={farm.selectedVertex}
                   initialBounds={initialBounds}
+                  references={references}
                   focus={focus}
                   onMapClick={farm.onMapClick}
                   onVertexClick={farm.onVertexClick}
@@ -203,14 +256,14 @@ const ManualFarmModalContent: React.FC<
                 borderRadius: "10px",
                 backgroundColor: FLOW_COLORS.blue25,
                 border: `1px solid ${FLOW_COLORS.line}`,
-                fontSize: 13.5,
+                fontSize: 14,
                 lineHeight: 1.5,
                 color: FLOW_COLORS.ink2,
               }}
             >
               <TipsAndUpdatesOutlinedIcon
                 aria-hidden
-                sx={{ fontSize: 18, marginTop: "1px", color: FLOW_COLORS.leafDark }}
+                sx={{ fontSize: 20, marginTop: "1px", color: FLOW_COLORS.leafDark }}
               />
               {t(`manualFarm:instructions:${farm.instructionsKey}`)}
             </Box>
@@ -273,25 +326,37 @@ const ManualFarmModalContent: React.FC<
           borderTop: `1px solid ${FLOW_COLORS.line}`,
         }}
       >
-        {!hasGeometry && (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              marginRight: "auto",
-              fontSize: 13,
-              color: FLOW_COLORS.muted,
-            }}
-          >
-            <InfoOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />
-            {t(
-              polygon?.open && polygon.parts.length
-                ? `manualFarm:openRing:${polygon.open.kind}`
-                : "manualFarm:missingGeometry"
-            )}
-          </Box>
-        )}
+        <Box
+          id={footerId}
+          role="status"
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.5,
+            marginRight: "auto",
+            fontSize: FONT_SIZE.sm,
+            color: FLOW_COLORS.muted,
+          }}
+        >
+          {missing.geometry && (
+            <MissingLine>
+              {t(
+                polygon?.open && polygon.parts.length
+                  ? `manualFarm:openRing:${polygon.open.kind}`
+                  : "manualFarm:missingGeometry"
+              )}
+            </MissingLine>
+          )}
+          {missing.fields.length > 0 && (
+            <MissingLine>
+              {t("manualFarm:missingFields", {
+                fields: missing.fields
+                  .map((field) => t(`manualFarm:fields:${field}`))
+                  .join(", "),
+              })}
+            </MissingLine>
+          )}
+        </Box>
         <Button onClick={onCancel} sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}>
           {t("manualFarm:actions:cancel")}
         </Button>
@@ -299,6 +364,9 @@ const ManualFarmModalContent: React.FC<
           variant="contained"
           onClick={submit}
           disabled={!hasGeometry}
+          aria-describedby={
+            missing.geometry || missing.fields.length > 0 ? footerId : undefined
+          }
           sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
         >
           {editing ? t("manualFarm:actions:save") : t("manualFarm:actions:add")}

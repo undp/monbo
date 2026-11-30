@@ -14,8 +14,12 @@ import { FarmsUploadStep } from "./FarmsUploadStep";
 import { UploadSourcesState } from "./useUploadSources";
 
 // The drawing modal needs Google Maps; these tests only open the methods.
+let modalProps: { referenceRows?: FarmRow[] } | null = null;
 vi.mock("./manualFarm/ManualFarmModal", () => ({
-  ManualFarmModal: () => <div data-testid="manual-farm-modal" />,
+  ManualFarmModal: (props: { referenceRows?: FarmRow[] }) => {
+    modalProps = props;
+    return <div data-testid="manual-farm-modal" />;
+  },
 }));
 
 const row = (id: string, geometryType = "Polygon"): FarmRow => ({
@@ -109,6 +113,49 @@ const drawArea = () =>
   });
 
 describe("FarmsUploadStep", () => {
+  it("hands the drawing map the listed farms, but not the one being edited", async () => {
+    const drawn = manual({ ...row("M1"), producerName: "José" });
+    await renderStep(
+      uploadState([excel([row("F1"), row("F2"), row("F3")]), drawn])
+    );
+    fireEvent.click(method(/Dibujar en el mapa/));
+
+    fireEvent.click(drawArea());
+    expect(modalProps?.referenceRows?.map((farm) => farm.id)).toEqual([
+      "F1",
+      "F2",
+      "F3",
+      "M1",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Editar/ }));
+    expect(modalProps?.referenceRows?.map((farm) => farm.id)).toEqual([
+      "F1",
+      "F2",
+      "F3",
+    ]);
+  });
+
+  it("draws the area without the forest photo", async () => {
+    await renderStep(uploadState());
+    fireEvent.click(method(/Dibujar en el mapa/));
+
+    const area = drawArea();
+    const rules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          Array.from(area.classList).some((name) =>
+            rule.selectorText.includes(`.${name}`)
+          )
+      );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) {
+      expect(rule.cssText).not.toContain("aerial-river-rainforest.jpg");
+    }
+  });
+
   it("shows one method at a time, with its steps and its control", async () => {
     await renderStep(uploadState());
 
@@ -148,25 +195,24 @@ describe("FarmsUploadStep", () => {
     expect(screen.getByRole("button", { name: "Campos aceptados" })).toBeTruthy();
   });
 
-  it("starts with an empty list and no submit bar", async () => {
+  it("starts with an empty list", async () => {
     await renderStep(uploadState());
 
     const list = screen.getByRole("region", { name: "Polígonos y puntos cargados" });
     expect(within(list).getByText("Aún no hay elementos.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Quitar todos" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Validar polígonos/ })).toBeNull();
   });
 
-  it("keeps the bar, with its button off, on an emptied list with farms loaded from it", async () => {
-    await renderStep(uploadState(), { keepBar: true });
+  it("shows the footer on an empty list, with the reason the button is off", async () => {
+    await renderStep(uploadState());
 
+    const footer = screen.getByRole("region", { name: "Avance de la etapa" });
+    expect(within(footer).getByText("Sube o dibuja al menos una finca.")).toBeTruthy();
+    const submit = within(footer).getByRole("button", { name: "Validar polígonos" });
+    expect(submit).toHaveProperty("disabled", true);
     expect(
-      screen.getByText("La lista está vacía: agrega polígonos para continuar.")
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Validar polígonos" })).toHaveProperty(
-      "disabled",
-      true
-    );
+      document.getElementById(submit.getAttribute("aria-describedby")!)?.textContent
+    ).toBe("Sube o dibuja al menos una finca.");
   });
 
   it("counts what each method loaded and submits every row", async () => {
@@ -184,7 +230,8 @@ describe("FarmsUploadStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     expect(upload.removeAll).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: /Validar polígonos/ }));
+    const footer = screen.getByRole("region", { name: "Avance de la etapa" });
+    fireEvent.click(within(footer).getByRole("button", { name: /Validar polígonos/ }));
     const excelOrigin = { method: "excel", fileName: "fincas.xlsx" };
     expect(onSubmit).toHaveBeenCalledWith([
       { ...row("F1"), origin: excelOrigin },
@@ -238,10 +285,17 @@ describe("FarmsUploadStep", () => {
     const upload = uploadState([kmzMissingData()]);
     await renderStep(upload);
 
+    const removeAll = screen.getByRole("button", { name: "Quitar todos" });
+    expect(getComputedStyle(removeAll).color).toBe("rgb(184, 50, 39)");
+    expect(removeAll.querySelector("svg")).not.toBeNull();
+
     const notice = screen.getByRole("alert");
     expect(notice.textContent).toContain("lotes.kmz");
     expect(notice.textContent).toContain("12");
-    fireEvent.click(within(notice).getByRole("button", { name: "Quitar archivo: lotes.kmz" }));
+    const removeFile = within(notice).getByRole("button", { name: "Quitar archivo: lotes.kmz" });
+    expect(getComputedStyle(removeFile).color).toBe("rgb(184, 50, 39)");
+    expect(removeFile.querySelector("svg")).not.toBeNull();
+    fireEvent.click(removeFile);
     expect(upload.remove).toHaveBeenCalledOnce();
     expect(within(notice).getByRole("button", { name: "Adjuntar Excel de producción: lotes.kmz" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();

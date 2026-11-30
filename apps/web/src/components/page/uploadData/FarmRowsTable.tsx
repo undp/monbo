@@ -192,7 +192,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
                         </Box>
                       </Tooltip>
                     )}
-                    <Box component="span" sx={FLOW_TABLE_ID}>
+                    <Box component="span" sx={{ ...FLOW_TABLE_ID, color: FLOW_COLORS.ink }}>
                       {id ?? EMPTY_CELL}
                     </Box>
                   </Box>

@@ -24,11 +24,13 @@ export const ReportLayerPicker: React.FC = () => {
   );
 
   const onChange = useCallback(
-    (layer: MapData, checked: boolean) =>
+    (changed: MapData[], checked: boolean) =>
       setReportGenerationParams((prev) => {
         const ids = new Set(prev.selectedMaps.map(({ id }) => id));
-        if (checked) ids.add(layer.id);
-        else ids.delete(layer.id);
+        for (const { id } of changed) {
+          if (checked) ids.add(id);
+          else ids.delete(id);
+        }
         // In the analysis's order, as the report lists them
         return { ...prev, selectedMaps: layers.filter(({ id }) => ids.has(id)) };
       }),

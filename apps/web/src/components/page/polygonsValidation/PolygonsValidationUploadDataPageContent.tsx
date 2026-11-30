@@ -17,10 +17,11 @@ import { FarmsUploadStep } from "@/components/page/uploadData/FarmsUploadStep";
 import { useUploadSources } from "@/components/page/uploadData/useUploadSources";
 import { useTranslation } from "react-i18next";
 import { FarmData } from "@/interfaces/Farm";
-import { sum } from "lodash";
 import { FarmRow } from "@/interfaces/FarmRow";
 import {
   ManualValidations,
+  countByTab,
+  farmValidationViews,
   manualValidationsOf,
   reconcileManualValidations,
 } from "@/utils/validationResults";
@@ -66,10 +67,26 @@ export function PolygonsValidationUploadDataPageContent() {
         );
         setPolygonsValidationResults(response);
         router.push("/polygons-validation");
-        openSnackbar({
-          message: t("common:snackbarAlerts:dataAnalyzedSuccessfully"),
-          type: "success",
+        const counts = countByTab(farmValidationViews(data, response));
+        const ready = t("polygonValidation:validationDone.readyCount", {
+          count: counts.valid,
         });
+        openSnackbar(
+          counts.inconsistent === 0
+            ? {
+                message: t("polygonValidation:validationDone.allReady", { ready }),
+                type: "success",
+              }
+            : {
+                message: t("polygonValidation:validationDone.someToReview", {
+                  ready,
+                  review: t("polygonValidation:validationDone.reviewCount", {
+                    count: counts.inconsistent,
+                  }),
+                }),
+                type: "warning",
+              }
+        );
         if (dropped > 0)
           openSnackbar({
             message: t("polygonValidation:manualValidationsDropped", {
@@ -77,21 +94,6 @@ export function PolygonsValidationUploadDataPageContent() {
             }),
             type: "warning",
           });
-
-        const inconsistenciesCount = sum(
-          response.inconsistencies.map(({ farmIds }) => farmIds.length)
-        );
-        if (inconsistenciesCount > 0) {
-          openSnackbar({
-            message: t(
-              `polygonValidation:inconsistentPolygonsFound.${
-                inconsistenciesCount === 1 ? "singular" : "plural"
-              }`,
-              { count: inconsistenciesCount }
-            ),
-            type: "warning",
-          });
-        }
         return true;
       } catch (error) {
         console.error(error);
@@ -209,7 +211,6 @@ export function PolygonsValidationUploadDataPageContent() {
         submitLabel={t("polygonValidation:uploadDataPage:uploadStep:submit")}
         onSubmit={onUpload}
         // Emptying the list doesn't drop the farms loaded from it on its own
-        keepBar={!!farmsData}
       />
     </UploadPageContent>
   );

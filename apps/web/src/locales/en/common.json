@@ -20,6 +20,8 @@
   },
   "language": {
     "select": "Language",
+    "nameEs": "Español",
+    "nameEn": "English",
     "es": "Spanish",
     "en": "English"
   },
@@ -243,7 +245,7 @@
       "polygonsLabel_other": "polygons",
       "pointsLabel_one": "point",
       "pointsLabel_other": "points",
-      "emptyList": "The list is empty: add polygons to continue."
+      "emptyReason": "Upload or draw at least one farm."
     },
     "empty": "No items yet.",
     "methodsTitle": "How do you have your polygons or points?",
@@ -281,5 +283,16 @@
     "findingHeader": "{{- name}} — % finding",
     "resultHeader": "{{- name}} — Result",
     "sheetName": "Territorial analysis"
+  },
+  "dataTable": {
+    "search": "Search",
+    "selectAll": "(Select all)",
+    "clear": "Clear",
+    "apply": "Apply",
+    "filterColumn": "Filter {{column}}",
+    "filterColumnActive": "Filter {{column}} (filter applied)",
+    "blank": "(Blanks)",
+    "tooMany": "Showing {{shown}} of {{total}}: search to find the rest.",
+    "noRows": "No row matches the search or the filters."
   }
 }

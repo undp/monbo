@@ -14,8 +14,8 @@ import { FLOW_TABLE_COMPACT_SX, FLOW_TABLE_FRAME } from "@/components/page/flow/
 import { BaseModal } from "@/components/reusable/BaseModal";
 import { GeoAttributeKey, geoAttributeMappings } from "@/utils/excel";
 
-const NOTE = { margin: 0, fontSize: 13.5, lineHeight: 1.5, color: FLOW_COLORS.ink2 } as const;
-const CODE = { fontFamily: "monospace", fontSize: 13 } as const;
+const NOTE = { margin: 0, fontSize: 14, lineHeight: 1.5, color: FLOW_COLORS.ink2 } as const;
+const CODE = { fontFamily: "monospace", fontSize: 14 } as const;
 
 const KEYS = Object.keys(geoAttributeMappings) as GeoAttributeKey[];
 

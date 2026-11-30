@@ -108,7 +108,7 @@ export const AdminLoginPageContent: React.FC = () => {
             sx={{
               margin: "6px 0 0",
               fontFamily: HEADING_FONT,
-              fontSize: 26,
+              fontSize: 28,
               fontWeight: 700,
               lineHeight: 1.2,
               letterSpacing: "-0.02em",
@@ -119,7 +119,7 @@ export const AdminLoginPageContent: React.FC = () => {
           </Box>
           <Box
             component="p"
-            sx={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.5, color: FLOW_COLORS.ink2 }}
+            sx={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.5, color: FLOW_COLORS.ink2 }}
           >
             {t("admin:login:subtitle")}
           </Box>

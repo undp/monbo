@@ -215,6 +215,7 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
                     radius=radius,
                 ),
                 area=area,
+                areaEstimated=farm.areaEstimated,
             )
         else:
             details = None

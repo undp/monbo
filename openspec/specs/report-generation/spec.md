@@ -327,18 +327,26 @@ In each report image, the API SHALL paint the deforestation from the value of th
 
 ### Requirement: The report is one page with its choices and its preview
 
-`/report-generation` SHALL show "Etapa 3 de 3", a page head, a sidebar and a preview panel:
+`/report-generation` SHALL show "Etapa 3 de 3", a page head, a sidebar, a preview panel and a
+footer:
 - **"Polígonos":**
   - a search by ID or producer;
   - "Seleccionar todos";
   - one row per polygon of the analysis, with a checkbox, its ID and its producer.
 - **"Capas del reporte":** the analysis's layers, grouped by category, in one column, each with
   a checkbox.
-- **Below the two sections:** "Generar vista previa" and "Descargar".
-- **The preview panel:** the PDF, or the state that stands in for it.
+- **The preview panel:** the PDF, or the state that stands in for it. Its bottom edge SHALL NOT be
+  hidden behind the footer.
+- **The footer, "Acciones del reporte":** the flow's step footer, fixed at the bottom of the
+  viewport, with how many polygons and layers are ticked and, when "Generar vista previa" is off,
+  why, at its left; "Generar vista previa" and "Descargar reporte" at its right. Exactly one of the
+  two SHALL be filled: "Descargar reporte" once the preview of the current choice is shown,
+  "Generar vista previa" (or "Actualizar vista previa") otherwise. A large report's ZIP progress
+  SHALL show over the page as before.
 
-On a narrow screen the sidebar SHALL come before the preview panel. Only the layers of the current
-analysis SHALL be offered: a layer that wasn't analysed has no results to report.
+On a narrow screen the sidebar SHALL come before the preview panel, and the footer SHALL put
+the counts and the reason above its two buttons. Only the layers of the current analysis SHALL be offered: a
+layer that wasn't analysed has no results to report.
 
 "Seleccionar todos" SHALL act on the polygons the search lists: with no search, all of them. It
 SHALL show as ticked when every listed polygon is ticked, as indeterminate when only some are,
@@ -347,8 +355,19 @@ and as unticked when none is.
 #### Scenario: The page's parts
 
 - **WHEN** the user opens `/report-generation` with analysis results
-- **THEN** the page shows "Etapa 3 de 3", the "Polígonos" and "Capas del reporte" sections,
-  "Generar vista previa", "Descargar" and the preview panel
+- **THEN** the page shows "Etapa 3 de 3", the "Polígonos" and "Capas del reporte" sections, the
+  preview panel, and a footer with "Generar vista previa" and "Descargar reporte"
+
+#### Scenario: The actions stay in view
+
+- **WHEN** the report lists 500 polygons and the user scrolls the page to the middle of the list
+- **THEN** "Generar vista previa" and "Descargar reporte" are still on screen, in the footer
+
+#### Scenario: Why the preview is off
+
+- **WHEN** the user unticks every polygon
+- **THEN** the footer says "Elige al menos un polígono." at its left, next to the disabled
+  "Generar vista previa"
 
 #### Scenario: Select all within a search
 
@@ -359,6 +378,12 @@ and as unticked when none is.
 
 - **WHEN** the analysis ran with two of the country's five layers
 - **THEN** "Capas del reporte" lists those two layers only
+
+#### Scenario: Download is the filled action once the preview is shown
+
+- **WHEN** the preview of the current choice is shown
+- **THEN** "Descargar reporte" is the filled button and "Generar vista previa" is outlined and off,
+  with "La vista previa está al día." at the footer's left
 
 ### Requirement: The report starts with every polygon and every layer
 
@@ -392,26 +417,28 @@ take the colour of the category's worst result for that polygon among its ticked
 - no data when none is flagged and any layer has no result;
 - ok otherwise.
 
-The icon's tooltip SHALL list each ticked layer of the category with its finding, written as on
-the stage 2 results table: the percentage, the ok label, or "Sin dato". For example: "GFW 3,42 % ·
-TMF 1,18 % · IDEAM Libre". The classes SHALL come from the category's rule (`classifyResult`), and
-the icon SHALL have an accessible name with the category and its result.
+The icon's tooltip SHALL show the category's name as its heading and then one row per ticked layer
+of the category, in two columns: the layer's short label and its finding, written as on the stage
+2 results table: the percentage, the ok label, or "Sin dato". For example, three rows "GFW |
+3,42 %", "TMF | 1,18 %" and "IDEAM | Libre de deforestación". The classes SHALL come from the
+category's rule (`classifyResult`), and the icon SHALL have an accessible name with the category,
+its result and each layer's finding.
 
 #### Scenario: One layer flagged
 
 - **WHEN** a polygon is flagged on GFW and ok on TMF, both deforestation layers ticked
-- **THEN** its deforestation icon has the flagged colour, and its tooltip lists GFW's percentage
-  and TMF's ok label
+- **THEN** its deforestation icon has the flagged colour, and its tooltip has a row "GFW" with
+  GFW's percentage and a row "TMF" with TMF's ok label
 
 #### Scenario: A layer without a result
 
 - **WHEN** a polygon is ok on GFW and has no result on TMF
-- **THEN** its deforestation icon has the no-data colour, and the tooltip says "Sin dato" for TMF
+- **THEN** its deforestation icon has the no-data colour, and the tooltip's TMF row says "Sin dato"
 
 #### Scenario: An unticked layer
 
 - **WHEN** the user unticks the only flagged layer of a category
-- **THEN** the icon is recomputed without it
+- **THEN** the icon is recomputed without it, and its tooltip has no row for that layer
 
 ### Requirement: The preview is rendered on request
 

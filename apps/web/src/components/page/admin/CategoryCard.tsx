@@ -103,7 +103,7 @@ export const CategoryCard: React.FC<Props> = ({
                 sx={{
                   margin: 0,
                   fontFamily: HEADING_FONT,
-                  fontSize: 19,
+                  fontSize: 20,
                   fontWeight: 700,
                   lineHeight: 1.25,
                   color: FLOW_COLORS.ink,
@@ -111,7 +111,7 @@ export const CategoryCard: React.FC<Props> = ({
               >
                 {name}
               </Box>
-              <Box component="span" sx={{ fontSize: 13, color: FLOW_COLORS.muted }}>
+              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
                 {otherLanguage.toUpperCase()} · {localizedText(category.name, otherLanguage)}
               </Box>
             </Box>
@@ -121,7 +121,7 @@ export const CategoryCard: React.FC<Props> = ({
           </Box>
 
           {description && (
-            <Box component="p" sx={{ margin: 0, fontSize: 15, color: FLOW_COLORS.ink }}>
+            <Box component="p" sx={{ margin: 0, fontSize: 14, color: FLOW_COLORS.ink }}>
               {description}
             </Box>
           )}
@@ -157,7 +157,7 @@ export const CategoryCard: React.FC<Props> = ({
                 flexWrap: "wrap",
               }}
             >
-              <Box component="span" sx={{ fontSize: 13, color: FLOW_COLORS.muted }}>
+              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
                 {t(`admin:categories:card:${kind}`)}
               </Box>
               <ResultChip kind={kind}>

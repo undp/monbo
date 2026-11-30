@@ -18,6 +18,7 @@ import {
   layerCategory,
   layerRule,
   summarizeCategories,
+  summarizeFarmResults,
   type ClassificationRule,
 } from "./layerResults";
 
@@ -242,11 +243,13 @@ describe("summarizeCategories", () => {
     expect(summary[0]).toMatchObject({
       layerIds: [1, 2],
       counts: { ok: 2, flagged: 1, unknown: 1 },
+      unknownFarmIds: ["C"],
     });
     // 18 % of B is outside the frontier (above 5); D has no data.
     expect(summary[1]).toMatchObject({
       layerIds: [5],
       counts: { ok: 2, flagged: 1, unknown: 1 },
+      unknownFarmIds: ["D"],
     });
   });
 
@@ -254,5 +257,53 @@ describe("summarizeCategories", () => {
     const summary = summarizeCategories(farms, results.slice(0, 1), layers, categories);
     expect(summary).toHaveLength(1);
     expect(summary[0].layerIds).toEqual([1]);
+  });
+});
+
+describe("summarizeFarmResults", () => {
+  const frontier = makeFrontierCategory();
+  const categories = [makeCategory({ thresholdPercentage: 2 }), frontier];
+  const layers = [makeMap({ id: 1 }), makeMap({ id: 5, categoryId: frontier.id })];
+  const farms = ["A", "B", "C", "D"].map((id) => makeFarm({ id }));
+
+  it("calls a farm flagged in one category and ok in another flagged", () => {
+    const results = [
+      makeMapResults(1, { A: 0 }),
+      makeMapResults(5, { A: 0.82 }),
+    ];
+    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
+    expect(counts).toEqual({ ok: 0, flagged: 1, unknown: 0 });
+  });
+
+  it("calls a farm ok in one category and without data in another unknown", () => {
+    const results = [
+      makeMapResults(1, { A: 0 }),
+      makeMapResults(5, { A: null }),
+    ];
+    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
+    expect(counts).toEqual({ ok: 0, flagged: 0, unknown: 1 });
+  });
+
+  it("calls a farm ok in every category ok", () => {
+    const results = [makeMapResults(1, { A: 0 }), makeMapResults(5, { A: 1 })];
+    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
+    expect(counts).toEqual({ ok: 1, flagged: 0, unknown: 0 });
+  });
+
+  it("counts every farm once across the categories", () => {
+    const results = [
+      makeMapResults(1, { A: 0, B: 0.5, C: 0, D: 0 }),
+      makeMapResults(5, { A: 1, B: 1, C: null, D: 0.82 }),
+    ];
+    const counts = summarizeFarmResults(farms, results, layers, categories);
+    expect(counts).toEqual({ ok: 1, flagged: 2, unknown: 1 });
+  });
+
+  it("calls every farm unknown when no category was analysed", () => {
+    expect(summarizeFarmResults(farms, [], layers, categories)).toEqual({
+      ok: 0,
+      flagged: 0,
+      unknown: 4,
+    });
   });
 });

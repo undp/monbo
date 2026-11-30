@@ -28,6 +28,7 @@ export const makeFarm = (overrides: Partial<FarmData> = {}): FarmData => ({
   origin: null,
   polygon: {
     type: "point",
+    areaEstimated: false,
     area: 10000,
     details: { center: { lat: 10.1, lng: -84.3 }, radius: 56.42 },
   },

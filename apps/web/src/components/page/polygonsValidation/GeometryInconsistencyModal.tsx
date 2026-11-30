@@ -3,10 +3,19 @@
 import React, { useCallback, useContext, useState } from "react";
 import { CircleObject, PolygonObject } from "@/components/reusable/Map";
 import { RowData, Header } from "@/components/reusable/Table";
+import { MapSwatch } from "@/components/reusable/MapSwatch";
 import { Text } from "@/components/reusable/Text";
 import { BasePolygonModal } from "./BasePolygonModal";
+import { RemoveFarmButton } from "./RemoveFarmButton";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
-import { multipleObjectsMapColors } from "@/config/theme";
+import { MAP_ISSUE_COLOR, mapColorAt } from "@/config/mapStyles";
+import {
+  errorPointRadius,
+  geometryErrorDetail,
+  geometryErrorPoint,
+} from "@/utils/geometryErrors";
+import { localizedPath } from "@/utils/languageChange";
+import { useRouter } from "next/navigation";
 import {
   getPolygonVertices,
   parseLatitude,
@@ -23,7 +32,6 @@ import { TFunction } from "i18next";
 import { DataContext } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
 import { PolygonTypeIcon } from "@/components/reusable/PolygonTypeIcon";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 
 const generateHeaders = (t: TFunction<"translation", undefined>) => {
   const headers: Header[] = [
@@ -136,13 +144,7 @@ const generateRows = (
         producer: {
           value: (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <FiberManualRecordIcon
-                sx={{
-                  width: 15,
-                  height: 15,
-                  color: multipleObjectsMapColors[idx % 2],
-                }}
-              />
+              <MapSwatch color={mapColorAt(idx)} />
               {farm.producer}
             </Box>
           ),
@@ -194,7 +196,7 @@ const generateMapObjects = (
           type: "circle",
           center: farm.polygon.details.center,
           radius: farm.polygon.details.radius,
-          color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+          color: mapColorAt(i),
           showPoints: true,
         };
       }
@@ -202,13 +204,25 @@ const generateMapObjects = (
         id: farmId,
         type: "polygon",
         parts: farm.polygon.details?.parts ?? [],
-        color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+        color: mapColorAt(i),
         showPoints: true,
       };
     }
   );
 
-  return [...objects];
+  const point = geometryErrorPoint(inconsistency);
+  const farm = farmsData.find(({ id }) => id === inconsistency.farmIds[0]);
+  if (point && farm)
+    objects.push({
+      id: "error-point",
+      type: "circle",
+      center: point,
+      color: MAP_ISSUE_COLOR,
+      fill: true,
+      radius: errorPointRadius(farm),
+    });
+
+  return objects;
 };
 
 interface Props {
@@ -224,7 +238,8 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [openedRows, setOpenedRows] = useState<string[]>([]);
-  const { farmsData } = useContext(DataContext);
+  const { farmsData, uploadSources, farmsSourcesRevision } = useContext(DataContext);
+  const router = useRouter();
 
   const headers = generateHeaders(t);
 
@@ -282,9 +297,30 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         ),
       }}
       footer={
-        <Button variant="contained" onClick={handleModalClose}>
-          {t("common:close")}
-        </Button>
+        <>
+          {row?.data && (
+            <RemoveFarmButton
+              farmId={row.data.farmIds[0]}
+              onRemoved={handleModalClose}
+            />
+          )}
+          {/* Only when the farms came from the flow's upload list */}
+          {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
+            <Button
+              variant="outlined"
+              onClick={() =>
+                router.push(
+                  localizedPath("/polygons-validation/upload-data", i18n.language)
+                )
+              }
+            >
+              {t("polygonValidation:geometryInconsistencyModal.fixAndUpload")}
+            </Button>
+          )}
+          <Button variant="contained" onClick={handleModalClose}>
+            {t("common:close")}
+          </Button>
+        </>
       }
     >
       <Box
@@ -302,11 +338,22 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         <Text variant="body2">
           {t(`polygonValidation:inconsistenciesTypes:${row?.data?.type}`)}
         </Text>
-        {!!row?.data?.data?.reason && (
+        {row?.data && (
           <Text variant="body2">
-            {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}:{" "}
-            {row?.data?.data?.reason}
+            {geometryErrorDetail(row.data, t, i18n.language)}
           </Text>
+        )}
+        {!!row?.data?.data?.reason && (
+          <Box component="details">
+            <Box component="summary" sx={{ cursor: "pointer" }}>
+              <Text variant="body2" component="span">
+                {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}
+              </Text>
+            </Box>
+            <Text variant="body2" component="code">
+              {row.data.data.reason}
+            </Text>
+          </Box>
         )}
       </Box>
     </BasePolygonModal>

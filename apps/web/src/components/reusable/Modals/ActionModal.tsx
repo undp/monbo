@@ -38,7 +38,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
       <Box
         component="p"
         id={descriptionId}
-        sx={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: FLOW_COLORS.ink2 }}
+        sx={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: FLOW_COLORS.ink2 }}
       >
         {description}
       </Box>

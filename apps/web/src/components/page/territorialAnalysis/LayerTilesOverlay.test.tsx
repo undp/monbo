@@ -9,6 +9,7 @@ import { LayerTilesOverlay } from "./LayerTilesOverlay";
 /** Stand-in for google.maps.ImageMapType: keeps the options it was built with. */
 class FakeImageMapType {
   options: google.maps.ImageMapTypeOptions;
+  setOpacity = vi.fn();
   constructor(options: google.maps.ImageMapTypeOptions) {
     this.options = options;
   }
@@ -39,7 +40,7 @@ const mapWith = (overlayMapTypes: object) =>
   ({ overlayMapTypes }) as unknown as google.maps.Map;
 
 /** The overlay for layer 7 of Colombia at `version`, on `map`. */
-const overlayOn = (map: google.maps.Map, version: number) => {
+const overlayOn = (map: google.maps.Map, version: number, opacity?: number) => {
   const context = makeDataContext({
     selectedCountry: "CO",
     territorialAnalysisParams: {
@@ -50,7 +51,7 @@ const overlayOn = (map: google.maps.Map, version: number) => {
   return (
     <DataContext.Provider value={context}>
       <GoogleMapsContext.Provider value={{ map }}>
-        <LayerTilesOverlay />
+        <LayerTilesOverlay opacity={opacity} />
       </GoogleMapsContext.Provider>
     </DataContext.Provider>
   );
@@ -78,6 +79,26 @@ describe("LayerTilesOverlay", () => {
     unmount();
 
     expect(overlays).toHaveLength(0);
+  });
+
+  it("draws the tiles at half opacity by default", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    render(overlayOn(mapWith(overlayMapTypes), 3));
+
+    expect(overlays[0].options.opacity).toBe(0.5);
+  });
+
+  it("changes the opacity of the same overlay without rebuilding it", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    const map = mapWith(overlayMapTypes);
+    const { rerender } = render(overlayOn(map, 3));
+    const first = overlays[0];
+
+    rerender(overlayOn(map, 3, 0.8));
+
+    expect(overlays).toHaveLength(1);
+    expect(overlays[0]).toBe(first);
+    expect(first.setOpacity).toHaveBeenCalledWith(0.8);
   });
 
   it("replaces the overlay when the layer changes", () => {
