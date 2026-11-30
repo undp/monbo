@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { DataContext } from "@/context/DataContext";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
@@ -64,6 +65,18 @@ describe("LayerResultsSection", () => {
     expect(getComputedStyle(frame).overflowY).toBe("visible");
     const head = frame.querySelector("thead")!;
     expect(getComputedStyle(head).position).toBe("sticky");
-    expect(getComputedStyle(head).top).toBe("64px");
+    // jsdom skips media rules: read the rules the page injected
+    const cls = [...head.classList].find((name) => name.startsWith("css-"))!;
+    const rules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("")
+      .split("}")
+      .filter((rule) => rule.includes(`.${cls}`))
+      .join("}");
+    expect(rules).toMatch(
+      new RegExp(
+        `min-width:0px\\)\\{[^}]*\\{top:0;\\}@media \\(min-width:900px\\)\\{[^}]*\\{top:${APP_HEADER_HEIGHT}px`
+      )
+    );
   });
 });
