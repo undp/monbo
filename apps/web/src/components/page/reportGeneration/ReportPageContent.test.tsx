@@ -184,7 +184,13 @@ describe("ReportPageContent", () => {
     // The open tooltip describes the icon, and keeps its name
     const icon = screen.getByRole("img", { name: /^Deforestación: Con deforestación/ });
     fireEvent.mouseOver(icon);
-    expect((await screen.findByRole("tooltip")).textContent).toMatch(/GFW 5\s?% · TMF Libre/);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toContain("Deforestación");
+    expect(tooltip.textContent).not.toContain("·");
+    expect(within(tooltip).getAllByRole("term").map((n) => n.textContent)).toEqual(["GFW", "TMF"]);
+    const definitions = within(tooltip).getAllByRole("definition").map((n) => n.textContent ?? "");
+    expect(definitions[0]).toMatch(/^5\s?%$/);
+    expect(definitions[1]).toBe("Libre de deforestación");
     expect(icon.getAttribute("aria-labelledby")).toBeNull();
     expect(icon.getAttribute("aria-describedby")).toBeTruthy();
 

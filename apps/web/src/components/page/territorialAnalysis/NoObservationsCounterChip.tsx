@@ -41,15 +41,11 @@ export const NoObservationsCounterChip: React.FC<
     >
       <Chip
         label={formatNumber(count, 0)}
-        icon={
-          <LayerCategoryIcon
-            icon={category.icon}
-            sx={{ fontSize: 14, "&&": { color: "white" } }}
-          />
-        }
+        icon={<LayerCategoryIcon icon={category.icon} />}
         sx={{
           backgroundColor: "success.main",
           color: "white",
+          "& .MuiChip-icon": { color: "inherit", fontSize: 14 },
           ...sx,
         }}
         size="small"
