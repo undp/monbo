@@ -5,15 +5,19 @@
     "empty_polygon": "Empty Polygon",
     "invalid_geometry": "Invalid Geometry"
   },
-  "inconsistentPolygonsFound": {
-    "singular": "{{count}} inconsistent polygon was found",
-    "plural": "{{count}} inconsistent polygons were found"
-  },
   "searchPlaceholder": "Search polygon or producer",
   "noResults": "No results found",
   "export": {
     "validSheet": "Valid polygons",
     "inconsistentSheet": "Inconsistent polygons"
+  },
+  "validationDone": {
+    "allReady": "Validation done: {{ready}}",
+    "someToReview": "Validation done: {{ready}}, {{review}}",
+    "readyCount_one": "{{count}} ready",
+    "readyCount_other": "{{count}} ready",
+    "reviewCount_one": "{{count}} to review",
+    "reviewCount_other": "{{count}} to review"
   },
   "manualValidation": {
     "movedToValid": "{{id}} moved to Valid polygons",
@@ -41,6 +45,7 @@
     "tableTitle": "Polygon Information",
     "contentTitle": "Inconsistency Information",
     "systemFeedback": "System feedback",
+    "fixAndUpload": "Fix and upload again",
     "farmDetails": "Details of farm {{id}}"
   },
   "subtitle": "We checked your polygons and points. Fix the ones with issues or continue with the ones that are ready.",
@@ -62,8 +67,6 @@
     "emptyValid": "There are no valid polygons.",
     "emptyInconsistent": "There are no inconsistent polygons.",
     "addMore": "Add more polygons",
-    "review": "Review",
-    "reviewFarm": "Review {{id}}",
     "drawn": "Drawing",
     "columns": {
       "id": "ID",
@@ -85,7 +88,19 @@
       "selfIntersection": "The polygon crosses itself",
       "tooFewPoints": "The polygon has fewer than 3 vertices",
       "holeOutside": "A hole lies outside the polygon",
-      "invalidGeometry": "The geometry is not valid"
+      "invalidGeometry": "The geometry is not valid",
+      "selfIntersectionAt": "The edges cross at lat. {{lat}}, long. {{lng}}.",
+      "errorAt": "Check the point at lat. {{lat}}, long. {{lng}}."
+    },
+    "actions": {
+      "validateManually": "Validate manually",
+      "seeError": "See error",
+      "undo": "Undo"
+    },
+    "actionsFor": {
+      "validateManually": "Validate manually {{id}}",
+      "seeError": "See the error of {{id}}",
+      "undo": "Undo the manual validation of {{id}}"
     },
     "statusKinds": {
       "overlap": "Overlap",

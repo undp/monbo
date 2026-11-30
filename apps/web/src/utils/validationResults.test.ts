@@ -8,6 +8,7 @@ import {
   farmValidationViews,
   manualValidationsOf,
   countByKind,
+  countByTab,
   countsInKpi,
   defaultValidationTab,
   parseValidationTab,
@@ -338,5 +339,20 @@ describe("countByKind", () => {
 
   it("is zero for no farms", () => {
     expect(countByKind([])).toEqual({ ready: 0, review: 0, error: 0 });
+  });
+});
+
+describe("countByTab", () => {
+  it("counts each farm once, whatever its overlaps", () => {
+    const farms = ["A", "B", "C", "N", "D"].map((id) => makeFarm({ id }));
+    const views = farmValidationViews(
+      farms,
+      results(
+        { A: "NOT_VALID", B: "NOT_VALID", C: "NOT_VALID", N: "VALID", D: "VALID_MANUALLY" },
+        [overlap("A", "B"), overlap("A", "C")]
+      )
+    );
+
+    expect(countByTab(views)).toEqual({ valid: 2, inconsistent: 3 });
   });
 });

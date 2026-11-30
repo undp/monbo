@@ -237,6 +237,17 @@ export const validationTabOf = (view: FarmValidationView): ValidationTab =>
 export const parseValidationTab = (value: string | null): ValidationTab | null =>
   VALIDATION_TABS.find((tab) => tab === value) ?? null;
 
+/** How many farms each tab holds: what the tabs and the validation's notice say. */
+export const countByTab = (
+  views: FarmValidationView[]
+): Record<ValidationTab, number> => {
+  const counts: Record<ValidationTab, number> = { valid: 0, inconsistent: 0 };
+  views.forEach((view) => {
+    counts[validationTabOf(view)] += 1;
+  });
+  return counts;
+};
+
 /** The tab to open on without a choice: the one with something to review. */
 export const defaultValidationTab = (views: FarmValidationView[]): ValidationTab =>
   views.some((view) => validationTabOf(view) === "inconsistent")

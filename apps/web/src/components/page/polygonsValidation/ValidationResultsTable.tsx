@@ -23,14 +23,18 @@ import { PolygonDetailModal } from "@/components/page/polygonsValidation/Polygon
 import { GeometryInconsistencyModal } from "@/components/page/polygonsValidation/GeometryInconsistencyModal";
 import { FarmOverlapsModal } from "@/components/page/polygonsValidation/FarmOverlapsModal";
 import { DataContext } from "@/context/DataContext";
+import { SnackbarContext } from "@/context/SnackbarContext";
 import { useSearch } from "@/hooks/useSearch";
 import { useValidationTab } from "@/hooks/useValidationTab";
 import { FarmData } from "@/interfaces/Farm";
+import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
+import { AS_TEXT } from "@/utils/asText";
 import {
   applyColumnFilters,
   hasActiveFilters,
   type ColumnFilters,
 } from "@/utils/dataTable";
+import { geometryErrorText } from "@/utils/geometryErrors";
 import { formatNumber } from "@/utils/numbers";
 import { formatArea, knownArea } from "@/utils/polygons";
 import { removeDiacritics } from "@/utils/strings";
@@ -38,8 +42,10 @@ import {
   FarmValidationView,
   GeometryInconsistency,
   ValidationTab,
+  countByTab,
   farmValidationViews,
   validationTabOf,
+  withFarmStatus,
 } from "@/utils/validationResults";
 
 const EMPTY_CELL = "—";
@@ -49,23 +55,6 @@ const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
 const TABS: ValidationTab[] = ["valid", "inconsistent"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
 const SEARCH_KEYS = ["farm.id", "farm.producer", "farm.cropType"];
-
-/** What a geometry error means, in words: the API's reason is GEOS's text. */
-const geometryErrorText = (
-  inconsistency: GeometryInconsistency,
-  t: TFunction<"translation", undefined>
-) => {
-  if (inconsistency.type === "empty_polygon")
-    return t("polygonValidation:results:status:emptyPolygon");
-  const reason = inconsistency.data.reason.toLowerCase();
-  if (reason.includes("self-intersection"))
-    return t("polygonValidation:results:status:selfIntersection");
-  if (reason.startsWith("too few points"))
-    return t("polygonValidation:results:status:tooFewPoints");
-  if (reason.startsWith("hole lies outside shell"))
-    return t("polygonValidation:results:status:holeOutside");
-  return t("polygonValidation:results:status:invalidGeometry");
-};
 
 /** The farm's status in words, as its row shows it. */
 export const statusText = (
@@ -117,13 +106,21 @@ const STATUS_STYLE: Record<
   },
 };
 
-/** "Listo", "Se superpone con CO-006"…, and "Revisar" when it applies. */
+/** The one action each status offers; a ready farm offers none. */
+const STATUS_ACTION: Partial<Record<FarmValidationView["kind"], string>> = {
+  overlap: "validateManually",
+  geometryError: "seeError",
+  validatedManually: "undo",
+};
+
+/** "Listo", "Se superpone con CO-006"…, and the status's action when it has one. */
 const StatusCell: React.FC<{
   view: FarmValidationView;
-  onReview: () => void;
-}> = ({ view, onReview }) => {
+  onAction: () => void;
+}> = ({ view, onAction }) => {
   const { t } = useTranslation();
   const { color, background, Icon } = STATUS_STYLE[view.kind];
+  const action = STATUS_ACTION[view.kind];
   return (
     <Box
       sx={{
@@ -153,17 +150,17 @@ const StatusCell: React.FC<{
         <Icon aria-hidden sx={{ fontSize: 16 }} />
         {statusText(view, t)}
       </Box>
-      {view.kind !== "ready" && (
+      {action && (
         <Button
           size="small"
-          aria-label={t("polygonValidation:results:reviewFarm", {
+          aria-label={t(`polygonValidation:results:actionsFor:${action}`, {
             id: view.farm.id,
-            interpolation: { escapeValue: false },
+            ...AS_TEXT,
           })}
           onClick={(event) => {
             // The row itself opens the farm's detail
             event.stopPropagation();
-            onReview();
+            onAction();
           }}
           sx={{
             minWidth: 0,
@@ -174,7 +171,7 @@ const StatusCell: React.FC<{
             whiteSpace: "nowrap",
           }}
         >
-          {t("polygonValidation:results:review")}
+          {t(`polygonValidation:results:actions:${action}`)}
         </Button>
       )}
     </Box>
@@ -215,8 +212,14 @@ type Review =
  * the column filters last across tabs.
  */
 export const ValidationResultsTable: React.FC = () => {
-  const { farmsData, polygonsValidationResults, uploadSources, farmsSourcesRevision } =
-    useContext(DataContext);
+  const {
+    farmsData,
+    polygonsValidationResults,
+    setPolygonsValidationResults,
+    uploadSources,
+    farmsSourcesRevision,
+  } = useContext(DataContext);
+  const { openSnackbar } = useContext(SnackbarContext);
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -240,11 +243,7 @@ export const ValidationResultsTable: React.FC = () => {
   );
   const searchOptions = useMemo(() => ({ keys: SEARCH_KEYS }), []);
   const rows = useSearch<FarmValidationView>(tabViews, searchValue, searchOptions);
-  const counts: Record<ValidationTab, number> = {
-    valid: views.filter((view) => validationTabOf(view) === "valid").length,
-    inconsistent: views.filter((view) => validationTabOf(view) === "inconsistent")
-      .length,
-  };
+  const counts = countByTab(views);
   const points = views.filter(({ farm }) => farm.polygon.type === "point").length;
   const kinds = [
     views.length - points > 0 &&
@@ -363,13 +362,28 @@ export const ValidationResultsTable: React.FC = () => {
         render: (view) => (
           <StatusCell
             view={view}
-            onReview={() =>
+            onAction={() => {
+              if (view.kind === "validatedManually") {
+                setPolygonsValidationResults((prev) =>
+                  prev
+                    ? withFarmStatus(prev, view.farm.id, FarmValidationStatus.NOT_VALID)
+                    : prev
+                );
+                openSnackbar({
+                  message: t("polygonValidation:manualValidation:movedToInconsistent", {
+                    id: view.farm.id,
+                    ...AS_TEXT,
+                  }),
+                  type: "info",
+                });
+                return;
+              }
               setReview(
                 view.kind === "geometryError"
                   ? { kind: "geometry", inconsistency: view.geometryInconsistency! }
                   : { kind: "overlaps", farmId: view.farm.id }
-              )
-            }
+              );
+            }}
           />
         ),
         sortValue: ({ kind }) => KIND_ORDER[kind],
@@ -382,7 +396,7 @@ export const ValidationResultsTable: React.FC = () => {
         },
       },
     ];
-  }, [rows, t, i18n.language]);
+  }, [rows, t, i18n.language, setPolygonsValidationResults, openSnackbar]);
 
   const actions = (
     // Only when the farms came from the flow's upload list (even if it was

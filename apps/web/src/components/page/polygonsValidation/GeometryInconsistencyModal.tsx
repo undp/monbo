@@ -6,7 +6,14 @@ import { RowData, Header } from "@/components/reusable/Table";
 import { Text } from "@/components/reusable/Text";
 import { BasePolygonModal } from "./BasePolygonModal";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
-import { multipleObjectsMapColors } from "@/config/theme";
+import { issueMapColor, multipleObjectsMapColors } from "@/config/theme";
+import {
+  errorPointRadius,
+  geometryErrorDetail,
+  geometryErrorPoint,
+} from "@/utils/geometryErrors";
+import { localizedPath } from "@/utils/languageChange";
+import { useRouter } from "next/navigation";
 import {
   getPolygonVertices,
   parseLatitude,
@@ -208,7 +215,19 @@ const generateMapObjects = (
     }
   );
 
-  return [...objects];
+  const point = geometryErrorPoint(inconsistency);
+  const farm = farmsData.find(({ id }) => id === inconsistency.farmIds[0]);
+  if (point && farm)
+    objects.push({
+      id: "error-point",
+      type: "circle",
+      center: point,
+      color: issueMapColor,
+      fill: true,
+      radius: errorPointRadius(farm),
+    });
+
+  return objects;
 };
 
 interface Props {
@@ -224,7 +243,8 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [openedRows, setOpenedRows] = useState<string[]>([]);
-  const { farmsData } = useContext(DataContext);
+  const { farmsData, uploadSources, farmsSourcesRevision } = useContext(DataContext);
+  const router = useRouter();
 
   const headers = generateHeaders(t);
 
@@ -282,9 +302,24 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         ),
       }}
       footer={
-        <Button variant="contained" onClick={handleModalClose}>
-          {t("common:close")}
-        </Button>
+        <>
+          {/* Only when the farms came from the flow's upload list */}
+          {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
+            <Button
+              variant="outlined"
+              onClick={() =>
+                router.push(
+                  localizedPath("/polygons-validation/upload-data", i18n.language)
+                )
+              }
+            >
+              {t("polygonValidation:geometryInconsistencyModal.fixAndUpload")}
+            </Button>
+          )}
+          <Button variant="contained" onClick={handleModalClose}>
+            {t("common:close")}
+          </Button>
+        </>
       }
     >
       <Box
@@ -302,11 +337,22 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         <Text variant="body2">
           {t(`polygonValidation:inconsistenciesTypes:${row?.data?.type}`)}
         </Text>
-        {!!row?.data?.data?.reason && (
+        {row?.data && (
           <Text variant="body2">
-            {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}:{" "}
-            {row?.data?.data?.reason}
+            {geometryErrorDetail(row.data, t, i18n.language)}
           </Text>
+        )}
+        {!!row?.data?.data?.reason && (
+          <Box component="details">
+            <Box component="summary" sx={{ cursor: "pointer" }}>
+              <Text variant="body2" component="span">
+                {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}
+              </Text>
+            </Box>
+            <Text variant="body2" component="code">
+              {row.data.data.reason}
+            </Text>
+          </Box>
         )}
       </Box>
     </BasePolygonModal>

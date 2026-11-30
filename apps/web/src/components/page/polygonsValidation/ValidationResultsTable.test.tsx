@@ -235,7 +235,7 @@ describe("ValidationResultsTable", () => {
 
     fireEvent.click(tab(VALID_TAB));
     expect(within(rowOf("CO-001")).getByText("Listo")).toBeTruthy();
-    expect(within(rowOf("CO-001")).queryByRole("button", { name: /Revisar/ })).toBeNull();
+    expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
   });
 
   it("shows the area after the validation, and its origin", async () => {
@@ -276,7 +276,7 @@ describe("ValidationResultsTable", () => {
     setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
     await renderTable();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revisar CO-006" }));
+    fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Superposiciones de CO-006")).toBeTruthy();
     expect(within(dialog).getByText("CO-003")).toBeTruthy();
@@ -304,10 +304,53 @@ describe("ValidationResultsTable", () => {
     });
   });
 
+  it("names each status's action", async () => {
+    await renderTable();
+
+    const validate = within(rowOf("CO-003")).getByRole("button", {
+      name: "Validar manualmente CO-003",
+    });
+    expect(validate.textContent).toBe("Validar manualmente");
+    const seeError = within(rowOf("CO-005")).getByRole("button", {
+      name: "Ver el error de CO-005",
+    });
+    expect(seeError.textContent).toBe("Ver error");
+
+    fireEvent.click(tab(VALID_TAB));
+    expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
+  });
+
+  it("undoes a manual validation from its row", async () => {
+    await renderTable({
+      results: {
+        ...RESULTS,
+        farmResults: RESULTS.farmResults.map((result) =>
+          result.farmId === "CO-007"
+            ? { ...result, status: "VALID_MANUALLY" as const }
+            : result
+        ),
+      },
+    });
+
+    fireEvent.click(tab("Polígonos válidos (3)"));
+    fireEvent.click(
+      within(rowOf("CO-007")).getByRole("button", {
+        name: "Deshacer la validación manual de CO-007",
+      })
+    );
+
+    expect(findRow("CO-007")).toBeUndefined();
+    expect(tab("Polígonos válidos (2)")).toBeTruthy();
+    expect(openSnackbar).toHaveBeenLastCalledWith({
+      message: "CO-007 volvió a Polígonos inconsistentes",
+      type: "info",
+    });
+  });
+
   it("opens a geometry error without a manual validation", async () => {
     await renderTable();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revisar CO-005" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("checkbox")).toBeNull();

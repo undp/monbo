@@ -5,15 +5,19 @@
     "empty_polygon": "Polígono vacío",
     "invalid_geometry": "Geometría inválida"
   },
-  "inconsistentPolygonsFound": {
-    "singular": "Se encontró {{count}} polígono inconsistente",
-    "plural": "Se encontraron {{count}} polígonos inconsistentes"
-  },
   "searchPlaceholder": "Buscar polígono o productor",
   "noResults": "No se encontraron resultados",
   "export": {
     "validSheet": "Polígonos válidos",
     "inconsistentSheet": "Polígonos inconsistentes"
+  },
+  "validationDone": {
+    "allReady": "Validación lista: {{ready}}",
+    "someToReview": "Validación lista: {{ready}}, {{review}}",
+    "readyCount_one": "{{count}} listo",
+    "readyCount_other": "{{count}} listos",
+    "reviewCount_one": "{{count}} por revisar",
+    "reviewCount_other": "{{count}} por revisar"
   },
   "manualValidation": {
     "movedToValid": "{{id}} pasó a Polígonos válidos",
@@ -41,6 +45,7 @@
     "tableTitle": "Información del polígono",
     "contentTitle": "Información de la inconsistencia",
     "systemFeedback": "Mensaje del sistema",
+    "fixAndUpload": "Corregir y volver a subir",
     "farmDetails": "Detalles de la finca {{id}}"
   },
   "subtitle": "Revisamos tus polígonos y puntos. Corrige los que tienen observaciones o continúa con los que están listos.",
@@ -62,8 +67,6 @@
     "emptyValid": "No hay polígonos válidos.",
     "emptyInconsistent": "No hay polígonos inconsistentes.",
     "addMore": "Agregar más polígonos",
-    "review": "Revisar",
-    "reviewFarm": "Revisar {{id}}",
     "drawn": "Dibujo",
     "columns": {
       "id": "ID",
@@ -85,7 +88,19 @@
       "selfIntersection": "El polígono se cruza consigo mismo",
       "tooFewPoints": "El polígono tiene menos de 3 vértices",
       "holeOutside": "Un hueco queda fuera del polígono",
-      "invalidGeometry": "La geometría no es válida"
+      "invalidGeometry": "La geometría no es válida",
+      "selfIntersectionAt": "Los bordes se cruzan en lat. {{lat}}; long. {{lng}}.",
+      "errorAt": "Revisa el punto lat. {{lat}}; long. {{lng}}."
+    },
+    "actions": {
+      "validateManually": "Validar manualmente",
+      "seeError": "Ver error",
+      "undo": "Deshacer"
+    },
+    "actionsFor": {
+      "validateManually": "Validar manualmente {{id}}",
+      "seeError": "Ver el error de {{id}}",
+      "undo": "Deshacer la validación manual de {{id}}"
     },
     "statusKinds": {
       "overlap": "Superposición",
