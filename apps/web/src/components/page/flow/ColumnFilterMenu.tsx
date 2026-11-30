@@ -8,6 +8,7 @@ import {
   Divider,
   FormControlLabel,
   MenuItem,
+  MenuList,
   Popover,
   TextField,
   Typography,
@@ -135,12 +136,14 @@ export function ColumnFilterMenu<T>({
     >
       {column.sortValue && (
         <>
-          <MenuItem onClick={() => sortBy("asc")}>
-            {t(numeric ? "common:dataTable.sortAscNumber" : "common:dataTable.sortAsc")}
-          </MenuItem>
-          <MenuItem onClick={() => sortBy("desc")}>
-            {t(numeric ? "common:dataTable.sortDescNumber" : "common:dataTable.sortDesc")}
-          </MenuItem>
+          <MenuList dense>
+            <MenuItem onClick={() => sortBy("asc")}>
+              {t(numeric ? "common:dataTable.sortAscNumber" : "common:dataTable.sortAsc")}
+            </MenuItem>
+            <MenuItem onClick={() => sortBy("desc")}>
+              {t(numeric ? "common:dataTable.sortDescNumber" : "common:dataTable.sortDesc")}
+            </MenuItem>
+          </MenuList>
           <Divider />
         </>
       )}

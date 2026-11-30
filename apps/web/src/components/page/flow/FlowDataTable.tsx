@@ -198,7 +198,7 @@ export function FlowDataTable<T>({
                       <IconButton
                         size="small"
                         aria-label={filterName(column)}
-                        aria-haspopup="true"
+                        aria-haspopup="dialog"
                         aria-expanded={menu?.column.attr === column.attr}
                         onClick={(event) =>
                           setMenu({ column, anchor: event.currentTarget })

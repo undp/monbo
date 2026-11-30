@@ -194,6 +194,17 @@ describe("ColumnFilterMenu", () => {
     expect(screen.getByRole("button", { name: "Filtrar Cultivo" })).toBeTruthy();
   });
 
+  it("announces a dialog popup and groups the sort items in a menu", async () => {
+    await renderTable();
+
+    expect(
+      screen.getByRole("button", { name: "Filtrar Productor" }).getAttribute("aria-haspopup")
+    ).toBe("dialog");
+    openMenu("Filtrar Productor");
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
+  });
+
   it("narrows by search, and Aplicar keeps only the listed, ticked values", async () => {
     await renderTable();
 

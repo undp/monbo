@@ -85,10 +85,11 @@ export const isColumnFilterActive = <T>(
   column: DataColumn<T>,
   filters: ColumnFilters
 ): boolean => {
-  const hidden = filters[column.attr];
-  if (!column.filter || !hidden?.length) return false;
+  const keys = filters[column.attr];
+  if (!column.filter || !keys?.length) return false;
   const { value } = column.filter;
-  return rows.some((row) => hidden.includes(value(row)));
+  const hidden = new Set(keys);
+  return rows.some((row) => hidden.has(value(row)));
 };
 
 /** Some column's filter hides at least one of `rows`. */
@@ -106,10 +107,14 @@ export const nextHidden = (
   previous: string[],
   listed: string[],
   kept: string[]
-): string[] => [
-  ...previous.filter((key) => !listed.includes(key)),
-  ...listed.filter((key) => !kept.includes(key)),
-];
+): string[] => {
+  const listedKeys = new Set(listed);
+  const keptKeys = new Set(kept);
+  return [
+    ...previous.filter((key) => !listedKeys.has(key)),
+    ...listed.filter((key) => !keptKeys.has(key)),
+  ];
+};
 
 /** `filters` with the column's hidden keys replaced; an empty list drops the column. */
 export const withColumnHidden = (

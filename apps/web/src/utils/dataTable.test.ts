@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyColumnFilters,
   cycleSort,
@@ -112,6 +112,13 @@ describe("isColumnFilterActive and hasActiveFilters", () => {
     );
   });
 
+  it("looks the hidden keys up in a Set, not by scanning the array", () => {
+    const hidden = ["Zoe", "Ana"];
+    const includes = vi.spyOn(hidden, "includes");
+    expect(isColumnFilterActive(rows, columns[0], { producer: hidden })).toBe(true);
+    expect(includes).not.toHaveBeenCalled();
+  });
+
   it("hasActiveFilters is true when any column is active", () => {
     expect(hasActiveFilters(rows, columns, { producer: ["Zoe"] })).toBe(false);
     expect(hasActiveFilters(rows, columns, { producer: ["Zoe"], crop: ["Maíz"] })).toBe(
@@ -127,6 +134,17 @@ describe("nextHidden", () => {
       "c",
       "x",
     ]);
+  });
+});
+
+describe("nextHidden lookups", () => {
+  it("does not scan the lists with includes", () => {
+    const previous = ["x", "a"];
+    const listed = ["a", "b", "c"];
+    const kept = ["a"];
+    const spies = [previous, listed, kept].map((list) => vi.spyOn(list, "includes"));
+    nextHidden(previous, listed, kept);
+    spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   });
 });
 
