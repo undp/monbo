@@ -72,7 +72,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
               position: "absolute",
               top: -6,
               right: -6,
-              fontSize: 18,
+              fontSize: 20,
               color: FLOW_COLORS.blue,
               backgroundColor: FLOW_COLORS.white,
               borderRadius: "50%",
