@@ -184,8 +184,10 @@ def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
 def _ceil_hectares(hectares: float) -> float:
     # Rounded up so a flagged point never shows the limit itself. The radius is
     # known to 2 decimals, so the area is first rounded to 3: a point declared as
-    # exactly 5 ha (radius 126.16 m, really 5.0003 ha) still reports 5.0.
-    return math.ceil(round(hectares, 3) * 100) / 100
+    # exactly 5 ha (radius 126.16 m, really 5.0003 ha) still reports 5.0. The
+    # hundredths are rounded again before ceil so float noise (4.4 * 100 =
+    # 440.00000000000006) does not add a hundredth.
+    return math.ceil(round(round(hectares, 3) * 100, 6)) / 100
 
 
 def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):

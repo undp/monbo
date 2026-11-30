@@ -897,6 +897,26 @@ def test_point_just_over_4_ha_reports_the_area_rounded_up():
     assert inconsistency["data"]["areaHectares"] == 4.01
 
 
+@pytest.mark.parametrize(
+    ("hectares", "expected"),
+    [
+        (4.4, 4.4),
+        (4.11, 4.11),
+        (4.15, 4.15),
+        (4.19, 4.19),
+        (4.23, 4.23),
+        (4.36, 4.36),
+        (5.0003, 5.0),
+        (4.0101, 4.01),
+        (4.014, 4.02),
+    ],
+)
+def test_ceil_hectares_does_not_add_a_hundredth_from_float_noise(hectares, expected):
+    from app.modules.polygons_validation.helpers import _ceil_hectares
+
+    assert _ceil_hectares(hectares) == expected
+
+
 def test_point_radius_at_the_cap_is_accepted():
     statuses, inconsistencies = _validate(_point("cap", 10_000))
     assert statuses == {"cap": "NOT_VALID"}
