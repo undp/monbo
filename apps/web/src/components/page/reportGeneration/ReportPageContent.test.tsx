@@ -12,7 +12,7 @@ import { stubObjectUrls } from "@/test/objectUrls";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { fetchLayerImages } from "@/utils/layerImages";
 import type { FarmData } from "@/interfaces/Farm";
-import { FLOW_BOTTOM_BAR_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
+import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { ReportPageContent } from "./ReportPageContent";
 import { PREVIEW_PANEL_HEIGHT } from "./ReportPreviewPanel";
 
@@ -118,7 +118,7 @@ describe("ReportPageContent", () => {
     expect(screen.getByRole("region", { name: "Polígonos" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Capas del reporte" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Generar vista previa" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Descargar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Descargar reporte" })).toBeTruthy();
     expect(screen.getByText("Aún no hay vista previa")).toBeTruthy();
   });
 
@@ -204,23 +204,46 @@ describe("ReportPageContent", () => {
     ).toBeTruthy();
   });
 
-  it("puts the preview and the download in the page's footer bar", async () => {
+  it("puts the preview and the download in the step footer", async () => {
     await renderPage({
       initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [f1], downloadType: null },
     });
 
     const bar = screen.getByRole("region", { name: "Acciones del reporte" });
     expect(within(bar).getByRole("button", { name: "Generar vista previa" })).toBeTruthy();
-    expect(within(bar).getByRole("button", { name: "Descargar" })).toBeTruthy();
-    expect(getComputedStyle(bar).position).toBe("sticky");
+    expect(within(bar).getByRole("button", { name: "Descargar reporte" })).toBeTruthy();
+    expect(getComputedStyle(bar).position).toBe("fixed");
+    expect(bar.textContent).toMatch(/1\s*polígono/);
+    expect(bar.textContent).toMatch(/1\s*capa/);
 
     const sidebar = screen.getByRole("complementary", { name: "Opciones del reporte" });
     expect(within(sidebar).queryByRole("button", { name: "Generar vista previa" })).toBeNull();
-    expect(within(sidebar).queryByRole("button", { name: "Descargar" })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Descargar reporte" })).toBeNull();
   });
 
-  it("keeps the preview panel's bottom edge above the footer bar", () => {
-    expect(PREVIEW_PANEL_HEIGHT).toContain(`${FLOW_BOTTOM_BAR_HEIGHT}px`);
+  it("fills the preview button until the preview is current, then the download", async () => {
+    await renderPage();
+    await waitFor(() => expect(selectAll().checked).toBe(true));
+    const download = () =>
+      screen.getByRole("button", { name: "Descargar reporte" }) as HTMLButtonElement;
+
+    expect(previewButton().className).toContain("MuiButton-contained");
+    expect(download().className).toContain("MuiButton-outlined");
+
+    await act(async () => fireEvent.click(previewButton()));
+    await waitFor(() => expect(screen.getByTitle("Vista previa del reporte")).toBeTruthy());
+
+    expect(download().className).toContain("MuiButton-contained");
+    expect(previewButton().className).toContain("MuiButton-outlined");
+    expect(previewButton().disabled).toBe(true);
+    expect(previewButton().getAttribute("aria-describedby")).toBe("step-footer-reason");
+    expect(document.getElementById("step-footer-reason")?.textContent).toBe(
+      "La vista previa está al día."
+    );
+  });
+
+  it("keeps the preview panel's bottom edge above the step footer", () => {
+    expect(PREVIEW_PANEL_HEIGHT).toContain(`${STEP_FOOTER_HEIGHT}px`);
   });
 
   it("turns the preview button off, and says why, without polygons", async () => {
@@ -234,7 +257,7 @@ describe("ReportPageContent", () => {
         "Elige al menos un polígono."
       )
     ).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Descargar" }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole("button", { name: "Descargar reporte" }) as HTMLButtonElement).disabled).toBe(
       true
     );
   });

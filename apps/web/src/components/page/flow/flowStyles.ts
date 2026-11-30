@@ -67,9 +67,6 @@ export const FOREST_IMAGE = "/images/aerial-river-rainforest.jpg";
 /** Navy-to-forest gradient over the forest image, for the flow header. */
 export const flowHeaderBackground = `linear-gradient(95deg, rgba(10, 36, 64, 0.94), rgba(14, 59, 48, 0.88)), url(${FOREST_IMAGE}) center 40% / cover`;
 
-/** The same, from forest to navy, for the next-stage card. */
-export const nextStageBackground = `linear-gradient(100deg, rgba(14, 59, 48, 0.96), rgba(10, 36, 64, 0.9)), url(${FOREST_IMAGE}) center / cover`;
-
 /** The stage pages' background: faint leaf strokes on the page color. */
 const LEAVES = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%232f8f5e' stroke-opacity='.06' stroke-width='1.2'%3E%3Cpath d='M30 190c40-60 40-120 0-170M60 190c40-60 40-120 0-170'/%3E%3Cpath d='M150 120c25-10 40-30 45-60-30 5-50 20-60 45M140 150c-20-20-45-25-75-15 15 25 40 35 70 30'/%3E%3C/g%3E%3C/svg%3E")`;
 export const stagePageBackground = `${LEAVES} ${FLOW_COLORS.pageBackground}`;

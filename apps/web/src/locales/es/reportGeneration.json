@@ -20,7 +20,12 @@
     "updatePreview": "Actualizar vista previa",
     "noFarms": "Elige al menos un polígono.",
     "noLayers": "Elige al menos una capa.",
-    "upToDate": "La vista previa está al día."
+    "upToDate": "La vista previa está al día.",
+    "download": "Descargar reporte",
+    "polygonsLabel_one": "polígono",
+    "polygonsLabel_other": "polígonos",
+    "layersLabel_one": "capa",
+    "layersLabel_other": "capas"
   },
   "words": {
     "association": "Asociación",
@@ -38,7 +43,6 @@
     "noDocumentation": "No disponible"
   },
   "buttons": {
-    "download": "Descargar",
     "downloadZip": "Descargar ZIP ({{count}} PDFs)"
   },
   "preview": {
