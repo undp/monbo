@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useMemo } from "react";
-import { Box } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { DataContext } from "@/context/DataContext";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
@@ -10,8 +10,10 @@ import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { formatNumber } from "@/utils/numbers";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
+import { FONT_SIZE } from "@/config/typeScale";
 import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
 
+const NO_DATA_IDS_SHOWN = 10;
 const METER_ORDER: ResultClass[] = ["ok", "flagged", "unknown"];
 // As the mockup: green for the farms without findings, a soft red for the rest
 const METER_COLORS: Record<ResultClass, string> = {
@@ -64,7 +66,7 @@ export const CategorySummaryCards: React.FC = () => {
         },
       }}
     >
-      {summaries.map(({ category, layerIds, counts }) => {
+      {summaries.map(({ category, layerIds, counts, unknownFarmIds }) => {
         const tints = categoryTints(category.color);
         const name = localizedText(category.name, i18n.language);
         return (
@@ -160,11 +162,62 @@ export const CategorySummaryCards: React.FC = () => {
                 />
               ))}
             </Box>
-            <Box sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
-              {t("territorialAnalysis:results.flaggedAndNoData", {
-                flagged: formatNumber(counts.flagged, 0),
-                unknown: formatNumber(counts.unknown, 0),
-              })}
+            <Box sx={{ fontSize: FONT_SIZE.sm, color: FLOW_COLORS.muted }}>
+              <span>
+                {t("territorialAnalysis:results.flaggedCount", {
+                  count: formatNumber(counts.flagged, 0),
+                })}
+              </span>
+              {" · "}
+              {counts.unknown > 0 ? (
+                <Tooltip
+                  describeChild
+                  title={
+                    <>
+                      <Box component="p" sx={{ margin: 0 }}>
+                        {t("territorialAnalysis:results.noDataRule")}
+                      </Box>
+                      <Box component="p" sx={{ margin: "4px 0 0" }}>
+                        {t("territorialAnalysis:results.noDataFarms", {
+                          ids: unknownFarmIds.slice(0, NO_DATA_IDS_SHOWN).join(", "),
+                        })}
+                        {unknownFarmIds.length > NO_DATA_IDS_SHOWN &&
+                          ` ${t("territorialAnalysis:results.noDataMore", {
+                            count: unknownFarmIds.length - NO_DATA_IDS_SHOWN,
+                          })}`}
+                      </Box>
+                    </>
+                  }
+                >
+                  <Box
+                    component="button"
+                    type="button"
+                    sx={{
+                      all: "unset",
+                      cursor: "help",
+                      minHeight: 24,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      textDecoration: "underline dotted",
+                      textUnderlineOffset: 3,
+                      "&:focus-visible": {
+                        outline: `2px solid ${FLOW_COLORS.ink}`,
+                        outlineOffset: 2,
+                      },
+                    }}
+                  >
+                    {t("territorialAnalysis:results.noDataCount", {
+                      count: formatNumber(counts.unknown, 0),
+                    })}
+                  </Box>
+                </Tooltip>
+              ) : (
+                <span>
+                  {t("territorialAnalysis:results.noDataCount", {
+                    count: formatNumber(counts.unknown, 0),
+                  })}
+                </span>
+              )}
             </Box>
           </Box>
         );

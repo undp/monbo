@@ -178,6 +178,8 @@ export interface CategorySummary {
   layerIds: number[];
   /** Farms by their class in the category (see classifyFarmInCategory). */
   counts: Record<ResultClass, number>;
+  /** The ids of the farms that are unknown in the category, in the order of `farms`. */
+  unknownFarmIds: string[];
 }
 
 interface CategoryFarmClasses {
@@ -226,11 +228,19 @@ export const summarizeCategories = (
   categories: LayerCategory[]
 ): CategorySummary[] =>
   classifyFarmsByCategory(farms, results, layers, categories).map(
-    ({ category, layerIds, farmClasses }) => ({
-      category,
-      layerIds,
-      counts: countClasses(farmClasses),
-    })
+    ({ category, layerIds, farmClasses }) => {
+      const unknownFarmIds: string[] = [];
+      farms.forEach((farm, index) => {
+        const farmClass = farmClasses[index];
+        if (farmClass === "unknown") unknownFarmIds.push(farm.id);
+      });
+      return {
+        category,
+        layerIds,
+        counts: countClasses(farmClasses),
+        unknownFarmIds,
+      };
+    }
   );
 
 /**

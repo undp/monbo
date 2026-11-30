@@ -243,11 +243,13 @@ describe("summarizeCategories", () => {
     expect(summary[0]).toMatchObject({
       layerIds: [1, 2],
       counts: { ok: 2, flagged: 1, unknown: 1 },
+      unknownFarmIds: ["C"],
     });
     // 18 % of B is outside the frontier (above 5); D has no data.
     expect(summary[1]).toMatchObject({
       layerIds: [5],
       counts: { ok: 2, flagged: 1, unknown: 1 },
+      unknownFarmIds: ["D"],
     });
   });
 
