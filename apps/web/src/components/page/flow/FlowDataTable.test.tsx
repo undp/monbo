@@ -1,0 +1,303 @@
+import { useState } from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SortBy } from "@/components/reusable/Table";
+import { createTestI18n } from "@/test/i18n";
+import type { ColumnFilters } from "@/utils/dataTable";
+import { FlowDataTable, type FlowColumn } from "./FlowDataTable";
+
+interface Row {
+  id: string;
+  producer: string;
+  crop: string;
+  n: number;
+}
+
+const ROWS: Row[] = [
+  { id: "1", producer: "Ana Gómez", crop: "Café", n: 5 },
+  { id: "2", producer: "Luis", crop: "Cacao", n: 3 },
+  { id: "3", producer: "Ana Gómez", crop: "Cacao", n: 9 },
+  { id: "4", producer: "Marta", crop: "Café", n: 1 },
+  { id: "5", producer: "Luis", crop: "Maíz", n: 7 },
+];
+
+const COLUMNS: FlowColumn<Row>[] = [
+  { attr: "id", header: "ID", headerText: "ID", render: (row) => row.id },
+  {
+    attr: "producer",
+    header: "Productor",
+    headerText: "Productor",
+    render: (row) => row.producer,
+    sortValue: (row) => row.producer,
+    filter: { value: (row) => row.producer },
+  },
+  {
+    attr: "crop",
+    header: "Cultivo",
+    headerText: "Cultivo",
+    render: (row) => row.crop,
+    filter: { value: (row) => row.crop },
+  },
+  {
+    attr: "n",
+    header: "N",
+    headerText: "N",
+    render: (row) => row.n,
+    sortValue: (row) => row.n,
+    sortKind: "number",
+    filter: { value: (row) => String(row.n) },
+  },
+];
+
+interface HarnessProps {
+  rows?: Row[];
+  footer?: Record<string, React.ReactNode>;
+  onRowClick?: (row: Row) => void;
+}
+
+const Harness = ({ rows = ROWS, footer, onRowClick }: HarnessProps) => {
+  const [sort, setSort] = useState<SortBy | null>(null);
+  const [filters, setFilters] = useState<ColumnFilters>({});
+  return (
+    <FlowDataTable
+      rows={rows}
+      rowKey={(row) => row.id}
+      columns={COLUMNS}
+      footer={footer}
+      sort={sort}
+      onSortChange={setSort}
+      filters={filters}
+      onFiltersChange={setFilters}
+      onRowClick={onRowClick}
+      empty="Nada"
+      aria-label="Filas"
+    />
+  );
+};
+
+const renderTable = async (props: HarnessProps = {}) => {
+  const i18n = await createTestI18n("es");
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <Harness {...props} />
+    </I18nextProvider>
+  );
+};
+
+const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const column = (index: number) =>
+  bodyRows().map((row) => within(row).getAllByRole("cell")[index].textContent);
+const openMenu = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const menuClosed = () =>
+  waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("FlowDataTable layout", () => {
+  it("renders only the rows in view from 100 rows on", async () => {
+    // jsdom lays nothing out: a 600 px frame, and rows of one line each
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(57);
+    const many = Array.from({ length: 1000 }, (_, index) => ({
+      id: String(index),
+      producer: `P${index}`,
+      crop: "Café",
+      n: index,
+    }));
+    await renderTable({ rows: many });
+
+    const rendered = bodyRows().filter((row) => row.getAttribute("aria-hidden") === null);
+    expect(rendered.length).toBeGreaterThan(0);
+    expect(rendered.length).toBeLessThan(100);
+    expect(screen.getByRole("table").getAttribute("aria-rowcount")).toBe("1001");
+  });
+
+  it("renders every row of a short list", async () => {
+    await renderTable({
+      rows: Array.from({ length: 12 }, (_, index) => ({ ...ROWS[0], id: String(index) })),
+    });
+
+    expect(bodyRows()).toHaveLength(12);
+    expect(screen.getByRole("table").getAttribute("aria-rowcount")).toBeNull();
+  });
+
+  it("scrolls inside its frame under a sticky header", async () => {
+    await renderTable();
+
+    const frame = screen.getByTestId("results-frame");
+    const head = frame.querySelector("thead")!;
+    expect(getComputedStyle(frame).overflow).toBe("auto");
+    expect(getComputedStyle(head).position).toBe("sticky");
+    expect(getComputedStyle(head).top).toBe("0px");
+  });
+
+  it("has a sticky footer only when given one", async () => {
+    const { unmount } = await renderTable({ footer: { id: "Total" } });
+    const foot = screen.getByRole("table").querySelector("tfoot")!;
+    expect(getComputedStyle(foot).position).toBe("sticky");
+    expect(getComputedStyle(foot).bottom).toBe("0px");
+    expect(within(foot).getByText("Total")).toBeTruthy();
+    unmount();
+
+    await renderTable();
+    expect(screen.getByRole("table").querySelector("tfoot")).toBeNull();
+  });
+
+  it("keeps the header and its filters over the empty state", async () => {
+    await renderTable({ rows: [] });
+
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Filtrar Productor" })).toBeTruthy();
+    const empty = screen.getByText("Nada");
+    expect(empty.closest("td")!.getAttribute("colspan")).toBe("4");
+  });
+
+  it("calls onRowClick with the clicked row", async () => {
+    const onRowClick = vi.fn();
+    await renderTable({ onRowClick });
+
+    fireEvent.click(screen.getByText("Marta"));
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[3]);
+  });
+
+  it("sorts from the header: asc, desc, then the input order", async () => {
+    await renderTable();
+
+    press("Productor");
+    expect(column(1)).toEqual(["Ana Gómez", "Ana Gómez", "Luis", "Luis", "Marta"]);
+    press("Productor");
+    expect(column(1)).toEqual(["Marta", "Luis", "Luis", "Ana Gómez", "Ana Gómez"]);
+    press("Productor");
+    expect(column(1)).toEqual(ROWS.map((row) => row.producer));
+  });
+});
+
+describe("ColumnFilterMenu", () => {
+  it("lists each value with its count and hides the unticked ones", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    expect(screen.getByText("(Seleccionar todo)")).toBeTruthy();
+    ["Ana Gómez (2)", "Luis (2)", "Marta (1)"].forEach((name) =>
+      expect(screen.getByRole("checkbox", { name })).toBeTruthy()
+    );
+    tick("Ana Gómez (2)");
+    press("Aplicar");
+    await menuClosed();
+
+    expect(column(0)).toEqual(["2", "4", "5"]);
+    expect(screen.getByRole("button", { name: "Filtrar Productor (filtro aplicado)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filtrar Cultivo" })).toBeTruthy();
+  });
+
+  it("narrows by search, and Aplicar keeps only the listed, ticked values", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    fireEvent.change(screen.getByRole("textbox", { name: "Buscar" }), {
+      target: { value: "LU" },
+    });
+    expect(screen.queryByRole("checkbox", { name: "Marta (1)" })).toBeNull();
+    press("Aplicar");
+    await menuClosed();
+
+    expect(column(0)).toEqual(["2", "5"]);
+  });
+
+  it("matches the search without accents", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    fireEvent.change(screen.getByRole("textbox", { name: "Buscar" }), {
+      target: { value: "gomez" },
+    });
+    expect(screen.getByRole("checkbox", { name: "Ana Gómez (2)" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Luis (2)" })).toBeNull();
+  });
+
+  it("turns Aplicar off while nothing is ticked", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    const apply = screen.getByRole("button", { name: "Aplicar" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(false);
+    tick("(Seleccionar todo)");
+    expect(apply.disabled).toBe(true);
+  });
+
+  it("cascades: a menu lists the rows the other columns leave, its own hidden value too", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Cultivo");
+    tick("Café (2)");
+    tick("Cacao (2)");
+    press("Aplicar");
+    await menuClosed();
+
+    openMenu("Filtrar Productor");
+    expect(screen.getByRole("checkbox", { name: "Luis (1)" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Ana Gómez/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Buscar" }), { key: "Escape" });
+    await menuClosed();
+
+    openMenu("Filtrar Cultivo (filtro aplicado)");
+    expect((screen.getByRole("checkbox", { name: "Café (2)" }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: "Maíz (1)" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("sorts from the menu and closes it", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    fireEvent.click(screen.getByText("Ordenar de Z a A"));
+    await menuClosed();
+
+    expect(column(1)).toEqual(["Marta", "Luis", "Luis", "Ana Gómez", "Ana Gómez"]);
+  });
+
+  it("words the sort of a numeric column as smallest and largest", async () => {
+    await renderTable();
+
+    openMenu("Filtrar N");
+    expect(screen.getByText("Ordenar de menor a mayor")).toBeTruthy();
+    fireEvent.click(screen.getByText("Ordenar de mayor a menor"));
+    await menuClosed();
+
+    expect(column(3)).toEqual(["9", "7", "5", "3", "1"]);
+  });
+
+  it("lists at most 200 values and says how many there are", async () => {
+    const many = Array.from({ length: 250 }, (_, index) => ({
+      id: String(index),
+      producer: `P${String(index).padStart(3, "0")}`,
+      crop: "Café",
+      n: index,
+    }));
+    await renderTable({ rows: many });
+
+    openMenu("Filtrar Productor");
+    // 200 values and "(Seleccionar todo)"
+    expect(screen.getAllByRole("checkbox")).toHaveLength(201);
+    expect(screen.getByText("Se muestran 200 de 250: busca para encontrar el resto.")).toBeTruthy();
+  });
+
+  it("brings the rows back with Limpiar", async () => {
+    await renderTable();
+
+    openMenu("Filtrar Productor");
+    tick("Luis (2)");
+    tick("Marta (1)");
+    press("Aplicar");
+    await menuClosed();
+    expect(column(0)).toEqual(["1", "3"]);
+
+    openMenu("Filtrar Productor (filtro aplicado)");
+    press("Limpiar");
+    await menuClosed();
+    expect(column(0)).toEqual(["1", "2", "3", "4", "5"]);
+  });
+});

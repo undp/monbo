@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -172,5 +172,83 @@ describe("LayerResultsTable", () => {
     const flagged = screen.getByText("5% · Con deforestación").closest(".MuiChip-root")!;
     expect(ok.querySelector("svg")).not.toBeNull();
     expect(flagged.querySelector("svg")).toBeNull();
+  });
+
+  describe("column filters", () => {
+    const fiveFarms = {
+      farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),
+      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw] },
+      territorialAnalysisResults: [
+        makeMapResults(1, { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null }),
+      ],
+      availableCategories: [deforestation],
+    };
+    const bodyIds = () =>
+      screen
+        .getAllByRole("row")
+        .slice(2)
+        .map((row) => within(row).getAllByRole("cell")[0].textContent);
+    const menuClosed = () =>
+      waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
+
+    it("filters a layer by result class and hides the footer counters", async () => {
+      await renderTable(fiveFarms);
+
+      fireEvent.click(screen.getByRole("button", { name: "Filtrar GFW" }));
+      const listed = screen
+        .getAllByRole("checkbox")
+        .slice(1)
+        .map((box) => box.closest("label")!.textContent);
+      expect(listed).toEqual([
+        "Libre de deforestación (3)",
+        "Con deforestación (1)",
+        "Sin dato (1)",
+      ]);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Libre de deforestación (3)" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Sin dato (1)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+      await menuClosed();
+
+      expect(bodyIds()).toEqual(["F04"]);
+      expect(screen.getByRole("button", { name: "Filtrar GFW (filtro aplicado)" })).toBeTruthy();
+      expect(screen.queryByText("3")).toBeNull();
+    });
+
+    it("filters the ID and the producer, and a layer without category by no data", async () => {
+      await renderTable({
+        farmsData: [makeFarm({ id: "F01" })],
+        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra] },
+        territorialAnalysisResults: [makeMapResults(5, { F01: 0 })],
+        availableCategories: [deforestation],
+      });
+
+      expect(screen.getByRole("button", { name: "Filtrar ID" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Filtrar Productor" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Filtrar UPRA" }));
+      expect(
+        screen
+          .getAllByRole("checkbox")
+          .slice(1)
+          .map((box) => box.closest("label")!.textContent)
+      ).toEqual(["Sin dato (1)"]);
+    });
+
+    it("sorts a layer by its finding", async () => {
+      await renderTable({
+        ...fiveFarms,
+        farmsData: fiveFarms.farmsData.slice(0, 4),
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "GFW" }));
+      fireEvent.click(screen.getByRole("button", { name: "GFW" }));
+      expect(bodyIds()[0]).toBe("F04");
+    });
+
+    it("keeps the pill's minimum width", async () => {
+      await renderTable(fiveFarms);
+
+      const ok = screen.getAllByText("Libre de deforestación")[0].closest(".MuiChip-root")!;
+      expect(getComputedStyle(ok).minWidth).toBe("55px");
+    });
   });
 });

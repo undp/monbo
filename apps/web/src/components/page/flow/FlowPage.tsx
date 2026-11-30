@@ -5,9 +5,13 @@ import { FLOW_CONTENT_MAX_WIDTH, stagePageBackground } from "./flowStyles";
 
 /**
  * A stage page's body, under the flow header: the leaves background, and its
- * content as wide as the header's stepper and aligned with it.
+ * content as wide as the header's stepper and aligned with it, or, with `wide`, as
+ * wide as the screen (for a table).
  */
-export const FlowPage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const FlowPage: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({
+  children,
+  wide,
+}) => (
   <Box
     sx={{
       background: stagePageBackground,
@@ -22,7 +26,7 @@ export const FlowPage: React.FC<{ children: React.ReactNode }> = ({ children }) 
   >
     <Box
       sx={{
-        maxWidth: FLOW_CONTENT_MAX_WIDTH,
+        maxWidth: wide ? "none" : FLOW_CONTENT_MAX_WIDTH,
         marginX: "auto",
         display: "flex",
         flexDirection: "column",

@@ -281,5 +281,20 @@
     "findingHeader": "{{- name}} — % finding",
     "resultHeader": "{{- name}} — Result",
     "sheetName": "Territorial analysis"
+  },
+  "dataTable": {
+    "sortAsc": "Sort A to Z",
+    "sortDesc": "Sort Z to A",
+    "sortAscNumber": "Sort smallest to largest",
+    "sortDescNumber": "Sort largest to smallest",
+    "search": "Search",
+    "selectAll": "(Select all)",
+    "clear": "Clear",
+    "apply": "Apply",
+    "filterColumn": "Filter {{column}}",
+    "filterColumnActive": "Filter {{column}} (filter applied)",
+    "blank": "(Blanks)",
+    "tooMany": "Showing {{shown}} of {{total}}: search to find the rest.",
+    "noRows": "No row matches the search or the filters."
   }
 }

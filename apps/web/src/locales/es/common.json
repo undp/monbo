@@ -281,5 +281,20 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
     "sheetName": "Análisis territorial"
+  },
+  "dataTable": {
+    "sortAsc": "Ordenar de A a Z",
+    "sortDesc": "Ordenar de Z a A",
+    "sortAscNumber": "Ordenar de menor a mayor",
+    "sortDescNumber": "Ordenar de mayor a menor",
+    "search": "Buscar",
+    "selectAll": "(Seleccionar todo)",
+    "clear": "Limpiar",
+    "apply": "Aplicar",
+    "filterColumn": "Filtrar {{column}}",
+    "filterColumnActive": "Filtrar {{column}} (filtro aplicado)",
+    "blank": "(Vacías)",
+    "tooMany": "Se muestran {{shown}} de {{total}}: busca para encontrar el resto.",
+    "noRows": "Ninguna fila coincide con la búsqueda o los filtros."
   }
 }

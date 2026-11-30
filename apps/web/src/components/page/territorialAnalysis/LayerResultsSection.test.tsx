@@ -59,9 +59,8 @@ describe("LayerResultsSection", () => {
     await renderSection("table");
 
     const frame = screen.getByTestId("results-frame");
-    const container = frame.querySelector(".MuiTableContainer-root")!;
     expect(getComputedStyle(frame).overflow).toBe("auto");
-    expect(getComputedStyle(container).overflowX).toBe("visible");
-    expect(getComputedStyle(container).overflowY).toBe("visible");
+    expect(frame.contains(screen.getByRole("table"))).toBe(true);
+    expect(getComputedStyle(frame.querySelector("thead")!).position).toBe("sticky");
   });
 });

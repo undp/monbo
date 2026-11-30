@@ -34,7 +34,7 @@ export default async function TerritorialAnalysis({
     >
       <AnalysisOutdatedGuard locale={locale}>
         <NavigateHomepageWhenEmptyData />
-        <FlowPage>
+        <FlowPage wide>
           <PageTitle
             actions={
               <>
