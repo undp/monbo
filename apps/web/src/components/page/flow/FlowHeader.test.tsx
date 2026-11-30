@@ -42,14 +42,13 @@ const stageTexts = () =>
     .filter(Boolean);
 
 describe("FlowHeader", () => {
-  it("names the country and links to the landing page to change it", async () => {
+  it("shows the free-use note and no country row", async () => {
     await renderHeader("/polygons-validation/upload-data");
 
-    expect(screen.getByText("Colombia")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Cambiar país" }).getAttribute("href")).toBe("/");
-    expect(
-      screen.getByText("Gratis · tus polígonos no se guardan en nuestros servidores")
-    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cambiar país" })).toBeNull();
+    expect(screen.queryByText(/Análisis en/)).toBeNull();
+    const note = screen.getByText("Gratis · tus polígonos no se guardan en nuestros servidores");
+    expect(getComputedStyle(note.parentElement as HTMLElement).opacity).not.toBe("0.85");
   });
 
   it("normal entry: here, go straight to stage 2, stage 3 waits", async () => {

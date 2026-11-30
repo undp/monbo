@@ -1,7 +1,5 @@
 {
   "header": {
-    "analysisIn": "Análisis en <b>{{country}}</b>",
-    "changeCountry": "Cambiar país",
     "freeNote": "Gratis · tus polígonos no se guardan en nuestros servidores"
   },
   "stepper": {

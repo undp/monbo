@@ -46,26 +46,25 @@ outside these routes SHALL have no current stage and SHALL NOT show the flow hea
 
 Every stage page SHALL show, below the application header, a flow header with a forest
 background that holds:
-- "Análisis en {country} · Cambiar país", where `{country}` is the selected country's name in
-  the current language and "Cambiar país" goes to the landing page;
-- the note "Gratis · tus polígonos no se guardan en nuestros servidores";
+- the note "Gratis · tus polígonos no se guardan en nuestros servidores", in a solid colour;
 - the stage stepper.
 
-The background image SHALL be served by the web app itself, without requests to third parties.
-The header's and the stepper's titles SHALL use the application's heading font when it is
-defined (`--font-heading`) and the body font otherwise.
+The flow header SHALL NOT name the country nor offer to change it: the application header's
+country selector does both. The background image SHALL be served by the web app itself, without
+requests to third parties. The header's and the stepper's titles SHALL use the application's
+heading font when it is defined (`--font-heading`) and the body font otherwise.
 
 #### Scenario: Header on the validation page
 
 - **WHEN** the selected country is CO, the language is Spanish and the user opens
   `/polygons-validation/upload-data`
-- **THEN** the flow header reads "Análisis en Colombia · Cambiar país" and shows the free-use note
-  and the stepper
+- **THEN** the flow header shows the free-use note and the stepper, and neither "Análisis en
+  Colombia" nor "Cambiar país"
 
 #### Scenario: Changing the country
 
-- **WHEN** the user presses "Cambiar país"
-- **THEN** the browser goes to the landing page, where the country is chosen
+- **WHEN** the user wants another country while on a stage page
+- **THEN** the application header's country selector offers it, with the usual confirmation
 
 ### Requirement: Each stage's state is derived from the flow in the browser
 

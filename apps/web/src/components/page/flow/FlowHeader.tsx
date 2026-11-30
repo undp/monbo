@@ -1,14 +1,8 @@
 "use client";
 
-import { useContext } from "react";
-import Link from "next/link";
 import { Box } from "@mui/material";
-import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
-import { Trans, useTranslation } from "react-i18next";
-import { DataContext } from "@/context/DataContext";
-import { getCountryName } from "@/utils/countries";
-import { localizedPath } from "@/utils/languageChange";
+import { useTranslation } from "react-i18next";
 import { DevEnvWarning } from "@/components/reusable/DevEnvWarning";
 import { SHOW_TESTING_ENVIRONMENT_WARNING } from "@/config/env";
 import { FlowStepper } from "./FlowStepper";
@@ -19,16 +13,11 @@ import {
 } from "./flowStyles";
 
 /**
- * The band above every stage page: the analysis country, the free-use note and
+ * The band above every stage page: the free-use note and
  * the stepper, over the forest image.
  */
 export const FlowHeader: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const { selectedCountry } = useContext(DataContext);
-  const language = i18n.language === "en" ? "en" : "es";
-  const countryName = selectedCountry
-    ? (getCountryName(selectedCountry, language) ?? selectedCountry)
-    : "";
+  const { t } = useTranslation();
 
   return (
     <Box
@@ -53,24 +42,6 @@ export const FlowHeader: React.FC = () => {
             marginBottom: 2,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, opacity: 0.85 }}>
-            <PlaceOutlinedIcon sx={{ fontSize: 16 }} aria-hidden />
-            <span>
-              <Trans
-                i18nKey="flow:header.analysisIn"
-                values={{ country: countryName }}
-                components={{ b: <b /> }}
-              />
-            </span>
-            <span aria-hidden>·</span>
-            <Box
-              component={Link}
-              href={localizedPath("/", i18n.language)}
-              sx={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}
-            >
-              {t("flow:header.changeCountry")}
-            </Box>
-          </Box>
           {SHOW_TESTING_ENVIRONMENT_WARNING && <DevEnvWarning />}
           <Box
             sx={{
@@ -78,7 +49,6 @@ export const FlowHeader: React.FC = () => {
               display: "flex",
               alignItems: "center",
               gap: 0.75,
-              opacity: 0.85,
             }}
           >
             <LockOpenOutlinedIcon sx={{ fontSize: 16 }} aria-hidden />

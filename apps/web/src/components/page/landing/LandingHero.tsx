@@ -64,21 +64,6 @@ export const LandingHero: React.FC = memo(function LandingHero() {
           },
         }}
       />
-      {SHOW_TESTING_ENVIRONMENT_WARNING && (
-        <Box
-          sx={{
-            position: { xs: "relative", md: "absolute" },
-            top: { md: 76 },
-            right: { md: 24 },
-            zIndex: 2,
-            padding: { xs: "0 16px 12px", md: 0 },
-            // Wraps on narrow screens instead of overflowing.
-            "& > div": { width: { xs: "auto", md: "max-content" } },
-          }}
-        >
-          <DevEnvWarning />
-        </Box>
-      )}
       <Box
         sx={{
           position: "relative",
@@ -90,6 +75,17 @@ export const LandingHero: React.FC = memo(function LandingHero() {
         }}
       >
         <Box sx={{ maxWidth: 700, [ROOMY_SCREEN]: { maxWidth: 940 } }}>
+          {SHOW_TESTING_ENVIRONMENT_WARNING && (
+            <Box
+              sx={{
+                marginBottom: 2,
+                // Wraps on narrow screens instead of overflowing.
+                "& > div": { width: { xs: "auto", md: "max-content" } },
+              }}
+            >
+              <DevEnvWarning />
+            </Box>
+          )}
           <Box
             component="ul"
             sx={{

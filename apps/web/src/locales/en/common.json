@@ -20,6 +20,8 @@
   },
   "language": {
     "select": "Language",
+    "nameEs": "Español",
+    "nameEn": "English",
     "es": "Spanish",
     "en": "English"
   },
