@@ -232,17 +232,18 @@ export function TerritorialAnalysisLayersPageContent() {
   );
 
   const onMapSelectionChange = useCallback(
-    (layer: MapData, checked: boolean) => {
+    (layers: MapData[], checked: boolean) => {
       // The form only shows while loading when a recalculation had no layer to
       // run: leaving it, nothing is pending, so the loading screen must not come
       // back.
       setLoading(false);
       setAnalysisMode(null);
       updateDraft((prev) => {
-        const others = prev.selectedMapIds.filter((id) => id !== layer.id);
+        const ids = new Set(layers.map(({ id }) => id));
+        const others = prev.selectedMapIds.filter((id) => !ids.has(id));
         return {
           ...prev,
-          selectedMapIds: checked ? [...others, layer.id] : others,
+          selectedMapIds: checked ? [...others, ...layers.map(({ id }) => id)] : others,
         };
       });
     },

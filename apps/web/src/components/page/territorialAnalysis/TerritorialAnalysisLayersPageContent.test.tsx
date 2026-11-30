@@ -123,6 +123,24 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     expect(context.setTerritorialAnalysisParams).not.toHaveBeenCalled();
   });
 
+  it("ticks a whole category in one draft update, without starting the analysis", async () => {
+    const context = await renderPage({
+      farmsData: farms,
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw, upra] },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Seleccionar todas las capas de Deforestación" })
+    );
+    expect(context.setAnalysisDraft).toHaveBeenCalledTimes(1);
+    expect(context.setAnalysisDraft).toHaveBeenLastCalledWith({
+      polygonsSubset: "valid",
+      selectedMapIds: [5, 1, 2],
+    });
+    await settle();
+    expect(analyzeLayers).not.toHaveBeenCalled();
+  });
+
   it("opens with the stored draft", async () => {
     await renderPage({
       farmsData: farms,

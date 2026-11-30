@@ -80,7 +80,11 @@
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} de {{count}} capa",
-    "tickedOfTotal_other": "{{ticked}} de {{count}} capas"
+    "tickedOfTotal_other": "{{ticked}} de {{count}} capas",
+    "selectAll": "Seleccionar todas",
+    "clearAll": "Quitar todas",
+    "selectAllIn": "Seleccionar todas las capas de {{category}}",
+    "clearAllIn": "Quitar todas las capas de {{category}}"
   },
   "mapLegend": "Leyenda de la capa",
   "mapLegendHide": "Ocultar leyenda",

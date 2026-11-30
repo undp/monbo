@@ -80,7 +80,11 @@
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",
-    "tickedOfTotal_other": "{{ticked}} of {{count}} layers"
+    "tickedOfTotal_other": "{{ticked}} of {{count}} layers",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
+    "selectAllIn": "Select all {{category}} layers",
+    "clearAllIn": "Clear all {{category}} layers"
   },
   "mapLegend": "Layer legend",
   "mapLegendHide": "Hide legend",
