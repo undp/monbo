@@ -411,6 +411,19 @@ def image_generate():
         yield gen
 
 
+@pytest.mark.parametrize("geometry", [None, "Point", [1, 2]])
+def test_generate_image_rejects_a_geometry_that_is_not_an_object(
+    image_generate, geometry
+):
+    response = client.post(
+        IMAGE_URL,
+        json={"mapId": 1, "feature": {"geometry": geometry}, "pointRadiusMeters": 10},
+    )
+
+    assert response.status_code == 400
+    image_generate.assert_not_called()
+
+
 def test_generate_image_draws_the_analysed_radius_of_a_point(image_generate):
     response = client.post(
         IMAGE_URL,

@@ -167,10 +167,12 @@ async def generate_image(
         True, description="Whether to include satellite imagery as background"
     ),
 ):
-    if (
-        body.feature.get("geometry", {}).get("type") == "Point"
-        and body.pointRadiusMeters is None
-    ):
+    geometry = body.feature.get("geometry")
+    if not isinstance(geometry, dict):
+        raise HTTPException(
+            status_code=400, detail="feature.geometry must be a GeoJSON geometry"
+        )
+    if geometry.get("type") == "Point" and body.pointRadiusMeters is None:
         raise HTTPException(
             status_code=400, detail="pointRadiusMeters is required for a point"
         )

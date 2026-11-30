@@ -1,9 +1,12 @@
+import math
+
 from fastapi import APIRouter, HTTPException, Request
 
 from app.models.farms import (
     FarmPolygonDetailData,
     FarmPolygonDetailDataWithPolygon,
 )
+from app.models.polygons import PointDetails
 from app.modules.usage.tracking import note_usage
 from app.utils.farms import FarmDetailsMismatchError, build_farm_geometry
 
@@ -15,6 +18,25 @@ from .helpers import (
 from .models import PolygonInconsistenciesResponse
 
 router = APIRouter()
+
+# The cap `generate-image` puts on the radius of a point.
+MAX_POINT_RADIUS_METERS = 10_000
+
+
+def _check_point_radius(farm: FarmPolygonDetailData) -> None:
+    details = farm.details
+    if farm.type != "point" or not isinstance(details, PointDetails):
+        return
+    if not math.isfinite(details.radius) or not (
+        0 < details.radius <= MAX_POINT_RADIUS_METERS
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Farm {farm.id}: a point radius must be greater than 0 and at "
+                f"most {MAX_POINT_RADIUS_METERS} meters"
+            ),
+        )
 
 
 @router.post(
@@ -52,6 +74,7 @@ def get_polygon_inconsistencies(
     # reported like any invalid geometry and left out of the other checks.
     unbuildable_inconsistencies = []
     for farm in body:
+        _check_point_radius(farm)
         try:
             polygon = build_farm_geometry(farm)
         except FarmDetailsMismatchError as exc:

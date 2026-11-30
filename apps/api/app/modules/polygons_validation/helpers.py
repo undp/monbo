@@ -181,6 +181,13 @@ def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
     return inconsistencies
 
 
+def _ceil_hectares(hectares: float) -> float:
+    # Rounded up so a flagged point never shows the limit itself. The radius is
+    # known to 2 decimals, so the area is first rounded to 3: a point declared as
+    # exactly 5 ha (radius 126.16 m, really 5.0003 ha) still reports 5.0.
+    return math.ceil(round(hectares, 3) * 100) / 100
+
+
 def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
     """
     Report the point farms whose area is over the limit for a point.
@@ -208,7 +215,7 @@ def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]
                     "type": "point_area_over_limit",
                     "farmIds": [farm.id],
                     "data": {
-                        "areaHectares": round(math.pi * radius**2 / 10_000, 2),
+                        "areaHectares": _ceil_hectares(math.pi * radius**2 / 10_000),
                         "maxAreaHectares": max_hectares,
                     },
                 }

@@ -891,6 +891,32 @@ def test_point_over_4_ha_is_reported():
     assert statuses == {"big": "NOT_VALID"}
 
 
+def test_point_just_over_4_ha_reports_the_area_rounded_up():
+    _, inconsistencies = _validate(_point("edge", 112.85))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["data"]["areaHectares"] == 4.01
+
+
+def test_point_radius_at_the_cap_is_accepted():
+    statuses, inconsistencies = _validate(_point("cap", 10_000))
+    assert statuses == {"cap": "NOT_VALID"}
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+
+
+@pytest.mark.parametrize("radius", ["1e200", "NaN", "Infinity", "0", "-5", "10000.01"])
+def test_point_radius_out_of_range_is_a_400(radius):
+    body = (
+        '[{"id":"p","type":"point","details":'
+        '{"center":{"lng":0,"lat":0},"radius":' + radius + "}}]"
+    )
+    response = client.post(
+        "/polygons_validation/validate",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 400, response.text
+
+
 def test_point_of_exactly_4_ha_is_not_reported():
     statuses, inconsistencies = _validate(_point("four", 112.84))
     assert _point_area_over_limit(inconsistencies) == []
