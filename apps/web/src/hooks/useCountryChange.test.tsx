@@ -43,9 +43,10 @@ describe("useCountryChange", () => {
     expect(
       nextState(context.setTerritorialAnalysisParams, {
         polygonsSubset: "valid" as const,
+        excludedFarms: [],
         selectedMaps: [map],
       })
-    ).toEqual({ polygonsSubset: "valid", selectedMaps: [] });
+    ).toEqual({ polygonsSubset: "valid", selectedMaps: [], excludedFarms: [] });
     // The layers being chosen on stage 2 were the other country's.
     expect(context.setAnalysisDraft).toHaveBeenCalledWith(null);
     expect(

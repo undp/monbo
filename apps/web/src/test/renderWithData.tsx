@@ -16,7 +16,11 @@ export const makeDataContext = (
   setFarmsData: vi.fn(),
   polygonsValidationResults: null,
   setPolygonsValidationResults: vi.fn(),
-  territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [] },
+  territorialAnalysisParams: {
+    polygonsSubset: "valid",
+    selectedMaps: [],
+    excludedFarms: [],
+  },
   setTerritorialAnalysisParams: vi.fn(),
   analysisDraft: null,
   setAnalysisDraft: vi.fn(),

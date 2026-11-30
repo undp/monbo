@@ -23,7 +23,7 @@ const renderSection = async (view: "table" | "map") => {
       <DataContext.Provider
         value={makeDataContext({
           farmsData: [makeFarm({ id: "F01" })],
-          territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw] },
+          territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
           territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
           availableCategories: [makeCategory()],
         })}

@@ -78,7 +78,7 @@ const reportContext = (farms = [f1, f2], overrides: Partial<DataContextValue> = 
   makeDataContext({
     selectedCountry: "CR",
     farmsData: [f1, f2],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw] },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
     territorialAnalysisResults: results,
     reportGenerationParams: {
       seeded: true,

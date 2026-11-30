@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { analyzeLayers } from "@/api/layerAnalysis";
+import { validatePolygons } from "@/api/polygonValidation";
 import {
   type AnalysisDraft,
   DataContext,
@@ -38,6 +39,7 @@ import { getCountryName } from "@/utils/countries";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
 import { SubsetBanner } from "./SubsetBanner";
 import { groupLayersByCategory } from "@/utils/layerResults";
+import { analysisExclusions } from "@/utils/analysisExclusions";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -204,13 +206,26 @@ export function TerritorialAnalysisLayersPageContent() {
         .map(({ id }) => id) ?? [],
     [farmsData, polygonsValidationResults]
   );
-  const validFarmsCount = (farmsData?.length ?? 0) - notValidIds.length;
+  // The farms no subset can analyse, in upload order.
+  const geometryErrorIds = useMemo(
+    () =>
+      farmsData
+        ? analysisExclusions(farmsData, polygonsValidationResults, "all").map(
+            ({ farmId }) => farmId
+          )
+        : [],
+    [farmsData, polygonsValidationResults]
+  );
+  const farmsCount = farmsData?.length ?? 0;
+  const validFarmsCount = farmsCount - notValidIds.length;
+  const allFarmsCount = farmsCount - geometryErrorIds.length;
   const hasValidation = !!farmsData && !!polygonsValidationResults;
   const subset = draft.polygonsSubset;
-  const analysedFarmsCount =
-    hasValidation && subset === "valid"
+  const analysedFarmsCount = !hasValidation
+    ? farmsCount
+    : subset === "valid"
       ? validFarmsCount
-      : (farmsData?.length ?? 0);
+      : allFarmsCount;
 
   // What the next request analyses: the draft, or (to recalculate) the analysed
   // choices. Either way, only layers that are offered now.
@@ -266,13 +281,40 @@ export function TerritorialAnalysisLayersPageContent() {
       };
       setLoading(true);
       try {
-        const response = await analyzeLayers(data, maps, selectedCountry!);
+        // A direct entry has no validation: its geometry errors are only known
+        // by validating now (overlaps don't matter there), and that validation is
+        // not kept as stage 1's.
+        const validation =
+          polygonsValidationResults ??
+          (await validatePolygons(data, selectedCountry, "deforestation-analysis"));
+        if (!isCurrent()) return settleStale();
+        const excludedFarms = analysisExclusions(
+          data,
+          validation,
+          polygonsValidationResults ? polygonsSubset : "all"
+        );
+        const excludedIds = new Set(excludedFarms.map(({ farmId }) => farmId));
+        const toAnalyse = data.filter((farm) => !excludedIds.has(farm.id));
+        if (toAnalyse.length === 0) {
+          openSnackbar({
+            message: t("territorialAnalysis:uploadDataPage:noFarmsToAnalyze"),
+            type: "error",
+          });
+          setLoading(false);
+          setAnalysisMode(null);
+          return;
+        }
+        const response = await analyzeLayers(toAnalyse, maps, selectedCountry!);
         // A newer request (another country, or a layer that changed again)
         // supersedes this one.
         if (!isCurrent()) return settleStale();
         // The results and the choices they were analysed with change together.
         setTerritorialAnalysisResults(response);
-        setTerritorialAnalysisParams({ polygonsSubset, selectedMaps: maps });
+        setTerritorialAnalysisParams({
+          polygonsSubset,
+          selectedMaps: maps,
+          excludedFarms,
+        });
         // A report choice of the earlier analysis may name other farms or layers:
         // the report page starts again from all of the new ones.
         setReportGenerationParams(initialReportGenerationParams);
@@ -300,6 +342,7 @@ export function TerritorialAnalysisLayersPageContent() {
     },
     [
       selectedCountry,
+      polygonsValidationResults,
       router,
       setTerritorialAnalysisResults,
       setTerritorialAnalysisParams,
@@ -323,6 +366,11 @@ export function TerritorialAnalysisLayersPageContent() {
       country: selectedCountry,
       farms: farmsData.map((farm) => [farm.id, farm.country]),
       subset: requestedSubset,
+      // A manual validation changed since the last request re-runs it.
+      statuses: polygonsValidationResults?.farmResults.map(({ farmId, status }) => [
+        farmId,
+        status,
+      ]),
       // A layer whose calculation inputs change while the request is pending
       // (e.g. replaced again during a recalculation) re-runs it.
       calculationInputs: requestedMaps.map((map) => [
@@ -355,6 +403,7 @@ export function TerritorialAnalysisLayersPageContent() {
     selectedCountry,
     requestedMaps,
     requestedSubset,
+    polygonsValidationResults,
     performAnalysis,
   ]);
 
@@ -412,8 +461,9 @@ export function TerritorialAnalysisLayersPageContent() {
                 subset,
                 onSubsetChange,
                 validCount: validFarmsCount,
-                allCount: farmsData.length,
+                allCount: allFarmsCount,
                 notValidIds,
+                geometryErrorIds,
               }
             : null
         }

@@ -134,7 +134,7 @@ describe("FlowHeader", () => {
     // As while the analysis runs, or after it failed, back on the form.
     await renderHeader("/territorial-analysis/upload-data", {
       polygonsValidationResults: makeValidationResults({}),
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [makeMap()] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [makeMap()], excludedFarms: [] },
     });
 
     expect(screen.queryByRole("button", { name: /Análisis territorial/ })).toBeNull();
@@ -174,7 +174,7 @@ describe("FlowHeader", () => {
     const map = makeMap();
     await renderHeader("/polygons-validation", {
       ...ANALYZED,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [map] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [map], excludedFarms: [] },
       reportGenerationParams: {
         seeded: true,
         selectedMaps: [map],
