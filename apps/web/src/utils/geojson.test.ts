@@ -70,12 +70,12 @@ describe("generateGeoJsonFeature", () => {
   });
 });
 
-const makePointFarm = (area: number, areaAssumed: boolean) =>
+const makePointFarm = (area: number, areaEstimated: boolean) =>
   makeFarm({
     polygon: {
       type: "point",
       area,
-      areaAssumed,
+      areaEstimated,
       details: { center: { lat: 10.1, lng: -84.3 }, radius: 56.42 },
     },
   });

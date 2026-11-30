@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry import Point as ShapelyPoint
 
+from app.config.constants import FarmDefaults
 from app.models.farms import (
     Document,
     InputFarmData,
@@ -271,6 +272,7 @@ def parse_farms_validation(
         farm_coordinates = validate_farm_coordinates(
             farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
+        area = validate_area(farm.area, locale)
         data.append(
             PreProcessedFarmData(
                 id=str(farm.id),
@@ -287,7 +289,10 @@ def parse_farms_validation(
                 farmCoordinates=farm_coordinates,
                 cropType=farm.cropType,
                 association=farm.association,
-                area=validate_area(farm.area, locale),
+                area=(
+                    FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area
+                ),
+                areaEstimated=area is None,
                 documents=validate_documents(farm.documents),
                 origin=farm.origin,
             )

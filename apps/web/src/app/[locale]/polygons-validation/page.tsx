@@ -27,7 +27,7 @@ export default async function PolygonsValidationPage({
       resources={resources}
     >
       <NavigateHomepageWhenEmptyData />
-      <FlowPage>
+      <FlowPage wide>
         <FlowPageHead
           title={t("polygonValidation:title")}
           subtitle={t("polygonValidation:subtitle")}

@@ -27,13 +27,12 @@ import { MessageBox } from "@/components/reusable/MessageBox";
 import { FlowPage } from "@/components/page/flow/FlowPage";
 import { FlowPageHead } from "@/components/page/flow/FlowPageHead";
 import { FlowSection } from "@/components/page/flow/FlowSection";
-import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
+import { StepFooter } from "@/components/page/flow/StepFooter";
 import { SummaryStat } from "@/components/page/flow/SummaryStat";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { Box, Button, Link } from "@mui/material";
+import { Box, Link } from "@mui/material";
 import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
 import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { getCountryName } from "@/utils/countries";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
@@ -233,17 +232,18 @@ export function TerritorialAnalysisLayersPageContent() {
   );
 
   const onMapSelectionChange = useCallback(
-    (layer: MapData, checked: boolean) => {
+    (layers: MapData[], checked: boolean) => {
       // The form only shows while loading when a recalculation had no layer to
       // run: leaving it, nothing is pending, so the loading screen must not come
       // back.
       setLoading(false);
       setAnalysisMode(null);
       updateDraft((prev) => {
-        const others = prev.selectedMapIds.filter((id) => id !== layer.id);
+        const ids = new Set(layers.map(({ id }) => id));
+        const others = prev.selectedMapIds.filter((id) => !ids.has(id));
         return {
           ...prev,
-          selectedMapIds: checked ? [...others, layer.id] : others,
+          selectedMapIds: checked ? [...others, ...layers.map(({ id }) => id)] : others,
         };
       });
     },
@@ -436,7 +436,7 @@ export function TerritorialAnalysisLayersPageContent() {
               display: "inline-flex",
               alignItems: "center",
               gap: 0.5,
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: 500,
               color: FLOW_COLORS.blue,
               whiteSpace: "nowrap",
@@ -466,43 +466,47 @@ export function TerritorialAnalysisLayersPageContent() {
         )}
       </FlowSection>
 
-      <FlowBottomBar
-        action={
-          <Button
-            variant="contained"
-            endIcon={<ArrowForwardRoundedIcon />}
-            disabled={!canAnalyze}
-            onClick={onAnalyze}
-          >
-            {t("territorialAnalysis:uploadDataPage:analyze")}
-          </Button>
-        }
-      >
-        <SummaryStat
-          icon={<PentagonOutlinedIcon fontSize="small" />}
-          count={analysedFarmsCount}
-          label={t("territorialAnalysis:uploadDataPage:polygonsLabel", {
-            count: analysedFarmsCount,
-          })}
-        />
-        <SummaryStat
-          icon={<LayersOutlinedIcon fontSize="small" />}
-          count={draftLayers.length}
-          label={
-            <span>
-              {t("territorialAnalysis:uploadDataPage:layersInLabel", {
-                count: draftLayers.length,
-              })}{" "}
-              <Box component="b" sx={{ color: FLOW_COLORS.ink, fontSize: 16 }}>
-                {selectedCategoriesCount}
-              </Box>{" "}
-              {t("territorialAnalysis:uploadDataPage:categoriesLabel", {
-                count: selectedCategoriesCount,
+      <StepFooter
+        label={t("flow:stepFooter.label")}
+        counters={
+          <>
+            <SummaryStat
+              icon={<PentagonOutlinedIcon fontSize="small" />}
+              count={analysedFarmsCount}
+              label={t("territorialAnalysis:uploadDataPage:polygonsLabel", {
+                count: analysedFarmsCount,
               })}
-            </span>
-          }
-        />
-      </FlowBottomBar>
+            />
+            <SummaryStat
+              icon={<LayersOutlinedIcon fontSize="small" />}
+              count={draftLayers.length}
+              label={
+                <span>
+                  {t("territorialAnalysis:uploadDataPage:layersInLabel", {
+                    count: draftLayers.length,
+                  })}{" "}
+                  <Box component="b" sx={{ color: FLOW_COLORS.ink, fontSize: 16 }}>
+                    {selectedCategoriesCount}
+                  </Box>{" "}
+                  {t("territorialAnalysis:uploadDataPage:categoriesLabel", {
+                    count: selectedCategoriesCount,
+                  })}
+                </span>
+              }
+            />
+          </>
+        }
+        reason={
+          canAnalyze ? null : t("territorialAnalysis:uploadDataPage:noLayerReason")
+        }
+        back={{ label: t("flow:stepFooter.back"), onClick: onSeePolygons }}
+        primary={{
+          label: t("territorialAnalysis:uploadDataPage:analyze"),
+          onClick: onAnalyze,
+          disabled: !canAnalyze,
+          icon: "forward",
+        }}
+      />
     </FlowPage>
   );
 }

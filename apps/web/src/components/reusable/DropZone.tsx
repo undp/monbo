@@ -128,7 +128,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
                 {texts.buttonText}
               </Box>
             </Box>
-            <Box component="small" sx={{ color: FLOW_COLORS.muted, fontSize: 13 }}>
+            <Box component="small" sx={{ color: FLOW_COLORS.muted, fontSize: 14 }}>
               {texts.allowedExtensions ?? `.xlsx ${t("_or")} .xls`}
             </Box>
           </>

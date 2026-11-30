@@ -69,7 +69,7 @@ export const LandingStart: React.FC<LandingStartProps> = ({ onStart }) => {
         component="span"
         id={labelId}
         sx={{
-          font: "700 11px/1 var(--font-roboto)",
+          font: "700 12px/1 var(--font-roboto)",
           letterSpacing: ".14em",
           textTransform: "uppercase",
           color: colors.muted,
@@ -120,7 +120,7 @@ export const LandingStart: React.FC<LandingStartProps> = ({ onStart }) => {
             {...(CONTACT_URL.startsWith("mailto:")
               ? {}
               : { target: "_blank", rel: "noopener noreferrer" })}
-            sx={{ color: colors.muted, fontSize: 13 }}
+            sx={{ color: colors.muted, fontSize: 14 }}
           >
             {t("home:landing:contact")}
           </Box>

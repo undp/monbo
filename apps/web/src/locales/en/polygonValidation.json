@@ -6,21 +6,31 @@
     "invalid_geometry": "Invalid Geometry",
     "point_area_over_limit": "Point over 4 ha"
   },
-  "inconsistentPolygonsFound": {
-    "singular": "{{count}} inconsistent polygon was found",
-    "plural": "{{count}} inconsistent polygons were found"
-  },
   "searchPlaceholder": "Search polygon or producer",
   "noResults": "No results found",
   "export": {
     "validSheet": "Valid polygons",
     "inconsistentSheet": "Inconsistent polygons"
   },
+  "validationDone": {
+    "allReady": "Validation done: {{ready}}",
+    "someToReview": "Validation done: {{ready}}, {{review}}",
+    "readyCount_one": "{{count}} ready",
+    "readyCount_other": "{{count}} ready",
+    "reviewCount_one": "{{count}} to review",
+    "reviewCount_other": "{{count}} to review"
+  },
   "manualValidation": {
-    "snackbarAlert": {
-      "included": "included in manual validation",
-      "excluded": "excluded from manual validation"
-    }
+    "movedToValid": "{{id}} moved to Valid polygons",
+    "movedToInconsistent": "{{id}} moved back to Inconsistent polygons"
+  },
+  "removeFarm": {
+    "button": "Remove",
+    "buttonFor": "Remove {{id}}",
+    "title": "Remove {{id}}?",
+    "description": "It leaves the list and the results. Its overlaps with other polygons no longer count.",
+    "confirm": "Remove",
+    "done": "{{id}} was removed from the list"
   },
   "uploadDataPage": {
     "loadingText": "Loading the data",
@@ -44,6 +54,7 @@
     "tableTitle": "Polygon Information",
     "contentTitle": "Inconsistency Information",
     "systemFeedback": "System feedback",
+    "fixAndUpload": "Fix and upload again",
     "farmDetails": "Details of farm {{id}}",
     "pointAreaOverLimit": "This point declares {{area}} ha. A plot of more than {{max}} ha must be declared as a polygon (Regulation (EU) 2023/1115, art. 2(28))."
   },
@@ -54,13 +65,20 @@
     "error": "with a geometry error: fix them in your file"
   },
   "results": {
+    "estimatedArea": "{{area}} (estimated)",
+    "estimatedAreaRule": "The file gives no area for this point: {{area}} is used by default.",
     "title": "Validation result",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
-    "showAll": "Show all",
+    "itemsOf_one": "{{shown}} of {{count}} item",
+    "itemsOf_other": "{{shown}} of {{count}} items",
+    "tabs": {
+      "valid": "Valid polygons ({{amount}})",
+      "inconsistent": "Inconsistent polygons ({{amount}})"
+    },
+    "emptyValid": "There are no valid polygons.",
+    "emptyInconsistent": "There are no inconsistent polygons.",
     "addMore": "Add more polygons",
-    "review": "Review",
-    "reviewFarm": "Review {{id}}",
     "drawn": "Drawing",
     "columns": {
       "id": "ID",
@@ -83,7 +101,23 @@
       "tooFewPoints": "The polygon has fewer than 3 vertices",
       "holeOutside": "A hole lies outside the polygon",
       "invalidGeometry": "The geometry is not valid",
+      "selfIntersectionAt": "The edges cross at lat. {{lat}}, long. {{lng}}.",
+      "errorAt": "Check the point at lat. {{lat}}, long. {{lng}}.",
       "pointAreaOverLimit": "{{area}} ha point: over 4 ha must be declared as a polygon"
+    },
+    "actions": {
+      "validateManually": "Validate manually",
+      "seeError": "See error",
+      "undo": "Undo"
+    },
+    "actionsFor": {
+      "validateManually": "Validate manually {{id}}",
+      "seeError": "See the error of {{id}}",
+      "undo": "Undo the manual validation of {{id}}"
+    },
+    "statusKinds": {
+      "overlap": "Overlap",
+      "geometryError": "Geometry error"
     }
   },
   "farmOverlapsModal": {
@@ -105,5 +139,15 @@
     "validateHint": "It is included in the analysis even though it overlaps these polygons. Each neighbour is validated from its own row."
   },
   "manualValidationsDropped_one": "{{count}} manual validation was removed: the polygon changed or its overlaps are no longer the same. Review it again.",
-  "manualValidationsDropped_other": "{{count}} manual validations were removed: the polygons changed or their overlaps are no longer the same. Review them again."
+  "manualValidationsDropped_other": "{{count}} manual validations were removed: the polygons changed or their overlaps are no longer the same. Review them again.",
+  "footer": {
+    "ready_one": "ready",
+    "ready_other": "ready",
+    "review": "to review",
+    "error": "with errors",
+    "editUpload": "Edit upload",
+    "analyze_one": "Analyze {{count}} polygon",
+    "analyze_other": "Analyze {{count}} polygons",
+    "toAnalysis": "Go to the analysis"
+  }
 }

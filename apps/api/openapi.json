@@ -2457,8 +2457,9 @@
             "title": "Area",
             "type": "number"
           },
-          "areaAssumed": {
-            "title": "Areaassumed",
+          "areaEstimated": {
+            "default": false,
+            "title": "Areaestimated",
             "type": "boolean"
           },
           "details": {
@@ -2474,7 +2475,7 @@
           "type",
           "details",
           "area",
-          "areaAssumed"
+          "areaEstimated"
         ],
         "title": "PointSummary",
         "type": "object"

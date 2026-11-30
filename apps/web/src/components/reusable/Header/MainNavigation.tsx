@@ -17,6 +17,7 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext } from "@/context/DataContext";
 import { useAdminLogout } from "@/hooks/useAdminLogout";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
+import { resumePath } from "@/utils/flowStages";
 import { localizedPath } from "@/utils/languageChange";
 import { getCountryName } from "@/utils/countries";
 import { isAdminPath, isSamePath } from "@/utils/paths";
@@ -34,15 +35,22 @@ interface NavLink {
 }
 
 /**
- * "Analysis" resumes the flow: the analysis once it has results, the validation once
- * it has results, else stage 1's upload page.
+ * "Analysis" resumes the flow: the last flow page opened while it still has what it
+ * shows, else the analysis once it has results, the validation once it has results,
+ * or stage 1's upload page.
  */
 const useAnalysisPath = () => {
-  const { polygonsValidationResults, territorialAnalysisResults } =
-    useContext(DataContext);
-  if (territorialAnalysisResults) return "/territorial-analysis";
-  if (polygonsValidationResults) return "/polygons-validation";
-  return "/polygons-validation/upload-data";
+  const {
+    polygonsValidationResults,
+    territorialAnalysisResults,
+    farmsData,
+    lastFlowPath,
+  } = useContext(DataContext);
+  return resumePath(lastFlowPath, {
+    hasValidation: !!polygonsValidationResults,
+    hasAnalysis: !!territorialAnalysisResults,
+    farmsLoaded: !!farmsData,
+  });
 };
 
 /**

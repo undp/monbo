@@ -1,6 +1,7 @@
 import TranslationsProvider from "@/context/TranslationProvider";
 import initTranslations from "@/utils/i18n";
 import { FlowHeader } from "./FlowHeader";
+import { FlowRouteEffects } from "./FlowRouteEffects";
 
 // The flow header's texts, plus those of the analysis and report modals its
 // stepper can open. `common` goes first: it is the fallback namespace, and it
@@ -27,6 +28,7 @@ export const FlowLayout = async ({ locale, children }: Props) => {
       <TranslationsProvider locale={locale} namespaces={namespaces} resources={resources}>
         <FlowHeader />
       </TranslationsProvider>
+      <FlowRouteEffects />
       {children}
     </>
   );

@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, IconButton, TextField } from "@mui/material";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  IconButton,
+  MenuItem,
+  TextField,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -10,7 +18,9 @@ import {
   FieldName,
   MANDATORY_FIELDS,
   MAX_DOCUMENTS,
+  QUANTITY_UNITS,
   TextField as TextFieldName,
+  unitChoiceOf,
 } from "./ManualFarmModalForm";
 import { FIELD } from "@/components/reusable/inputs/fieldStyles";
 import { EYEBROW } from "./manualFarmStyles";
@@ -28,6 +38,19 @@ export const ManualFarmFields: React.FC<{
   const { values, fieldErrors, rowErrors } = form;
   const mandatoryId = useId();
   const optionalId = useId();
+  // The unit select's choice: "Otra" keeps its text field while the text is empty
+  const [unitChoice, setUnitChoice] = useState(() =>
+    unitChoiceOf(values.productionQuantityUnit)
+  );
+  const cropOptions = [
+    "cocoa",
+    "coffee",
+    "oilPalm",
+    "soy",
+    "rubber",
+    "wood",
+    "cattle",
+  ].map((crop) => t(`manualFarm:crops:${crop}`));
 
   const errorText = (field: FieldName) => {
     const error = fieldErrors[field];
@@ -50,11 +73,18 @@ export const ManualFarmFields: React.FC<{
       size="small"
       fullWidth
       {...extra}
+      // Every label sits above its field, as the date's does
+      slotProps={{ ...extra?.slotProps, inputLabel: { shrink: true } }}
       // A field's own sx adds to the shared look (MUI's array form)
       sx={[FIELD, ...(Array.isArray(extra?.sx) ? extra.sx : [extra?.sx])]}
     />
   );
   const decimal = { slotProps: { htmlInput: { inputMode: "decimal" } } } as const;
+
+  const pickUnit = (choice: string) => {
+    setUnitChoice(choice);
+    form.setField("productionQuantityUnit", choice === "other" ? "" : choice);
+  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
@@ -63,13 +93,72 @@ export const ManualFarmFields: React.FC<{
           {t("manualFarm:fields:mandatoryTitle")}
         </Box>
         {textField("producerName")}
-        {textField("productionDate", {
-          type: "date",
-          slotProps: { inputLabel: { shrink: true } },
+        {textField("productionDate", { type: "date" })}
+        {textField("productionQuantity", {
+          ...decimal,
+          onChange: (event) =>
+            form.setField(
+              "productionQuantity",
+              event.target.value.replace(/[^\d.,\s]/g, "")
+            ),
         })}
-        {textField("productionQuantity", decimal)}
-        {textField("productionQuantityUnit")}
-        {textField("cropType")}
+        {textField("productionQuantityUnit", {
+          select: true,
+          value: unitChoice,
+          onChange: (event) => pickUnit(event.target.value),
+          // The error belongs to the text field once "Otra" is picked
+          error: unitChoice !== "other" && !!fieldErrors.productionQuantityUnit,
+          helperText:
+            unitChoice !== "other"
+              ? errorText("productionQuantityUnit")
+              : undefined,
+          children: [...QUANTITY_UNITS, "other"].map((unit) => (
+            <MenuItem key={unit} value={unit}>
+              {t(`manualFarm:fields:unitOptions:${unit}`)}
+            </MenuItem>
+          )),
+        })}
+        {unitChoice === "other" && (
+          <TextField
+            name="otherUnit"
+            label={t("manualFarm:fields:otherUnit")}
+            value={values.productionQuantityUnit}
+            onChange={(event) =>
+              form.setField("productionQuantityUnit", event.target.value)
+            }
+            required
+            error={!!fieldErrors.productionQuantityUnit}
+            helperText={errorText("productionQuantityUnit")}
+            size="small"
+            fullWidth
+            slotProps={{ inputLabel: { shrink: true } }}
+            sx={FIELD}
+          />
+        )}
+        <Autocomplete
+          freeSolo
+          options={cropOptions}
+          inputValue={values.cropType}
+          onInputChange={(_, value) => form.setField("cropType", value)}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              name="cropType"
+              label={t("manualFarm:fields:cropType")}
+              required
+              error={!!fieldErrors.cropType}
+              helperText={errorText("cropType")}
+              slotProps={{
+                input: params.InputProps,
+                htmlInput: params.inputProps,
+                inputLabel: { ...params.InputLabelProps, shrink: true },
+              }}
+              sx={FIELD}
+            />
+          )}
+          size="small"
+          fullWidth
+        />
         {showArea && textField("area", { required: true, ...decimal })}
       </Box>
 

@@ -11,6 +11,14 @@ export const FLOW_TABLE_FRAME = {
   backgroundColor: FLOW_COLORS.white,
 } as const;
 
+/** A results table's frame: the window scrolls it; from md up it clips instead of scrolling sideways. */
+export const RESULTS_TABLE_FRAME = {
+  ...FLOW_TABLE_FRAME,
+  overflow: undefined,
+  overflowX: { xs: "auto", md: "clip" },
+  overflowY: "visible",
+} as const;
+
 /**
  * Small uppercase headers on a light band, and roomy rows. Long texts wrap, so the
  * table fits its card instead of scrolling sideways.
@@ -18,7 +26,7 @@ export const FLOW_TABLE_FRAME = {
 export const FLOW_TABLE_SX = {
   "& th": {
     padding: "12px 16px",
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: "0.06em",
     textTransform: "uppercase",
@@ -60,5 +68,5 @@ export const FLOW_RESULT_PILL = {
 export const FLOW_TABLE_COMPACT_SX = {
   ...FLOW_TABLE_SX,
   "& th": { ...FLOW_TABLE_SX["& th"], padding: "8px 14px" },
-  "& td": { ...FLOW_TABLE_SX["& td"], padding: "8px 14px", fontSize: 13.5 },
+  "& td": { ...FLOW_TABLE_SX["& td"], padding: "8px 14px", fontSize: 14 },
 } as const;

@@ -31,7 +31,7 @@ const TABLE_SX = {
   },
   "& th[scope=rowgroup]": {
     padding: "6px 14px",
-    fontSize: 12.5,
+    fontSize: 12,
     letterSpacing: 0,
     textTransform: "none",
     color: FLOW_COLORS.ink2,
@@ -122,7 +122,7 @@ export const DrawingCoordinates: React.FC<{
           {title}
         </Box>
         {selectable && (
-          <Box component="span" sx={{ fontSize: 12.5, color: FLOW_COLORS.muted }}>
+          <Box component="span" sx={{ fontSize: 12, color: FLOW_COLORS.muted }}>
             {t("manualFarm:coordinates:selectHint")}
           </Box>
         )}

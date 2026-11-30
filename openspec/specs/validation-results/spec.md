@@ -3,116 +3,94 @@
 ## Purpose
 TBD - created by archiving change stage-one-unified-table. Update Purpose after archive.
 ## Requirements
-### Requirement: One table of every farm with its status
-
-The stage 1 results page (`/polygons-validation`) SHALL show every validated farm in one table, one row per farm, in upload order. It SHALL NOT split them into tabs. The columns SHALL be:
-- ID;
-- Productor;
-- Cultivo;
-- Producción, with its unit;
-- Área, from the parsed farm: in m² up to 5000 m², in hectares above, so a small polygon never reads "0 ha";
-- Tipo (polygon or point);
-- Origen;
-- Estado.
-
-A farm whose area could not be computed (null, or the negative sentinel) SHALL show "—" as its area, never a number such as "-0 ha". The page's search SHALL filter the table by ID, producer and crop. The KPI cards, the downloads and the next-stage card SHALL stay as they are. The design is the Etapa 1 results screen of mockup v2, without its "Nombre" column.
-
-#### Scenario: Ready and overlapping farms together
-
-- **WHEN** a validation returns 8 `VALID` farms and 2 farms that overlap each other
-- **THEN** the table has 10 rows, in upload order, and no tabs
-
-#### Scenario: A polygon without area
-
-- **WHEN** a farm's polygon is empty, so its area is null, or crosses itself, so its area comes as -1
-- **THEN** its Área cell shows "—"
-
-#### Scenario: A very small polygon
-
-- **WHEN** a farm's polygon measures 36 m²
-- **THEN** its Área cell shows "36 m²"
-
-#### Scenario: Searching
-
-- **WHEN** the user types a producer's name in the search
-- **THEN** only that producer's farms stay in the table
-
 ### Requirement: The status says what the farm needs
 
-The Estado column SHALL show one status per farm, chosen in this order:
-1. **a geometry error:** the farm has an `invalid_geometry`, `empty_polygon` or `point_area_over_limit` inconsistency. The status SHALL say the error in words (for example, that the polygon crosses itself, or that a point of 5 ha must be declared as a polygon) and offer "Revisar".
-2. **"Validado manualmente":** the farm's status is `VALID_MANUALLY`. It SHALL offer "Revisar", to undo it.
-3. **an overlap:** the farm is `NOT_VALID` with at least one `overlap`. With one neighbour, the status SHALL say "Se superpone con <neighbour ID>"; the overlap's area is in "Revisar", so the status stays short. With more, it SHALL say "Se superpone con <N> polígonos". It SHALL offer "Revisar".
-4. **"Listo":** any other farm. It SHALL offer no "Revisar".
+The Estado column SHALL show one status per farm, chosen in this order, each with its own action:
+1. **a geometry error:** the farm has an `invalid_geometry`, `empty_polygon` or `point_area_over_limit` inconsistency. The status SHALL say the error in words (for example, that the polygon crosses itself, or that a point of 5 ha must be declared as a polygon) and offer "Ver error", which opens the error's explanation.
+2. **"Validado manualmente":** the farm's status is `VALID_MANUALLY`. It SHALL offer "Deshacer", which sets the farm back to `NOT_VALID` from the row, moves it to "Polígonos inconsistentes" and says "<ID> volvió a Polígonos inconsistentes".
+3. **an overlap:** the farm is `NOT_VALID` with at least one `overlap`. With one neighbour, the status SHALL say "Se superpone con <neighbour ID>"; the overlap's area is in its review, so the status stays short. With more, it SHALL say "Se superpone con <N> polígonos". It SHALL offer "Validar manualmente", which opens its overlaps.
+4. **"Listo":** any other farm. It SHALL offer no action.
 
-Pressing a row outside "Revisar" SHALL open the farm's detail, as today.
+Each action SHALL be named with its farm for assistive technology ("Validar manualmente CO-003", "Ver el error de CO-005", "Deshacer la validación manual de CO-007"). Pressing a row outside its action SHALL open the farm's detail, as today.
 
 #### Scenario: One neighbour
 
 - **WHEN** CO-003 overlaps only CO-006, by 0.12 ha
-- **THEN** CO-003's status reads "Se superpone con CO-006", with "Revisar"
+- **THEN** CO-003's status reads "Se superpone con CO-006", with "Validar manualmente"
 
 #### Scenario: Two neighbours
 
 - **WHEN** CO-007 overlaps CO-002 and CO-009
-- **THEN** CO-007's status reads "Se superpone con 2 polígonos", with "Revisar"
+- **THEN** CO-007's status reads "Se superpone con 2 polígonos", with "Validar manualmente"
 
 #### Scenario: A self-crossing polygon
 
 - **WHEN** CO-005 has an `invalid_geometry` inconsistency for a self-intersection
-- **THEN** its status names the self-intersection, with "Revisar"
+- **THEN** its status names the self-intersection, with "Ver error"
+
+#### Scenario: Undoing from the row
+
+- **WHEN** CO-007 is validated manually and the user presses its "Deshacer"
+- **THEN** CO-007 is `NOT_VALID` again, it is listed in "Polígonos inconsistentes", and the page says
+  "CO-007 volvió a Polígonos inconsistentes"
 
 #### Scenario: A point over 4 ha
 
 - **WHEN** CO-008 is a point of 5 ha with a `point_area_over_limit` inconsistency
-- **THEN** its status reads "Punto de 5 ha: más de 4 ha se declara como polígono", with "Revisar", and "Revisar" offers no manual validation
+- **THEN** it is listed in "Polígonos inconsistentes", its status reads "Punto de 5 ha: más de 4 ha se declara como polígono", with "Ver error", and the explanation it opens says that a plot of more than 4 ha must be declared as a polygon (art. 2(28)) and offers no manual validation
 
 #### Scenario: A ready farm
 
 - **WHEN** a farm is `VALID`
-- **THEN** its status is "Listo" and it offers no "Revisar"
+- **THEN** its status is "Listo" and it offers no action
 
 ### Requirement: Reviewing a farm's overlaps
 
-"Revisar" on an overlapping farm, or on a farm validated manually, SHALL open one modal for that farm, listing **every** overlap it has. The modal SHALL show:
+"Validar manualmente" on an overlapping farm SHALL open one modal for that farm, listing **every** overlap it has. The modal SHALL show:
 - a map with the farm, each neighbour and each overlapping area;
 - one line per neighbour, with the neighbour's ID, the overlap's area and percentage, and its criticality;
 - one control that validates the farm manually.
 
-Checking the control SHALL set the farm's status to `VALID_MANUALLY`, and its row SHALL then read "Validado manualmente". Unchecking it SHALL set the farm back to `NOT_VALID`. The control SHALL change only that farm: a neighbour is validated from its own row. The status SHALL change in the browser's flow state only, as today.
+Checking the control SHALL set the farm's status to `VALID_MANUALLY`: its row SHALL then read "Validado manualmente" and the farm SHALL move to "Polígonos válidos", with a notice "<ID> pasó a Polígonos válidos". Unchecking it SHALL set the farm back to `NOT_VALID`, move it back to "Polígonos inconsistentes", with a notice "<ID> volvió a Polígonos inconsistentes". The modal SHALL stay open while the farm changes tab. The control SHALL change only that farm: a neighbour is validated from its own row. The status SHALL change in the browser's flow state only, as today.
 
 #### Scenario: Validating a farm with two neighbours
 
-- **WHEN** the user opens "Revisar" on CO-007, which overlaps CO-002 and CO-009, and checks the control
-- **THEN** the modal lists both overlaps, CO-007 reads "Validado manualmente", and CO-002 and CO-009 keep their own status
+- **WHEN** the user opens "Validar manualmente" on CO-007, which overlaps CO-002 and CO-009, and checks the control
+- **THEN** the modal lists both overlaps, CO-007 reads "Validado manualmente" and moves to "Polígonos válidos" with the notice "CO-007 pasó a Polígonos válidos", and CO-002 and CO-009 keep their own status
 
 #### Scenario: Undoing a manual validation
 
-- **WHEN** the user opens "Revisar" on a farm validated manually and unchecks the control
-- **THEN** the farm reads "Se superpone con …" again
+- **WHEN** the modal of a farm validated manually is open and the user unchecks the control
+- **THEN** the farm reads "Se superpone con …" again, back in "Polígonos inconsistentes"
 
 ### Requirement: A geometry error can't be validated manually
 
-"Revisar" on a farm with a geometry error SHALL open the informational modal of today, with the polygon and the reason. That modal SHALL NOT offer manual validation, since such a polygon can't be analysed. When a farm has both a geometry error and an overlap, the geometry error SHALL decide its status.
+"Ver error" on a farm with a geometry error SHALL open an informational modal with the polygon on a map. The modal SHALL NOT offer manual validation, since such a polygon can't be analysed. When a farm has both a geometry error and an overlap, the geometry error SHALL decide its status.
+
+The modal SHALL explain the error in the UI's language. When the API's reason ends with the error's location (`[x y]`, longitude then latitude, within ±180 and ±90), the explanation SHALL give that place as a latitude and a longitude ("Los bordes se cruzan en lat. -0,25; long. -76,35."), and the map SHALL mark it. The API's raw reason SHALL NOT be printed in the explanation; it MAY be offered inside a closed "Mensaje del sistema" disclosure. When the farms came from the flow's upload list, the modal SHALL offer "Corregir y volver a subir", which opens the stage 1 upload list. A `point_area_over_limit` has no reason and no location: its explanation SHALL give the point's area and the 4 ha limit, and say that a larger plot must be declared as a polygon (Regulation (EU) 2023/1115, art. 2(28)), and the map SHALL mark no place.
 
 #### Scenario: Reviewing an empty polygon
 
-- **WHEN** the user opens "Revisar" on a farm with an `empty_polygon` inconsistency
+- **WHEN** the user opens "Ver error" on a farm with an `empty_polygon` inconsistency
 - **THEN** the modal explains the problem and has no control to validate the farm
 
-### Requirement: The summary cards filter the table
+#### Scenario: A located self-intersection
 
-The three summary cards above the results (ready to analyze, overlapping, with a geometry error) SHALL be buttons. Pressing one SHALL show only its farms in the table; pressing the active card again, or "Mostrar todos", SHALL show every farm again. A card's number and the rows it shows SHALL come from the same rule: ready means valid or validated manually, overlapping means not valid with an overlap, and with an error means not valid with a geometry inconsistency. The filter SHALL be kept in the URL (`?status=`) next to the search, and SHALL combine with it.
+- **WHEN** a farm's reason is "Self-intersection[-76.35 -0.25]" and the user opens "Ver error"
+- **THEN** the modal reads "Los bordes se cruzan en lat. -0,25; long. -76,35.", the map marks that
+  point, and "Self-intersection" shows only inside the closed "Mensaje del sistema"
 
-#### Scenario: Filtering by the overlaps
+#### Scenario: Reviewing a point over 4 ha
 
-- **WHEN** the results have 10 farms ready and 2 overlapping, and the user presses the overlapping card
-- **THEN** the table shows the 2 overlapping farms and the card shows as pressed
+- **WHEN** the user opens "Ver error" on a point with a `point_area_over_limit` inconsistency of 5 ha
+- **THEN** the modal reads "Este punto declara 5 ha. Una parcela de más de 4 ha debe declararse como
+  polígono (Reglamento (UE) 2023/1115, art. 2(28)).", shows no "Mensaje del sistema" and has no
+  control to validate the farm
 
-#### Scenario: Removing the filter
+#### Scenario: Going back to fix the file
 
-- **WHEN** the table is filtered by the overlapping card and the user presses that card again
-- **THEN** the table shows every farm, and the search the user typed is kept
+- **WHEN** the farms came from the upload list and the user presses "Corregir y volver a subir"
+- **THEN** the browser opens `/polygons-validation/upload-data` with the list kept
 
 ### Requirement: Adding more polygons after a validation
 
@@ -178,10 +156,254 @@ Otherwise it SHALL take the status the API returned, so nobody is validated with
 
 ### Requirement: The results texts are translated
 
-Every text of the results table, its statuses and the overlap modal SHALL exist in Spanish and English.
+Every text of the results table, its tabs, its statuses and their actions, its notices, the overlap modal and the geometry error modal SHALL exist in Spanish and English.
 
 #### Scenario: English results
 
 - **WHEN** the user views the results in English
-- **THEN** the columns, statuses, "Revisar" and "Agregar más polígonos" are in English
+- **THEN** the tabs, columns, statuses, "Validate manually", "See error", "Undo" and "Add more polygons" are in English
+
+### Requirement: Two tabs split the results
+
+The stage 1 results page (`/polygons-validation`) SHALL show two tabs above the results table,
+"Polígonos válidos" first and "Polígonos inconsistentes" second, each with how many farms it holds.
+"Polígonos válidos" SHALL hold the farms whose status is `VALID` or `VALID_MANUALLY`, and
+"Polígonos inconsistentes" the farms whose status is `NOT_VALID` (an overlap, a geometry error, or
+both): every farm SHALL be in exactly one tab. The counts SHALL be the tabs' totals, not narrowed by
+the search or the column filters. The tabs SHALL use the v2 look: sentence case, the flow's blue for
+the selected tab and its indicator.
+
+The selected tab SHALL be kept in the URL as `?status=valid` or `?status=inconsistent`, next to the
+search, and choosing a tab SHALL keep the search. Without a `status`, or with an unknown one, the
+page SHALL show "Polígonos inconsistentes" when it holds at least one farm, and "Polígonos válidos"
+otherwise. A tab with no farm SHALL say so in the table.
+
+#### Scenario: Ready and overlapping farms
+
+- **WHEN** a validation returns 8 `VALID` farms and 2 farms that overlap each other, and the user
+  opens the results
+- **THEN** the tabs read "Polígonos válidos (8)" and "Polígonos inconsistentes (2)", and the
+  inconsistent tab is selected, listing the 2 farms
+
+#### Scenario: Nothing to review
+
+- **WHEN** every farm is `VALID`
+- **THEN** "Polígonos válidos" is selected, and "Polígonos inconsistentes (0)" says there are no
+  inconsistent polygons when opened
+
+#### Scenario: Choosing a tab keeps the search
+
+- **WHEN** the user searched "Marta" and presses "Polígonos válidos"
+- **THEN** the URL holds `status=valid` and `search=Marta`
+
+#### Scenario: An old link
+
+- **WHEN** the user opens `/polygons-validation?status=overlap`
+- **THEN** the page shows the default tab
+
+### Requirement: The results table lists the selected tab's farms
+
+The results table SHALL list the selected tab's farms, one row per farm, in upload order, in the
+shared results table (see `results-data-table`), at the screen's full width. The columns SHALL be:
+- ID;
+- Productor;
+- Cultivo;
+- Producción, with its unit;
+- Área, from the parsed farm: in m² up to 5000 m², in hectares above, so a small polygon never reads
+  "0 ha";
+- Tipo (polygon or point);
+- Origen: "Dibujo" for a drawn farm, else the file name, shown on at most two lines with an
+  ellipsis and in full on hover;
+- Estado.
+
+A farm whose area could not be computed (null, or the negative sentinel) SHALL show "—" as its area,
+never a number such as "-0 ha". The page's search SHALL narrow the table by ID, producer and crop.
+Every column SHALL sort. ID, Productor, Cultivo, Tipo, Origen and Estado SHALL filter by value;
+Estado SHALL filter by the status's kind — "Listo", "Validado manualmente", "Superposición" or
+"Error de geometría" — not by its text; Producción and Área SHALL sort only. Column filters and the
+sort SHALL last when the user switches tabs. The downloads SHALL keep exporting every farm.
+
+#### Scenario: A polygon without area
+
+- **WHEN** a farm's polygon is empty, so its area is null, or crosses itself, so its area comes as -1
+- **THEN** its Área cell shows "—"
+
+#### Scenario: A very small polygon
+
+- **WHEN** a farm's polygon measures 36 m²
+- **THEN** its Área cell shows "36 m²"
+
+#### Scenario: Searching
+
+- **WHEN** the user types a producer's name in the search
+- **THEN** only that producer's farms of the selected tab stay in the table
+
+#### Scenario: Filtering by status kind
+
+- **WHEN** the inconsistent tab holds 3 overlapping farms and 2 with a geometry error, and the user
+  keeps only "Error de geometría" in Estado's menu
+- **THEN** the table shows the 2 farms with a geometry error
+
+#### Scenario: A long file name
+
+- **WHEN** a farm came from "cooperativa_norte_fincas_actualizadas_noviembre_2026_version_final.xlsx"
+- **THEN** its Origen cell shows at most two lines ending in "…", and hovering it shows the whole
+  name
+
+#### Scenario: Filters across tabs
+
+- **WHEN** the user hides a producer in the inconsistent tab and switches to the valid tab and back
+- **THEN** that producer is still hidden in the inconsistent tab
+
+### Requirement: The summary cards inform
+
+The three summary cards above the results (ready to analyze, overlapping, with a geometry error)
+SHALL show their counts and SHALL NOT be buttons: they don't filter the table and have no pressed
+state. A card's number SHALL follow the same rule as before: ready means valid or validated
+manually, overlapping means not valid with an overlap, and with an error means not valid with a
+geometry inconsistency; a farm with both an overlap and a geometry error counts in both.
+
+#### Scenario: The cards' numbers
+
+- **WHEN** the results have 10 farms ready, 2 overlapping and 1 with a geometry error
+- **THEN** the cards read 10, 2 and 1, and pressing one changes nothing
+
+### Requirement: The validation results page's footer counts the farms
+
+The validation results page SHALL end with the flow's step footer. It SHALL count each farm once:
+"listos" (valid or validated manually), "por revisar" (an overlap to review) and "con error" (a
+geometry error). Its back link "Editar carga" SHALL open the stage 1 upload, and its button SHALL
+read "Analizar N polígonos", N being the ready farms, or "Ir al análisis" when no farm is ready. The
+button SHALL open the stage 2 layers page, with no dialog, and SHALL never be off.
+
+#### Scenario: The footer's counts
+
+- **WHEN** 10 farms were validated: 6 valid, 1 validated manually, 2 with only an overlap and 1
+  with a geometry error and an overlap
+- **THEN** the footer reads "7 listos", "2 por revisar" and "1 con error", and the button
+  "Analizar 7 polígonos"
+
+#### Scenario: No farm ready
+
+- **WHEN** every farm has an overlap
+- **THEN** the button reads "Ir al análisis" and opens `/territorial-analysis/layers`
+
+#### Scenario: Back to the upload
+
+- **WHEN** the user presses "Editar carga"
+- **THEN** the browser goes to `/polygons-validation/upload-data`
+
+### Requirement: The results count follows the search and the filters
+
+The stage 1 results section's subtitle SHALL say how many elements the results hold and, as today,
+how many are polygons and how many points. While the page's search or a column filter narrows the
+selected tab, the subtitle SHALL instead say "<shown> de <total> elementos", where `<shown>` is the
+number of rows the table lists and `<total>` the selected tab's count (the number its tab shows).
+
+#### Scenario: No search
+
+- **WHEN** the results hold 7 farms, 2 polygons and 5 points, and nothing narrows the table
+- **THEN** the subtitle reads "7 elementos · 2 polígonos y 5 puntos"
+
+#### Scenario: A search leaves one row
+
+- **WHEN** the inconsistent tab holds 5 farms and the user searches "Marta", which matches one of them
+- **THEN** the subtitle reads "1 de 5 elementos"
+
+#### Scenario: A column filter
+
+- **WHEN** the inconsistent tab holds 5 farms and Estado's menu keeps only "Error de geometría", which
+  2 of them have
+- **THEN** the subtitle reads "2 de 5 elementos"
+
+### Requirement: One notice sums up the validation
+
+When a stage 1 validation finishes, the page SHALL open one notice that counts farms with the same
+rule as the tabs: the farms ready (`VALID` or `VALID_MANUALLY`) and, when there are any, the farms to
+review (`NOT_VALID`). With nothing to review it SHALL be a success notice, "Validación lista: <N>
+listos"; otherwise a warning, "Validación lista: <N> listos, <M> por revisar". A farm SHALL count once
+whatever number of inconsistencies it has. The notice about earlier manual validations that need a
+new review SHALL stay a separate warning.
+
+#### Scenario: A farm that overlaps two others
+
+- **WHEN** a validation returns farm A overlapping B and C, and farm N valid
+- **THEN** one notice reads "Validación lista: 1 listo, 3 por revisar", not 4 inconsistent polygons
+
+#### Scenario: Nothing to review
+
+- **WHEN** every farm of a validation is `VALID`
+- **THEN** one success notice reads "Validación lista: 3 listos", and no notice says "Datos analizados
+  correctamente"
+
+### Requirement: A farm can be removed from the results
+
+The overlap modal and the geometry error modal SHALL offer "Quitar" for the farm they review. Pressing
+it SHALL ask for a confirmation, "¿Quitar <ID>?", whose destructive answer is not the flow's blue.
+Confirming SHALL, in the browser's flow state only and without calling the API:
+- remove the farm from the loaded farms and from the flow's upload list, which SHALL still be the
+  list the remaining farms came from;
+- remove the farm's result and every inconsistency it is part of;
+- set every remaining farm that is no longer part of any inconsistency to `VALID`, and keep the
+  status of every other farm;
+- when territorial analysis results exist, mark the analysis outdated, as when a layer changes;
+- close the modal and say "<ID> se quitó de la lista".
+
+Cancelling SHALL change nothing. When the upload list changed since the farms were loaded from it,
+the removal SHALL leave the list as it is.
+
+#### Scenario: Removing one side of an overlap
+
+- **WHEN** CO-003 overlaps only CO-006, CO-006 also overlaps CO-007, and the user removes CO-003 from
+  its overlap modal
+- **THEN** CO-003 leaves the results and the upload list, and CO-006 reads "Se superpone con CO-007"
+
+#### Scenario: The overlap was the only problem
+
+- **WHEN** CO-001 overlaps only CO-002 and the user removes CO-002
+- **THEN** CO-001 reads "Listo" in "Polígonos válidos"
+
+#### Scenario: Removing a farm with a geometry error
+
+- **WHEN** the user removes CO-005 from its geometry error modal and confirms
+- **THEN** CO-005 leaves the results, and the inconsistent tab's count goes down by one
+
+#### Scenario: An analysis already ran
+
+- **WHEN** a territorial analysis exists and the user removes a farm in stage 1
+- **THEN** the analysis is marked outdated, and the layers page re-runs it with the remaining farms
+
+#### Scenario: Cancelling
+
+- **WHEN** the user presses "Quitar" and then "Cancelar"
+- **THEN** the farm stays, with its status
+
+### Requirement: The review modals show their headers whole
+
+The overlap modal's and the geometry error modal's table headers SHALL wrap onto more lines instead
+of being cut, so "Superficie superpuesta" reads whole.
+
+#### Scenario: The overlap modal's headers
+
+- **WHEN** the user opens the overlaps of a farm
+- **THEN** every column header, "Superficie superpuesta" included, reads whole
+
+### Requirement: An estimated area says so
+
+In the stage 1 results table, a point farm whose summary has `areaEstimated: true` SHALL show its area
+followed by "(estimado)", for example "4 ha (estimado)". The mark SHALL have a tooltip, reachable with
+the keyboard, saying that the file gave no area for the point and the area shown is the default one.
+Any other farm's area SHALL read as before. Sorting by area SHALL use the same number.
+
+#### Scenario: A point without area
+
+- **WHEN** F05 was uploaded as a point without area and the API answered `areaEstimated: true` with
+  40,000 m²
+- **THEN** its Área cell reads "4 ha (estimado)", and hovering or focusing it says "El archivo no trae
+  la superficie de este punto: se usa 4 ha por defecto."
+
+#### Scenario: A point with its area
+
+- **WHEN** a point was uploaded with 1 ha and the API answered `areaEstimated: false`
+- **THEN** its Área cell reads "1 ha", without "(estimado)"
 

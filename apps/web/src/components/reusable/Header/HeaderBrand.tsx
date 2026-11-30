@@ -43,7 +43,7 @@ export const HeaderBrand: React.FC = () => {
         component="span"
         aria-hidden
         sx={{
-          font: "800 10px/1.05 var(--font-heading)",
+          font: "800 12px/1.05 var(--font-heading)",
           letterSpacing: ".08em",
           textAlign: "center",
           backgroundColor: colors.blue,

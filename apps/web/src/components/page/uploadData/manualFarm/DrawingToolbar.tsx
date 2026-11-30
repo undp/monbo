@@ -2,7 +2,13 @@
 
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import {
+  Box,
+  Button,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -40,7 +46,7 @@ const MODE_SWITCH = {
 } as const;
 
 // One height for every action, framed or not: the map below must not move as they change
-const SMALL = { height: 32, padding: "0 12px", fontSize: 13.5 } as const;
+const SMALL = { height: 32, padding: "0 12px", fontSize: 14 } as const;
 
 /**
  * The buttons above the map, in two rows from the start so the map doesn't move as
@@ -76,11 +82,11 @@ export const DrawingToolbar: React.FC<{
           sx={MODE_SWITCH}
         >
           <ToggleButton value="polygon">
-            <PentagonOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+            <PentagonOutlinedIcon aria-hidden sx={{ fontSize: 20 }} />
             {t("manualFarm:geometry:polygon")}
           </ToggleButton>
           <ToggleButton value="point">
-            <PlaceOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+            <PlaceOutlinedIcon aria-hidden sx={{ fontSize: 20 }} />
             {t("manualFarm:geometry:point")}
           </ToggleButton>
         </ToggleButtonGroup>
@@ -103,15 +109,25 @@ export const DrawingToolbar: React.FC<{
         }}
       >
         {polygon?.open && (
-          <Button
-            size="small"
-            variant="contained"
-            onClick={farm.finish}
-            disabled={polygon.open.vertices.length < MIN_POLYGON_VERTICES}
-            sx={{ ...PRIMARY_BUTTON, ...SMALL }}
+          // A disabled button gets no pointer events: the span carries the tooltip
+          <Tooltip
+            title={t("manualFarm:actions:finishHint", {
+              min: MIN_POLYGON_VERTICES,
+              count: polygon.open.vertices.length,
+            })}
           >
-            {t("manualFarm:actions:finish")}
-          </Button>
+            <span>
+              <Button
+                size="small"
+                variant="contained"
+                onClick={farm.finish}
+                disabled={polygon.open.vertices.length < MIN_POLYGON_VERTICES}
+                sx={{ ...PRIMARY_BUTTON, ...SMALL }}
+              >
+                {t("manualFarm:actions:finish")}
+              </Button>
+            </span>
+          </Tooltip>
         )}
         {polygon?.open && polygon.parts.length > 0 && (
           <Button size="small" onClick={farm.discardRing} sx={{ ...TEXT_BUTTON, ...SMALL }}>

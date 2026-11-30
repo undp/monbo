@@ -257,7 +257,7 @@ const Card: React.FC<{
       sx={{
         margin: 0,
         fontFamily: HEADING_FONT,
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: 700,
         lineHeight: 1.25,
         letterSpacing: "-0.015em",
@@ -267,7 +267,7 @@ const Card: React.FC<{
       {title}
     </Box>
     {subtitle && (
-      <Box component="p" sx={{ margin: 0, marginTop: 0.5, fontSize: 13.5, color: FLOW_COLORS.muted }}>
+      <Box component="p" sx={{ margin: 0, marginTop: 0.5, fontSize: 14, color: FLOW_COLORS.muted }}>
         {subtitle}
       </Box>
     )}
@@ -309,7 +309,7 @@ const Tile: React.FC<{
     <Box
       sx={{
         fontFamily: HEADING_FONT,
-        fontSize: 38,
+        fontSize: 42,
         fontWeight: 800,
         lineHeight: 1.2,
         marginTop: 1.5,

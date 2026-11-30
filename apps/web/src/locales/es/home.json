@@ -15,19 +15,19 @@
     "badges": {
       "free": "Gratis y de libre acceso",
       "noSignUp": "Sin registro",
-      "noStorage": "No guardamos tus polígonos"
+      "noStorage": "No guardamos tus datos"
     },
     "eyebrow": "Monbo · Producción sostenible",
     "title": "Revisa tu producción en <highlight>3 pasos</highlight>.",
     "lead": "Sube tus polígonos, crúzalos con mapas oficiales y descarga un reporte para tu debida diligencia.",
     "howItWorks": "Cómo funciona",
     "stepsTitle": "Así funciona",
-    "stepsSubtitle": "Empieza por el paso 1. Si ya tienes tus polígonos validados, puedes ir directo al 2.",
+    "stepsSubtitle": "Te recomendamos partir por el paso 1. Si ya tienes tus polígonos validados, puedes ir directo al 2.",
     "stepNumber": "Paso {{step}}:",
     "steps": {
       "validation": {
         "title": "Valida tus polígonos",
-        "description": "Súbelos en Excel, archivo geográfico o dibújalos en el mapa. Revisamos errores y traslapes.",
+        "description": "Súbelos o dibújalos. Revisamos errores y traslapes.",
         "link": "Descargar plantilla"
       },
       "analysis": {
@@ -37,9 +37,17 @@
       },
       "report": {
         "title": "Descarga tu reporte",
-        "description": "En PDF o GeoJSON, listo para presentar en tu proceso de debida diligencia (EUDR).",
+        "description": "Para presentar en tu proceso de debida diligencia.",
         "link": "Ver ejemplo de reporte"
       }
+    },
+    "formats": {
+      "excel": "Excel",
+      "geoJsonKml": "GeoJSON · KML",
+      "shapefile": "Shapefile",
+      "drawing": "Dibujo en mapa",
+      "pdf": "PDF",
+      "geoJson": "GeoJSON"
     },
     "categories": {
       "deforestation": "Deforestación",

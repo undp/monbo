@@ -56,7 +56,7 @@ export const CategoryBlock: React.FC<{ category: LayerCategory | null; layers: M
           <Typography component="h3" sx={{ font: `700 16px/1.2 ${HEADING_FONT}`, color: colors.ink }}>
             {name}
           </Typography>
-          <Typography sx={{ color: colors.muted, fontSize: 13, mt: 0.25 }}>
+          <Typography sx={{ color: colors.muted, fontSize: 14, mt: 0.25 }}>
             {category
               ? localizedText(category.description, language)
               : t("methodology:category:othersDescription")}

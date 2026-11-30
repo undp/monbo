@@ -20,6 +20,8 @@
   },
   "language": {
     "select": "Idioma",
+    "nameEs": "Español",
+    "nameEn": "English",
     "es": "Español",
     "en": "Inglés"
   },
@@ -243,7 +245,7 @@
       "polygonsLabel_other": "polígonos",
       "pointsLabel_one": "punto",
       "pointsLabel_other": "puntos",
-      "emptyList": "La lista está vacía: agrega polígonos para continuar."
+      "emptyReason": "Sube o dibuja al menos una finca."
     },
     "empty": "Aún no hay elementos.",
     "methodsTitle": "¿Cómo tienes tus polígonos o puntos?",
@@ -281,5 +283,16 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
     "sheetName": "Análisis territorial"
+  },
+  "dataTable": {
+    "search": "Buscar",
+    "selectAll": "(Seleccionar todo)",
+    "clear": "Limpiar",
+    "apply": "Aplicar",
+    "filterColumn": "Filtrar {{column}}",
+    "filterColumnActive": "Filtrar {{column}} (filtro aplicado)",
+    "blank": "(Vacías)",
+    "tooMany": "Se muestran {{shown}} de {{total}}: busca para encontrar el resto.",
+    "noRows": "Ninguna fila coincide con la búsqueda o los filtros."
   }
 }

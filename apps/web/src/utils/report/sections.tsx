@@ -33,6 +33,7 @@ import { assetUrl } from "./assets";
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
+import { getCountryName } from "@/utils/countries";
 import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
 
 // The report's pages. The cover shows no result (D8 of undp/monbo#116). Each farm
@@ -148,6 +149,9 @@ const CategoryDot = ({ category }: { category: LayerCategory | null }) => (
   />
 );
 
+const countryName = (code: string, language: string) =>
+  getCountryName(code, language === "en" ? "en" : "es") ?? code;
+
 export const CoverPage = ({
   farmsData,
   groups,
@@ -162,7 +166,11 @@ export const CoverPage = ({
   const associationText = getCommaSeparatedUniqueTexts(
     pluck(farmsData, "association")
   );
-  const countryText = getCommaSeparatedUniqueTexts(pluck(farmsData, "country"));
+  const countryText = getCommaSeparatedUniqueTexts(
+    pluck(farmsData, "country").map((code) =>
+      code ? countryName(code, language) : code
+    )
+  );
   const index = [
     ["farmSheets", REPORT_ANCHORS.farmSheets],
     ["methodology", REPORT_ANCHORS.methodology],
@@ -357,8 +365,10 @@ export const FarmSheetPage = ({
       : farm.producerId || farm.producer || t("common:na");
   const place =
     !!farm.country && !!farm.region
-      ? `${farm.country} / ${farm.region}`
-      : farm.country || farm.region || t("common:na");
+      ? `${countryName(farm.country, language)} / ${farm.region}`
+      : (farm.country && countryName(farm.country, language)) ||
+        farm.region ||
+        t("common:na");
 
   return (
     <Page size="A4" style={styles.contentPage}>
@@ -405,7 +415,7 @@ export const FarmSheetPage = ({
             label={t("reportGeneration:attributes:totalArea")}
             value={farmArea(farm, t, language)}
             note={
-              farm.polygon.type === "point" && farm.polygon.areaAssumed
+              farm.polygon.type === "point" && farm.polygon.areaEstimated
                 ? t("reportGeneration:farmSheet:assumedArea", {
                     area: formatNumber(farm.polygon.area / 10000, 2, language),
                   })

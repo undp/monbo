@@ -194,7 +194,7 @@ def test_parse_farms():
                     "radius": expected_radius,
                 },
                 "area": expected_area,
-                "areaAssumed": True,
+                "areaEstimated": True,
             },
             "origin": None,
         }

@@ -23,9 +23,24 @@ describe("DownloadButton", () => {
   it.each([
     ["es", "Descargar"],
     ["en", "Download"],
-  ] as const)("is named by its text in %s", async (locale, label) => {
+  ] as const)("is icon-only and named %s", async (locale, label) => {
     await renderButton(locale);
-    expect(screen.getByRole("button", { name: label })).toBeTruthy();
+    const button = screen.getByRole("button", { name: label });
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg")).toBeTruthy();
+  });
+
+  it("is named by the button itself, not by the tooltip's wrapper", async () => {
+    await renderButton("es");
+    expect(screen.getByRole("button", { name: "Descargar" }).getAttribute("aria-haspopup")).toBe(
+      "true"
+    );
+  });
+
+  it("shows its name in a tooltip on hover", async () => {
+    await renderButton("es");
+    fireEvent.mouseOver(screen.getByRole("button", { name: "Descargar" }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Descargar");
   });
 
   it("lists the formats and downloads the chosen one", async () => {

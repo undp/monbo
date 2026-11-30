@@ -43,6 +43,25 @@ export const MANDATORY_FIELDS = [
   "cropType",
 ] as const satisfies readonly TextField[];
 
+/** The mandatory fields still empty, in the form's order (a point also needs its area). */
+export const missingFields = (
+  values: ManualFarmValues,
+  point: boolean
+): TextField[] =>
+  [...MANDATORY_FIELDS, ...(point ? (["area"] as const) : [])].filter(
+    (field) => !values[field].trim()
+  );
+
+export const QUANTITY_UNITS = ["kg", "t", "qq"] as const;
+
+/** The unit select's choice for a stored unit: a listed code, or "other" for any other text. */
+export const unitChoiceOf = (unit: string) =>
+  unit === ""
+    ? ""
+    : (QUANTITY_UNITS as readonly string[]).includes(unit)
+      ? unit
+      : "other";
+
 export const emptyValues = (): ManualFarmValues => ({
   id: "",
   producerName: "",

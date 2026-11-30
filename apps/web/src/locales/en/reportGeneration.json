@@ -15,11 +15,17 @@
     "layersSubtitle": "{{selected}} of {{total}} analysed layers"
   },
   "actions": {
+    "barLabel": "Report actions",
     "generatePreview": "Generate preview",
     "updatePreview": "Update preview",
     "noFarms": "Choose at least one polygon.",
     "noLayers": "Choose at least one layer.",
-    "upToDate": "The preview is up to date."
+    "upToDate": "The preview is up to date.",
+    "download": "Download report",
+    "polygonsLabel_one": "polygon",
+    "polygonsLabel_other": "polygons",
+    "layersLabel_one": "layer",
+    "layersLabel_other": "layers"
   },
   "words": {
     "association": "Association",
@@ -37,7 +43,6 @@
     "noDocumentation": "Not available"
   },
   "buttons": {
-    "download": "Download",
     "downloadZip": "Download ZIP ({{count}} PDFs)"
   },
   "preview": {

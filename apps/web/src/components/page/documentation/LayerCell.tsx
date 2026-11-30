@@ -21,7 +21,7 @@ export const LayerCell: React.FC<LayerCellText> = ({ main, detail, strong, nowra
         {main ?? MISSING}
       </Box>
       {detail && (
-        <Box sx={{ color: colors.muted, fontSize: 12.5, whiteSpace: nowrapDetail ? "nowrap" : undefined }}>
+        <Box sx={{ color: colors.muted, fontSize: 12, whiteSpace: nowrapDetail ? "nowrap" : undefined }}>
           {detail}
         </Box>
       )}

@@ -8,8 +8,10 @@
     "title": "Territorial analysis",
     "subtitle": "Choose which {{country}} layers to cross your polygons with.",
     "uploadSubtitle": "Upload them however you like. You can combine methods: everything goes into the same list.",
-    "continue": "Continue",
+    "uploadSubtitleEmpty": "Upload already validated polygons to cross them with layers.",
+    "chooseLayers": "Choose layers",
     "analyze": "Analyze",
+    "noLayerReason": "Choose at least one layer.",
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",
@@ -29,7 +31,9 @@
       "idsAndMore_other": "{{ids}} and {{count}} more",
       "valid": "Valid only ({{count}})",
       "all": "All ({{count}})",
-      "seePolygons": "See polygons"
+      "seePolygons": "See polygons",
+      "validateLeftOut_one": "Validate it now",
+      "validateLeftOut_other": "Validate them now"
     },
     "polygonsLabel_one": "polygon",
     "polygonsLabel_other": "polygons",
@@ -56,11 +60,16 @@
     "uncategorized": "No category"
   },
   "results": {
+    "totalNoObservations": "Total with no findings",
     "summaryLabel": "Summary by category",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
     "okOfTotal": "{{ok}} of {{total}}",
-    "flaggedAndNoData": "{{flagged}} with findings · {{unknown}} no data",
+    "flaggedCount": "{{count}} with findings",
+    "noDataCount": "{{count}} no data",
+    "noDataRule": "A farm has no data in this category when none of its layers flags it and at least one has no result for it.",
+    "noDataFarms": "Farms: {{ids}}",
+    "noDataMore": "and {{count}} more",
     "title": "Territorial analysis results",
     "subtitle": "{{polygons}} crossed with {{layers}} of {{country}}.",
     "polygonCount_one": "{{count}} polygon",
@@ -76,8 +85,25 @@
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",
-    "tickedOfTotal_other": "{{ticked}} of {{count}} layers"
+    "tickedOfTotal_other": "{{ticked}} of {{count}} layers",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
+    "selectAllIn": "Select all {{category}} layers",
+    "clearAllIn": "Clear all {{category}} layers"
   },
   "mapLegend": "Layer legend",
-  "mapFilters": "Filter by result"
+  "mapLegendHide": "Hide legend",
+  "mapLegendShow": "Show legend",
+  "layerOpacity": "Layer opacity",
+  "farmDetails": {
+    "title": "Polygon details",
+    "close": "Close details"
+  },
+  "mapFilters": "Filter by result",
+  "footer": {
+    "ok": "with no findings",
+    "flagged": "with findings",
+    "unknown": "no data",
+    "toReport": "Go to the report"
+  }
 }

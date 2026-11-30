@@ -56,7 +56,7 @@ const PILL = {
   display: "inline-block",
   padding: "3px 10px",
   borderRadius: "999px",
-  fontSize: 12.5,
+  fontSize: 12,
   fontWeight: 700,
   whiteSpace: "nowrap",
   color: FLOW_COLORS.warn,
@@ -241,7 +241,7 @@ export const AdminLayersPageContent: React.FC = () => {
                         </Box>
                         <Box
                           component="span"
-                          sx={{ display: "block", fontSize: 13, color: FLOW_COLORS.muted }}
+                          sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
                         >
                           {layerText(layer, "alias", language)}
                         </Box>
@@ -299,12 +299,12 @@ export const AdminLayersPageContent: React.FC = () => {
                               gap: 1,
                               padding: "8px 12px",
                               borderRadius: "8px",
-                              fontSize: 13.5,
+                              fontSize: 14,
                               color: FLOW_COLORS.warn,
                               backgroundColor: FLOW_COLORS.warnBackground,
                             }}
                           >
-                            <WarningAmberRoundedIcon sx={{ fontSize: 18 }} aria-hidden />
+                            <WarningAmberRoundedIcon sx={{ fontSize: 20 }} aria-hidden />
                             <span>
                               {t("admin:layers:status:blocked", {
                                 alias: layerText(layer, "alias", language),

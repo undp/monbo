@@ -22,7 +22,7 @@ export const getCoordinates = (farm: FarmData): string[] => {
  * and for a point whose area was assumed, which the user never declared.
  */
 export const areaHectares = (farm: FarmData): number | null => {
-  if (farm.polygon.type === "point" && farm.polygon.areaAssumed) return null;
+  if (farm.polygon.type === "point" && farm.polygon.areaEstimated) return null;
   return farm.polygon.area && farm.polygon.area > 0
     ? farm.polygon.area / 10000
     : null;

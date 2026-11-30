@@ -45,7 +45,7 @@ export const StepCard: React.FC<StepCardProps> = ({
     alignSelf: "flex-start",
     marginTop: "auto",
     paddingTop: "10px",
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: 500,
     color: colors.blue,
     textDecoration: "none",
@@ -114,7 +114,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         sx={{
           margin: 0,
           fontFamily: "var(--font-heading)",
-          fontSize: 18,
+          fontSize: 16,
           fontWeight: 700,
           lineHeight: 1.15,
           letterSpacing: "-.015em",

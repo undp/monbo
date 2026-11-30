@@ -2,10 +2,12 @@
 
 import { Box, ButtonBase, Link } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import type { AnalysisDraft } from "@/context/DataContext";
 import { AS_TEXT } from "@/utils/asText";
+import { localizedPath } from "@/utils/languageChange";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -35,7 +37,8 @@ interface Props {
  * valid subset leaves out; without one, it only says they weren't validated.
  */
 export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
   const leftOut =
     validation?.subset === "valid" && validation.notValidIds.length > 0
       ? validation.notValidIds
@@ -65,7 +68,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         border: `1px solid ${FLOW_COLORS.line}`,
         backgroundColor: FLOW_COLORS.blue50,
         color: FLOW_COLORS.ink,
-        fontSize: 14.5,
+        fontSize: 14,
       }}
     >
       <InfoOutlinedIcon fontSize="small" sx={{ color: FLOW_COLORS.blue }} aria-hidden />
@@ -82,7 +85,22 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
               ids,
               count: leftOut.length,
               ...AS_TEXT,
-            })}
+            })}{" "}
+            <Link
+              component="button"
+              type="button"
+              underline="hover"
+              onClick={() =>
+                router.push(
+                  localizedPath("/polygons-validation?status=inconsistent", i18n.language)
+                )
+              }
+              sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
+            >
+              {t("territorialAnalysis:uploadDataPage:subset.validateLeftOut", {
+                count: leftOut.length,
+              })}
+            </Link>
           </Box>
         )}
       </Box>
@@ -131,7 +149,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         type="button"
         underline="hover"
         onClick={onSeePolygons}
-        sx={{ fontSize: 14.5, fontWeight: 500, color: FLOW_COLORS.blue }}
+        sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
       >
         {t("territorialAnalysis:uploadDataPage:subset.seePolygons")}
       </Link>
@@ -157,7 +175,7 @@ const SubsetOption: React.FC<{
       paddingY: 0.5,
       borderRadius: "8px",
       fontFamily: "inherit",
-      fontSize: 13.5,
+      fontSize: 14,
       fontWeight: checked ? 600 : 500,
       color: checked ? FLOW_COLORS.white : FLOW_COLORS.ink2,
       backgroundColor: checked ? FLOW_COLORS.blue : "transparent",

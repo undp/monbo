@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestI18n } from "@/test/i18n";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryBounds } from "@/utils/countryBounds";
+import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
 import type { DrawingMapProps } from "./DrawingMap";
 import { ManualFarmModal } from "./ManualFarmModal";
 import {
@@ -55,17 +56,31 @@ const renderModal = async (
   return { onSave, onCancel };
 };
 
-const field = (label: RegExp) =>
-  screen.getByLabelText(label) as HTMLInputElement;
+// An open suggestions list is labelled by the same text as its input
+const field = (label: RegExp) => {
+  const input = screen
+    .getAllByLabelText(label)
+    .find((element) => element.tagName === "INPUT");
+  if (!input) throw new Error(`No input labelled ${label}`);
+  return input as HTMLInputElement;
+};
 
 const type = (label: RegExp, value: string) =>
   fireEvent.change(field(label), { target: { value } });
+
+// The unit is a select: its list opens on mouse down
+const pickUnit = (option: string) => {
+  fireEvent.mouseDown(
+    screen.getByRole("combobox", { name: /^Unidad cantidad producción/ })
+  );
+  fireEvent.click(screen.getByRole("option", { name: option }));
+};
 
 const fillMandatoryFields = () => {
   type(/^Nombre productor/, "Juana Pérez");
   type(/^Fecha producción/, "2024-05-01");
   type(/^Cantidad producción/, "1.200,5");
-  type(/^Unidad cantidad producción/, "kg");
+  pickUnit("kg (kilogramos)");
   type(/^Tipo de cultivo/, "Café");
 };
 
@@ -114,6 +129,62 @@ describe("ManualFarmModal", () => {
   it("opens the map on the selected country", async () => {
     await renderModal();
     expect(map().initialBounds).toEqual(getCountryBounds("CL"));
+  });
+
+  describe("with the farms already listed", () => {
+    const listed = (id: string, west: number): FarmRow => ({
+      id,
+      producerName: "Ana",
+      cropType: "Cacao",
+      productionQuantity: 1,
+      productionQuantityUnit: "kg",
+      coordinatesFormat: "GeoJSON",
+      geometryType: "Polygon",
+      farmCoordinates: JSON.stringify([
+        [
+          [west, -33],
+          [west + 0.01, -33],
+          [west + 0.01, -32.99],
+          [west, -32.99],
+          [west, -33],
+        ],
+      ]),
+      documents: [],
+    });
+    const first = listed("F1", -70);
+    const second = listed("F2", -60);
+    const wkt: FarmRow = {
+      ...listed("F3", 0),
+      coordinatesFormat: "WKT",
+      farmCoordinates: "POINT (0 0)",
+    };
+    const boundsOf = (farm: FarmRow) => {
+      const result = farmRowToDrawing(farm);
+      if (!result.editable) throw new Error("Not editable");
+      return drawingBounds(result.drawing, 0);
+    };
+
+    it("opens on the listed farms and draws them as references", async () => {
+      await renderModal({ referenceRows: [first, second, wkt] });
+
+      expect(map().initialBounds).toEqual(
+        unionBounds([boundsOf(first), boundsOf(second)])
+      );
+      expect(map().references).toHaveLength(2);
+    });
+
+    it("opens on the farm being edited, not on the listed ones", async () => {
+      await renderModal({ initialRow: first, referenceRows: [first, second] });
+
+      expect(map().initialBounds).toEqual(boundsOf(first));
+    });
+
+    it("opens on the country when no listed farm can be drawn", async () => {
+      await renderModal({ referenceRows: [wkt] });
+
+      expect(map().initialBounds).toEqual(getCountryBounds("CL"));
+      expect(map().references).toHaveLength(0);
+    });
   });
 
   it("is named by its title alone, and described by its subtitle", async () => {
@@ -618,6 +689,123 @@ describe("ManualFarmModal", () => {
     press("Descartar hueco");
     expect(map().drawing).toEqual(closed(square));
     expect(addButton()).toHaveProperty("disabled", false);
+  });
+
+  it("lists, as the user types, what is missing to add the farm", async () => {
+    await renderModal();
+    drawSquare();
+    type(/^Nombre productor/, "Juana Pérez");
+    const footer = screen.getByRole("status");
+    expect(footer.textContent).toContain(
+      "Faltan datos: Fecha producción, Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
+    );
+    expect(footer.textContent).not.toContain("Nombre productor");
+
+    type(/^Fecha producción/, "2024-05-01");
+    expect(footer.textContent).toContain(
+      "Faltan datos: Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
+    );
+
+    fillMandatoryFields();
+    expect(footer.textContent).not.toContain("Faltan datos");
+  });
+
+  it("asks a point's area in the list of what is missing", async () => {
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+    act(() => map().onMapClick(p(-84, 9.8)));
+    fillMandatoryFields();
+    expect(screen.getByRole("status").textContent).toContain(
+      "Faltan datos: Superficie [hectáreas]."
+    );
+  });
+
+  it("says how many vertices \"Cerrar polígono\" needs", async () => {
+    await renderModal();
+    act(() => map().onMapClick(square[0]));
+    act(() => map().onMapClick(square[1]));
+    const finish = screen.getByRole("button", { name: "Cerrar polígono" });
+    expect(finish).toHaveProperty("disabled", true);
+
+    fireEvent.mouseOver(finish.parentElement!);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Un polígono necesita al menos 3 vértices (2 de 3)"
+    );
+  });
+
+  it("keeps only digits and separators in the quantity", async () => {
+    await renderModal();
+    type(/^Cantidad producción/, "12a,5");
+    expect(field(/^Cantidad producción/).value).toBe("12,5");
+  });
+
+  it("saves the unit picked from the list", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    pickUnit("t (toneladas)");
+    fireEvent.click(addButton());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ productionQuantityUnit: "t" });
+  });
+
+  it("saves a unit typed under Other", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    expect(screen.queryByLabelText(/^Otra unidad/)).toBeNull();
+    pickUnit("Otra");
+    type(/^Otra unidad/, "sacos");
+    fireEvent.click(addButton());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ productionQuantityUnit: "sacos" });
+  });
+
+  it("opens a listed farm with an unlisted unit under Other", async () => {
+    await renderModal({
+      initialRow: {
+        producerName: "Juana Pérez",
+        productionDate: new Date(2024, 4, 1).toISOString(),
+        productionQuantity: 10,
+        productionQuantityUnit: "toneladas",
+        cropType: "Café",
+        coordinatesFormat: "GeoJSON",
+        geometryType: "Polygon",
+        farmCoordinates: squareCoordinates,
+        documents: [],
+      },
+    });
+    expect(
+      screen.getByRole("combobox", { name: /^Unidad cantidad producción/ })
+        .textContent
+    ).toBe("Otra");
+    expect(field(/^Otra unidad/).value).toBe("toneladas");
+  });
+
+  it("suggests the EUDR commodities and picks one", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    fireEvent.change(field(/^Tipo de cultivo/), { target: { value: "caf" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Café" }));
+    expect(field(/^Tipo de cultivo/).value).toBe("Café");
+    fireEvent.click(addButton());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ cropType: "Café" });
+  });
+
+  it("keeps a crop outside the suggestions", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    type(/^Tipo de cultivo/, "Quinua");
+    fireEvent.click(addButton());
+    expect(onSave.mock.calls[0][0]).toMatchObject({ cropType: "Quinua" });
+  });
+
+  it("puts every field's label above it", async () => {
+    await renderModal();
+    ["Nombre productor", "Cantidad producción", "Región"].forEach((label) => {
+      const text = screen.getByText(new RegExp(`^${label}`), { selector: "label" });
+      expect(text.className).toContain("MuiInputLabel-shrink");
+    });
   });
 
   it("edits a listed farm with a hole and two parts", async () => {

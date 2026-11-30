@@ -145,6 +145,13 @@ describe("the report's cover", () => {
     expect(cover).not.toContain("Sin dato");
   });
 
+  it("names the country instead of its code", async () => {
+    const [cover] = pagesText(await renderReport());
+    expect(cover).toMatch(/País de origen\s*:\s*Costa Rica/);
+    const [coverEn] = pagesText(await renderReport({ locale: "en" }));
+    expect(coverEn).toContain("Costa Rica");
+  });
+
   it("links its index to the sections", async () => {
     const tree = pdfTree(await renderReport());
     const [cover] = findAll(tree, "PAGE");
@@ -192,6 +199,16 @@ describe("a farm's sheet", () => {
     expect(sheet).toContain("1 de 3 categorías sin observaciones");
   });
 
+  it("names the country in the place, or keeps an unknown code", async () => {
+    const pages = pagesText(
+      await renderReport({
+        farms: [F01, makeFarm({ id: "F09", country: "XX" })],
+      })
+    );
+    expect(sheetOf(pages, "F01")).toContain("Costa Rica / Alajuela");
+    expect(sheetOf(pages, "F09")).toContain("XX / Alajuela");
+  });
+
   it("shows a null result as No data, without a finding", async () => {
     const sheet = sheetOf(pagesText(await renderReport()), "F01");
     expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) 2020–2023 SIN DATO/);
@@ -217,7 +234,7 @@ describe("a farm's sheet", () => {
         polygon: {
           type: "point",
           area: 40000,
-          areaAssumed: true,
+          areaEstimated: true,
           details: { center: { lat: 10.1, lng: -84.3 }, radius: 112.84 },
         },
       }),

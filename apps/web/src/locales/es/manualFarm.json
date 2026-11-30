@@ -47,7 +47,8 @@
     "discard": {
       "part": "Descartar parte",
       "hole": "Descartar hueco"
-    }
+    },
+    "finishHint": "Un polígono necesita al menos {{min}} vértices ({{count}} de {{min}})"
   },
   "goTo": {
     "title": "Ir a coordenadas",
@@ -83,6 +84,7 @@
     "part": "Cierra o descarta la parte para agregar la finca.",
     "hole": "Cierra o descarta el hueco para agregar la finca."
   },
+  "missingFields": "Faltan datos: {{fields}}.",
   "fields": {
     "mandatoryTitle": "Datos de producción",
     "optionalTitle": "Opcionales",
@@ -97,12 +99,28 @@
     "association": "Asociación",
     "documents": "Documentos",
     "documentName": "Nombre documento {{number}}",
-    "documentUrl": "Enlace documento {{number}}"
+    "documentUrl": "Enlace documento {{number}}",
+    "unitOptions": {
+      "kg": "kg (kilogramos)",
+      "t": "t (toneladas)",
+      "qq": "qq (quintales)",
+      "other": "Otra"
+    },
+    "otherUnit": "Otra unidad"
   },
   "fieldErrors": {
     "required": "Dato obligatorio",
     "number": "Escribe un número, por ejemplo 1.200,5",
     "positive": "Debe ser mayor que 0",
     "url": "Escribe un enlace que empiece con http:// o https://"
+  },
+  "crops": {
+    "cocoa": "Cacao",
+    "coffee": "Café",
+    "oilPalm": "Palma aceitera",
+    "soy": "Soya",
+    "rubber": "Caucho",
+    "wood": "Madera",
+    "cattle": "Ganado"
   }
 }

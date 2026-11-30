@@ -37,7 +37,7 @@ const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = 
       placeItems: "center",
       fontFamily: HEADING_FONT,
       fontWeight: 800,
-      fontSize: 15,
+      fontSize: 14,
       lineHeight: 1,
       border: "2px solid rgba(255, 255, 255, 0.35)",
       color: "rgba(255, 255, 255, 0.75)",
@@ -132,8 +132,8 @@ export const FlowStepper: React.FC = () => {
             gap: { xs: 0.75, md: 0 },
             padding: { xs: "12px 14px", md: "14px 22px" },
             backgroundColor: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.14)",
             backdropFilter: "blur(6px)",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
             borderRadius: 4,
           }}
         >
@@ -148,7 +148,7 @@ export const FlowStepper: React.FC = () => {
                       display: "block",
                       fontFamily: HEADING_FONT,
                       fontWeight: 700,
-                      fontSize: 15,
+                      fontSize: 14,
                       lineHeight: 1.2,
                       opacity: state === "locked" ? 0.55 : 1,
                     }}
@@ -157,7 +157,12 @@ export const FlowStepper: React.FC = () => {
                   </Box>
                   <Box
                     component="span"
-                    sx={{ display: "block", fontSize: 12, opacity: 0.7, marginTop: 0.25 }}
+                    sx={{
+                      display: "block",
+                      fontSize: 12,
+                      opacity: 0.7,
+                      marginTop: 0.25,
+                    }}
                   >
                     {t(`flow:${labelKey}`)}
                   </Box>

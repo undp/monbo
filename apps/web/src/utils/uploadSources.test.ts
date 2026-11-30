@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
+import { makeFarm } from "@/test/factories";
 import { readPublicFile, toFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
 import { getUploadFileTemplatePath, loadExcelFileFarmsData } from "./excel";
@@ -28,6 +29,7 @@ import {
   sourceRows,
   uploadSummary,
   uploadSummaryText,
+  withoutFarmRow,
   withoutRow,
 } from "./uploadSources";
 
@@ -505,6 +507,61 @@ describe("rereadSources", () => {
     // The rejected file is only marked as checked for the new country
     expect(reread).toEqual([{ ...rejected, readFor: "CR" }, drawn]);
     expect(importGeoFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("withoutFarmRow", () => {
+  const list = async () => {
+    const file = await readFileSource(
+      excel([
+        templateRow("F1", [null, null, null]),
+        templateRow("F2", [null, null, null]),
+        templateRow("F3", [null, null, null]),
+      ]),
+      await context("CO")
+    );
+    return [file, manual("F4")];
+  };
+  const farms = (...ids: string[]) => ids.map((id) => makeFarm({ id }));
+
+  it("removes the row of a farm in a file, found by its position", async () => {
+    const [file, drawn] = await list();
+
+    const left = withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F2")!;
+
+    expect(left).toHaveLength(2);
+    expect(left[0]).toMatchObject({ key: file.key, removedRows: [1] });
+    expect(left[1]).toBe(drawn);
+  });
+
+  it("drops a manual farm's source", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F4")
+    ).toEqual([file]);
+  });
+
+  it("doesn't line up when the farms are not the list's rows", async () => {
+    const [file, drawn] = await list();
+
+    expect(withoutFarmRow([file, drawn], farms("F1", "F2", "F3"), "F2")).toBeNull();
+  });
+
+  it("doesn't line up when the row at its position names another farm", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "X2", "F3", "F4"), "X2")
+    ).toBeNull();
+  });
+
+  it("doesn't line up for a farm that isn't loaded", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F9")
+    ).toBeNull();
   });
 });
 

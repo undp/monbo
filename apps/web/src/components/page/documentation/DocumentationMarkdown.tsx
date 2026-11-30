@@ -83,7 +83,7 @@ const DetailsBlock: React.FC<{ label: string; children: ReactNode }> = ({
 /** A section's title: the heading font, as the stage pages' titles. */
 const SECTION_HEADING = {
   fontFamily: HEADING_FONT,
-  fontSize: { xs: 24, md: 28 },
+  fontSize: 28,
   fontWeight: 700,
   lineHeight: 1.2,
   letterSpacing: "-0.02em",
@@ -117,7 +117,7 @@ const markdownComponents: Components = {
       variant="h3"
       sx={{
         fontFamily: HEADING_FONT,
-        fontSize: 19,
+        fontSize: 20,
         fontWeight: 700,
         lineHeight: 1.3,
         letterSpacing: "-0.01em",
@@ -161,7 +161,7 @@ const markdownComponents: Components = {
         mt: 0,
         mb: 2,
         overflowX: "auto",
-        fontSize: 14.5,
+        fontSize: 14,
         color: FLOW_COLORS.ink,
         whiteSpace: "pre-wrap",
       }}
@@ -239,7 +239,7 @@ const ConsiderationHeading = ({ children }: { children?: ReactNode }) => (
   <Typography
     variant="h4"
     component="h4"
-    sx={{ fontWeight: 700, fontSize: 15, mt: 2, mb: 1, color: FLOW_COLORS.ink }}
+    sx={{ fontWeight: 700, fontSize: 14, mt: 2, mb: 1, color: FLOW_COLORS.ink }}
   >
     {children}
   </Typography>

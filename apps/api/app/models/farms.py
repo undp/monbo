@@ -9,11 +9,14 @@ from .polygons import PointDetails, PolygonDetails
 class PointSummary(BaseModel):
     """A farm given as a point: always a center, a radius and the area they cover."""
 
+    # `areaEstimated` has a default but is always sent: required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     type: Literal["point"]
     details: PointDetails
     area: float
-    # True when the API supplied the default area because the farm declared none
-    areaAssumed: bool
+    # True when the row had no area (or zero) and `area` is the default point area
+    areaEstimated: bool = False
 
 
 class PolygonShapeSummary(BaseModel):
@@ -102,7 +105,9 @@ class PreProcessedFarmData(BaseModel):
     farmCoordinates: Point | Polygon | MultiPolygon
     cropType: str
     association: Optional[str] = None
-    area: Optional[float] = None
+    area: float
+    # True when the row had no area (or zero) and `area` is the default point area
+    areaEstimated: bool
     documents: list[Document]
     origin: Optional[FarmOrigin] = None
 

@@ -1,62 +1,103 @@
-import { render, screen } from "@testing-library/react";
-import { I18nextProvider } from "react-i18next";
+import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
-import type { FarmData } from "@/interfaces/Farm";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
-import { createTestI18n } from "@/test/i18n";
-import { setSearchParams } from "@/test/navigation";
+import { makeFarm, makePolygonFarm } from "@/test/factories";
 import { makeDataContext } from "@/test/renderWithData";
+import { MAP_FARM_COLOR } from "@/config/mapStyles";
+import { getCountryBounds } from "@/utils/countryBounds";
 import { SelectedPolygonsMap } from "./SelectedPolygonsMap";
 
-// Leaflet doesn't run in jsdom; the details card is what's under test.
-vi.mock("@/components/reusable/Map", () => ({
-  Map: () => <div data-testid="map" />,
-}));
-vi.mock("./LayerTilesOverlay", () => ({ LayerTilesOverlay: () => null }));
+type MapProps = Record<string, unknown> & {
+  objects: { id: string; color: string; fill?: boolean }[];
+};
+const mapProps = vi.hoisted(() => ({ current: null as unknown }));
+const overlayProps = vi.hoisted(() => ({ current: null as unknown }));
 
-/** The map with `farm` selected, so its details card is open. */
-const renderCard = async (farm: FarmData) => {
-  const i18n = await createTestI18n("es");
-  const context = makeDataContext({
-    farmsData: [farm],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })] },
-    territorialAnalysisResults: [makeMapResults(1, { [farm.id]: null })],
-    availableCategories: [makeCategory()],
-  });
+// Google Maps doesn't run in jsdom; what the map is given is what's under test.
+vi.mock("@/components/reusable/Map", () => ({
+  Map: (props: { children?: React.ReactNode }) => {
+    mapProps.current = props;
+    return <div data-testid="map">{props.children}</div>;
+  },
+}));
+vi.mock("./LayerTilesOverlay", () => ({
+  LayerTilesOverlay: (props: unknown) => {
+    overlayProps.current = props;
+    return null;
+  },
+}));
+
+const renderMap = (
+  country: string,
+  props: Partial<React.ComponentProps<typeof SelectedPolygonsMap>> = {}
+) => {
+  const farms = [makePolygonFarm({ id: "F01" }), makeFarm({ id: "F02" })];
   render(
-    <I18nextProvider i18n={i18n}>
-      <DataContext.Provider value={context}>
-        <SelectedPolygonsMap
-          farmsData={[farm]}
-          allPolygonsSelected
-          selectedPolygonIdAtMap={farm.id}
-          setSelectedPolygonIdAtMap={() => {}}
-        />
-      </DataContext.Provider>
-    </I18nextProvider>
+    <DataContext.Provider
+      value={makeDataContext({ farmsData: farms, selectedCountry: country })}
+    >
+      <SelectedPolygonsMap
+        farmsData={farms}
+        allPolygonsSelected
+        selectedPolygonIdAtMap={null}
+        setSelectedPolygonIdAtMap={() => {}}
+        layerOpacity={0.5}
+        onBackgroundClick={() => {}}
+        {...props}
+      />
+    </DataContext.Provider>
   );
+  return mapProps.current as MapProps;
 };
 
-/** The value next to the card's "Área:" label. */
-const surface = () => screen.getByText(/^Área/).nextElementSibling?.textContent;
-
 beforeEach(() => {
-  setRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
-  setSearchParams({ selectedMap: "1" });
+  mapProps.current = null;
+  overlayProps.current = null;
 });
 
 describe("SelectedPolygonsMap", () => {
-  it("shows the farm's area in its details card", async () => {
-    await renderCard(makeFarm({ polygon: { ...makeFarm().polygon, area: 12345 } }));
+  it("opens on the selected country's box, not on a fixed center", () => {
+    const props = renderMap("CO");
 
-    expect(surface()).toBe("1,23 ha");
+    expect(getCountryBounds("CO")).not.toBeNull();
+    expect(props.defaultBounds).toEqual(getCountryBounds("CO"));
+    expect(props.center).toBeUndefined();
   });
 
-  it("shows a dash, not -1 m², for an area that could not be computed", async () => {
-    await renderCard(makeFarm({ polygon: { ...makeFarm().polygon, area: -1 } }));
+  it("falls back to the world for a country without a known box", () => {
+    const props = renderMap("ZZ");
 
-    expect(surface()).toBe("—");
+    expect(props.defaultBounds).toBeNull();
+    expect(props.center).toEqual({ lat: 0, lng: 0 });
+    expect(props.zoom).toBe(2);
+  });
+
+  it("draws the farms as outlines, the chosen one included", () => {
+    const props = renderMap("CO", { selectedPolygonIdAtMap: "F01" });
+
+    expect(props.objects.map(({ id }) => id)).toEqual(["F01", "F02"]);
+    expect(props.objects.every(({ fill }) => !fill)).toBe(true);
+  });
+
+  it("draws every farm in the shared farm colour", () => {
+    const props = renderMap("CO");
+
+    expect(props.objects).toHaveLength(2);
+    expect(props.objects.every(({ color }) => color === MAP_FARM_COLOR)).toBe(true);
+  });
+
+  it("gives the layer's overlay the opacity it was handed", () => {
+    renderMap("CO", { layerOpacity: 0.3 });
+
+    expect(overlayProps.current).toEqual({ opacity: 0.3 });
+  });
+
+  it("reports a click on the map's background", () => {
+    const onBackgroundClick = vi.fn();
+    const props = renderMap("CO", { onBackgroundClick });
+
+    (props.onMapClick as () => void)();
+
+    expect(onBackgroundClick).toHaveBeenCalledTimes(1);
   });
 });

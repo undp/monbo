@@ -145,3 +145,26 @@ The API SHALL measure the area of a polygon farm, and of an overlap between farm
 - **WHEN** a polygon's latitudes are beyond 90°, which Shapely accepts but has no geodesic area
 - **THEN** its area is −1, never a null in a response
 
+### Requirement: A point's summary says whether its area was estimated
+
+`/farms/parse` SHALL answer, for each point farm, `polygon.areaEstimated`: `true` when the uploaded
+row had no area (empty, `null`, or a number equal to zero such as `0`, `"0"` or `"0,0"`) and the API
+used its default point area of 4 ha, `false` when the row gave a positive one. The field SHALL always be
+present in a point's summary and required in the OpenAPI document. A polygon farm's summary SHALL NOT
+have it.
+
+#### Scenario: A point without area
+
+- **WHEN** a point farm is parsed with an empty area
+- **THEN** its summary has `area` 40000.0 (4 ha in m²) and `areaEstimated: true`
+
+#### Scenario: A point with its area
+
+- **WHEN** a point farm is parsed with an area of "2"
+- **THEN** its summary has `area` 20000.0 and `areaEstimated: false`
+
+#### Scenario: The contract
+
+- **WHEN** the OpenAPI document is exported
+- **THEN** `PointSummary` lists `areaEstimated` as a required boolean
+
