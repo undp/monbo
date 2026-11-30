@@ -11,7 +11,8 @@ import type { ReactElement } from "react";
 import { pdf } from "@react-pdf/renderer";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
-import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
+import { exclusionReasonText, type ReportExcludedFarm } from "@/utils/analysisExclusions";
+import type { TFunction } from "i18next";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 
 // The worker hands the categories and the satellite flag to the document. pdf() is
@@ -158,5 +159,28 @@ describe("the report worker", () => {
     expect(vi.mocked(pdf)).toHaveBeenCalledTimes(2);
     expect(documentProps(0).excludedFarms).toEqual(EXCLUDED);
     expect(documentProps(1).excludedFarms).toEqual(EXCLUDED);
+  });
+
+  it("translates an exclusion reason with the worker's own namespaces", async () => {
+    const request: ReportPdfRequest = {
+      kind: "complete",
+      locale: "es",
+      showLinks: true,
+      config: CONFIG,
+      farms: [makeFarm()],
+      results: [makeMapResults(1, { F01: 0.5 })],
+      maps: [makeMap()],
+      categories: CATEGORIES,
+      satelliteBackground: false,
+      images: [],
+      excludedFarms: EXCLUDED,
+    };
+
+    await send({ id: 30, request });
+
+    const t = documentProps().t as TFunction;
+    expect(exclusionReasonText(EXCLUDED[0].reason, t)).toBe(
+      "El polígono se cruza consigo mismo"
+    );
   });
 });

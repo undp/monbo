@@ -14,6 +14,7 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import { analyzeLayers } from "@/api/layerAnalysis";
 import { validatePolygons } from "@/api/polygonValidation";
 import { createTestI18n } from "@/test/i18n";
+import { deferred } from "@/test/deferred";
 import { makeDataContext } from "@/test/renderWithData";
 import { router } from "@/test/navigation";
 import {
@@ -85,24 +86,28 @@ beforeEach(() => {
 
 const openSnackbar = vi.fn();
 
-const renderPage = async (overrides: Partial<DataContextValue>) => {
-  const context = makeDataContext({
+const pageTree = (i18n: Awaited<ReturnType<typeof createTestI18n>>, context: DataContextValue) => (
+  <I18nextProvider i18n={i18n}>
+    <SnackbarContext.Provider value={{ openSnackbar }}>
+      <DataContext.Provider value={context}>
+        <TerritorialAnalysisLayersPageContent />
+      </DataContext.Provider>
+    </SnackbarContext.Provider>
+  </I18nextProvider>
+);
+
+const pageContext = (overrides: Partial<DataContextValue>) =>
+  makeDataContext({
     selectedCountry: "CO",
     availableMaps: [gfw, tmf, upra],
     availableCategories: categories,
     farmsData: farms,
     ...overrides,
   });
-  const i18n = await createTestI18n("es");
-  render(
-    <I18nextProvider i18n={i18n}>
-      <SnackbarContext.Provider value={{ openSnackbar }}>
-        <DataContext.Provider value={context}>
-          <TerritorialAnalysisLayersPageContent />
-        </DataContext.Provider>
-      </SnackbarContext.Provider>
-    </I18nextProvider>
-  );
+
+const renderPage = async (overrides: Partial<DataContextValue>) => {
+  const context = pageContext(overrides);
+  render(pageTree(await createTestI18n("es"), context));
   return context;
 };
 
@@ -514,6 +519,72 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         type: "error",
       });
       expect(screen.getByRole("button", { name: "Analizar" })).toBeTruthy();
+    });
+  });
+
+  describe("drops a request that is no longer current", () => {
+    it("when the country changes while a direct entry validates", async () => {
+      const validating = deferred<ValidateFarmsResponse>();
+      vi.mocked(validatePolygons).mockReturnValue(validating.promise);
+      sessionStorage.setItem("monbo.selectedCountry", "CO");
+      const context = await renderPage({
+        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Analizar" }));
+      await waitFor(() => expect(validatePolygons).toHaveBeenCalled());
+      sessionStorage.setItem("monbo.selectedCountry", "PE");
+      await act(async () => validating.resolve(makeValidationResults({})));
+
+      expect(analyzeLayers).not.toHaveBeenCalled();
+      expect(context.setTerritorialAnalysisResults).not.toHaveBeenCalled();
+    });
+
+    it("runs again when a manual validation changes while it is pending", async () => {
+      const pending = deferred<ReturnType<typeof makeMapResults>[]>();
+      vi.mocked(analyzeLayers).mockReturnValue(pending.promise);
+      sessionStorage.setItem("monbo.selectedCountry", "CO");
+      const overlapping = (f02: FarmValidationStatus) =>
+        validationWith(
+          {
+            F01: FarmValidationStatus.VALID,
+            F02: f02,
+            F03: FarmValidationStatus.NOT_VALID,
+          },
+          [overlapOf("F02", "F03")]
+        );
+      const i18n = await createTestI18n("es");
+      const params: DataContextValue["territorialAnalysisParams"] = {
+        polygonsSubset: "valid",
+        selectedMaps: [gfw],
+        excludedFarms: [],
+      };
+      const { rerender } = render(
+        pageTree(
+          i18n,
+          pageContext({
+            polygonsValidationResults: overlapping(FarmValidationStatus.NOT_VALID),
+            territorialAnalysisParams: params,
+          })
+        )
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Analizar" }));
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(analyzeLayers).mock.calls[0][0].map(({ id }) => id)).toEqual(["F01"]);
+
+      rerender(
+        pageTree(
+          i18n,
+          pageContext({
+            polygonsValidationResults: overlapping(FarmValidationStatus.VALID_MANUALLY),
+            territorialAnalysisParams: params,
+          })
+        )
+      );
+
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(analyzeLayers).mock.calls[1][0].map(({ id }) => id)).toEqual(["F01", "F02"]);
     });
   });
 
