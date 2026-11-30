@@ -33,7 +33,7 @@ An overlap's area is the geodesic area, by the same function, of the polygonal p
 
 ## Points
 
-A farm given as a point has no boundary. Its area is the **area declared** in the template, in hectares. If the template leaves it blank, it is `FarmDefaults.DEFAULT_POINT_AREA_HECTARES` (1 ha, `apps/api/app/config/constants.py`).
+A farm given as a point has no boundary. Its area is the **area declared** in the template, in hectares. If the template leaves it blank, it is `FarmDefaults.DEFAULT_POINT_AREA_HECTARES` (1 ha, `apps/api/app/config/constants.py`). `POST /farms/parse` then marks the point's summary with `areaEstimated: true` (`PointSummary` in `apps/api/app/models/farms.py`; `false` for a declared area), decided by `is_area_missing`, the same check `validate_area` uses to apply the default. The web's validation table shows such an area as "1 ha (estimado)", with a tooltip saying the file had no area for that point; sorting and filtering use the number.
 
 `get_point_area_and_radius` (`apps/api/app/utils/polygons.py`) turns the area into a radius, `r = √(A / π)`. A 1 ha point has a radius of 56.42 m. For overlaps and for the deforestation analysis, the point is the circle of that radius around it (`generate_polygon`):
 
