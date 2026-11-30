@@ -11,7 +11,6 @@ import {
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { areaHectares } from "./download";
-import { calendarDay } from "./dates";
 import { formatOverlapPercentage } from "./numbers";
 import { findingPercentCell, layerResultColumns } from "./layerCategories";
 import {
@@ -60,7 +59,11 @@ export const farmToTemplateRow = (farm: FarmData): Cell[] => {
   const values: Record<TemplateColumn, Cell> = {
     id: farm.id,
     producerName: farm.producer,
-    productionDate: farm.productionDate ? calendarDay(farm.productionDate) : "",
+    productionDate: farm.productionPeriod.start,
+    productionDateEnd:
+      farm.productionPeriod.end !== farm.productionPeriod.start
+        ? farm.productionPeriod.end
+        : "",
     productionQuantity: farm.production,
     productionQuantityUnit: farm.productionQuantityUnit || "",
     region: farm.region || "",

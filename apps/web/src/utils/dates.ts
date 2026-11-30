@@ -1,4 +1,5 @@
 import { format, isValid, parseISO } from "date-fns";
+import { TFunction } from "i18next";
 import { es, enUS } from "date-fns/locale";
 
 // "2025-01-15" is a calendar day. `new Date` reads it as UTC midnight, which is
@@ -20,10 +21,17 @@ export const shortFormatDateByLanguage = (
   return format(dateObject, language === "en" ? "yyyy-MM-dd" : "dd-MM-yyyy");
 };
 
-/** A date as the day the app shows for it (yyyy-MM-dd); a date it can't read, as written. */
-export const calendarDay = (date: string): string => {
-  const dateObject = toCalendarDate(date);
-  return isValid(dateObject) ? format(dateObject, "yyyy-MM-dd") : date;
+export const formatProductionPeriod = (
+  period: { start: string; end: string },
+  language: string,
+  t: TFunction
+): string => {
+  const start = shortFormatDateByLanguage(period.start, language);
+  if (period.start === period.end) return start;
+  return t("reportGeneration:attributes:productionPeriodRange", {
+    start,
+    end: shortFormatDateByLanguage(period.end, language),
+  });
 };
 
 export const longFormatDateByLanguage = (

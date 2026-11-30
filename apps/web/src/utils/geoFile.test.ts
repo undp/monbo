@@ -66,7 +66,7 @@ describe("geoFeaturesToFarmRows", () => {
       production: 1250.5,
       region: "Alajuela",
       association: "Coopetarrazú",
-      productionDate: new Date(2024, 10, 25).toISOString(),
+      productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
     });
 
     const { data, errorMessages } = await toRows([exported(farm)]);

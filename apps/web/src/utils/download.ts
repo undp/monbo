@@ -1,5 +1,4 @@
 import { FarmData } from "@/interfaces/Farm";
-import { calendarDay } from "./dates";
 
 export const getCoordinates = (farm: FarmData): string[] => {
   const coordinates: string[] = [];
@@ -38,7 +37,10 @@ export const getRowCommonDataAsObject = (
     // The EUDR reads Area as a number of hectares and a string as 0
     ...(area !== null ? { Area: area } : {}),
     /* Our custom properties */
-    productionDate: farm.productionDate ? calendarDay(farm.productionDate) : "",
+    productionDate: farm.productionPeriod.start,
+    ...(farm.productionPeriod.end !== farm.productionPeriod.start
+      ? { productionDateEnd: farm.productionPeriod.end }
+      : {}),
     production: farm.production.toString(),
     productionQuantityUnit: farm.productionQuantityUnit || "",
     region: farm.region || "",

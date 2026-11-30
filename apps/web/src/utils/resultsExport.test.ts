@@ -45,7 +45,7 @@ const POLYGON_FARM: FarmData = {
   producer: "Ana Pérez",
   producerId: "",
   cropType: "Café Arábica",
-  productionDate: new Date(2024, 10, 25).toISOString(),
+  productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
   // A decimal quantity: written as text, a Spanish upload rejects "1200.5"
   production: 1200.5,
   productionQuantityUnit: "kg",
@@ -71,7 +71,7 @@ const POINT_FARM: FarmData = {
   producer: "José Mora",
   producerId: "",
   cropType: "Cacao",
-  productionDate: new Date(2024, 11, 1).toISOString(),
+  productionPeriod: { start: "2024-12-01", end: "2024-12-01" },
   production: 300,
   productionQuantityUnit: "kg",
   country: COUNTRY,
@@ -94,7 +94,7 @@ const SMALL_POINT_FARM: FarmData = {
   producer: "Luisa Rojas",
   producerId: "",
   cropType: "Cacao",
-  productionDate: new Date(2024, 11, 1).toISOString(),
+  productionPeriod: { start: "2024-12-01", end: "2024-12-01" },
   production: 20,
   productionQuantityUnit: "kg",
   country: COUNTRY,
@@ -118,6 +118,7 @@ const UPLOADED = [
     id: "F01",
     producerName: "Ana Pérez",
     productionDate: "2024-11-25",
+    productionDateEnd: null,
     productionQuantity: 1200.5,
     productionQuantityUnit: "kg",
     region: "Alajuela",
@@ -135,6 +136,7 @@ const UPLOADED = [
     id: "F02",
     producerName: "José Mora",
     productionDate: "2024-12-01",
+    productionDateEnd: null,
     productionQuantity: 300,
     productionQuantityUnit: "kg",
     region: null,
@@ -150,6 +152,7 @@ const UPLOADED = [
     id: "F03",
     producerName: "Luisa Rojas",
     productionDate: "2024-12-01",
+    productionDateEnd: null,
     productionQuantity: 20,
     productionQuantityUnit: "kg",
     region: null,
@@ -285,6 +288,26 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
+    });
+  });
+
+  it("uploads a production range again as the start and the end", async () => {
+    const { t } = await createTestI18n(locale);
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    const sheets = await buildPolygonValidationSheets(
+      [farm],
+      [farm],
+      [],
+      [{ farmId: farm.id, status: "VALID" as const }],
+      t,
+      locale
+    );
+    const { data } = await upload(sheets, locale);
+    expect(data[0]).toMatchObject({
+      productionDate: "2024-01-01",
+      productionDateEnd: "2024-06-30",
     });
   });
 
@@ -450,23 +473,25 @@ describe.each(LOCALES)("the %s Excel export of holes and parts", (locale) => {
   });
 });
 
-describe.each(TIME_ZONES)("the production date of a template row in %s", (zone) => {
+describe.each(TIME_ZONES)("the production period of a template row in %s", (zone) => {
   inTimeZone(zone);
 
   const cell = (farm: FarmData, column: (typeof TEMPLATE_COLUMNS)[number]) =>
     farmToTemplateRow(farm)[TEMPLATE_COLUMNS.indexOf(column)];
 
-  it("is the calendar day of an Excel cell or the manual form", () => {
+  it("is the day in the start cell and an empty end cell for a single day", () => {
     const farm = makeFarm({
-      productionDate: new Date(2025, 0, 15).toISOString(),
+      productionPeriod: { start: "2025-01-15", end: "2025-01-15" },
     });
     expect(cell(farm, "productionDate")).toBe("2025-01-15");
+    expect(cell(farm, "productionDateEnd")).toBe("");
   });
 
-  it("is written as typed when it isn't a date, and empty when missing", () => {
-    expect(cell(makeFarm({ productionDate: "15/01/2025" }), "productionDate")).toBe(
-      "15/01/2025"
-    );
-    expect(cell(makeFarm({ productionDate: "" }), "productionDate")).toBe("");
+  it("is the start and the end in their cells for a range", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    expect(cell(farm, "productionDate")).toBe("2024-01-01");
+    expect(cell(farm, "productionDateEnd")).toBe("2024-06-30");
   });
 });

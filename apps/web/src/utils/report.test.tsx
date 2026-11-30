@@ -235,28 +235,34 @@ describe("a farm's sheet", () => {
   });
 });
 
-describe("a farm's production date", () => {
+describe("a farm's production period", () => {
   // West of UTC, where a date read as UTC midnight is still the day before.
   inTimeZone("America/Bogota");
 
-  const sheetWith = async (productionDate: string, locale: TestLocale = "es") => {
-    const farms = [makeFarm({ id: "F01", productionDate })];
+  const sheetWith = async (
+    productionPeriod: { start: string; end: string },
+    locale: TestLocale = "es"
+  ) => {
+    const farms = [makeFarm({ id: "F01", productionPeriod })];
     const pages = pagesText(await renderReport({ locale, farms }));
     return pages.find((page) => page.includes("n°F01"))!;
   };
 
-  it("is the day uploaded as text, as F01 of regression_farms.xlsx", async () => {
-    expect(await sheetWith("2025-01-15")).toContain(
-      "Fecha de producción 15-01-2025"
-    );
-    expect(await sheetWith("2025-01-15", "en")).toContain(
+  it("is the single day, as F01 of regression_farms.xlsx", async () => {
+    const period = { start: "2025-01-15", end: "2025-01-15" };
+    expect(await sheetWith(period)).toContain("Fecha de producción 15-01-2025");
+    expect(await sheetWith(period, "en")).toContain(
       "Production Date 2025-01-15"
     );
   });
 
-  it("is shown as written when it can't be read, and the report is built", async () => {
-    expect(await sheetWith("15/01/2025")).toContain(
-      "Fecha de producción 15/01/2025"
+  it("is the start and the end for a range", async () => {
+    const period = { start: "2024-01-01", end: "2024-06-30" };
+    expect(await sheetWith(period)).toContain(
+      "Fecha de producción 01-01-2024 a 30-06-2024"
+    );
+    expect(await sheetWith(period, "en")).toContain(
+      "Production Date 2024-01-01 to 2024-06-30"
     );
   });
 });
