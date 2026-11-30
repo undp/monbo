@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,6 +53,13 @@ class FarmOrigin(BaseModel):
     fileName: Optional[str] = Field(default=None, max_length=255)
 
 
+class ProductionPeriod(BaseModel):
+    """The days a farm produced in; a single date has `start == end`."""
+
+    start: date
+    end: date
+
+
 class FarmData(BaseModel):
     # Responses always include defaulted fields: mark them required in the OpenAPI.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -60,7 +68,7 @@ class FarmData(BaseModel):
     producer: str
     producerId: str
     cropType: str
-    productionDate: str
+    productionPeriod: ProductionPeriod
     production: float
     productionQuantityUnit: str
     country: str
@@ -76,6 +84,7 @@ class InputFarmData(BaseModel):
     id: Optional[str | int] = None
     producerName: str
     productionDate: str
+    productionDateEnd: Optional[str] = None
     productionQuantity: int | float | str
     productionQuantityUnit: str
     country: str
@@ -94,7 +103,7 @@ class InputFarmData(BaseModel):
 class PreProcessedFarmData(BaseModel):
     id: str
     producerName: str
-    productionDate: str
+    productionPeriod: ProductionPeriod
     productionQuantity: float
     productionQuantityUnit: str
     country: str

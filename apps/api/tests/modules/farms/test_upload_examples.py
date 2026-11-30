@@ -100,6 +100,8 @@ def _attribute_row(feature: dict[str, Any]) -> dict[str, Any]:
         key: next((properties[n] for n in names if properties.get(n) is not None), None)
         for key, names in ATTRIBUTES.items()
     }
+    if isinstance(row["productionDate"], str):
+        row["productionDate"] = row["productionDate"][:10]
     return {**row, **_geometry(feature), "country": COUNTRY, "documents": []}
 
 

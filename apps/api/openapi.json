@@ -1175,9 +1175,8 @@
             "title": "Production",
             "type": "number"
           },
-          "productionDate": {
-            "title": "Productiondate",
-            "type": "string"
+          "productionPeriod": {
+            "$ref": "#/components/schemas/ProductionPeriod"
           },
           "productionQuantityUnit": {
             "title": "Productionquantityunit",
@@ -1200,7 +1199,7 @@
           "producer",
           "producerId",
           "cropType",
-          "productionDate",
+          "productionPeriod",
           "production",
           "productionQuantityUnit",
           "country",
@@ -1799,6 +1798,17 @@
           "productionDate": {
             "title": "Productiondate",
             "type": "string"
+          },
+          "productionDateEnd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productiondateend"
           },
           "productionQuantity": {
             "anyOf": [
@@ -2549,6 +2559,27 @@
           "area"
         ],
         "title": "PolygonShapeSummary",
+        "type": "object"
+      },
+      "ProductionPeriod": {
+        "description": "The days a farm produced in; a single date has `start == end`.",
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ProductionPeriod",
         "type": "object"
       },
       "RasterReport": {

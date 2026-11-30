@@ -1071,8 +1071,7 @@ export interface components {
             producerId: string;
             /** Production */
             production: number;
-            /** Productiondate */
-            productionDate: string;
+            productionPeriod: components["schemas"]["ProductionPeriod"];
             /** Productionquantityunit */
             productionQuantityUnit: string;
             /** Region */
@@ -1282,6 +1281,8 @@ export interface components {
             producerName: string;
             /** Productiondate */
             productionDate: string;
+            /** Productiondateend */
+            productionDateEnd?: string | null;
             /** Productionquantity */
             productionQuantity: number | string;
             /** Productionquantityunit */
@@ -1547,6 +1548,22 @@ export interface components {
              * @enum {string}
              */
             type: "polygon";
+        };
+        /**
+         * ProductionPeriod
+         * @description The days a farm produced in; a single date has `start == end`.
+         */
+        ProductionPeriod: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
         };
         /** RasterReport */
         RasterReport: {

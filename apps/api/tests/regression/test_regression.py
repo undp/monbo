@@ -80,7 +80,7 @@ def test_parse_response_keeps_the_full_farm_shape():
             "producer": "Caso 04 · Punto con superficie",
             "producerId": "",
             "cropType": "Café",
-            "productionDate": "2025-01-15",
+            "productionPeriod": {"start": "2025-01-15", "end": "2025-01-15"},
             "production": 100.0,
             "productionQuantityUnit": "kg",
             "country": "EC",
