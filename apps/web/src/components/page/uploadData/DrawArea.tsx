@@ -65,13 +65,13 @@ export const DrawArea: React.FC<{ disabled?: boolean; onClick: () => void }> = (
           gap: 0.75,
           borderRadius: "8px",
           padding: "5px 12px",
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: 600,
           color: FLOW_COLORS.white,
           backgroundColor: FLOW_COLORS.blue,
         }}
       >
-        <AddLocationAltOutlinedIcon sx={{ fontSize: 18 }} />
+        <AddLocationAltOutlinedIcon sx={{ fontSize: 20 }} />
         {t("common:farmsUpload:openMap")}
       </Box>
     </ButtonBase>

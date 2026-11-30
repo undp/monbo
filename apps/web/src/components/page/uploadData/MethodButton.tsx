@@ -82,7 +82,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         component="span"
         sx={{
           fontFamily: HEADING_FONT,
-          fontSize: 15,
+          fontSize: 14,
           fontWeight: 700,
           lineHeight: 1.2,
         }}
@@ -93,7 +93,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
       <Box
         component="span"
         className="method-description"
-        sx={{ fontSize: 12.5, lineHeight: 1.35 }}
+        sx={{ fontSize: 12, lineHeight: 1.35 }}
       >
         {description}
       </Box>

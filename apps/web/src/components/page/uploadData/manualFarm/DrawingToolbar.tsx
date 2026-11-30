@@ -40,7 +40,7 @@ const MODE_SWITCH = {
 } as const;
 
 // One height for every action, framed or not: the map below must not move as they change
-const SMALL = { height: 32, padding: "0 12px", fontSize: 13.5 } as const;
+const SMALL = { height: 32, padding: "0 12px", fontSize: 14 } as const;
 
 /**
  * The buttons above the map, in two rows from the start so the map doesn't move as
@@ -76,11 +76,11 @@ export const DrawingToolbar: React.FC<{
           sx={MODE_SWITCH}
         >
           <ToggleButton value="polygon">
-            <PentagonOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+            <PentagonOutlinedIcon aria-hidden sx={{ fontSize: 20 }} />
             {t("manualFarm:geometry:polygon")}
           </ToggleButton>
           <ToggleButton value="point">
-            <PlaceOutlinedIcon aria-hidden sx={{ fontSize: 18 }} />
+            <PlaceOutlinedIcon aria-hidden sx={{ fontSize: 20 }} />
             {t("manualFarm:geometry:point")}
           </ToggleButton>
         </ToggleButtonGroup>

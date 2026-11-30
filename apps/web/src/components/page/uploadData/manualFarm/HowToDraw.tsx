@@ -82,7 +82,7 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
             >
               <ChevronRightRoundedIcon
                 aria-hidden
-                sx={{ fontSize: 18, marginTop: "2px", color: FLOW_COLORS.leafDark }}
+                sx={{ fontSize: 20, marginTop: "2px", color: FLOW_COLORS.leafDark }}
               />
               {t(`manualFarm:howTo:steps:${step}`)}
             </Box>

@@ -11,6 +11,7 @@ const SWEPT_PATHS = [
   "components/reusable",
   "components/reusable/Header",
   "components/reusable/Modals",
+  "components/page/uploadData",
   "context",
 ];
 

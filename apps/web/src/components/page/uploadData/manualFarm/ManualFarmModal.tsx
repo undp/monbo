@@ -203,14 +203,14 @@ const ManualFarmModalContent: React.FC<
                 borderRadius: "10px",
                 backgroundColor: FLOW_COLORS.blue25,
                 border: `1px solid ${FLOW_COLORS.line}`,
-                fontSize: 13.5,
+                fontSize: 14,
                 lineHeight: 1.5,
                 color: FLOW_COLORS.ink2,
               }}
             >
               <TipsAndUpdatesOutlinedIcon
                 aria-hidden
-                sx={{ fontSize: 18, marginTop: "1px", color: FLOW_COLORS.leafDark }}
+                sx={{ fontSize: 20, marginTop: "1px", color: FLOW_COLORS.leafDark }}
               />
               {t(`manualFarm:instructions:${farm.instructionsKey}`)}
             </Box>
@@ -280,7 +280,7 @@ const ManualFarmModalContent: React.FC<
               alignItems: "center",
               gap: 0.75,
               marginRight: "auto",
-              fontSize: 13,
+              fontSize: 14,
               color: FLOW_COLORS.muted,
             }}
           >

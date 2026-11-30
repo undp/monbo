@@ -62,7 +62,7 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
           >
             <ChevronRightRoundedIcon
               aria-hidden
-              sx={{ fontSize: 18, color: FLOW_COLORS.leafDark, marginTop: "1px" }}
+              sx={{ fontSize: 20, color: FLOW_COLORS.leafDark, marginTop: "1px" }}
             />
             {step}
           </Box>
