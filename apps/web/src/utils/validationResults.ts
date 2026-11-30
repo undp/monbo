@@ -208,27 +208,37 @@ export const reconcileManualValidations = (
   return { results: { ...results, farmResults }, dropped };
 };
 
-/** The summary cards above the results, each of them a filter of the table. */
-export type ResultsFilter = "ready" | "overlap" | "error";
-
-const RESULTS_FILTERS: ResultsFilter[] = ["ready", "overlap", "error"];
-
-/** The filter in the URL's `status`, or null for none (or an unknown one). */
-export const parseResultsFilter = (value: string | null): ResultsFilter | null =>
-  RESULTS_FILTERS.find((filter) => filter === value) ?? null;
+/** The summary cards above the results, each of them a count. */
+export type ValidationKpi = "ready" | "overlap" | "error";
 
 /**
- * Whether a farm counts in a summary card, and so shows when the card filters
- * the table: ready to analyze (valid, or validated manually), or still not valid
- * because of an overlap or of its geometry. A farm with both is in both.
+ * Whether a farm counts in a summary card: ready to analyze (valid, or validated
+ * manually), or still not valid because of an overlap or of its geometry. A farm
+ * with both counts in both.
  */
-export const matchesResultsFilter = (
-  view: FarmValidationView,
-  filter: ResultsFilter
-): boolean => {
-  if (filter === "ready") return view.status !== FarmValidationStatus.NOT_VALID;
+export const countsInKpi = (view: FarmValidationView, kpi: ValidationKpi): boolean => {
+  if (kpi === "ready") return view.status !== FarmValidationStatus.NOT_VALID;
   if (view.status !== FarmValidationStatus.NOT_VALID) return false;
-  return filter === "overlap"
+  return kpi === "overlap"
     ? view.overlaps.length > 0
     : view.geometryInconsistency !== null;
 };
+
+/** The results' tabs: they split the farms, with no farm in both. */
+export type ValidationTab = "valid" | "inconsistent";
+
+const VALIDATION_TABS: ValidationTab[] = ["valid", "inconsistent"];
+
+/** The tab a farm is in: inconsistent while it is not valid, else valid. */
+export const validationTabOf = (view: FarmValidationView): ValidationTab =>
+  view.status === FarmValidationStatus.NOT_VALID ? "inconsistent" : "valid";
+
+/** The tab in the URL's `status`, or null for none (or an unknown one). */
+export const parseValidationTab = (value: string | null): ValidationTab | null =>
+  VALIDATION_TABS.find((tab) => tab === value) ?? null;
+
+/** The tab to open on without a choice: the one with something to review. */
+export const defaultValidationTab = (views: FarmValidationView[]): ValidationTab =>
+  views.some((view) => validationTabOf(view) === "inconsistent")
+    ? "inconsistent"
+    : "valid";

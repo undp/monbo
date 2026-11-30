@@ -7,9 +7,11 @@ import type {
 import {
   farmValidationViews,
   manualValidationsOf,
-  matchesResultsFilter,
-  parseResultsFilter,
+  countsInKpi,
+  defaultValidationTab,
+  parseValidationTab,
   reconcileManualValidations,
+  validationTabOf,
   withFarmStatus,
 } from "./validationResults";
 
@@ -268,7 +270,7 @@ describe("reconcileManualValidations", () => {
   });
 });
 
-describe("the summary cards' filters", () => {
+describe("the summary cards and the tabs", () => {
   const views = farmValidationViews(
     ["A", "B", "C", "D"].map((id) => makeFarm({ id })),
     results({ A: "VALID", B: "NOT_VALID", C: "NOT_VALID", D: "VALID_MANUALLY" }, [
@@ -276,10 +278,8 @@ describe("the summary cards' filters", () => {
       invalid("C"),
     ])
   );
-  const idsOf = (filter: "ready" | "overlap" | "error") =>
-    views
-      .filter((view) => matchesResultsFilter(view, filter))
-      .map(({ farm }) => farm.id);
+  const idsOf = (kpi: "ready" | "overlap" | "error") =>
+    views.filter((view) => countsInKpi(view, kpi)).map(({ farm }) => farm.id);
 
   it("counts a farm validated manually as ready, not as overlapping", () => {
     expect(idsOf("ready")).toEqual(["A", "D"]);
@@ -287,9 +287,25 @@ describe("the summary cards' filters", () => {
     expect(idsOf("error")).toEqual(["C"]);
   });
 
-  it("reads only the known filters from the URL", () => {
-    expect(parseResultsFilter("overlap")).toBe("overlap");
-    expect(parseResultsFilter("all")).toBeNull();
-    expect(parseResultsFilter(null)).toBeNull();
+  it("puts a farm in the inconsistent tab only while it is not valid", () => {
+    expect(views.map(validationTabOf)).toEqual([
+      "valid",
+      "inconsistent",
+      "inconsistent",
+      "valid",
+    ]);
+  });
+
+  it("reads only the tabs of the URL", () => {
+    expect(parseValidationTab("valid")).toBe("valid");
+    expect(parseValidationTab("inconsistent")).toBe("inconsistent");
+    ["overlap", "ready", "all", null].forEach((value) =>
+      expect(parseValidationTab(value)).toBeNull()
+    );
+  });
+
+  it("opens on the inconsistent tab only when there is an inconsistent farm", () => {
+    expect(defaultValidationTab(views)).toBe("inconsistent");
+    expect(defaultValidationTab([views[0], views[3]])).toBe("valid");
   });
 });

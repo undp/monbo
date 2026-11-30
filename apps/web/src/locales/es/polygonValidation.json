@@ -16,10 +16,8 @@
     "inconsistentSheet": "Polígonos inconsistentes"
   },
   "manualValidation": {
-    "snackbarAlert": {
-      "included": "incluido en la validación manual",
-      "excluded": "excluido de la validación manual"
-    }
+    "movedToValid": "{{id}} pasó a Polígonos válidos",
+    "movedToInconsistent": "{{id}} volvió a Polígonos inconsistentes"
   },
   "uploadDataPage": {
     "loadingText": "Cargando los datos",
@@ -55,7 +53,12 @@
     "title": "Resultado de la validación",
     "items_one": "{{count}} elemento",
     "items_other": "{{count}} elementos",
-    "showAll": "Mostrar todos",
+    "tabs": {
+      "valid": "Polígonos válidos ({{amount}})",
+      "inconsistent": "Polígonos inconsistentes ({{amount}})"
+    },
+    "emptyValid": "No hay polígonos válidos.",
+    "emptyInconsistent": "No hay polígonos inconsistentes.",
     "addMore": "Agregar más polígonos",
     "review": "Revisar",
     "reviewFarm": "Revisar {{id}}",
@@ -81,6 +84,10 @@
       "tooFewPoints": "El polígono tiene menos de 3 vértices",
       "holeOutside": "Un hueco queda fuera del polígono",
       "invalidGeometry": "La geometría no es válida"
+    },
+    "statusKinds": {
+      "overlap": "Superposición",
+      "geometryError": "Error de geometría"
     }
   },
   "farmOverlapsModal": {

@@ -16,10 +16,8 @@
     "inconsistentSheet": "Inconsistent polygons"
   },
   "manualValidation": {
-    "snackbarAlert": {
-      "included": "included in manual validation",
-      "excluded": "excluded from manual validation"
-    }
+    "movedToValid": "{{id}} moved to Valid polygons",
+    "movedToInconsistent": "{{id}} moved back to Inconsistent polygons"
   },
   "uploadDataPage": {
     "loadingText": "Loading the data",
@@ -55,7 +53,12 @@
     "title": "Validation result",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
-    "showAll": "Show all",
+    "tabs": {
+      "valid": "Valid polygons ({{amount}})",
+      "inconsistent": "Inconsistent polygons ({{amount}})"
+    },
+    "emptyValid": "There are no valid polygons.",
+    "emptyInconsistent": "There are no inconsistent polygons.",
     "addMore": "Add more polygons",
     "review": "Review",
     "reviewFarm": "Review {{id}}",
@@ -81,6 +84,10 @@
       "tooFewPoints": "The polygon has fewer than 3 vertices",
       "holeOutside": "A hole lies outside the polygon",
       "invalidGeometry": "The geometry is not valid"
+    },
+    "statusKinds": {
+      "overlap": "Overlap",
+      "geometryError": "Geometry error"
     }
   },
   "farmOverlapsModal": {

@@ -83,11 +83,12 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
       prev ? withFarmStatus(prev, farm.id, status) : prev
     );
     openSnackbar({
-      message: `${t("common:polygon")} ${farm.id} ${t(
+      message: t(
         validated
-          ? "polygonValidation:manualValidation:snackbarAlert:excluded"
-          : "polygonValidation:manualValidation:snackbarAlert:included"
-      )}`,
+          ? "polygonValidation:manualValidation:movedToInconsistent"
+          : "polygonValidation:manualValidation:movedToValid",
+        { id: farm.id, interpolation: { escapeValue: false } }
+      ),
       type: "info",
     });
   };
