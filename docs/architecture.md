@@ -182,6 +182,37 @@ lists the row's problems, and it is focusable, with an accessible name that says
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
 
+**Production dates.** A farm has a production date and, only for a range, an end
+date: the templates' optional "Fecha producción fin" / "Production end date" column,
+right after "Fecha producción"; `productionDateEnd` · `FECHA_FIN` in a geo file; the
+manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
+with one reader, `readProductionDay` in `utils/productionDate.ts`:
+
+- text must be `yyyy-mm-dd` or `dd/mm/yyyy`, always **day first**, in every language
+  (`05/03/2024` is 5 March); anything else is never guessed;
+- an Excel date cell is the day it shows, in any browser time zone;
+- a date-time without a zone (how `POST /farms/import` returns a geo file's date
+  field) is its date part;
+- a date-time with a zone (`Z`, `+01:00`, as Monbo's exports wrote it before November
+  2026) is the UTC day of its nearest UTC midnight, the instant plus 12 hours. So a
+  local-midnight instant exported anywhere between UTC-11 and UTC+11 reads as the
+  exporter's day in every browser.
+
+A date that can't be read, or an end before the start, is a problem of its row or
+feature: the message quotes the value and both formats, and the file can't be
+uploaded. A missing end column or attribute, or an empty end, means a single date, so
+older templates and files still work. The four templates keep columns C and D as text
+(`@`) from row 4, so a spreadsheet in a month-first locale doesn't turn `05/03/2024`
+into 3 May before Monbo reads it.
+
+`/farms/parse` checks the same two formats again (`validate_production_period` in
+`app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid
+date or an end before the start. It returns `FarmData.productionPeriod` as
+`{start, end}` days; a single date has `end` equal to `start`, and there is no
+`productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
+"start a end" / "start to end" for a range (`formatProductionPeriod` in
+`utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
+
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is
 in `apps/web/src/content/documentation/{es,en}/upload.md`: update it whenever the
@@ -236,10 +267,11 @@ and only as a number: a string such as `"3"` is read as 0. So the download write
 `Area` as a number, the farm's area in hectares, not rounded, for points and polygons,
 and leaves it out when the API couldn't compute the area (`null` or `-1`). The Excel
 downloads write the same value in their area column (`areaHectares` in
-`utils/download.ts`). Both write `productionDate` as the calendar day the app shows
-(`yyyy-MM-dd`, `calendarDay` in `utils/dates.ts`), not the UTC instant stored for a
-date read from an Excel cell or the manual form; a date the app can't read is written
-as it was typed. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
+`utils/download.ts`). Both write the farm's `productionPeriod` (see "Production
+dates" above): `productionDate` is its `start` day and `productionDateEnd` its `end`
+day, both `yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out
+and the Excel leaves its column empty, so a download uploads again as the same
+period. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
 then gets the default 1 ha; a polygon's area is always computed).
 
