@@ -104,7 +104,7 @@ const theme = createTheme({
       mintStrong: "#d6ecdf",
       ink: "#0b2545",
       inkSecondary: "#3d5873",
-      muted: "#6b8299",
+      muted: "#546a80",
       line: "#e2ecf5",
       fieldLine: "#b6c6d6",
       blue: "#0d64a0",
@@ -114,9 +114,9 @@ const theme = createTheme({
       // Country silhouettes in the start bar, before they are chosen
       silhouette: "#8aa3bb",
       categories: {
-        deforestation: { main: "#2f8f5e", tint: "#e5f3ea" },
-        protectedAreas: { main: "#0f7c86", tint: "#e0f2f3" },
-        agriculturalFrontier: { main: "#a8741a", tint: "#f8eedb" },
+        deforestation: { main: "#1f6e45", tint: "#e5f3ea" },
+        protectedAreas: { main: "#0b646c", tint: "#e0f2f3" },
+        agriculturalFrontier: { main: "#7a5210", tint: "#f8eedb" },
       },
     },
   },
@@ -163,6 +163,8 @@ const theme = createTheme({
   },
   typography: {
     fontFamily: "var(--font-roboto)",
+    h1: { fontSize: 42 },
+    h2: { fontSize: 28 },
     h3: {
       fontSize: 20,
       lineHeight: "27px",
@@ -171,6 +173,8 @@ const theme = createTheme({
       fontSize: 16,
       lineHeight: "23px",
     },
+    h5: { fontSize: 20 },
+    h6: { fontSize: 16 },
   },
 });
 

@@ -22,7 +22,8 @@ export const FLOW_COLORS = {
   blue25: "#f4f9fd",
   ink: "#0b2545",
   ink2: "#3d5873",
-  muted: "#6b8299",
+  /** Secondary text: 5.60:1 on white, 4.90:1 on `blue50`, the tightest it is drawn on. */
+  muted: "#546a80",
   line: "#e2ecf5",
   /** A primary button's hover. */
   blueDark: "#0a4f7e",
@@ -42,9 +43,11 @@ export const FLOW_COLORS = {
   idleIconBackground: "#eceff3",
   idleIcon: "#7a8a99",
   pageBackground: "#f6faf8",
-  ok: "#2e9e5b",
+  /** "Listo" text: 4.69:1 on `okBackground`. */
+  ok: "#1e7a45",
   okBackground: "#e3f4ea",
-  warn: "#a85f00",
+  /** The overlap warning text: 6.00:1 on `warnBackground`. */
+  warn: "#8a4d00",
   warnBackground: "#fff1dc",
   bad: "#b83227",
   badBackground: "#fdeceb",

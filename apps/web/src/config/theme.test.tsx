@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { Button } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "@/test/contrast";
+import { TYPE_SCALE } from "./typeScale";
 import theme from "./theme";
 
 const renderButton = (props: React.ComponentProps<typeof Button>) =>
@@ -48,5 +50,48 @@ describe("theme result colors", () => {
       neutralBackground: "#eef2f6",
       layerTile: "#ff0000",
     });
+  });
+});
+
+describe("theme landing text colors", () => {
+  const { landing } = theme.palette;
+
+  it("keep the secondary text at 4.5:1 on white and on the page background", () => {
+    for (const background of ["#ffffff", landing.background]) {
+      expect(contrastRatio(landing.muted, background), `muted on ${background}`).toBeGreaterThanOrEqual(
+        4.5
+      );
+    }
+  });
+
+  it.each(Object.entries(landing.categories))(
+    "keep the %s chip at 4.5:1 on its tint",
+    (name, { main, tint }) => {
+      expect(contrastRatio(main, tint), `${name} ${main} on ${tint}`).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+});
+
+describe("theme typography", () => {
+  const variants = [
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "subtitle1",
+    "subtitle2",
+    "body1",
+    "body2",
+    "button",
+    "caption",
+    "overline",
+  ] as const;
+
+  it.each(variants)("sets %s to a size of the scale", (variant) => {
+    const size = theme.typography[variant].fontSize;
+    const px = typeof size === "string" ? parseFloat(size) * (size.endsWith("rem") ? 16 : 1) : size;
+    expect(TYPE_SCALE as readonly (number | undefined)[]).toContain(px);
   });
 });
