@@ -13,6 +13,7 @@ const LOCALES: TestLocale[] = ["es", "en"];
 const COUNTRY = "CR";
 const POLYGON = "[[[-84.37,10.14],[-84.36,10.14],[-84.36,10.15],[-84.37,10.14]]]";
 const PRODUCTION_DATE = new Date(2024, 10, 25);
+const PRODUCTION_DATE_END = new Date(2025, 4, 31);
 
 const templateBytes = (locale: TestLocale) =>
   readPublicFile(getUploadFileTemplatePath(locale).replace(/^\//, ""));
@@ -23,6 +24,7 @@ const FARM_ROW = [
   "F01",
   "Ana Pérez",
   PRODUCTION_DATE,
+  PRODUCTION_DATE_END,
   48.5,
   "kg",
   "Alajuela",
@@ -76,7 +78,8 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
     expect(farm).toEqual({
       id: "F01",
       producerName: "Ana Pérez",
-      productionDate: farm.productionDate,
+      productionDate: "2024-11-25",
+      productionDateEnd: "2025-05-31",
       productionQuantity: 48.5,
       productionQuantityUnit: "kg",
       region: "Alajuela",
@@ -91,10 +94,19 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
         { name: "Permiso de uso de tierras", url: "https://example.org/permiso" },
       ],
     });
-    // An ISO string for the same local day the cell holds.
-    expect(new Date(farm.productionDate as string).getTime()).toBe(
-      PRODUCTION_DATE.getTime()
+  });
+
+  it("shows the date format and the end-date column in the template", () => {
+    const workbook = XLSX.read(templateBytes(locale), { type: "array" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const format = locale === "es" ? "dd/mm/aaaa" : "dd/mm/yyyy";
+    expect(sheet["D2"].v).toBe(
+      locale === "es" ? "Fecha producción fin" : "Production end date"
     );
+    expect(sheet["D1"]).toBeUndefined();
+    expect(sheet["C3"].v).toContain(format);
+    expect(sheet["C3"].v).toContain("25/11/2024");
+    expect(sheet["D3"].v).toContain(format);
   });
 
   it("doesn't recognize a renamed header", async () => {
@@ -111,26 +123,86 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
 describe.each(TIME_ZONES)("an uploaded production date in %s", (zone) => {
   inTimeZone(zone);
 
+  const loaded = async (edit: (sheet: XLSX.WorkSheet) => void) =>
+    load(filledTemplate("es", edit), "es");
+
   const shownDate = async (edit: (sheet: XLSX.WorkSheet) => void) => {
-    const { data } = await load(filledTemplate("es", edit), "es");
+    const { data } = await loaded(edit);
     return shortFormatDateByLanguage(data[0].productionDate as string, "es");
   };
 
   it("is the day of a date cell", async () => {
-    const shown = await shownDate((sheet) => {
+    const edit = (sheet: XLSX.WorkSheet) => {
       // Built here, after the zone is set: a date cell holds a local day.
       XLSX.utils.sheet_add_aoa(sheet, [[new Date(2025, 0, 15)]], {
         origin: "C4",
         cellDates: true,
       });
-    });
-    expect(shown).toBe("15-01-2025");
+    };
+    expect(await shownDate(edit)).toBe("15-01-2025");
+    expect((await loaded(edit)).data[0].productionDate).toBe("2025-01-15");
   });
 
   it("is the day of a text cell, as in regression_farms.xlsx", async () => {
-    const shown = await shownDate((sheet) => {
+    const edit = (sheet: XLSX.WorkSheet) => {
       sheet["C4"] = { t: "s", v: "2025-01-15" };
+    };
+    expect(await shownDate(edit)).toBe("15-01-2025");
+    expect((await loaded(edit)).data[0].productionDate).toBe("2025-01-15");
+  });
+
+  it("reads day-first text as the day written, not the month", async () => {
+    const { data, errorMessages } = await loaded((sheet) => {
+      sheet["C4"] = { t: "s", v: "05/03/2024" };
     });
-    expect(shown).toBe("15-01-2025");
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionDate).toBe("2024-03-05");
+  });
+
+  it("reads a production range", async () => {
+    const { data, errorMessages } = await loaded((sheet) => {
+      sheet["C4"] = { t: "s", v: "2024-01-01" };
+      sheet["D4"] = { t: "s", v: "2024-06-30" };
+    });
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionDate).toBe("2024-01-01");
+    expect(data[0].productionDateEnd).toBe("2024-06-30");
+  });
+
+  it("reports month-first text on its row", async () => {
+    const { errorMessages } = await loaded((sheet) => {
+      sheet["C4"] = { t: "s", v: "03/25/2024" };
+    });
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("4");
+    expect(errorMessages[0]).toContain("03/25/2024");
+    expect(errorMessages[0]).toContain("dd/mm/aaaa");
+  });
+
+  it("gives a single date to a sheet without the end-date column", async () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["", "OBLIGATORIO"],
+      [
+        "ID",
+        "Nombre productor",
+        "Fecha producción",
+        "Cantidad producción",
+        "Unidad cantidad producción",
+        "Tipo de cultivo",
+        "Formato coordenadas",
+        "Tipo geometría",
+        "Coordenadas finca",
+      ],
+      ["Ejemplo"],
+      ["F01", "Ana Pérez", "05/03/2024", 48.5, "kg", "Café", "GeoJSON", "Polygon", POLYGON],
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    const { data, errorMessages } = await load(toFile(bytes, "old.xlsx"), "es");
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionDate).toBe("2024-03-05");
+    expect(data[0].productionDateEnd).toBeUndefined();
   });
 });

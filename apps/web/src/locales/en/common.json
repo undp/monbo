@@ -82,6 +82,9 @@
     "mandatoryDataMissing": "Missing mandatory data ({{header}}) in row {{row}}",
     "invalidCoordinatesFormat": "Invalid coordinates format in row {{row}}",
     "invalidGeometryType": "Invalid geometry type in row {{row}}",
+    "invalidProductionDate": "Invalid production date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "invalidProductionDateEnd": "Invalid production end date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "productionDateRange": "The production end date is before the start date in row {{row}}",
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
     "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country."
   },
@@ -102,6 +105,9 @@
   "geoFile": {
     "featureLabel": "feature {{position}}",
     "featureLabelWithId": "feature {{position}} (ID {{id}})",
+    "invalidProductionDate": "Invalid production date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "invalidProductionDateEnd": "Invalid production end date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "productionDateRange": "The production end date is before the start date in {{feature}}",
     "mandatoryAttributeMissing": "Missing mandatory data ({{attribute}}) in {{feature}}",
     "issues": {
       "unsupported_format": "Unsupported file type ({{extension}}). Upload the Excel template, a GeoJSON, KML, KMZ or a zipped Shapefile",
@@ -122,11 +128,12 @@
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Mandatory",
-      "notes": "The Excel template's headers and the EUDR names (ProducerName, Area) are accepted too, so a GeoJSON downloaded from Monbo can be uploaded again as it is. In KML/KMZ, without an id the placemark's name is used. The Shapefile goes in a .zip with its .prj and can carry polygons and points as two Shapefiles.",
+      "notes": "The Excel template's headers and the EUDR names (ProducerName, Area) are accepted too, so a GeoJSON downloaded from Monbo can be uploaded again as it is. In KML/KMZ, without an id the placemark's name is used. Dates are written dd/mm/yyyy or yyyy-mm-dd, day first. The Shapefile goes in a .zip with its .prj and can carry polygons and points as two Shapefiles.",
       "fields": {
         "id": "Farm ID",
         "producerName": "Producer name",
         "productionDate": "Production date",
+        "productionDateEnd": "Production end date (only for a range)",
         "productionQuantity": "Production quantity",
         "productionQuantityUnit": "Production measurement unit",
         "cropType": "Crop type",

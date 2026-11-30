@@ -32,9 +32,9 @@ The **area declared** in the Excel or in the geo file, or **1 ha** if none is gi
 **Attribute names.** In "Geo file", each farm's data is read from these attributes (in GeoJSON, KML or KMZ · in a Shapefile). Case doesn't matter.
 
 - Required: producer (`producerName` · `PRODUCTOR`), production date (`productionDate` · `FECHA_PROD`), quantity (`productionQuantity` · `CANTIDAD`), unit (`productionQuantityUnit` · `UNIDAD`) and crop (`cropType` · `CULTIVO`).
-- Optional: ID (`id` · `ID`), area in hectares (`area` · `AREA_HA`), region (`region` · `REGION`), association (`association` · `ASOCIACION`) and country (`ProducerCountry` · `PAIS`), which is only checked against the selected country.
+- Optional: production end date (`productionDateEnd` · `FECHA_FIN`), only for a range; ID (`id` · `ID`), area in hectares (`area` · `AREA_HA`), region (`region` · `REGION`), association (`association` · `ASOCIACION`) and country (`ProducerCountry` · `PAIS`), which is only checked against the selected country.
 
-The Excel template's headers and the EUDR GeoJSON names (`ProducerName`, `Area`, `ProducerCountry`) are accepted too. A GeoJSON downloaded from Monbo can be uploaded again as it is. In a KML or KMZ with no ID attribute, the farm's ID is the placemark's name. An area of 0 counts as not given.
+The Excel template's headers and the EUDR GeoJSON names (`ProducerName`, `Area`, `ProducerCountry`) are accepted too. A GeoJSON downloaded from Monbo can be uploaded again as it is. In a KML or KMZ with no ID attribute, the farm's ID is the placemark's name. An area of 0 counts as not given. Dates are written `dd/mm/yyyy` or `yyyy-mm-dd`, day first.
 
 **Coordinate systems.** A geo file in another system (UTM, for example) is converted to WGS84 when it is read. A GeoJSON, KML or KMZ with no declared system is read as WGS84. A Shapefile **without its `.prj` file is rejected**, because without it there is no way to know where its coordinates are. Heights (Z) are dropped.
 

@@ -32,9 +32,9 @@ La **superficie declarada** en el Excel o en el archivo geográfico, o **1 ha** 
 **Nombres de atributos.** En «Archivo geográfico», los datos de cada finca se leen de estos atributos (en GeoJSON, KML o KMZ · en Shapefile). Las mayúsculas no importan.
 
 - Obligatorios: productor (`producerName` · `PRODUCTOR`), fecha de producción (`productionDate` · `FECHA_PROD`), cantidad (`productionQuantity` · `CANTIDAD`), unidad (`productionQuantityUnit` · `UNIDAD`) y cultivo (`cropType` · `CULTIVO`).
-- Opcionales: ID (`id` · `ID`), superficie en hectáreas (`area` · `AREA_HA`), región (`region` · `REGION`), asociación (`association` · `ASOCIACION`) y país (`ProducerCountry` · `PAIS`), que solo se compara con el país elegido.
+- Opcionales: fecha de fin de producción (`productionDateEnd` · `FECHA_FIN`), solo si es un rango; ID (`id` · `ID`), superficie en hectáreas (`area` · `AREA_HA`), región (`region` · `REGION`), asociación (`association` · `ASOCIACION`) y país (`ProducerCountry` · `PAIS`), que solo se compara con el país elegido.
 
-También se aceptan los encabezados de la plantilla Excel y los nombres del GeoJSON de la EUDR (`ProducerName`, `Area`, `ProducerCountry`). Un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En un KML o KMZ sin atributo de ID, el ID de la finca es el nombre del elemento (placemark). Una superficie de 0 cuenta como no indicada.
+También se aceptan los encabezados de la plantilla Excel y los nombres del GeoJSON de la EUDR (`ProducerName`, `Area`, `ProducerCountry`). Un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En un KML o KMZ sin atributo de ID, el ID de la finca es el nombre del elemento (placemark). Una superficie de 0 cuenta como no indicada. Las fechas se escriben `dd/mm/aaaa` o `aaaa-mm-dd`, con el día primero.
 
 **Sistemas de coordenadas.** Un archivo geográfico en otro sistema (por ejemplo, UTM) se convierte a WGS84 al leerlo. Un GeoJSON, KML o KMZ sin sistema declarado se lee como WGS84. Un Shapefile **sin su archivo `.prj` se rechaza**, porque sin él no se sabe dónde están sus coordenadas. Las alturas (Z) se descartan.
 

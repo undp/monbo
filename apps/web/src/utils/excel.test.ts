@@ -127,4 +127,30 @@ describe("validateRows", () => {
     const data = [validRow({ cropType: null }), validRow({ coordinatesFormat: "KML" })];
     expect((await rows(data)).flat()).toEqual(await validate(data));
   });
+
+  it("reports an unreadable end date with its row", async () => {
+    expect(await rows([validRow({ productionDateEnd: "13/13/2024" })])).toEqual([
+      [
+        "Fecha de fin de producción inválida (13/13/2024) en la fila 4. Usa dd/mm/aaaa o aaaa-mm-dd",
+      ],
+    ]);
+  });
+
+  it("reports an end date before the start date", async () => {
+    expect(
+      await rows([
+        validRow({ productionDate: "2024-06-30", productionDateEnd: "2024-01-01" }),
+      ])
+    ).toEqual([
+      ["La fecha de fin de producción es anterior a la de inicio en la fila 4"],
+    ]);
+  });
+
+  it("accepts an end date on the start date", async () => {
+    expect(
+      await rows([
+        validRow({ productionDate: "2024-06-30", productionDateEnd: "2024-06-30" }),
+      ])
+    ).toEqual([[]]);
+  });
 });
