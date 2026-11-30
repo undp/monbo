@@ -11,6 +11,14 @@ export const FLOW_TABLE_FRAME = {
   backgroundColor: FLOW_COLORS.white,
 } as const;
 
+/** A results table's frame: the window scrolls it; from md up it clips instead of scrolling sideways. */
+export const RESULTS_TABLE_FRAME = {
+  ...FLOW_TABLE_FRAME,
+  overflow: undefined,
+  overflowX: { xs: "auto", md: "clip" },
+  overflowY: "visible",
+} as const;
+
 /**
  * Small uppercase headers on a light band, and roomy rows. Long texts wrap, so the
  * table fits its card instead of scrolling sideways.

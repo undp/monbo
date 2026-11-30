@@ -55,12 +55,15 @@ describe("LayerResultsSection", () => {
     expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=table");
   });
 
-  it("keeps the header in view while the table scrolls inside its frame", async () => {
+  it("lets the page scroll the table", async () => {
     await renderSection("table");
 
+    const region = screen.getByRole("region", { name: "Resultado por polígono y capa" });
+    expect(["", "none"]).toContain(getComputedStyle(region).maxHeight);
     const frame = screen.getByTestId("results-frame");
-    expect(getComputedStyle(frame).overflow).toBe("auto");
-    expect(frame.contains(screen.getByRole("table"))).toBe(true);
-    expect(getComputedStyle(frame.querySelector("thead")!).position).toBe("sticky");
+    expect(getComputedStyle(frame).overflowY).toBe("visible");
+    const head = frame.querySelector("thead")!;
+    expect(getComputedStyle(head).position).toBe("sticky");
+    expect(getComputedStyle(head).top).toBe("64px");
   });
 });

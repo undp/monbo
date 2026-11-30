@@ -16,7 +16,6 @@ import { Text } from "@/components/reusable/Text";
 import { MomboIcon } from "@/components/icons/MomboIcon";
 import { FarmTypeLabel } from "@/components/page/flow/FarmTypeLabel";
 import { FlowSection } from "@/components/page/flow/FlowSection";
-import { RESULTS_SECTION_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
 import { FLOW_TABLE_ID } from "@/components/page/flow/flowTable";
@@ -436,12 +435,6 @@ export const ValidationResultsTable: React.FC = () => {
       subtitle={subtitle}
       icon={<PentagonOutlinedIcon />}
       action={actions}
-      // As tall as its rows, up to the viewport: from there the table scrolls
-      sx={{
-        maxHeight: RESULTS_SECTION_HEIGHT,
-        display: "flex",
-        flexDirection: "column",
-      }}
     >
       <Tabs
         value={tab}
@@ -468,11 +461,7 @@ export const ValidationResultsTable: React.FC = () => {
           />
         ))}
       </Tabs>
-      <Box
-        role="tabpanel"
-        aria-labelledby={tabId(tab)}
-        sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "0 1 auto" }}
-      >
+      <Box role="tabpanel" aria-labelledby={tabId(tab)}>
         <FlowDataTable
           rows={rows}
           rowKey={({ farm }) => farm.id}

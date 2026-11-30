@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
   IconButton,
@@ -16,10 +16,11 @@ import {
 } from "@mui/material";
 import FilterAltIcon from "@mui/icons-material/FilterAlt";
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { FLOW_TABLE_FRAME, FLOW_TABLE_SX } from "@/components/page/flow/flowTable";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
+import { FLOW_TABLE_SX, RESULTS_TABLE_FRAME } from "@/components/page/flow/flowTable";
 import { ColumnFilterMenu } from "@/components/page/flow/ColumnFilterMenu";
 import type { HeaderGroup, SortBy } from "@/components/reusable/Table";
 import {
@@ -66,10 +67,10 @@ interface FlowDataTableProps<T> {
 }
 
 /**
- * A results table in the flow's look: sticky header and footer inside its own
- * scrolling frame, sort and Excel-like filters from the column headers, and from
- * `VIRTUALIZE_FROM` rows on only the rows in view in the page. It filters and sorts
- * `rows` itself; the page keeps the sort and the filters.
+ * A results table in the flow's look: it scrolls with the page, under a sticky header
+ * and over a sticky footer, with sort from the column headers, Excel-like filters, and
+ * from `VIRTUALIZE_FROM` rows on only the rows in view in the window. It filters and
+ * sorts `rows` itself; the page keeps the sort and the filters.
  */
 export function FlowDataTable<T>({
   rows,
@@ -86,7 +87,8 @@ export function FlowDataTable<T>({
   "aria-label": ariaLabel,
 }: FlowDataTableProps<T>) {
   const { t } = useTranslation();
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
   const [menu, setMenu] = useState<{
     column: FlowColumn<T>;
     anchor: HTMLElement;
@@ -99,23 +101,34 @@ export function FlowDataTable<T>({
 
   const virtualize = shown.length > VIRTUALIZE_FROM;
   // eslint-disable-next-line react-hooks/incompatible-library -- its functions are read during render, never memoized
-  const virtualizer = useVirtualizer({
+  const virtualizer = useWindowVirtualizer({
     count: shown.length,
-    getScrollElement: () => scrollRef.current,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: 8,
     enabled: virtualize,
-    // Before the first measure (and in tests): a frame's worth of rows
-    initialRect: { width: 0, height: 600 },
+    scrollMargin,
+    // Before the first measure (and in tests): a window's worth of rows
+    initialRect: { width: 0, height: 768 },
   });
+
+  // The body's distance from the document's top: rows are placed from there.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const body = bodyRef.current;
+      if (body) setScrollMargin(body.getBoundingClientRect().top + window.scrollY);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [shown.length]);
 
   const items = virtualize ? virtualizer.getVirtualItems() : null;
   const positions = items
     ? items.map(({ index }) => index)
     : shown.map((_, index) => index);
-  const spaceAbove = items?.length ? items[0].start : 0;
+  const spaceAbove = items?.length ? items[0].start - scrollMargin : 0;
   const spaceBelow = items?.length
-    ? virtualizer.getTotalSize() - items[items.length - 1].end
+    ? virtualizer.getTotalSize() - (items[items.length - 1].end - scrollMargin)
     : 0;
   const spacer = (height: number) =>
     height > 0 && (
@@ -138,13 +151,10 @@ export function FlowDataTable<T>({
 
   return (
     <Box
-      ref={scrollRef}
       data-testid="results-frame"
       sx={{
-        ...FLOW_TABLE_FRAME,
+        ...RESULTS_TABLE_FRAME,
         ...FLOW_TABLE_SX,
-        flex: "0 1 auto",
-        minHeight: 0,
         // The category row: its labels on the band, with no line under them
         ...(headerGroups && {
           "& thead tr:first-of-type th": { paddingBottom: 0.5, borderBottom: 0 },
@@ -157,7 +167,12 @@ export function FlowDataTable<T>({
         aria-rowcount={virtualize ? rowCount : undefined}
       >
         <TableHead
-          sx={{ position: "sticky", top: 0, zIndex: 2, backgroundColor: FLOW_COLORS.white }}
+          sx={{
+            position: "sticky",
+            top: APP_HEADER_HEIGHT,
+            zIndex: 2,
+            backgroundColor: FLOW_COLORS.white,
+          }}
         >
           {headerGroups && (
             <TableRow aria-rowindex={rowIndex(1)}>
@@ -188,6 +203,7 @@ export function FlowDataTable<T>({
                         active={order !== null}
                         direction={order ?? "asc"}
                         onClick={() => onSortChange(cycleSort(sort, column.attr))}
+                        sx={{ minHeight: 24 }}
                       >
                         {column.header}
                       </TableSortLabel>
@@ -203,7 +219,7 @@ export function FlowDataTable<T>({
                         onClick={(event) =>
                           setMenu({ column, anchor: event.currentTarget })
                         }
-                        sx={{ padding: 0.25 }}
+                        sx={{ padding: 0.25, minWidth: 24, minHeight: 24 }}
                       >
                         {isColumnFilterActive(rows, column, filters) ? (
                           <FilterAltIcon
@@ -220,7 +236,7 @@ export function FlowDataTable<T>({
             })}
           </TableRow>
         </TableHead>
-        <TableBody>
+        <TableBody ref={bodyRef}>
           {shown.length === 0 ? (
             <TableRow aria-rowindex={rowIndex(headerRows + 1)}>
               <TableCell colSpan={columns.length} sx={{ textAlign: "center" }}>
@@ -256,7 +272,11 @@ export function FlowDataTable<T>({
         </TableBody>
         {footer && (
           <TableFooter
-            sx={{ position: "sticky", bottom: 0, backgroundColor: "rgba(255, 255, 255, 0.7)" }}
+            sx={{
+              position: "sticky",
+              bottom: "var(--monbo-step-footer-height, 0px)",
+              backgroundColor: "rgba(255, 255, 255, 0.7)",
+            }}
           >
             <TableRow aria-rowindex={rowIndex(rowCount)}>
               {columns.map((column) => (
@@ -277,7 +297,6 @@ export function FlowDataTable<T>({
           columns={columns}
           filters={filters}
           onFiltersChange={onFiltersChange}
-          onSortChange={onSortChange}
           onClose={() => setMenu(null)}
         />
       )}

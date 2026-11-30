@@ -381,11 +381,13 @@ describe("ValidationResultsTable", () => {
     expect(screen.getByRole("button", { name: "Agregar más polígonos" })).toBeTruthy();
   });
 
-  it("scrolls the rows inside the frame only, so the header stays in view", async () => {
+  it("lets the page scroll the results", async () => {
     await renderTable();
 
-    const frame = screen.getByTestId("results-frame");
-    expect(getComputedStyle(frame).overflow).toBe("auto");
+    const region = screen.getByRole("region", { name: "Resultado de la validación" });
+    expect(["", "none"]).toContain(getComputedStyle(region).maxHeight);
+    const frame = within(region).getByTestId("results-frame");
+    expect(getComputedStyle(frame).overflowY).toBe("visible");
     expect(getComputedStyle(frame.querySelector("thead")!).position).toBe("sticky");
   });
 });

@@ -283,10 +283,6 @@
     "sheetName": "Análisis territorial"
   },
   "dataTable": {
-    "sortAsc": "Ordenar de A a Z",
-    "sortDesc": "Ordenar de Z a A",
-    "sortAscNumber": "Ordenar de menor a mayor",
-    "sortDescNumber": "Ordenar de mayor a menor",
     "search": "Buscar",
     "selectAll": "(Seleccionar todo)",
     "clear": "Limpiar",

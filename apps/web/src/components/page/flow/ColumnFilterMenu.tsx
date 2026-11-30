@@ -7,8 +7,6 @@ import {
   Checkbox,
   Divider,
   FormControlLabel,
-  MenuItem,
-  MenuList,
   Popover,
   TextField,
   Typography,
@@ -16,7 +14,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import type { FlowColumn } from "@/components/page/flow/FlowDataTable";
-import type { SortBy } from "@/components/reusable/Table";
 import {
   applyColumnFilters,
   distinctValues,
@@ -39,14 +36,13 @@ interface ColumnFilterMenuProps<T> {
   columns: FlowColumn<T>[];
   filters: ColumnFilters;
   onFiltersChange: (filters: ColumnFilters) => void;
-  onSortChange: (sort: SortBy) => void;
   onClose: () => void;
 }
 
 const normalize = (text: string) => removeDiacritics(text).toLowerCase();
 
 /**
- * A column's menu, like a spreadsheet's: sort, a search over the values, and a
+ * A column's menu, like a spreadsheet's: a search over the values, and a
  * checklist of them with their counts. The list holds the values of the rows the
  * other columns leave, so the filters cascade. Mount it only while open: its
  * ticks start from the column's current filter.
@@ -59,7 +55,6 @@ export function ColumnFilterMenu<T>({
   columns,
   filters,
   onFiltersChange,
-  onSortChange,
   onClose,
 }: ColumnFilterMenuProps<T>) {
   const { t } = useTranslation();
@@ -100,10 +95,6 @@ export function ColumnFilterMenu<T>({
       return next;
     });
 
-  const sortBy = (order: SortBy["order"]) => {
-    onSortChange({ attr, order });
-    onClose();
-  };
   const apply = () => {
     onFiltersChange(
       withColumnHidden(
@@ -123,7 +114,6 @@ export function ColumnFilterMenu<T>({
     onClose();
   };
 
-  const numeric = column.sortKind === "number";
   return (
     <Popover
       open
@@ -134,19 +124,6 @@ export function ColumnFilterMenu<T>({
         paper: { "aria-label": name, sx: { width: 280, maxWidth: "calc(100vw - 32px)" } },
       }}
     >
-      {column.sortValue && (
-        <>
-          <MenuList dense>
-            <MenuItem onClick={() => sortBy("asc")}>
-              {t(numeric ? "common:dataTable.sortAscNumber" : "common:dataTable.sortAsc")}
-            </MenuItem>
-            <MenuItem onClick={() => sortBy("desc")}>
-              {t(numeric ? "common:dataTable.sortDescNumber" : "common:dataTable.sortDesc")}
-            </MenuItem>
-          </MenuList>
-          <Divider />
-        </>
-      )}
       <Box sx={{ padding: 1.5, paddingBottom: 0.5 }}>
         <TextField
           autoFocus

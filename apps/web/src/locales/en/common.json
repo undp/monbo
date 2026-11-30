@@ -283,10 +283,6 @@
     "sheetName": "Territorial analysis"
   },
   "dataTable": {
-    "sortAsc": "Sort A to Z",
-    "sortDesc": "Sort Z to A",
-    "sortAscNumber": "Sort smallest to largest",
-    "sortDescNumber": "Sort largest to smallest",
     "search": "Search",
     "selectAll": "(Select all)",
     "clear": "Clear",

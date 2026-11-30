@@ -70,10 +70,6 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
       subtitle={t("territorialAnalysis:results.byPolygonSubtitle")}
       icon={<GridViewOutlinedIcon />}
       action={actions}
-      // The table: as tall as its rows, up to the viewport, from where it scrolls
-      sx={
-        onMap ? undefined : { maxHeight: RESULTS_SECTION_HEIGHT, display: "flex", flexDirection: "column" }
-      }
     >
       {onMap ? (
         <Box

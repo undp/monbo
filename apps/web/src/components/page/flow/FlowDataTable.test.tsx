@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SortBy } from "@/components/reusable/Table";
 import { createTestI18n } from "@/test/i18n";
 import type { ColumnFilters } from "@/utils/dataTable";
 import { FlowDataTable, type FlowColumn } from "./FlowDataTable";
+import { APP_HEADER_HEIGHT } from "./flowLayoutSizes";
+import { RESULTS_TABLE_FRAME } from "./flowTable";
 
 interface Row {
   id: string;
@@ -95,25 +97,42 @@ const press = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 const menuClosed = () =>
   waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
 
-afterEach(() => vi.restoreAllMocks());
+const manyRows = (length: number): Row[] =>
+  Array.from({ length }, (_, index) => ({
+    id: String(index),
+    producer: `P${index}`,
+    crop: "Café",
+    n: index,
+  }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+});
 
 describe("FlowDataTable layout", () => {
   it("renders only the rows in view from 100 rows on", async () => {
-    // jsdom lays nothing out: a 600 px frame, and rows of one line each
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    // jsdom lays nothing out: the window is 768 px tall, and rows are one line each
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(57);
-    const many = Array.from({ length: 1000 }, (_, index) => ({
-      id: String(index),
-      producer: `P${index}`,
-      crop: "Café",
-      n: index,
-    }));
-    await renderTable({ rows: many });
+    await renderTable({ rows: manyRows(1000) });
 
     const rendered = bodyRows().filter((row) => row.getAttribute("aria-hidden") === null);
     expect(rendered.length).toBeGreaterThan(0);
     expect(rendered.length).toBeLessThan(100);
     expect(screen.getByRole("table").getAttribute("aria-rowcount")).toBe("1001");
+  });
+
+  it("follows the page's scroll", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(57);
+    await renderTable({ rows: manyRows(1000) });
+
+    act(() => {
+      Object.defineProperty(window, "scrollY", { value: 28500, configurable: true });
+      fireEvent.scroll(window);
+    });
+
+    expect(screen.getByText("P500")).toBeTruthy();
+    expect(screen.queryByText("P0")).toBeNull();
   });
 
   it("renders every row of a short list", async () => {
@@ -125,21 +144,22 @@ describe("FlowDataTable layout", () => {
     expect(screen.getByRole("table").getAttribute("aria-rowcount")).toBeNull();
   });
 
-  it("scrolls inside its frame under a sticky header", async () => {
+  it("lets the page scroll it under the app header", async () => {
     await renderTable();
 
     const frame = screen.getByTestId("results-frame");
     const head = frame.querySelector("thead")!;
-    expect(getComputedStyle(frame).overflow).toBe("auto");
+    expect(getComputedStyle(frame).overflowY).toBe("visible");
+    expect(RESULTS_TABLE_FRAME.overflowX).toEqual({ xs: "auto", md: "clip" });
     expect(getComputedStyle(head).position).toBe("sticky");
-    expect(getComputedStyle(head).top).toBe("0px");
+    expect(getComputedStyle(head).top).toBe(`${APP_HEADER_HEIGHT}px`);
   });
 
   it("has a sticky footer only when given one", async () => {
     const { unmount } = await renderTable({ footer: { id: "Total" } });
     const foot = screen.getByRole("table").querySelector("tfoot")!;
     expect(getComputedStyle(foot).position).toBe("sticky");
-    expect(getComputedStyle(foot).bottom).toBe("0px");
+    expect(getComputedStyle(foot).bottom).toBe("var(--monbo-step-footer-height, 0px)");
     expect(within(foot).getByText("Total")).toBeTruthy();
     unmount();
 
@@ -176,6 +196,19 @@ describe("FlowDataTable layout", () => {
   });
 });
 
+describe("FlowDataTable click targets", () => {
+  it("gives the sort and filter targets 24 px", async () => {
+    await renderTable();
+
+    expect(getComputedStyle(screen.getByRole("button", { name: "Productor" })).minHeight).toBe(
+      "24px"
+    );
+    const funnel = getComputedStyle(screen.getByRole("button", { name: "Filtrar Productor" }));
+    expect(funnel.minWidth).toBe("24px");
+    expect(funnel.minHeight).toBe("24px");
+  });
+});
+
 describe("ColumnFilterMenu", () => {
   it("lists each value with its count and hides the unticked ones", async () => {
     await renderTable();
@@ -194,15 +227,15 @@ describe("ColumnFilterMenu", () => {
     expect(screen.getByRole("button", { name: "Filtrar Cultivo" })).toBeTruthy();
   });
 
-  it("announces a dialog popup and groups the sort items in a menu", async () => {
+  it("announces a dialog popup that only filters", async () => {
     await renderTable();
 
     expect(
       screen.getByRole("button", { name: "Filtrar Productor" }).getAttribute("aria-haspopup")
     ).toBe("dialog");
     openMenu("Filtrar Productor");
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByText(/Ordenar/)).toBeNull();
   });
 
   it("narrows by search, and Aplicar keeps only the listed, ticked values", async () => {
@@ -258,27 +291,6 @@ describe("ColumnFilterMenu", () => {
     openMenu("Filtrar Cultivo (filtro aplicado)");
     expect((screen.getByRole("checkbox", { name: "Café (2)" }) as HTMLInputElement).checked).toBe(false);
     expect((screen.getByRole("checkbox", { name: "Maíz (1)" }) as HTMLInputElement).checked).toBe(true);
-  });
-
-  it("sorts from the menu and closes it", async () => {
-    await renderTable();
-
-    openMenu("Filtrar Productor");
-    fireEvent.click(screen.getByText("Ordenar de Z a A"));
-    await menuClosed();
-
-    expect(column(1)).toEqual(["Marta", "Luis", "Luis", "Ana Gómez", "Ana Gómez"]);
-  });
-
-  it("words the sort of a numeric column as smallest and largest", async () => {
-    await renderTable();
-
-    openMenu("Filtrar N");
-    expect(screen.getByText("Ordenar de menor a mayor")).toBeTruthy();
-    fireEvent.click(screen.getByText("Ordenar de mayor a menor"));
-    await menuClosed();
-
-    expect(column(3)).toEqual(["9", "7", "5", "3", "1"]);
   });
 
   it("lists at most 200 values and says how many there are", async () => {
