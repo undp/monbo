@@ -221,6 +221,30 @@
             "title": "Considerations",
             "type": "object"
           },
+          "dataset_release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Dataset Release Date"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when unknown or when the index holds an invalid value",
+            "title": "Dataset Version"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -249,6 +273,30 @@
             ],
             "description": "Why the layer can't be public even with a usable category: an index field has an invalid type (`invalid_fields`), its years don't fit the category's `temporal` (`years_mismatch`), or it has no raster (`missing_raster`). Null when nothing stops it.",
             "title": "Layer Issue"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Period Start"
           },
           "pixel_size": {
             "anyOf": [
@@ -302,6 +350,10 @@
           "pixel_size",
           "baseline",
           "compared_against",
+          "period_start",
+          "period_end",
+          "dataset_version",
+          "dataset_release_date",
           "references",
           "enabled",
           "version",
@@ -467,6 +519,30 @@
             ],
             "title": "Coverage"
           },
+          "datasetReleaseDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's publication date, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Datasetreleasedate"
+          },
+          "datasetVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's version as its provider names it. null when unknown.",
+            "title": "Datasetversion"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -481,6 +557,30 @@
               }
             ],
             "title": "Name"
+          },
+          "periodEnd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Periodend"
+          },
+          "periodStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Periodstart"
           },
           "pixelSize": {
             "title": "Pixelsize",
@@ -554,6 +654,10 @@
           "contentDate",
           "updateFrequency",
           "publishDate",
+          "periodStart",
+          "periodEnd",
+          "datasetVersion",
+          "datasetReleaseDate",
           "references",
           "considerations",
           "availableCountriesCodes",
@@ -926,6 +1030,11 @@
             "title": "Deforestationthresholdpercentage",
             "type": "number"
           },
+          "monboVersion": {
+            "description": "The deployed Monbo version, as GET /health reports it",
+            "title": "Monboversion",
+            "type": "string"
+          },
           "overlapThresholdPercentage": {
             "title": "Overlapthresholdpercentage",
             "type": "number"
@@ -933,7 +1042,8 @@
         },
         "required": [
           "overlapThresholdPercentage",
-          "deforestationThresholdPercentage"
+          "deforestationThresholdPercentage",
+          "monboVersion"
         ],
         "title": "ConfigData",
         "type": "object"
@@ -2178,6 +2288,58 @@
           },
           "considerations": {
             "$ref": "#/components/schemas/LocalizedConsiderations"
+          },
+          "dataset_release_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's publication date, ISO yyyy-mm-dd.",
+            "title": "Dataset Release Date"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's version as its provider names it.",
+            "title": "Dataset Version"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day of the changes the layer counts, ISO yyyy-mm-dd.",
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day of the changes the layer counts, ISO yyyy-mm-dd.",
+            "title": "Period Start"
           },
           "pixel_size": {
             "description": "Pixel size in meters",
@@ -3910,7 +4072,7 @@
     },
     "/config": {
       "get": {
-        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them. The frontend loads them once at startup.",
+        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them, plus the deployed Monbo version. The frontend loads them\nonce at startup.",
         "operationId": "get_config_config_get",
         "responses": {
           "200": {
@@ -4371,7 +4533,7 @@
     },
     "/maps": {
       "get": {
-        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: Short name or reference (e.g., \"GFW 2020-2023\")\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - resolution: Spatial resolution (e.g., \"30 x 30 meters\")\n    - contentDate: Period covered by the data\n    - updateFrequency: How often the data is updated\n    - publishDate: When the map data was published/released\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
+        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: Short name or reference (e.g., \"GFW 2020-2023\")\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - resolution: Spatial resolution (e.g., \"30 x 30 meters\")\n    - contentDate: Period covered by the data\n    - updateFrequency: How often the data is updated\n    - publishDate: When the map data was published/released\n    - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd\n      (None when unknown)\n    - periodEnd: Last day of the changes the layer counts (None likewise)\n    - datasetVersion: The source dataset's version as its provider names it\n      (None when unknown)\n    - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd\n      (None when unknown)\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
         "operationId": "get_maps_maps_get",
         "parameters": [
           {

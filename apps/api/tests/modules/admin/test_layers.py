@@ -242,6 +242,10 @@ def test_ids_are_numbered_within_the_country(
         {"category_id": "Protected Areas"},
         {"compared_against": None},  # years go together
         {"baseline": None},
+        {"period_end": "2023-02-30"},
+        {"dataset_release_date": "2024/04/04"},
+        {"period_start": "2024-01-01", "period_end": "2023-12-31"},
+        {"dataset_version": "v" * 101},
     ],
 )
 def test_invalid_layers_are_rejected_and_nothing_is_written(
@@ -302,6 +306,65 @@ def test_edit_updates_metadata_in_place(layers, client, admin_headers):
     assert gfw["alias"] == "GFW 2021-2024"
     assert gfw["baseline"] == 2021
     assert gfw["pixelSize"] == 30
+
+
+COVERAGE = {
+    "period_start": "2021-01-01",
+    "period_end": "2023-12-31",
+    "dataset_version": "GFC-2023-v1.11",
+    "dataset_release_date": "2024-04-04",
+}
+COVERAGE_PUBLIC = {
+    "periodStart": "2021-01-01",
+    "periodEnd": "2023-12-31",
+    "datasetVersion": "GFC-2023-v1.11",
+    "datasetReleaseDate": "2024-04-04",
+}
+
+
+def test_the_coverage_period_and_dataset_are_saved_and_read_back(
+    layers, country_root, client, admin_headers
+):
+    response = client.put(
+        "/admin/layers/0", json=layer_body(**COVERAGE), headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    stored = json.loads(layers.store.index_path.read_text())[0]
+    assert {key: stored[key] for key in COVERAGE} == COVERAGE
+    listed = client.get("/admin/layers", headers=admin_headers).json()
+    assert {key: listed[0][key] for key in COVERAGE} == COVERAGE
+    public = client.get("/maps?country=CO").json()
+    assert {key: public[0][key] for key in COVERAGE_PUBLIC} == COVERAGE_PUBLIC
+    ecuador = json.loads((country_root.country("EC").root / "index.json").read_text())
+    assert all(key not in ecuador[0] for key in COVERAGE)
+
+
+def test_a_put_clears_the_fields_it_omits(layers, client, admin_headers):
+    client.put("/admin/layers/0", json=layer_body(**COVERAGE), headers=admin_headers)
+
+    response = client.put("/admin/layers/0", json=layer_body(), headers=admin_headers)
+
+    assert response.status_code == 200
+    assert {key: response.json()[key] for key in COVERAGE} == dict.fromkeys(COVERAGE)
+
+
+def test_a_blank_dataset_version_is_stored_as_null(layers, client, admin_headers):
+    response = client.put(
+        "/admin/layers/0",
+        json=layer_body(dataset_version="   "),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert json.loads(layers.store.index_path.read_text())[0]["dataset_version"] is None
+
+
+def test_a_layer_is_created_with_unknown_coverage(layers, client, admin_headers):
+    response = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert response.status_code == 201
+    assert {key: response.json()[key] for key in COVERAGE} == dict.fromkeys(COVERAGE)
 
 
 def test_removing_considerations_deletes_the_file(layers, client, admin_headers):
@@ -817,6 +880,10 @@ BAD_FIELDS = [
     ("id", "abc"),
     ("id", [7]),
     ("id", MISSING),
+    ("period_start", 2021),
+    ("period_start", "2021-13-01"),
+    ("dataset_release_date", "01/02/2024"),
+    ("dataset_version", 3),
 ]
 STRICT_FIELDS = [
     ("version", "3"),
@@ -894,6 +961,7 @@ def test_a_lax_but_wrong_field_is_not_listed(layers, client, field, value):
         ),
         ("attributes_filename", 5, {"attributes": {"en": None, "es": None}}),
         ("considerations_filename", 5, {"considerations": {"en": None, "es": None}}),
+        ("period_start", 2021, {"period_start": None}),
     ],
 )
 def test_the_admin_lists_a_layer_with_an_invalid_field(
@@ -1048,3 +1116,16 @@ def test_edit_repairs_a_missing_pixel_size(layers, client, admin_headers):
     assert response.status_code == 200
     stored = {e["id"]: e for e in json.loads(layers.store.index_path.read_text())}
     assert stored[7]["pixel_size"] == 31
+
+
+def test_a_hand_edited_inverted_period_hides_the_layer(layers, client, admin_headers):
+    with_bad_layer(layers, "period_start", "2023-12-31", period_end="2021-01-01")
+
+    assert ids(client.get("/maps?country=CO")) == {0}
+    by_id = {
+        entry["id"]: entry
+        for entry in client.get("/admin/layers", headers=admin_headers).json()
+    }
+    assert by_id[7]["layer_issue"] == "invalid_fields"
+    assert by_id[7]["period_start"] == "2023-12-31"
+    assert by_id[7]["period_end"] == "2021-01-01"

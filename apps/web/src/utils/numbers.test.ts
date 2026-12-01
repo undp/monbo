@@ -8,16 +8,17 @@ import {
   formatOverlapPercentage,
   formatPercentage,
 } from "./numbers";
+import { makeRuntimeConfig } from "@/test/factories";
 
 // Values come from the API as unrounded fractions (0-1); thresholds are percents.
 // `rule` is a deforestation layer's: avoid, with the `deforestation` threshold.
 let rule: ClassificationRule = { polarity: "avoid", thresholdPercentage: 0 };
 const withThresholds = (deforestation: number, overlap = 0) => {
   rule = { polarity: "avoid", thresholdPercentage: deforestation };
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: deforestation,
     overlapThresholdPercentage: overlap,
-  });
+  }));
 };
 
 describe("formatNumber", () => {

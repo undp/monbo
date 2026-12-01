@@ -116,6 +116,10 @@ EXPECTED_MAPS_DATA = [
         "categoryId": "deforestation",
         "version": 2,
         "pixelSize": 30,
+        "periodStart": None,
+        "periodEnd": None,
+        "datasetVersion": None,
+        "datasetReleaseDate": None,
     }
 ]
 

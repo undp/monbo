@@ -13,6 +13,7 @@ import {
   makeMultiPolygonFarm,
   makePolygonFarm,
   makeValidationResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
@@ -141,10 +142,10 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
   const categories = [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()];
 
   it("adds each layer's finding and result, named after its category, in Spanish", async () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       deforestationThresholdPercentage: 1,
       overlapThresholdPercentage: 0,
-    });
+    }));
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" }), makeFarm({ id: "F02" }), makeFarm({ id: "F03" })],
       [makeMapResults(1, { F01: 0.014, F02: 0.004, F03: null })],

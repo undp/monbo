@@ -7,6 +7,10 @@
     "pixel_size": 30,
     "baseline": "2020",
     "compared_against": "2023",
+    "period_start": "2021-01-01",
+    "period_end": "2023-12-31",
+    "dataset_version": "GFC-2023-v1.11",
+    "dataset_release_date": null,
     "references": [
       "https://glad.earthengine.app/view/global-forest-change#bl=off;old=off;dl=1;lon=20;lat=10;zoom=3;"
     ],
@@ -20,6 +24,10 @@
     "pixel_size": 30,
     "baseline": "2020",
     "compared_against": "2023",
+    "period_start": "2021-01-01",
+    "period_end": "2023-12-31",
+    "dataset_version": "TMF v1_2023",
+    "dataset_release_date": null,
     "references": ["https://forobs.jrc.ec.europa.eu/TMF"],
     "available_countries_codes": ["EC", "CO", "CR"]
   },
@@ -31,6 +39,10 @@
     "pixel_size": 30,
     "baseline": "2020",
     "compared_against": "2022",
+    "period_start": null,
+    "period_end": null,
+    "dataset_version": null,
+    "dataset_release_date": null,
     "references": ["http://ide.ambiente.gob.ec/mapainteractivo"],
     "available_countries_codes": ["EC"]
   },
@@ -42,6 +54,10 @@
     "pixel_size": 30,
     "baseline": "2020",
     "compared_against": "2023",
+    "period_start": null,
+    "period_end": null,
+    "dataset_version": null,
+    "dataset_release_date": null,
     "references": [
       "https://experience.arcgis.com/experience/568ddab184334f6b81a04d2fe9aac262/page/Geoservicios-Institucionales",
       "https://drive.google.com/drive/folders/1_4Y_tGth6FSJl32VlAeq8kX5lhP1GUlf"
@@ -56,6 +72,10 @@
     "pixel_size": 30,
     "baseline": "2020",
     "compared_against": "2023",
+    "period_start": null,
+    "period_end": null,
+    "dataset_version": null,
+    "dataset_release_date": null,
     "references": [],
     "available_countries_codes": ["EC"]
   },
@@ -67,6 +87,10 @@
     "pixel_size": 10,
     "baseline": "2021",
     "compared_against": "2022",
+    "period_start": null,
+    "period_end": null,
+    "dataset_version": null,
+    "dataset_release_date": null,
     "references": [],
     "available_countries_codes": ["CR"]
   }

@@ -9,7 +9,7 @@ import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
+import { makeCategory, makeFrontierCategory, makeMap, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import type { DocumentationContent } from "@/utils/documentation";
@@ -79,10 +79,10 @@ const renderDocument = async (
   locale: TestLocale = "es",
   context: Partial<DataContextValue> = {}
 ) => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     overlapThresholdPercentage: 1,
     deforestationThresholdPercentage: 2,
-  });
+  }));
   const i18n = await createTestI18n(locale);
   const value = makeDataContext({
     availableCountries: ["CO", "CR", "EC"],

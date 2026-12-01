@@ -5,6 +5,7 @@ import type {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { RuntimeConfig } from "@/config/runtime";
 import type {
   FarmValidationStatus,
   ValidateFarmsResponse,
@@ -106,6 +107,10 @@ export const makeMap = (overrides: Partial<MapData> = {}): MapData => ({
   contentDate: null,
   country: "CR",
   coverage: null,
+  datasetReleaseDate: null,
+  datasetVersion: null,
+  periodEnd: null,
+  periodStart: null,
   pixelSize: 30,
   publishDate: null,
   references: [],
@@ -214,6 +219,10 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
   pixel_size: 30,
   baseline: 2020,
   compared_against: 2023,
+  period_start: null,
+  period_end: null,
+  dataset_version: null,
+  dataset_release_date: null,
   references: [],
   enabled: true,
   version: 1,
@@ -242,5 +251,14 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
     },
   },
   considerations: { en: null, es: null },
+  ...overrides,
+});
+
+export const makeRuntimeConfig = (
+  overrides: Partial<RuntimeConfig> = {},
+): RuntimeConfig => ({
+  overlapThresholdPercentage: 0,
+  deforestationThresholdPercentage: 0,
+  monboVersion: "0.0.0-test",
   ...overrides,
 });

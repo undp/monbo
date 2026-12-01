@@ -56,7 +56,9 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`.
+frontend reads them at startup from `GET /config`. That response also carries
+`monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
+and `GET /health`, so a release bumps it in the usual places and nothing else.
 
 ## Azure resources
 

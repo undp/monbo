@@ -9,6 +9,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
@@ -16,10 +17,10 @@ import { LayerResultsTable } from "./LayerResultsTable";
 
 beforeEach(() => {
   // The global threshold differs from the categories': the cells must not use it.
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 50,
     overlapThresholdPercentage: 1,
-  });
+  }));
 });
 
 const deforestation = makeCategory({ thresholdPercentage: 2 });

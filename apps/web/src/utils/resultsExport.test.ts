@@ -20,6 +20,7 @@ import {
   makeFarm,
   makeFrontierCategory,
   makeMultiPolygonFarm,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import {
@@ -187,10 +188,10 @@ const FRONTIER_LAYER = {
 // percentages they write are labelled with the API's thresholds. The global setup
 // resets both after each test.
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readPublicFile(url.replace(/^\//, ""));
     return { ok: true, arrayBuffer: async () => bytes.buffer };
