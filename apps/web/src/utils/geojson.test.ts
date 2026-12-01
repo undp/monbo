@@ -15,6 +15,8 @@ import {
   makeValidationResults,
   makeRuntimeConfig,
 } from "@/test/factories";
+import type { FarmData } from "@/interfaces/Farm";
+import type { GeoJsonFeature } from "@/hooks/useGeoJsonDownload";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
   generateGeoJsonFarmsDataWithPolygonsValidation,
@@ -65,7 +67,6 @@ describe("generateGeoJsonFeature", () => {
       id: "F07",
       ProducerName: "Luis Mora",
       ProducerCountry: "CR",
-      coordinates: "(-84.3,10.1)",
       cropType: "Café",
     });
   });
@@ -80,6 +81,158 @@ const makePointFarm = (area: number, areaEstimated: boolean) =>
       details: { center: { lat: 10.1, lng: -84.3 }, radius: 56.42 },
     },
   });
+
+describe("the TRACES properties of a GeoJSON feature", () => {
+  it("are the producer, country, production place and area, with TRACES' names", () => {
+    const farm = makePolygonFarm({
+      id: "F07",
+      producer: "Luis Mora",
+      country: "CR",
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties).toMatchObject({
+      ProducerName: "Luis Mora",
+      ProducerCountry: "CR",
+      ProductionPlace: "F07",
+    });
+    expect(properties.Area).toBeCloseTo(6.707488, 6);
+  });
+
+  it("do not repeat the geometry as a coordinates property", () => {
+    expect(generateGeoJsonFeature(makePolygonFarm()).properties).not.toHaveProperty(
+      "coordinates"
+    );
+  });
+});
+
+const lngLat = (points: [number, number][]) =>
+  points.map(([lng, lat]) => ({ lng, lat }));
+
+const makeFineFarm = (
+  parts: { exterior: [number, number][]; holes?: [number, number][][] }[]
+): FarmData => {
+  const farm = makePolygonFarm();
+  if (farm.polygon.type !== "polygon" || !farm.polygon.details) throw new Error();
+  farm.polygon.details.parts = parts.map(({ exterior, holes = [] }) => ({
+    exterior: lngLat(exterior),
+    holes: holes.map(lngLat),
+  }));
+  return farm;
+};
+
+const FINE_EXTERIOR: [number, number][] = [
+  [-84.12345678901, 10.12345678901],
+  [-84.22345678901, 10.12345678901],
+  [-84.22345678901, 10.22345678901],
+  [-84.12345678901, 10.12345678901],
+];
+const FINE_HOLE: [number, number][] = [
+  [-84.14444444444, 10.14444444444],
+  [-84.15555555555, 10.14444444444],
+  [-84.15555555555, 10.15555555555],
+  [-84.14444444444, 10.14444444444],
+];
+
+const decimals = (n: number) => String(n).split(".")[1]?.length ?? 0;
+const numbersOf = (value: unknown): number[] =>
+  Array.isArray(value) ? value.flatMap(numbersOf) : [value as number];
+
+const exportedBy = {
+  "the polygon validation builder": (farm: FarmData) =>
+    generateGeoJsonFarmsDataWithPolygonsValidation(
+      [farm],
+      makeValidationResults({})
+    ).features[0],
+  "the layer analysis builder": (farm: FarmData) =>
+    generateGeoJsonFarmsDataWithLayerAnalysis(
+      [farm],
+      [],
+      [],
+      [],
+      ((key: string) => key) as unknown as TFunction
+    ).features[0],
+};
+
+describe.each(Object.entries(exportedBy))("the geometry written by %s", (_, build) => {
+  const pointFarm = makeFarm({
+    polygon: {
+      type: "point",
+      area: 10000,
+      areaEstimated: false,
+      details: {
+        center: { lat: 10.12345678901, lng: -84.12345678901 },
+        radius: 56.42,
+      },
+    },
+  });
+
+  it("rounds a point, a polygon with a hole and a MultiPolygon to 6 decimals", () => {
+    const farms = [
+      pointFarm,
+      makeFineFarm([{ exterior: FINE_EXTERIOR, holes: [FINE_HOLE] }]),
+      makeFineFarm([{ exterior: FINE_EXTERIOR }, { exterior: FINE_HOLE }]),
+    ];
+    farms.forEach((farm) => {
+      const original = numbersOf(generateGeoJsonFeature(farm).geometry.coordinates);
+      const written = numbersOf(build(farm).geometry.coordinates);
+      expect(written).toHaveLength(original.length);
+      written.forEach((n, i) => {
+        expect(decimals(n)).toBeLessThanOrEqual(6);
+        expect(n).toBe(Math.round(original[i] * 1e6) / 1e6);
+      });
+    });
+  });
+
+  it("drops a vertex that collapses into the previous one, keeping at least 4", () => {
+    const farm = makeFineFarm([
+      {
+        exterior: [
+          [0, 0],
+          [0.01, 0],
+          [0.01000000004, 0.00000000004],
+          [0.01, 0.01],
+          [0, 0],
+        ],
+      },
+    ]);
+    const [ring] = build(farm).geometry.coordinates as number[][][];
+    expect(ring).toEqual([
+      [0, 0],
+      [0.01, 0],
+      [0.01, 0.01],
+      [0, 0],
+    ]);
+  });
+
+  it("keeps the ring closed when the vertex before the closing one collapses", () => {
+    const farm = makeFineFarm([
+      {
+        exterior: [
+          [0, 0],
+          [0.01, 0],
+          [0.01, 0.01],
+          [0.00000000004, 0.00000000004],
+          [0, 0],
+        ],
+      },
+    ]);
+    const [ring] = build(farm).geometry.coordinates as number[][][];
+    expect(ring).toEqual([
+      [0, 0],
+      [0.01, 0],
+      [0.01, 0.01],
+      [0, 0],
+    ]);
+  });
+});
+
+describe("generateGeoJsonFeature precision", () => {
+  it("keeps the vertices' full precision for the layer images", () => {
+    const farm = makeFineFarm([{ exterior: FINE_EXTERIOR }]);
+    const { geometry } = generateGeoJsonFeature(farm) as GeoJsonFeature;
+    expect(geometry.coordinates).toEqual([FINE_EXTERIOR]);
+  });
+});
 
 describe("the Area of a GeoJSON feature", () => {
   it("is the farm's hectares as a number, for a point", () => {
