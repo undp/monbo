@@ -15,11 +15,9 @@
 
 En la carga eliges un método, y el panel «Cómo hacerlo» muestra sus pasos, su plantilla y un ejemplo.
 
-Cada fila de la lista se puede quitar con el basurero.
-
 ### ¿Qué geometrías se aceptan?
 
-- **Polígonos**, con o sin **huecos** (una laguna, por ejemplo), de una o **varias partes**.
+- **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos no se analizan ([Validación](#validation)).
 - **Puntos**, cuando solo se conoce la ubicación de la finca.
 
 Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Una línea, o una coordenada fuera de rango, se rechaza al cargar.

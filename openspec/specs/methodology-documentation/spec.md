@@ -51,7 +51,7 @@ An index SHALL link to the seven anchors: beside the content, and visible while 
 
 The polygon validation section SHALL explain, in plain language:
 
-- **Invalid geometries:** an empty polygon, a polygon with fewer than 3 distinct points, a self-intersecting polygon, a hole outside its part's boundary, parts of the same farm that overlap each other, and a point of more than 4 ha, which must be declared as a polygon.
+- **Invalid geometries:** an empty polygon, a polygon with fewer than 3 distinct points, a self-intersecting polygon, a hole outside its part's boundary, a polygon with holes (TRACES rejects them), parts of the same farm that overlap each other, and a point of more than 4 ha, which must be declared as a polygon.
 - **Overlaps between farms:**
   - an overlap's percentage is the area shared by two farms divided by the area of the smaller one;
   - it is reported only when it is above the overlap threshold;
@@ -71,7 +71,7 @@ The accepted geometry SHALL be explained in the farm upload section, which the v
 #### Scenario: Invalid geometries listed
 
 - **WHEN** a user reads the validation section
-- **THEN** it names each geometry problem that makes a farm invalid and shows an example image of an overlap, a self-intersection and a polygon with too few points
+- **THEN** it names each geometry problem that makes a farm invalid, including a polygon with holes, and shows an example image of an overlap, a self-intersection and a polygon with too few points
 
 #### Scenario: Accepted geometry not repeated
 
@@ -210,7 +210,7 @@ The farm upload section SHALL explain, in plain language:
 - **The four ways to upload farms**, and when each one fits: the Excel template; a geo file with the farms' data; a geo file joined to an Excel by ID; and drawing a farm on the map.
 - **Accepted formats:** the Excel template, with coordinates as WKT or GeoJSON in a cell, and geo files in GeoJSON, KML, KMZ or a Shapefile in a `.zip`.
 - **Accepted geometry:**
-  - polygons and MultiPolygons, with or without holes, and points;
+  - polygons and MultiPolygons without holes, and points; a polygon with holes is read, but the validation marks it as a geometry error and it is not analysed;
   - coordinates are longitude and latitude in WGS84 (longitude −180 to 180, latitude −90 to 90);
   - a geo file in another coordinate system is converted to WGS84 when it is read;
   - a Shapefile without its `.prj` file is rejected;
@@ -233,6 +233,11 @@ Its "More detail" SHALL list the accepted attribute names of a geo file and the 
 
 - **WHEN** a user reads the upload section
 - **THEN** it states where a point farm's area comes from in each way to upload, and that it is 4 ha when the Excel or the geo file gives none
+
+#### Scenario: A farm with holes
+
+- **WHEN** a user reads the upload section
+- **THEN** it states that a farm with holes is read but marked as a geometry error and not analysed, and does not say that polygons with holes are accepted
 
 ### Requirement: Each section has a summary and collapsible details
 
