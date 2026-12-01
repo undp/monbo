@@ -157,7 +157,7 @@ and the examples, and the tests upload every example. The list lives in the page
 | **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell |
 | **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
-| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have holes and several parts: `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
+| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts, and the tool still offers "Agregar hueco", but a farm drawn with a hole comes out of validation as a geometry error (`polygon_with_holes`) and is left out of the analysis. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
 
 `utils/uploadSources.ts` keeps each source's rows and errors. It sends every row
 together, in list order, and rejects an ID found in two sources, naming both.
@@ -211,7 +211,10 @@ an `exterior` ring and its `holes`:
   it as one production place.
 - **Holes** are excluded from the farm's area, from its deforestation ratio (loss
   inside a hole doesn't count) and from overlaps (a farm inside another's hole
-  doesn't overlap it).
+  doesn't overlap it). TRACES rejects polygons with holes, so validation reports a
+  farm with at least one hole as `polygon_with_holes`, a geometry error: the farm is
+  `NOT_VALID`, can't be validated manually and is never sent to the analysis. Its
+  holes are still kept, drawn and subtracted from its area.
 - **Rings are oriented by the API**: exteriors counter-clockwise, holes clockwise.
   Google Maps only draws a hole empty when it winds opposite to its exterior, so the
   web draws the rings as they come. The manual entry's drawing tool orients the
@@ -220,7 +223,10 @@ an `exterior` ring and its `holes`:
   point Shapely guarantees inside it (a hole over the centroid, or parts apart).
 
 Uploads accept WKT and GeoJSON coordinates for Polygons and MultiPolygons, with or
-without holes. The geometry type is read from the coordinates, so `Polygon` and
+without holes: a farm with holes is parsed and listed, and validation flags it as
+above. Every ring must be closed (its last position equal to its first) in both
+formats; `/farms/parse` rejects an open ring with a 400 "Invalid farm coordinates:
+…". The geometry type is read from the coordinates, so `Polygon` and
 `MultiPolygon` are interchangeable in the template's geometry type column.
 
 `app/utils/polygons.py` is the only crossing between Shapely and the contract:
