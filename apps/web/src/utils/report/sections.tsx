@@ -17,7 +17,13 @@ import { map as pluck } from "lodash";
 import { TFunction } from "i18next";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
 import { parseAreaToHectares } from "../polygons";
-import { formatProductionPeriod, longFormatDateByLanguage } from "../dates";
+import {
+  analysisDateTimeByLanguage,
+  formatProductionPeriod,
+  longFormatDateByLanguage,
+} from "../dates";
+import { getRuntimeConfig } from "@/config/runtime";
+import type { AnalysisRun } from "../analysisRun";
 import { formatNumber, formatThreshold } from "../numbers";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
@@ -91,18 +97,29 @@ const layerPeriod = (map: MapData, t: TFunction) =>
     ? `${map.baseline}–${map.comparedAgainst}`
     : map.contentDate ?? t("common:na");
 
-const Footer = ({ t, numbered = true }: { t: TFunction; numbered?: boolean }) => (
+const Footer = ({
+  t,
+  runId,
+  numbered = true,
+}: {
+  t: TFunction;
+  runId: string;
+  numbered?: boolean;
+}) => (
   <View style={styles.footer} fixed>
-    {numbered ? (
-      <Text
-        style={styles.footerLightText}
-        render={({ pageNumber, totalPages }) =>
-          t("reportGeneration:footer:page", { pageNumber, totalPages })
-        }
-      />
-    ) : (
-      <Text />
-    )}
+    <View style={styles.footerLeft}>
+      {numbered && (
+        <Text
+          style={styles.footerLightText}
+          render={({ pageNumber, totalPages }) =>
+            t("reportGeneration:footer:page", { pageNumber, totalPages })
+          }
+        />
+      )}
+      <Text style={styles.footerIdText}>
+        {`${t("reportGeneration:traceability:analysisId")}: ${runId}`}
+      </Text>
+    </View>
     <Text style={styles.footerLightText}>
       {t("reportGeneration:phrases:analysisPerformedBy")}{" "}
       <ImagePDF
@@ -159,12 +176,14 @@ export const CoverPage = ({
   groups,
   t,
   language,
+  run,
   hasExcludedFarms = false,
 }: {
   farmsData: FarmData[];
   groups: LayerGroup<ReportLayer>[];
   t: TFunction;
   language: string;
+  run: AnalysisRun;
   /** The report has the excluded farms section: its index entry. */
   hasExcludedFarms?: boolean;
 }) => {
@@ -230,9 +249,19 @@ export const CoverPage = ({
           </Text>
         )}
         <Text style={styles.coverRowText}>
-          {t("reportGeneration:phrases:reportDate")}:{" "}
+          {t("reportGeneration:traceability:analysisId")}:{" "}
+          <Text style={styles.coverBoldText}>{run.id}</Text>
+        </Text>
+        <Text style={styles.coverRowText}>
+          {t("reportGeneration:traceability:analysisDate")}:{" "}
           <Text style={styles.coverBoldText}>
-            {longFormatDateByLanguage(new Date(), language)}
+            {analysisDateTimeByLanguage(run.analyzedAt, language)}
+          </Text>
+        </Text>
+        <Text style={styles.coverRowText}>
+          {t("reportGeneration:traceability:monboVersion")}:{" "}
+          <Text style={styles.coverBoldText}>
+            {getRuntimeConfig().monboVersion}
           </Text>
         </Text>
         <Text style={styles.coverRowText}>
@@ -273,7 +302,7 @@ export const CoverPage = ({
           ))}
         </View>
       </View>
-      <Footer t={t} numbered={false} />
+      <Footer t={t} runId={run.id} numbered={false} />
     </Page>
   );
 };
@@ -282,10 +311,12 @@ export const ExcludedFarmsPage = ({
   farms,
   t,
   language,
+  runId,
 }: {
   farms: ReportExcludedFarm[];
   t: TFunction;
   language: string;
+  runId: string;
 }) => {
   const widths = ["16%", "34%", "50%"];
   const e = (key: string) => t(`reportGeneration:excludedFarms:${key}`);
@@ -313,7 +344,7 @@ export const ExcludedFarmsPage = ({
           />
         ))}
       </View>
-      <Footer t={t} />
+      <Footer t={t} runId={runId} />
     </Page>
   );
 };
@@ -374,6 +405,7 @@ export const FarmSheetPage = ({
   categories,
   t,
   language,
+  runId,
   showLinks = true,
   anchor = false,
 }: {
@@ -382,6 +414,7 @@ export const FarmSheetPage = ({
   categories: LayerCategory[];
   t: TFunction;
   language: string;
+  runId: string;
   showLinks?: boolean;
   /** The first farm's sheet: the target of the cover's index. */
   anchor?: boolean;
@@ -563,7 +596,7 @@ export const FarmSheetPage = ({
         );
       })}
 
-      <Footer t={t} />
+      <Footer t={t} runId={runId} />
     </Page>
   );
 };
@@ -573,6 +606,7 @@ export const MapPage = ({
   layer,
   t,
   language,
+  runId,
   imageBlobUrl,
   satelliteBackground,
 }: {
@@ -580,6 +614,7 @@ export const MapPage = ({
   layer: ReportLayer;
   t: TFunction;
   language: string;
+  runId: string;
   imageBlobUrl: string | null;
   satelliteBackground: boolean;
 }) => {
@@ -619,14 +654,19 @@ export const MapPage = ({
             {t("reportGeneration:mapPage:legend")}
           </Text>
           {satelliteBackground && (
-            <Text style={styles.captionText}>
-              {t("reportGeneration:mapPage:satelliteDisclaimer")}
-            </Text>
+            <>
+              <Text style={styles.captionText}>
+                {t("reportGeneration:mapPage:satelliteDisclaimer")}
+              </Text>
+              <Text style={styles.captionText}>
+                {t("reportGeneration:traceability:satelliteSource")}
+              </Text>
+            </>
           )}
         </View>
       )}
 
-      <Footer t={t} />
+      <Footer t={t} runId={runId} />
     </Page>
   );
 };
@@ -690,10 +730,12 @@ export const MethodologyPage = ({
   groups,
   t,
   language,
+  runId,
 }: {
   groups: LayerGroup<ReportLayer>[];
   t: TFunction;
   language: string;
+  runId: string;
 }) => {
   const m = (key: string) => t(`reportGeneration:methodology:${key}`);
   const categoryWidths = ["24%", "30%", "14%", "32%"];
@@ -811,7 +853,7 @@ export const MethodologyPage = ({
         )}
       </View>
 
-      <Footer t={t} />
+      <Footer t={t} runId={runId} />
     </Page>
   );
 };
@@ -822,7 +864,8 @@ const SCOPE_ATTRIBUTES = [
   "resolution",
   "contentDate",
   "updateFrequency",
-  "publishDate",
+  "datasetVersion",
+  "datasetReleaseDate",
   "references",
 ] as const;
 
@@ -831,11 +874,13 @@ export const LayerScopePages = ({
   groups,
   t,
   language,
+  runId,
   showLinks = true,
 }: {
   groups: LayerGroup<ReportLayer>[];
   t: TFunction;
   language: string;
+  runId: string;
   showLinks?: boolean;
 }) =>
   groups
@@ -872,7 +917,12 @@ export const LayerScopePages = ({
                 ],
               }}
             >
-              <Text>{t(`territorialAnalysis:mapsInfoModal:${attribute}`)}</Text>
+              <Text>
+                {attribute === "datasetVersion" ||
+                attribute === "datasetReleaseDate"
+                  ? t(`reportGeneration:traceability:${attribute}`)
+                  : t(`territorialAnalysis:mapsInfoModal:${attribute}`)}
+              </Text>
               {attribute === "references" ? (
                 <View>
                   {map.references.length > 0 ? (
@@ -900,6 +950,14 @@ export const LayerScopePages = ({
                     <Text>{t("common:na")}</Text>
                   )}
                 </View>
+              ) : attribute === "datasetVersion" ? (
+                <Text>{map.datasetVersion ?? t("reportGeneration:traceability:notReported")}</Text>
+              ) : attribute === "datasetReleaseDate" ? (
+                <Text>
+                  {map.datasetReleaseDate
+                    ? longFormatDateByLanguage(map.datasetReleaseDate, language)
+                    : t("reportGeneration:traceability:notReported")}
+                </Text>
               ) : (
                 <Text>{map[attribute] ?? t("common:na")}</Text>
               )}
@@ -927,6 +985,6 @@ export const LayerScopePages = ({
             )}
           </View>
         </View>
-        <Footer t={t} />
+        <Footer t={t} runId={runId} />
       </Page>
     ));

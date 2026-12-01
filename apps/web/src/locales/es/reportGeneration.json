@@ -39,7 +39,6 @@
     "downloadGeojson": "Descargar GeoJSON",
     "analysisPerformedBy": "Análisis realizado por",
     "originCountry": "País de origen",
-    "reportDate": "Fecha del reporte",
     "noDocumentation": "No disponible"
   },
   "buttons": {
@@ -159,5 +158,15 @@
   },
   "scope": {
     "title": "Alcances y límites de las capas"
+  },
+  "traceability": {
+    "analysisId": "ID del análisis",
+    "analysisDate": "Fecha del análisis",
+    "monboVersion": "Versión de Monbo",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
+    "notReported": "No informada por la fuente",
+    "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
+    "pdfTitle": "Reporte de análisis territorial"
   }
 }

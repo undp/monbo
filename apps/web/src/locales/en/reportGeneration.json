@@ -39,7 +39,6 @@
     "downloadGeojson": "Download GeoJSON",
     "analysisPerformedBy": "Analysis performed by",
     "originCountry": "Origin country",
-    "reportDate": "Report date",
     "noDocumentation": "Not available"
   },
   "buttons": {
@@ -159,5 +158,15 @@
   },
   "scope": {
     "title": "Scope and limits of the layers"
+  },
+  "traceability": {
+    "analysisId": "Analysis ID",
+    "analysisDate": "Analysis date",
+    "monboVersion": "Monbo version",
+    "datasetVersion": "Dataset version",
+    "datasetReleaseDate": "Dataset release date",
+    "notReported": "Not reported by the source",
+    "satelliteSource": "Background image: Google Maps. Google does not report when this image was captured.",
+    "pdfTitle": "Territorial analysis report"
   }
 }

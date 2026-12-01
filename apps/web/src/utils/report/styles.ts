@@ -361,6 +361,15 @@ export const styles = StyleSheet.create({
     alignItems: "flex-end",
     fontSize: 10,
   },
+  footerLeft: {
+    flexDirection: "column",
+  },
+  footerIdText: {
+    fontSize: 8,
+    color: "#000000",
+    fontWeight: 400,
+    opacity: 0.6,
+  },
   footerLightText: {
     color: "#000000",
     fontWeight: 400,
