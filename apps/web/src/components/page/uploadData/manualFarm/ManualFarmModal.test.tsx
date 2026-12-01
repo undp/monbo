@@ -93,7 +93,7 @@ const closed = (...exteriors: (typeof square)[]) => ({
 const opened = (vertices: typeof square) => ({
   type: "polygon",
   parts: [],
-  open: { kind: "part", vertices },
+  open: { vertices },
 });
 const EXTERIOR = { part: 0, hole: null };
 
@@ -110,10 +110,9 @@ const rect = (west: number, south: number, east: number, north: number) => [
   p(east, north),
   p(west, north),
 ];
-// Inside the square, beside it, and inside the hole
+// The hole of a listed farm, and a part beside the square
 const HOLE = rect(-69.997, -32.997, -69.993, -32.993);
 const BESIDE = rect(-69.98, -33, -69.97, -32.99);
-const ISLAND = rect(-69.996, -32.996, -69.994, -32.994);
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
@@ -609,36 +608,30 @@ describe("ManualFarmModal", () => {
     });
   });
 
-  it("adds a hole inside the farm, wound against its exterior", async () => {
-    const { onSave } = await renderModal();
-    drawSquare();
-    press("Agregar hueco");
-    drawRing(HOLE);
-
-    fillMandatoryFields();
-    fireEvent.click(addButton());
-    const { geometryType, farmCoordinates } = onSave.mock.calls[0][0];
-    expect(geometryType).toBe("Polygon");
-    // The hole keeps its first vertex and turns clockwise
-    expect(JSON.parse(farmCoordinates)[1]).toEqual([
-      [-69.997, -32.997],
-      [-69.997, -32.993],
-      [-69.993, -32.993],
-      [-69.993, -32.997],
-      [-69.997, -32.997],
-    ]);
-  });
-
-  it("rejects a hole's vertex off the farm, from the first one", async () => {
+  it("does not offer holes once the polygon is closed", async () => {
     await renderModal();
     drawSquare();
-    press("Agregar hueco");
-    act(() => map().onMapClick(p(-70.005, -32.995)));
+
+    ["Agregar parte", "Borrar vértice", "Borrar parte"].forEach((name) =>
+      expect(screen.getByRole("button", { name })).toBeTruthy()
+    );
+    expect(screen.queryByRole("button", { name: /hueco/i })).toBeNull();
+  });
+
+  it("explains the next part, not a hole, after \"Agregar parte\"", async () => {
+    await renderModal();
+    drawSquare();
+    press("Agregar parte");
 
     expect(
-      screen.getByText("El hueco debe quedar dentro de una parte de la finca, sin tocar su borde.")
+      screen.getByText(
+        "Dibuja la nueva parte fuera de las otras: haz clic en cada vértice y termina con «Cerrar polígono»."
+      )
     ).toBeTruthy();
-    expect(map().drawing).toMatchObject({ open: { kind: "hole", vertices: [] } });
+    expect(
+      screen.getByText("Cierra o descarta la parte para agregar la finca.")
+    ).toBeTruthy();
+    expect(screen.queryByText(/hueco/i)).toBeNull();
   });
 
   it("rejects a new part's vertex on the farm, also when typed", async () => {
@@ -650,56 +643,33 @@ describe("ManualFarmModal", () => {
     press("Agregar punto");
 
     expect(
-      screen.getByText("Una parte no puede quedar encima de otra. Sí puede quedar dentro de un hueco.")
+      screen.getByText("Una parte no puede quedar encima de otra.")
     ).toBeTruthy();
-    expect(map().drawing).toMatchObject({ open: { kind: "part", vertices: [] } });
+    expect(map().drawing).toMatchObject({ open: { vertices: [] } });
     // It stays typed, to fix it
     expect(field(/^Longitud/).value).toBe("-69.995");
-  });
-
-  it("accepts a part inside a hole", async () => {
-    await renderModal();
-    drawSquare();
-    press("Agregar hueco");
-    drawRing(HOLE);
-    press("Agregar parte");
-    drawRing(ISLAND);
-
-    expect(map().drawing).toMatchObject({
-      parts: [{ holes: [expect.any(Array)] }, { exterior: ISLAND, holes: [] }],
-      open: null,
-    });
   });
 
   it("lists each ring's vertices under its name", async () => {
     await renderModal();
     drawSquare();
-    press("Agregar hueco");
-    drawRing(HOLE);
     press("Agregar parte");
     drawRing(BESIDE);
 
     const headers = within(
-      screen.getByRole("region", { name: "Vértices de la finca (12)" })
+      screen.getByRole("region", { name: "Vértices de la finca (8)" })
     ).getAllByRole("rowheader");
     expect(headers.map((header) => header.textContent)).toEqual([
       "Parte 1",
-      "Parte 1 · Hueco 1",
       "Parte 2",
     ]);
   });
 
-  it("deletes a hole and a part, but keeps the last part", async () => {
+  it("deletes a part, but keeps the last part", async () => {
     await renderModal();
     drawSquare();
-    press("Agregar hueco");
-    drawRing(HOLE);
     press("Agregar parte");
     drawRing(BESIDE);
-
-    act(() => map().onVertexClick({ ring: { part: 0, hole: 0 }, index: 0 }));
-    press("Borrar hueco");
-    expect(map().drawing).toEqual(closed(square, BESIDE));
 
     act(() => map().onVertexClick({ ring: { part: 1, hole: null }, index: 0 }));
     press("Borrar parte");
@@ -714,11 +684,11 @@ describe("ManualFarmModal", () => {
   it("discards the ring being drawn", async () => {
     await renderModal();
     drawSquare();
-    press("Agregar hueco");
-    act(() => map().onMapClick(HOLE[0]));
+    press("Agregar parte");
+    act(() => map().onMapClick(BESIDE[0]));
     expect(addButton()).toHaveProperty("disabled", true);
 
-    press("Descartar hueco");
+    press("Descartar parte");
     expect(map().drawing).toEqual(closed(square));
     expect(addButton()).toHaveProperty("disabled", false);
   });
@@ -909,7 +879,7 @@ describe("validateManualFarm", () => {
     const i18n = await createTestI18n("es");
     const result = validateManualFarm({
       values: emptyValues(),
-      drawing: { type: "polygon", parts: [], open: { kind: "part", vertices: square } },
+      drawing: { type: "polygon", parts: [], open: { vertices: square } },
       t: i18n.t,
       language: "es",
     });

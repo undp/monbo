@@ -11,10 +11,9 @@ import {
   DrawingProblem,
   insertRingVertex,
   moveRingVertex,
-  OpenRing,
   sameRing,
   startDrawing,
-  startRing,
+  startPart,
 } from "@/utils/drawing";
 import { PathEdit, VertexRef } from "./DrawingMap";
 
@@ -62,10 +61,10 @@ export const useFarmDrawing = (initial: Drawing | null) => {
     if (polygon) apply(deleteRingVertex(polygon, ring, index));
   };
 
-  const addRing = (kind: OpenRing["kind"]) => {
+  const addPart = () => {
     if (!polygon) return;
     setSelectedVertex(null);
-    update(startRing(polygon, kind));
+    update(startPart(polygon));
   };
 
   const discardRing = () => {
@@ -132,9 +131,7 @@ export const useFarmDrawing = (initial: Drawing | null) => {
       : !polygon || (polygon.open && !polygon.parts.length)
         ? "polygon"
         : polygon.open
-          ? polygon.open.kind === "hole"
-            ? "newHole"
-            : "newPart"
+          ? "newPart"
           : "polygonClosed";
 
   return {
@@ -149,7 +146,7 @@ export const useFarmDrawing = (initial: Drawing | null) => {
     startOver,
     finish,
     removeVertex,
-    addRing,
+    addPart,
     discardRing,
     removeSelectedRing,
     onMapClick,

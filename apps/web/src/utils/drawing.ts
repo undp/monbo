@@ -4,10 +4,12 @@ import { FarmRow } from "@/interfaces/FarmRow";
 /**
  * The geometry rules of the manual farm modal's drawing tool. The modal only wires
  * Google Maps events to these functions. A polygon farm is made of parts, each with
- * an exterior ring and holes; one more ring can be open, being drawn. An edit (a
- * vertex added, moved, inserted or deleted, a ring closed or deleted) is accepted
- * only if every ring stays simple and the rings keep the API's rules: no two of
- * them touch, holes lie inside their part, and parts lie apart or inside a hole.
+ * an exterior ring and holes; one more ring can be open, being drawn, and it is
+ * always a new part: the tool never draws holes, which only a listed farm can
+ * bring. An edit (a vertex added, moved, inserted or deleted, a ring closed or
+ * deleted) is accepted only if every ring stays simple and the rings keep the
+ * API's rules: no two of them touch, holes lie inside their part, and parts lie
+ * apart or inside a hole.
  *
  * Vertices are `{ lat, lng }`, as Google Maps gives them. Edges are compared in
  * degrees, which is fine at a farm's scale.
@@ -16,7 +18,7 @@ import { FarmRow } from "@/interfaces/FarmRow";
 // A ring's vertices, without its first one repeated at the end
 export type Ring = Coordinates[];
 export type Part = { exterior: Ring; holes: Ring[] };
-export type OpenRing = { kind: "part" | "hole"; vertices: Ring };
+export type OpenRing = { vertices: Ring };
 export type PolygonDrawing = {
   type: "polygon";
   // Closed rings only, oriented as Google Maps needs them (see orientRing)
@@ -358,32 +360,23 @@ const onFarm = (point: Coordinates, parts: Part[]) =>
   );
 
 /**
- * Where a vertex of the open ring may go, from the first one: a hole's on the
- * farm, a new part's off it (in a hole is fine: an island).
+ * Where a vertex of the open ring may go, from the first one: a new part's off the
+ * farm (in a hole is fine: an island, for a listed farm that has holes).
  */
 const placementProblem = (
   parts: Part[],
-  kind: OpenRing["kind"],
   vertex: Coordinates
-): DrawingProblem | null => {
-  if (kind === "hole" && !onFarm(vertex, parts)) {
-    return parts.some(({ exterior }) => pointInRing(vertex, exterior))
-      ? "holeInHole"
-      : "holeOutside";
-  }
-  if (kind === "part" && onFarm(vertex, parts)) return "partOverlaps";
-  return null;
-};
+): DrawingProblem | null => (onFarm(vertex, parts) ? "partOverlaps" : null);
 
 /** The open ring's problem: where its vertices lie, and the closed rings it may
  * not touch. */
 const openRingProblem = (
   parts: Part[],
-  { kind, vertices }: OpenRing
+  { vertices }: OpenRing
 ): DrawingProblem | null => {
   if (pathCrosses(vertices, false)) return "crossing";
   for (const vertex of vertices) {
-    const problem = placementProblem(parts, kind, vertex);
+    const problem = placementProblem(parts, vertex);
     if (problem) return problem;
   }
   // A lone first vertex is a segment of no length: it may still lie on a border
@@ -406,16 +399,13 @@ const rejected = (problem: DrawingProblem): DrawingEdit => ({
 export const startDrawing = (vertex: Coordinates): PolygonDrawing => ({
   type: "polygon",
   parts: [],
-  open: { kind: "part", vertices: [vertex] },
+  open: { vertices: [vertex] },
 });
 
-/** Starts drawing another part, or a hole: once the farm has a part. */
-export const startRing = (
-  drawing: PolygonDrawing,
-  kind: OpenRing["kind"]
-): PolygonDrawing =>
+/** Starts drawing another part: once the farm has a part. */
+export const startPart = (drawing: PolygonDrawing): PolygonDrawing =>
   drawing.parts.length && !drawing.open
-    ? { ...drawing, open: { kind, vertices: [] } }
+    ? { ...drawing, open: { vertices: [] } }
     : drawing;
 
 /** The open ring discarded; null when the farm has no part left. */
@@ -437,10 +427,7 @@ export const addOpenVertex = (
     : accepted({ ...drawing, open: { ...drawing.open, vertices } });
 };
 
-/**
- * The open ring closed: an exterior becomes a new part, and a hole goes to the
- * part it lies in (the innermost one, for a hole drawn on an island).
- */
+/** The open ring closed: it becomes a new part. */
 export const closeOpenRing = (drawing: PolygonDrawing): DrawingEdit => {
   const open = drawing.open;
   if (!open || open.vertices.length < MIN_POLYGON_VERTICES) {
@@ -455,26 +442,7 @@ export const closeOpenRing = (drawing: PolygonDrawing): DrawingEdit => {
     return rejected("ringsTouch");
   }
 
-  let parts: Part[];
-  if (open.kind === "part") {
-    parts = [...drawing.parts, { exterior: open.vertices, holes: [] }];
-  } else {
-    const vertex = open.vertices[0];
-    const inExterior = drawing.parts.filter(({ exterior }) =>
-      pointInRing(vertex, exterior)
-    );
-    const owner = drawing.parts.findIndex(
-      ({ exterior, holes }) =>
-        pointInRing(vertex, exterior) &&
-        !holes.some((hole) => pointInRing(vertex, hole))
-    );
-    if (owner < 0) {
-      return rejected(inExterior.length ? "holeInHole" : "holeOutside");
-    }
-    parts = drawing.parts.map((part, i) =>
-      i === owner ? { ...part, holes: [...part.holes, open.vertices] } : part
-    );
-  }
+  const parts = [...drawing.parts, { exterior: open.vertices, holes: [] }];
   const problem = drawingProblem(parts);
   return problem
     ? rejected(problem)
@@ -602,7 +570,7 @@ export const drawingToGeometryFields = (
       farmCoordinates: JSON.stringify(toPosition(drawing.center)),
     };
   }
-  // A ring started with "Add hole" or "Add part" is being drawn, even with no
+  // A ring started with "Add part" is being drawn, even with no
   // vertex yet: the user closes or discards it
   if (drawing.open || !drawing.parts.length) return null;
   if (drawingProblem(drawing.parts)) return null;
