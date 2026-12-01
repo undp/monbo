@@ -18,7 +18,10 @@ on:
     # Both protected branches require the checks: dev for features and back-merges,
     # main for releases and hotfixes. PRs into other branches (stacked PRs) get CI
     # when they land on dev.
-    branches: [dev, main]
+    # TEMPORARY (EUDR report, undp/monbo#192): unit PRs target the integration branch
+    # feat/eudr-report and need CI there. Remove this entry before the integration PR
+    # into dev.
+    branches: [dev, main, feat/eudr-report]
 
 permissions: {}
 
