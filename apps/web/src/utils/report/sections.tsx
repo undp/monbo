@@ -19,6 +19,11 @@ import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
 import { parseAreaToHectares } from "../polygons";
 import { formatProductionPeriod, longFormatDateByLanguage } from "../dates";
 import { formatNumber, formatThreshold } from "../numbers";
+import {
+  productionCoverage,
+  productionCoverageText,
+  type ProductionCoverage,
+} from "../productionCoverage";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
   classifyFarmInCategory,
@@ -343,28 +348,46 @@ const farmArea = (farm: FarmData, t: TFunction, language: string) =>
 const LayerResultRow = ({
   layer,
   result,
+  coverage = null,
   t,
+  language,
 }: {
   layer: ReportLayer;
   result: LayerResult;
+  coverage?: ProductionCoverage | null;
   t: TFunction;
+  language: string;
 }) => (
-  <View style={styles.layerResultRow} wrap={false}>
-    <View style={styles.layerResultName}>
-      <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
-      <Text style={styles.smallLightText}>{layerPeriod(layer.map, t)}</Text>
+  <View style={styles.layerResultBlock} wrap={false}>
+    <View style={styles.layerResultRow}>
+      <View style={styles.layerResultName}>
+        <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
+        <Text style={styles.smallLightText}>{layerPeriod(layer.map, t)}</Text>
+      </View>
+      <View style={styles.layerResultFinding}>
+        {result.finding !== null && (
+          <>
+            <Text style={styles.smallLightText}>
+              {t("reportGeneration:farmSheet:finding")}
+            </Text>
+            <Text style={styles.boldText}>{result.findingText}</Text>
+          </>
+        )}
+      </View>
+      <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
     </View>
-    <View style={styles.layerResultFinding}>
-      {result.finding !== null && (
-        <>
-          <Text style={styles.smallLightText}>
-            {t("reportGeneration:farmSheet:finding")}
-          </Text>
-          <Text style={styles.boldText}>{result.findingText}</Text>
-        </>
-      )}
-    </View>
-    <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
+    {coverage && (
+      <Text
+        style={[
+          styles.coverageNote,
+          coverage.kind === "incomplete"
+            ? styles.coverageNoteIncomplete
+            : styles.coverageNoteUnknown,
+        ]}
+      >
+        {productionCoverageText(coverage, t, language)}
+      </Text>
+    )}
   </View>
 );
 
@@ -556,7 +579,13 @@ export const FarmSheetPage = ({
                 key={layer.map.id}
                 layer={layer}
                 result={result}
+                coverage={productionCoverage(
+                  layer.map.periodEnd,
+                  farm.productionPeriod.end,
+                  layer.category
+                )}
                 t={t}
+                language={language}
               />
             ))}
           </View>
@@ -601,7 +630,17 @@ export const MapPage = ({
             {categoryName(layer.category, t, language)}
           </Text>
         </View>
-        <LayerResultRow layer={layer} result={result} t={t} />
+        <LayerResultRow
+          layer={layer}
+          result={result}
+          coverage={productionCoverage(
+            layer.map.periodEnd,
+            farm.productionPeriod.end,
+            layer.category
+          )}
+          t={t}
+          language={language}
+        />
       </View>
 
       {!!imageBlobUrl && (

@@ -179,11 +179,25 @@ export const styles = StyleSheet.create({
     borderRadius: 4,
     marginRight: 6,
   },
+  layerResultBlock: {
+    padding: "6px 10px",
+    borderTop: "1px solid #EEEEEE",
+  },
   layerResultRow: {
     flexDirection: "row",
     alignItems: "center",
-    padding: "6px 10px",
-    borderTop: "1px solid #EEEEEE",
+  },
+  coverageNote: {
+    fontSize: 9,
+    marginTop: 3,
+  },
+  coverageNoteIncomplete: {
+    color: "#8A5300",
+    fontWeight: 500,
+  },
+  coverageNoteUnknown: {
+    color: "#000000",
+    opacity: 0.6,
   },
   layerResultName: {
     flex: 1,
