@@ -124,7 +124,9 @@ export const ReportDocument = ({
         hasExcludedFarms={excludedFarms.length > 0}
       />
 
-      {excludedFarms.length > 0 && <ExcludedFarmsPage farms={excludedFarms} t={t} />}
+      {excludedFarms.length > 0 && (
+        <ExcludedFarmsPage farms={excludedFarms} t={t} language={language} />
+      )}
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}

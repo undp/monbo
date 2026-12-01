@@ -947,3 +947,117 @@ def test_overlap_symmetric_about_the_equator_is_reported():
     [overlap] = _overlaps(inconsistencies)
     assert overlap["data"]["percentage"] == pytest.approx(0.5, abs=1e-3)
     assert statuses == {"a": "NOT_VALID", "b": "NOT_VALID"}
+
+
+# --- /validate: a point over 4 ha must be a polygon -----------------------------
+
+
+def _point(farm_id, radius, lng=0.0, lat=0.0):
+    return {
+        "id": farm_id,
+        "type": "point",
+        "details": {"center": {"lng": lng, "lat": lat}, "radius": radius},
+    }
+
+
+def _point_area_over_limit(inconsistencies):
+    return [i for i in inconsistencies if i["type"] == "point_area_over_limit"]
+
+
+def test_point_over_4_ha_is_reported():
+    statuses, inconsistencies = _validate(_point("big", 126.16))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["big"]
+    assert inconsistency["data"] == {"areaHectares": 5.0, "maxAreaHectares": 4.0}
+    assert statuses == {"big": "NOT_VALID"}
+
+
+def test_point_just_over_4_ha_reports_the_area_rounded_up():
+    _, inconsistencies = _validate(_point("edge", 112.85))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["data"]["areaHectares"] == 4.01
+
+
+@pytest.mark.parametrize(
+    ("hectares", "expected"),
+    [
+        (4.4, 4.4),
+        (4.11, 4.11),
+        (4.15, 4.15),
+        (4.19, 4.19),
+        (4.23, 4.23),
+        (4.36, 4.36),
+        (5.0003, 5.0),
+        (4.0101, 4.01),
+        (4.014, 4.02),
+    ],
+)
+def test_ceil_hectares_does_not_add_a_hundredth_from_float_noise(hectares, expected):
+    from app.modules.polygons_validation.helpers import _ceil_hectares
+
+    assert _ceil_hectares(hectares) == expected
+
+
+def test_point_radius_at_the_cap_is_accepted():
+    statuses, inconsistencies = _validate(_point("cap", 10_000))
+    assert statuses == {"cap": "NOT_VALID"}
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+
+
+@pytest.mark.parametrize("radius", ["1e200", "NaN", "Infinity", "0", "-5"])
+def test_point_radius_out_of_range_is_a_400(radius):
+    body = (
+        '[{"id":"p","type":"point","details":'
+        '{"center":{"lng":0,"lat":0},"radius":' + radius + "}}]"
+    )
+    response = client.post(
+        "/polygons_validation/validate",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 400, response.text
+
+
+@pytest.mark.parametrize("radius", [10_000.01, 1e100])
+def test_point_radius_over_the_cap_is_flagged_not_rejected(radius):
+    statuses, inconsistencies = _validate(_point("huge", radius))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] > 31_000
+    assert inconsistency["data"]["maxAreaHectares"] == 4.0
+    assert statuses == {"huge": "NOT_VALID"}
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_point_over_the_cap_does_not_sink_the_batch_or_overlap():
+    statuses, inconsistencies = _validate(
+        _farm("poly", _box(0, 0, 10, 10)), _point("huge", 20_000)
+    )
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] == 125_663.71
+    assert _overlaps(inconsistencies) == []
+    assert len(inconsistencies) == 1
+    assert statuses == {"poly": "VALID", "huge": "NOT_VALID"}
+
+
+def test_point_of_exactly_4_ha_is_not_reported():
+    statuses, inconsistencies = _validate(_point("four", 112.84))
+    assert _point_area_over_limit(inconsistencies) == []
+    assert statuses == {"four": "VALID"}
+
+
+def test_large_polygon_is_not_reported_as_a_point():
+    _, inconsistencies = _validate(_farm("poly", _box(0, 0, 70, 70)))
+    assert _point_area_over_limit(inconsistencies) == []
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_point_over_4_ha_still_takes_part_in_the_overlap_check():
+    statuses, inconsistencies = _validate(
+        _point("big", 126.16, lng=0.005, lat=0.005),
+        _farm("poly", _box(0, 0, 10, 10)),
+    )
+    assert len(_overlaps(inconsistencies)) == 1
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+    assert statuses == {"big": "NOT_VALID", "poly": "NOT_VALID"}

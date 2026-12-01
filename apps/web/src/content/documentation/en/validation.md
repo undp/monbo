@@ -63,6 +63,7 @@ A 1 ha farm lying entirely inside a 200 ha farm has a 100% overlap, not 0.5%: th
 - A farm inside another farm's hole doesn't overlap it.
 - A farm with several parts is compared through all of them. Its area is the sum of its parts.
 - A point is compared as a circle built from its declared area, approximately (see [Farm area](#area)).
+- A point of more than 4 ha is not valid: the EUDR requires such a plot to be declared as a polygon.
 - If a farm overlaps several others, one overlap is reported for each pair.
 :::
 

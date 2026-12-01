@@ -46,6 +46,13 @@ def get_maps(
         - contentDate: Period covered by the data
         - updateFrequency: How often the data is updated
         - publishDate: When the map data was published/released
+        - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
+          (None when unknown)
+        - periodEnd: Last day of the changes the layer counts (None likewise)
+        - datasetVersion: The source dataset's version as its provider names it
+          (None when unknown)
+        - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd
+          (None when unknown)
         - references: Reference URLs for the data source
         - considerations: Special considerations and notes about the layer
           (in Markdown format)
@@ -103,6 +110,10 @@ def get_maps(
                 publishDate=(
                     attributes_dict.get("publishDate") if attributes_dict else None
                 ),
+                periodStart=map.get("period_start"),
+                periodEnd=map.get("period_end"),
+                datasetVersion=map.get("dataset_version"),
+                datasetReleaseDate=map.get("dataset_release_date"),
                 references=map.get("references", []),
                 considerations=considerations_text,
                 availableCountriesCodes=map.get("available_countries_codes", []),

@@ -13,6 +13,7 @@ import {
   makeMultiPolygonFarm,
   makePolygonFarm,
   makeValidationResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
@@ -70,6 +71,16 @@ describe("generateGeoJsonFeature", () => {
   });
 });
 
+const makePointFarm = (area: number, areaEstimated: boolean) =>
+  makeFarm({
+    polygon: {
+      type: "point",
+      area,
+      areaEstimated,
+      details: { center: { lat: 10.1, lng: -84.3 }, radius: 56.42 },
+    },
+  });
+
 describe("the Area of a GeoJSON feature", () => {
   it("is the farm's hectares as a number, for a point", () => {
     const farm = makeFarm();
@@ -81,6 +92,16 @@ describe("the Area of a GeoJSON feature", () => {
     const { Area } = generateGeoJsonFeature(makePolygonFarm()).properties;
     expect(typeof Area).toBe("number");
     expect(Area).toBeCloseTo(6.707488, 6);
+  });
+
+  it("is left out for a point whose area was assumed", () => {
+    const farm = makePointFarm(40000, true);
+    expect(generateGeoJsonFeature(farm).properties).not.toHaveProperty("Area");
+  });
+
+  it("is the declared hectares for a point whose area was not assumed", () => {
+    const farm = makePointFarm(25000, false);
+    expect(generateGeoJsonFeature(farm).properties.Area).toBe(2.5);
   });
 
   it.each([-1, null])("is left out when the area is %s", (area) => {
@@ -121,10 +142,10 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
   const categories = [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()];
 
   it("adds each layer's finding and result, named after its category, in Spanish", async () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       deforestationThresholdPercentage: 1,
       overlapThresholdPercentage: 0,
-    });
+    }));
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" }), makeFarm({ id: "F02" }), makeFarm({ id: "F03" })],
       [makeMapResults(1, { F01: 0.014, F02: 0.004, F03: null })],

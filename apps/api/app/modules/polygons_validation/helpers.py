@@ -1,3 +1,4 @@
+import math
 from typing import List
 
 from shapely import STRtree
@@ -5,10 +6,12 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.validation import explain_validity
 
+from app.config.constants import FarmDefaults
 from app.config.env import OVERLAP_THRESHOLD_PERCENTAGE
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.models.farms import FarmPolygonDetailDataWithPolygon
-from app.utils.polygons import geometry_to_parts
+from app.models.polygons import PointDetails
+from app.utils.polygons import geometry_to_parts, get_point_area_and_radius
 
 
 def detect_overlaps(polygons: List[Polygon]):
@@ -195,6 +198,53 @@ def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
                     "farmIds": [farm.id],
                     "data": {"holes": holes},
                 }
+            )
+
+    return inconsistencies
+
+
+def _ceil_hectares(hectares: float) -> float:
+    # Rounded up so a flagged point never shows the limit itself. The radius is
+    # known to 2 decimals, so the area is first rounded to 3: a point declared as
+    # exactly 5 ha (radius 126.16 m, really 5.0003 ha) still reports 5.0. The
+    # hundredths are rounded again before ceil so float noise (4.4 * 100 =
+    # 440.00000000000006) does not add a hundredth.
+    return math.ceil(round(round(hectares, 3) * 100, 6)) / 100
+
+
+def point_area_over_limit_inconsistency(farm_id: str, radius: float) -> dict:
+    return {
+        "type": "point_area_over_limit",
+        "farmIds": [farm_id],
+        "data": {
+            "areaHectares": _ceil_hectares(math.pi * radius**2 / 10_000),
+            "maxAreaHectares": FarmDefaults.MAX_POINT_AREA_HECTARES,
+        },
+    }
+
+
+def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
+    """
+    Report the point farms whose area is over the limit for a point.
+
+    The area is judged from the radius, against the radius of a circle of the
+    limit area as the API rounds it, so a point of exactly the limit is not flagged.
+
+    Args:
+        farms (list[FarmWithPolygon]): List of farms with polygon data
+
+    Returns:
+        list: List of `point_area_over_limit` inconsistency dictionaries
+    """
+    _, max_radius = get_point_area_and_radius(FarmDefaults.MAX_POINT_AREA_HECTARES)
+    inconsistencies: list[dict] = []
+
+    for farm in farms:
+        if farm.type != "point" or not isinstance(farm.details, PointDetails):
+            continue
+        if farm.details.radius > max_radius:
+            inconsistencies.append(
+                point_area_over_limit_inconsistency(farm.id, farm.details.radius)
             )
 
     return inconsistencies

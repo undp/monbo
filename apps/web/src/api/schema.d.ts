@@ -291,7 +291,8 @@ export interface paths {
         /**
          * Get Config
          * @description Product settings the frontend needs, owned by the API's environment so there is a
-         *     single place to set them. The frontend loads them once at startup.
+         *     single place to set them, plus the deployed Monbo version. The frontend loads them
+         *     once at startup.
          */
         get: operations["get_config_config_get"];
         put?: never;
@@ -584,6 +585,13 @@ export interface paths {
          *         - contentDate: Period covered by the data
          *         - updateFrequency: How often the data is updated
          *         - publishDate: When the map data was published/released
+         *         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
+         *           (None when unknown)
+         *         - periodEnd: Last day of the changes the layer counts (None likewise)
+         *         - datasetVersion: The source dataset's version as its provider names it
+         *           (None when unknown)
+         *         - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd
+         *           (None when unknown)
          *         - references: Reference URLs for the data source
          *         - considerations: Special considerations and notes about the layer
          *           (in Markdown format)
@@ -636,7 +644,8 @@ export interface paths {
          *     1. Converts the input FarmPolygons into Shapely geometry objects
          *     2. Checks for overlapping polygons between farms
          *     3. Validates the geometry of each polygon (e.g. self-intersections)
-         *     4. Marks farms as "NOT_VALID" if they are involved in any inconsistency
+         *     4. Flags points whose area is over 4 ha, which must be declared as polygons
+         *     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
          */
         post: operations["Validate_Polygons_polygons_validation_validate_post"];
         delete?: never;
@@ -742,6 +751,16 @@ export interface components {
             considerations: {
                 [key: string]: string | null;
             };
+            /**
+             * Dataset Release Date
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            dataset_release_date: string | null;
+            /**
+             * Dataset Version
+             * @description Null when unknown or when the index holds an invalid value
+             */
+            dataset_version: string | null;
             /** Enabled */
             enabled: boolean;
             /** Has Raster */
@@ -753,6 +772,16 @@ export interface components {
              * @description Why the layer can't be public even with a usable category: an index field has an invalid type (`invalid_fields`), its years don't fit the category's `temporal` (`years_mismatch`), or it has no raster (`missing_raster`). Null when nothing stops it.
              */
             layer_issue: ("invalid_fields" | "years_mismatch" | "missing_raster") | null;
+            /**
+             * Period End
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_end: string | null;
+            /**
+             * Period Start
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_start: string | null;
             /**
              * Pixel Size
              * @description Pixel size in meters; null when the index holds an invalid value
@@ -810,10 +839,30 @@ export interface components {
             country: string | null;
             /** Coverage */
             coverage: string | null;
+            /**
+             * Datasetreleasedate
+             * @description The source dataset's publication date, ISO yyyy-mm-dd. null when unknown.
+             */
+            datasetReleaseDate: string | null;
+            /**
+             * Datasetversion
+             * @description The source dataset's version as its provider names it. null when unknown.
+             */
+            datasetVersion: string | null;
             /** Id */
             id: number;
             /** Name */
             name: string | null;
+            /**
+             * Periodend
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodEnd: string | null;
+            /**
+             * Periodstart
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodStart: string | null;
             /** Pixelsize */
             pixelSize: number;
             /** Publishdate */
@@ -971,6 +1020,11 @@ export interface components {
         ConfigData: {
             /** Deforestationthresholdpercentage */
             deforestationThresholdPercentage: number;
+            /**
+             * Monboversion
+             * @description The deployed Monbo version, as GET /health reports it
+             */
+            monboVersion: string;
             /** Overlapthresholdpercentage */
             overlapThresholdPercentage: number;
         };
@@ -1145,6 +1199,8 @@ export interface components {
             };
             /** Mapid */
             mapId: number;
+            /** Pointradiusmeters */
+            pointRadiusMeters?: number | null;
             /** Version */
             version?: number | null;
         };
@@ -1410,6 +1466,26 @@ export interface components {
             compared_against?: number | null;
             considerations?: components["schemas"]["LocalizedConsiderations"];
             /**
+             * Dataset Release Date
+             * @description The source dataset's publication date, ISO yyyy-mm-dd.
+             */
+            dataset_release_date?: string | null;
+            /**
+             * Dataset Version
+             * @description The source dataset's version as its provider names it.
+             */
+            dataset_version?: string | null;
+            /**
+             * Period End
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_end?: string | null;
+            /**
+             * Period Start
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_start?: string | null;
+            /**
              * Pixel Size
              * @description Pixel size in meters
              */
@@ -1484,6 +1560,24 @@ export interface components {
              */
             type: "overlap";
         };
+        /** PointAreaOverLimitData */
+        PointAreaOverLimitData: {
+            /** Areahectares */
+            areaHectares: number;
+            /** Maxareahectares */
+            maxAreaHectares: number;
+        };
+        /** PointAreaOverLimitInconsistency */
+        PointAreaOverLimitInconsistency: {
+            data: components["schemas"]["PointAreaOverLimitData"];
+            /** Farmids */
+            farmIds: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "point_area_over_limit";
+        };
         /** PointDetails */
         PointDetails: {
             center: components["schemas"]["Coordinates"];
@@ -1520,7 +1614,7 @@ export interface components {
             /** Farmresults */
             farmResults: components["schemas"]["FarmResult"][];
             /** Inconsistencies */
-            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"] | components["schemas"]["PolygonWithHolesInconsistency"])[];
+            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"] | components["schemas"]["PolygonWithHolesInconsistency"] | components["schemas"]["PointAreaOverLimitInconsistency"])[];
         };
         /**
          * PolygonPart

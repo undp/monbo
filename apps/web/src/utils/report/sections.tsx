@@ -18,7 +18,7 @@ import { TFunction } from "i18next";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
 import { parseAreaToHectares } from "../polygons";
 import { longFormatDateByLanguage, shortFormatDateByLanguage } from "../dates";
-import { formatThreshold } from "../numbers";
+import { formatNumber, formatThreshold } from "../numbers";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
   classifyFarmInCategory,
@@ -281,9 +281,11 @@ export const CoverPage = ({
 export const ExcludedFarmsPage = ({
   farms,
   t,
+  language,
 }: {
   farms: ReportExcludedFarm[];
   t: TFunction;
+  language: string;
 }) => {
   const widths = ["16%", "34%", "50%"];
   const e = (key: string) => t(`reportGeneration:excludedFarms:${key}`);
@@ -306,7 +308,7 @@ export const ExcludedFarmsPage = ({
             cells={[
               farmId,
               producer || t("common:na"),
-              exclusionReasonText(reason, t),
+              exclusionReasonText(reason, t, language),
             ]}
           />
         ))}
@@ -316,10 +318,19 @@ export const ExcludedFarmsPage = ({
   );
 };
 
-const DataItem = ({ label, value }: { label: string; value: string }) => (
+const DataItem = ({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+}) => (
   <View style={styles.dataItem}>
     <Text style={styles.lightText}>{label}</Text>
     <Text style={styles.boldText}>{value}</Text>
+    {note && <Text style={styles.smallLightText}>{note}</Text>}
   </View>
 );
 
@@ -451,6 +462,13 @@ export const FarmSheetPage = ({
           <DataItem
             label={t("reportGeneration:attributes:totalArea")}
             value={farmArea(farm, t, language)}
+            note={
+              farm.polygon.type === "point" && farm.polygon.areaEstimated
+                ? t("reportGeneration:farmSheet:assumedArea", {
+                    area: formatNumber(farm.polygon.area / 10000, 2, language),
+                  })
+                : undefined
+            }
           />
         </View>
       </View>

@@ -15,6 +15,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
 import TranslateOutlinedIcon from "@mui/icons-material/TranslateOutlined";
 import ReactMarkdown from "react-markdown";
@@ -342,6 +343,56 @@ export const LayerForm: React.FC<LayerFormProps> = ({ categories, layer }) => {
             <Button startIcon={<AddIcon />} onClick={() => references.append({ url: "" })}>
               {t("admin:form:addReference")}
             </Button>
+          </Grid>
+        </Grid>
+      </Section>
+
+      <Section
+        title={t("admin:form:sections:coverage")}
+        icon={<EventOutlinedIcon fontSize="small" />}
+      >
+        <Grid container spacing={2}>
+          <Grid size={12}>
+            <Text color="secondary" variant="body2">
+              {t("admin:form:coverageHelp")}
+            </Text>
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <FormTextField
+              name="period_start"
+              label={t("admin:form:periodStart")}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              validate={validators.isoDate}
+              deps={["period_end"]}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <FormTextField
+              name="period_end"
+              label={t("admin:form:periodEnd")}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              validate={validators.periodEnd}
+              deps={["period_start"]}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <FormTextField
+              name="dataset_version"
+              label={t("admin:form:datasetVersion")}
+              slotProps={{ htmlInput: { maxLength: 100 } }}
+              validate={validators.datasetVersion}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <FormTextField
+              name="dataset_release_date"
+              label={t("admin:form:datasetReleaseDate")}
+              type="date"
+              slotProps={{ inputLabel: { shrink: true } }}
+              validate={validators.isoDate}
+            />
           </Grid>
         </Grid>
       </Section>

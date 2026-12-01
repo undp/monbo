@@ -56,7 +56,9 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`.
+frontend reads them at startup from `GET /config`. That response also carries
+`monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
+and `GET /health`, so a release bumps it in the usual places and nothing else.
 
 ## Azure resources
 
@@ -240,14 +242,18 @@ The GeoJSON download follows the EUDR Information System's GeoJSON file descript
 which reads a feature's `Area` as the hectares of a `Point` (4 ha when it is missing)
 and only as a number: a string such as `"3"` is read as 0. So the download writes
 `Area` as a number, the farm's area in hectares, not rounded, for points and polygons,
-and leaves it out when the API couldn't compute the area (`null` or `-1`). The Excel
-downloads write the same value in their area column (`areaHectares` in
-`utils/download.ts`). Both write `productionDate` as the calendar day the app shows
-(`yyyy-MM-dd`, `calendarDay` in `utils/dates.ts`), not the UTC instant stored for a
+and leaves it out when the API couldn't compute the area (`null` or `-1`) and for a
+point whose area was assumed (`areaEstimated`): TRACES then gives that point its own
+4 ha default, the same area Monbo analysed. The Excel downloads write the same value
+in their area column, empty in those cases (`areaHectares` in `utils/download.ts`).
+Both write `productionDate` as the calendar day the app shows (`yyyy-MM-dd`,
+`calendarDay` in `utils/dates.ts`), not the UTC instant stored for a
 date read from an Excel cell or the manual form; a date the app can't read is written
 as it was typed. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
-then gets the default 1 ha; a polygon's area is always computed).
+then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is always
+computed). A point over 4 ha is flagged by the validation as `point_area_over_limit`:
+see [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha).
 
 ## Where the API reads layers from
 
@@ -374,13 +380,17 @@ to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
 
 ### 4. Report images
 
-`POST /layer_analysis/generate-image` (feature, layer id, country) draws the
-raster around a farm on top of a Google Maps satellite image (Static Maps API, with
+`POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
+`pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
 its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
+- **A point is drawn as the circle that was analysed.** The web sends the farm's
+  `polygon.details.radius` as `pointRadiusMeters` (more than 0 and at most 10,000 m,
+  a bound on the raster window a public request can ask for). A point without it is
+  a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
   (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is

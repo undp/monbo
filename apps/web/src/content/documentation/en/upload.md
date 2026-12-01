@@ -3,7 +3,7 @@
 :::summary
 - There are four ways to upload farms, and they can be combined.
 - A farm can be a polygon (its boundary) or a point (its location).
-- A point takes its declared area, or 1 ha if none is given.
+- A point takes its declared area, or 4 ha if none is given.
 :::
 
 ### Which way should I use?
@@ -26,7 +26,7 @@ Coordinates are longitude and latitude in degrees (WGS84, the GPS system). A lin
 
 ### What area does a point have?
 
-The **area declared** in the Excel or in the geo file, or **1 ha** if none is given. When drawing a point, its area is required. See [Farm area](#area).
+The **area declared** in the Excel or in the geo file, or **4 ha** if none is given. When drawing a point, its area is required. See [Farm area](#area).
 
 :::details[More detail: attribute names, coordinate systems and limits]
 **Attribute names.** In "Geo file", each farm's data is read from these attributes (in GeoJSON, KML or KMZ · in a Shapefile). Case doesn't matter.

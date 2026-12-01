@@ -34,6 +34,11 @@ const holes: InconsistentPolygonData = {
   farmIds: ["F02"],
   data: { holes: 1 },
 };
+const pointOverLimit: InconsistentPolygonData = {
+  type: "point_area_over_limit",
+  farmIds: ["F02"],
+  data: { areaHectares: 5.5, maxAreaHectares: 4 },
+};
 
 const farms = ["F01", "F02", "F03", "F04"].map((id) => makeFarm({ id }));
 
@@ -51,7 +56,7 @@ describe("analysisExclusions", () => {
     expect(analysisExclusions(farms, null, "all")).toEqual([]);
   });
 
-  it.each([invalid, empty, holes])(
+  it.each([invalid, empty, holes, pointOverLimit])(
     "always leaves out a farm with a $type geometry error",
     (inconsistency) => {
       const validation = results(
@@ -120,26 +125,37 @@ describe("exclusionReasonText", () => {
     ({ kind: "geometry", inconsistency }) as Parameters<typeof exclusionReasonText>[0];
 
   it.each([
-    ["es", "El polígono se cruza consigo mismo", "El polígono tiene huecos"],
-    ["en", "The polygon crosses itself", "The polygon has holes"],
-  ] as const)("words a geometry error in %s", async (locale, crossing, holesText) => {
+    [
+      "es",
+      "El polígono se cruza consigo mismo",
+      "El polígono tiene huecos",
+      "Punto de 5,5 ha: más de 4 ha se declara como polígono",
+    ],
+    [
+      "en",
+      "The polygon crosses itself",
+      "The polygon has holes",
+      "5.5 ha point: over 4 ha must be declared as a polygon",
+    ],
+  ] as const)("words a geometry error in %s", async (locale, crossing, holesText, pointText) => {
     const t = (await createTestI18n(locale)).getFixedT(locale);
     const selfIntersection: InconsistentPolygonData = {
       ...invalid,
       data: { reason: "Self-intersection[1 2]" },
     };
 
-    expect(exclusionReasonText(reason(selfIntersection), t)).toBe(crossing);
-    expect(exclusionReasonText(reason(holes), t)).toBe(holesText);
+    expect(exclusionReasonText(reason(selfIntersection), t, locale)).toBe(crossing);
+    expect(exclusionReasonText(reason(holes), t, locale)).toBe(holesText);
+    expect(exclusionReasonText(reason(pointOverLimit), t, locale)).toBe(pointText);
   });
 
   it("words an overlap that wasn't validated manually", async () => {
     const es = (await createTestI18n("es")).getFixedT("es");
     const en = (await createTestI18n("en")).getFixedT("en");
 
-    expect(exclusionReasonText({ kind: "overlap" }, es)).toBe(
+    expect(exclusionReasonText({ kind: "overlap" }, es, "es")).toBe(
       "Se superpone con otro polígono y no se validó manualmente"
     );
-    expect(exclusionReasonText({ kind: "overlap" }, en)).toMatch(/overlaps another polygon/);
+    expect(exclusionReasonText({ kind: "overlap" }, en, "en")).toMatch(/overlaps another polygon/);
   });
 });

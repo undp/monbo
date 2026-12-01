@@ -16,16 +16,11 @@ const PLACE = new RegExp(`\\[\\s*(${NUMBER})\\s+(${NUMBER})\\s*\\]\\s*$`, "i");
 const METRES_PER_DEGREE = 111320;
 const MIN_ERROR_RADIUS = 3;
 
-const hasReason = (
-  inconsistency: GeometryInconsistency
-): inconsistency is Extract<GeometryInconsistency, { data: { reason: string } }> =>
-  "reason" in (inconsistency.data ?? {});
-
 /** GEOS ends its reason with the error's place, "[x y]": longitude, then latitude. */
 export const geometryErrorPoint = (
   inconsistency: GeometryInconsistency
 ): GeometryErrorPoint | null => {
-  if (inconsistency.type === "empty_polygon" || !hasReason(inconsistency)) return null;
+  if (inconsistency.type !== "invalid_geometry") return null;
   const match = PLACE.exec(inconsistency.data.reason);
   if (!match) return null;
   const x = Number(match[1]);
@@ -57,14 +52,17 @@ const isSelfIntersection = (inconsistency: GeometryInconsistency) =>
 /** What a geometry error means, in words: the API's reason is GEOS's text. */
 export const geometryErrorText = (
   inconsistency: GeometryInconsistency,
-  t: Translate
+  t: Translate,
+  language: string
 ) => {
   if (inconsistency.type === "polygon_with_holes")
     return t("polygonValidation:results:status:hasHoles");
   if (inconsistency.type === "empty_polygon")
     return t("polygonValidation:results:status:emptyPolygon");
-  if (!hasReason(inconsistency))
-    return t("polygonValidation:results:status:invalidGeometry");
+  if (inconsistency.type === "point_area_over_limit")
+    return t("polygonValidation:results:status:pointAreaOverLimit", {
+      area: formatNumber(inconsistency.data.areaHectares, 2, language),
+    });
   const reason = inconsistency.data.reason.toLowerCase();
   if (isSelfIntersection(inconsistency))
     return t("polygonValidation:results:status:selfIntersection");
@@ -82,7 +80,7 @@ export const geometryErrorDetail = (
   language: string
 ): string => {
   const point = geometryErrorPoint(inconsistency);
-  if (!point) return geometryErrorText(inconsistency, t);
+  if (!point) return geometryErrorText(inconsistency, t, language);
   const place = {
     lat: formatNumber(point.lat, 5, language),
     lng: formatNumber(point.lng, 5, language),
@@ -90,7 +88,7 @@ export const geometryErrorDetail = (
   };
   if (isSelfIntersection(inconsistency))
     return t("polygonValidation:results:status:selfIntersectionAt", place);
-  return `${geometryErrorText(inconsistency, t)}. ${t(
+  return `${geometryErrorText(inconsistency, t, language)}. ${t(
     "polygonValidation:results:status:errorAt",
     place
   )}`;

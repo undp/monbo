@@ -4,7 +4,8 @@
     "overlap": "Traslape",
     "empty_polygon": "Polígono vacío",
     "invalid_geometry": "Geometría inválida",
-    "polygon_with_holes": "Polígono con huecos"
+    "polygon_with_holes": "Polígono con huecos",
+    "point_area_over_limit": "Punto de más de 4 ha"
   },
   "searchPlaceholder": "Buscar polígono o productor",
   "noResults": "No se encontraron resultados",
@@ -55,7 +56,8 @@
     "contentTitle": "Información de la inconsistencia",
     "systemFeedback": "Mensaje del sistema",
     "fixAndUpload": "Corregir y volver a subir",
-    "farmDetails": "Detalles de la finca {{id}}"
+    "farmDetails": "Detalles de la finca {{id}}",
+    "pointAreaOverLimit": "Este punto declara {{area}} ha. Una parcela de más de {{max}} ha debe declararse como polígono (Reglamento (UE) 2023/1115, art. 2(28))."
   },
   "subtitle": "Revisamos tus polígonos y puntos. Corrige los que tienen observaciones o continúa con los que están listos.",
   "kpis": {
@@ -102,7 +104,8 @@
       "invalidGeometry": "La geometría no es válida",
       "hasHoles": "El polígono tiene huecos",
       "selfIntersectionAt": "Los bordes se cruzan en lat. {{lat}}; long. {{lng}}.",
-      "errorAt": "Revisa el punto lat. {{lat}}; long. {{lng}}."
+      "errorAt": "Revisa el punto lat. {{lat}}; long. {{lng}}.",
+      "pointAreaOverLimit": "Punto de {{area}} ha: más de 4 ha se declara como polígono"
     },
     "actions": {
       "validateManually": "Validar manualmente",

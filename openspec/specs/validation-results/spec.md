@@ -6,7 +6,7 @@ TBD - created by archiving change stage-one-unified-table. Update Purpose after 
 ### Requirement: The status says what the farm needs
 
 The Estado column SHALL show one status per farm, chosen in this order, each with its own action:
-1. **a geometry error:** the farm has an inconsistency other than `overlap` (`invalid_geometry`, `empty_polygon` or `polygon_with_holes`). The status SHALL say the error in words (for example, that the polygon crosses itself, or that it has holes) and offer "Ver error", which opens the error's explanation.
+1. **a geometry error:** the farm has an inconsistency other than `overlap` (`invalid_geometry`, `empty_polygon`, `polygon_with_holes` or `point_area_over_limit`). The status SHALL say the error in words (for example, that the polygon crosses itself, that it has holes, or that a point of 5 ha must be declared as a polygon) and offer "Ver error", which opens the error's explanation.
 2. **"Validado manualmente":** the farm's status is `VALID_MANUALLY`. It SHALL offer "Deshacer", which sets the farm back to `NOT_VALID` from the row, moves it to "Polígonos inconsistentes" and says "<ID> volvió a Polígonos inconsistentes".
 3. **an overlap:** the farm is `NOT_VALID` with at least one `overlap`. With one neighbour, the status SHALL say "Se superpone con <neighbour ID>"; the overlap's area is in its review, so the status stays short. With more, it SHALL say "Se superpone con <N> polígonos". It SHALL offer "Validar manualmente", which opens its overlaps.
 4. **"Listo":** any other farm. It SHALL offer no action.
@@ -39,6 +39,11 @@ Each action SHALL be named with its farm for assistive technology ("Validar manu
 - **THEN** CO-007 is `NOT_VALID` again, it is listed in "Polígonos inconsistentes", and the page says
   "CO-007 volvió a Polígonos inconsistentes"
 
+#### Scenario: A point over 4 ha
+
+- **WHEN** CO-008 is a point of 5 ha with a `point_area_over_limit` inconsistency
+- **THEN** it is listed in "Polígonos inconsistentes", its status reads "Punto de 5 ha: más de 4 ha se declara como polígono", with "Ver error", and the explanation it opens says that a plot of more than 4 ha must be declared as a polygon (art. 2(28)) and offers no manual validation
+
 #### Scenario: A ready farm
 
 - **WHEN** a farm is `VALID`
@@ -67,7 +72,7 @@ Checking the control SHALL set the farm's status to `VALID_MANUALLY`: its row SH
 
 "Ver error" on a farm with a geometry error SHALL open an informational modal with the polygon on a map. The modal SHALL NOT offer manual validation, since such a polygon is never analysed. When a farm has both a geometry error and an overlap, the geometry error SHALL decide its status. A manual validation from an earlier validation SHALL NOT come back to a farm that now has a geometry error.
 
-The modal SHALL explain the error in the UI's language. When the API's reason ends with the error's location (`[x y]`, longitude then latitude, within ±180 and ±90), the explanation SHALL give that place as a latitude and a longitude ("Los bordes se cruzan en lat. -0,25; long. -76,35."), and the map SHALL mark it. An error without a reason, such as `polygon_with_holes`, SHALL be explained in words and SHALL NOT mark a place. The API's raw reason SHALL NOT be printed in the explanation; it MAY be offered inside a closed "Mensaje del sistema" disclosure. When the farms came from the flow's upload list, the modal SHALL offer "Corregir y volver a subir", which opens the stage 1 upload list.
+The modal SHALL explain the error in the UI's language. When the API's reason ends with the error's location (`[x y]`, longitude then latitude, within ±180 and ±90), the explanation SHALL give that place as a latitude and a longitude ("Los bordes se cruzan en lat. -0,25; long. -76,35."), and the map SHALL mark it. An error without a reason, such as `polygon_with_holes`, SHALL be explained in words and SHALL NOT mark a place. The API's raw reason SHALL NOT be printed in the explanation; it MAY be offered inside a closed "Mensaje del sistema" disclosure. When the farms came from the flow's upload list, the modal SHALL offer "Corregir y volver a subir", which opens the stage 1 upload list. A `point_area_over_limit` has no reason and no location: its explanation SHALL give the point's area and the 4 ha limit, and say that a larger plot must be declared as a polygon (Regulation (EU) 2023/1115, art. 2(28)), and the map SHALL mark no place.
 
 #### Scenario: Reviewing an empty polygon
 
@@ -84,6 +89,13 @@ The modal SHALL explain the error in the UI's language. When the API's reason en
 - **WHEN** a farm's reason is "Self-intersection[-76.35 -0.25]" and the user opens "Ver error"
 - **THEN** the modal reads "Los bordes se cruzan en lat. -0,25; long. -76,35.", the map marks that
   point, and "Self-intersection" shows only inside the closed "Mensaje del sistema"
+
+#### Scenario: Reviewing a point over 4 ha
+
+- **WHEN** the user opens "Ver error" on a point with a `point_area_over_limit` inconsistency of 5 ha
+- **THEN** the modal reads "Este punto declara 5 ha. Una parcela de más de 4 ha debe declararse como
+  polígono (Reglamento (UE) 2023/1115, art. 2(28)).", shows no "Mensaje del sistema" and has no
+  control to validate the farm
 
 #### Scenario: Going back to fix the file
 
@@ -394,16 +406,16 @@ of being cut, so "Superficie superpuesta" reads whole.
 ### Requirement: An estimated area says so
 
 In the stage 1 results table, a point farm whose summary has `areaEstimated: true` SHALL show its area
-followed by "(estimado)", for example "1 ha (estimado)". The mark SHALL have a tooltip, reachable with
+followed by "(estimado)", for example "4 ha (estimado)". The mark SHALL have a tooltip, reachable with
 the keyboard, saying that the file gave no area for the point and the area shown is the default one.
 Any other farm's area SHALL read as before. Sorting by area SHALL use the same number.
 
 #### Scenario: A point without area
 
 - **WHEN** F05 was uploaded as a point without area and the API answered `areaEstimated: true` with
-  10,000 m²
-- **THEN** its Área cell reads "1 ha (estimado)", and hovering or focusing it says "El archivo no trae
-  la superficie de este punto: se usa 1 ha por defecto."
+  40,000 m²
+- **THEN** its Área cell reads "4 ha (estimado)", and hovering or focusing it says "El archivo no trae
+  la superficie de este punto: se usa 4 ha por defecto."
 
 #### Scenario: A point with its area
 

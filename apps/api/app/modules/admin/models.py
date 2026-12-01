@@ -23,7 +23,9 @@ from app.models.maps import CATEGORY_ID_DESCRIPTION
 from app.modules.layers.categories import (
     CATEGORY_ID_PATTERN,
     COLOR_PATTERN,
+    DATASET_VERSION_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
+    ISO_DATE_PATTERN,
     LABEL_MAX_LENGTH,
     NAME_MAX_LENGTH,
     PIXEL_SIZE_MAX,
@@ -33,6 +35,8 @@ from app.modules.layers.categories import (
     YEAR_MIN,
     CategoryIssue,
     LayerIssue,
+    period_problem,
+    stored_date,
     years_problem,
 )
 
@@ -86,11 +90,42 @@ class LayerInput(_Strict):
     )
     baseline: int | None = YEAR
     compared_against: int | None = YEAR
+    period_start: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="First day of the changes the layer counts, ISO yyyy-mm-dd.",
+    )
+    period_end: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="Last day of the changes the layer counts, ISO yyyy-mm-dd.",
+    )
+    dataset_version: str | None = Field(
+        default=None,
+        max_length=DATASET_VERSION_MAX_LENGTH,
+        description="The source dataset's version as its provider names it.",
+    )
+    dataset_release_date: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="The source dataset's publication date, ISO yyyy-mm-dd.",
+    )
     references: list[str] = Field(default_factory=list, max_length=20)
     attributes: LocalizedAttributes
     considerations: LocalizedConsiderations = Field(
         default_factory=LocalizedConsiderations
     )
+
+    @field_validator("period_start", "period_end", "dataset_release_date")
+    @classmethod
+    def _iso_date(cls, value: str | None) -> str | None:
+        stored_date(value)
+        return value
+
+    @field_validator("dataset_version")
+    @classmethod
+    def _blank_version(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("references")
     @classmethod
@@ -108,6 +143,11 @@ class LayerInput(_Strict):
     def _years(self) -> "LayerInput":
         # The same rule the public listing applies to the index (`years_fit`).
         problem = years_problem(self.baseline, self.compared_against)
+        if problem is not None:
+            raise ValueError(problem)
+        problem = period_problem(
+            stored_date(self.period_start), stored_date(self.period_end)
+        )
         if problem is not None:
             raise ValueError(problem)
         return self
@@ -160,6 +200,18 @@ class AdminLayer(BaseModel):
     )
     baseline: int | None
     compared_against: int | None
+    period_start: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
+    period_end: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
+    dataset_version: str | None = Field(
+        description="Null when unknown or when the index holds an invalid value"
+    )
+    dataset_release_date: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
     references: list[str]
     enabled: bool
     version: int | None = Field(

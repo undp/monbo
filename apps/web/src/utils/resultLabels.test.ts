@@ -9,6 +9,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { categoryRule, groupFarmsByResult } from "./layerResults";
@@ -19,10 +20,10 @@ const tFor = async (locale: "es" | "en") =>
   (await createTestI18n(locale)).getFixedT(locale) as TFunction;
 
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
 });
 
 describe("layerResultText", () => {

@@ -20,6 +20,7 @@ import {
   makeFarm,
   makeFrontierCategory,
   makeMultiPolygonFarm,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import {
@@ -187,10 +188,10 @@ const FRONTIER_LAYER = {
 // percentages they write are labelled with the API's thresholds. The global setup
 // resets both after each test.
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readPublicFile(url.replace(/^\//, ""));
     return { ok: true, arrayBuffer: async () => bytes.buffer };
@@ -295,6 +296,22 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
     });
+  });
+
+  it("leaves the area cell empty for a point whose area was assumed", () => {
+    const assumed = makeFarm({
+      polygon: {
+        type: "point",
+        area: 40000,
+        areaEstimated: true,
+        details: { center: { lat: 10.1, lng: -84.3 }, radius: 112.84 },
+      },
+    });
+    const declared = makeFarm();
+    const areaIndex = TEMPLATE_COLUMNS.indexOf("area");
+    expect(areaIndex).toBeGreaterThanOrEqual(0);
+    expect(farmToTemplateRow(assumed)[areaIndex]).toBe("");
+    expect(farmToTemplateRow(declared)[areaIndex]).toBe(1);
   });
 
   it("writes each value under its header", async () => {

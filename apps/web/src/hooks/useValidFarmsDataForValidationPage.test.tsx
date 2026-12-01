@@ -7,6 +7,7 @@ import {
   makeMap,
   makeMapResults,
   makeValidationResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { useNoObservationsCountByMap } from "./useNoObservationsCountByMap";
@@ -37,7 +38,7 @@ describe("useValidFarmsDataForValidationPage", () => {
 describe("useNoObservationsCountByMap", () => {
   it("counts the farms at or below the category's threshold per layer, and null when a layer has no data", async () => {
     // The category's threshold (1), not the global one, decides.
-    setRuntimeConfig({ deforestationThresholdPercentage: 50, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 50, overlapThresholdPercentage: 1 }));
     const category = makeCategory({ thresholdPercentage: 1 });
     const { result } = await renderHookWithData(useNoObservationsCountByMap, {
       context: makeDataContext({

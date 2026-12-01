@@ -23,9 +23,13 @@ export interface ReportExcludedFarm {
 }
 
 /** Why a farm was left out, in words. */
-export const exclusionReasonText = (reason: ExclusionReason, t: TFunction) =>
+export const exclusionReasonText = (
+  reason: ExclusionReason,
+  t: TFunction,
+  language: string
+) =>
   reason.kind === "geometry"
-    ? geometryErrorText(reason.inconsistency, t)
+    ? geometryErrorText(reason.inconsistency, t, language)
     : t("reportGeneration:excludedFarms:overlapNotValidated");
 
 /**

@@ -9,7 +9,7 @@ import {
 } from "vitest";
 import type { ReactElement } from "react";
 import { pdf } from "@react-pdf/renderer";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { exclusionReasonText, type ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { TFunction } from "i18next";
@@ -22,7 +22,7 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
   pdf: vi.fn(() => ({ toBlob: async () => new Blob(["%PDF"]) })),
 }));
 
-const CONFIG = { deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 };
+const CONFIG = makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
 const CATEGORIES = [makeCategory(), makeCategory({ id: "agricultural_frontier" })];
 const EXCLUDED: ReportExcludedFarm[] = [
   {
@@ -179,7 +179,7 @@ describe("the report worker", () => {
     await send({ id: 30, request });
 
     const t = documentProps().t as TFunction;
-    expect(exclusionReasonText(EXCLUDED[0].reason, t)).toBe(
+    expect(exclusionReasonText(EXCLUDED[0].reason, t, "es")).toBe(
       "El polígono se cruza consigo mismo"
     );
   });
