@@ -525,6 +525,15 @@ describe("ManualFarmModal", () => {
     expect(screen.getByText(/Presiona «Cerrar polígono»/)).toBeTruthy();
   });
 
+  it("lists five steps in the \"How to draw\" dialog and never mentions holes", async () => {
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
+    const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la finca" });
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(dialog).queryByText(/hueco/i)).toBeNull();
+    expect(within(dialog).queryByAltText(/hueco/i)).toBeNull();
+  });
+
   it("adds vertices at typed coordinates", async () => {
     const { onSave } = await renderModal();
     const addPoint = () =>
