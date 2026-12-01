@@ -13,7 +13,7 @@ Each category has a name, icon, color, threshold and the texts of its two result
 
 ### When does a farm have findings?
 
-When its finding is above the category's threshold. Otherwise it is **without findings**, with the category's result text, such as "Deforestation-free". A category without its own threshold uses the general one, {{deforestationThreshold}}. A farm with **no data** (N/A) is neither with nor without findings (see [How we calculate](#calculation)).
+When its finding is above the category's threshold. Otherwise it is **without findings**, with the category's result text, such as "No loss detected". The result is a technical finding about what the layers detected in their period; concluding that the risk is negligible belongs to the operator, not to Monbo. A category without its own threshold uses the general one, {{deforestationThreshold}}. A farm with **no data** (N/A) is neither with nor without findings (see [How we calculate](#calculation)).
 
 Each country's categories and thresholds are in [Layers by country](#layers).
 

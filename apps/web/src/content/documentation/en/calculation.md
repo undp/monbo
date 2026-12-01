@@ -26,7 +26,7 @@ For example, on a deforestation layer, a 1 ha farm (10,000 m²) on 30 m pixels (
 % of the farm = (2 × 900 + 300) / 10,000 × 100 = 21%
 ```
 
-In a category such as Deforestation, a farm above its category's threshold is shown with deforestation on that layer; at the threshold or less, as **deforestation-free**. Each category's threshold is in [Layers by country](#layers); a category without its own uses the general one, {{deforestationThreshold}}.
+In a category such as Deforestation, a farm above its category's threshold is shown as **"Requires verification"** on that layer; at the threshold or less, as **"No loss detected"**. Each category's threshold is in [Layers by country](#layers); a category without its own uses the general one, {{deforestationThreshold}}.
 
 ### How is each area measured?
 

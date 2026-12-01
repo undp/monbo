@@ -318,7 +318,10 @@ The categories section SHALL explain, in plain language:
 - **polarity "what is allowed"** (agricultural frontier): falling outside the layer is a finding, so the finding is 100% minus the percentage;
 - a farm is **with findings** when its finding is above its category's threshold, and **without findings** otherwise; a category without its own threshold uses the deployment's deforestation threshold;
 - a farm with no percentage is **no data**, never without findings;
+- a result is a technical finding about what the layers detected in their period; concluding that a farm's risk is negligible belongs to the operator, not to Monbo;
 - each country's categories, with their thresholds, are in the layers by country section, linked from here.
+
+When it gives an example of a category's result text, it SHALL use the built-in deforestation labels, "Sin pérdida detectada" and "Requiere verificación" ("No loss detected" and "Requires verification" in English), and SHALL NOT call a result "libre de deforestación", "deforestation-free" or "con deforestación".
 
 Its "More detail" SHALL work out one farm with a 30% percentage under each polarity with a 0% threshold.
 
@@ -336,6 +339,11 @@ Its "More detail" SHALL work out one farm with a 30% percentage under each polar
 
 - **WHEN** `deforestationThresholdPercentage` is 2 and a user reads the categories section
 - **THEN** it states that a category without its own threshold uses 2%
+
+#### Scenario: The operator concludes
+
+- **WHEN** a user reads the categories section in Spanish or English
+- **THEN** it states that the result is a technical finding and that the risk conclusion belongs to the operator, and it contains neither "libre de deforestación" nor "deforestation-free"
 
 ### Requirement: The layers by country section lists each country's layers by category
 
