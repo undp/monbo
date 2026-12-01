@@ -199,6 +199,14 @@ const withHoles: ExclusionReason = {
   kind: "geometry",
   inconsistency: { type: "polygon_with_holes", farmIds: ["F07"], data: { holes: 1 } },
 };
+const pointOverLimit: ExclusionReason = {
+  kind: "geometry",
+  inconsistency: {
+    type: "point_area_over_limit",
+    farmIds: ["F04"],
+    data: { areaHectares: 5.5, maxAreaHectares: 4 },
+  },
+};
 
 describe("the excluded farms section", () => {
   it("lists the farms the analysis left out, right after the cover", async () => {
@@ -247,6 +255,20 @@ describe("the excluded farms section", () => {
 
     expect(pages[1]).toContain("Polygons excluded from the analysis");
     expect(pages[1]).toContain("The polygon crosses itself");
+  });
+
+  it.each([
+    ["es", "Punto de 5,5 ha: más de 4 ha se declara como polígono"],
+    ["en", "5.5 ha point: over 4 ha must be declared as a polygon"],
+  ] as const)("words a point over 4 ha with its area in %s", async (locale, text) => {
+    const pages = pagesText(
+      await renderReport({
+        locale,
+        excludedFarms: [{ farmId: "F04", producer: "Ana", reason: pointOverLimit }],
+      })
+    );
+
+    expect(pages[1]).toContain(text);
   });
 
   it("has no section and no index entry when nothing was left out", async () => {
