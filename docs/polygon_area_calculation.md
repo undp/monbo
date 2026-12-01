@@ -33,14 +33,28 @@ An overlap's area is the geodesic area, by the same function, of the polygonal p
 
 ## Points
 
-A farm given as a point has no boundary. Its area is the **area declared** in the template, in hectares. If the template leaves it blank, it is `FarmDefaults.DEFAULT_POINT_AREA_HECTARES` (1 ha, `apps/api/app/config/constants.py`). `POST /farms/parse` then marks the point's summary with `areaEstimated: true` (`PointSummary` in `apps/api/app/models/farms.py`; `false` for a declared area), decided by `is_area_missing`, the same check `validate_area` uses to apply the default. The web's validation table shows such an area as "1 ha (estimado)", with a tooltip saying the file had no area for that point; sorting and filtering use the number.
+A farm given as a point has no boundary. Its area is the **area declared** in the template, in hectares. If the template leaves it blank, or declares 0, it is `FarmDefaults.DEFAULT_POINT_AREA_HECTARES` (4 ha, `apps/api/app/config/constants.py`): the area TRACES assigns to a point without one. `validate_area` (`apps/api/app/modules/farms/validations.py`) returns `None` for a missing, blank or zero area, and `POST /farms/parse` then applies the default and marks the point's summary with `areaEstimated: true` (`PointSummary` in `apps/api/app/models/farms.py`; `false` for a declared area). The web shows such an area as "4 ha (estimado)" in the validation table, with a tooltip saying the file had no area for that point, and the report's farm sheet adds "Área supuesta: 4 ha, no declarada" under the area. The exports leave that point's area out (see below), so an assumed area is never written back as a declared one.
 
-`get_point_area_and_radius` (`apps/api/app/utils/polygons.py`) turns the area into a radius, `r = √(A / π)`. A 1 ha point has a radius of 56.42 m. For overlaps and for the deforestation analysis, the point is the circle of that radius around it (`generate_polygon`):
+`get_point_area_and_radius` (`apps/api/app/utils/polygons.py`) turns the area into a radius, `r = √(A / π)`, rounded to 2 decimals. A 4 ha point has a radius of 112.84 m; a 1 ha point, 56.42 m. For overlaps and for the deforestation analysis, the point is the circle of that radius around it (`generate_polygon`):
 
 - The circle is built in degrees: the radius is converted with the length of a degree of latitude.
 - A degree of longitude is shorter by cos(latitude), so the circle is slightly narrower east-west on the ground.
 - It narrows by 1 − cos(latitude): 1.5% at 10°, the latitude of Costa Rica, and 13% at 30°.
 
+The report's image of a point draws the same circle: the web sends the farm's radius as `pointRadiusMeters` to `POST /layer_analysis/generate-image`, which requires it for a point (400 without it) and accepts more than 0 and up to 10,000 m (422 otherwise).
+
 The area shown for the point is the declared one, not the circle's.
 
-The exports write a farm's area in hectares, not rounded, so a small point keeps its exact area when the file is uploaded again. The GeoJSON download writes it as the EUDR `Area` property, a number, and leaves it out when the area couldn't be computed: see [architecture.md](architecture.md#a-farms-geometry).
+The exports write a farm's area in hectares, not rounded, so a small point keeps its exact area when the file is uploaded again. The GeoJSON download writes it as the EUDR `Area` property, a number, and leaves it out when the area couldn't be computed or was assumed for a point (`areaHectares` in `apps/web/src/utils/download.ts`): see [architecture.md](architecture.md#a-farms-geometry). An assumed point then comes back from an upload with the 4 ha default and `areaEstimated: true` again, and TRACES gives it the same 4 ha.
+
+### Points over 4 ha
+
+The EUDR lets a plot be geolocated with a single point only up to 4 ha (Regulation (EU) 2023/1115, art. 2(28)); a larger one must be declared as a polygon. `POST /polygons_validation/validate` reports a point over `FarmDefaults.MAX_POINT_AREA_HECTARES` (4 ha) as a `point_area_over_limit` inconsistency, and the farm is `NOT_VALID`:
+
+- The area is judged from the radius the web sends back, against the radius of a 4 ha circle as the API rounds it (112.84 m). A point declared as exactly 4 ha, or given the 4 ha default, is not flagged.
+- `data.areaHectares` is π·r² in hectares, rounded up to the hundredth so a flagged point never shows 4 (`_ceil_hectares` in `apps/api/app/modules/polygons_validation/helpers.py`). It is first rounded to 3 decimals, because the radius is only known to 2: a point declared as 5 ha (radius 126.16 m, 5.0003 ha) reports 5. `data.maxAreaHectares` is 4.
+- A flagged point up to a radius of 10,000 m still takes part in the overlap and geometry checks.
+- A radius over 10,000 m (`MAX_POINT_RADIUS_METERS` in `apps/api/app/modules/polygons_validation/router.py`, a declared area of more than about 31,416 ha) is flagged the same way, but its circle is never built: the farm is left out of the overlap and geometry checks, and the rest of the batch is validated normally.
+- A radius that is not a finite number, is 0 or less, or whose area overflows, makes the request a 400.
+
+The web shows the flag as a geometry error, "Punto de N ha: más de 4 ha se declara como polígono", with no manual validation.
