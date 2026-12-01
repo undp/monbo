@@ -18,6 +18,10 @@ class InvalidGeometryInconsistencyData(BaseModel):
     reason: str
 
 
+class PolygonWithHolesInconsistencyData(BaseModel):
+    holes: int
+
+
 class OverlapInconsistency(BaseModel):
     type: Literal["overlap"]
     farmIds: list[str]
@@ -36,9 +40,30 @@ class EmptyPolygonInconsistency(BaseModel):
     data: None
 
 
+class PolygonWithHolesInconsistency(BaseModel):
+    type: Literal["polygon_with_holes"]
+    farmIds: list[str]
+    data: PolygonWithHolesInconsistencyData
+
+
+class PointAreaOverLimitData(BaseModel):
+    areaHectares: float
+    maxAreaHectares: float
+
+
+class PointAreaOverLimitInconsistency(BaseModel):
+    type: Literal["point_area_over_limit"]
+    farmIds: list[str]
+    data: PointAreaOverLimitData
+
+
 # Discriminated on `type`, so the generated frontend type narrows `data` by kind.
 PolygonInconsistency = Annotated[
-    OverlapInconsistency | InvalidGeometryInconsistency | EmptyPolygonInconsistency,
+    OverlapInconsistency
+    | InvalidGeometryInconsistency
+    | EmptyPolygonInconsistency
+    | PolygonWithHolesInconsistency
+    | PointAreaOverLimitInconsistency,
     Field(discriminator="type"),
 ]
 

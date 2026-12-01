@@ -2,28 +2,30 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FakeWorker, installFakeWorker } from "@/test/fakeWorker";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 import { ReportPdfClient, ReportPdfWorkerTerminatedError } from "./reportPdfClient";
-import { makeCategory } from "@/test/factories";
+import { makeCategory, makeRuntimeConfig} from "@/test/factories";
 
 const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest => ({
   kind,
   locale: "es",
   showLinks: true,
-  config: { deforestationThresholdPercentage: 0, overlapThresholdPercentage: 0 },
+  config: makeRuntimeConfig(),
   farms: [],
   results: [],
   maps: [],
   categories: [],
   satelliteBackground: false,
   images: [],
+  excludedFarms: [],
 });
 
 /** A ZIP job's `start`, with the categories its PDFs read the results with. */
 const START = {
   locale: "es",
-  config: { deforestationThresholdPercentage: 0, overlapThresholdPercentage: 0 },
+  config: makeRuntimeConfig(),
   maps: [],
   categories: [makeCategory()],
   satelliteBackground: true,
+  excludedFarms: [],
 };
 
 /** The id the client gave the n-th message it posted to `worker`. */

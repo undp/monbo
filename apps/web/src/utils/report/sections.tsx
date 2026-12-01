@@ -18,7 +18,7 @@ import { TFunction } from "i18next";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
 import { parseAreaToHectares } from "../polygons";
 import { formatProductionPeriod, longFormatDateByLanguage } from "../dates";
-import { formatThreshold } from "../numbers";
+import { formatNumber, formatThreshold } from "../numbers";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
   classifyFarmInCategory,
@@ -32,6 +32,7 @@ import { styles } from "./styles";
 import { assetUrl } from "./assets";
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
+import { exclusionReasonText, type ReportExcludedFarm } from "../analysisExclusions";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
 import { getCountryName } from "@/utils/countries";
 import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
@@ -42,6 +43,7 @@ import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
 
 /** Targets of the cover's index (react-pdf internal links: `#<id>`). */
 export const REPORT_ANCHORS = {
+  excludedFarms: "excluded-farms",
   farmSheets: "farm-sheets",
   methodology: "methodology",
   scope: "scope",
@@ -157,11 +159,14 @@ export const CoverPage = ({
   groups,
   t,
   language,
+  hasExcludedFarms = false,
 }: {
   farmsData: FarmData[];
   groups: LayerGroup<ReportLayer>[];
   t: TFunction;
   language: string;
+  /** The report has the excluded farms section: its index entry. */
+  hasExcludedFarms?: boolean;
 }) => {
   const associationText = getCommaSeparatedUniqueTexts(
     pluck(farmsData, "association")
@@ -172,6 +177,9 @@ export const CoverPage = ({
     )
   );
   const index = [
+    ...(hasExcludedFarms
+      ? ([["excludedFarms", REPORT_ANCHORS.excludedFarms]] as const)
+      : []),
     ["farmSheets", REPORT_ANCHORS.farmSheets],
     ["methodology", REPORT_ANCHORS.methodology],
     ["scope", REPORT_ANCHORS.scope],
@@ -270,10 +278,59 @@ export const CoverPage = ({
   );
 };
 
-const DataItem = ({ label, value }: { label: string; value: string }) => (
+export const ExcludedFarmsPage = ({
+  farms,
+  t,
+  language,
+}: {
+  farms: ReportExcludedFarm[];
+  t: TFunction;
+  language: string;
+}) => {
+  const widths = ["16%", "34%", "50%"];
+  const e = (key: string) => t(`reportGeneration:excludedFarms:${key}`);
+  return (
+    <Page size="A4" style={styles.contentPage}>
+      <View id={REPORT_ANCHORS.excludedFarms}>
+        <PageTitle>{e("title")}</PageTitle>
+      </View>
+      <Text style={styles.bodyText}>{e("intro")}</Text>
+      <View style={styles.table}>
+        <TableRow
+          header
+          widths={widths}
+          cells={[e("headers:id"), e("headers:producer"), e("headers:reason")]}
+        />
+        {farms.map(({ farmId, producer, reason }) => (
+          <TableRow
+            key={farmId}
+            widths={widths}
+            cells={[
+              farmId,
+              producer || t("common:na"),
+              exclusionReasonText(reason, t, language),
+            ]}
+          />
+        ))}
+      </View>
+      <Footer t={t} />
+    </Page>
+  );
+};
+
+const DataItem = ({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+}) => (
   <View style={styles.dataItem}>
     <Text style={styles.lightText}>{label}</Text>
     <Text style={styles.boldText}>{value}</Text>
+    {note && <Text style={styles.smallLightText}>{note}</Text>}
   </View>
 );
 
@@ -401,6 +458,13 @@ export const FarmSheetPage = ({
           <DataItem
             label={t("reportGeneration:attributes:totalArea")}
             value={farmArea(farm, t, language)}
+            note={
+              farm.polygon.type === "point" && farm.polygon.areaEstimated
+                ? t("reportGeneration:farmSheet:assumedArea", {
+                    area: formatNumber(farm.polygon.area / 10000, 2, language),
+                  })
+                : undefined
+            }
           />
         </View>
       </View>

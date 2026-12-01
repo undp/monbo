@@ -10,7 +10,7 @@ import type {
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { makeFarm } from "@/test/factories";
+import { makeFarm, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router, setPathname, setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
@@ -99,12 +99,14 @@ const openSnackbar = vi.fn();
 const Harness = ({
   list,
   initial,
+  initialFarms,
 }: {
   list: ListState;
   initial: ValidateFarmsResponse;
+  initialFarms: FarmData[];
 }) => {
   const [results, setResults] = useState<ValidateFarmsResponse | null>(initial);
-  const [farms, setFarms] = useState<FarmData[] | null>(FARMS);
+  const [farms, setFarms] = useState<FarmData[] | null>(initialFarms);
   // The router's replace changes the URL the page reads, as in the app
   const [, setUrl] = useState("");
   router.replace.mockImplementation((url: string) => {
@@ -133,12 +135,13 @@ const Harness = ({
 const renderTable = async ({
   list = "kept" as ListState,
   results = RESULTS,
+  farms = FARMS,
 } = {}) => {
   setPathname("/es/polygons-validation");
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness list={list} initial={results} />
+      <Harness list={list} initial={results} initialFarms={farms} />
     </I18nextProvider>
   );
 };
@@ -241,6 +244,26 @@ describe("ValidationResultsTable", () => {
     expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
   });
 
+  it("lists a polygon with holes as a geometry error", async () => {
+    await renderTable({
+      results: {
+        ...RESULTS,
+        inconsistencies: RESULTS.inconsistencies.map((inconsistency) =>
+          inconsistency.type === "invalid_geometry"
+            ? { type: "polygon_with_holes", farmIds: ["CO-009"], data: { holes: 1 } }
+            : inconsistency
+        ),
+      },
+    });
+
+    const row = rowOf("CO-009");
+    expect(within(row).getByText("El polígono tiene huecos")).toBeTruthy();
+    expect(
+      within(row).getByRole("button", { name: "Ver el error de CO-009" }).textContent
+    ).toBe("Ver error");
+    expect(tab(INCONSISTENT_TAB)).toBeTruthy();
+  });
+
   it("shows the area after the validation, and its origin", async () => {
     await renderTable();
 
@@ -292,7 +315,7 @@ describe("ValidationResultsTable", () => {
 
   it("validates a farm with two neighbours from its review, which moves it to the valid tab", async () => {
     // The overlap percentages are shown against the API's threshold
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
@@ -324,7 +347,7 @@ describe("ValidationResultsTable", () => {
   });
 
   it("removes a farm from its overlap review, and its neighbour keeps its other overlap", async () => {
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-003" }));
@@ -377,7 +400,7 @@ describe("ValidationResultsTable", () => {
   });
 
   it("shows the overlap modal's headers whole", async () => {
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
@@ -437,6 +460,45 @@ describe("ValidationResultsTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
 
     const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("asks for a polygon when a point is over 4 ha, with no manual validation", async () => {
+    await renderTable({
+      farms: [
+        makeFarm({
+          id: "CO-010",
+          polygon: {
+            type: "point",
+            area: 50000,
+            areaEstimated: false,
+            details: { center: { lat: 0, lng: 0 }, radius: 126.16 },
+          },
+        }),
+      ],
+      results: {
+        farmResults: [{ farmId: "CO-010", status: "NOT_VALID" }],
+        inconsistencies: [
+          {
+            type: "point_area_over_limit",
+            farmIds: ["CO-010"],
+            data: { areaHectares: 5, maxAreaHectares: 4 },
+          },
+        ],
+      },
+    });
+
+    expect(tab("Polígonos inconsistentes (1)").getAttribute("aria-selected")).toBe("true");
+    expect(
+      within(rowOf("CO-010")).getByText("Punto de 5 ha: más de 4 ha se declara como polígono")
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-010" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(/Este punto declara 5 ha\. Una parcela de más de 4 ha/)
+    ).toBeTruthy();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
   });
 

@@ -6,6 +6,7 @@ import builtins
 import json
 import logging
 import os
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,8 +18,11 @@ from app.modules.layers.categories import (
     CategoriesFile,
     effective_categories,
     index_fields_problem,
+    invalid_index_fields,
     is_temporal,
     parse_categories,
+    period_problem,
+    stored_date,
     years_fit,
 )
 from app.modules.layers.store import CategoriesUnreadable, LayerStore
@@ -705,6 +709,67 @@ def test_valid_years_fit():
     assert years_fit({"baseline": "", "compared_against": None}, False)
     assert not years_fit({"baseline": "1899", "compared_against": "2020"}, True)
     assert not years_fit({"baseline": "2020", "compared_against": "2101"}, True)
+
+
+@pytest.mark.parametrize(
+    "entry, expected",
+    [({}, None), ({"d": None}, None), ({"d": "2021-01-01"}, date(2021, 1, 1))],
+)
+def test_stored_date_accepts_missing_null_and_iso(entry, expected):
+    assert stored_date(entry.get("d")) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [2021, True, "2021-1-01", "2023-02-30", "1899-12-31", "2101-01-01", "01/02/2024"],
+)
+def test_stored_date_rejects_anything_else(value):
+    with pytest.raises(ValueError):
+        stored_date(value)
+
+
+def test_period_problem_only_flags_a_start_after_the_end():
+    assert period_problem(date(2023, 12, 31), date(2021, 1, 1))
+    assert period_problem(date(2021, 1, 1), date(2021, 1, 1)) is None
+    assert period_problem(None, date(2021, 1, 1)) is None
+    assert period_problem(date(2021, 1, 1), None) is None
+
+
+GFW_ENTRY = {
+    "id": 0,
+    "version": 1,
+    "pixel_size": 30,
+    "attributes_filename": "gfw.json",
+    "considerations_filename": "gfw.md",
+}
+GFW_COVERAGE = {
+    "period_start": "2021-01-01",
+    "period_end": "2023-12-31",
+    "dataset_version": "GFC-2023-v1.11",
+    "dataset_release_date": None,
+}
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        (GFW_COVERAGE, []),
+        ({}, []),
+        ({"period_start": "2023-12-31", "period_end": "2021-01-01"}, ["period_end"]),
+        ({"period_start": 2021}, ["period_start"]),
+        ({"period_end": "2023-02-30"}, ["period_end"]),
+        ({"dataset_version": 3}, ["dataset_version"]),
+        ({"dataset_version": "v" * 101}, ["dataset_version"]),
+        ({"dataset_version": ""}, ["dataset_version"]),
+        ({"dataset_release_date": "01/02/2024"}, ["dataset_release_date"]),
+        (
+            {"period_start": "x", "period_end": "y", "dataset_version": 1},
+            ["period_start", "period_end", "dataset_version"],
+        ),
+    ],
+)
+def test_the_coverage_fields_are_checked_as_index_fields(overrides, expected):
+    assert invalid_index_fields({**GFW_ENTRY, **overrides}) == expected
 
 
 def test_maps_of_a_country_only_check_that_countrys_rasters(co, monkeypatch):

@@ -16,7 +16,7 @@ class PointSummary(BaseModel):
     type: Literal["point"]
     details: PointDetails
     area: float
-    # True when the row had no area and `area` is the default point area
+    # True when the row had no area (or zero) and `area` is the default point area
     areaEstimated: bool = False
 
 
@@ -115,7 +115,7 @@ class PreProcessedFarmData(BaseModel):
     cropType: str
     association: Optional[str] = None
     area: float
-    # True when the row had no area and `area` is the default point area
+    # True when the row had no area (or zero) and `area` is the default point area
     areaEstimated: bool
     documents: list[Document]
     origin: Optional[FarmOrigin] = None

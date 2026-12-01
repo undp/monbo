@@ -596,3 +596,87 @@ language, and SHALL NOT name a single layer category.
 - **WHEN** the UI is in English and the user downloads the complete report
 - **THEN** the file is saved as `monbo-report.pdf`
 
+### Requirement: The report lists the farms left out of the analysis
+
+When the analysis left farms out, the report SHALL have a "Polígonos excluidos del análisis" section
+right after the cover. It SHALL list every farm the analysis left out, in upload order, one row per
+farm, with its ID, its producer and the reason in words: for a geometry error, the same words as
+the stage 1 status (for example "El polígono se cruza consigo mismo" or "El polígono tiene
+huecos"); for an overlap left out by the valid subset, that it overlaps another polygon and was not
+validated manually. The section SHALL say that these farms have no results per layer. It SHALL list
+them whatever farms are ticked on the report page; a farm the user unticks there SHALL NOT be
+listed. The cover's index SHALL list the section and link to it. With no excluded farm, the report
+SHALL have no such section and the index SHALL NOT list it. The section SHALL be in the single PDF
+and in every PDF of a large report's ZIP, and SHALL read in the report's language.
+
+#### Scenario: A self-intersecting farm
+
+- **WHEN** 10 farms were uploaded, F10 crosses itself and the analysis left it out
+- **THEN** the report has the excluded section after the cover, with one row for F10 whose reason
+  reads "El polígono se cruza consigo mismo", and F10 has no farm sheet
+
+#### Scenario: Holes and an overlap
+
+- **WHEN** the analysis of the valid polygons left out F07 for its holes and F03 for an overlap not
+  validated manually
+- **THEN** the section lists F03 and F07, in upload order, with "Se superpone con otro polígono y
+  no se validó manualmente" and "El polígono tiene huecos"
+
+#### Scenario: A farm unticked for the report
+
+- **WHEN** the analysis left nothing out and the user unticked F05 on the report page
+- **THEN** the report has no excluded section and does not mention F05
+
+#### Scenario: Nothing left out
+
+- **WHEN** the analysis left no farm out
+- **THEN** the report has no excluded section, and the cover's index doesn't list it
+
+#### Scenario: A large report's ZIP
+
+- **WHEN** a large report is downloaded as a ZIP and the analysis left F10 out
+- **THEN** every PDF of the ZIP has the excluded section listing F10
+
+#### Scenario: Report in English
+
+- **WHEN** the report is generated in English and F10 was left out for a self-intersection
+- **THEN** the section's title, texts and the reason read in English
+
+### Requirement: The farm sheet says when a point's area was assumed
+
+On a farm's sheet of the report, "Superficie total (ha)" SHALL show the area the analysis used. When the farm is a point whose `polygon.areaEstimated` is true, the sheet SHALL add, below that value, "Área supuesta: 4 ha, no declarada" in Spanish and "Assumed area: 4 ha, not declared" in English, with the number taken from the farm's area. A point with a declared area, and a polygon farm, SHALL NOT show that line.
+
+#### Scenario: Point without a declared area
+
+- **WHEN** the report includes a point farm with `area` 40,000 m² and `areaEstimated` true, in Spanish
+- **THEN** its sheet shows "4,00" under "Superficie total (ha)" and the line "Área supuesta: 4 ha, no declarada"
+
+#### Scenario: Point with a declared area
+
+- **WHEN** the report includes a point farm of 2.5 ha with `areaEstimated` false
+- **THEN** its sheet shows "2,50" and no assumed-area line
+
+#### Scenario: In English
+
+- **WHEN** the same assumed point is in an English report
+- **THEN** the line reads "Assumed area: 4 ha, not declared"
+
+### Requirement: A point's image draws the circle that was analysed
+
+`POST /layer_analysis/generate-image` SHALL accept `pointRadiusMeters`, a number of meters greater than 0 and at most 10,000. When the feature is a point, it SHALL draw the point as the circle of that radius, and SHALL answer 400 when `pointRadiusMeters` is missing. A value out of range SHALL be rejected with 422. For a polygon, `pointRadiusMeters` SHALL be ignored. The web SHALL send, for every image of a point farm, the farm's `polygon.details.radius`: the same radius the analysis measured.
+
+#### Scenario: A point without a declared area
+
+- **WHEN** the report asks for the image of a point farm analysed as 4 ha
+- **THEN** the request carries `pointRadiusMeters` 112.84, and the image draws a circle of 112.84 m around the point
+
+#### Scenario: A point without a radius
+
+- **WHEN** `generate-image` receives a point feature without `pointRadiusMeters`
+- **THEN** it answers 400 and generates no image
+
+#### Scenario: A polygon
+
+- **WHEN** `generate-image` receives a polygon feature, with or without `pointRadiusMeters`
+- **THEN** it draws the polygon as today
+

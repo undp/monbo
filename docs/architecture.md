@@ -56,7 +56,9 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`.
+frontend reads them at startup from `GET /config`. That response also carries
+`monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
+and `GET /health`, so a release bumps it in the usual places and nothing else.
 
 ## Azure resources
 
@@ -157,7 +159,7 @@ and the examples, and the tests upload every example. The list lives in the page
 | **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell |
 | **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
-| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have holes and several parts: `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
+| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts, and the tool still offers "Agregar hueco", but a farm drawn with a hole comes out of validation as a geometry error (`polygon_with_holes`) and is left out of the analysis. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
 
 `utils/uploadSources.ts` keeps each source's rows and errors. It sends every row
 together, in list order, and rejects an ID found in two sources, naming both.
@@ -242,7 +244,10 @@ an `exterior` ring and its `holes`:
   it as one production place.
 - **Holes** are excluded from the farm's area, from its deforestation ratio (loss
   inside a hole doesn't count) and from overlaps (a farm inside another's hole
-  doesn't overlap it).
+  doesn't overlap it). TRACES rejects polygons with holes, so validation reports a
+  farm with at least one hole as `polygon_with_holes`, a geometry error: the farm is
+  `NOT_VALID`, can't be validated manually and is never sent to the analysis. Its
+  holes are still kept, drawn and subtracted from its area.
 - **Rings are oriented by the API**: exteriors counter-clockwise, holes clockwise.
   Google Maps only draws a hole empty when it winds opposite to its exterior, so the
   web draws the rings as they come. The manual entry's drawing tool orients the
@@ -251,7 +256,10 @@ an `exterior` ring and its `holes`:
   point Shapely guarantees inside it (a hole over the centroid, or parts apart).
 
 Uploads accept WKT and GeoJSON coordinates for Polygons and MultiPolygons, with or
-without holes. The geometry type is read from the coordinates, so `Polygon` and
+without holes: a farm with holes is parsed and listed, and validation flags it as
+above. Every ring must be closed (its last position equal to its first) in both
+formats; `/farms/parse` rejects an open ring with a 400 "Invalid farm coordinates:
+…". The geometry type is read from the coordinates, so `Polygon` and
 `MultiPolygon` are interchangeable in the template's geometry type column.
 
 `app/utils/polygons.py` is the only crossing between Shapely and the contract:
@@ -265,15 +273,19 @@ The GeoJSON download follows the EUDR Information System's GeoJSON file descript
 which reads a feature's `Area` as the hectares of a `Point` (4 ha when it is missing)
 and only as a number: a string such as `"3"` is read as 0. So the download writes
 `Area` as a number, the farm's area in hectares, not rounded, for points and polygons,
-and leaves it out when the API couldn't compute the area (`null` or `-1`). The Excel
-downloads write the same value in their area column (`areaHectares` in
-`utils/download.ts`). Both write the farm's `productionPeriod` (see "Production
-dates" above): `productionDate` is its `start` day and `productionDateEnd` its `end`
-day, both `yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out
-and the Excel leaves its column empty, so a download uploads again as the same
-period. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
+and leaves it out when the API couldn't compute the area (`null` or `-1`) and for a
+point whose area was assumed (`areaEstimated`): TRACES then gives that point its own
+4 ha default, the same area Monbo analysed. The Excel downloads write the same value
+in their area column, empty in those cases (`areaHectares` in `utils/download.ts`).
+Both write the farm's `productionPeriod` (see "Production dates" above):
+`productionDate` is its `start` day and `productionDateEnd` its `end` day, both
+`yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out and the
+Excel leaves its column empty, so a download uploads again as the same period. A
+GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
-then gets the default 1 ha; a polygon's area is always computed).
+then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is always
+computed). A point over 4 ha is flagged by the validation as `point_area_over_limit`:
+see [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha).
 
 ## Where the API reads layers from
 
@@ -400,13 +412,17 @@ to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
 
 ### 4. Report images
 
-`POST /layer_analysis/generate-image` (feature, layer id, country) draws the
-raster around a farm on top of a Google Maps satellite image (Static Maps API, with
+`POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
+`pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
 its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
+- **A point is drawn as the circle that was analysed.** The web sends the farm's
+  `polygon.details.radius` as `pointRadiusMeters` (more than 0 and at most 10,000 m,
+  a bound on the raster window a public request can ask for). A point without it is
+  a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
   (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is

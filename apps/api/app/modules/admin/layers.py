@@ -97,6 +97,10 @@ def _to_admin_layer(
         pixel_size=_shown_field(entry, "pixel_size"),
         baseline=_shown_year(entry.get("baseline")),
         compared_against=_shown_year(entry.get("compared_against")),
+        period_start=_shown_field(entry, "period_start"),
+        period_end=_shown_field(entry, "period_end"),
+        dataset_version=_shown_field(entry, "dataset_version"),
+        dataset_release_date=_shown_field(entry, "dataset_release_date"),
         references=_shown_field(entry, "references") or [],
         enabled=is_enabled(entry),
         version=_shown_field(entry, "version"),
@@ -131,6 +135,10 @@ def _apply_input(store: LayerStore, entry: dict, body: LayerInput) -> None:
             # categories read them unconditionally.
             "baseline": _year(body.baseline),
             "compared_against": _year(body.compared_against),
+            "period_start": body.period_start,
+            "period_end": body.period_end,
+            "dataset_version": body.dataset_version,
+            "dataset_release_date": body.dataset_release_date,
             "references": body.references,
         }
     )

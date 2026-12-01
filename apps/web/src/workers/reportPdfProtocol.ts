@@ -5,6 +5,7 @@ import type {
 } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 
 // Messages between the report page and src/workers/reportPdf.worker.tsx. Everything
@@ -25,6 +26,8 @@ export interface ReportPdfRequest {
   /** Whether the images have the satellite background (its caption). */
   satelliteBackground: boolean;
   images: LayerImageBlob[];
+  /** The farms the analysis left out: the report lists them. */
+  excludedFarms: ReportExcludedFarm[];
 }
 
 /**
@@ -40,6 +43,7 @@ export type ZipCommand =
       maps: MapData[];
       categories: LayerCategory[];
       satelliteBackground: boolean;
+      excludedFarms: ReportExcludedFarm[];
     }
   | {
       op: "add";

@@ -3,7 +3,7 @@
 :::summary
 - Hay cuatro formas de cargar las fincas, y se pueden combinar.
 - Una finca puede ser un polígono (su borde) o un punto (su ubicación).
-- Un punto lleva la superficie declarada, o 1 ha si no se indica.
+- Un punto lleva la superficie declarada, o 4 ha si no se indica.
 :::
 
 ### ¿Qué forma de carga uso?
@@ -26,7 +26,7 @@ Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Un
 
 ### ¿Qué superficie tiene un punto?
 
-La **superficie declarada** en el Excel o en el archivo geográfico, o **1 ha** si no se indica. Al dibujar un punto, la superficie es obligatoria. Ver [Superficie de las fincas](#area).
+La **superficie declarada** en el Excel o en el archivo geográfico, o **4 ha** si no se indica. Al dibujar un punto, la superficie es obligatoria. Ver [Superficie de las fincas](#area).
 
 :::details[Más detalle: nombres de atributos, sistemas de coordenadas y límites]
 **Nombres de atributos.** En «Archivo geográfico», los datos de cada finca se leen de estos atributos (en GeoJSON, KML o KMZ · en Shapefile). Las mayúsculas no importan.

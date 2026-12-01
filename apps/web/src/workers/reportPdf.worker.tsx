@@ -15,6 +15,7 @@ import type {
 } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 import type {
   ReportPdfMessage,
@@ -30,7 +31,7 @@ import type {
 const scope = self as unknown as Worker;
 
 // The namespaces the report reads (it always prefixes its keys).
-const NAMESPACES = ["reportGeneration", "common", "territorialAnalysis"];
+const NAMESPACES = ["reportGeneration", "common", "territorialAnalysis", "polygonValidation"];
 
 // Only this page messages the worker, but the locale picks the translations: use
 // the configured value that matches it, never the message's own string.
@@ -79,6 +80,7 @@ const renderDocument = (params: {
   t: TFunction;
   locale: Locale;
   showLinks: boolean;
+  excludedFarms: ReportExcludedFarm[];
 }) =>
   pdf(
     <ReportDocument
@@ -91,6 +93,7 @@ const renderDocument = (params: {
       t={params.t}
       language={params.locale}
       showLinks={params.showLinks}
+      excludedFarms={params.excludedFarms}
     />
   ).toBlob();
 
@@ -113,6 +116,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         t,
         locale,
         showLinks: request.showLinks,
+        excludedFarms: request.excludedFarms,
       });
     if (request.kind === "complete") return document(request.farms);
 
@@ -134,6 +138,7 @@ interface ZipJob {
   maps: MapData[];
   categories: LayerCategory[];
   satelliteBackground: boolean;
+  excludedFarms: ReportExcludedFarm[];
   added: number;
 }
 const zipJobs = new Map<number, ZipJob>();
@@ -153,6 +158,7 @@ const runZipCommand = async (
       maps: command.maps,
       categories: command.categories,
       satelliteBackground: command.satelliteBackground,
+      excludedFarms: command.excludedFarms,
       added: 0,
     });
     return { added: 0 };
@@ -182,6 +188,7 @@ const runZipCommand = async (
       t: state.t,
       locale: state.locale,
       showLinks: true,
+      excludedFarms: state.excludedFarms,
     })
   );
   // Cancelled while this farm rendered: drop it.

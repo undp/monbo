@@ -7,6 +7,7 @@ import { useSelectedMap } from "./useSelectedMapName";
 const withMaps = makeDataContext({
   territorialAnalysisParams: {
     polygonsSubset: "valid",
+    excludedFarms: [],
     selectedMaps: [
       makeMap({ id: 1, name: "Global Forest Watch", alias: "GFW", version: 3 }),
       makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF", baseline: 2019 }),

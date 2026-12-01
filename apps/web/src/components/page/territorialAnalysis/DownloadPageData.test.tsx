@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { GeoJsonData } from "@/hooks/useGeoJsonDownload";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { readPublicFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
@@ -28,7 +28,7 @@ const runap = makeMap({ id: 3, alias: "RUNAP", categoryId: "protected_areas" });
 
 const context = makeDataContext({
   farmsData: [makeFarm({ id: "F01" })],
-  territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap] },
+  territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap], excludedFarms: [] },
   territorialAnalysisResults: [
     makeMapResults(1, { F01: 0.05 }),
     makeMapResults(3, { F01: 0.5 }),
@@ -51,10 +51,10 @@ const download = async (format: "Excel" | "GeoJSON") => {
 };
 
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
   // The Excel export reads the upload template from public/files/, as the browser does
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readPublicFile(url.replace(/^\//, ""));

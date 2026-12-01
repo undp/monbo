@@ -11,6 +11,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
@@ -40,6 +41,7 @@ const context = makeDataContext({
   farmsData: farms,
   territorialAnalysisParams: {
     polygonsSubset: "all",
+    excludedFarms: [],
     selectedMaps: [
       makeMap({ id: 1 }),
       makeMap({ id: 2, name: "TMF" }),
@@ -90,10 +92,10 @@ const listedFarms = (panel: HTMLElement) =>
 
 beforeEach(() => {
   mapProps.current = null;
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 50,
     overlapThresholdPercentage: 1,
-  });
+  }));
   setSearchParams({ selectedMap: "1" });
 });
 

@@ -63,6 +63,7 @@ Una finca de 1 ha entera dentro de una de 200 ha tiene un traslape de 100%, no d
 - Una finca que está dentro del hueco de otra no se traslapa con ella.
 - Si una finca tiene varias partes, se compara con todas. Su superficie es la suma de sus partes.
 - Un punto se compara como un círculo construido a partir de su superficie declarada, de forma aproximada (ver [Superficie de las fincas](#area)).
+- Un punto de más de 4 ha no es válido: el EUDR exige declarar esa parcela como polígono.
 - Si una finca se traslapa con varias, se informa un traslape por cada par.
 :::
 

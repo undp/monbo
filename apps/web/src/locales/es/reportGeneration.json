@@ -96,10 +96,21 @@
     "layerCount_other": "{{count}} capas",
     "indexTitle": "Contenido",
     "index": {
+      "excludedFarms": "Polígonos excluidos del análisis",
       "farmSheets": "Fichas y resultados por polígono",
       "methodology": "Metodología",
       "scope": "Alcances y límites de las capas"
     }
+  },
+  "excludedFarms": {
+    "title": "Polígonos excluidos del análisis",
+    "intro": "Estos polígonos quedaron fuera del análisis, por lo que no tienen resultados por capa.",
+    "headers": {
+      "id": "ID",
+      "producer": "Productor",
+      "reason": "Motivo"
+    },
+    "overlapNotValidated": "Se superpone con otro polígono y no se validó manualmente"
   },
   "zipProgress": {
     "title": "Generando el ZIP",
@@ -115,7 +126,9 @@
     "finding": "Hallazgo",
     "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
     "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
-    "document": "Documento {{number}}"
+    "document": "Documento {{number}}",
+
+    "assumedArea": "Área supuesta: {{area}} ha, no declarada"
   },
   "mapPage": {
     "eyebrow": "Mapa de la capa",

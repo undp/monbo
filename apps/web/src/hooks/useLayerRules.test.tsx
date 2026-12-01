@@ -14,6 +14,7 @@ describe("useLayerRules", () => {
       context: makeDataContext({
         territorialAnalysisParams: {
           polygonsSubset: "valid",
+          excludedFarms: [],
           selectedMaps: [gfw, upra, orphan],
         },
         availableCategories: [makeCategory(), frontier],

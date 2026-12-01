@@ -8,12 +8,14 @@ import { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import {
   CoverPage,
+  ExcludedFarmsPage,
   FarmSheetPage,
   LayerScopePages,
   MapPage,
   MethodologyPage,
   type ReportLayer,
 } from "./report/sections";
+import type { ReportExcludedFarm } from "./analysisExclusions";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
@@ -88,6 +90,7 @@ export const ReportDocument = ({
   language = "es",
   onRender,
   showLinks = true,
+  excludedFarms = [],
 }: {
   farmsData: FarmData[];
   territorialAnalysisResults: LayerAnalysisMapResults[];
@@ -101,6 +104,8 @@ export const ReportDocument = ({
   language?: string;
   onRender?: () => void;
   showLinks?: boolean;
+  /** The farms the analysis left out: listed after the cover, with no sheet. */
+  excludedFarms?: ReportExcludedFarm[];
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
@@ -111,7 +116,17 @@ export const ReportDocument = ({
 
   return (
     <Document style={styles.document} onRender={onRender}>
-      <CoverPage farmsData={farmsData} groups={groups} t={t} language={language} />
+      <CoverPage
+        farmsData={farmsData}
+        groups={groups}
+        t={t}
+        language={language}
+        hasExcludedFarms={excludedFarms.length > 0}
+      />
+
+      {excludedFarms.length > 0 && (
+        <ExcludedFarmsPage farms={excludedFarms} t={t} language={language} />
+      )}
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}

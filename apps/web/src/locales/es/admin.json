@@ -219,9 +219,15 @@
     "back": "Volver a las capas",
     "sections": {
       "layer": "Datos de la capa",
+      "coverage": "Cobertura y dataset",
       "texts": "Textos por idioma",
       "raster": "Raster"
     },
+    "coverageHelp": "Estos campos son la evidencia que cita el informe. Déjalos vacíos si la fuente no los publica. Al reemplazar el raster de la capa, actualiza el período, la versión y la fecha de publicación del dataset: la carga no los cambia.",
+    "periodStart": "Inicio del período",
+    "periodEnd": "Fin del período",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
     "pixelSize": "Tamaño de píxel (metros)",
     "baseline": "Año base",
     "comparedAgainst": "Año de comparación",
@@ -289,6 +295,9 @@
       "reference": "Debe empezar con http:// o https://",
       "invalid": "Revisa los campos marcados.",
       "category": "Elige una categoría",
+      "date": "Fecha válida entre los años 1900 y 2100",
+      "periodStartAfterEnd": "El inicio del período no puede ser posterior al fin",
+      "datasetVersionLength": "Máximo 100 caracteres",
       "categoryInvalid": "Elige una categoría válida"
     },
     "category": "Categoría",

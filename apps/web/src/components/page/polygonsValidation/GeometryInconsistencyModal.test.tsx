@@ -26,6 +26,12 @@ const SELF_CROSSING: Geometry = {
 
 const EMPTY: Geometry = { type: "empty_polygon", farmIds: ["CO-010"], data: null };
 
+const HOLES: Geometry = {
+  type: "polygon_with_holes",
+  farmIds: ["CO-009"],
+  data: { holes: 1 },
+};
+
 const FARMS = [
   makePolygonFarm({ id: "CO-009" }),
   makeFarm({
@@ -108,6 +114,16 @@ describe("GeometryInconsistencyModal", () => {
     await renderModal(EMPTY);
 
     expect(screen.getAllByText("El polígono no tiene vértices").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(mapObjects().some(({ id }) => id === "error-point")).toBe(false);
+  });
+
+  it("explains a polygon with holes, with no place, no system message and no validation", async () => {
+    await renderModal(HOLES);
+
+    expect(screen.getByText("Polígono con huecos")).toBeTruthy();
+    expect(screen.getByText("El polígono tiene huecos")).toBeTruthy();
+    expect(screen.queryByText("Mensaje del sistema")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(mapObjects().some(({ id }) => id === "error-point")).toBe(false);
   });

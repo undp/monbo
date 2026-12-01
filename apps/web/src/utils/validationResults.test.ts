@@ -72,6 +72,23 @@ describe("farmValidationViews", () => {
     ]);
   });
 
+  it("treats a point over 4 ha as a geometry error", () => {
+    const [view] = farmValidationViews(
+      [makeFarm({ id: "A" })],
+      results({ A: "NOT_VALID" }, [
+        {
+          type: "point_area_over_limit",
+          farmIds: ["A"],
+          data: { areaHectares: 5, maxAreaHectares: 4 },
+        },
+      ])
+    );
+
+    expect(view.kind).toBe("geometryError");
+    expect(countsInKpi(view, "error")).toBe(true);
+    expect(validationTabOf(view)).toBe("inconsistent");
+  });
+
   it("lists every overlap of a farm, seen from that farm", () => {
     const views = farmValidationViews(
       ["A", "B", "C"].map((id) => makeFarm({ id })),
@@ -211,6 +228,20 @@ describe("reconcileManualValidations", () => {
     const { results: reconciled, dropped } = reconcileManualValidations(
       before,
       results({ A: "NOT_VALID", B: "NOT_VALID" }, [overlap("A", "B"), invalid("A")]),
+      farmsOf({ A: "a", B: "b" })
+    );
+
+    expect(statusOf(reconciled, "A")).toBe("NOT_VALID");
+    expect(dropped).toBe(1);
+  });
+
+  it("doesn't restore it when the farm now has holes", () => {
+    const { results: reconciled, dropped } = reconcileManualValidations(
+      before,
+      results({ A: "NOT_VALID", B: "NOT_VALID" }, [
+        overlap("A", "B"),
+        { type: "polygon_with_holes", farmIds: ["A"], data: { holes: 1 } },
+      ]),
       farmsOf({ A: "a", B: "b" })
     );
 

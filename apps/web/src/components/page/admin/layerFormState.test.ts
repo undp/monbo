@@ -5,6 +5,7 @@ import {
   toFormValues,
   toLayerInput,
   usableCategories,
+  validators,
 } from "./layerFormState";
 
 const deforestation = makeAdminCategory();
@@ -87,5 +88,61 @@ describe("layer form pixel size", () => {
   it("starts an existing layer empty when the index holds no valid pixel size", () => {
     expect(toFormValues(makeAdminLayer({ pixel_size: null })).pixel_size).toBe("");
     expect(toFormValues(makeAdminLayer({ pixel_size: 10 })).pixel_size).toBe("10");
+  });
+});
+
+describe("layer form coverage and dataset", () => {
+  it("keeps a stored period and dataset when saving", () => {
+    const layer = makeAdminLayer({
+      period_start: "2021-01-01",
+      period_end: "2023-12-31",
+      dataset_version: "GFC-2023-v1.11",
+      dataset_release_date: "2024-04-01",
+    });
+    const input = toLayerInput(toFormValues(layer), deforestation);
+    expect(input.period_start).toBe("2021-01-01");
+    expect(input.period_end).toBe("2023-12-31");
+    expect(input.dataset_version).toBe("GFC-2023-v1.11");
+    expect(input.dataset_release_date).toBe("2024-04-01");
+  });
+
+  it("sends null for empty fields instead of omitting them", () => {
+    const input = toLayerInput(toFormValues(), deforestation);
+    for (const key of [
+      "period_start",
+      "period_end",
+      "dataset_version",
+      "dataset_release_date",
+    ] as const) {
+      expect(input).toHaveProperty(key, null);
+    }
+    const blank = { ...toFormValues(), dataset_version: "   " };
+    expect(toLayerInput(blank, deforestation).dataset_version).toBeNull();
+  });
+
+  it("accepts an empty date or a real one, and rejects the rest", () => {
+    expect(validators.isoDate("")).toBe(true);
+    expect(validators.isoDate("2021-01-01")).toBe(true);
+    for (const bad of ["2023-02-30", "1899-12-31", "2101-01-01", "2021-1-1"]) {
+      expect(validators.isoDate(bad)).toBe("admin:form:errors:date");
+    }
+  });
+
+  it("rejects a period end before the start and accepts equal dates", () => {
+    const values = { ...toFormValues(), period_start: "2023-06-01" };
+    expect(validators.periodEnd("2023-05-31", values)).toBe(
+      "admin:form:errors:periodStartAfterEnd"
+    );
+    expect(validators.periodEnd("2023-06-01", values)).toBe(true);
+    expect(validators.periodEnd("", values)).toBe(true);
+    expect(validators.periodEnd("2023-02-30", values)).toBe("admin:form:errors:date");
+    expect(validators.periodEnd("2023-05-31", toFormValues())).toBe(true);
+  });
+
+  it("limits the dataset version to 100 characters", () => {
+    expect(validators.datasetVersion("a".repeat(100))).toBe(true);
+    expect(validators.datasetVersion("a".repeat(101))).toBe(
+      "admin:form:errors:datasetVersionLength"
+    );
   });
 });
