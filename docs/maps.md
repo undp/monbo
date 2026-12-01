@@ -93,6 +93,10 @@ Each country's `index.json` is a list with one entry per layer:
   "pixel_size": 30,
   "baseline": "2020",
   "compared_against": "2023",
+  "period_start": "2021-01-01",
+  "period_end": "2023-12-31",
+  "dataset_version": "GFC-2023-v1.11",
+  "dataset_release_date": null,
   "references": ["https://glad.earthengine.app/view/global-forest-change"],
   "category_id": "deforestation"
 }
@@ -127,20 +131,50 @@ Each country's `index.json` is a list with one entry per layer:
   of categories that are not `temporal` have none: both are `null`. Always write
   both keys, even as `null`: releases before categories fail on a missing key (see
   [Rolling back](#rolling-back-to-a-release-before-categories)).
+- **period_start** / **period_end**: First and last day of the changes the layer
+  counts, as ISO dates (`yyyy-mm-dd`). They describe what the raster measures, so they
+  can differ from the years: GFW and TMF keep only loss after 2020, so their period
+  starts on `2021-01-01` while `baseline` is `"2020"`. Each one is optional and
+  independent of the other, in any category; when both are set, the start can't be
+  later than the end.
+- **dataset_version**: The source dataset's version as its provider names it
+  (`"GFC-2023-v1.11"`, `"TMF v1_2023"`), 1 to 100 characters.
+- **dataset_release_date**: When the provider published that dataset version, as an
+  ISO date.
 - **category_id**: The layer's [category](#categories) in its country. Missing means
   `deforestation`.
 - **references**: http(s) links shown with the layer.
 - **available_countries_codes**: only in the flat layout, the countries the layer
   covers. In the per-country layout the folder says it.
 
+The four coverage and dataset fields are the evidence the due-diligence report cites
+for a layer, the same in every language. Each one is `null` when the source doesn't
+publish it, and a missing key also means `null`, so entries written before these
+fields keep working. Every date must be a real calendar date with a year from 1900 to
+2100. `GET /maps` serves them in camelCase (`periodStart`, `periodEnd`,
+`datasetVersion`, `datasetReleaseDate`), always present and `null` when unknown.
+They don't take part in the analysis: changing them doesn't change any ratio, and an
+open analysis isn't recalculated because of them.
+
+The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
+`2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
+pages) and leaves the national layers as `null`. Neither provider gives a publication
+date, so `dataset_release_date` is `null` for both rather than a guessed one. That
+file only [seeds new shares](#seeding-a-new-share): on an existing share, each
+country's admin fills its own copies in the layer form.
+
 The admin always writes these fields with the right types. A hand edit of the share
-that doesn't (a `version` of `"3"`, `references` that aren't a list of strings) hides
+that doesn't (a `version` of `"3"`, `references` that aren't a list of strings, a
+`period_start` that isn't an ISO date, a period whose start is after its end) hides
 only that layer: see "What the public app offers" in
 [Managing categories in the admin](#managing-categories-in-the-admin).
 
 The attributes files hold `name` and `alias` (required) plus the optional
 `coverage`, `source`, `resolution`, `contentDate`, `updateFrequency` and
-`publishDate`. Considerations are Markdown.
+`publishDate`. Considerations are Markdown. These are free text per language: the
+attributes' `coverage` is the geographic coverage, not the period, and `publishDate`
+is kept as it is until the report decides what it prints. The dates and version the
+report relies on are the index fields above.
 
 ## Categories
 
@@ -338,6 +372,18 @@ The admin shows and changes only that country's layers. Then:
   raster, version and published state are not edited there. The admin shows a
   layer whose category doesn't resolve (`category_issue`) so you can move it or
   repair the category.
+- **Coverage and dataset**: a section of the layer form, between the layer data and
+  the texts per language, edits the period start and end, the dataset version and
+  its release date. All four are optional; leave a field empty when the source
+  doesn't publish it, and it is saved as `null`. The form checks the dates (a real
+  date, years 1900 to 2100) and that the start isn't after the end before saving;
+  the API applies the same rules and answers 422 to anything else, writing nothing.
+  Every save sends the four fields, and an edit replaces them like any other field.
+- **Replacing the raster doesn't touch them.** An upload only changes the layer's
+  raster file and version. When the new raster is a new dataset version (a new GFW
+  year, say), update the period end, the dataset version and the release date in
+  the form too, or the report keeps citing the old dataset. The form's help text
+  says so.
 - **A layer with `invalid_fields`** is listed with the field it can't read shown
   empty: `pixel_size` and `version` as `null` (the list shows "—" as the version, and
   the form starts with an empty pixel size), `references` as `[]`, `raster_filename`
@@ -365,7 +411,8 @@ Layers can't be deleted, only hidden. That keeps ids and past results stable.
 
 A country appears on the app's start page once it has at least one layer that
 `GET /maps` offers: published, with an enabled and valid category, years that fit it,
-index fields of valid types, and its raster.
+index fields of valid types and values (including the coverage and dataset fields),
+and its raster.
 
 GFW and TMF were migrated as one copy per country. The copies are independent: when a
 new GFW year comes out, each country's admin uploads it to their own copy, and
@@ -426,6 +473,8 @@ warning `no_positive_pixels`.
 3. The converted raster is compared with the upload pixel by pixel. Any difference
    aborts the upload.
 4. It is saved as `<stem>-v<version>.tif`, and the index points the layer at it.
+   Only `raster_filename` and `version` change: the coverage period and dataset
+   fields stay as they were (see [Managing layers in the admin](#managing-layers-in-the-admin)).
    `<stem>` is `layer-<id>` for layers created in the admin, and the original name
    for the seeded ones (e.g. `gfw`). A new layer's first raster is `v1`, because the
    layer is created at version 0.

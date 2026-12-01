@@ -13,16 +13,17 @@ import {
 } from "./documentation";
 import { readDocumentation } from "./documentationContent";
 import { DOCUMENTATION_BLOCKS } from "./remarkDocumentationBlocks";
+import { makeRuntimeConfig } from "@/test/factories";
 
 const TEXT =
   "Overlap above {{overlapThreshold}}; deforestation above {{deforestationThreshold}}.";
 
 describe("fillDocumentationPlaceholders", () => {
   it("writes the thresholds as percentages in Spanish and English", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 1,
       deforestationThresholdPercentage: 2,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 1%; deforestation above 2%."
@@ -33,10 +34,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("keeps the threshold's decimals", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 0.25,
       deforestationThresholdPercentage: 0.5,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 0,25%; deforestation above 0,5%."
@@ -47,10 +48,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("writes a threshold of 0 as 0%", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 0,
       deforestationThresholdPercentage: 0,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 0%; deforestation above 0%."
@@ -58,10 +59,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("leaves an unknown placeholder as written", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 1,
       deforestationThresholdPercentage: 2,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders("{{foo}} and {{overlapThreshold}}", "en")).toBe(
       "{{foo}} and 1%"

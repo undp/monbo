@@ -11,6 +11,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import {
   findAll,
@@ -120,10 +121,10 @@ const renderReport = async ({
   });
 
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
 });
 
 describe("the report's cover", () => {

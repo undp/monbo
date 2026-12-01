@@ -10,7 +10,7 @@ import type {
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { makeFarm } from "@/test/factories";
+import { makeFarm, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router, setPathname, setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
@@ -292,7 +292,7 @@ describe("ValidationResultsTable", () => {
 
   it("validates a farm with two neighbours from its review, which moves it to the valid tab", async () => {
     // The overlap percentages are shown against the API's threshold
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));
@@ -324,7 +324,7 @@ describe("ValidationResultsTable", () => {
   });
 
   it("removes a farm from its overlap review, and its neighbour keeps its other overlap", async () => {
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-003" }));
@@ -377,7 +377,7 @@ describe("ValidationResultsTable", () => {
   });
 
   it("shows the overlap modal's headers whole", async () => {
-    setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+    setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
     await renderTable();
 
     fireEvent.click(screen.getByRole("button", { name: "Validar manualmente CO-006" }));

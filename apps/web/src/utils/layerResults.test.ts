@@ -6,6 +6,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import {
   categoryRule,
@@ -154,10 +155,10 @@ describe("categoryRule and layerRule", () => {
   });
 
   it("uses the category's threshold, not the global one", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 5,
       deforestationThresholdPercentage: 2,
-    });
+    }));
     const rule = layerRule(makeMap({ categoryId: "deforestation" }), categories);
     expect(classifyResult(0.05, rule)).toBe("ok");
   });

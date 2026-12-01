@@ -9,7 +9,7 @@ import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import { setParams, setPathname, setSearchParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { fetchLayerImages } from "@/utils/layerImages";
 import type { FarmData } from "@/interfaces/Farm";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
@@ -103,7 +103,7 @@ const previewButton = () =>
 beforeEach(() => {
   setPathname("/report-generation");
   setParams({ locale: "es" });
-  setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 0 });
+  setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 0 }));
   stubObjectUrls();
   vi.mocked(fetchLayerImages).mockResolvedValue([]);
   client.render.mockImplementation(async () => new Blob(["pdf"]));

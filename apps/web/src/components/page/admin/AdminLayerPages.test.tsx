@@ -220,9 +220,84 @@ describe("layer form", () => {
     );
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)
-    ).toEqual(["Layer data", "Texts per language", "Raster"]);
+    ).toEqual(["Layer data", "Coverage and dataset", "Texts per language", "Raster"]);
     // The raster section keeps its anchor
     expect(document.getElementById("raster")).toBeTruthy();
+  });
+
+  it("warns in the coverage section to update the dataset fields when the raster is replaced", async () => {
+    mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    expect(
+      await screen.findByText(/When you replace the layer's raster, update the period/)
+    ).toBeTruthy();
+  });
+
+  it("saves the typed coverage period and dataset version", async () => {
+    const layer = makeAdminLayer({ id: 6, enabled: false });
+    mockApi([layer], [makeAdminCategory()]);
+    vi.mocked(updateAdminLayer).mockResolvedValue(layer);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    fireEvent.change(await screen.findByLabelText("Period start"), {
+      target: { value: "2021-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Period end"), {
+      target: { value: "2023-12-31" },
+    });
+    fireEvent.change(screen.getByLabelText("Dataset version"), {
+      target: { value: "GFC-2023-v1.11" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateAdminLayer).toHaveBeenCalled());
+    expect(vi.mocked(updateAdminLayer).mock.calls[0][2]).toMatchObject({
+      period_start: "2021-01-01",
+      period_end: "2023-12-31",
+      dataset_version: "GFC-2023-v1.11",
+      dataset_release_date: null,
+    });
+  });
+
+  it("sends a stored period unchanged when only the pixel size changes", async () => {
+    const layer = makeAdminLayer({
+      id: 6,
+      enabled: false,
+      period_start: "2021-01-01",
+      period_end: "2023-12-31",
+      dataset_version: "GFC-2023-v1.11",
+      dataset_release_date: "2024-04-01",
+    });
+    mockApi([layer], [makeAdminCategory()]);
+    vi.mocked(updateAdminLayer).mockResolvedValue(layer);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    fireEvent.change(await screen.findByLabelText(/Pixel size/), {
+      target: { value: "10" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateAdminLayer).toHaveBeenCalled());
+    expect(vi.mocked(updateAdminLayer).mock.calls[0][2]).toMatchObject({
+      pixel_size: 10,
+      period_start: "2021-01-01",
+      period_end: "2023-12-31",
+      dataset_version: "GFC-2023-v1.11",
+      dataset_release_date: "2024-04-01",
+    });
+  });
+
+  it("shows an error and doesn't save when the period starts after it ends", async () => {
+    const layer = makeAdminLayer({ id: 6, enabled: false });
+    mockApi([layer], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    fireEvent.change(await screen.findByLabelText("Period start"), {
+      target: { value: "2023-12-31" },
+    });
+    fireEvent.change(screen.getByLabelText("Period end"), {
+      target: { value: "2021-01-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("The period start can't be after the period end")
+    ).toBeTruthy();
+    expect(updateAdminLayer).not.toHaveBeenCalled();
   });
 
   it("doesn't save a new layer without a category", async () => {

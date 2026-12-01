@@ -9,7 +9,7 @@ import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminCategories } from "@/interfaces/AdminLayer";
-import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
+import { makeAdminCategory, makeAdminLayer, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router } from "@/test/navigation";
 import { AdminCategoriesPageContent } from "./AdminCategoriesPageContent";
@@ -64,7 +64,7 @@ const renderPage = async (categories: AdminCategories) => {
 const card = (name: string) => within(screen.getByRole("article", { name }));
 
 beforeEach(() => {
-  setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+  setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
   vi.mocked(listAdminLayers).mockResolvedValue([makeAdminLayer()]);
 });
 
