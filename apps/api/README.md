@@ -57,6 +57,7 @@ This module is responsible for validating the polygons and points of interest. T
   - Polygon with few points
     ![](/docs/polygon_few_points_example.png)
 - Empty polygons
+- Points over 4 ha (`point_area_over_limit`): the EUDR requires a larger plot to be declared as a polygon (see `docs/polygon_area_calculation.md`, "Points over 4 ha")
 
 The libraries used for this module are:
 

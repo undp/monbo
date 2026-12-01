@@ -59,11 +59,12 @@ const SEARCH_KEYS = ["farm.id", "farm.producer", "farm.cropType"];
 /** The farm's status in words, as its row shows it. */
 export const statusText = (
   view: FarmValidationView,
-  t: TFunction<"translation", undefined>
+  t: TFunction<"translation", undefined>,
+  language: string
 ): string => {
   switch (view.kind) {
     case "geometryError":
-      return geometryErrorText(view.geometryInconsistency!, t);
+      return geometryErrorText(view.geometryInconsistency!, t, language);
     case "validatedManually":
       return t("polygonValidation:results:status:validatedManually");
     case "overlap":
@@ -118,7 +119,7 @@ const StatusCell: React.FC<{
   view: FarmValidationView;
   onAction: () => void;
 }> = ({ view, onAction }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { color, background, Icon } = STATUS_STYLE[view.kind];
   const action = STATUS_ACTION[view.kind];
   return (
@@ -148,7 +149,7 @@ const StatusCell: React.FC<{
         }}
       >
         <Icon aria-hidden sx={{ fontSize: 16 }} />
-        {statusText(view, t)}
+        {statusText(view, t, i18n.language)}
       </Box>
       {action && (
         <Button

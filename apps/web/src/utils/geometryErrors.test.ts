@@ -22,6 +22,12 @@ const EMPTY: GeometryInconsistency = {
   data: null,
 };
 
+const POINT_OVER_LIMIT: GeometryInconsistency = {
+  type: "point_area_over_limit",
+  farmIds: ["F01"],
+  data: { areaHectares: 5.5, maxAreaHectares: 4 },
+};
+
 const square = (side: number) =>
   makePolygonFarm({
     polygon: {
@@ -69,6 +75,10 @@ describe("geometryErrorPoint", () => {
     ).toBeNull();
     expect(geometryErrorPoint(EMPTY)).toBeNull();
   });
+
+  it("has no place for a point over 4 ha", () => {
+    expect(geometryErrorPoint(POINT_OVER_LIMIT)).toBeNull();
+  });
 });
 
 describe("errorPointRadius", () => {
@@ -93,19 +103,30 @@ describe("geometryErrorText and geometryErrorDetail", () => {
   it("keeps the short texts of each reason", async () => {
     const t = await tOf();
 
-    expect(geometryErrorText(invalid("Self-intersection[0 0]"), t)).toBe(
+    expect(geometryErrorText(invalid("Self-intersection[0 0]"), t, "es")).toBe(
       "El polígono se cruza consigo mismo"
     );
-    expect(geometryErrorText(invalid("Too few points"), t)).toBe(
+    expect(geometryErrorText(invalid("Too few points"), t, "es")).toBe(
       "El polígono tiene menos de 3 vértices"
     );
-    expect(geometryErrorText(invalid("Hole lies outside shell[1 2]"), t)).toBe(
+    expect(geometryErrorText(invalid("Hole lies outside shell[1 2]"), t, "es")).toBe(
       "Un hueco queda fuera del polígono"
     );
-    expect(geometryErrorText(invalid("Something else[0 0]"), t)).toBe(
+    expect(geometryErrorText(invalid("Something else[0 0]"), t, "es")).toBe(
       "La geometría no es válida"
     );
-    expect(geometryErrorText(EMPTY, t)).toBe("El polígono no tiene vértices");
+    expect(geometryErrorText(EMPTY, t, "es")).toBe("El polígono no tiene vértices");
+  });
+
+  it("says a point over 4 ha must be a polygon, with its area", async () => {
+    const t = await tOf();
+
+    expect(geometryErrorText(POINT_OVER_LIMIT, t, "es")).toBe(
+      "Punto de 5,5 ha: más de 4 ha se declara como polígono"
+    );
+    expect(geometryErrorDetail(POINT_OVER_LIMIT, t, "es")).toBe(
+      "Punto de 5,5 ha: más de 4 ha se declara como polígono"
+    );
   });
 
   it("says where a located error is", async () => {

@@ -298,6 +298,22 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     });
   });
 
+  it("leaves the area cell empty for a point whose area was assumed", () => {
+    const assumed = makeFarm({
+      polygon: {
+        type: "point",
+        area: 40000,
+        areaEstimated: true,
+        details: { center: { lat: 10.1, lng: -84.3 }, radius: 112.84 },
+      },
+    });
+    const declared = makeFarm();
+    const areaIndex = TEMPLATE_COLUMNS.indexOf("area");
+    expect(areaIndex).toBeGreaterThanOrEqual(0);
+    expect(farmToTemplateRow(assumed)[areaIndex]).toBe("");
+    expect(farmToTemplateRow(declared)[areaIndex]).toBe(1);
+  });
+
   it("writes each value under its header", async () => {
     const workbook = await writeAndRead(await validationSheets(locale));
     const [, headers, , firstFarm] = XLSX.utils.sheet_to_json<unknown[]>(

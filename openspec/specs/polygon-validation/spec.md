@@ -173,3 +173,32 @@ Overlaps between farms SHALL be computed on each farm's full geometry, with its 
 - **WHEN** farm A has a hole, and farm B lies inside A's exterior and covers the hole entirely
 - **THEN** the overlap has one part, whose exterior is B's outline and whose hole is A's hole, and its area excludes the hole
 
+### Requirement: A point over 4 ha must be declared as a polygon
+
+`POST /polygons_validation/validate` SHALL report a point farm whose area is over 4 ha as an inconsistency of type `point_area_over_limit` for that farm, with `data.areaHectares` (the point's area, π·radius², in hectares, rounded up to 2 decimals so a flagged point never shows 4) and `data.maxAreaHectares` (4). The area SHALL be judged from the point's radius against the radius of a 4 ha circle as the API rounds it (112.84 m), so a point declared as exactly 4 ha, or given the 4 ha default, is not reported. The farm SHALL be `NOT_VALID`. A point whose radius is at most 10,000 m SHALL still take part in the overlap check. A point whose radius is over 10,000 m SHALL get the same `point_area_over_limit` inconsistency, with its area computed the same way, without its circle being built: it SHALL be left out of the overlap and geometry checks, and the other farms of the request SHALL be validated as usual. A point radius that is not a finite number, is 0 or less, or whose area overflows SHALL make the request a 400. A polygon farm SHALL never get this inconsistency, whatever its area.
+
+#### Scenario: A 5 ha point
+
+- **WHEN** a point farm of 5 ha (radius 126.16 m) is validated
+- **THEN** the response has a `point_area_over_limit` inconsistency for it with `areaHectares` 5 and `maxAreaHectares` 4, and the farm is `NOT_VALID`
+
+#### Scenario: A 4 ha point
+
+- **WHEN** a point farm declared as 4 ha (radius 112.84 m), or without an area, is validated
+- **THEN** no `point_area_over_limit` inconsistency is reported for it
+
+#### Scenario: A point past the radius cap
+
+- **WHEN** a polygon farm and a point farm with a radius of 20,000 m are validated together
+- **THEN** the point gets a `point_area_over_limit` inconsistency with `areaHectares` 125,663.71, it is `NOT_VALID`, no overlap is reported for it, and the polygon is `VALID`
+
+#### Scenario: A point radius that can't be measured
+
+- **WHEN** a point farm's radius is `NaN`, infinite, 0, negative or `1e200`
+- **THEN** the response is 400
+
+#### Scenario: A large polygon
+
+- **WHEN** a polygon farm of 54 ha is validated
+- **THEN** no `point_area_over_limit` inconsistency is reported for it
+
