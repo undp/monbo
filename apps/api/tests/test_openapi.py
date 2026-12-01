@@ -71,6 +71,7 @@ def test_polygon_inconsistency_is_discriminated_by_type():
         "overlap",
         "invalid_geometry",
         "empty_polygon",
+        "polygon_with_holes",
         "point_area_over_limit",
     }
 

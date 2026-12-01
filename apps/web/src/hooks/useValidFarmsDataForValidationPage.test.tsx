@@ -50,6 +50,7 @@ describe("useNoObservationsCountByMap", () => {
         ],
         territorialAnalysisParams: {
           polygonsSubset: "all",
+          excludedFarms: [],
           selectedMaps: [makeMap({ id: 1 }), makeMap({ id: 2 })],
         },
         territorialAnalysisResults: [

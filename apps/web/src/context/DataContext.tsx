@@ -14,6 +14,7 @@ import {
 } from "react";
 import { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
 import { FarmData } from "@/interfaces/Farm";
+import type { ExcludedFarm } from "@/utils/analysisExclusions";
 import type { UploadSource } from "@/utils/uploadSources";
 import {
   LayerAnalysisMapResults,
@@ -58,6 +59,8 @@ export interface DataContextValue {
   territorialAnalysisParams: {
     polygonsSubset: "all" | "valid" | null;
     selectedMaps: MapData[];
+    /** The farms the analysis left out, and why. */
+    excludedFarms: ExcludedFarm[];
   };
   setTerritorialAnalysisParams: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisParams"]>
@@ -171,6 +174,7 @@ const initialTerritorialAnalysisParams: DataContextValue["territorialAnalysisPar
   {
     polygonsSubset: "valid",
     selectedMaps: [],
+    excludedFarms: [],
   };
 
 /** No report choice: the report page sets its defaults on its next visit. */

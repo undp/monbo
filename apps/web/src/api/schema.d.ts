@@ -1614,7 +1614,7 @@ export interface components {
             /** Farmresults */
             farmResults: components["schemas"]["FarmResult"][];
             /** Inconsistencies */
-            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"] | components["schemas"]["PointAreaOverLimitInconsistency"])[];
+            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"] | components["schemas"]["PolygonWithHolesInconsistency"] | components["schemas"]["PointAreaOverLimitInconsistency"])[];
         };
         /**
          * PolygonPart
@@ -1641,6 +1641,22 @@ export interface components {
              * @enum {string}
              */
             type: "polygon";
+        };
+        /** PolygonWithHolesInconsistency */
+        PolygonWithHolesInconsistency: {
+            data: components["schemas"]["PolygonWithHolesInconsistencyData"];
+            /** Farmids */
+            farmIds: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "polygon_with_holes";
+        };
+        /** PolygonWithHolesInconsistencyData */
+        PolygonWithHolesInconsistencyData: {
+            /** Holes */
+            holes: number;
         };
         /** RasterReport */
         RasterReport: {

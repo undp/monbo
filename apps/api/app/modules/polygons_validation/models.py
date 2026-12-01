@@ -18,6 +18,10 @@ class InvalidGeometryInconsistencyData(BaseModel):
     reason: str
 
 
+class PolygonWithHolesInconsistencyData(BaseModel):
+    holes: int
+
+
 class OverlapInconsistency(BaseModel):
     type: Literal["overlap"]
     farmIds: list[str]
@@ -36,6 +40,12 @@ class EmptyPolygonInconsistency(BaseModel):
     data: None
 
 
+class PolygonWithHolesInconsistency(BaseModel):
+    type: Literal["polygon_with_holes"]
+    farmIds: list[str]
+    data: PolygonWithHolesInconsistencyData
+
+
 class PointAreaOverLimitData(BaseModel):
     areaHectares: float
     maxAreaHectares: float
@@ -52,6 +62,7 @@ PolygonInconsistency = Annotated[
     OverlapInconsistency
     | InvalidGeometryInconsistency
     | EmptyPolygonInconsistency
+    | PolygonWithHolesInconsistency
     | PointAreaOverLimitInconsistency,
     Field(discriminator="type"),
 ]

@@ -117,7 +117,7 @@ const analysisContext = (): Partial<DataContextValue> => {
   return {
     farmsData: farmsOf(["A", "B", "C", "D", "E", "F", "G"]),
     availableCategories: [category],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [layer] },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [layer], excludedFarms: [] },
     territorialAnalysisResults: [
       makeMapResults(1, { A: 0, B: 0.5, C: 0.5, D: 0.5, E: 0.5, F: null, G: null }),
     ],

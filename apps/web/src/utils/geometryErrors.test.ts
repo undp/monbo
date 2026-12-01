@@ -22,6 +22,12 @@ const EMPTY: GeometryInconsistency = {
   data: null,
 };
 
+const HOLES: GeometryInconsistency = {
+  type: "polygon_with_holes",
+  farmIds: ["F01"],
+  data: { holes: 2 },
+};
+
 const POINT_OVER_LIMIT: GeometryInconsistency = {
   type: "point_area_over_limit",
   farmIds: ["F01"],
@@ -76,7 +82,8 @@ describe("geometryErrorPoint", () => {
     expect(geometryErrorPoint(EMPTY)).toBeNull();
   });
 
-  it("has no place for a point over 4 ha", () => {
+  it("has no place for an inconsistency without a reason", () => {
+    expect(geometryErrorPoint(HOLES)).toBeNull();
     expect(geometryErrorPoint(POINT_OVER_LIMIT)).toBeNull();
   });
 });
@@ -127,6 +134,13 @@ describe("geometryErrorText and geometryErrorDetail", () => {
     expect(geometryErrorDetail(POINT_OVER_LIMIT, t, "es")).toBe(
       "Punto de 5,5 ha: más de 4 ha se declara como polígono"
     );
+  });
+
+  it("says a polygon has holes", async () => {
+    const t = await tOf();
+
+    expect(geometryErrorText(HOLES, t, "es")).toBe("El polígono tiene huecos");
+    expect(geometryErrorDetail(HOLES, t, "es")).toBe("El polígono tiene huecos");
   });
 
   it("says where a located error is", async () => {

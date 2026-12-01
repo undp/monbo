@@ -244,6 +244,26 @@ describe("ValidationResultsTable", () => {
     expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
   });
 
+  it("lists a polygon with holes as a geometry error", async () => {
+    await renderTable({
+      results: {
+        ...RESULTS,
+        inconsistencies: RESULTS.inconsistencies.map((inconsistency) =>
+          inconsistency.type === "invalid_geometry"
+            ? { type: "polygon_with_holes", farmIds: ["CO-009"], data: { holes: 1 } }
+            : inconsistency
+        ),
+      },
+    });
+
+    const row = rowOf("CO-009");
+    expect(within(row).getByText("El polígono tiene huecos")).toBeTruthy();
+    expect(
+      within(row).getByRole("button", { name: "Ver el error de CO-009" }).textContent
+    ).toBe("Ver error");
+    expect(tab(INCONSISTENT_TAB)).toBeTruthy();
+  });
+
   it("shows the area after the validation, and its origin", async () => {
     await renderTable();
 

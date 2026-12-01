@@ -124,6 +124,7 @@ describe("one classification across helpers", () => {
           farmsData: farms,
           territorialAnalysisParams: {
             polygonsSubset: "all",
+            excludedFarms: [],
             selectedMaps: [makeMap({ id: 1 })],
           },
           territorialAnalysisResults: [results],

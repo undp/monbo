@@ -4,6 +4,7 @@
     "overlap": "Traslape",
     "empty_polygon": "Polígono vacío",
     "invalid_geometry": "Geometría inválida",
+    "polygon_with_holes": "Polígono con huecos",
     "point_area_over_limit": "Punto de más de 4 ha"
   },
   "searchPlaceholder": "Buscar polígono o productor",
@@ -101,6 +102,7 @@
       "tooFewPoints": "El polígono tiene menos de 3 vértices",
       "holeOutside": "Un hueco queda fuera del polígono",
       "invalidGeometry": "La geometría no es válida",
+      "hasHoles": "El polígono tiene huecos",
       "selfIntersectionAt": "Los bordes se cruzan en lat. {{lat}}; long. {{lng}}.",
       "errorAt": "Revisa el punto lat. {{lat}}; long. {{lng}}.",
       "pointAreaOverLimit": "Punto de {{area}} ha: más de 4 ha se declara como polígono"

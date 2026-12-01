@@ -95,10 +95,21 @@
     "layerCount_other": "{{count}} layers",
     "indexTitle": "Contents",
     "index": {
+      "excludedFarms": "Polygons excluded from the analysis",
       "farmSheets": "Sheets and results per polygon",
       "methodology": "Methodology",
       "scope": "Scope and limits of the layers"
     }
+  },
+  "excludedFarms": {
+    "title": "Polygons excluded from the analysis",
+    "intro": "These polygons were left out of the analysis, so they have no results per layer.",
+    "headers": {
+      "id": "ID",
+      "producer": "Producer",
+      "reason": "Reason"
+    },
+    "overlapNotValidated": "It overlaps another polygon and was not validated manually"
   },
   "zipProgress": {
     "title": "Generating the ZIP",

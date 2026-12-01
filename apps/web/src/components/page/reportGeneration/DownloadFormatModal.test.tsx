@@ -47,7 +47,7 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
     <DataContext.Provider
       value={makeDataContext({
         farmsData: farms,
-        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, tmf] },
+        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, tmf], excludedFarms: [] },
         territorialAnalysisResults: results,
         availableCategories: [makeCategory()],
         reportGenerationParams: params,

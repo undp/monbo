@@ -27,6 +27,7 @@ describe("CategorySummaryCards", () => {
             farmsData: ["A", "B", "C"].map((id) => makeFarm({ id })),
             territorialAnalysisParams: {
               polygonsSubset: "all",
+              excludedFarms: [],
               selectedMaps: [
                 makeMap({ id: 1 }),
                 makeMap({ id: 2 }),
@@ -79,6 +80,7 @@ describe("CategorySummaryCards", () => {
             farmsData: ids.map((id) => makeFarm({ id })),
             territorialAnalysisParams: {
               polygonsSubset: "all",
+              excludedFarms: [],
               selectedMaps: [makeMap({ id: 1 })],
             },
             territorialAnalysisResults: [
@@ -111,6 +113,7 @@ describe("CategorySummaryCards", () => {
               farmsData: [makeFarm({ id: "A" })],
               territorialAnalysisParams: {
                 polygonsSubset: "all",
+                excludedFarms: [],
                 selectedMaps: [makeMap({ id: 1 })],
               },
               territorialAnalysisResults: [makeMapResults(1, { A: 0.5 })],

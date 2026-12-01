@@ -235,6 +235,20 @@ describe("reconcileManualValidations", () => {
     expect(dropped).toBe(1);
   });
 
+  it("doesn't restore it when the farm now has holes", () => {
+    const { results: reconciled, dropped } = reconcileManualValidations(
+      before,
+      results({ A: "NOT_VALID", B: "NOT_VALID" }, [
+        overlap("A", "B"),
+        { type: "polygon_with_holes", farmIds: ["A"], data: { holes: 1 } },
+      ]),
+      farmsOf({ A: "a", B: "b" })
+    );
+
+    expect(statusOf(reconciled, "A")).toBe("NOT_VALID");
+    expect(dropped).toBe(1);
+  });
+
   it("follows the polygon when the API gives it another ID", () => {
     const { results: reconciled, dropped } = reconcileManualValidations(
       before,

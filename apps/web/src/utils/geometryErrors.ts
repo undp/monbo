@@ -55,6 +55,8 @@ export const geometryErrorText = (
   t: Translate,
   language: string
 ) => {
+  if (inconsistency.type === "polygon_with_holes")
+    return t("polygonValidation:results:status:hasHoles");
   if (inconsistency.type === "empty_polygon")
     return t("polygonValidation:results:status:emptyPolygon");
   if (inconsistency.type === "point_area_over_limit")

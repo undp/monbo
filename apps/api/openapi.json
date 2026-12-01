@@ -2678,7 +2678,8 @@
                   "empty_polygon": "#/components/schemas/EmptyPolygonInconsistency",
                   "invalid_geometry": "#/components/schemas/InvalidGeometryInconsistency",
                   "overlap": "#/components/schemas/OverlapInconsistency",
-                  "point_area_over_limit": "#/components/schemas/PointAreaOverLimitInconsistency"
+                  "point_area_over_limit": "#/components/schemas/PointAreaOverLimitInconsistency",
+                  "polygon_with_holes": "#/components/schemas/PolygonWithHolesInconsistency"
                 },
                 "propertyName": "type"
               },
@@ -2691,6 +2692,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EmptyPolygonInconsistency"
+                },
+                {
+                  "$ref": "#/components/schemas/PolygonWithHolesInconsistency"
                 },
                 {
                   "$ref": "#/components/schemas/PointAreaOverLimitInconsistency"
@@ -2772,6 +2776,45 @@
           "area"
         ],
         "title": "PolygonShapeSummary",
+        "type": "object"
+      },
+      "PolygonWithHolesInconsistency": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PolygonWithHolesInconsistencyData"
+          },
+          "farmIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Farmids",
+            "type": "array"
+          },
+          "type": {
+            "const": "polygon_with_holes",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmIds",
+          "data"
+        ],
+        "title": "PolygonWithHolesInconsistency",
+        "type": "object"
+      },
+      "PolygonWithHolesInconsistencyData": {
+        "properties": {
+          "holes": {
+            "title": "Holes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "holes"
+        ],
+        "title": "PolygonWithHolesInconsistencyData",
         "type": "object"
       },
       "RasterReport": {

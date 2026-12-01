@@ -20,7 +20,7 @@ const renderDetails = async (farm: FarmData, onClose = () => {}) => {
   const i18n = await createTestI18n("es");
   const context = makeDataContext({
     farmsData: [farm],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })] },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })], excludedFarms: [] },
     territorialAnalysisResults: [makeMapResults(1, { [farm.id]: null })],
     availableCategories: [makeCategory()],
   });
