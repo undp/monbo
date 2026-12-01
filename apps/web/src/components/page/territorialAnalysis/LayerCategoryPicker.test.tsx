@@ -7,7 +7,14 @@ import { LayerCategoryPicker } from "./LayerCategoryPicker";
 
 const RESOLUTION = "30 x 30 metros (correspondiente a la resolución de Landsat)";
 const layers = [
-  makeMap({ id: 1, name: "Global Forest Watch", alias: "GFW", resolution: RESOLUTION }),
+  makeMap({
+    id: 1,
+    name: "Global Forest Watch",
+    alias: "GFW",
+    resolution: RESOLUTION,
+    periodStart: "2021-01-01",
+    periodEnd: "2023-12-31",
+  }),
   makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF" }),
   makeMap({ id: 3, name: "Hansen Loss", alias: "HL" }),
 ];
@@ -35,6 +42,19 @@ const card = (name: RegExp) =>
 afterEach(cleanup);
 
 describe("LayerCategoryPicker", () => {
+  it("labels a card with its coverage period, never its analysis years", async () => {
+    await renderPicker([]);
+
+    const dated = card(/Global Forest Watch/);
+    expect(within(dated).getByText("2021–2023")).toBeTruthy();
+    const undated = card(/Tropical Moist Forests/);
+    expect(
+      within(undated).getByText("Período de cobertura: no informado por la fuente")
+    ).toBeTruthy();
+    expect(undated.textContent).not.toContain("2020 → 2023");
+    expect(dated.textContent).not.toContain("2020 → 2023");
+  });
+
   it("outlines a ticked card in blue and keeps the others neutral on hover", async () => {
     await renderPicker([1]);
 
