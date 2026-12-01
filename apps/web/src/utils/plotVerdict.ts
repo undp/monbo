@@ -1,0 +1,62 @@
+import type { MapData } from "@/interfaces/LayerAnalysis";
+import type { LayerCategory } from "@/interfaces/LayerCategory";
+import { layerLabel } from "./layerLabel";
+import { classifyFarmInCategory, type ResultClass } from "./layerResults";
+
+// A farm's verdict across its temporal layers. The rule that combines classes lives in
+// layerResults.ts (classifyFarmInCategory); this file only picks which layers count.
+
+export interface PlotVerdictLayer {
+  map: Pick<MapData, "id" | "name" | "alias" | "periodStart" | "periodEnd">;
+  /** Null when the layer's category isn't among the country's categories. */
+  category: Pick<LayerCategory, "temporal"> | null;
+  resultClass: ResultClass;
+}
+
+export interface PlotVerdict {
+  resultClass: ResultClass;
+  /** The layers the verdict read, in the order given. */
+  layers: PlotVerdictLayer[];
+}
+
+/**
+ * The verdict over the layers of a temporal category, or of an unknown one (which may
+ * be the deforestation category disabled after the analysis, so it counts as
+ * `unknown`, never as clean). Null when no layer is kept: there is nothing to judge.
+ */
+export const plotVerdict = (layers: PlotVerdictLayer[]): PlotVerdict | null => {
+  const kept = layers.filter(
+    ({ category }) => category === null || category.temporal
+  );
+  if (kept.length === 0) return null;
+  return {
+    resultClass: classifyFarmInCategory(kept.map(({ resultClass }) => resultClass)),
+    layers: kept,
+  };
+};
+
+/** "2021–2023" from two ISO dates, or null when either is missing. */
+const yearRange = (map: Pick<MapData, "periodStart" | "periodEnd">) =>
+  map.periodStart && map.periodEnd
+    ? `${map.periodStart.slice(0, 4)}–${map.periodEnd.slice(0, 4)}`
+    : null;
+
+/**
+ * The coverage years of each layer (null when it has no period, never an invented
+ * year) and whether they are all the same.
+ */
+export const verdictPeriod = (
+  layers: Pick<PlotVerdictLayer, "map">[]
+): { periods: (string | null)[]; same: boolean } => {
+  const periods = layers.map(({ map }) => yearRange(map));
+  return { periods, same: periods.every((period) => period === periods[0]) };
+};
+
+/**
+ * A layer's short label without a trailing year range ("GFW 2020-2023" → "GFW"): the
+ * sentence states the coverage period itself, and the alias's years are another one.
+ */
+export const verdictLayerName = (map: PlotVerdictLayer["map"]): string => {
+  const label = layerLabel(map, "short");
+  return label.replace(/\s*\d{4}\s*[-–]\s*\d{4}$/, "") || label;
+};

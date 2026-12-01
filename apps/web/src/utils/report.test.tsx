@@ -22,7 +22,7 @@ import {
   type PdfNode,
 } from "@/test/pdfTree";
 import { inTimeZone } from "@/test/timeZone";
-import type { LayerAnalysisMapResults } from "@/interfaces/LayerAnalysis";
+import type { LayerAnalysisMapResults, MapData } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
@@ -96,6 +96,7 @@ const renderReport = async ({
   locale = "es",
   farms = [F01, F02, F03],
   results = RESULTS,
+  maps = MAPS,
   categories = CATEGORIES,
   satelliteBackground = false,
   excludedFarms = [],
@@ -103,6 +104,7 @@ const renderReport = async ({
   locale?: TestLocale;
   farms?: FarmData[];
   results?: LayerAnalysisMapResults[];
+  maps?: MapData[];
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   excludedFarms?: ReportExcludedFarm[];
@@ -110,10 +112,10 @@ const renderReport = async ({
   ReportDocument({
     farmsData: farms,
     territorialAnalysisResults: results,
-    mapsData: MAPS,
+    mapsData: maps,
     categories,
     images: farms.flatMap((farm) =>
-      MAPS.map((map) => ({
+      maps.map((map) => ({
         mapId: map.id,
         farmId: farm.id,
         url: `blob:${farm.id}-${map.id}`,
@@ -322,7 +324,7 @@ describe("a farm's sheet", () => {
     const pages = pagesText(await renderReport());
     const sheet = sheetOf(pages, "F03");
     expect(sheet).toContain("0 de 3 categorías sin observaciones");
-    expect(sheet.match(/SIN DATO/g)).toHaveLength(3 + 4);
+    expect(sheet.match(/SIN DATO/g)).toHaveLength(1 + 3 + 4); // the verdict card, 3 categories, 4 layers
     // An area that could not be computed is not a value
     expect(sheet).toContain("Superficie total (ha) N/D");
     // No map page for it
@@ -366,6 +368,135 @@ describe("a farm's sheet", () => {
     expect(sheet).toContain("Results by category");
     expect(sheet).toContain("OUTSIDE THE AGRICULTURAL FRONTIER");
     expect(sheet).toContain("NO DATA");
+  });
+});
+
+describe("a farm's verdict", () => {
+  const strict = makeCategory({ thresholdPercentage: 0 });
+  const covering = (id: number, alias: string, periodEnd: string | null = "2023-12-31") =>
+    makeMap({
+      id,
+      name: alias,
+      alias,
+      periodStart: "2021-01-01",
+      periodEnd,
+    });
+  const GFW = covering(1, "GFW");
+  const TMF = covering(2, "TMF");
+  const verdictCard = async ({
+    gfw: gfwValue,
+    tmf: tmfValue,
+    maps = [GFW, TMF],
+    locale = "es",
+    categories = [strict, frontier],
+  }: {
+    gfw: number | null;
+    tmf: number | null;
+    maps?: MapData[];
+    locale?: TestLocale;
+    categories?: LayerCategory[];
+  }) => {
+    const pages = pagesText(
+      await renderReport({
+        locale,
+        farms: [F01],
+        maps,
+        categories,
+        results: [
+          makeMapResults(maps[0].id, { F01: gfwValue }),
+          makeMapResults(maps[1].id, { F01: tmfValue }),
+        ],
+      })
+    );
+    return pages.find((page) => page.includes("n°F01"))!;
+  };
+
+  it("reads no loss in the layers and their period", async () => {
+    const sheet = await verdictCard({ gfw: 0, tmf: 0 });
+    expect(sheet).toContain("Veredicto de la parcela");
+    expect(sheet).toContain("SIN PÉRDIDA DETECTADA");
+    expect(sheet).toContain("Sin pérdida detectada en GFW, TMF, 2021–2023.");
+  });
+
+  it("requires verification, naming the layers, when they disagree", async () => {
+    const sheet = await verdictCard({ gfw: 0.591, tmf: 0.373 });
+    expect(sheet).toContain("REQUIERE VERIFICACIÓN");
+    expect(sheet).toContain("Hallazgo sobre el umbral en GFW, TMF.");
+    expect(sheet).not.toContain("Sin pérdida detectada en");
+  });
+
+  it("is No data, naming the layer, when a layer could not be computed", async () => {
+    const sheet = await verdictCard({ gfw: null, tmf: 0 });
+    expect(sheet).toContain("No se pudo calcular en GFW, y ninguna capa supera el umbral.");
+    expect(sheet).not.toContain("Sin pérdida detectada en");
+  });
+
+  it("gives each layer its period when they differ", async () => {
+    const sheet = await verdictCard({
+      gfw: 0,
+      tmf: 0,
+      maps: [GFW, covering(2, "TMF", "2024-12-31")],
+    });
+    expect(sheet).toContain(
+      "Sin pérdida detectada en GFW 2021–2023, TMF 2021–2024."
+    );
+  });
+
+  it("says when a layer has no period, without inventing a year", async () => {
+    const sheet = await verdictCard({
+      gfw: 0,
+      tmf: 0,
+      maps: [GFW, covering(2, "TMF", null)],
+    });
+    expect(sheet).toContain(
+      "Sin pérdida detectada en GFW 2021–2023, TMF período no informado."
+    );
+  });
+
+  it("reads in English", async () => {
+    const sheet = await verdictCard({ gfw: 0, tmf: 0, locale: "en" });
+    expect(sheet).toContain("NO LOSS DETECTED");
+    expect(sheet).toContain("No loss detected in GFW, TMF, 2021–2023.");
+  });
+
+  it("drops the years an alias carries, so only the coverage period is stated", async () => {
+    const sheet = await verdictCard({
+      gfw: 0,
+      tmf: 0,
+      maps: [covering(1, "GFW 2020-2023"), covering(2, "TMF 2020-2023")],
+    });
+    expect(sheet).toContain("Sin pérdida detectada en GFW, TMF, 2021–2023.");
+    expect(sheet).not.toContain("detectada en GFW 2020-2023");
+  });
+
+  it("has no card when the farm has only non-temporal layers", async () => {
+    const sheet = await verdictCard({
+      gfw: 0,
+      tmf: 0,
+      categories: [strict, frontier],
+      maps: [
+        makeMap({ id: 1, alias: "UPRA 1", categoryId: "agricultural_frontier" }),
+        makeMap({ id: 2, alias: "UPRA 2", categoryId: "agricultural_frontier" }),
+      ],
+    });
+    expect(sheet).not.toContain("Veredicto de la parcela");
+    expect(sheet).toContain("Resultados por categoría");
+  });
+
+  it("leaves the risk conclusion to the operator, in each language", async () => {
+    const methodology = async (locale: TestLocale) =>
+      pagesText(await renderReport({ locale }))
+        .join(" ")
+        .replace(/\s+/g, " ");
+    expect(await methodology("es")).toContain(
+      "esa conclusión le corresponde al operador en su diligencia debida."
+    );
+    expect(await methodology("es")).toContain(
+      "Sólo si todas las capas se calcularon"
+    );
+    expect(await methodology("en")).toContain(
+      "that conclusion belongs to the operator in their due diligence."
+    );
   });
 });
 

@@ -28,6 +28,12 @@ import {
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
+import {
+  plotVerdict,
+  verdictLayerName,
+  verdictPeriod,
+  type PlotVerdict,
+} from "../plotVerdict";
 import { styles } from "./styles";
 import { assetUrl } from "./assets";
 import { Considerations } from "./considerations";
@@ -368,6 +374,56 @@ const LayerResultRow = ({
   </View>
 );
 
+const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
+  const namesOf = (resultClass: ResultClass) =>
+    verdict.layers
+      .filter((layer) => layer.resultClass === resultClass)
+      .map(({ map }) => verdictLayerName(map))
+      .join(", ");
+  if (verdict.resultClass === "flagged")
+    return t("reportGeneration:plotVerdict:flaggedText", {
+      layers: namesOf("flagged"),
+    });
+  if (verdict.resultClass === "unknown")
+    return t("reportGeneration:plotVerdict:unknownText", {
+      layers: namesOf("unknown"),
+    });
+  const notReported = t("reportGeneration:plotVerdict:periodNotReported");
+  const { periods, same } = verdictPeriod(verdict.layers);
+  if (same)
+    return t("reportGeneration:plotVerdict:okText", {
+      layers: namesOf("ok"),
+      period: periods[0] ?? notReported,
+    });
+  return t("reportGeneration:plotVerdict:okTextPerLayer", {
+    layers: verdict.layers
+      .map(
+        ({ map }, i) => `${verdictLayerName(map)} ${periods[i] ?? notReported}`
+      )
+      .join(", "),
+  });
+};
+
+const PlotVerdictCard = ({
+  verdict,
+  t,
+}: {
+  verdict: PlotVerdict;
+  t: TFunction;
+}) => (
+  <View style={styles.card} wrap={false}>
+    <View style={styles.cardRow}>
+      <Text style={styles.sectionTitleText}>
+        {t("reportGeneration:plotVerdict:title")}
+      </Text>
+      <ResultChip resultClass={verdict.resultClass}>
+        {t(`reportGeneration:plotVerdict:${verdict.resultClass}`)}
+      </ResultChip>
+    </View>
+    <Text style={styles.bodyText}>{verdictSentence(verdict, t)}</Text>
+  </View>
+);
+
 export const FarmSheetPage = ({
   farm,
   groups,
@@ -397,6 +453,15 @@ export const FarmSheetPage = ({
     classifyFarmInCategory(layers.map(({ result }) => result.resultClass))
   );
   const okCategories = classes.filter((c) => c === "ok").length;
+  const verdict = plotVerdict(
+    results.flatMap(({ category, layers }) =>
+      layers.map(({ layer, result }) => ({
+        map: layer.map,
+        category,
+        resultClass: result.resultClass,
+      }))
+    )
+  );
 
   const geojsonData = generateGeoJsonFarmsDataWithLayerAnalysis(
     [farm],
@@ -514,6 +579,8 @@ export const FarmSheetPage = ({
           )}
         </View>
       </View>
+
+      {verdict && <PlotVerdictCard verdict={verdict} t={t} />}
 
       <View style={styles.resultsHeader}>
         <Text style={styles.sectionHeadingText}>
@@ -721,6 +788,16 @@ export const MethodologyPage = ({
       <Text style={styles.bodyText}>{m("findingRequired")}</Text>
       <Text style={styles.bodyText}>{m("thresholdText")}</Text>
       <Text style={styles.bodyText}>{m("noDataText")}</Text>
+
+      <Text style={styles.sectionHeadingText}>
+        {t("reportGeneration:plotVerdict:title")}
+      </Text>
+      <Text style={styles.bodyText}>
+        {t("reportGeneration:plotVerdict:ruleText")}
+      </Text>
+      <Text style={styles.bodyText}>
+        {t("reportGeneration:plotVerdict:operatorText")}
+      </Text>
 
       <Text style={styles.sectionHeadingText}>{m("categoriesTitle")}</Text>
       <View style={styles.table}>
