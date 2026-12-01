@@ -24,7 +24,7 @@ The Excel exports of "Polygon validation" and "Deforestation analysis" SHALL sta
 
 ### Requirement: Excel exports can be uploaded again
 
-An Excel export SHALL be readable as a farms file in the same language: uploading it SHALL give back the same farms, with the same ID, producer, production date, quantity, unit, region, crop, association, documents and geometry. A point's declared area SHALL come back as it was, not rounded: an upload takes a missing or zero area as undeclared and gives the point the default 4 ha. A point whose area was assumed (`areaEstimated` true) SHALL be written with an empty area, so it comes back as undeclared, with the 4 ha default and `areaEstimated` true again. Production quantity and area SHALL be written as numeric cells, so they don't depend on the language's decimal separator.
+An Excel export SHALL be readable as a farms file in the same language: uploading it SHALL give back the same farms, with the same ID, producer, production date or production range, quantity, unit, region, crop, association, documents and geometry. A point's declared area SHALL come back as it was, not rounded: an upload takes a missing or zero area as undeclared and gives the point the default 4 ha. A point whose area was assumed (`areaEstimated` true) SHALL be written with an empty area, so it comes back as undeclared, with the 4 ha default and `areaEstimated` true again. Production quantity and area SHALL be written as numeric cells, so they don't depend on the language's decimal separator.
 
 #### Scenario: Spanish export uploaded again
 
@@ -35,6 +35,11 @@ An Excel export SHALL be readable as a farms file in the same language: uploadin
 
 - **WHEN** the same farms are exported and uploaded in English
 - **THEN** they parse with no errors and the same values
+
+#### Scenario: A range uploaded again
+
+- **WHEN** a farm with the production period 2024-01-01 to 2024-06-30 is exported to Excel and uploaded again, in either language
+- **THEN** it parses with the same period
 
 #### Scenario: A point with an assumed area
 
@@ -112,18 +117,20 @@ analysed. `Area` SHALL never be written as a string. Uploading a GeoJSON whose `
 
 ### Requirement: Exports write the production date as a day
 
-The GeoJSON and Excel exports SHALL write each farm's production date as the calendar day the
-report shows for it, as `yyyy-MM-dd`, whatever the browser's time zone. A production date the
-app can't read as a date SHALL be written as it was entered. An empty date SHALL stay empty.
+The GeoJSON and Excel exports SHALL write each farm's production period as `yyyy-MM-dd` days, whatever the browser's time zone. The start SHALL be written as the production date (the Excel's "Fecha producción"/"Production date" column, the GeoJSON's `productionDate`). A range SHALL also write its end (the Excel's "Fecha producción fin"/"Production end date" column, the GeoJSON's `productionDateEnd`). A single date SHALL leave the Excel end column empty and SHALL NOT write `productionDateEnd` in the GeoJSON.
 
 #### Scenario: Date from an Excel cell
 
-- **WHEN** a farm whose production date came from an Excel date cell for 15 January 2025 is
-  exported, in Bogotá, UTC or Tokyo
-- **THEN** both exports write `2025-01-15`
+- **WHEN** a farm whose production period came from an Excel date cell for 15 January 2025 is exported, in Bogotá, UTC or Tokyo
+- **THEN** both exports write `2025-01-15` as the production date, the Excel's end column is empty, and the GeoJSON has no `productionDateEnd`
 
 #### Scenario: Date typed in another format
 
-- **WHEN** a farm's production date is the text `15/01/2025`
-- **THEN** both exports write `15/01/2025`
+- **WHEN** a farm's production date was uploaded as the day-first text `15/01/2025` in the Spanish template and is exported
+- **THEN** both exports write `2025-01-15`, the day `/farms/parse` returned
+
+#### Scenario: A range
+
+- **WHEN** a farm whose production period is 2024-01-01 to 2024-06-30 is exported
+- **THEN** both exports write `2024-01-01` as the production date and `2024-06-30` as the end date
 

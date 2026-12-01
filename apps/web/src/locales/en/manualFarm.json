@@ -90,7 +90,8 @@
     "optionalTitle": "Optional",
     "id": "ID",
     "producerName": "Producer name",
-    "productionDate": "Production date",
+    "productionDate": "Production date (start)",
+    "productionDateEnd": "Production date (end, only for a range)",
     "productionQuantity": "Production quantity",
     "productionQuantityUnit": "Production measurement unit",
     "cropType": "Crop type",
@@ -112,7 +113,8 @@
     "required": "Mandatory",
     "number": "Enter a number, e.g. 1,200.5",
     "positive": "Must be greater than 0",
-    "url": "Enter a link starting with http:// or https://"
+    "url": "Enter a link starting with http:// or https://",
+    "beforeStart": "Can't be before the start date"
   },
   "crops": {
     "cocoa": "Cocoa",

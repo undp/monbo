@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createTestI18n } from "@/test/i18n";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import {
-  calendarDay,
+  formatProductionPeriod,
   longFormatDateByLanguage,
   shortFormatDateByLanguage,
 } from "./dates";
@@ -57,16 +58,26 @@ describe.each(TIME_ZONES)("a production date in %s", (zone) => {
   });
 });
 
-describe.each(TIME_ZONES)("calendarDay in %s", (zone) => {
+describe.each(TIME_ZONES)("formatProductionPeriod in %s", (zone) => {
   inTimeZone(zone);
 
-  it("is the day the app shows, whatever the format it came in", () => {
-    expect(calendarDay(new Date(2025, 0, 15).toISOString())).toBe("2025-01-15");
-    expect(calendarDay("2025-01-15")).toBe("2025-01-15");
-    expect(calendarDay("2025-01-15T00:00:00")).toBe("2025-01-15");
+  it("is the single day when the start and the end are the same", async () => {
+    const es = await createTestI18n("es");
+    const en = await createTestI18n("en");
+    const period = { start: "2025-01-15", end: "2025-01-15" };
+    expect(formatProductionPeriod(period, "es", es.t)).toBe("15-01-2025");
+    expect(formatProductionPeriod(period, "en", en.t)).toBe("2025-01-15");
   });
 
-  it("is a date it can't read as written", () => {
-    expect(calendarDay("15/01/2025")).toBe("15/01/2025");
+  it("is the start to the end for a range", async () => {
+    const es = await createTestI18n("es");
+    const en = await createTestI18n("en");
+    const period = { start: "2024-01-01", end: "2024-06-30" };
+    expect(formatProductionPeriod(period, "es", es.t)).toBe(
+      "01-01-2024 a 30-06-2024"
+    );
+    expect(formatProductionPeriod(period, "en", en.t)).toBe(
+      "2024-01-01 to 2024-06-30"
+    );
   });
 });

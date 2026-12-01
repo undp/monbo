@@ -90,7 +90,8 @@
     "optionalTitle": "Opcionales",
     "id": "ID",
     "producerName": "Nombre productor",
-    "productionDate": "Fecha producción",
+    "productionDate": "Fecha producción (inicio)",
+    "productionDateEnd": "Fecha producción (fin, solo si es un rango)",
     "productionQuantity": "Cantidad producción",
     "productionQuantityUnit": "Unidad cantidad producción",
     "cropType": "Tipo de cultivo",
@@ -112,7 +113,8 @@
     "required": "Dato obligatorio",
     "number": "Escribe un número, por ejemplo 1.200,5",
     "positive": "Debe ser mayor que 0",
-    "url": "Escribe un enlace que empiece con http:// o https://"
+    "url": "Escribe un enlace que empiece con http:// o https://",
+    "beforeStart": "No puede ser anterior a la fecha de inicio"
   },
   "crops": {
     "cocoa": "Cacao",

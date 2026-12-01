@@ -78,7 +78,7 @@ const pickUnit = (option: string) => {
 
 const fillMandatoryFields = () => {
   type(/^Nombre productor/, "Juana Pérez");
-  type(/^Fecha producción/, "2024-05-01");
+  type(/^Fecha producción \(inicio\)/, "2024-05-01");
   type(/^Cantidad producción/, "1.200,5");
   pickUnit("kg (kilogramos)");
   type(/^Tipo de cultivo/, "Café");
@@ -219,8 +219,8 @@ describe("ManualFarmModal", () => {
     expect(onSave.mock.calls[0][0]).toEqual({
       id: "F-1",
       producerName: "Juana Pérez",
-      // Local midnight, as the Excel loader writes a date
-      productionDate: new Date(2024, 4, 1).toISOString(),
+      productionDate: "2024-05-01",
+      productionDateEnd: null,
       productionQuantity: 1200.5,
       productionQuantityUnit: "kg",
       region: null,
@@ -232,6 +232,36 @@ describe("ManualFarmModal", () => {
       area: null,
       documents: [],
     } satisfies FarmRow);
+  });
+
+  it("adds a farm with a production range as two days", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    type(/^Fecha producción \(fin/, "2024-10-31");
+    fireEvent.click(addButton());
+
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      productionDate: "2024-05-01",
+      productionDateEnd: "2024-10-31",
+    });
+  });
+
+  it("marks an end before the start and does not add the farm", async () => {
+    const { onSave } = await renderModal();
+    drawSquare();
+    fillMandatoryFields();
+    type(/^Fecha producción \(fin/, "2024-04-30");
+    fireEvent.click(addButton());
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      field(/^Fecha producción \(fin/).getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(
+      screen.getByText("No puede ser anterior a la fecha de inicio")
+    ).toBeTruthy();
   });
 
   it("rejects a vertex that makes the edges cross", async () => {
@@ -420,7 +450,8 @@ describe("ManualFarmModal", () => {
     const initialRow: FarmRow = {
       id: "F-1",
       producerName: "Juana Pérez",
-      productionDate: new Date(2024, 4, 1).toISOString(),
+      productionDate: "2024-05-01",
+      productionDateEnd: "2024-10-31",
       productionQuantity: 1200.5,
       productionQuantityUnit: "kg",
       region: "Maule",
@@ -436,7 +467,8 @@ describe("ManualFarmModal", () => {
 
     expect(screen.getByText("Editar finca")).toBeTruthy();
     expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
-    expect(field(/^Fecha producción/).value).toBe("2024-05-01");
+    expect(field(/^Fecha producción \(inicio\)/).value).toBe("2024-05-01");
+    expect(field(/^Fecha producción \(fin/).value).toBe("2024-10-31");
     expect(field(/^Cantidad producción/).value).toBe("1200,5");
     expect(field(/^Enlace documento 1/).value).toBe(
       "https://example.org/t.pdf"
@@ -697,11 +729,11 @@ describe("ManualFarmModal", () => {
     type(/^Nombre productor/, "Juana Pérez");
     const footer = screen.getByRole("status");
     expect(footer.textContent).toContain(
-      "Faltan datos: Fecha producción, Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
+      "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
     );
     expect(footer.textContent).not.toContain("Nombre productor");
 
-    type(/^Fecha producción/, "2024-05-01");
+    type(/^Fecha producción \(inicio\)/, "2024-05-01");
     expect(footer.textContent).toContain(
       "Faltan datos: Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
     );

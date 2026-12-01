@@ -111,17 +111,25 @@ describe("the Area of a GeoJSON feature", () => {
   });
 });
 
-describe.each(TIME_ZONES)("the productionDate of a GeoJSON feature in %s", (zone) => {
+describe.each(TIME_ZONES)("the production period of a GeoJSON feature in %s", (zone) => {
   inTimeZone(zone);
 
-  it("is the calendar day of the stored date", () => {
-    const farm = makeFarm({ productionDate: new Date(2025, 0, 15).toISOString() });
-    expect(generateGeoJsonFeature(farm).properties.productionDate).toBe("2025-01-15");
+  it("is productionDate alone for a single day", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2025-01-15", end: "2025-01-15" },
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties.productionDate).toBe("2025-01-15");
+    expect(properties).not.toHaveProperty("productionDateEnd");
   });
 
-  it("is written as typed when it isn't a date", () => {
-    const farm = makeFarm({ productionDate: "15/01/2025" });
-    expect(generateGeoJsonFeature(farm).properties.productionDate).toBe("15/01/2025");
+  it("is productionDate and productionDateEnd for a range", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties.productionDate).toBe("2024-01-01");
+    expect(properties.productionDateEnd).toBe("2024-06-30");
   });
 });
 

@@ -179,7 +179,7 @@ def test_parse_farms():
             "producer": "John Doe",
             "producerId": "",
             "cropType": "Soy",
-            "productionDate": "2024-01-01",
+            "productionPeriod": {"start": "2024-01-01", "end": "2024-01-01"},
             "production": 500.0,
             "productionQuantityUnit": "kg",
             "country": "BR",

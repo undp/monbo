@@ -1,6 +1,8 @@
 import random
+import re
 import string
 from collections import Counter
+from datetime import date
 from typing import Literal
 
 import pycountry
@@ -13,12 +15,16 @@ from app.models.farms import (
     Document,
     InputFarmData,
     PreProcessedFarmData,
+    ProductionPeriod,
 )
 from app.utils.farms import GeometryType, parse_farm_coordinates_string
 from app.utils.numbers import parse_float_string
 from app.utils.url import is_valid_url
 
 MAX_RANDOM_ID_BATCH = 10_000
+ISO_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+DAY_FIRST = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
+MAX_ECHOED_DATE = 40
 
 
 """
@@ -127,13 +133,58 @@ def ensure_farm_ids(farms_data: list[InputFarmData]) -> None:
         farm_data.id = random_ids_list[idx]
 
 
-def validate_production_date(production_date: str) -> str:
+def parse_production_day(text: str) -> date:
     """
-    Validates production date string.
-    Currently a placeholder as the string is only shown to users.
+    Reads a calendar day written `yyyy-mm-dd` or `dd/mm/yyyy` (always day first).
+    Raises ValueError for any other text or a day that does not exist.
     """
-    # Not needed for now. The string is not used by the backend, just shown to the user
-    return production_date
+    text = text.strip()
+    if match := ISO_DAY.match(text):
+        year, month, day = match.groups()
+    elif match := DAY_FIRST.match(text):
+        day, month, year = match.groups()
+    else:
+        raise ValueError(f"unrecognized date: {text!r}")
+    return date(int(year), int(month), int(day))
+
+
+def validate_production_period(
+    farm_id: str, start_text: str, end_text: str | None
+) -> ProductionPeriod:
+    """
+    Validates a farm's production date and optional end date.
+    A blank or missing end date means a single date (`end == start`).
+    Raises HTTPException (400) naming the farm if a date is invalid or the end
+    date is before the start date.
+    """
+
+    def read(value: str, label: str) -> date:
+        try:
+            return parse_production_day(value)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Farm {farm_id}: invalid {label} "
+                    f"'{value[:MAX_ECHOED_DATE]}'. Use yyyy-mm-dd or dd/mm/yyyy."
+                ),
+            ) from exc
+
+    start = read(start_text, "production date")
+    end = (
+        read(end_text, "production end date")
+        if end_text and end_text.strip()
+        else start
+    )
+    if end < start:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Farm {farm_id}: the production end date {end} is before "
+                f"the start date {start}."
+            ),
+        )
+    return ProductionPeriod(start=start, end=end)
 
 
 def validate_production_quantity(
@@ -255,6 +306,7 @@ def parse_farms_validation(
     Raises:
         HTTPException: If validation fails for any of the following:
             - Duplicate farm IDs (if IDs are provided)
+            - Invalid production date or end date, or an end date before the start
             - Invalid production quantity number format for the given locale
             - Invalid country code (must be ISO 3166-1 alpha-2)
             - Invalid farm coordinates format
@@ -277,7 +329,9 @@ def parse_farms_validation(
             PreProcessedFarmData(
                 id=str(farm.id),
                 producerName=farm.producerName,
-                productionDate=validate_production_date(farm.productionDate),
+                productionPeriod=validate_production_period(
+                    str(farm.id), farm.productionDate, farm.productionDateEnd
+                ),
                 productionQuantity=validate_production_quantity(
                     farm.productionQuantity, locale
                 ),

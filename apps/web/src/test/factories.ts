@@ -19,7 +19,7 @@ export const makeFarm = (overrides: Partial<FarmData> = {}): FarmData => ({
   producer: "Ana Pérez",
   producerId: "P01",
   production: 100,
-  productionDate: "2024-11-25T00:00:00.000Z",
+  productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
   productionQuantityUnit: "kg",
   country: "CR",
   region: "Alajuela",

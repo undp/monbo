@@ -17,7 +17,7 @@ import { map as pluck } from "lodash";
 import { TFunction } from "i18next";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
 import { parseAreaToHectares } from "../polygons";
-import { longFormatDateByLanguage, shortFormatDateByLanguage } from "../dates";
+import { formatProductionPeriod, longFormatDateByLanguage } from "../dates";
 import { formatNumber, formatThreshold } from "../numbers";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
@@ -447,11 +447,7 @@ export const FarmSheetPage = ({
           />
           <DataItem
             label={t("reportGeneration:attributes:productionDate")}
-            value={
-              farm.productionDate
-                ? shortFormatDateByLanguage(farm.productionDate, language)
-                : t("common:na")
-            }
+            value={formatProductionPeriod(farm.productionPeriod, language, t)}
           />
           <DataItem
             label={`${t("reportGeneration:attributes:country")} / ${t(

@@ -48,6 +48,7 @@ const templateRow = (id: string | null, coordinates: (string | null)[]) => [
   id,
   "Ana Pérez",
   new Date(2024, 10, 25),
+  null,
   48.5,
   "kg",
   "Alajuela",
@@ -62,12 +63,12 @@ const excel = (rows: unknown[][], name = "datos.xlsx", countries?: string[]) => 
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A4", cellDates: true });
   if (countries) {
-    // An older template's country column, after the template's 11 columns
-    XLSX.utils.sheet_add_aoa(sheet, [["País"]], { origin: "L2" });
+    // An older template's country column, after the template's 12 columns
+    XLSX.utils.sheet_add_aoa(sheet, [["País"]], { origin: "M2" });
     XLSX.utils.sheet_add_aoa(
       sheet,
       countries.map((country) => [country]),
-      { origin: "L4" }
+      { origin: "M4" }
     );
   }
   return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), name);

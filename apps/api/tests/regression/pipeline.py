@@ -46,6 +46,7 @@ HEADER_KEYWORDS = {
     "id": ("id", "id"),
     "producerName": ("nombre productor", "producer name"),
     "productionDate": ("fecha producción", "production date"),
+    "productionDateEnd": ("fecha producción fin", "production end date"),
     "productionQuantity": ("cantidad producción", "production quantity"),
     "productionQuantityUnit": (
         "unidad cantidad producción",
@@ -88,7 +89,9 @@ def read_farm_rows(path: Path = EXCEL_PATH) -> list[dict[str, Any]]:
             value = sheet.cell(row_number, column).value
             if isinstance(value, str):
                 value = value.strip() or None
-            elif isinstance(value, (datetime, date)):
+            elif isinstance(value, datetime):
+                value = value.date().isoformat()
+            elif isinstance(value, date):
                 value = value.isoformat()
             row[key] = value
         if all(value is None for value in row.values()):

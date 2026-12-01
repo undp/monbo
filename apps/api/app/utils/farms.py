@@ -252,7 +252,7 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
         producer=farm.producerName,
         producerId="",
         cropType=farm.cropType,
-        productionDate=farm.productionDate,
+        productionPeriod=farm.productionPeriod,
         production=farm.productionQuantity,
         productionQuantityUnit=farm.productionQuantityUnit,
         country=farm.country,

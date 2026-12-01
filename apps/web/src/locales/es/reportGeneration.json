@@ -82,6 +82,7 @@
     "production": "Producción",
     "productionQuantity": "Producción (q)",
     "productionDate": "Fecha de producción",
+    "productionPeriodRange": "{{start}} a {{end}}",
     "country": "País",
     "region": "Región",
     "totalArea": "Superficie total (ha)"
