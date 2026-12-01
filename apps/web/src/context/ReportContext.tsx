@@ -267,6 +267,11 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     const key = JSON.stringify([
       imagesKey,
       selectedMaps.map(layerTextsOf),
+      selectedMaps.map(({ id, datasetVersion, datasetReleaseDate }) => [
+        id,
+        datasetVersion,
+        datasetReleaseDate,
+      ]),
       excludedFarms,
       analysisRun.id, // a PDF prints its run
     ]);

@@ -447,6 +447,19 @@ describe("ReportProvider layer texts", () => {
     expect(requests()[1].maps[0].alias).toBe("GFW en");
     expect(fetchLayerImages).toHaveBeenCalledTimes(1);
   });
+
+  it("renders again when the dataset version changes, without fetching the images again", async () => {
+    const rendered = await renderReport(withTexts({ ...gfw, datasetVersion: "v1" }));
+    await rendered.result.current.getCompleteReport();
+
+    rendered.setContext(withTexts({ ...gfw, datasetVersion: "v2" }));
+    rendered.rerender(undefined);
+    await rendered.result.current.getCompleteReport();
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1].maps[0].datasetVersion).toBe("v2");
+    expect(fetchLayerImages).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("ReportProvider satellite background", () => {
