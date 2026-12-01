@@ -190,6 +190,17 @@ def _ceil_hectares(hectares: float) -> float:
     return math.ceil(round(round(hectares, 3) * 100, 6)) / 100
 
 
+def point_area_over_limit_inconsistency(farm_id: str, radius: float) -> dict:
+    return {
+        "type": "point_area_over_limit",
+        "farmIds": [farm_id],
+        "data": {
+            "areaHectares": _ceil_hectares(math.pi * radius**2 / 10_000),
+            "maxAreaHectares": FarmDefaults.MAX_POINT_AREA_HECTARES,
+        },
+    }
+
+
 def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
     """
     Report the point farms whose area is over the limit for a point.
@@ -203,24 +214,15 @@ def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]
     Returns:
         list: List of `point_area_over_limit` inconsistency dictionaries
     """
-    max_hectares = FarmDefaults.MAX_POINT_AREA_HECTARES
-    _, max_radius = get_point_area_and_radius(max_hectares)
+    _, max_radius = get_point_area_and_radius(FarmDefaults.MAX_POINT_AREA_HECTARES)
     inconsistencies: list[dict] = []
 
     for farm in farms:
         if farm.type != "point" or not isinstance(farm.details, PointDetails):
             continue
-        radius = farm.details.radius
-        if radius > max_radius:
+        if farm.details.radius > max_radius:
             inconsistencies.append(
-                {
-                    "type": "point_area_over_limit",
-                    "farmIds": [farm.id],
-                    "data": {
-                        "areaHectares": _ceil_hectares(math.pi * radius**2 / 10_000),
-                        "maxAreaHectares": max_hectares,
-                    },
-                }
+                point_area_over_limit_inconsistency(farm.id, farm.details.radius)
             )
 
     return inconsistencies

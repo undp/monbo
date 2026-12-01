@@ -14,29 +14,31 @@ from .helpers import (
     get_geometry_inconsistencies,
     get_overlap_inconsistencies,
     get_point_area_inconsistencies,
+    point_area_over_limit_inconsistency,
 )
 from .models import PolygonInconsistenciesResponse
 
 router = APIRouter()
 
-# The cap `generate-image` puts on the radius of a point.
+# Past this radius a point is reported as over the area limit without building
+# its circle: buffering an arbitrary radius in degrees is meaningless and costly.
 MAX_POINT_RADIUS_METERS = 10_000
 
 
-def _check_point_radius(farm: FarmPolygonDetailData) -> None:
+def _point_radius(farm: FarmPolygonDetailData) -> float | None:
     details = farm.details
     if farm.type != "point" or not isinstance(details, PointDetails):
-        return
-    if not math.isfinite(details.radius) or not (
-        0 < details.radius <= MAX_POINT_RADIUS_METERS
-    ):
+        return None
+    radius = details.radius
+    if not math.isfinite(radius) or radius <= 0 or not math.isfinite(radius * radius):
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Farm {farm.id}: a point radius must be greater than 0 and at "
-                f"most {MAX_POINT_RADIUS_METERS} meters"
+                f"Farm {farm.id}: a point radius must be a finite number greater "
+                "than 0 whose area can be computed"
             ),
         )
+    return radius
 
 
 @router.post(
@@ -70,11 +72,17 @@ def get_polygon_inconsistencies(
     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
     """
     farms_polygons = []
-    # Farms whose polygon can't even be built (a ring of 1 or 2 vertices). They are
-    # reported like any invalid geometry and left out of the other checks.
+    # Farms whose polygon can't be built (a ring of 1 or 2 vertices, or a point
+    # radius past the cap). They are reported on their own and left out of the
+    # other checks.
     unbuildable_inconsistencies = []
     for farm in body:
-        _check_point_radius(farm)
+        radius = _point_radius(farm)
+        if radius is not None and radius > MAX_POINT_RADIUS_METERS:
+            unbuildable_inconsistencies.append(
+                point_area_over_limit_inconsistency(farm.id, radius)
+            )
+            continue
         try:
             polygon = build_farm_geometry(farm)
         except FarmDetailsMismatchError as exc:

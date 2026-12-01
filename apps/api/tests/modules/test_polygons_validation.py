@@ -923,7 +923,7 @@ def test_point_radius_at_the_cap_is_accepted():
     assert len(_point_area_over_limit(inconsistencies)) == 1
 
 
-@pytest.mark.parametrize("radius", ["1e200", "NaN", "Infinity", "0", "-5", "10000.01"])
+@pytest.mark.parametrize("radius", ["1e200", "NaN", "Infinity", "0", "-5"])
 def test_point_radius_out_of_range_is_a_400(radius):
     body = (
         '[{"id":"p","type":"point","details":'
@@ -935,6 +935,29 @@ def test_point_radius_out_of_range_is_a_400(radius):
         headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 400, response.text
+
+
+@pytest.mark.parametrize("radius", [10_000.01, 1e100])
+def test_point_radius_over_the_cap_is_flagged_not_rejected(radius):
+    statuses, inconsistencies = _validate(_point("huge", radius))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] > 31_000
+    assert inconsistency["data"]["maxAreaHectares"] == 4.0
+    assert statuses == {"huge": "NOT_VALID"}
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_point_over_the_cap_does_not_sink_the_batch_or_overlap():
+    statuses, inconsistencies = _validate(
+        _farm("poly", _box(0, 0, 10, 10)), _point("huge", 20_000)
+    )
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] == 125_663.71
+    assert _overlaps(inconsistencies) == []
+    assert len(inconsistencies) == 1
+    assert statuses == {"poly": "VALID", "huge": "NOT_VALID"}
 
 
 def test_point_of_exactly_4_ha_is_not_reported():
