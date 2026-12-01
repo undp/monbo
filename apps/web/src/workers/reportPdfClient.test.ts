@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FakeWorker, installFakeWorker } from "@/test/fakeWorker";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 import { ReportPdfClient, ReportPdfWorkerTerminatedError } from "./reportPdfClient";
-import { makeCategory, makeRuntimeConfig} from "@/test/factories";
+import { makeAnalysisRun, makeCategory, makeRuntimeConfig} from "@/test/factories";
 
 const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest => ({
   kind,
@@ -16,6 +16,7 @@ const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest 
   satelliteBackground: false,
   images: [],
   excludedFarms: [],
+  run: makeAnalysisRun(),
 });
 
 /** A ZIP job's `start`, with the categories its PDFs read the results with. */
@@ -26,6 +27,7 @@ const START = {
   categories: [makeCategory()],
   satelliteBackground: true,
   excludedFarms: [],
+  run: makeAnalysisRun(),
 };
 
 /** The id the client gave the n-th message it posted to `worker`. */

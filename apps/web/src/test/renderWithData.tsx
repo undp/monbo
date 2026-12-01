@@ -26,6 +26,8 @@ export const makeDataContext = (
   setAnalysisDraft: vi.fn(),
   territorialAnalysisResults: null,
   setTerritorialAnalysisResults: vi.fn(),
+  analysisRun: null,
+  setAnalysisRun: vi.fn(),
   analysisOutdated: false,
   setAnalysisOutdated: vi.fn(),
   invalidateAnalysis: vi.fn(),

@@ -5,7 +5,7 @@ import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { setRuntimeConfig } from "@/config/runtime";
 import type { DataContextValue } from "@/context/DataContext";
 import { deferred } from "@/test/deferred";
-import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
+import { makeAnalysisRun, makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { setParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
@@ -68,6 +68,7 @@ const categories = [makeCategory()];
 const f1 = makeFarm({ id: "F01" });
 const f2 = makeFarm({ id: "F02" });
 const results = [makeMapResults(1, { F01: 0.1, F02: 0 })];
+const run = makeAnalysisRun();
 const images: LayerImageBlob[] = [
   { mapId: 1, farmId: "F01", blob: new Blob(["F01"]) },
   { mapId: 1, farmId: "F02", blob: new Blob(["F02"]) },
@@ -80,6 +81,7 @@ const reportContext = (farms = [f1, f2], overrides: Partial<DataContextValue> = 
     farmsData: [f1, f2],
     territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
     territorialAnalysisResults: results,
+    analysisRun: run,
     reportGenerationParams: {
       seeded: true,
       selectedMaps: [gfw],
@@ -382,6 +384,46 @@ describe("ReportProvider with a selection", () => {
   });
 });
 
+describe("ReportProvider with an analysis run", () => {
+  const otherRun = makeAnalysisRun({ id: "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" });
+
+  it("renders nothing without a run", async () => {
+    const { result } = await renderReport(reportContext([f1, f2], { analysisRun: null }));
+
+    await expect(result.current.getCompleteReport()).rejects.toThrow(
+      "No report selection to render"
+    );
+    expect(client.render).not.toHaveBeenCalled();
+  });
+
+  it("gives the same run to the preview, the complete report and the separated reports", async () => {
+    const { result } = await renderPreviewed();
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(2));
+
+    await result.current.getCompleteReport();
+    await result.current.getSeparatedReports();
+
+    expect(requests().map(({ kind }) => kind)).toEqual([
+      "complete",
+      "complete",
+      "perFarm",
+    ]);
+    for (const request of requests()) expect(request.run).toEqual(run);
+  });
+
+  it("renders the report again for a new analysis of the same farms and layers", async () => {
+    const rendered = await renderPreviewed();
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(2));
+    rendered.setContext(reportContext([f1, f2], { analysisRun: otherRun }));
+    rendered.rerender(undefined);
+
+    await rendered.result.current.getCompleteReport();
+
+    expect(requests()).toHaveLength(3);
+    expect(requests()[2]).toMatchObject({ run: otherRun, showLinks: true });
+  });
+});
+
 describe("ReportProvider layer texts", () => {
   const withTexts = (map: typeof gfw) =>
     reportContext([f1, f2], {
@@ -543,6 +585,7 @@ describe("ReportProvider with a large report", () => {
         maps: [gfw],
         categories,
         satelliteBackground: false,
+        run,
       })
     );
     expect(added).toEqual([

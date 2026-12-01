@@ -26,6 +26,7 @@ import {
   mapsWithResults,
 } from "@/utils/layerImages";
 import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
 import {
@@ -66,6 +67,8 @@ interface Selection {
   results: LayerAnalysisMapResults[];
   /** The farms the analysis left out, listed in every PDF of the report. */
   excludedFarms: ReportExcludedFarm[];
+  /** The analysis run the report shows: every PDF of it carries the run. */
+  run: AnalysisRun;
   locale: string;
   /** Its farm pages: a sheet per farm and a map per (farm, layer) with a result. */
   farmPages: number;
@@ -229,6 +232,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     invalidateAnalysis,
     farmsData,
     territorialAnalysisParams: { excludedFarms: analysisExcludedFarms },
+    analysisRun,
   } = useContext(DataContext);
 
   const selection = useMemo<Selection | null>(() => {
@@ -236,6 +240,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       selectedMaps.some((map) => map.id === m.mapId)
     );
     if (
+      !analysisRun ||
       !selectedCountry ||
       !selectedFarms.length ||
       !selectedMaps.length ||
@@ -263,6 +268,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       imagesKey,
       selectedMaps.map(layerTextsOf),
       excludedFarms,
+      analysisRun.id, // a PDF prints its run
     ]);
     const farmPages = countFarmPages(selectedFarms, results);
     return {
@@ -274,6 +280,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       categories: availableCategories,
       results,
       excludedFarms,
+      run: analysisRun,
       locale,
       farmPages,
       isLarge: isLargeReport(farmPages),
@@ -285,6 +292,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     analysisExcludedFarms,
+    analysisRun,
     farmsData,
     locale,
   ]);
@@ -328,6 +336,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         excludedFarms: s.excludedFarms,
+        run: s.run,
       });
     },
     [workerClient]
@@ -359,6 +368,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         excludedFarms: s.excludedFarms,
+        run: s.run,
       });
     },
     [workerClient]
@@ -406,6 +416,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
         excludedFarms: s.excludedFarms,
+        run: s.run,
       });
       const limit = pLimit(20);
       const total = s.farms.length;

@@ -6,6 +6,7 @@ import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { layoutPages, printedLines, type PrintedLine } from "@/test/pdfLayout";
 import {
+  makeAnalysisRun,
   makeCategory,
   makeFarm,
   makeFrontierCategory,
@@ -123,6 +124,7 @@ const renderReport = async ({
     t: await tFor(locale),
     language: locale,
     excludedFarms,
+    run: makeAnalysisRun(),
   });
 
 beforeEach(() => {

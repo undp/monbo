@@ -16,6 +16,7 @@ import {
   type ReportLayer,
 } from "./report/sections";
 import type { ReportExcludedFarm } from "./analysisExclusions";
+import type { AnalysisRun } from "./analysisRun";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
@@ -106,6 +107,8 @@ export const ReportDocument = ({
   showLinks?: boolean;
   /** The farms the analysis left out: listed after the cover, with no sheet. */
   excludedFarms?: ReportExcludedFarm[];
+  /** The analysis run the report shows; printed by the traceability change. */
+  run: AnalysisRun;
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
