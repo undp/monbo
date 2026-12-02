@@ -167,7 +167,6 @@
     "okTextPerLayer": "No loss detected in {{layers}}.",
     "flaggedText": "Finding above the threshold in {{layers}}. Verify the plot before concluding on its risk.",
     "unknownText": "Could not be computed in {{layers}}, and no layer is above the threshold.",
-    "periodNotReported": "period not reported",
     "ruleText": "The plot requires verification if any layer of a temporal category, such as Deforestation, is above the threshold, even when the layers disagree. If none is above it and one could not be computed, the verdict is “No data”. Only if every layer was computed and none is above the threshold is the verdict “No loss detected”, with the layers and the period measured.",
     "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
   },

@@ -70,7 +70,7 @@ describe("verdictPeriod", () => {
   });
   const periodsOf = async (...layers: ReturnType<typeof covering>[]) => {
     const i18n = await createTestI18n("es");
-    return verdictPeriod(layers, i18n.t, "sin período");
+    return verdictPeriod(layers, i18n.t);
   };
 
   it("is one range when every layer covers the same years", async () => {
@@ -91,7 +91,7 @@ describe("verdictPeriod", () => {
     ).toEqual({ periods: ["2021–2023", "2021–2024"], same: false });
   });
 
-  it("words a layer with only one end as its report row does", async () => {
+  it("words a layer with only one end as in lower case for a sentence", async () => {
     expect(
       await periodsOf(
         covering("2021-01-01", null),
@@ -99,12 +99,12 @@ describe("verdictPeriod", () => {
         covering("2021-01-01", "2023-12-31")
       )
     ).toEqual({
-      periods: ["Desde 2021", "Hasta 2023", "2021–2023"],
+      periods: ["desde 2021", "hasta 2023", "2021–2023"],
       same: false,
     });
   });
 
-  it("gives the fallback, never a year, to a layer without a coverage period", async () => {
+  it("says the period is not reported, never a year, to a layer without a coverage period", async () => {
     expect(
       await periodsOf(
         covering(null, null),
@@ -112,7 +112,7 @@ describe("verdictPeriod", () => {
         covering("2021-01-01", "2023-12-31")
       )
     ).toEqual({
-      periods: ["sin período", "sin período", "2021–2023"],
+      periods: ["período no informado por la fuente", "período no informado por la fuente", "2021–2023"],
       same: false,
     });
   });

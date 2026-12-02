@@ -448,14 +448,14 @@ describe("a farm's verdict", () => {
     );
   });
 
-  it("words a layer with only a start as its report row does", async () => {
+  it("words a layer with only a start in lower case, inside the sentence", async () => {
     const sheet = await verdictCard({
       gfw: 0,
       tmf: 0,
       maps: [GFW, covering(2, "TMF", null)],
     });
     expect(sheet).toContain(
-      "Sin pérdida detectada en GFW 2021–2023, TMF Desde 2021."
+      "Sin pérdida detectada en GFW 2021–2023, TMF desde 2021."
     );
   });
 
@@ -466,7 +466,7 @@ describe("a farm's verdict", () => {
       maps: [GFW, makeMap({ id: 2, name: "TMF", alias: "TMF" })],
     });
     expect(sheet).toContain(
-      "Sin pérdida detectada en GFW 2021–2023, TMF período no informado."
+      "Sin pérdida detectada en GFW 2021–2023, TMF período no informado por la fuente."
     );
   });
 
@@ -493,7 +493,7 @@ describe("a farm's verdict", () => {
     ];
     const clean = await verdictCard({ gfw: 0, tmf: 0, maps: maatePair });
     expect(clean).toContain(
-      "Sin pérdida detectada en MAATE 2020-2022, MAATE 2020-2023, período no informado."
+      "Sin pérdida detectada en MAATE 2020-2022, MAATE 2020-2023, período no informado por la fuente."
     );
     const flagged = await verdictCard({ gfw: 0, tmf: 0.4, maps: maatePair });
     expect(flagged).toContain("Hallazgo sobre el umbral en MAATE 2020-2023.");
@@ -625,6 +625,8 @@ describe("a layer's coverage against the production date", () => {
     expect(incomplete).toContain("Cobertura incompleta");
     expect(covered).not.toContain("Cobertura incompleta");
     expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
+    expect(incomplete).toContain("SIN PÉRDIDA DETECTADA");
+    expect(covered).toContain("SIN PÉRDIDA DETECTADA");
     // Deforestation and protected areas ok, the agricultural frontier flagged
     expect(incomplete).toContain("2 de 3 categorías sin observaciones");
     expect(covered).toContain("2 de 3 categorías sin observaciones");

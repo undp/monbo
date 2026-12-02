@@ -48,22 +48,24 @@ export const plotVerdict = (layers: PlotVerdictLayer[]): PlotVerdict | null => {
 };
 
 /**
- * The coverage period of each layer, worded as in its report row ("2021–2023", "Desde
- * 2021", "Hasta 2023"), and whether they are all the same. A layer whose period is not a
- * coverage one (unreported, a content date, nothing) gets `notReported`, never a year.
+ * The coverage period of each layer, worded for a sentence ("2021–2023", "desde 2021",
+ * "hasta 2023"), and whether they are all the same. A layer whose period is not a
+ * coverage one (unreported, a content date, nothing) says the period is not reported,
+ * never a year.
  */
 export const verdictPeriod = (
   layers: Pick<PlotVerdictLayer, "map">[],
-  t: TFunction,
-  notReported: string
+  t: TFunction
 ): { periods: string[]; same: boolean } => {
   const periods = layers.map(({ map }) => {
     const period = coveragePeriod(map);
-    return period.kind === "range" ||
+    const text =
+      period.kind === "range" ||
       period.kind === "from" ||
       period.kind === "until"
-      ? (coveragePeriodText(period, t, "cell") ?? notReported)
-      : notReported;
+      ? coveragePeriodText(period, t, "inline")
+      : null;
+    return text ?? t("common:coveragePeriod:unreportedInline");
   });
   return { periods, same: periods.every((period) => period === periods[0]) };
 };
