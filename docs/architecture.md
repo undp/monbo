@@ -317,6 +317,54 @@ through `GET /download-geojson`:
   statements. The check is per file: several smaller files attached to one DDS don't
   trigger it.
 
+## A farm's declared country
+
+Every farm carries the country selected on the start page as its declared country of
+production (`FarmData.country`). `POST /polygons_validation/validate` takes it per farm
+(`FarmToValidate`, its own model: the analysis's `FarmPolygonDetailData` doesn't carry
+it) and returns `countryAlerts` next to `farmResults` and `inconsistencies`
+(`app/modules/polygons_validation/country.py`):
+
+- `outside_declared_country`: no part of the farm lies in the declared country.
+  `detectedCountry` is the country holding most of it, any country in the world, not
+  only the ones Monbo offers; `null` when it lies in none (at sea, or with latitude and
+  longitude swapped).
+- `crosses_border`: part of the farm lies in the declared country and part in
+  `otherCountries`, largest share first.
+
+A farm without a country, with an empty or invalid polygon (it already has a geometry
+error) or whose country isn't in the boundaries gets no alert. An alert is a warning
+only: it is not a `PolygonInconsistency`, never makes a farm `NOT_VALID` and never
+keeps it out of the analysis. The web shows it under the farm's status in module 1
+and as a note under "País / Región" on the PDF's farm sheet (see
+[onboarding.md](onboarding.md), §2.2).
+
+The boundaries are every country's admin-0 border from Natural Earth at 1:50m, in
+`apps/api/app/data/country_boundaries.geojson` (one feature per ISO 3166-1 alpha-2
+code, coordinates rounded to 1e-4°, about 2 MB). The API loads the file once, at the
+first validation, into an `STRtree`.
+
+- **It is a plain Git file, not LFS and not on the share**, so module 1 works without
+  `git lfs pull` and the file ships in the API image with `app/`. A missing file makes
+  the validation fail with a 500 on purpose: it is a broken build, and skipping the
+  check would hide it.
+- **It is regenerated with the web's country boxes**, by the same script and the same
+  download: `uv run --directory apps/api python -I ../web/scripts/generate-country-bounds.py`
+  from the repo root. It only changes when Natural Earth does.
+- **The borders are approximate.** Between Natural Earth's 1:50m and 1:10m the borders
+  of Colombia, Costa Rica and Ecuador with their neighbours move by a median of
+  0.5–0.9 km and up to 5.6 km, so a
+  farm within a kilometre or two of a border can be misjudged; every text that shows
+  an alert says the border is approximate. There is no tolerance on purpose: any real
+  part of the farm in another country counts (`NOISE_SHARE` only drops floating-point
+  slivers). The shares are compared in planar degrees, never shown as areas.
+
+The alerts were computed for one declared country, so changing the country before an
+analysis drops the validation results and module 1 has to validate again
+(`hooks/useCountryChange.ts`). An analysis keeps the alerts of the farms it analysed
+(`territorialAnalysisParams.countryAlerts`), from the validation it used, so the
+report shows what that validation said.
+
 ## Where the API reads layers from
 
 `MAPS_ROOT` decides it. At startup, the API detects the layout:
