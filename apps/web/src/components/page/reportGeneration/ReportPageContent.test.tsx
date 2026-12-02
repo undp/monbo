@@ -205,6 +205,29 @@ describe("ReportPageContent", () => {
     ).toBeTruthy();
   });
 
+  it("reads a farm smaller than the layer's pixel as without data, naming the reason", async () => {
+    const small = makeFarm({
+      id: "F03",
+      producer: "Carla Ruiz",
+      polygon: { ...makeFarm().polygon, area: 40 },
+    });
+    await renderPage({
+      farms: [small],
+      maps: [gfw],
+      results: [makeMapResults(1, { F03: 0 })],
+    });
+    await waitFor(() => expect(selectAll().checked).toBe(true));
+
+    const icon = screen.getByRole("img", {
+      name: /^Deforestación: Sin dato\. GFW No evaluable a 30 m/,
+    });
+    fireEvent.mouseOver(icon);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(within(tooltip).getAllByRole("definition").map((n) => n.textContent)).toEqual([
+      "No evaluable a 30 m",
+    ]);
+  });
+
   it("puts the preview and the download in the step footer", async () => {
     await renderPage({
       initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [f1], downloadType: null },

@@ -51,6 +51,10 @@ Una finca queda **sin dato (N/D)**, en lugar de 0%, cuando no se puede medir:
 
 En el mapa aparece en su propia pestaña, **Sin dato**, y no suma en el contador de fincas sin observaciones. No es un resultado sin observaciones: no se pudo medir.
 
+:::details[Más detalle: una finca más chica que un píxel]
+Una finca más chica que un píxel (menos de 900 m² con píxeles de 30 m) queda **No evaluable**: cuenta como sin dato y conviene verificarla con imágenes de mayor resolución.
+:::
+
 :::details[Más detalle: la fórmula de Gauss paso a paso]
 El trozo de 300 m² del ejemplo tiene sus esquinas en (0, 0), (30, 0), (30, 5) y (0, 15), en metros. Cada lado aporta un término:
 

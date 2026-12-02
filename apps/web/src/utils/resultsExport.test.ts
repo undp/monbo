@@ -19,6 +19,7 @@ import {
   makeCategory,
   makeFarm,
   makeFrontierCategory,
+  makeMapResults,
   makeMultiPolygonFarm,
   makeRuntimeConfig,
 } from "@/test/factories";
@@ -398,6 +399,25 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(results(secondFarm).slice(2)).toEqual(
       { es: ["Sin dato", "Sin dato"], en: ["No data", "No data"] }[locale]
     );
+  });
+
+  it("writes a farm smaller than the layer's pixel as not assessable, in both cells", async () => {
+    const { t } = await createTestI18n(locale);
+    const small = makeFarm({
+      id: "SMALL",
+      polygon: { ...makeFarm().polygon, area: 40 },
+    });
+    const sheets = await buildLayerSheets(
+      [small],
+      [makeMapResults(7, { SMALL: 0 })],
+      [{ ...LAYER, pixelSize: 30 }],
+      [makeCategory()],
+      t,
+      locale
+    );
+    const [, , , row] = Object.values(sheets)[0].rows;
+    const text = { es: "No evaluable a 30 m", en: "Not assessable at 30 m" }[locale];
+    expect(row.slice(TEMPLATE_COLUMNS.length)).toEqual([text, text]);
   });
 
   it("keeps an analysed layer whose category is gone, with No data", async () => {

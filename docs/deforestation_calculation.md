@@ -101,3 +101,37 @@ coarser it is.
 ## The limit of the method
 
 The precision stops at the pixel. When a layer marks a pixel as loss, the whole pixel (30 × 30 m, or 10 × 10 m in Costa Rica) is taken as lost forest. The calculation splits each pixel exactly between the farm and its surroundings, but it can't know where the loss was inside the pixel. That depends on each layer's resolution, not on the calculation.
+
+## Farms smaller than one pixel
+
+A farm smaller than one pixel of a layer is **not assessable** on that layer: the layer
+can't say where inside the pixel the loss is, so its ratio can't support a conclusion
+either way (Reg. (EU) 2023/1115, art. 9(1)(g), asks for information that is "adequately
+conclusive and verifiable"). The rule lives in the web, not in the API: the API still
+returns the ratio, computed as above, and nothing in this page's formula changes.
+
+- **When.** The farm's geodesic area, in m², is strictly smaller than `pixel_size²` of
+  the layer: under 900 m² on a 30 m layer, under 100 m² on Costa Rica's 10 m layer.
+  It uses the layer's declared `pixel_size` (`MapData.pixelSize`), not the raster's
+  measured cells. A farm with an unknown area (`null`, the `-1` sentinel or 0) is never
+  marked by it, and a farm of exactly one pixel is assessable.
+- **What it does.** The result's class is `unknown`, whatever its ratio and the
+  category's threshold: never `ok`, never `flagged`. It is labelled "No evaluable a N m" /
+  "Not assessable at N m" with the layer's pixel size, and it counts as missing data
+  wherever `unknown` is counted. The code is `notAssessableAt` and `classifyResult` in
+  `apps/web/src/utils/layerResults.ts`; every view that classifies passes the farm's area
+  and the layer's pixel size (`resultScale`).
+- **Where it shows.** Stage 2's results table, farm list and map popup show the label
+  with the "no data" colour, and the map's "No data" group, the per-layer counter and the
+  category summaries count it as missing data. The Excel and GeoJSON exports write the
+  label in both of that layer's columns. In the PDF, the layer's chip on the farm sheet
+  and on its map page reads the label, the sheet adds a note to verify the plot with
+  higher-resolution imagery, and the plot verdict names the not-assessable layers by
+  pixel size ("No evaluable a 30 m en GFW, TMF."). When those layers are the verdict's
+  only missing data, its chip reads "No evaluable" / "Not assessable" instead of
+  "Sin dato"; a flagged layer still makes it "Requiere verificación". The farm sheet
+  prints the area in m² up to 5,000 m², so a 40 m² farm reads "40 m²", not "0,00 ha".
+
+The methodology page of the PDF and the "More detail" block of `calculation.md` explain
+the rule to users. The details are in the archived OpenSpec changes
+`openspec/changes/archive/2026-12-02-subpixel-not-assessable-*`.

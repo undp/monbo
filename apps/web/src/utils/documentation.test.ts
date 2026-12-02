@@ -142,6 +142,16 @@ describe("documentation content", () => {
     expect(words).toBeLessThanOrEqual(1400);
   });
 
+  it.each([
+    ["es", "No evaluable"],
+    ["en", "Not assessable"],
+  ] as const)("explains a farm smaller than a pixel in %s", async (locale, label) => {
+    const { calculation } = await readDocumentation(locale);
+
+    expect(calculation).toContain(label);
+    expect(calculation).toContain("900 m²");
+  });
+
   it("lists a polygon with holes as invalid and doesn't accept holes on upload", async () => {
     const cases = [
       { locale: "es", invalid: "Polígono con huecos", accepted: "con o sin" },

@@ -84,7 +84,7 @@
     "productionPeriodRange": "{{start}} to {{end}}",
     "country": "Country",
     "region": "Region",
-    "totalArea": "Total Area (ha)"
+    "totalArea": "Total area"
   },
   "coverPage": {
     "titleFirstLine": "Territorial",
@@ -184,5 +184,12 @@
     "notReported": "Not reported by the source",
     "satelliteSource": "Background image: Google Maps. Google does not report when this image was captured.",
     "pdfTitle": "Territorial analysis report"
+  },
+  "subPixel": {
+    "verdict": "Not assessable",
+    "verdictText": "Not assessable at {{size}} m in {{layers}}.",
+    "verifyText": "The plot is smaller than one pixel of those layers: verify it with higher-resolution imagery before concluding on its risk.",
+    "rowNote": "The plot is smaller than one pixel of this layer ({{size}} × {{size}} m). Verify it with higher-resolution imagery.",
+    "methodText": "A plot smaller than one pixel of a layer (for example, under 900 m² with 30 m pixels) is \"Not assessable\" in that layer: the layer cannot tell where in the pixel the loss is. It counts as missing data, never as no loss, and should be verified with higher-resolution imagery."
   }
 }

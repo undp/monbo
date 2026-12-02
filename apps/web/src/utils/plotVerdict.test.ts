@@ -3,6 +3,7 @@ import { createTestI18n } from "@/test/i18n";
 import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
 import { categoryRule, classifyResult } from "./layerResults";
 import {
+  notAssessableGroups,
   plotVerdict,
   verdictLayerNames,
   verdictPeriod,
@@ -19,7 +20,8 @@ const layer = (
 ): PlotVerdictLayer => ({
   map: makeMap({ id, alias: `L${id}` }),
   category,
-  resultClass: classifyResult(value, category && categoryRule(category)),
+  resultClass: classifyResult(value, category && categoryRule(category), null),
+  notAssessableAt: null,
 });
 
 const verdictOf = (values: (number | null)[]) =>
@@ -148,5 +150,42 @@ describe("verdictLayerNames", () => {
 
   it("strips the years of the layers whose name stays unique", () => {
     expect(namesOf("GFW 2020-2023", "MAATE 2020-2022")).toEqual(["GFW", "MAATE"]);
+  });
+});
+
+describe("notAssessableGroups", () => {
+  const notAssessable = (
+    id: number,
+    alias: string,
+    size: number | null
+  ): PlotVerdictLayer => ({
+    ...layer(0, deforestation, id),
+    map: makeMap({ id, alias }),
+    notAssessableAt: size,
+  });
+
+  it("groups the layers of the same pixel size, by name", () => {
+    expect(
+      notAssessableGroups([
+        notAssessable(1, "GFW", 30),
+        notAssessable(2, "TMF", 30),
+      ])
+    ).toEqual([{ size: 30, names: ["GFW", "TMF"] }]);
+  });
+
+  it("lists the smaller pixel size first", () => {
+    expect(
+      notAssessableGroups([
+        notAssessable(1, "GFW", 30),
+        notAssessable(2, "TMF", 10),
+      ])
+    ).toEqual([
+      { size: 10, names: ["TMF"] },
+      { size: 30, names: ["GFW"] },
+    ]);
+  });
+
+  it("is empty when no layer is not assessable", () => {
+    expect(notAssessableGroups([notAssessable(1, "GFW", null)])).toEqual([]);
   });
 });

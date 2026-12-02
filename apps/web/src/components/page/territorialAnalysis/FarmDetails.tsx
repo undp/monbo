@@ -9,6 +9,7 @@ import { useLayerReading } from "@/hooks/useLayerRules";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { FarmData } from "@/interfaces/Farm";
+import { resultScale } from "@/utils/layerResults";
 import { formatArea } from "@/utils/polygons";
 import { layerResultText } from "@/utils/resultLabels";
 import { getResultChipColor } from "@/utils/styling";
@@ -23,7 +24,8 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
   const { t, i18n } = useTranslation();
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { id: selectedMapId, alias: selectedMapAlias } = useSelectedMap();
-  const { category, rule } = useLayerReading(selectedMapId);
+  const { category, rule, layer } = useLayerReading(selectedMapId);
+  const scale = layer ? resultScale(farm, layer) : null;
 
   const layerValue =
     territorialAnalysisResults
@@ -40,8 +42,8 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
     { label: `${t("common:tableColumns:cropType")}:`, value: farm.cropType },
     {
       label: `${t("territorialAnalysis:results.layerResult")} (${selectedMapAlias}):`,
-      value: layerResultText(layerValue, category, t, i18n.language),
-      color: getResultChipColor(layerValue, rule),
+      value: layerResultText(layerValue, category, t, i18n.language, scale),
+      color: getResultChipColor(layerValue, rule, scale),
       bold: true,
     },
   ];

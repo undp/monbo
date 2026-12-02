@@ -181,6 +181,42 @@ describe("LayerResultsTable", () => {
     expect(flagged.querySelector("svg")).toBeNull();
   });
 
+  it("reads a farm smaller than the layer's pixel as not assessable", async () => {
+    await renderTable({
+      farmsData: [
+        makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 40 } }),
+        makeFarm({ id: "F02" }),
+      ],
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0 })],
+      availableCategories: [deforestation],
+    });
+
+    expect(screen.getAllByText("No evaluable a 30 m")).toHaveLength(1);
+    expect(screen.getAllByText("Libre de deforestación")).toHaveLength(1);
+
+    // It is without data for the filter, with its cell naming the reason.
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar GFW" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Libre de deforestación (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    await waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
+    expect(screen.getAllByText("No evaluable a 30 m")).toHaveLength(1);
+    expect(screen.queryByText("Libre de deforestación")).toBeNull();
+  });
+
+  it("keeps the category's label for a farm of at least one pixel", async () => {
+    const fine = makeMap({ id: 1, alias: "GFW", pixelSize: 10 });
+    await renderTable({
+      farmsData: [makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 400 } })],
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [fine], excludedFarms: [] },
+      territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
+      availableCategories: [deforestation],
+    });
+
+    expect(screen.getAllByText("Libre de deforestación")).toHaveLength(1);
+    expect(screen.queryByText(/No evaluable/)).toBeNull();
+  });
+
   describe("column filters", () => {
     const fiveFarms = {
       farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),

@@ -53,15 +53,45 @@ const isAboveThreshold = (
   );
 };
 
+/** A farm's area against a layer's pixel. */
+export interface ResultScale {
+  /** The farm's area in m², as the API sends it: null or negative when unknown. */
+  farmArea: number | null | undefined;
+  /** The layer's nominal pixel size in meters (`MapData.pixelSize`). */
+  pixelSize: number;
+}
+
+// Written in place, not with polygons.ts's knownArea: polygons.ts imports numbers.ts,
+// which imports this module, so the import would close a cycle. The -1 sentinel of a
+// failed area is only compared here, never used in arithmetic.
+/** `pixelSize` when the farm is smaller than one pixel of the layer; null otherwise. */
+export const notAssessableAt = (scale: ResultScale | null): number | null => {
+  const area = scale?.farmArea;
+  if (scale === null || typeof area !== "number" || !Number.isFinite(area) || !(area > 0))
+    return null;
+  if (!Number.isFinite(scale.pixelSize) || !(scale.pixelSize > 0)) return null;
+  return area < scale.pixelSize ** 2 ? scale.pixelSize : null;
+};
+
+/** The scale of a farm on a layer. */
+export const resultScale = (
+  farm: { polygon: { area: number | null } },
+  layer: Pick<MapData, "pixelSize">
+): ResultScale => ({ farmArea: farm.polygon.area, pixelSize: layer.pixelSize });
+
 /**
  * A `null` rule means the layer's category is unknown (disabled or deleted after the
- * analysis): its results are `unknown`, never read with another category's rule.
+ * analysis): its results are `unknown`, never read with another category's rule. So is
+ * a result of a farm smaller than one pixel of the layer (not assessable, see
+ * notAssessableAt), whatever its value. A `null` scale means no farm and layer pair.
  */
 export const classifyResult = (
   value: number | null | undefined,
-  rule: ClassificationRule | null
+  rule: ClassificationRule | null,
+  scale: ResultScale | null
 ): ResultClass => {
   if (value === null || value === undefined || rule === null) return "unknown";
+  if (notAssessableAt(scale) !== null) return "unknown";
   return isAboveThreshold(
     100 * findingRatio(value, rule.polarity),
     rule.thresholdPercentage,
@@ -95,23 +125,17 @@ export const layerRule = (
   return category ? categoryRule(category) : null;
 };
 
-export const countResults = (
-  values: Iterable<number | null | undefined>,
-  rule: ClassificationRule | null
-): Record<ResultClass, number> => {
-  const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
-  for (const value of values) counts[classifyResult(value, rule)] += 1;
-  return counts;
-};
-
 /**
  * The farms of each class for one layer. A farm with no result in `mapResults`
- * (or no `mapResults` at all) is `unknown`.
+ * (or no `mapResults` at all) is `unknown`, and so is one smaller than the layer's pixel.
  */
-export const groupFarmsByResult = <Farm extends { id: string }>(
+export const groupFarmsByResult = <
+  Farm extends { id: string; polygon: { area: number | null } },
+>(
   farms: Farm[],
   mapResults: Pick<LayerAnalysisMapResults, "farmResults"> | undefined,
-  rule: ClassificationRule | null
+  rule: ClassificationRule | null,
+  layer: Pick<MapData, "pixelSize"> | null
 ): Record<ResultClass, Farm[]> => {
   const valueByFarm = new Map(
     mapResults?.farmResults.map(({ farmId, value }) => [farmId, value])
@@ -122,7 +146,13 @@ export const groupFarmsByResult = <Farm extends { id: string }>(
     unknown: [],
   };
   farms.forEach((farm) => {
-    groups[classifyResult(valueByFarm.get(farm.id), rule)].push(farm);
+    groups[
+      classifyResult(
+        valueByFarm.get(farm.id),
+        rule,
+        layer ? resultScale(farm, layer) : null
+      )
+    ].push(farm);
   });
   return groups;
 };
@@ -191,9 +221,9 @@ interface CategoryFarmClasses {
 
 /** Every farm's class in each category with analysed layers (see classifyFarmInCategory). */
 const classifyFarmsByCategory = (
-  farms: { id: string }[],
+  farms: { id: string; polygon: { area: number | null } }[],
   results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId">[],
+  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
   categories: LayerCategory[]
 ): CategoryFarmClasses[] => {
   const analysed = layers.filter(({ id }) => results.some(({ mapId }) => mapId === id));
@@ -208,8 +238,8 @@ const classifyFarmsByCategory = (
     const rule = categoryRule(category);
     const farmClasses = farms.map((farm) =>
       classifyFarmInCategory(
-        layers.map(({ id }) =>
-          classifyResult(valuesByLayer.get(id)?.get(farm.id), rule)
+        layers.map((layer) =>
+          classifyResult(valuesByLayer.get(layer.id)?.get(farm.id), rule, resultScale(farm, layer))
         )
       )
     );
@@ -222,9 +252,9 @@ const classifyFarmsByCategory = (
  * in it. Layers whose category is missing have no rule and no summary.
  */
 export const summarizeCategories = (
-  farms: { id: string }[],
+  farms: { id: string; polygon: { area: number | null } }[],
   results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId">[],
+  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
   categories: LayerCategory[]
 ): CategorySummary[] =>
   classifyFarmsByCategory(farms, results, layers, categories).map(
@@ -249,9 +279,9 @@ export const summarizeCategories = (
  * analysed category every farm is unknown.
  */
 export const summarizeFarmResults = (
-  farms: { id: string }[],
+  farms: { id: string; polygon: { area: number | null } }[],
   results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId">[],
+  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
   categories: LayerCategory[]
 ): Record<ResultClass, number> => {
   const byCategory = classifyFarmsByCategory(farms, results, layers, categories);
