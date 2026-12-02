@@ -190,7 +190,12 @@ export const LayerCategoryPicker: React.FC<Props> = ({
             >
               {layers.map((layer) => {
                 const checked = selectedIds.has(layer.id);
-                const period = coveragePeriodText(coveragePeriod(layer), t, "standalone");
+                const coverage = coveragePeriod(layer);
+                const period = coveragePeriodText(coverage, t, "standalone");
+                const periodIsYears =
+                  coverage.kind === "range" ||
+                  coverage.kind === "from" ||
+                  coverage.kind === "until";
                 const name = layer.name?.trim() || layerLabel(layer);
                 // Who publishes it, or else its short name
                 const alias = layer.alias?.trim();
@@ -264,7 +269,14 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                             marginTop: 0.75,
                           }}
                         >
-                          {period && <Tag>{period}</Tag>}
+                          {period &&
+                            (periodIsYears ? (
+                              <Tag>{period}</Tag>
+                            ) : (
+                              <Tooltip title={period}>
+                                <Tag>{period}</Tag>
+                              </Tooltip>
+                            ))}
                           {layer.resolution && (
                             <ResolutionTag text={layer.resolution} />
                           )}

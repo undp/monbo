@@ -110,6 +110,21 @@ describe("LayerCategoryPicker", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe(RESOLUTION);
   });
 
+  it("gives a long coverage period its full text in a tooltip, and a year range none", async () => {
+    await renderPicker([]);
+
+    const unreported = "Período de cobertura: no informado por la fuente";
+    const badge = within(card(/Tropical Moist Forests/)).getByText(unreported);
+    fireEvent.mouseOver(badge);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(unreported);
+
+    cleanup();
+    await renderPicker([]);
+    fireEvent.mouseOver(within(card(/Global Forest Watch/)).getByText("2021–2023"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("reports a single checkbox as a list of one layer", async () => {
     const onChange = await renderPicker([]);
 
