@@ -23,6 +23,8 @@ import {
   classifyResult,
   findingRatio,
   groupLayersByCategory,
+  notAssessableAt,
+  resultScale,
   type ResultClass,
 } from "@/utils/layerResults";
 import { FLOW_RESULT_PILL, FLOW_TABLE_ID } from "@/components/page/flow/flowTable";
@@ -149,6 +151,7 @@ export const LayerResultsTable: React.FC = () => {
       },
       ...layers.map<FlowColumn<FarmData>>((layer) => {
         const { category, rule } = readLayer(layer.id);
+        const scaleOf = (farm: FarmData) => resultScale(farm, layer);
         const valueOf = (farm: FarmData) =>
           resultsByMap.get(layer.id)?.get(farm.id) ?? null;
         const style = {
@@ -169,8 +172,9 @@ export const LayerResultsTable: React.FC = () => {
           headerText: layerLabel(layer, "short"),
           render: (farm) => {
             const value = valueOf(farm);
-            const resultClass = classifyResult(value, rule);
-            const text = layerResultText(value, category, t, i18n.language);
+            const scale = scaleOf(farm);
+            const resultClass = classifyResult(value, rule, scale);
+            const text = layerResultText(value, category, t, i18n.language, scale);
             return (
               <Chip
                 label={
@@ -191,10 +195,12 @@ export const LayerResultsTable: React.FC = () => {
           // avoid layer's.
           sortValue: (farm) => {
             const value = valueOf(farm);
-            return value === null || !rule ? null : findingRatio(value, rule.polarity);
+            return value === null || !rule || notAssessableAt(scaleOf(farm)) !== null
+              ? null
+              : findingRatio(value, rule.polarity);
           },
           filter: {
-            value: (farm) => classifyResult(valueOf(farm), rule),
+            value: (farm) => classifyResult(valueOf(farm), rule, scaleOf(farm)),
             label: (key) => classLabels[key as ResultClass],
             order: (a, b) =>
               RESULT_CLASS_ORDER.indexOf(a as ResultClass) -

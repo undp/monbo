@@ -50,7 +50,7 @@ export const MapView: React.FC = () => {
     periodEnd,
     contentDate,
   } = useSelectedMap();
-  const { category, rule } = useLayerReading(selectedMapId);
+  const { category, rule, layer } = useLayerReading(selectedMapId);
 
   const { farmsData, territorialAnalysisResults } =
     useVisibleDataForAnalysisPage();
@@ -60,17 +60,12 @@ export const MapView: React.FC = () => {
 
   // A farm without a result for this layer (or with a null one, or a layer whose
   // category is missing) is "no data", never ok.
-  const farmsByResult = useMemo(
-    () =>
-      groupFarmsByResult(
-        farmsData,
-        territorialAnalysisResults?.find(
-          (result) => result.mapId === selectedMapId
-        ),
-        rule
-      ),
-    [farmsData, territorialAnalysisResults, selectedMapId, rule]
-  );
+  const farmsByResult = useMemo(() => {
+    const mapResults = territorialAnalysisResults?.find(
+      (result) => result.mapId === selectedMapId
+    );
+    return groupFarmsByResult(farmsData, mapResults, rule, layer);
+  }, [farmsData, territorialAnalysisResults, selectedMapId, rule, layer]);
 
   // The groups are named with the layer's category labels. "No data" only shows
   // when it has farms; a layer without them falls back to the first group.

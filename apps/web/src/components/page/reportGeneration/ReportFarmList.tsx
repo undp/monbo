@@ -46,8 +46,8 @@ const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }
       ? t("territorialAnalysis:noDataShortText")
       : localizedText(category.resultLabels[resultClass], i18n.language);
   // "GFW" / "3,42 %", "TMF" / "Libre de deforestación", "IDEAM" / "Sin dato"
-  const rows = layers.map(({ layer, value }) => {
-    const reading = layerResult(value, category, t, i18n.language);
+  const rows = layers.map(({ layer, value, scale }) => {
+    const reading = layerResult(value, category, t, i18n.language, scale);
     const text = reading.resultClass === "flagged" ? reading.findingText : reading.label;
     return { key: layer.id, label: layerLabel(layer, "short"), text };
   });

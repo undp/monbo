@@ -19,7 +19,7 @@ const layer = (
 ): PlotVerdictLayer => ({
   map: makeMap({ id, alias: `L${id}` }),
   category,
-  resultClass: classifyResult(value, category && categoryRule(category)),
+  resultClass: classifyResult(value, category && categoryRule(category), null),
 });
 
 const verdictOf = (values: (number | null)[]) =>
