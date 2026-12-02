@@ -22,7 +22,7 @@ The application is organized into **3 product modules**, which are also the 3 ma
 |---|---|---|
 | **1** | Polygon and point validation | The user uploads their farm geometries (Excel / GeoJSON / WKT). Monbo validates that the geometries are correct and detects overlaps and duplicates. |
 | **2** | Deforestation analysis | Cross-references each farm against satellite layers and computes **what percentage of the farm's area lost forest** after the baseline year. |
-| **3** | Report generation | Produces a **due-diligence PDF** (plus a GeoJSON export) with the coordinates, analyzed periods, and evidence, ready for an EUDR audit. |
+| **3** | Report generation | Produces a **due-diligence PDF** (plus a GeoJSON export) with the coordinates, analyzed periods, and evidence for the operator's EUDR due diligence (what it proves and what it doesn't: §2.4). |
 
 ---
 
@@ -151,12 +151,33 @@ This is the core concept worth understanding clearly.
 - **The PDF's farm sheet shows a plot verdict above its results** (`utils/plotVerdict.ts`), over the report's layers of every **temporal** category (those measuring change after a baseline, such as deforestation), combined with the same rule as a category (`classifyFarmInCategory` in `utils/layerResults.ts`):
   - "Requiere verificación" when any of those layers is flagged, even when the layers disagree (one flags the farm and another doesn't);
   - "Sin dato" when none is flagged and at least one has no result. A layer whose category is no longer listed counts here as "Sin dato", never as clean;
-  - "No evaluable" when none is flagged and every layer without a result is one the farm is smaller than a pixel of (see below). Whatever the verdict, its sentence names those layers by pixel size ("No evaluable a 30 m en GFW, TMF.") and suggests verifying with higher-resolution imagery;
+  - "No evaluable" when none is flagged and every layer without a result is one the farm is smaller than a pixel of (see above). Whatever the verdict, its sentence names those layers by pixel size ("No evaluable a 30 m en GFW, TMF.") and suggests verifying with higher-resolution imagery;
   - "Sin pérdida detectada" otherwise, with the layers and their coverage period, worded for a sentence (`coveragePeriod` in `utils/layerCatalog.ts`): "Sin pérdida detectada en GFW, TMF, 2021–2023". Layers with different periods each get their own ("GFW 2021–2023, TMF desde 2021"), one with neither `periodStart` nor `periodEnd` reads "período no informado por la fuente", and the names drop the alias's trailing years ("GFW 2020-2023" → "GFW") unless two layers would then share a name.
 
   Non-temporal categories (agricultural frontier, protected areas) don't count, and a report without temporal layers has no verdict. The methodology page states the rule and that the risk conclusion belongs to the operator. Only the PDF shows the verdict: not stage 2, the report's polygon list or the Excel and GeoJSON exports.
 
-### 2.4 Integrations and quirks
+### 2.4 What the report proves for the EUDR
+
+The report is evidence for the operator's due diligence under Regulation (EU) 2023/1115; it doesn't conclude the risk. The operator submits the due diligence statement and answers for it. The methodology page states this in its scope and limits section, with the articles (`apps/web/src/content/documentation/{es,en}/limits.md`, "What the report proves for the EUDR"); keep this list and that block in step.
+
+It gives:
+
+- what each layer detected inside each farm, in the layer's coverage period, compared with the declared production period (art. 9(1)(d));
+- a check of the geolocations against the rules of TRACES, the EU information system: polygons for plots of more than 4 ha (except cattle) and points of up to 4 ha (art. 2(28));
+- whether each farm lies in its declared country of production (art. 9(1)(c));
+- the analysis ID, the Monbo version and each dataset's version, so the result can be traced and verified (art. 9(1)(g)).
+
+It doesn't give:
+
+- the conclusion that the risk is none or negligible: the operator declares it (art. 4(2) and 10(1));
+- the legality of the production (art. 3, point (b));
+- a forest definition matching the regulation's (art. 2(4)): the global layers measure tree-cover loss;
+- the cross-check with indigenous peoples' territories (art. 10(2), point (c));
+- the due diligence statement itself (art. 4(2)).
+
+A change that makes the report give or stop giving one of these updates both lists in the same PR.
+
+### 2.5 Integrations and quirks
 
 - **Google Maps Platform**: base map and satellite background (requires `NEXT_PUBLIC_GCP_MAPS_PLATFORM_API_KEY` on the frontend and credentials on the backend).
 - **Google Earth Engine**: only in the offline raster-generation script.
@@ -219,7 +240,7 @@ data/country_boundaries.geojson  # Every country's border (Natural Earth 1:50m) 
 helpers/GeometryCalculator.py  # Geodesic area computation (WGS84 ellipsoid, pyproj.Geod)
 utils/image_generation/    # Image generation (raster + geometry + Google Maps)
 config/                    # env.py, constants.py, logger.py
-tests/                     # pytest, mirrors the modules/ structure; tests/regression/ runs a fixed set of farms end to end
+tests/                     # pytest, mirrors the modules/ structure; tests/regression/ runs the ten EUDR test farms end to end (see CLAUDE.md, "Testing")
 ```
 
 ### 3.3 Frontend — `apps/web/src/`
