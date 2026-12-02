@@ -131,7 +131,7 @@ export const DrawingToolbar: React.FC<{
         )}
         {polygon?.open && polygon.parts.length > 0 && (
           <Button size="small" onClick={farm.discardRing} sx={{ ...TEXT_BUTTON, ...SMALL }}>
-            {t(`manualFarm:actions:discard:${polygon.open.kind}`)}
+            {t("manualFarm:actions:discardPart")}
           </Button>
         )}
         {polygon && !polygon.open && (
@@ -139,18 +139,10 @@ export const DrawingToolbar: React.FC<{
             <Button
               size="small"
               startIcon={<AddIcon />}
-              onClick={() => farm.addRing("part")}
+              onClick={farm.addPart}
               sx={{ ...SECONDARY_BUTTON, ...SMALL }}
             >
               {t("manualFarm:actions:addPart")}
-            </Button>
-            <Button
-              size="small"
-              startIcon={<AddIcon />}
-              onClick={() => farm.addRing("hole")}
-              sx={{ ...SECONDARY_BUTTON, ...SMALL }}
-            >
-              {t("manualFarm:actions:addHole")}
             </Button>
             <Button
               size="small"
@@ -168,11 +160,7 @@ export const DrawingToolbar: React.FC<{
               disabled={!selectedRing}
               sx={{ ...SECONDARY_BUTTON, ...SMALL }}
             >
-              {t(
-                selectedRing && selectedRing.hole !== null
-                  ? "manualFarm:actions:deleteHole"
-                  : "manualFarm:actions:deletePart"
-              )}
+              {t("manualFarm:actions:deletePart")}
             </Button>
           </>
         )}

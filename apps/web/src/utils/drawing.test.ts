@@ -26,7 +26,7 @@ import {
   Ring,
   segmentsIntersect,
   startDrawing,
-  startRing,
+  startPart,
   unionBounds,
 } from "./drawing";
 import { getCountryBounds } from "./countryBounds";
@@ -216,14 +216,10 @@ const polygon = (...parts: Part[]): PolygonDrawing => ({
 });
 
 // Draws a ring as the user does: its vertices one by one, then "Close polygon"
-const draw = (
-  drawing: PolygonDrawing | null,
-  kind: "part" | "hole",
-  ring: Ring
-): DrawingEdit => {
+const draw = (drawing: PolygonDrawing | null, ring: Ring): DrawingEdit => {
   let current = drawing
-    ? startRing(drawing, kind)
-    : { ...startDrawing(ring[0]), open: { kind, vertices: [] } };
+    ? startPart(drawing)
+    : { ...startDrawing(ring[0]), open: { vertices: [] } };
   for (const vertex of ring) {
     const added = addOpenVertex(current, vertex);
     if (!added.ok) return added;
@@ -231,6 +227,9 @@ const draw = (
   }
   return closeOpenRing(current);
 };
+
+// A listed farm's part with a hole: the drawing tool can't draw one
+const HOLED = { exterior: OUTER, holes: [orientRing(HOLE, true)] };
 
 const drawn = (
   edit: DrawingEdit | { ok: true; drawing: null }
@@ -242,54 +241,30 @@ const drawn = (
 
 const problem = (edit: DrawingEdit | { ok: true; drawing: null }) => (edit.ok ? null : edit.problem);
 
-describe("drawing parts and holes", () => {
+describe("drawing parts", () => {
   it("closes the first ring as the farm's first part", () => {
-    expect(drawn(draw(null, "part", OUTER))).toEqual(
+    expect(drawn(draw(null, OUTER))).toEqual(
       polygon({ exterior: OUTER, holes: [] })
     );
   });
 
-  it("adds a hole to the part it lies in, and a part beside it", () => {
-    const withHole = drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE));
-    const farm = drawn(draw(withHole, "part", BESIDE));
+  it("adds a part beside the first one", () => {
+    const farm = drawn(draw(drawn(draw(null, OUTER)), BESIDE));
 
     expect(farm.parts).toHaveLength(2);
-    expect(farm.parts[0].holes).toHaveLength(1);
+    expect(farm.parts[0].holes).toEqual([]);
     expect(farm.parts[1]).toEqual({ exterior: BESIDE, holes: [] });
   });
 
-  it("accepts a part inside another part's hole, and a hole in that island", () => {
-    const withHole = drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE));
-    const island = drawn(draw(withHole, "part", ISLAND));
-    const lake = drawn(draw(island, "hole", rect(3.2, 3.2, 3.8, 3.8)));
+  it("accepts a part inside the hole of a listed farm", () => {
+    const island = drawn(draw(polygon(HOLED), ISLAND));
 
     expect(island.parts).toHaveLength(2);
-    // The hole goes to the island, the innermost part around it
-    expect(lake.parts[1].holes).toHaveLength(1);
-    expect(lake.parts[0].holes).toHaveLength(1);
-  });
-
-  it("rejects a hole's vertex off the farm, from the first one", () => {
-    const hole = startRing(drawn(draw(null, "part", OUTER)), "hole");
-    expect(problem(addOpenVertex(hole, p(-1, 5)))).toBe("holeOutside");
-    // On the border it isn't inside either: rejected one way or the other
-    expect(["holeOutside", "ringsTouch"]).toContain(
-      problem(addOpenVertex(hole, p(0, 5)))
-    );
-    const first = drawn(addOpenVertex(hole, p(2, 2)));
-    expect(problem(addOpenVertex(first, p(12, 2)))).toBe("holeOutside");
-  });
-
-  it("rejects a hole's vertex in another hole", () => {
-    const farm = drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE));
-    expect(problem(addOpenVertex(startRing(farm, "hole"), p(3, 3)))).toBe(
-      "holeInHole"
-    );
+    expect(island.parts[1]).toEqual({ exterior: ISLAND, holes: [] });
   });
 
   it("rejects a new part's vertex on the farm, but not in a hole", () => {
-    const farm = drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE));
-    const part = startRing(farm, "part");
+    const part = startPart(polygon(HOLED));
     expect(problem(addOpenVertex(part, p(8, 8)))).toBe("partOverlaps");
     expect(addOpenVertex(part, p(3, 3)).ok).toBe(true);
     // A first vertex off the farm, then one on it
@@ -298,37 +273,29 @@ describe("drawing parts and holes", () => {
   });
 
   it("rejects an open ring's edge that crosses a closed ring", () => {
-    const part = startRing(drawn(draw(null, "part", OUTER)), "part");
+    const part = startPart(drawn(draw(null, OUTER)));
     const first = drawn(addOpenVertex(part, p(-1, 5)));
     // Both vertices off the farm, the edge across it
     expect(problem(addOpenVertex(first, p(11, 5)))).toBe("ringsTouch");
   });
 
-  it("rejects a hole outside the farm, and one inside another hole", () => {
-    const farm = drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE));
-    expect(problem(draw(farm, "hole", BESIDE))).toBe("holeOutside");
-    expect(problem(draw(farm, "hole", ISLAND))).toBe("holeInHole");
-    // A hole around the other one
-    expect(problem(draw(farm, "hole", rect(1, 1, 6, 6)))).toBe("holeInHole");
-  });
-
   it("rejects a part on another one, or around it", () => {
-    const farm = drawn(draw(null, "part", HOLE));
-    expect(problem(draw(farm, "part", ISLAND))).toBe("partOverlaps");
-    expect(problem(draw(farm, "part", OUTER))).toBe("partOverlaps");
+    const farm = drawn(draw(null, HOLE));
+    expect(problem(draw(farm, ISLAND))).toBe("partOverlaps");
+    expect(problem(draw(farm, OUTER))).toBe("partOverlaps");
     // Overlapping: its first vertex lies on the other part
-    expect(problem(draw(farm, "part", rect(4, 4, 8, 8)))).toBe("partOverlaps");
+    expect(problem(draw(farm, rect(4, 4, 8, 8)))).toBe("partOverlaps");
   });
 
   it("rejects parts that share an edge or a vertex", () => {
-    const farm = drawn(draw(null, "part", rect(0, 0, 5, 5)));
-    expect(problem(draw(farm, "part", rect(5, 0, 8, 5)))).toBe("ringsTouch");
-    expect(problem(draw(farm, "part", rect(5, 5, 8, 8)))).toBe("ringsTouch");
+    const farm = drawn(draw(null, rect(0, 0, 5, 5)));
+    expect(problem(draw(farm, rect(5, 0, 8, 5)))).toBe("ringsTouch");
+    expect(problem(draw(farm, rect(5, 5, 8, 8)))).toBe("ringsTouch");
   });
 
   it("needs 3 vertices, and a closing edge that crosses nothing, to close", () => {
-    const farm = startRing(drawn(draw(null, "part", OUTER)), "hole");
-    const two = [p(2, 2), p(3, 2)].reduce(
+    const farm = startPart(drawn(draw(null, OUTER)));
+    const two = [p(12, 2), p(13, 2)].reduce(
       (current, vertex) => drawn(addOpenVertex(current, vertex)),
       farm
     );
@@ -336,10 +303,27 @@ describe("drawing parts and holes", () => {
   });
 });
 
+describe("startPart", () => {
+  it("opens an empty part on a farm with a closed part", () => {
+    const opened = startPart(polygon({ exterior: OUTER, holes: [] }));
+    expect(opened.open).toEqual({ vertices: [] });
+  });
+
+  it("leaves a drawing with a ring already open as it is", () => {
+    const open = drawn(addOpenVertex(startDrawing(p(0, 0)), p(1, 0)));
+    expect(startPart(open)).toBe(open);
+    const farm = startPart(polygon({ exterior: OUTER, holes: [] }));
+    expect(startPart(farm)).toBe(farm);
+  });
+
+  it("starts nothing before the farm has a part", () => {
+    const empty = polygon();
+    expect(startPart(empty)).toBe(empty);
+  });
+});
+
 describe("editing a farm's rings", () => {
-  const farm = drawn(
-    draw(drawn(draw(drawn(draw(null, "part", OUTER)), "hole", HOLE)), "part", BESIDE)
-  );
+  const farm = drawn(draw(polygon(HOLED), BESIDE));
   const exterior = { part: 0, hole: null };
   const hole = { part: 0, hole: 0 };
 
@@ -363,7 +347,7 @@ describe("editing a farm's rings", () => {
   });
 
   it("keeps a closed ring's 3 vertices", () => {
-    const triangle = drawn(draw(null, "part", [p(0, 0), p(4, 0), p(2, 3)]));
+    const triangle = drawn(draw(null, [p(0, 0), p(4, 0), p(2, 3)]));
     expect(
       problem(deleteRingVertex(triangle, { part: 0, hole: null }, 0))
     ).toBe("minVertices");
@@ -381,7 +365,7 @@ describe("editing a farm's rings", () => {
   });
 
   it("won't delete the hole an island lies in", () => {
-    const island = drawn(draw(farm, "part", ISLAND));
+    const island = drawn(draw(farm, ISLAND));
     expect(problem(deleteRing(island, hole))).toBe("partOverlaps");
   });
 
@@ -392,7 +376,7 @@ describe("editing a farm's rings", () => {
   });
 
   it("discards the ring being drawn", () => {
-    const opened = startRing(farm, "hole");
+    const opened = startPart(farm);
     expect(discardOpenRing(opened)).toEqual(farm);
     expect(discardOpenRing(startDrawing(p(0, 0)))).toBeNull();
   });
@@ -417,7 +401,7 @@ describe("orientRing", () => {
   });
 
   it("orients a ring drawn the other way when it closes", () => {
-    const farm = drawn(draw(null, "part", [...OUTER].reverse()));
+    const farm = drawn(draw(null, [...OUTER].reverse()));
     expect(farm.parts[0].exterior[0]).toEqual(OUTER[3]);
     expect(orientRing(farm.parts[0].exterior, false)).toBe(
       farm.parts[0].exterior
@@ -482,12 +466,11 @@ describe("drawingToGeometryFields", () => {
     const farm = polygon({ exterior: square, holes: [] });
     expect(
       drawingToGeometryFields(
-        drawn(addOpenVertex(startRing(farm, "hole"), p(0.5, 0.5)))
+        drawn(addOpenVertex(startPart(farm), p(5, 5)))
       )
     ).toBeNull();
-    // A hole started and not drawn is a ring being drawn: discard it to add
-    expect(drawingToGeometryFields(startRing(farm, "hole"))).toBeNull();
-    expect(drawingToGeometryFields(startRing(farm, "part"))).toBeNull();
+    // A part started and not drawn is a ring being drawn: discard it to add
+    expect(drawingToGeometryFields(startPart(farm))).toBeNull();
     expect(
       drawingToGeometryFields(
         polygon({ exterior: [p(0, 0), p(1, 1), p(1, 0), p(0, 1)], holes: [] })

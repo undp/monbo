@@ -63,7 +63,7 @@ interface ManualFarmModalProps {
 const DEFAULT_POINT_AREA_HECTARES = 4;
 
 /**
- * Adds a farm by drawing it on a satellite map (a polygon, with holes and several
+ * Adds a farm by drawing it on a satellite map (a polygon with one or several
  * parts, or a point with its area) and filling in the template's fields. The
  * values live only while the modal is open: its content mounts on open.
  */
@@ -342,7 +342,7 @@ const ManualFarmModalContent: React.FC<
             <MissingLine>
               {t(
                 polygon?.open && polygon.parts.length
-                  ? `manualFarm:openRing:${polygon.open.kind}`
+                  ? "manualFarm:openRing"
                   : "manualFarm:missingGeometry"
               )}
             </MissingLine>

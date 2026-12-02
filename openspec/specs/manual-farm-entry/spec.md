@@ -76,7 +76,7 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 
 ### Requirement: The farm is drawn on the map
 
-The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have holes and several parts. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add hole" or "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
+The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have several parts, and SHALL NOT be drawn with holes: a polygon with holes is a geometry error that is never analysed. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
 
 #### Scenario: A point farm
 
@@ -100,7 +100,7 @@ The map SHALL let the user draw either a polygon farm, vertex by vertex, or one 
 
 #### Scenario: A ring left open
 
-- **WHEN** the user presses "Add hole", marks two vertices and doesn't close the ring, or presses it and marks none
+- **WHEN** the user presses "Add part", marks two vertices and doesn't close the ring, or presses it and marks none
 - **THEN** "Add" stays disabled until the ring is closed or discarded, or the drawing starts over
 
 ### Requirement: The modal lists the drawing's coordinates
@@ -124,7 +124,7 @@ Below the map, the modal SHALL list the latitude and longitude of the farm's ver
 
 ### Requirement: The modal shows how to draw
 
-The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a hole added inside it with "Add hole", and a second part added with "Add part". The animation SHALL NOT cover the map.
+The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a second part added with "Add part". Neither the animation nor the steps SHALL show or mention holes. The animation SHALL NOT cover the map.
 
 #### Scenario: Asking how to draw
 
@@ -134,7 +134,7 @@ The modal's drawing toolbar SHALL have a "How to draw?" button, with an informat
 #### Scenario: Learning to add a hole and a part
 
 - **WHEN** the user watches the animation
-- **THEN** it shows a hole drawn inside the farm and left empty, and a second part drawn beside it, each closed with "Close polygon"
+- **THEN** it shows a second part drawn beside the farm and closed with "Close polygon", and no hole is drawn
 
 ### Requirement: Manual farms can be edited before the upload
 
@@ -149,65 +149,6 @@ A manual farm in the upload list SHALL be editable: opening it SHALL show the mo
 
 - **WHEN** the user opens a manual farm of two parts, one with a hole
 - **THEN** the map shows both parts and the hole, and the user can edit any of their vertices
-
-### Requirement: A drawn farm can have holes and several parts
-
-Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part" and "Add hole". The new ring SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
-- **Assignment:** a hole SHALL belong to the part that contains it. A part SHALL lie outside the other parts, or inside another part's hole.
-- **Where each vertex goes, from the first one:** a vertex of a hole being drawn SHALL lie on the farm (inside a part, and not in one of its holes). A vertex of a new part SHALL NOT lie on the farm; inside a hole is allowed. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
-- **Rules, enforced while drawing:**
-  - no ring crosses itself;
-  - no two rings touch or cross;
-  - every hole lies inside its part's exterior and outside that part's other holes;
-  - no part lies inside another part, except inside one of its holes.
-- **Edits:** every edit (a vertex added, moved, inserted or deleted, or a ring closed) SHALL be checked against all the rings. An edit that breaks a rule SHALL NOT be accepted, and the modal SHALL say which rule it broke.
-- **Deleting a ring:** the user SHALL be able to delete the selected vertex's whole ring: a hole, or a part with its holes. The farm SHALL keep at least one part.
-- **The row's geometry:** a GeoJSON `Polygon` whose rings are the exterior and its holes when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
-
-#### Scenario: A farm with two plots
-
-- **WHEN** the user closes a polygon, presses "Add part", draws a second polygon away from the first and closes it
-- **THEN** the farm is added as a MultiPolygon of 2 parts
-
-#### Scenario: A farm that leaves out an area
-
-- **WHEN** the user closes a polygon, presses "Add hole" and draws a ring inside it
-- **THEN** the farm is added as a Polygon with that hole, and the map shows the hole empty
-
-#### Scenario: A hole that touches the border
-
-- **WHEN** the user closes a hole whose edge touches or crosses its part's border
-- **THEN** the hole is not accepted, and a message says it must lie inside the farm without touching its border
-
-#### Scenario: A hole's first vertex off the farm
-
-- **WHEN** the user presses "Add hole" and clicks outside every part
-- **THEN** the vertex is not added, and a message says the hole must lie inside a part of the farm
-
-#### Scenario: A new part's vertex on the farm
-
-- **WHEN** the user presses "Add part" and types, with "Add point", coordinates inside an existing part
-- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one, though it can lie inside a hole
-
-#### Scenario: Overlapping parts
-
-- **WHEN** the user closes a part that overlaps another part
-- **THEN** the part is not accepted, and a message says a part can't lie on another one, though it can lie inside a hole
-
-#### Scenario: A plot inside a hole
-
-- **WHEN** the user draws a part inside another part's hole, without touching it
-- **THEN** the part is accepted
-
-#### Scenario: An exterior vertex dragged over a hole
-
-- **WHEN** the user drags a part's vertex so that its border crosses one of its holes
-- **THEN** the vertex goes back to where it was, and a message says the borders can't touch or cross
-
-#### Scenario: Deleting a hole
-
-- **WHEN** the user selects a vertex of a hole and presses "Delete hole"
-- **THEN** the hole is removed and the part stays
 
 ### Requirement: A point's circle previews 4 ha until it has an area
 
@@ -246,4 +187,41 @@ The modal's coordinate input SHALL remain the way to go to a given place.
 
 - **WHEN** the list is empty and the user opens the drawing modal
 - **THEN** the map opens on the selected country
+
+### Requirement: A drawn farm can have several parts
+
+Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part", and SHALL NOT offer "Add hole" nor "Delete hole". The new part SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
+- **Where each vertex goes, from the first one:** a vertex of a new part SHALL NOT lie on the farm. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
+- **Rules, enforced while drawing:**
+  - no ring crosses itself;
+  - no two rings touch or cross;
+  - no part lies inside another part.
+- **Edits:** every edit (a vertex added, moved, inserted or deleted, or a ring closed) SHALL be checked against all the rings. An edit that breaks a rule SHALL NOT be accepted, and the modal SHALL say which rule it broke.
+- **Deleting a part:** the user SHALL be able to delete the selected vertex's whole part with "Delete part". The farm SHALL keep at least one part.
+- **The row's geometry:** a GeoJSON `Polygon` with one ring when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
+
+#### Scenario: A farm with two plots
+
+- **WHEN** the user closes a polygon, presses "Add part", draws a second polygon away from the first and closes it
+- **THEN** the farm is added as a MultiPolygon of 2 parts
+
+#### Scenario: No hole can be drawn
+
+- **WHEN** the user closes a polygon
+- **THEN** the toolbar offers "Add part", "Delete vertex", "Delete part" and "Start over", and no "Add hole" nor "Delete hole"
+
+#### Scenario: A new part's vertex on the farm
+
+- **WHEN** the user presses "Add part" and types, with "Add point", coordinates inside an existing part
+- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one
+
+#### Scenario: Overlapping parts
+
+- **WHEN** the user closes a part that overlaps another part
+- **THEN** the part is not accepted, and a message says a part can't lie on another one
+
+#### Scenario: Deleting a part
+
+- **WHEN** the farm has two parts and the user selects a vertex of the second one and presses "Delete part"
+- **THEN** the second part is removed and the first one stays
 

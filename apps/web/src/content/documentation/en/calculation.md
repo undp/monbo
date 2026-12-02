@@ -85,7 +85,7 @@ The report and the tables round each percentage and, in some cases, write it wit
 :::
 
 :::details[More detail: holes, several parts and the layer's coordinates]
-- If the farm has holes, what the layer marks inside a hole doesn't count. If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
+- A farm with holes is not analysed: it is a geometry error (see [Validation](#validation)). If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
 - A farm with no result doesn't affect the others' results.
 - Both areas are measured on the layer itself, in its own coordinates, not with the hectares shown in the tables (see [Farm area](#area)). Some layers are in metres and others in degrees of latitude and longitude. In degrees, a degree of longitude covers less ground away from the equator, but at a farm's size that distortion affects both areas of the percentage equally, so it cancels out in the division. The ratio is the same as on the ground.
 :::

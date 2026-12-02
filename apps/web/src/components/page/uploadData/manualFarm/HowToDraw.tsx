@@ -67,7 +67,7 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
             rowGap: 1.25,
           }}
         >
-          {(["1", "2", "3", "4", "5", "6"] as const).map((step) => (
+          {(["1", "2", "3", "4", "5"] as const).map((step) => (
             <Box
               component="li"
               key={step}

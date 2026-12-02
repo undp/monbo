@@ -37,6 +37,7 @@ Porque su geometría es inválida o porque se traslapa con otra finca. Las geome
   ![Polígono que se cruza consigo mismo](/images/documentation/polygon_self_intersection_example.png)
 
 - **Hueco fuera de la finca:** un hueco que no está dentro del borde de su parte.
+- **Polígono con huecos:** TRACES no los acepta.
 - **Partes que se superponen:** dos partes de la misma finca que se pisan entre sí.
 
 ### ¿Cómo se mide un traslape?
