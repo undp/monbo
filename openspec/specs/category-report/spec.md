@@ -160,7 +160,7 @@ A country code the app doesn't know SHALL be shown as uploaded.
 
 Each farm sheet SHALL show, above its results by category, a "Veredicto de la parcela" / "Plot verdict" card with the farm's verdict (see `result-classification`) as a result chip and one sentence:
 
-- `ok`: "Sin pérdida detectada en <layers>, <period>." / "No loss detected in <layers>, <period>.", where `<layers>` lists the short labels of the layers the verdict read and `<period>` is the years of their coverage (`periodStart`–`periodEnd`); when the layers' periods differ, each layer carries its own period and the sentence has no common one; a layer with no coverage period prints "período no informado" / "period not reported", never a year;
+- `ok`: "Sin pérdida detectada en <layers>, <period>." / "No loss detected in <layers>, <period>.", where `<layers>` lists the short labels of the layers the verdict read and `<period>` is their coverage period written as on the layer's row (`coveragePeriod`: "2021–2023", "Desde 2021", "Hasta 2023"); when the layers' periods differ, each layer carries its own period and the sentence has no common one; a layer with neither `periodStart` nor `periodEnd` prints "período no informado" / "period not reported", never a year, even when it has analysis years or a content date;
 - `flagged`: "Requiere verificación", with the layers that are above the threshold;
 - `unknown`: "Sin dato", with the layers that could not be computed.
 
@@ -188,8 +188,13 @@ A farm with no verdict SHALL have no verdict card. The sheet SHALL keep its cate
 
 #### Scenario: Period not reported
 
-- **WHEN** a layer the verdict reads has no `periodEnd`
+- **WHEN** a layer the verdict reads has neither `periodStart` nor `periodEnd`
 - **THEN** the sentence shows "período no informado" for it and no invented year
+
+#### Scenario: Partial period
+
+- **WHEN** GFW covers 2021–2023, TMF has `periodStart` 2021-01-01 and no `periodEnd`, and both results are `0`
+- **THEN** the sentence reads "Sin pérdida detectada en GFW 2021–2023, TMF Desde 2021.", the same period text as TMF's row
 
 #### Scenario: English
 
