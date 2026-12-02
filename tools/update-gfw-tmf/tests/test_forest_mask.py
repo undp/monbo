@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pytest
 
@@ -128,12 +130,83 @@ def exports(monkeypatch):
     import sys
 
     calls = []
-    monkeypatch.setattr(
-        sys.modules["geemap"],
-        "ee_export_image",
-        lambda *args, **kwargs: calls.append(kwargs),
-    )
+
+    def export(*args, **kwargs):
+        calls.append(kwargs)
+        open(kwargs["filename"], "w").close()
+
+    monkeypatch.setattr(sys.modules["geemap"], "ee_export_image", export)
     return calls
+
+
+@pytest.fixture
+def no_retry_wait(monkeypatch, run_module):
+    monkeypatch.setattr(
+        run_module.EarthEngineDownloader.export_tile.retry, "sleep", lambda seconds: None
+    )
+
+
+class Stub:
+    def __init__(self, **members):
+        self.__dict__.update(members)
+
+
+def tile_stubs(num_tiles):
+    grid = Stub(
+        size=lambda: Stub(getInfo=lambda: num_tiles),
+        toList=lambda n: TileList(),
+    )
+    countries = Stub(geometry=lambda: Stub(coveringGrid=lambda proj, scale: grid))
+    data = Stub(projection=lambda: None)
+    return countries, data
+
+
+@pytest.fixture
+def failing_second_tile(monkeypatch):
+    import sys
+
+    def export(*args, **kwargs):
+        if not kwargs["filename"].endswith("part_1.tif"):
+            open(kwargs["filename"], "w").close()
+
+    monkeypatch.setattr(sys.modules["geemap"], "ee_export_image", export)
+
+
+def test_export_tile_raises_and_retries_when_the_tile_file_is_missing(
+    run_module, failing_second_tile, no_retry_wait
+):
+    downloader = run_module.GFWDownloader("project", ["Ecuador"], "out.tif", "ASSET")
+    downloader.data = fake_ee.Node("image")
+
+    with pytest.raises(RuntimeError, match="Tile 1 was not downloaded"):
+        downloader.export_tile(TileList(), 1)
+
+    assert run_module.EarthEngineDownloader.export_tile.retry.statistics[
+        "attempt_number"
+    ] == 3
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_download_tiles_fails_when_a_tile_is_missing(
+    run_module, reference, failing_second_tile, no_retry_wait, masked
+):
+    if masked:
+        downloader = masked_downloader(run_module, "GFW", reference)
+    else:
+        downloader = run_module.GFWDownloader("project", ["Ecuador"], "out.tif", "ASSET")
+    downloader.countries, downloader.data = tile_stubs(3)
+
+    with pytest.raises(RuntimeError, match=r"Failed to download tiles: \[1\]"):
+        downloader.download_tiles()
+
+
+def test_download_tiles_passes_when_every_tile_is_written(run_module, exports):
+    downloader = run_module.GFWDownloader("project", ["Ecuador"], "out.tif", "ASSET")
+    downloader.countries, downloader.data = tile_stubs(3)
+
+    downloader.download_tiles()
+
+    assert len(exports) == 3
 
 
 def test_masked_downloader_exports_each_tile_on_the_reference_grid(
@@ -182,3 +255,54 @@ def test_merge_writes_the_reference_extent_even_when_tiles_cover_less(
     assert (merged.RasterXSize, merged.RasterYSize) == (8, 8)
     assert merged.GetGeoTransform() == (-92.0, 0.5, 0.0, 14.0, 0.0, -0.5)
     assert int(merged.GetRasterBand(1).ReadAsArray().sum()) == 16
+
+
+@pytest.fixture
+def masked_merge(monkeypatch, run_module, make_raster, tmp_path):
+    def setup(verify):
+        reference_path = make_raster(
+            tmp_path / "reference.tif", np.ones((8, 8), dtype=np.uint8)
+        )
+
+        def fake_merge(self):
+            make_raster(self.output_filename, np.ones((8, 8), dtype=np.uint8))
+
+        monkeypatch.setattr(
+            run_module.EarthEngineDownloader, "merge_and_compress_tiles", fake_merge
+        )
+        monkeypatch.setattr(run_module, "verify_output", verify)
+        return run_module.GFWForestMaskDownloader(
+            "project", ["Ecuador"], "gfw.tif", "ASSET", "JRC/GFC2020/V4", reference_path
+        )
+
+    return setup
+
+
+def test_output_never_has_its_final_name_before_it_is_verified(masked_merge):
+    seen = []
+
+    def verify(path, reference):
+        seen.append((path, os.path.exists("output/gfw.tif")))
+        return 0, 0
+
+    downloader = masked_merge(verify)
+    downloader.merge_and_compress_tiles()
+
+    assert seen == [("output/gfw.unverified.tif", False)]
+    assert os.path.exists("output/gfw.tif")
+    assert not os.path.exists("output/gfw.unverified.tif")
+    assert downloader.output_filename == "output/gfw.tif"
+
+
+@pytest.mark.parametrize("error", [ValueError("boom"), KeyboardInterrupt()])
+def test_any_interruption_of_the_check_leaves_no_output(masked_merge, error):
+    def verify(path, reference):
+        raise error
+
+    downloader = masked_merge(verify)
+
+    with pytest.raises(type(error)):
+        downloader.merge_and_compress_tiles()
+
+    assert os.listdir("output") == []
+    assert downloader.output_filename == "output/gfw.tif"

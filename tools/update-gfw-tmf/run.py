@@ -3,7 +3,7 @@ import ee
 from typing import List
 import os
 import geemap
-import threading
+from concurrent.futures import ThreadPoolExecutor
 import glob
 from dataclasses import dataclass
 from osgeo import gdal, osr
@@ -118,6 +118,11 @@ def verify_output(path: str, reference_path: str):
         rows = min(CHECK_BLOCK_ROWS, height - row)
         values = masked_band.ReadAsArray(0, row, width, rows)
         reference = reference_band.ReadAsArray(0, row, width, rows)
+        if values is None or reference is None:
+            raise OutputCheckError(
+                f"read check failed: cannot read rows {row}-{row + rows - 1} "
+                "of the output or the reference"
+            )
 
         invalid = ~np.isin(values, (0, 1))
         if np.any(invalid):
@@ -235,6 +240,8 @@ class EarthEngineDownloader(ABC):
                     region=tile.geometry(),
                     file_per_band=False,
                 )
+            if not os.path.exists(self.get_download_part_filename(i)):
+                raise RuntimeError(f"Tile {i} was not downloaded")
         except Exception as e:
             self.logger.error(f"Failed to export tile {i}: {str(e)}")
             raise
@@ -262,21 +269,13 @@ class EarthEngineDownloader(ABC):
 
         tile_list = grid.toList(num_tiles)
 
-        # Handle threading
-        threads = []
-        for i in range(num_tiles):
-            thread = threading.Thread(target=self.export_tile, args=(tile_list, i))
-            threads.append(thread)
-            thread.start()
-
-            if len(threads) >= self.max_threads:
-                for t in threads:
-                    t.join()
-                threads = []
-
-        # Wait for remaining threads
-        for t in threads:
-            t.join()
+        with ThreadPoolExecutor(max_workers=self.max_threads) as pool:
+            futures = {
+                i: pool.submit(self.export_tile, tile_list, i) for i in range(num_tiles)
+            }
+        failed = [i for i, future in futures.items() if future.exception() is not None]
+        if failed:
+            raise RuntimeError(f"Failed to download tiles: {failed}")
         self.logger.info("✅ All exports completed.")
 
     def merge_and_compress_tiles(self):
@@ -413,13 +412,21 @@ class ForestMaskMixin:
         return apply_forest_mask(ee, loss_projection, binary, self.forest_asset_id)
 
     def merge_and_compress_tiles(self):
-        super().merge_and_compress_tiles()
+        final_filename = self.output_filename
+        stem, extension = os.path.splitext(final_filename)
+        self.output_filename = f"{stem}.unverified{extension}"
         try:
+            super().merge_and_compress_tiles()
             verify_output(self.output_filename, self.reference_raster)
-        except OutputCheckError as e:
-            self.logger.error(f"❌ {e}")
-            os.remove(self.output_filename)
+            os.replace(self.output_filename, final_filename)
+        except BaseException as e:
+            if isinstance(e, OutputCheckError):
+                self.logger.error(f"❌ {e}")
+            if os.path.exists(self.output_filename):
+                os.remove(self.output_filename)
             raise
+        finally:
+            self.output_filename = final_filename
 
 
 class GFWForestMaskDownloader(ForestMaskMixin, GFWDownloader):

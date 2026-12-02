@@ -66,3 +66,11 @@ def test_offending_pixel_in_the_last_block_is_caught(check, run_module):
         run_module.OutputCheckError, match=rf"subset.*row {rows - 1}, col 0"
     ):
         check(masked, reference)
+
+
+def test_unreadable_block_fails_with_a_clear_error(check, run_module, monkeypatch):
+    from osgeo import gdal
+
+    monkeypatch.setattr(gdal.Band, "ReadAsArray", lambda self, *args: None)
+    with pytest.raises(run_module.OutputCheckError, match="read check"):
+        check(zeros(), zeros())
