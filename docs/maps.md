@@ -154,7 +154,10 @@ fields keep working. Every date must be a real calendar date with a year from 19
 2100. `GET /maps` serves them in camelCase (`periodStart`, `periodEnd`,
 `datasetVersion`, `datasetReleaseDate`), always present and `null` when unknown.
 They don't take part in the analysis: changing them doesn't change any ratio, and an
-open analysis isn't recalculated because of them.
+open analysis isn't recalculated because of them. The report prints `datasetVersion`
+and `datasetReleaseDate` on each layer's scope page ("No informada por la fuente" when
+`null`), and a report already rendered in the browser is rendered again when an admin
+edits them.
 
 The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
 `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
@@ -172,9 +175,9 @@ only that layer: see "What the public app offers" in
 The attributes files hold `name` and `alias` (required) plus the optional
 `coverage`, `source`, `resolution`, `contentDate`, `updateFrequency` and
 `publishDate`. Considerations are Markdown. These are free text per language: the
-attributes' `coverage` is the geographic coverage, not the period, and `publishDate`
-is kept as it is until the report decides what it prints. The dates and version the
-report relies on are the index fields above.
+attributes' `coverage` is the geographic coverage, not the period. `publishDate` is
+shown only in stage 2's layer details modal: the report doesn't print it, and prints
+the index's dataset version and release date instead.
 
 ## Categories
 
