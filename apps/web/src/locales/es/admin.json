@@ -406,6 +406,16 @@
   "usage": {
     "title": "Uso de la aplicación",
     "subtitle": "Cómo se usa Monbo en todos los países. Las cifras cuentan sesiones del navegador, no personas: sin login, la misma persona en dos pestañas cuenta dos veces.",
+    "country": {
+      "label": "País",
+      "all": "Todos los países"
+    },
+    "downloads": {
+      "events": "Descargar eventos (CSV)",
+      "eventsError": "No se pudieron descargar los eventos. Intenta de nuevo.",
+      "pdf": "Descargar informe (PDF)",
+      "pdfError": "No se pudo generar el informe. Intenta de nuevo."
+    },
     "range": {
       "label": "Rango",
       "last30": "Últimos 30 días",
@@ -490,6 +500,20 @@
     },
     "notConfigured": "Las métricas de uso no están configuradas en este servidor.",
     "loadError": "No se pudieron cargar las cifras de uso.",
-    "chartNoData": "Sin datos en este rango."
+    "chartNoData": "Sin datos en este rango.",
+    "pdf": {
+      "title": "Uso de Monbo",
+      "range": "Del {{from}} al {{to}}",
+      "generated": "Generado el {{date}}",
+      "totals": "Totales",
+      "weeklySessions": "Sesiones por semana",
+      "week": "Semana del",
+      "shareOfSessions": "Parte de las sesiones",
+      "notes": "Notas",
+      "empty": "No hay uso en este rango.",
+      "noteSessions": "Las cifras cuentan sesiones del navegador, no personas: sin login, la misma persona en dos pestañas cuenta dos veces.",
+      "noteSessionsAcrossCountries": "Una sesión que usó varios países cuenta en cada uno.",
+      "noteSources": "La carga, la validación y el análisis los registra el servidor; las descargas las reporta el navegador."
+    }
   }
 }

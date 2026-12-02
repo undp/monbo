@@ -627,6 +627,11 @@ Every admin route works on **the session's country only**:
 - **Other countries:** an id or a job of another country answers 404, as if it
   didn't exist.
 
+The exception is usage, by design: `GET /admin/usage` (the Usage page's figures) and
+`GET /admin/usage/events` (the raw events as CSV) answer any admin with every
+country's usage, whatever the session's country. Both take an optional `country`
+filter; see `docs/maps.md`, "Usage events".
+
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because
 another handle has the file open. Metadata is written before the index, so the index

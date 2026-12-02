@@ -1,17 +1,22 @@
 "use client";
 
-import { Box, useTheme } from "@mui/material";
+import { Box, styled } from "@mui/material";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
 import { localizedPath } from "@/utils/languageChange";
 
-/** The Monbo logo, which opens the start page, and the PNUD/UNDP mark. */
+const UndpLogo = styled(Image)(({ theme }) => ({
+  width: "auto",
+  height: 32,
+  [theme.breakpoints.up("sm")]: { height: 40 },
+}));
+
+/** The Monbo logo, which opens the start page, and UNDP's official logo ("PNUD" in Spanish). */
 export const HeaderBrand: React.FC = () => {
   const { t, i18n } = useTranslation();
   const startPage = useIsStartPage();
-  const colors = useTheme().palette.landing;
 
   return (
     <Box
@@ -31,7 +36,7 @@ export const HeaderBrand: React.FC = () => {
         alt=""
         src={startPage ? "/images/Logo-white.svg" : "/images/Logo.svg"}
         height={32}
-        width={148}
+        width={113}
         priority
       />
       <Box
@@ -39,23 +44,13 @@ export const HeaderBrand: React.FC = () => {
         aria-hidden
         sx={{ width: "1px", height: 28, backgroundColor: "currentColor", opacity: 0.2 }}
       />
-      <Box
-        component="span"
+      <UndpLogo
+        alt=""
         aria-hidden
-        sx={{
-          font: "800 12px/1.05 var(--font-heading)",
-          letterSpacing: ".08em",
-          textAlign: "center",
-          backgroundColor: colors.blue,
-          color: "common.white",
-          padding: "4px 5px",
-          borderRadius: "2px",
-        }}
-      >
-        {t("common:header:brandMarkTop")}
-        <br />
-        {t("common:header:brandMarkBottom")}
-      </Box>
+        src={i18n.language === "en" ? "/images/undp-logo-en.png" : "/images/pnud-logo-es.png"}
+        height={40}
+        width={20}
+      />
     </Box>
   );
 };

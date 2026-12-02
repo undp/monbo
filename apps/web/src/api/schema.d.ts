@@ -243,11 +243,35 @@ export interface paths {
          *     session's country. The only admin route not limited to the session's country.
          *
          *     `from` and `to` are UTC days, both included; without them, the 30 days ending
-         *     today. A range over 366 days, or with `from` after `to`, gets 422. The `reports`
-         *     figures are reported by the browser; the others are recorded by the server.
-         *     Answers 503 when the server has no `USAGE_DIR`.
+         *     today. A range over 366 days, or with `from` after `to`, gets 422. With
+         *     `country`, the figures count only that country's events; `countries` lists every
+         *     country with events in the range either way. The `reports` figures are reported
+         *     by the browser; the others are recorded by the server. Answers 503 when the
+         *     server has no `USAGE_DIR`.
          */
         get: operations["get_usage_admin_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usage/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage Events
+         * @description The raw usage events of the range as CSV, one row per event, for any admin. Same
+         *     `from`, `to`, `country` and errors as `GET /admin/usage`. Events hold no farm
+         *     data, so the export doesn't either.
+         */
+        get: operations["get_usage_events_admin_usage_events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1838,6 +1862,16 @@ export interface components {
             /** Bycountry */
             byCountry: components["schemas"]["CountryUsage"][];
             /**
+             * Countries
+             * @description Every country with events in the range, whatever the filter
+             */
+            countries: string[];
+            /**
+             * Country
+             * @description The country filter: a code, "unknown", or null for every country
+             */
+            country: string | null;
+            /**
              * From
              * Format: date
              */
@@ -2339,6 +2373,8 @@ export interface operations {
                 from?: string | null;
                 /** @description Last UTC day, included */
                 to?: string | null;
+                /** @description A country code, or "unknown" for events without a country */
+                country?: string | null;
             };
             header?: never;
             path?: never;
@@ -2353,6 +2389,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotConfiguredResponse"];
+                };
+            };
+        };
+    };
+    get_usage_events_admin_usage_events_get: {
+        parameters: {
+            query?: {
+                /** @description First UTC day, included */
+                from?: string | null;
+                /** @description Last UTC day, included */
+                to?: string | null;
+                /** @description A country code, or "unknown" for events without a country */
+                country?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events, one CSV row each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */

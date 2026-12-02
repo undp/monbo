@@ -406,6 +406,16 @@
   "usage": {
     "title": "App usage",
     "subtitle": "How Monbo is used in every country. Figures count browser sessions, not people: without a login, the same person in two tabs counts twice.",
+    "country": {
+      "label": "Country",
+      "all": "All countries"
+    },
+    "downloads": {
+      "events": "Download events (CSV)",
+      "eventsError": "The events couldn't be downloaded. Try again.",
+      "pdf": "Download report (PDF)",
+      "pdfError": "The report couldn't be built. Try again."
+    },
     "range": {
       "label": "Range",
       "last30": "Last 30 days",
@@ -490,6 +500,20 @@
     },
     "notConfigured": "Usage metrics aren't configured on this server.",
     "loadError": "The usage figures could not be loaded.",
-    "chartNoData": "No data in this range."
+    "chartNoData": "No data in this range.",
+    "pdf": {
+      "title": "Monbo usage",
+      "range": "From {{from}} to {{to}}",
+      "generated": "Generated on {{date}}",
+      "totals": "Totals",
+      "weeklySessions": "Sessions per week",
+      "week": "Week of",
+      "shareOfSessions": "Share of sessions",
+      "notes": "Notes",
+      "empty": "There is no usage in this range.",
+      "noteSessions": "Figures count browser sessions, not people: without a login, the same person in two tabs counts twice.",
+      "noteSessionsAcrossCountries": "A session that used several countries counts in each one.",
+      "noteSources": "Uploads, validation and analysis are recorded by the server; downloads are reported by the browser."
+    }
   }
 }

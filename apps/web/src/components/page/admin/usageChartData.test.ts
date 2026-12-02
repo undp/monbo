@@ -48,6 +48,8 @@ const report = (countries: [string, UsageBlock][]): UsageReport => ({
   byCountry: countries.map(([country, b]) => ({ ...b, country })),
   weekly: [],
   sources: { server: [], browser: [] },
+  country: null,
+  countries: countries.map(([country]) => country),
 });
 
 const name = (code: string) => `name of ${code}`;
