@@ -530,6 +530,105 @@ describe("a farm's verdict", () => {
   });
 });
 
+describe("a farm smaller than one pixel", () => {
+  const strict = makeCategory({ thresholdPercentage: 0 });
+  const temporal = (id: number, alias: string, pixelSize = 30) =>
+    makeMap({
+      id,
+      name: alias,
+      alias,
+      pixelSize,
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+    });
+  const GFW = temporal(1, "GFW");
+  const TMF = temporal(2, "TMF");
+  const farmOf = (area: number) =>
+    makeFarm({ id: "F01", polygon: { ...F01.polygon, area } });
+  const sheetOf = async ({
+    area,
+    values,
+    maps = [GFW, TMF],
+    locale = "es",
+  }: {
+    area: number;
+    values: (number | null)[];
+    maps?: MapData[];
+    locale?: TestLocale;
+  }) => {
+    const pages = pagesText(
+      await renderReport({
+        locale,
+        farms: [farmOf(area)],
+        maps,
+        categories: [strict, frontier],
+        results: maps.map((map, i) =>
+          makeMapResults(map.id, { F01: values[i] })
+        ),
+      })
+    );
+    return pages.find((page) => page.includes("n°F01"))!;
+  };
+
+  it("is not assessable in each layer and in its verdict, never without loss", async () => {
+    const sheet = await sheetOf({ area: 40, values: [0, 0] });
+    expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
+    expect(sheet).toContain("40 m²");
+    expect(sheet).toContain("NO EVALUABLE");
+    expect(sheet).toContain("No evaluable a 30 m en GFW, TMF.");
+    expect(sheet).toContain("verifícala con imágenes de mayor resolución");
+    expect(sheet).not.toContain("SIN PÉRDIDA DETECTADA");
+    expect(sheet).not.toContain("Sin pérdida detectada");
+  });
+
+  it("requires verification, naming the layer not assessable, when another one is flagged", async () => {
+    const sheet = await sheetOf({
+      area: 400,
+      values: [0, 0.2],
+      maps: [GFW, temporal(2, "TMF", 10)],
+    });
+    expect(sheet).toContain("REQUIERE VERIFICACIÓN");
+    expect(sheet).toContain("No evaluable a 30 m en GFW.");
+  });
+
+  it("names only the layer that could not be computed as such", async () => {
+    const sheet = await sheetOf({ area: 40, values: [0, null] });
+    expect(sheet).toContain("SIN DATO");
+    expect(sheet).toContain("No se pudo calcular en TMF");
+    expect(sheet).not.toContain("No se pudo calcular en GFW");
+    expect(sheet).toContain("No evaluable a 30 m en GFW.");
+  });
+
+  it("reads in English", async () => {
+    const sheet = await sheetOf({ area: 40, values: [0, 0], locale: "en" });
+    expect(sheet).toContain("NOT ASSESSABLE AT 30 M");
+    expect(sheet).toContain("NOT ASSESSABLE");
+    expect(sheet).not.toContain("NO LOSS DETECTED");
+  });
+
+  it("keeps a farm of exactly one pixel assessable", async () => {
+    const sheet = await sheetOf({ area: 900, values: [0, 0] });
+    expect(sheet).toContain("SIN PÉRDIDA DETECTADA");
+    expect(sheet).not.toContain("No evaluable");
+    expect(sheet).not.toContain("NO EVALUABLE");
+  });
+
+  it("prints a large farm's area in hectares", async () => {
+    const sheet = await sheetOf({ area: 67074, values: [0, 0] });
+    expect(sheet).toContain("6,71 ha");
+  });
+
+  it.each([
+    ["es", "queda «No evaluable» en esa capa"],
+    ["en", "is \"Not assessable\" in that layer"],
+  ] as const)("explains the rule in the methodology in %s", async (locale, text) => {
+    const methodology = pagesText(await renderReport({ locale }))
+      .join(" ")
+      .replace(/\s+/g, " ");
+    expect(methodology).toContain(text);
+  });
+});
+
 describe("a farm's production period", () => {
   // West of UTC, where a date read as UTC midnight is still the day before.
   inTimeZone("America/Bogota");

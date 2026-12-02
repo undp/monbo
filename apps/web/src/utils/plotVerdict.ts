@@ -23,6 +23,8 @@ export interface PlotVerdictLayer {
   /** Null when the layer's category isn't among the country's categories. */
   category: Pick<LayerCategory, "temporal"> | null;
   resultClass: ResultClass;
+  /** The layer's pixel size when the farm is smaller than one pixel of it. */
+  notAssessableAt: number | null;
 }
 
 export interface PlotVerdict {
@@ -86,4 +88,19 @@ export const verdictLayerNames = (
   return stripped.map((name, i) =>
     stripped.indexOf(name) !== stripped.lastIndexOf(name) ? labels[i] : name
   );
+};
+
+/** The verdict's not-assessable layers, by pixel size, ascending: [{ size: 30, names: ["GFW", "TMF"] }]. */
+export const notAssessableGroups = (
+  layers: PlotVerdictLayer[]
+): { size: number; names: string[] }[] => {
+  const names = verdictLayerNames(layers);
+  const groups = new Map<number, string[]>();
+  layers.forEach(({ notAssessableAt }, i) => {
+    if (notAssessableAt !== null)
+      groups.set(notAssessableAt, [...(groups.get(notAssessableAt) ?? []), names[i]]);
+  });
+  return [...groups]
+    .sort(([a], [b]) => a - b)
+    .map(([size, names]) => ({ size, names }));
 };

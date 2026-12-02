@@ -184,5 +184,12 @@
     "notReported": "No informada por la fuente",
     "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
     "pdfTitle": "Reporte de análisis territorial"
+  },
+  "subPixel": {
+    "verdict": "No evaluable",
+    "verdictText": "No evaluable a {{size}} m en {{layers}}.",
+    "verifyText": "La parcela es más chica que un píxel de esas capas: verifícala con imágenes de mayor resolución antes de concluir sobre su riesgo.",
+    "rowNote": "La parcela es más chica que un píxel de esta capa ({{size}} × {{size}} m). Verifícala con imágenes de mayor resolución.",
+    "methodText": "Una parcela más chica que un píxel de una capa (por ejemplo, menos de 900 m² con píxeles de 30 m) queda «No evaluable» en esa capa: la capa no puede decir en qué parte del píxel está la pérdida. Cuenta como dato faltante, nunca como sin pérdida, y conviene verificarla con imágenes de mayor resolución."
   }
 }

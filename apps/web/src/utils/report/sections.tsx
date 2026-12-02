@@ -16,7 +16,7 @@ import { resultClassBackgroundColor, resultClassColor } from "../styling";
 import { map as pluck } from "lodash";
 import { TFunction } from "i18next";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "../geojson";
-import { parseAreaToHectares } from "../polygons";
+import { parsePolygonArea } from "../polygons";
 import {
   analysisDateTimeByLanguage,
   formatProductionPeriod,
@@ -33,6 +33,7 @@ import {
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
   classifyFarmInCategory,
+  resultScale,
   type LayerGroup,
   type ResultClass,
 } from "../layerResults";
@@ -40,6 +41,7 @@ import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
 import {
+  notAssessableGroups,
   plotVerdict,
   verdictLayerNames,
   verdictPeriod,
@@ -80,6 +82,21 @@ export interface ReportLayer {
 /** The value of `farm` for `layer`: undefined when the analysis has none. */
 const valueOf = (layer: ReportLayer, farm: FarmData) =>
   layer.results.farmResults.find(({ farmId }) => farmId === farm.id)?.value;
+
+const resultOf = (
+  layer: ReportLayer,
+  farm: FarmData,
+  category: LayerCategory | null,
+  t: TFunction,
+  language: string
+) =>
+  layerResult(
+    valueOf(layer, farm),
+    category,
+    t,
+    language,
+    resultScale(farm, layer.map)
+  );
 
 const categoryName = (
   category: LayerCategory | null,
@@ -374,7 +391,7 @@ const DataItem = ({
 const farmArea = (farm: FarmData, t: TFunction, language: string) =>
   // -1 (or null) means the area could not be computed: never print it as a value.
   farm.polygon.area && farm.polygon.area > 0
-    ? parseAreaToHectares(farm.polygon.area, 2, false, language)
+    ? parsePolygonArea(farm.polygon.area, language)
     : t("common:na");
 
 const LayerResultRow = ({
@@ -423,6 +440,11 @@ const LayerResultRow = ({
         {productionCoverageText(coverage, t, language)}
       </Text>
     )}
+    {result.notAssessableAt !== null && (
+      <Text style={[styles.coverageNote, styles.smallLightText]}>
+        {t("reportGeneration:subPixel:rowNote", { size: result.notAssessableAt })}
+      </Text>
+    )}
   </View>
 );
 
@@ -432,14 +454,39 @@ const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
     names
       .filter((_, i) => verdict.layers[i].resultClass === resultClass)
       .join(", ");
+  const groups = notAssessableGroups(verdict.layers);
+  const notAssessableText = groups.length
+    ? [
+        ...groups.map(({ size, names }) =>
+          t("reportGeneration:subPixel:verdictText", {
+            size,
+            layers: names.join(", "),
+          })
+        ),
+        t("reportGeneration:subPixel:verifyText"),
+      ]
+    : [];
   if (verdict.resultClass === "flagged")
-    return t("reportGeneration:plotVerdict:flaggedText", {
-      layers: namesOf("flagged"),
-    });
-  if (verdict.resultClass === "unknown")
-    return t("reportGeneration:plotVerdict:unknownText", {
-      layers: namesOf("unknown"),
-    });
+    return [
+      t("reportGeneration:plotVerdict:flaggedText", {
+        layers: namesOf("flagged"),
+      }),
+      ...notAssessableText,
+    ].join(" ");
+  if (verdict.resultClass === "unknown") {
+    const unmeasured = names
+      .filter((_, i) => {
+        const { resultClass, notAssessableAt } = verdict.layers[i];
+        return resultClass === "unknown" && notAssessableAt === null;
+      })
+      .join(", ");
+    return [
+      ...(unmeasured
+        ? [t("reportGeneration:plotVerdict:unknownText", { layers: unmeasured })]
+        : []),
+      ...notAssessableText,
+    ].join(" ");
+  }
   const { periods, same } = verdictPeriod(verdict.layers, t);
   if (same)
     return t("reportGeneration:plotVerdict:okText", {
@@ -452,6 +499,12 @@ const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
       .join(", "),
   });
 };
+
+const onlyNotAssessable = (verdict: PlotVerdict) =>
+  verdict.resultClass === "unknown" &&
+  verdict.layers
+    .filter(({ resultClass }) => resultClass === "unknown")
+    .every(({ notAssessableAt }) => notAssessableAt !== null);
 
 const PlotVerdictCard = ({
   verdict,
@@ -466,7 +519,9 @@ const PlotVerdictCard = ({
         {t("reportGeneration:plotVerdict:title")}
       </Text>
       <ResultChip resultClass={verdict.resultClass}>
-        {t(`reportGeneration:plotVerdict:${verdict.resultClass}`)}
+        {onlyNotAssessable(verdict)
+          ? t("reportGeneration:subPixel:verdict")
+          : t(`reportGeneration:plotVerdict:${verdict.resultClass}`)}
       </ResultChip>
     </View>
     <Text style={styles.bodyText}>{verdictSentence(verdict, t)}</Text>
@@ -497,7 +552,7 @@ export const FarmSheetPage = ({
     category,
     layers: layers.map((layer) => ({
       layer,
-      result: layerResult(valueOf(layer, farm), category, t, language),
+      result: resultOf(layer, farm, category, t, language),
     })),
   }));
   const classes = results.map(({ layers }) =>
@@ -510,6 +565,7 @@ export const FarmSheetPage = ({
         map: layer.map,
         category,
         resultClass: result.resultClass,
+        notAssessableAt: result.notAssessableAt,
       }))
     )
   );
@@ -709,7 +765,7 @@ export const MapPage = ({
   imageBlobUrl: string | null;
   satelliteBackground: boolean;
 }) => {
-  const result = layerResult(valueOf(layer, farm), layer.category, t, language);
+  const result = resultOf(layer, farm, layer.category, t, language);
   return (
     <Page size="A4" style={styles.contentPage}>
       <PageTitle eyebrow={t("reportGeneration:mapPage:eyebrow")}>
@@ -864,6 +920,9 @@ export const MethodologyPage = ({
       <Text style={styles.bodyText}>{m("findingRequired")}</Text>
       <Text style={styles.bodyText}>{m("thresholdText")}</Text>
       <Text style={styles.bodyText}>{m("noDataText")}</Text>
+      <Text style={styles.bodyText}>
+        {t("reportGeneration:subPixel:methodText")}
+      </Text>
 
       <Text style={styles.sectionHeadingText}>
         {t("reportGeneration:plotVerdict:title")}

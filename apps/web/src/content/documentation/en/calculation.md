@@ -51,6 +51,10 @@ A farm gets **no data (N/A)**, instead of 0%, when it can't be measured:
 
 On the analysis map it is listed in its own tab, **No data**, with N/A, and the counter of farms without findings leaves it out. It is not a result without findings: it couldn't be measured.
 
+:::details[More detail: a farm smaller than one pixel]
+A farm smaller than one pixel (under 900 m² with 30 m pixels) is **Not assessable**: it counts as no data and should be verified with higher-resolution imagery.
+:::
+
 :::details[More detail: Gauss's formula step by step]
 The 300 m² piece of the example has its corners at (0, 0), (30, 0), (30, 5) and (0, 15), in metres. Each edge adds one term:
 
