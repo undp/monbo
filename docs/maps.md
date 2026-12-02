@@ -70,6 +70,15 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
   ([suggested_deployment.md](suggested_deployment.md#starting-an-environments-layers-over)).
 - **The rollups** are rebuilt from the events whenever they are missing or out of
   date, so `usage/rollups/` can always be deleted.
+- **Filtering and exporting:** the Usage page shows every country or one
+  (`GET /admin/usage?country=<CC>`, `unknown` for events without a country).
+  "Download events (CSV)" calls `GET /admin/usage/events` with the same `from`, `to`
+  and `country`: one row per event, read from the event files (never the rollups),
+  ordered by time, with the columns `at`, `type`, `outcome`, `source`, `session`,
+  `country`, `module`, `farms`, `polygons`, `points`, `invalidFarms`, `maps` and
+  `format`. It holds exactly what the events hold, so no farm data either.
+  "Download report (PDF)" is built in the browser from the figures already on the
+  page and is not recorded as an event.
 
 ### Flat layout (legacy)
 
