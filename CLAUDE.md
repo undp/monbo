@@ -43,8 +43,8 @@ Invariants that decide what counts as a bug:
   `docs/polygon_area_calculation.md`.
 - **The PDF report is built in the browser.** The API only produces images and tiles.
 - **The admin (`/admin`) is opt-in.** It needs `ADMIN_SESSION_SECRET` and the per-country
-  layout. Its routes reach only the session's country, except `GET /admin/usage`, which shows
-  every country's usage to any admin by design. See `docs/architecture.md`.
+  layout. Its routes reach only the session's country, except `GET /admin/usage` and
+  `GET /admin/usage/events`, which show every country's usage to any admin by design. See `docs/architecture.md`.
 
 ## Commands
 
@@ -162,7 +162,8 @@ never renumber or reuse one.
   - The token is HMAC-signed with `ADMIN_SESSION_SECRET` (at least 32 bytes) and rechecked
     against `countries.json` on every call.
   - `ADMIN_ALLOWED_ORIGIN` restricts the admin's origin. A new admin route stays scoped to the
-    token's country unless its spec says otherwise, as `GET /admin/usage` does.
+    token's country unless its spec says otherwise, as `GET /admin/usage` and
+    `GET /admin/usage/events` do.
   - Passkeys never go in `.env` or in the repo. See `docs/architecture.md` and `docs/maps.md`.
 - **Secrets reach the app only through environment variables.**
   - These are secrets: `GCP_MAPS_PLATFORM_SIGNATURE_SECRET`, `ADMIN_SESSION_SECRET` and
