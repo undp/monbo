@@ -3,6 +3,7 @@ import {
   classifyResult,
   type ClassificationRule,
   type ResultClass,
+  type ResultScale,
 } from "./layerResults";
 
 const RESULT_CLASS_COLORS: Record<ResultClass, string> = {
@@ -27,10 +28,12 @@ export const resultClassBackgroundColor = (resultClass: ResultClass) =>
 // missing) reads as no data.
 export const getResultChipColor = (
   value: number | null | undefined,
-  rule: ClassificationRule | null
-) => resultClassColor(classifyResult(value, rule));
+  rule: ClassificationRule | null,
+  scale: ResultScale | null
+) => resultClassColor(classifyResult(value, rule, scale));
 
 export const getResultChipBackgroundColor = (
   value: number | null | undefined,
-  rule: ClassificationRule | null
-) => resultClassBackgroundColor(classifyResult(value, rule));
+  rule: ClassificationRule | null,
+  scale: ResultScale | null
+) => resultClassBackgroundColor(classifyResult(value, rule, scale));

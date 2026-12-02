@@ -197,7 +197,7 @@ export const buildLayerSheets = async (
   const polygonsParsedData = farmsData.map((farm) => [
     ...farmToTemplateRow(farm),
     ...columns.flatMap(({ result }) => {
-      const farmResult = result(farm.id);
+      const farmResult = result(farm);
       return [findingPercentCell(farmResult), farmResult.label];
     }),
   ]);

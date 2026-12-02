@@ -3,13 +3,16 @@ import type { TFunction } from "i18next";
 import { createTestI18n } from "@/test/i18n";
 import {
   makeCategory,
+  makeFarm,
   makeFrontierCategory,
   makeMap,
+  makeMapResults,
 } from "@/test/factories";
 import {
   categoryLayerName,
   findingPercentCell,
   layerResult,
+  layerResultColumns,
 } from "./layerCategories";
 
 const tFor = async (locale: "es" | "en") =>
@@ -21,13 +24,13 @@ const frontier = makeFrontierCategory();
 describe("layerResult", () => {
   it("reads a required category by what lies outside its layer", async () => {
     const t = await tFor("es");
-    const result = layerResult(0.82, frontier, t, "es");
+    const result = layerResult(0.82, frontier, t, "es", null);
     expect(result.resultClass).toBe("flagged");
     expect(result.finding).toBeCloseTo(0.18);
     expect(result.findingText).toBe("18%");
     expect(result.label).toBe("Fuera de la frontera agrícola");
 
-    expect(layerResult(1, frontier, t, "es")).toMatchObject({
+    expect(layerResult(1, frontier, t, "es", null)).toMatchObject({
       resultClass: "ok",
       findingText: "0%",
       label: "Dentro de la frontera agrícola",
@@ -36,12 +39,12 @@ describe("layerResult", () => {
 
   it("uses the category's labels in the report's language", async () => {
     const t = await tFor("en");
-    expect(layerResult(0.01, deforestation, t, "en")).toMatchObject({
+    expect(layerResult(0.01, deforestation, t, "en", null)).toMatchObject({
       resultClass: "ok",
       findingText: "< 2%",
       label: "Deforestation-free",
     });
-    expect(layerResult(0.05, deforestation, t, "en")).toMatchObject({
+    expect(layerResult(0.05, deforestation, t, "en", null)).toMatchObject({
       resultClass: "flagged",
       findingText: "5%",
       label: "With deforestation",
@@ -50,7 +53,7 @@ describe("layerResult", () => {
 
   it("never reads a finding below the whole farm as 100% in the report and exports", async () => {
     const t = await tFor("es");
-    expect(layerResult(0.9995, deforestation, t, "es")).toMatchObject({
+    expect(layerResult(0.9995, deforestation, t, "es", null)).toMatchObject({
       resultClass: "flagged",
       findingText: "> 99,9%",
     });
@@ -59,22 +62,74 @@ describe("layerResult", () => {
   it("says No data for a null or missing result", async () => {
     const t = await tFor("es");
     for (const value of [null, undefined]) {
-      expect(layerResult(value, deforestation, t, "es")).toEqual({
+      expect(layerResult(value, deforestation, t, "es", null)).toEqual({
         resultClass: "unknown",
         finding: null,
         findingText: "Sin dato",
         label: "Sin dato",
+        notAssessableAt: null,
       });
     }
   });
 
   it("never classifies a layer without a known category", async () => {
     const t = await tFor("en");
-    expect(layerResult(0.5, null, t, "en")).toEqual({
+    expect(layerResult(0.5, null, t, "en", null)).toEqual({
       resultClass: "unknown",
       finding: null,
       findingText: "No data",
       label: "No data",
+      notAssessableAt: null,
+    });
+  });
+
+  it("is not assessable for a farm smaller than one pixel of the layer", async () => {
+    const scale = { farmArea: 40, pixelSize: 30 };
+    const es = await tFor("es");
+    for (const value of [0, 1]) {
+      expect(layerResult(value, deforestation, es, "es", scale)).toEqual({
+        resultClass: "unknown",
+        finding: null,
+        findingText: "No evaluable a 30 m",
+        label: "No evaluable a 30 m",
+        notAssessableAt: 30,
+      });
+    }
+    const en = await tFor("en");
+    expect(layerResult(0, deforestation, en, "en", scale)).toMatchObject({
+      resultClass: "unknown",
+      label: "Not assessable at 30 m",
+    });
+  });
+
+  it("reads the same farm as assessable on a finer layer", async () => {
+    const t = await tFor("es");
+    expect(
+      layerResult(0, deforestation, t, "es", { farmArea: 400, pixelSize: 10 })
+    ).toMatchObject({ resultClass: "ok", notAssessableAt: null });
+  });
+});
+
+describe("layerResultColumns", () => {
+  it("reads each farm with its own area against the layer's pixel", async () => {
+    const t = await tFor("es");
+    const [column] = layerResultColumns(
+      [makeMapResults(1, { S: 0, M: 0 })],
+      [makeMap({ id: 1, pixelSize: 30 })],
+      [deforestation],
+      t,
+      "es"
+    );
+    const farmOf = (id: string, area: number) =>
+      makeFarm({ id, polygon: { ...makeFarm().polygon, area } });
+    expect(column.result(farmOf("S", 40))).toMatchObject({
+      resultClass: "unknown",
+      label: "No evaluable a 30 m",
+      notAssessableAt: 30,
+    });
+    expect(column.result(farmOf("M", 900))).toMatchObject({
+      resultClass: "ok",
+      notAssessableAt: null,
     });
   });
 });
@@ -96,16 +151,16 @@ describe("findingPercentCell", () => {
   it("is the finding in percent, without floating-point noise", async () => {
     const t = await tFor("es");
     // 1 − 0.82 is 0.18000000000000005
-    expect(findingPercentCell(layerResult(0.82, frontier, t, "es"))).toBe(18);
-    expect(findingPercentCell(layerResult(0.977, deforestation, t, "es"))).toBe(97.7);
-    expect(findingPercentCell(layerResult(0.000015, deforestation, t, "es"))).toBe(
+    expect(findingPercentCell(layerResult(0.82, frontier, t, "es", null))).toBe(18);
+    expect(findingPercentCell(layerResult(0.977, deforestation, t, "es", null))).toBe(97.7);
+    expect(findingPercentCell(layerResult(0.000015, deforestation, t, "es", null))).toBe(
       0.0015
     );
   });
 
   it("is No data, as text, without a result", async () => {
     const t = await tFor("en");
-    expect(findingPercentCell(layerResult(null, deforestation, t, "en"))).toBe(
+    expect(findingPercentCell(layerResult(null, deforestation, t, "en", null))).toBe(
       "No data"
     );
   });

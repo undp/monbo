@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeCategory, makeFrontierCategory, makeMap, makeMapResults } from "@/test/factories";
+import { notAssessableAt } from "./layerResults";
 import { farmCategoryResults } from "./farmCategoryResults";
 
 const deforestation = makeCategory({ thresholdPercentage: 1 });
@@ -9,9 +10,13 @@ const tmf = makeMap({ id: 2, alias: "TMF" });
 const upra = makeMap({ id: 5, alias: "UPRA", categoryId: frontier.id });
 const orphan = makeMap({ id: 9, alias: "X", categoryId: "gone" });
 
-const summary = (values: Record<number, number | null>, layers = [gfw, tmf, upra]) =>
+const summary = (
+  values: Record<number, number | null>,
+  layers = [gfw, tmf, upra],
+  area = 10_000
+) =>
   farmCategoryResults(
-    [{ id: "F01" }],
+    [{ id: "F01", polygon: { area } }],
     Object.entries(values).map(([mapId, value]) =>
       makeMapResults(Number(mapId), { F01: value })
     ),
@@ -34,6 +39,14 @@ describe("farmCategoryResults", () => {
 
     expect(def.resultClass).toBe("unknown");
     expect(def.layers[1]).toMatchObject({ value: null, resultClass: "unknown" });
+  });
+
+  it("is no data for a farm smaller than one pixel, with its scale", () => {
+    const [def] = summary({ 1: 0 }, [gfw], 40);
+
+    expect(def.resultClass).toBe("unknown");
+    expect(def.layers[0].resultClass).toBe("unknown");
+    expect(notAssessableAt(def.layers[0].scale)).toBe(30);
   });
 
   it("only counts the layers given: an unticked layer is left out", () => {

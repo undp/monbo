@@ -137,7 +137,7 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
       const feature = generateGeoJsonFeature(farm);
       const results: Record<string, string> = {};
       columns.forEach(({ findingHeader, resultHeader, result }) => {
-        const { findingText, label } = result(farm.id);
+        const { findingText, label } = result(farm);
         results[findingHeader] = findingText;
         results[resultHeader] = label;
       });

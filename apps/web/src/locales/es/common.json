@@ -290,6 +290,7 @@
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
+    "notAssessable": "No evaluable a {{size}} m",
     "sheetName": "Análisis territorial"
   },
   "dataTable": {

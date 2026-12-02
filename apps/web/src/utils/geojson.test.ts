@@ -329,6 +329,25 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
     ]);
   });
 
+  it("writes a farm smaller than the layer's pixel as not assessable, in English", async () => {
+    const small = makeFarm({
+      id: "SMALL",
+      polygon: { ...makeFarm().polygon, area: 40 },
+    });
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [small],
+      [makeMapResults(1, { SMALL: 0 })],
+      [makeMap({ id: 1, alias: "GFW", pixelSize: 30 })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      await tFor("en"),
+      "en"
+    );
+    expect(data.features[0].properties).toMatchObject({
+      "Deforestation · GFW — % finding": "Not assessable at 30 m",
+      "Deforestation · GFW — Result": "Not assessable at 30 m",
+    });
+  });
+
   it("reads a required category by what lies outside its layer, in English", async () => {
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" })],
