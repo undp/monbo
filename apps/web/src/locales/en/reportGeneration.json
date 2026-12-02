@@ -84,7 +84,7 @@
     "productionPeriodRange": "{{start}} to {{end}}",
     "country": "Country",
     "region": "Region",
-    "totalArea": "Total Area (ha)"
+    "totalArea": "Total area"
   },
   "coverPage": {
     "titleFirstLine": "Territorial",

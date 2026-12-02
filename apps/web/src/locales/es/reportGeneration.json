@@ -84,7 +84,7 @@
     "productionPeriodRange": "{{start}} a {{end}}",
     "country": "País",
     "region": "Región",
-    "totalArea": "Superficie total (ha)"
+    "totalArea": "Superficie total"
   },
   "coverPage": {
     "titleFirstLine": "Reporte de análisis",
