@@ -501,7 +501,10 @@
       "week": "Week of",
       "shareOfSessions": "Share of sessions",
       "notes": "Notes",
-      "empty": "There is no usage in this range."
+      "empty": "There is no usage in this range.",
+      "noteSessions": "Figures count browser sessions, not people: without a login, the same person in two tabs counts twice.",
+      "noteSessionsAcrossCountries": "A session that used several countries counts in each one.",
+      "noteSources": "Uploads, validation and analysis are recorded by the server; downloads are reported by the browser."
     }
   }
 }

@@ -35,6 +35,19 @@ const MAX_LABELLED_WEEKS = 14;
 const errorTotal = (block: { errors: UsageBlock["upload"]["errors"] }) =>
   block.errors.invalid_input + block.errors.server_error;
 
+const hasEvents = (block: UsageBlock) =>
+  block.sessions +
+    block.upload.ok +
+    errorTotal(block.upload) +
+    block.validation.ok +
+    errorTotal(block.validation) +
+    block.analysis.ok +
+    errorTotal(block.analysis) +
+    block.reports.requested +
+    downloaded(block) +
+    block.reports.downloadErrors >
+  0;
+
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <View style={styles.section}>
     <Text style={styles.sectionTitle}>{title}</Text>
@@ -92,7 +105,7 @@ export const UsageReportPage = ({
       timeZone: "UTC",
     }).format(new Date(`${weekStart}T00:00:00Z`));
 
-  const empty = report.totals.sessions === 0;
+  const empty = !hasEvents(totals);
   const sessionsSum = report.byCountry.reduce((sum, row) => sum + row.sessions, 0);
   const sessionsSeries = weeklySeries(weekly, "sessions");
   const weeklyMax = Math.max(0, ...sessionsSeries);
@@ -335,8 +348,11 @@ export const UsageReportPage = ({
         )}
 
         <Section title={t("admin:usage:pdf:notes")}>
-          <Text style={styles.note}>{t("admin:usage:subtitle")}</Text>
-          <Text style={styles.note}>{t("admin:usage:shares:subtitle")}</Text>
+          <Text style={styles.note}>{t("admin:usage:pdf:noteSessions")}</Text>
+          {country === null && (
+            <Text style={styles.note}>{t("admin:usage:pdf:noteSessionsAcrossCountries")}</Text>
+          )}
+          <Text style={styles.note}>{t("admin:usage:pdf:noteSources")}</Text>
           <Text style={styles.note}>{t("admin:usage:outcomes:subtitle")}</Text>
         </Section>
     </Page>

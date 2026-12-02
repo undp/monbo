@@ -153,6 +153,43 @@ describe("UsageReportPage", () => {
   });
 });
 
+describe("UsageReportPage without sessions", () => {
+  it("keeps the sections when events have no session", async () => {
+    const withUploads = block({ upload: { ...busy.upload, ok: 3 } });
+    const lines = await textOf(
+      "en",
+      report({
+        totals: withUploads,
+        byCountry: [],
+        weekly: [{ ...withUploads, weekStart: "2026-11-02" }],
+      }),
+      null
+    );
+
+    expect(lines).not.toContain("There is no usage in this range.");
+    expect(lines).toContain("Usage funnel");
+    expect(lines).toContain("Sessions per week");
+  });
+});
+
+describe("UsageReportPage notes", () => {
+  it("does not mention every country in a single-country PDF", async () => {
+    const lines = await textOf("en", report({ country: "CR" }), "CR");
+    const all = lines.join(" ").toLowerCase();
+
+    expect(all).not.toContain("all countries");
+    expect(all).not.toContain("every country");
+    expect(all).not.toContain("several countries");
+    expect(all).toContain("browser sessions, not people");
+  });
+
+  it("explains sessions across countries only in the all-countries PDF", async () => {
+    const lines = (await textOf("en", report(), null)).join(" ");
+
+    expect(lines).toContain("counts in each one");
+  });
+});
+
 describe("usageReportFileName", () => {
   it("names the range, and the country when there is one", () => {
     expect(usageReportFileName("2026-11-01", "2026-11-30", null)).toBe(

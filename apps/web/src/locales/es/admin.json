@@ -501,7 +501,10 @@
       "week": "Semana del",
       "shareOfSessions": "Parte de las sesiones",
       "notes": "Notas",
-      "empty": "No hay uso en este rango."
+      "empty": "No hay uso en este rango.",
+      "noteSessions": "Las cifras cuentan sesiones del navegador, no personas: sin login, la misma persona en dos pestañas cuenta dos veces.",
+      "noteSessionsAcrossCountries": "Una sesión que usó varios países cuenta en cada uno.",
+      "noteSources": "La carga, la validación y el análisis los registra el servidor; las descargas las reporta el navegador."
     }
   }
 }
