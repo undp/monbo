@@ -98,17 +98,17 @@ const renderReport = async ({
   farms = [F01, F02, F03],
   results = RESULTS,
   categories = CATEGORIES,
-  maps = MAPS,
   satelliteBackground = false,
   excludedFarms = [],
+  maps = MAPS,
 }: {
   locale?: TestLocale;
   farms?: FarmData[];
   results?: LayerAnalysisMapResults[];
   categories?: LayerCategory[];
-  maps?: MapData[];
   satelliteBackground?: boolean;
   excludedFarms?: ReportExcludedFarm[];
+  maps?: MapData[];
 } = {}) =>
   ReportDocument({
     farmsData: farms,
@@ -316,7 +316,7 @@ describe("a farm's sheet", () => {
 
   it("shows a null result as No data, without a finding", async () => {
     const sheet = sheetOf(pagesText(await renderReport()), "F01");
-    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) 2020–2023 SIN DATO/);
+    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) Período de cobertura: no informado por la fuente SIN DATO/);
     // Deforestation has no flagged layer but one without data: not "free"
     expect(sheet).toMatch(/Deforestación SIN DATO/);
   });
@@ -532,6 +532,40 @@ describe("the scope and limits pages", () => {
     ).filter((page) => page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS"));
     expect(pages).toHaveLength(4);
     expect(pages.at(-1)).toContain("Categoría : Frontera agrícola");
+  });
+});
+
+describe("a layer's coverage period", () => {
+  const datedGfw = makeMap({
+    ...gfw,
+    periodStart: "2021-01-01",
+    periodEnd: "2023-12-31",
+  });
+
+  it("is the years of its coverage dates on the sheet, the methodology and the scope page", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [datedGfw, tmf, runap, upra], farms: [F01] })
+    );
+    const sheet = pages.find((page) => page.startsWith("FICHA DEL POLÍGONO"))!;
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    const scope = pages.find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Global Forest Watch")
+    )!;
+    expect(sheet).toMatch(/Global Forest Watch \(GFW\) 2021–2023/);
+    expect(methodology).toMatch(/Global Forest Watch \(GFW\).* 2021–2023/);
+    expect(scope).toContain("Período de cobertura 2021–2023");
+    expect(pages.join(" ")).not.toContain("2020–2023");
+  });
+
+  it("is not reported on the scope page of a layer without dates", async () => {
+    const scope = pagesText(await renderReport({ farms: [F01] })).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(scope).toContain("Período de cobertura No informado por la fuente");
   });
 });
 

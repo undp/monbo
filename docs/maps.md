@@ -156,8 +156,42 @@ fields keep working. Every date must be a real calendar date with a year from 19
 They don't take part in the analysis: changing them doesn't change any ratio, and an
 open analysis isn't recalculated because of them.
 
-The report does read `period_end`. For each layer of a temporal category, the farm
-sheet and the map pages compare it with the last day of the farm's production period
+The web labels every layer with its **coverage period**, built from `periodStart` and
+`periodEnd`, never from `baseline` / `compared_against`: the years read as if the
+baseline year's loss were counted ("2020–2023"), while GFW and TMF count loss from
+2021 only. One helper writes the label everywhere (`coveragePeriod` and
+`coveragePeriodText` in `apps/web/src/utils/layerCatalog.ts`, texts in the
+`coveragePeriod` block of `locales/{es,en}/common.json`):
+
+| The layer has | Label |
+|---|---|
+| Both dates | The two years, "2021–2023", or one year when both fall in the same year |
+| Only `periodStart` / only `periodEnd` | "Desde 2021" / "Hasta 2023" |
+| Years (`baseline` or `compared_against`) but no usable date | "Período de cobertura: no informado por la fuente" |
+| No years and no dates (a non-temporal category) | Its attributes' `contentDate`, or nothing |
+
+Only the year of each date is shown, and a date that isn't `yyyy-mm-dd` counts as
+unknown. A layer with years and no dates is never given its analysis years as a
+fallback: until its admin fills the period, it reads "no informado por la fuente"
+(today, the national layers). The label appears in:
+
+- the report: under the layer's name in each farm sheet, in the methodology's layers
+  table, and as a "Período de cobertura" row in each layer's scope and limits page;
+- the stage 2 layer picker, on each layer card. A label that isn't a year range
+  ("no informado…", a `contentDate`) is cut to the card's width and shows in full in
+  a tooltip;
+- the map legend of the results, as "Período de cobertura: 2021–2023", shown only for
+  a layer with years (it replaced "Línea base de 2020 comparada con datos de 2023");
+- the layers table of the methodology page (`/documentation#layers`), with the
+  `contentDate` below it when that isn't already the label.
+
+A column or row that already says "Período" drops the "Período de cobertura:" prefix.
+The layer's alias keeps its own years ("GFW 2020-2023"), so it can differ from the
+period shown next to it. The admin's layer list still shows the index years, which
+are what its form edits.
+
+The report also compares `period_end` with the production date. For each layer of a
+temporal category, the farm sheet and the map pages compare it with the last day of the farm's production period
 and print "Cobertura incompleta" with the gap in calendar months when production ends
 later, or "Cobertura de la capa no informada por la fuente" when `period_end` is
 `null`. A temporal layer without `period_end` on a share therefore prints the "no

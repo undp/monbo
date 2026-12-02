@@ -33,6 +33,7 @@ import {
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
+import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
 import { assetUrl } from "./assets";
 import { Considerations } from "./considerations";
@@ -89,12 +90,6 @@ const categoryHeaderStyle = (category: LayerCategory | null) => [
   styles.categoryCardHeader,
   { backgroundColor: categoryTints(category?.color).faintBackground },
 ];
-
-/** Baseline–comparison year, or the content date for a non-temporal layer. */
-const layerPeriod = (map: MapData, t: TFunction) =>
-  map.baseline !== null && map.comparedAgainst !== null
-    ? `${map.baseline}–${map.comparedAgainst}`
-    : map.contentDate ?? t("common:na");
 
 const Footer = ({ t, numbered = true }: { t: TFunction; numbered?: boolean }) => (
   <View style={styles.footer} fixed>
@@ -362,7 +357,10 @@ const LayerResultRow = ({
     <View style={styles.layerResultRow}>
       <View style={styles.layerResultName}>
         <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
-        <Text style={styles.smallLightText}>{layerPeriod(layer.map, t)}</Text>
+        <Text style={styles.smallLightText}>
+          {coveragePeriodText(coveragePeriod(layer.map), t, "standalone") ??
+            t("common:na")}
+        </Text>
       </View>
       <View style={styles.layerResultFinding}>
         {result.finding !== null && (
@@ -842,7 +840,7 @@ export const MethodologyPage = ({
                 layerLabel(map),
                 categoryName(category, t, language),
                 map.source ?? t("common:na"),
-                layerPeriod(map, t),
+                coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na"),
                 map.resolution ?? t("common:na"),
               ]}
             />
@@ -859,6 +857,7 @@ const SCOPE_ATTRIBUTES = [
   "coverage",
   "source",
   "resolution",
+  "coveragePeriod",
   "contentDate",
   "updateFrequency",
   "publishDate",
@@ -911,7 +910,11 @@ export const LayerScopePages = ({
                 ],
               }}
             >
-              <Text>{t(`territorialAnalysis:mapsInfoModal:${attribute}`)}</Text>
+              <Text>
+                {attribute === "coveragePeriod"
+                  ? t("common:coveragePeriod:title")
+                  : t(`territorialAnalysis:mapsInfoModal:${attribute}`)}
+              </Text>
               {attribute === "references" ? (
                 <View>
                   {map.references.length > 0 ? (
@@ -939,6 +942,10 @@ export const LayerScopePages = ({
                     <Text>{t("common:na")}</Text>
                   )}
                 </View>
+              ) : attribute === "coveragePeriod" ? (
+                <Text>
+                  {coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na")}
+                </Text>
               ) : (
                 <Text>{map[attribute] ?? t("common:na")}</Text>
               )}

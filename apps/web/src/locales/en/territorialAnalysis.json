@@ -1,6 +1,5 @@
 {
   "searchPlaceholder": "Search by polygon or producer",
-  "mapFooter": "{{baselineYear}} baseline compared to {{comparedToYear}} data",
   "uploadDataPage": {
     "loadingText": "Loading the data",
     "recalculatingText": "A layer changed. Recalculating the analysis…",
