@@ -195,10 +195,6 @@ export const styles = StyleSheet.create({
     color: "#8A5300",
     fontWeight: 500,
   },
-  coverageNoteUnknown: {
-    color: "#000000",
-    opacity: 0.6,
-  },
   layerResultName: {
     flex: 1,
     paddingRight: 8,

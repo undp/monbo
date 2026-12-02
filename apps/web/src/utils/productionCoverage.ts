@@ -1,8 +1,6 @@
 import type { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { shortFormatDateByLanguage } from "./dates";
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+import { DATE_ONLY, shortFormatDateByLanguage } from "./dates";
 
 /** How a layer's coverage compares with a farm's production period. */
 export type ProductionCoverage =
@@ -28,7 +26,7 @@ export const productionCoverage = (
   category: LayerCategory | null
 ): ProductionCoverage | null => {
   if (!category?.temporal) return null;
-  if (periodEnd === null || !ISO_DAY.test(periodEnd)) return { kind: "unknown" };
+  if (periodEnd === null || !DATE_ONLY.test(periodEnd)) return { kind: "unknown" };
   if (productionEnd <= periodEnd) return null;
   const months = monthIndex(productionEnd) - monthIndex(periodEnd);
   return {

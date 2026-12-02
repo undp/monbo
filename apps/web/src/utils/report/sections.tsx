@@ -382,7 +382,7 @@ const LayerResultRow = ({
           styles.coverageNote,
           coverage.kind === "incomplete"
             ? styles.coverageNoteIncomplete
-            : styles.coverageNoteUnknown,
+            : styles.smallLightText,
         ]}
       >
         {productionCoverageText(coverage, t, language)}

@@ -467,9 +467,9 @@ describe("a layer's coverage against the production date", () => {
     expect(incomplete).toContain("Cobertura incompleta");
     expect(covered).not.toContain("Cobertura incompleta");
     expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
-    expect(incomplete.match(/\d de 3 categorías sin observaciones/)?.[0]).toBe(
-      covered.match(/\d de 3 categorías sin observaciones/)?.[0]
-    );
+    // Deforestation and protected areas ok, the agricultural frontier flagged
+    expect(incomplete).toContain("2 de 3 categorías sin observaciones");
+    expect(covered).toContain("2 de 3 categorías sin observaciones");
   });
 
   it("shows the same line on the layer's map page", async () => {
