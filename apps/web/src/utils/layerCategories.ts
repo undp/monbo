@@ -73,7 +73,8 @@ export const layerResult = (
   }
   const rule = categoryRule(category);
   const resultClass = classifyResult(value, rule, scale);
-  // classifyResult is "unknown" only for null, handled above
+  // classifyResult is "unknown" only for a null value or a not-assessable farm,
+  // both handled above
   const labelClass = resultClass === "flagged" ? "flagged" : "ok";
   return {
     resultClass,

@@ -5,7 +5,8 @@ import { useVisibleDataForAnalysisPage } from "./useVisibleDataForAnalysisPage";
 
 /**
  * Per layer, how many farms are `ok` under the layer's category, or null when no
- * farm of that layer has a result (or the layer's category is missing).
+ * farm of that layer has a result or every farm is not assessable (or the layer's
+ * category is missing).
  */
 export const useNoObservationsCountByMap = () => {
   const { farmsData, territorialAnalysisResults } = useVisibleDataForAnalysisPage();
