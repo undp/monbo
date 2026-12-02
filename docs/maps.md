@@ -156,6 +156,14 @@ fields keep working. Every date must be a real calendar date with a year from 19
 They don't take part in the analysis: changing them doesn't change any ratio, and an
 open analysis isn't recalculated because of them.
 
+The report does read `period_end`. For each layer of a temporal category, the farm
+sheet and the map pages compare it with the last day of the farm's production period
+and print "Cobertura incompleta" with the gap in calendar months when production ends
+later, or "Cobertura de la capa no informada por la fuente" when `period_end` is
+`null`. A temporal layer without `period_end` on a share therefore prints the "no
+informada" line on every farm sheet until its country's admin fills it in the layer
+form. The line never changes a result or a verdict (see `docs/onboarding.md`, step 8).
+
 The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
 `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
 pages) and leaves the national layers as `null`. Neither provider gives a publication
