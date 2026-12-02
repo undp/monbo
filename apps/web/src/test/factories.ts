@@ -5,6 +5,7 @@ import type {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import type { RuntimeConfig } from "@/config/runtime";
 import type {
   FarmValidationStatus,
@@ -13,6 +14,14 @@ import type {
 
 // Typed test data: a field added to the API contract fails the type-check here,
 // not in every test.
+
+export const makeAnalysisRun = (
+  overrides: Partial<AnalysisRun> = {},
+): AnalysisRun => ({
+  id: "3f0c2a7e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+  analyzedAt: "2026-12-01T19:32:00.000Z",
+  ...overrides,
+});
 
 export const makeFarm = (overrides: Partial<FarmData> = {}): FarmData => ({
   id: "F01",

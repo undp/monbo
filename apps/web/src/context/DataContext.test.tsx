@@ -11,6 +11,7 @@ import type { MapData } from "@/interfaces/LayerAnalysis";
 import { deferred } from "@/test/deferred";
 import { createTestI18n } from "@/test/i18n";
 import {
+  makeAnalysisRun,
   makeCategory,
   makeFarm,
   makeFrontierCategory,
@@ -585,6 +586,7 @@ describe("DataProvider analysis flow", () => {
     act(() => {
       result.current.setFarmsData([makeFarm()]);
       result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
       result.current.setAnalysisOutdated(true);
     });
     const generation = readFlowGeneration();
@@ -595,6 +597,7 @@ describe("DataProvider analysis flow", () => {
       farmsData: null,
       polygonsValidationResults: null,
       territorialAnalysisResults: null,
+      analysisRun: null,
       analysisOutdated: false,
       territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [], excludedFarms: [] },
       reportGenerationParams: {
@@ -614,12 +617,14 @@ describe("DataProvider analysis flow", () => {
     act(() => {
       result.current.setFarmsData([makeFarm()]);
       result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
     });
 
     act(() => result.current.invalidateAnalysis());
 
     expect(result.current.farmsData).toHaveLength(1);
     expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisRun).toBeNull();
     expect(result.current.analysisOutdated).toBe(true);
   });
 
@@ -649,6 +654,17 @@ describe("DataProvider analysis flow", () => {
     expect(provider.result.current.farmsData).toHaveLength(1);
     expect(provider.result.current.selectedCountry).toBe("CR");
     expect(getMaps).toHaveBeenLastCalledWith("en", "CR");
+  });
+
+  it("keeps the analysis run across a language change", async () => {
+    const provider = await withCountry("CR");
+    const run = makeAnalysisRun();
+    act(() => provider.result.current.setAnalysisRun(run));
+
+    await provider.remount("en");
+    await flush();
+
+    expect(provider.result.current.analysisRun).toEqual(run);
   });
 
   it("loads a flow in one test…", async () => {

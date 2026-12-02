@@ -47,3 +47,15 @@ export const longFormatDateByLanguage = (
     { locale }
   );
 };
+
+export const analysisDateTimeByLanguage = (
+  iso: string,
+  language: string
+): string =>
+  format(
+    new Date(iso),
+    language === "es"
+      ? "dd 'de' MMMM 'de' yyyy', 'HH:mm '(UTC'xxx')'"
+      : "MMMM do, yyyy', 'HH:mm '(UTC'xxx')'",
+    { locale: language === "es" ? es : enUS }
+  );

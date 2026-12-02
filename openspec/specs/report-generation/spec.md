@@ -680,6 +680,64 @@ On a farm's sheet of the report, "Superficie total (ha)" SHALL show the area the
 - **WHEN** `generate-image` receives a polygon feature, with or without `pointRadiusMeters`
 - **THEN** it draws the polygon as today
 
+### Requirement: A report belongs to one analysis run
+
+Every PDF the report page renders (the preview, the complete report, each PDF of the separated
+reports and of a large report's ZIP) SHALL be rendered for the analysis run of the results it
+shows, and SHALL receive that run's ID and instant. Two PDFs rendered from the same run SHALL carry
+the same ID, whatever farms or layers they include. A PDF rendered for one run SHALL NOT be reused
+after a new analysis. The report ZIPs SHALL carry the run's ID in their ZIP comment; their file
+names SHALL stay as "Report downloads are named for Monbo" states.
+
+#### Scenario: Preview and download of the same run
+
+- **WHEN** the user renders the preview, then downloads the complete report and the separated
+  reports of the same analysis
+- **THEN** every render request carries the same run ID
+
+#### Scenario: A new analysis
+
+- **WHEN** the user downloads the report, runs a new analysis on the same farms and layers, and
+  downloads the report again
+- **THEN** the second report is rendered again, with the new run's ID
+
+#### Scenario: ZIP comment
+
+- **WHEN** the user downloads the separated reports, or a large report's ZIP
+- **THEN** the ZIP is still saved as `monbo-reports.zip`, and its comment holds the run's ID
+
+### Requirement: Every page of the report names its analysis
+
+Every page of every PDF of the report (the complete report, each PDF of the separated reports and
+of a large report's ZIP, and the preview), cover included, SHALL show the analysis ID in its footer
+("ID del análisis: <ID>" / "Analysis ID: <ID>"), on one line, without hiding the page number or the
+Monbo logo.
+
+#### Scenario: Complete report
+
+- **WHEN** the user downloads the complete report of an analysis with ID `3f0c…`
+- **THEN** every page's footer reads "ID del análisis: 3f0c…"
+
+#### Scenario: Two PDFs of the same analysis
+
+- **WHEN** the user downloads the complete report and then the separated reports of the same
+  analysis
+- **THEN** every page of both carries the same analysis ID
+
+### Requirement: The PDF's properties name its analysis
+
+Every PDF of the report SHALL set its document properties: the title "Reporte de análisis
+territorial" / "Territorial analysis report", a subject with the analysis ID ("ID del análisis:
+<ID>"), the analysis ID as keywords, and "Monbo <version>" as creator, with the version that
+`GET /config` reported.
+
+#### Scenario: Properties of the complete report
+
+- **WHEN** the user opens the properties of `monbo-report.pdf` of an analysis with ID `3f0c…`
+  generated with Monbo 2.1.0
+- **THEN** its subject reads "ID del análisis: 3f0c…", its keywords hold `3f0c…`, and its creator
+  is "Monbo 2.1.0"
+
 ### Requirement: The report labels each layer with its coverage period
 
 The report SHALL label every layer with its coverage period, as the territorial-analysis requirement

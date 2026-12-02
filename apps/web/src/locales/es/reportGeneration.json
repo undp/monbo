@@ -39,7 +39,6 @@
     "downloadGeojson": "Descargar GeoJSON",
     "analysisPerformedBy": "Análisis realizado por",
     "originCountry": "País de origen",
-    "reportDate": "Fecha del reporte",
     "noDocumentation": "No disponible"
   },
   "buttons": {
@@ -164,5 +163,15 @@
     "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
     "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
     "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  },
+  "traceability": {
+    "analysisId": "ID del análisis",
+    "analysisDate": "Fecha del análisis",
+    "monboVersion": "Versión de Monbo",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
+    "notReported": "No informada por la fuente",
+    "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
+    "pdfTitle": "Reporte de análisis territorial"
   }
 }
