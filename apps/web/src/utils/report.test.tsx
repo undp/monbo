@@ -22,8 +22,9 @@ import {
   type PdfNode,
 } from "@/test/pdfTree";
 import { inTimeZone } from "@/test/timeZone";
-import type { LayerAnalysisMapResults, MapData } from "@/interfaces/LayerAnalysis";
+import type { LayerAnalysisMapResults } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
 import type { ExclusionReason, ReportExcludedFarm } from "./analysisExclusions";
@@ -400,6 +401,85 @@ describe("a farm's production period", () => {
     expect(await sheetWith(period, "en")).toContain(
       "Production Date 2024-01-01 to 2024-06-30"
     );
+  });
+});
+
+describe("a layer's coverage against the production date", () => {
+  inTimeZone("America/Bogota");
+
+  const COVERED_MAPS = [
+    makeMap({ ...gfw, periodEnd: "2023-12-31" }),
+    makeMap({ ...tmf, periodEnd: "2023-12-31" }),
+    runap,
+    upra,
+  ];
+  const farmUntil = (end: string) =>
+    makeFarm({ id: "F01", productionPeriod: { start: "2025-01-01", end } });
+  const renderPages = async (
+    farm: FarmData,
+    maps: MapData[],
+    locale: TestLocale = "es",
+    results = RESULTS
+  ) => pagesText(await renderReport({ locale, farms: [farm], maps, results }));
+  const sheetOf = (pages: string[]) =>
+    pages.find((page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/i.test(page))!;
+  const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+  it("says the coverage is incomplete on GFW and TMF, in each language", async () => {
+    const farm = farmUntil("2025-06-15");
+    const es = sheetOf(await renderPages(farm, COVERED_MAPS));
+    expect(count(es, "Cobertura incompleta")).toBe(2);
+    expect(count(es, "18 meses")).toBe(2);
+    expect(es).toContain("31-12-2023");
+    expect(es).toContain("15-06-2025");
+
+    const en = sheetOf(await renderPages(farm, COVERED_MAPS, "en"));
+    expect(count(en, "Incomplete coverage")).toBe(2);
+    expect(count(en, "18 months")).toBe(2);
+  });
+
+  it("adds nothing when production ends within the coverage", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2023-12-31"), COVERED_MAPS));
+    expect(sheet).not.toContain("Cobertura incompleta");
+    expect(sheet).not.toContain("no informada");
+  });
+
+  it("says the coverage is not reported for a layer without periodEnd", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2025-06-15"), MAPS));
+    expect(count(sheet, "no informada por la fuente")).toBe(2);
+    expect(sheet).not.toContain("Cobertura incompleta");
+  });
+
+  it("leaves the verdict and the count of categories as they were", async () => {
+    const results = [
+      makeMapResults(4, { F01: 0.82 }),
+      makeMapResults(1, { F01: 0 }),
+      makeMapResults(2, { F01: 0 }),
+      makeMapResults(3, { F01: 0 }),
+    ];
+    const farm = farmUntil("2025-06-15");
+    const farFuture = COVERED_MAPS.map((map) =>
+      map.periodEnd ? makeMap({ ...map, periodEnd: "2030-12-31" }) : map
+    );
+    const incomplete = sheetOf(await renderPages(farm, COVERED_MAPS, "es", results));
+    const covered = sheetOf(await renderPages(farm, farFuture, "es", results));
+
+    expect(incomplete).toContain("Cobertura incompleta");
+    expect(covered).not.toContain("Cobertura incompleta");
+    expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
+    // Deforestation and protected areas ok, the agricultural frontier flagged
+    expect(incomplete).toContain("2 de 3 categorías sin observaciones");
+    expect(covered).toContain("2 de 3 categorías sin observaciones");
+  });
+
+  it("shows the same line on the layer's map page", async () => {
+    const pages = await renderPages(farmUntil("2025-06-15"), COVERED_MAPS);
+    const gfwMap = pages.find(
+      (page) =>
+        page.startsWith("MAPA DE LA CAPA") && page.includes("Global Forest Watch")
+    )!;
+    expect(gfwMap).toContain("Cobertura incompleta");
+    expect(gfwMap).toContain("18 meses");
   });
 });
 

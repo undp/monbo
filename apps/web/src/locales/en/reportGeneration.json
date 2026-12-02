@@ -159,5 +159,10 @@
   },
   "scope": {
     "title": "Scope and limits of the layers"
+  },
+  "productionCoverage": {
+    "incomplete_one": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
+    "incomplete_other": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
+    "unknown": "Layer coverage not reported by the source: it can't be compared with the production date."
   }
 }
