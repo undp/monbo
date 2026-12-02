@@ -243,7 +243,7 @@ describe("DataProvider polling with a selected layer", () => {
     act(() => {
       const { current } = provider.result;
       current.setFarmsData([farm]);
-      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] });
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] });
       if (withResults) {
         current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0.1 })]);
         current.setReportGenerationParams({
@@ -487,7 +487,7 @@ describe("DataProvider layer texts across a language change", () => {
     act(() => {
       const { current } = provider.result;
       current.setFarmsData([farm]);
-      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: maps, excludedFarms: [] });
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] });
       current.setTerritorialAnalysisResults(
         maps.map(({ id }) => makeMapResults(id, { F01: 0.1 }))
       );
@@ -599,7 +599,7 @@ describe("DataProvider analysis flow", () => {
       territorialAnalysisResults: null,
       analysisRun: null,
       analysisOutdated: false,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [], excludedFarms: [], countryAlerts: [] },
       reportGenerationParams: {
         seeded: false,
         selectedMaps: [],
@@ -635,6 +635,7 @@ describe("DataProvider analysis flow", () => {
       result.current.setTerritorialAnalysisParams({
         polygonsSubset: "all",
         excludedFarms: [],
+        countryAlerts: [],
         selectedMaps: [makeMap({ id: 3 }), makeMap({ id: 1 }), makeMap({ id: 2 })],
       })
     );

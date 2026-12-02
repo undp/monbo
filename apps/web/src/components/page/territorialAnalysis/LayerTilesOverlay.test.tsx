@@ -46,6 +46,7 @@ const overlayOn = (map: google.maps.Map, version: number, opacity?: number) => {
     territorialAnalysisParams: {
       polygonsSubset: "all",
       excludedFarms: [],
+      countryAlerts: [],
       selectedMaps: [makeMap({ id: 7, version })],
     },
   });

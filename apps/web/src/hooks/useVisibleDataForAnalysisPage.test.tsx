@@ -34,6 +34,7 @@ const context = (
       polygonsSubset,
       selectedMaps: [makeMap({ id: 1 })],
       excludedFarms,
+      countryAlerts: [],
     },
     territorialAnalysisResults: results,
     ...overrides,

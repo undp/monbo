@@ -8,6 +8,7 @@ const withMaps = makeDataContext({
   territorialAnalysisParams: {
     polygonsSubset: "valid",
     excludedFarms: [],
+    countryAlerts: [],
     selectedMaps: [
       makeMap({
         id: 1,

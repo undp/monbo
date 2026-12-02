@@ -15,6 +15,7 @@ describe("useLayerRules", () => {
         territorialAnalysisParams: {
           polygonsSubset: "valid",
           excludedFarms: [],
+          countryAlerts: [],
           selectedMaps: [gfw, upra, orphan],
         },
         availableCategories: [makeCategory(), frontier],

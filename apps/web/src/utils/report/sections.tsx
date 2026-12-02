@@ -3,6 +3,7 @@ import {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import {
   Page,
@@ -55,6 +56,7 @@ import { referenceLines } from "./wordBreaks";
 import { exclusionReasonText, type ReportExcludedFarm } from "../analysisExclusions";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
 import { getCountryName } from "@/utils/countries";
+import { countryAlertNote, countryAlertText } from "@/utils/countryAlerts";
 import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
 
 // The report's pages. The cover shows no result (D8 of undp/monbo#116). Each farm
@@ -388,6 +390,9 @@ const DataItem = ({
   </View>
 );
 
+const countryAlertLine = (alert: CountryAlert, t: TFunction) =>
+  `${countryAlertText(alert, t)}. ${countryAlertNote(t)}.`;
+
 const farmArea = (farm: FarmData, t: TFunction, language: string) =>
   // -1 (or null) means the area could not be computed: never print it as a value.
   farm.polygon.area && farm.polygon.area > 0
@@ -537,6 +542,7 @@ export const FarmSheetPage = ({
   runId,
   showLinks = true,
   anchor = false,
+  countryAlert = null,
 }: {
   farm: FarmData;
   groups: LayerGroup<ReportLayer>[];
@@ -547,6 +553,8 @@ export const FarmSheetPage = ({
   showLinks?: boolean;
   /** The first farm's sheet: the target of the cover's index. */
   anchor?: boolean;
+  /** The farm's country alert from the analysis's validation, when it had one. */
+  countryAlert?: CountryAlert | null;
 }) => {
   const results = groups.map(({ category, layers }) => ({
     category,
@@ -626,6 +634,9 @@ export const FarmSheetPage = ({
               "reportGeneration:attributes:region"
             )}`}
             value={place}
+            note={
+              countryAlert ? countryAlertLine(countryAlert, t) : undefined
+            }
           />
           <DataItem
             label={t("reportGeneration:attributes:totalArea")}

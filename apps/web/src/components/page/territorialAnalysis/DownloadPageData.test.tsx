@@ -28,7 +28,7 @@ const runap = makeMap({ id: 3, alias: "RUNAP", categoryId: "protected_areas" });
 
 const context = makeDataContext({
   farmsData: [makeFarm({ id: "F01" })],
-  territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap], excludedFarms: [] },
+  territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap], excludedFarms: [], countryAlerts: [] },
   territorialAnalysisResults: [
     makeMapResults(1, { F01: 0.05 }),
     makeMapResults(3, { F01: 0.5 }),

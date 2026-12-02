@@ -20,6 +20,7 @@ export const makeDataContext = (
     polygonsSubset: "valid",
     selectedMaps: [],
     excludedFarms: [],
+    countryAlerts: [],
   },
   setTerritorialAnalysisParams: vi.fn(),
   analysisDraft: null,

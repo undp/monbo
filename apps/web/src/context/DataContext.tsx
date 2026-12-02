@@ -12,7 +12,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
+import {
+  CountryAlert,
+  ValidateFarmsResponse,
+} from "@/interfaces/PolygonValidation";
 import { FarmData } from "@/interfaces/Farm";
 import type { ExcludedFarm } from "@/utils/analysisExclusions";
 import type { AnalysisRun } from "@/utils/analysisRun";
@@ -62,6 +65,8 @@ export interface DataContextValue {
     selectedMaps: MapData[];
     /** The farms the analysis left out, and why. */
     excludedFarms: ExcludedFarm[];
+    /** The country alerts of the analysed farms, from the validation it used. */
+    countryAlerts: CountryAlert[];
   };
   setTerritorialAnalysisParams: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisParams"]>
@@ -179,6 +184,7 @@ const initialTerritorialAnalysisParams: DataContextValue["territorialAnalysisPar
     polygonsSubset: "valid",
     selectedMaps: [],
     excludedFarms: [],
+    countryAlerts: [],
   };
 
 /** No report choice: the report page sets its defaults on its next visit. */

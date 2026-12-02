@@ -83,7 +83,7 @@ const renderPage = async ({
           selectedCountry: "CR",
           analysisRun: makeAnalysisRun(),
           farmsData: farms,
-          territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: maps, excludedFarms: [] },
+          territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] },
           territorialAnalysisResults: results,
           availableCategories: [deforestation],
         }}

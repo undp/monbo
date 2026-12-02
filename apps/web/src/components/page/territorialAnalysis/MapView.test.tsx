@@ -42,6 +42,7 @@ const context = makeDataContext({
   territorialAnalysisParams: {
     polygonsSubset: "all",
     excludedFarms: [],
+    countryAlerts: [],
     selectedMaps: [
       makeMap({ id: 1, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
       makeMap({ id: 2, name: "TMF" }),
@@ -136,6 +137,7 @@ describe("MapView", () => {
         territorialAnalysisParams: {
           polygonsSubset: "all",
           excludedFarms: [],
+          countryAlerts: [],
           selectedMaps: [makeMap({ id: 1 })],
         },
         territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0 })],
