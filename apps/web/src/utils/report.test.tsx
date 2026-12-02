@@ -224,8 +224,8 @@ describe("a farm sheet's country alert", () => {
   const outside: CountryAlert = {
     type: "outside_declared_country",
     farmId: "F02",
-    declaredCountry: "PE",
-    detectedCountry: "CR",
+    declaredCountry: "CO",
+    detectedCountry: "PE",
   };
   const crosses: CountryAlert = {
     type: "crosses_border",

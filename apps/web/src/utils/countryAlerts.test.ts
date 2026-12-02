@@ -7,8 +7,8 @@ import { countryAlertNote, countryAlertOf, countryAlertText } from "./countryAle
 const OUTSIDE: CountryAlert = {
   type: "outside_declared_country",
   farmId: "F09",
-  declaredCountry: "PE",
-  detectedCountry: "EC",
+  declaredCountry: "CO",
+  detectedCountry: "PE",
 };
 
 const OUTSIDE_NONE: CountryAlert = { ...OUTSIDE, detectedCountry: null };
@@ -24,7 +24,7 @@ const tOf = async (locale: TestLocale) =>
   (await createTestI18n(locale)).t as TFunction<"translation", undefined>;
 
 describe("countryAlertText", () => {
-  it("names the declared country of a farm outside it", async () => {
+  it("names the detected country of a farm outside its declared one", async () => {
     expect(countryAlertText(OUTSIDE, await tOf("es"))).toBe(
       "Fuera del país declarado (PE)"
     );

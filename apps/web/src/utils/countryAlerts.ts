@@ -10,7 +10,10 @@ export const countryAlertOf = (
   farmId: string
 ): CountryAlert | null => alerts.find((alert) => alert.farmId === farmId) ?? null;
 
-/** "Fuera del país declarado (PE)", "… (ningún país)" or "Cruza la frontera (CO, EC)". */
+/**
+ * "Fuera del país declarado (PE)" with the detected country, "… (ningún país)" when
+ * none was detected, or "Cruza la frontera (CO, EC)", the declared country first.
+ */
 export const countryAlertText = (alert: CountryAlert, t: Translate): string => {
   if (alert.type === "crosses_border")
     return t("polygonValidation:countryAlert:crosses", {
@@ -20,7 +23,7 @@ export const countryAlertText = (alert: CountryAlert, t: Translate): string => {
   return alert.detectedCountry === null
     ? t("polygonValidation:countryAlert:outsideNone")
     : t("polygonValidation:countryAlert:outside", {
-        country: alert.declaredCountry,
+        country: alert.detectedCountry,
         ...AS_TEXT,
       });
 };

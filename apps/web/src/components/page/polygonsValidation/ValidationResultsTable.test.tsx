@@ -257,8 +257,8 @@ describe("ValidationResultsTable", () => {
           {
             type: "outside_declared_country",
             farmId: "CO-001",
-            declaredCountry: "PE",
-            detectedCountry: "EC",
+            declaredCountry: "CO",
+            detectedCountry: "PE",
           },
         ])
       );
