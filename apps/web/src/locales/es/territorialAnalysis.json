@@ -1,6 +1,5 @@
 {
   "searchPlaceholder": "Buscar por polígono o productor",
-  "mapFooter": "Línea base de {{baselineYear}} comparada con datos de {{comparedToYear}}",
   "uploadDataPage": {
     "loadingText": "Cargando los datos",
     "recalculatingText": "Cambió una capa. Estamos recalculando el análisis…",

@@ -16,7 +16,9 @@ import {
   type ReportLayer,
 } from "./report/sections";
 import type { ReportExcludedFarm } from "./analysisExclusions";
+import type { AnalysisRun } from "./analysisRun";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
+import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
 import { reportWordParts } from "./report/wordBreaks";
@@ -91,6 +93,7 @@ export const ReportDocument = ({
   onRender,
   showLinks = true,
   excludedFarms = [],
+  run,
 }: {
   farmsData: FarmData[];
   territorialAnalysisResults: LayerAnalysisMapResults[];
@@ -106,6 +109,8 @@ export const ReportDocument = ({
   showLinks?: boolean;
   /** The farms the analysis left out: listed after the cover, with no sheet. */
   excludedFarms?: ReportExcludedFarm[];
+  /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
+  run: AnalysisRun;
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
@@ -115,17 +120,31 @@ export const ReportDocument = ({
   const layers = groups.flatMap((group) => group.layers);
 
   return (
-    <Document style={styles.document} onRender={onRender}>
+    <Document
+      style={styles.document}
+      onRender={onRender}
+      title={t("reportGeneration:traceability:pdfTitle")}
+      subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
+      keywords={run.id}
+      creator={`Monbo ${getRuntimeConfig().monboVersion}`}
+      producer={`Monbo ${getRuntimeConfig().monboVersion}`}
+    >
       <CoverPage
         farmsData={farmsData}
         groups={groups}
         t={t}
         language={language}
+        run={run}
         hasExcludedFarms={excludedFarms.length > 0}
       />
 
       {excludedFarms.length > 0 && (
-        <ExcludedFarmsPage farms={excludedFarms} t={t} language={language} />
+        <ExcludedFarmsPage
+          farms={excludedFarms}
+          t={t}
+          language={language}
+          runId={run.id}
+        />
       )}
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
@@ -138,6 +157,7 @@ export const ReportDocument = ({
           categories={categories}
           t={t}
           language={language}
+          runId={run.id}
           showLinks={showLinks}
           anchor={farmIndex === 0}
         />,
@@ -154,6 +174,7 @@ export const ReportDocument = ({
               layer={layer}
               t={t}
               language={language}
+              runId={run.id}
               imageBlobUrl={
                 images.find(
                   (i) => i.mapId === layer.map.id && i.farmId === farm.id
@@ -164,12 +185,18 @@ export const ReportDocument = ({
           )),
       ])}
 
-      <MethodologyPage groups={groups} t={t} language={language} />
+      <MethodologyPage
+        groups={groups}
+        t={t}
+        language={language}
+        runId={run.id}
+      />
 
       <LayerScopePages
         groups={groups}
         t={t}
         language={language}
+        runId={run.id}
         showLinks={showLinks}
       />
     </Document>

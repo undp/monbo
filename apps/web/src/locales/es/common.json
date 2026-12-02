@@ -302,5 +302,14 @@
     "blank": "(Vacías)",
     "tooMany": "Se muestran {{shown}} de {{total}}: busca para encontrar el resto.",
     "noRows": "Ninguna fila coincide con la búsqueda o los filtros."
+  },
+  "coveragePeriod": {
+    "title": "Período de cobertura",
+    "range": "{{start}}–{{end}}",
+    "from": "Desde {{start}}",
+    "until": "Hasta {{end}}",
+    "unreported": "No informado por la fuente",
+    "labelled": "Período de cobertura: {{period}}",
+    "unreportedLabelled": "Período de cobertura: no informado por la fuente"
   }
 }

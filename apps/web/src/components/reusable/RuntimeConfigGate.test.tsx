@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getRuntimeConfig } from "@/config/runtime";
 import theme from "@/config/theme";
 import { setPathname } from "@/test/navigation";
 import { createTestI18n } from "@/test/i18n";
@@ -92,5 +93,18 @@ describe("RuntimeConfigGate", () => {
 
     await waitFor(() => expect(screen.getByText("App")).toBeTruthy());
     expect(screen.queryByTestId(BAND)).toBeNull();
+  });
+
+  it("keeps the Monbo version the report prints", async () => {
+    setPathname("/");
+    vi.mocked(getConfig).mockResolvedValue({
+      ...config,
+      monboVersion: "2.1.0",
+    });
+
+    await renderGate();
+
+    await waitFor(() => expect(screen.getByText("App")).toBeTruthy());
+    expect(getRuntimeConfig().monboVersion).toBe("2.1.0");
   });
 });

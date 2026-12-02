@@ -58,7 +58,8 @@ both), and CI fails when either file is out of date. Product settings both sides
 such as the overlap and deforestation thresholds, are set on the API too, and the
 frontend reads them at startup from `GET /config`. That response also carries
 `monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
-and `GET /health`, so a release bumps it in the usual places and nothing else.
+and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
+report prints it on its cover and as the PDF's creator.
 
 ## Azure resources
 
@@ -214,6 +215,9 @@ date or an end before the start. It returns `FarmData.productionPeriod` as
 `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
 `utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
+The sheet and the map pages also compare `productionPeriod.end` with each temporal
+layer's `periodEnd`, as days read from the text and never through `Date`
+(`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is

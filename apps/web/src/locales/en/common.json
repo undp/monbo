@@ -302,5 +302,14 @@
     "blank": "(Blanks)",
     "tooMany": "Showing {{shown}} of {{total}}: search to find the rest.",
     "noRows": "No row matches the search or the filters."
+  },
+  "coveragePeriod": {
+    "title": "Coverage period",
+    "range": "{{start}}–{{end}}",
+    "from": "From {{start}}",
+    "until": "Until {{end}}",
+    "unreported": "Not reported by the source",
+    "labelled": "Coverage period: {{period}}",
+    "unreportedLabelled": "Coverage period: not reported by the source"
   }
 }
