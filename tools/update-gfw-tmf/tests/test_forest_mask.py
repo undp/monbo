@@ -200,6 +200,35 @@ def test_download_tiles_fails_when_a_tile_is_missing(
         downloader.download_tiles()
 
 
+def test_download_tiles_cancels_queued_tiles_after_a_failure(
+    run_module, monkeypatch, no_retry_wait
+):
+    import sys
+    import time
+
+    requested = []
+
+    def export(*args, **kwargs):
+        filename = kwargs["filename"]
+        requested.append(os.path.basename(filename))
+        if filename.endswith("part_1.tif"):
+            return  # geemap swallows the error: no file
+        if filename.endswith("part_2.tif"):
+            time.sleep(0.5)  # still running when tile 1 has failed for good
+        open(filename, "w").close()
+
+    monkeypatch.setattr(sys.modules["geemap"], "ee_export_image", export)
+    downloader = run_module.GFWDownloader("project", ["Ecuador"], "out.tif", "ASSET")
+    downloader.max_threads = 1
+    downloader.countries, downloader.data = tile_stubs(5)
+
+    with pytest.raises(RuntimeError, match=r"Failed to download tiles: \[1\]"):
+        downloader.download_tiles()
+
+    assert "part_3.tif" not in requested
+    assert "part_4.tif" not in requested
+
+
 def test_download_tiles_passes_when_every_tile_is_written(run_module, exports):
     downloader = run_module.GFWDownloader("project", ["Ecuador"], "out.tif", "ASSET")
     downloader.countries, downloader.data = tile_stubs(3)

@@ -3,7 +3,7 @@ import ee
 from typing import List
 import os
 import geemap
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import glob
 from dataclasses import dataclass
 from osgeo import gdal, osr
@@ -249,7 +249,8 @@ class EarthEngineDownloader(ABC):
     def download_tiles(self):
         """
         Download image in tiles using multiple threads.
-        There is no retries, so if the download fails, the function will raise an error.
+        Each tile is retried up to 3 times. A tile that still fails cancels the queued
+        ones and the function raises, naming the failed tiles.
         """
 
         self.logger.info("Downloading tiles...")
@@ -269,11 +270,23 @@ class EarthEngineDownloader(ABC):
 
         tile_list = grid.toList(num_tiles)
 
-        with ThreadPoolExecutor(max_workers=self.max_threads) as pool:
-            futures = {
-                i: pool.submit(self.export_tile, tile_list, i) for i in range(num_tiles)
-            }
-        failed = [i for i, future in futures.items() if future.exception() is not None]
+        pool = ThreadPoolExecutor(max_workers=self.max_threads)
+        futures = {
+            pool.submit(self.export_tile, tile_list, i): i for i in range(num_tiles)
+        }
+        try:
+            for future in as_completed(futures):
+                if future.exception() is not None:
+                    break
+        finally:
+            # Once a tile has failed for good (or on Ctrl-C), queued tiles are cancelled
+            # instead of downloaded for nothing; the running ones finish.
+            pool.shutdown(wait=True, cancel_futures=True)
+        failed = sorted(
+            i
+            for future, i in futures.items()
+            if not future.cancelled() and future.exception() is not None
+        )
         if failed:
             raise RuntimeError(f"Failed to download tiles: {failed}")
         self.logger.info("✅ All exports completed.")
