@@ -60,7 +60,7 @@ Una finca de 1 ha entera dentro de una de 200 ha tiene un traslape de 100%, no d
 - Las dos fincas de un traslape informado quedan no válidas.
 
 :::details[Más detalle: bordes, huecos, varias partes y puntos]
-- Una finca con geometría inválida no se compara con las demás, y en el análisis territorial queda sin resultado (N/D).
+- Una finca con geometría inválida no se compara con las demás, y el análisis territorial lo deja fuera: el reporte lo lista con su motivo.
 - Dos fincas que solo comparten un borde o una esquina no se traslapan: no comparten superficie.
 - Una finca que está dentro del hueco de otra no se traslapa con ella.
 - Si una finca tiene varias partes, se compara con todas. Su superficie es la suma de sus partes.

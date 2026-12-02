@@ -1,7 +1,7 @@
 # manual-farm-entry Specification
 
 ## Purpose
-How a user adds a farm without a file, on the upload step: drawing its polygon (with holes and several parts) or placing its point on a satellite map, filling in its data, and editing it before the upload.
+How a user adds a farm without a file, on the upload step: drawing its polygon (one or several parts, without holes) or placing its point on a satellite map, filling in its data, and editing it before the upload.
 ## Requirements
 ### Requirement: A farm can be added manually
 

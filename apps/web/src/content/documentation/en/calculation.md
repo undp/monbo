@@ -44,7 +44,6 @@ The corners are taken in order. Each edge forms a triangle with the origin (0, 0
 
 A farm gets **no data (N/A)**, instead of 0%, when it can't be measured:
 
-- its polygon is invalid or empty (see [Polygon validation](#validation));
 - its area is 0;
 - it lies entirely outside the area the layer covers;
 - the layer couldn't be read at that moment.
@@ -89,7 +88,7 @@ The report and the tables round each percentage and, in some cases, write it wit
 :::
 
 :::details[More detail: holes, several parts and the layer's coordinates]
-- A farm with holes is not analysed: it is a geometry error (see [Validation](#validation)). If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
+- An invalid polygon, or one with holes, is not analysed, so it is not "no data": it is a geometry error (see [Polygon validation](#validation)). If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
 - A farm with no result doesn't affect the others' results.
 - Both areas are measured on the layer itself, in its own coordinates, not with the hectares shown in the tables (see [Farm area](#area)). Some layers are in metres and others in degrees of latitude and longitude. In degrees, a degree of longitude covers less ground away from the equator, but at a farm's size that distortion affects both areas of the percentage equally, so it cancels out in the division. The ratio is the same as on the ground.
 :::

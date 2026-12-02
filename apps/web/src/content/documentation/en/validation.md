@@ -60,7 +60,7 @@ A 1 ha farm lying entirely inside a 200 ha farm has a 100% overlap, not 0.5%: th
 - Both farms of a reported overlap are marked not valid.
 
 :::details[More detail: edges, holes, several parts and points]
-- A farm with an invalid geometry isn't compared with the others, and the territorial analysis shows it with no result (N/A).
+- A farm with an invalid geometry isn't compared with the others, and the territorial analysis leaves it out: the report lists it with its reason.
 - Two farms that only share an edge or a corner don't overlap: they share no area.
 - A farm inside another farm's hole doesn't overlap it.
 - A farm with several parts is compared through all of them. Its area is the sum of its parts.

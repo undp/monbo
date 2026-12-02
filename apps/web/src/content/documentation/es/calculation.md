@@ -44,7 +44,6 @@ Se recorren las esquinas en orden; cada lado forma un triángulo con el origen (
 
 Una finca queda **sin dato (N/D)**, en lugar de 0%, cuando no se puede medir:
 
-- su polígono es inválido o está vacío (ver [Validación de polígonos](#validation));
 - su superficie es 0;
 - está completamente fuera de la zona que cubre la capa;
 - la capa no se pudo leer en ese momento.
@@ -89,7 +88,7 @@ El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escrib
 :::
 
 :::details[Más detalle: huecos, varias partes y coordenadas de la capa]
-- Una finca con huecos no se analiza: es un error de geometría (ver [Validación](#validation)). Si tiene varias partes, se suma lo que coincide en todas y se divide por su superficie total. Cada finca recibe un solo porcentaje por capa.
+- Un polígono inválido, o con huecos, no se analiza, así que no es «sin dato»: es un error de geometría (ver [Validación de polígonos](#validation)). Si tiene varias partes, se suma lo que coincide en todas y se divide por su superficie total. Cada finca recibe un solo porcentaje por capa.
 - Una finca sin resultado no afecta los resultados de las demás.
 - Las dos superficies se miden sobre la propia capa, en sus coordenadas, no con las hectáreas de las tablas (ver [Superficie de las fincas](#area)). Algunas capas están en metros y otras en grados de latitud y longitud. En grados, un grado de longitud cubre menos terreno lejos del ecuador, pero al tamaño de una finca esa deformación afecta por igual a las dos superficies del porcentaje, así que se cancela al dividir. La proporción es la misma que sobre el terreno.
 :::

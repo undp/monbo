@@ -85,7 +85,7 @@ The report SHALL include one methodology page that explains, without naming defo
 
 ### Requirement: Scope and limits per layer
 
-The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
+The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, coverage period, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
 
 #### Scenario: Layer with no results
 
@@ -101,6 +101,11 @@ The report SHALL include, for every selected layer, a page with its category, it
 
 - **WHEN** a layer's `datasetReleaseDate` is "2024-04-15" and the report is in Spanish
 - **THEN** its scope page shows "Fecha de publicación del dataset: 15 de abril de 2024"
+
+#### Scenario: Coverage period on the scope page
+
+- **WHEN** the report includes GFW with `periodStart` "2021-01-01" and `periodEnd` "2023-12-31", in Spanish
+- **THEN** its scope page shows the row "Período de cobertura" with "2021–2023", between "Resolución" and the content date
 
 ### Requirement: Per-farm reports and large reports keep the same content
 
