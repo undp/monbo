@@ -186,7 +186,10 @@ the layer's `1` pixels. The category tells the web what that means:
   protected areas): the finding is `value`. `required` when *not* coinciding is a
   finding (agricultural frontier): the finding is `1 - value`.
 - **threshold**: a farm has findings when `100 × finding > threshold_percentage`.
-  Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies.
+  Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies. Dev and prod
+  set it to 0 (`infra/terraform/apps/envs/*.tfvars`), so such a category flags any
+  finding: give a category its own threshold when it should tolerate some, as CO's
+  agricultural frontier should (it used to inherit the former global 2).
 - **result labels**: the wording of a result without findings (`ok`) and with
   findings (`flagged`), in both languages.
 
@@ -226,6 +229,17 @@ global threshold), used when the file doesn't define one, so a country without
 `categories.json` keeps working as before. A country that stores its own
 `deforestation` replaces the built-in one. The flat layout has no categories file:
 its only category is the built-in one.
+
+The built-in labels state what the layers detected, not a risk conclusion, which
+belongs to the operator: "Sin pérdida detectada" / "No loss detected" (`ok`) and
+"Requiere verificación" / "Requires verification" (`flagged`), in `DEFAULT_CATEGORY`
+(`apps/api/app/modules/layers/categories.py`). A stored `deforestation` keeps its own
+labels when the built-in ones change: `migrate_countries` seeds each country with a
+copy of the built-in category, and editing it in the admin stores it too. Before
+December 2026 the built-in labels were "Libre de deforestación" / "Deforestation-free"
+and "Con deforestación" / "With deforestation", so a country seeded or edited before
+then shows them until its admin edits the category's texts.
+`GET /categories?country=CC` shows which countries still do.
 
 `GET /categories?country=CC` returns a country's enabled categories, with both
 languages and the threshold already resolved. `GET /maps` gives each layer's
