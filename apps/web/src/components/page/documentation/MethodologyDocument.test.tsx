@@ -13,6 +13,7 @@ import { makeCategory, makeFrontierCategory, makeMap, makeRuntimeConfig} from "@
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import type { DocumentationContent } from "@/utils/documentation";
+import { readDocumentation } from "@/utils/documentationContent";
 import { MethodologyDocument } from "./MethodologyDocument";
 
 vi.mock("@/api/layerAnalysis", () => ({ getMaps: vi.fn() }));
@@ -80,7 +81,8 @@ beforeEach(() => {
 
 const renderDocument = async (
   locale: TestLocale = "es",
-  context: Partial<DataContextValue> = {}
+  context: Partial<DataContextValue> = {},
+  content: DocumentationContent = CONTENT
 ) => {
   setRuntimeConfig(makeRuntimeConfig({
     overlapThresholdPercentage: 1,
@@ -96,7 +98,7 @@ const renderDocument = async (
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
         <DataContext.Provider value={value}>
-          <MethodologyDocument content={CONTENT} />
+          <MethodologyDocument content={content} />
         </DataContext.Provider>
       </I18nextProvider>
     </ThemeProvider>
@@ -440,4 +442,19 @@ describe("MethodologyDocument scope and limits", () => {
       await within(limitsSection()).findByText("Esta capa no tiene consideraciones publicadas.")
     ).toBeTruthy();
   });
+
+  it.each([
+    ["es", "corresponde al operador"],
+    ["en", "belongs to the operator"],
+  ] as const)(
+    "words the result as a finding, never as deforestation-free (%s)",
+    async (locale, operatorSentence) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+
+      const text = (document.body.textContent ?? "").toLowerCase();
+      expect(text).not.toContain("libre de deforestación");
+      expect(text).not.toContain("deforestation-free");
+      expect(text).toContain(operatorSentence);
+    }
+  );
 });

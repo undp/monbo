@@ -308,6 +308,9 @@
     "range": "{{start}}–{{end}}",
     "from": "Desde {{start}}",
     "until": "Hasta {{end}}",
+    "fromInline": "desde {{start}}",
+    "untilInline": "hasta {{end}}",
+    "unreportedInline": "período no informado por la fuente",
     "unreported": "No informado por la fuente",
     "labelled": "Período de cobertura: {{period}}",
     "unreportedLabelled": "Período de cobertura: no informado por la fuente"

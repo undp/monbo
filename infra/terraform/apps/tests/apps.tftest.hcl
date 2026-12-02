@@ -57,7 +57,6 @@ variables {
   web_image                          = "monbodevacr.azurecr.io/monbo-front:abc1234"
   gcp_maps_platform_api_key          = "api-key"
   gcp_maps_platform_signature_secret = "signature"
-  deforestation_threshold_percentage = 2
 }
 
 run "api_matches_the_previous_definition" {
@@ -196,7 +195,7 @@ run "api_owns_the_thresholds" {
 
   assert {
     condition = alltrue([
-      for pair in ["OVERLAP_THRESHOLD_PERCENTAGE=1", "DEFORESTATION_THRESHOLD_PERCENTAGE=2"] :
+      for pair in ["OVERLAP_THRESHOLD_PERCENTAGE=1", "DEFORESTATION_THRESHOLD_PERCENTAGE=0"] :
       contains([for e in azurerm_container_app.api.template[0].container[0].env : "${e.name}=${e.value == null ? "" : e.value}"], pair)
     ])
     error_message = "The API must get both thresholds, which it publishes at GET /config."

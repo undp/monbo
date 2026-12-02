@@ -145,6 +145,13 @@ This is the core concept worth understanding clearly.
   - Whether there is a ratio at all is decided by the real geodesic area, measured on the WGS84 ellipsoid (`helpers/GeometryCalculator.py`): an empty or invalid polygon has none (`null`).
   - The result is a **ratio from 0 to 1** (the UI shows it as a percentage). In one sentence: *"what fraction of this farm's real area falls on cells flagged as post-baseline forest loss?"*
   - The full method, with an example and how each pixel's piece is measured, is in [`deforestation_calculation.md`](deforestation_calculation.md).
+- **A result states what the layers detected, never a risk conclusion.** Under the EUDR (Reg. 2023/1115, art. 2(26) and 4(3)) concluding that a plot's risk is negligible belongs to the operator, not to Monbo. The built-in `deforestation` category reads "Sin pérdida detectada" / "No loss detected" and "Requiere verificación" / "Requires verification", and dev and prod flag any loss: the global threshold is 0 (`deforestation_threshold_percentage` in `infra/terraform/apps/envs/*.tfvars`), and every category without a threshold of its own inherits it.
+- **The PDF's farm sheet shows a plot verdict above its results** (`utils/plotVerdict.ts`), over the report's layers of every **temporal** category (those measuring change after a baseline, such as deforestation), combined with the same rule as a category (`classifyFarmInCategory` in `utils/layerResults.ts`):
+  - "Requiere verificación" when any of those layers is flagged, even when the layers disagree (one flags the farm and another doesn't);
+  - "Sin dato" when none is flagged and at least one has no result. A layer whose category is no longer listed counts here as "Sin dato", never as clean;
+  - "Sin pérdida detectada" otherwise, with the layers and their coverage period, worded for a sentence (`coveragePeriod` in `utils/layerCatalog.ts`): "Sin pérdida detectada en GFW, TMF, 2021–2023". Layers with different periods each get their own ("GFW 2021–2023, TMF desde 2021"), one with neither `periodStart` nor `periodEnd` reads "período no informado por la fuente", and the names drop the alias's trailing years ("GFW 2020-2023" → "GFW") unless two layers would then share a name.
+
+  Non-temporal categories (agricultural frontier, protected areas) don't count, and a report without temporal layers has no verdict. The methodology page states the rule and that the risk conclusion belongs to the operator. Only the PDF shows the verdict: not stage 2, the report's polygon list or the Excel and GeoJSON exports.
 
 ### 2.4 Integrations and quirks
 
@@ -294,7 +301,7 @@ cp .env.template .env
 #      GCP_MAPS_PLATFORM_API_KEY=<your Google Maps key>       # needed for the satellite background
 #      GCP_MAPS_PLATFORM_SIGNATURE_SECRET=<your secret>       # optional for local dev
 #      OVERLAP_THRESHOLD_PERCENTAGE=1
-#      DEFORESTATION_THRESHOLD_PERCENTAGE=1
+#      DEFORESTATION_THRESHOLD_PERCENTAGE=0                   # 0 flags any loss, as in dev and prod
 #    The frontend reads both thresholds from the API (GET /config); they are set only here.
 
 # 2. Install dependencies and run the dev server (hot reload).

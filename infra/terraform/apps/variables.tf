@@ -77,9 +77,9 @@ variable "overlap_threshold_percentage" {
 }
 
 variable "deforestation_threshold_percentage" {
-  description = "Deforestation percentage the frontend flags, 0-100. Set on the API, which publishes it (GET /config)."
+  description = "Deforestation percentage the frontend flags, 0-100; 0 flags any loss. Set on the API, which publishes it (GET /config)."
   type        = number
-  default     = 1
+  default     = 0
 }
 
 variable "show_testing_environment_warning" {
