@@ -28,6 +28,7 @@ describe("CategorySummaryCards", () => {
             territorialAnalysisParams: {
               polygonsSubset: "all",
               excludedFarms: [],
+              countryAlerts: [],
               selectedMaps: [
                 makeMap({ id: 1 }),
                 makeMap({ id: 2 }),
@@ -81,6 +82,7 @@ describe("CategorySummaryCards", () => {
             territorialAnalysisParams: {
               polygonsSubset: "all",
               excludedFarms: [],
+              countryAlerts: [],
               selectedMaps: [makeMap({ id: 1 })],
             },
             territorialAnalysisResults: [
@@ -114,6 +116,7 @@ describe("CategorySummaryCards", () => {
               territorialAnalysisParams: {
                 polygonsSubset: "all",
                 excludedFarms: [],
+                countryAlerts: [],
                 selectedMaps: [makeMap({ id: 1 })],
               },
               territorialAnalysisResults: [makeMapResults(1, { A: 0.5 })],

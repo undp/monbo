@@ -3,6 +3,7 @@ import {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import { Font, Document } from "@react-pdf/renderer";
 import { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
@@ -17,6 +18,7 @@ import {
 } from "./report/sections";
 import type { ReportExcludedFarm } from "./analysisExclusions";
 import type { AnalysisRun } from "./analysisRun";
+import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
@@ -93,6 +95,7 @@ export const ReportDocument = ({
   onRender,
   showLinks = true,
   excludedFarms = [],
+  countryAlerts = [],
   run,
 }: {
   farmsData: FarmData[];
@@ -109,6 +112,8 @@ export const ReportDocument = ({
   showLinks?: boolean;
   /** The farms the analysis left out: listed after the cover, with no sheet. */
   excludedFarms?: ReportExcludedFarm[];
+  /** The country alerts of the analysed farms: each shows on its own sheet. */
+  countryAlerts?: CountryAlert[];
   /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
   run: AnalysisRun;
 }) => {
@@ -160,6 +165,7 @@ export const ReportDocument = ({
           runId={run.id}
           showLinks={showLinks}
           anchor={farmIndex === 0}
+          countryAlert={countryAlertOf(countryAlerts, farm.id)}
         />,
         ...layers
           .filter(

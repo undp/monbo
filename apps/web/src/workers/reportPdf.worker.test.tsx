@@ -14,6 +14,7 @@ import { makeAnalysisRun, makeCategory, makeFarm, makeMap, makeMapResults, makeR
 import { createTestI18n } from "@/test/i18n";
 import { exclusionReasonText, type ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { TFunction } from "i18next";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 
 // The worker hands the categories and the satellite flag to the document. pdf() is
@@ -38,6 +39,15 @@ const EXCLUDED: ReportExcludedFarm[] = [
         data: { reason: "Self-intersection[1 2]" },
       },
     },
+  },
+];
+
+const ALERTS: CountryAlert[] = [
+  {
+    type: "outside_declared_country",
+    farmId: "F01",
+    declaredCountry: "PE",
+    detectedCountry: "CR",
   },
 ];
 
@@ -90,6 +100,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       images: [],
       excludedFarms: EXCLUDED,
+      countryAlerts: ALERTS,
       run: RUN,
     };
 
@@ -101,6 +112,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       language: "es",
       excludedFarms: EXCLUDED,
+      countryAlerts: ALERTS,
       run: RUN,
     });
   });
@@ -117,6 +129,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         excludedFarms: EXCLUDED,
+        countryAlerts: ALERTS,
         run: RUN,
       },
     });
@@ -150,6 +163,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         excludedFarms: EXCLUDED,
+        countryAlerts: ALERTS,
         run: RUN,
       },
     });
@@ -173,6 +187,55 @@ describe("the report worker", () => {
     expect(documentProps(1).excludedFarms).toEqual(EXCLUDED);
   });
 
+  it("gives the country alerts to the document of every report shape", async () => {
+    const base: ReportPdfRequest = {
+      kind: "complete",
+      locale: "es",
+      showLinks: true,
+      config: CONFIG,
+      farms: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      results: [makeMapResults(1, { F01: 0.5, F02: 0.1 })],
+      maps: [makeMap()],
+      categories: CATEGORIES,
+      satelliteBackground: false,
+      images: [],
+      excludedFarms: [],
+      countryAlerts: ALERTS,
+      run: RUN,
+    };
+    await send({ id: 70, request: base });
+    await send({ id: 71, request: { ...base, kind: "perFarm" } });
+    await send({
+      id: 72,
+      job: 10,
+      zip: {
+        op: "start",
+        locale: "es",
+        config: CONFIG,
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        excludedFarms: [],
+        countryAlerts: ALERTS,
+        run: RUN,
+      },
+    });
+    await send({
+      id: 73,
+      job: 10,
+      zip: {
+        op: "add",
+        farm: makeFarm(),
+        results: [makeMapResults(1, { F01: 0.5 })],
+        images: [],
+      },
+    });
+
+    // One full PDF, one per farm (two) and one ZIP job farm.
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(4);
+    for (const n of [0, 1, 2, 3]) expect(documentProps(n).countryAlerts).toEqual(ALERTS);
+  });
+
   it("gives the request's run to every PDF, complete or per farm", async () => {
     const base: ReportPdfRequest = {
       kind: "complete",
@@ -186,6 +249,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       excludedFarms: [],
+      countryAlerts: [],
       run: RUN,
     };
 
@@ -211,6 +275,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         images: [],
         excludedFarms: [],
+        countryAlerts: [],
         run: RUN,
       },
     });
@@ -230,6 +295,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         excludedFarms: [],
+        countryAlerts: [],
         run: RUN,
       },
     });
@@ -262,6 +328,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       excludedFarms: EXCLUDED,
+      countryAlerts: ALERTS,
       run: RUN,
     };
 

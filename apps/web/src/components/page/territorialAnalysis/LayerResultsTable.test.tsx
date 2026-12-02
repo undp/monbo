@@ -47,7 +47,7 @@ describe("LayerResultsTable", () => {
   it("labels and counts the farms with the layer's category", async () => {
     await renderTable({
       farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null }),
       ],
@@ -70,6 +70,7 @@ describe("LayerResultsTable", () => {
       territorialAnalysisParams: {
         polygonsSubset: "all",
         excludedFarms: [],
+        countryAlerts: [],
         selectedMaps: [gfw, tmf, upra],
       },
       territorialAnalysisResults: [
@@ -107,7 +108,7 @@ describe("LayerResultsTable", () => {
   it("shows the finding of a required category", async () => {
     await renderTable({
       farmsData: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(5, { F01: 0.82, F02: 0.96 })],
       availableCategories: [frontier],
     });
@@ -119,7 +120,7 @@ describe("LayerResultsTable", () => {
   it("reads a layer whose category is missing as no data", async () => {
     await renderTable({
       farmsData: [makeFarm({ id: "F01" })],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(5, { F01: 0 })],
       availableCategories: [deforestation],
     });
@@ -134,7 +135,7 @@ describe("LayerResultsTable", () => {
     await renderTable(
       {
         farmsData: [makeFarm({ id: "F01" })],
-        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [] },
+        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: [makeMapResults(5, { F01: 0.82 })],
         availableCategories: [frontier],
       },
@@ -148,7 +149,7 @@ describe("LayerResultsTable", () => {
   it("shows only the ID and the producer before the layers", async () => {
     const context = {
       farmsData: [makeFarm({ id: "F01" })],
-      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
       availableCategories: [deforestation],
     };
@@ -170,7 +171,7 @@ describe("LayerResultsTable", () => {
   it("marks an ok result with a check, and a finding without one", async () => {
     await renderTable({
       farmsData: ["F01", "F02"].map((id) => makeFarm({ id })),
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0.05 })],
       availableCategories: [deforestation],
     });
@@ -187,7 +188,7 @@ describe("LayerResultsTable", () => {
         makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 40 } }),
         makeFarm({ id: "F02" }),
       ],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0 })],
       availableCategories: [deforestation],
     });
@@ -208,7 +209,7 @@ describe("LayerResultsTable", () => {
     const fine = makeMap({ id: 1, alias: "GFW", pixelSize: 10 });
     await renderTable({
       farmsData: [makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 400 } })],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [fine], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [fine], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
       availableCategories: [deforestation],
     });
@@ -220,7 +221,7 @@ describe("LayerResultsTable", () => {
   describe("column filters", () => {
     const fiveFarms = {
       farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),
-      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null }),
       ],
@@ -261,7 +262,7 @@ describe("LayerResultsTable", () => {
     it("filters the ID and the producer, and a layer without category by no data", async () => {
       await renderTable({
         farmsData: [makeFarm({ id: "F01" })],
-        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [] },
+        territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: [makeMapResults(5, { F01: 0 })],
         availableCategories: [deforestation],
       });

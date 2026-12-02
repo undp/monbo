@@ -153,6 +153,7 @@ export const makeValidationResults = (
     status,
   })),
   inconsistencies: [],
+  countryAlerts: [],
 });
 
 /** The built-in deforestation category, as `GET /categories` returns it. */

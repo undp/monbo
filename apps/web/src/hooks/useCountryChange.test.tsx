@@ -28,7 +28,7 @@ describe("useCountryChange", () => {
     expect(context.setSelectedCountry).not.toHaveBeenCalled();
   });
 
-  it("changes at once before an analysis, keeping the farms", async () => {
+  it("changes at once before an analysis, keeping the farms and dropping their validation", async () => {
     const { result, context } = await renderHookWithData(useCountryChange, {
       context: beforeAnalysis(),
     });
@@ -44,11 +44,14 @@ describe("useCountryChange", () => {
       nextState(context.setTerritorialAnalysisParams, {
         polygonsSubset: "valid" as const,
         excludedFarms: [],
+        countryAlerts: [],
         selectedMaps: [map],
       })
-    ).toEqual({ polygonsSubset: "valid", selectedMaps: [], excludedFarms: [] });
+    ).toEqual({ polygonsSubset: "valid", selectedMaps: [], excludedFarms: [], countryAlerts: [] });
     // The layers being chosen on stage 2 were the other country's.
     expect(context.setAnalysisDraft).toHaveBeenCalledWith(null);
+    // Its country alerts were computed for the previous country.
+    expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
     expect(
       nextState(context.setFarmsData, [makeFarm({ country: "CR" })])?.map((f) => f.country)
     ).toEqual(["PE"]);

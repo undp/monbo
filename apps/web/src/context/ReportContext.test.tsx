@@ -79,7 +79,7 @@ const reportContext = (farms = [f1, f2], overrides: Partial<DataContextValue> = 
   makeDataContext({
     selectedCountry: "CR",
     farmsData: [f1, f2],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     territorialAnalysisResults: results,
     analysisRun: run,
     reportGenerationParams: {
@@ -136,7 +136,7 @@ const excludedF10 = {
 const withExcluded = (excludedFarms: (typeof excludedF10)[]) =>
   reportContext([f1, f2], {
     farmsData: [f1, f2, f10],
-    territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms },
+    territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms, countryAlerts: [] },
   });
 
 describe("ReportProvider without a selection", () => {
@@ -223,6 +223,59 @@ describe("ReportProvider with farms left out of the analysis", () => {
     await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
 
     rendered.setContext(withExcluded([excludedF10]));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(true);
+  });
+});
+
+describe("ReportProvider with country alerts on the analysed farms", () => {
+  const alert = {
+    type: "outside_declared_country" as const,
+    farmId: "F01",
+    declaredCountry: "PE",
+    detectedCountry: "CR",
+  };
+  const withAlerts = (countryAlerts: (typeof alert)[]) =>
+    reportContext([f1, f2], {
+      territorialAnalysisParams: {
+        polygonsSubset: "all",
+        selectedMaps: [gfw],
+        excludedFarms: [],
+        countryAlerts,
+      },
+    });
+
+  it("sends them to the worker with the report", async () => {
+    const { result } = await renderReport(withAlerts([alert]));
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].countryAlerts).toEqual([alert]);
+  });
+
+  it("sends them to the worker with the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderReport(withAlerts([alert]));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ countryAlerts: [alert] })
+    );
+  });
+
+  it("leaves the preview stale when a new analysis changes them", async () => {
+    const rendered = await renderPreviewed();
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+
+    rendered.setContext(withAlerts([alert]));
     rendered.rerender(undefined);
 
     expect(rendered.result.current.isPreviewStale).toBe(true);

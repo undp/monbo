@@ -83,7 +83,7 @@ def test_parse_response_keeps_the_full_farm_shape():
             "productionPeriod": {"start": "2025-01-15", "end": "2025-01-15"},
             "production": 100.0,
             "productionQuantityUnit": "kg",
-            "country": "EC",
+            "country": "CO",
             "region": "Caquetá",
             "association": None,
             "documents": [],

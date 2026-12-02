@@ -38,8 +38,9 @@ LEGACY_ANALYZE_PATH = "/deforestation_analysis/analize"
 OVERLAP_THRESHOLD_PERCENTAGE = 1.0
 LOCALE = "es"
 # The frontend sets the country chosen on its landing page on every row. The farms
-# are in several countries, but no result depends on it.
-COUNTRY = "EC"
+# are in several countries: this is the one the document declared. The analysis
+# results don't depend on it; the validation's country alerts do.
+COUNTRY = "CO"
 
 # attribute: (es-header, en-header), as in the frontend's headerKeywordsMappings
 HEADER_KEYWORDS = {
@@ -157,6 +158,9 @@ def run_pipeline(
             for entry in get_all_maps()
             if country is None or entry["country"] in (None, country)
         )
+    validation_payload = [
+        {**item, "country": farm["country"]} for item, farm in zip(payload, farms)
+    ]
     analysis_body: dict[str, Any] = {"maps": map_ids, "farms": payload}
     if country is not None:
         # Per-country layout: layer ids are numbered within each country.
@@ -172,7 +176,7 @@ def run_pipeline(
         else nullcontext()
     )
     with pinned_threshold:
-        response = client.post("/polygons_validation/validate", json=payload)
+        response = client.post("/polygons_validation/validate", json=validation_payload)
     response.raise_for_status()
     validation = response.json()
 
@@ -212,6 +216,7 @@ def run_pipeline(
                 }
                 for inconsistency in validation["inconsistencies"]
             ],
+            "countryAlerts": validation["countryAlerts"],
         },
     }
 

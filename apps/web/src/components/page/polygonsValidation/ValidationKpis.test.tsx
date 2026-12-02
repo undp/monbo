@@ -16,6 +16,7 @@ const RESULTS: ValidateFarmsResponse = {
     { farmId: "C", status: "NOT_VALID" },
     { farmId: "D", status: "VALID_MANUALLY" },
   ],
+  countryAlerts: [],
   inconsistencies: [
     {
       type: "overlap",
@@ -66,6 +67,7 @@ describe("ValidationKpis", () => {
         { farmId: "A", status: "VALID" },
         { farmId: "B", status: "NOT_VALID" },
       ],
+      countryAlerts: [],
       inconsistencies: [{ type: "polygon_with_holes", farmIds: ["B"], data: { holes: 1 } }],
     });
 

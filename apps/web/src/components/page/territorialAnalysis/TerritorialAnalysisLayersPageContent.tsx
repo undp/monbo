@@ -317,6 +317,9 @@ export function TerritorialAnalysisLayersPageContent() {
           polygonsSubset,
           selectedMaps: maps,
           excludedFarms,
+          countryAlerts: validation.countryAlerts.filter(
+            (alert) => !excludedIds.has(alert.farmId)
+          ),
         });
         // A report choice of the earlier analysis may name other farms or layers:
         // the report page starts again from all of the new ones.

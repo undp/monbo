@@ -26,6 +26,7 @@ import {
   makeValidationResults,
 } from "@/test/factories";
 import {
+  type CountryAlert,
   FarmValidationStatus,
   type InconsistentPolygonData,
   type ValidateFarmsResponse,
@@ -131,7 +132,7 @@ const isChosen = (name: string) =>
 describe("TerritorialAnalysisLayersPageContent", () => {
   it("groups the country's layers by category", async () => {
     await renderPage({
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     const deforestation = screen.getByRole("group", { name: "Deforestación" });
@@ -153,7 +154,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
   it("adds a ticked layer to the draft, without starting the analysis", async () => {
     const context = await renderPage({
       farmsData: farms,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     fireEvent.click(screen.getByRole("checkbox", { name: /Frontera agrícola nacional/ }));
@@ -171,7 +172,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
   it("ticks a whole category in one draft update, without starting the analysis", async () => {
     const context = await renderPage({
       farmsData: farms,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw, upra], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw, upra], excludedFarms: [], countryAlerts: [] },
     });
 
     fireEvent.click(
@@ -190,7 +191,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     await renderPage({
       farmsData: farms,
       polygonsValidationResults: validation,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       analysisDraft: { polygonsSubset: "all", selectedMapIds: [5] },
     });
 
@@ -214,6 +215,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         polygonsSubset: "valid",
         selectedMaps: [gfw, tmf],
         excludedFarms: [],
+        countryAlerts: [],
       },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0, F02: 0, F03: 0 }),
@@ -249,6 +251,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         polygonsSubset: "all",
         selectedMaps: [gfw, tmf],
         excludedFarms: [],
+        countryAlerts: [],
       },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0 }),
@@ -268,6 +271,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         polygonsSubset: "all",
         selectedMaps: [gfw],
         excludedFarms: [],
+        countryAlerts: [],
       })
     );
   });
@@ -277,7 +281,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     await renderPage({
       farmsData: farms,
       polygonsValidationResults: validation,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
     await settle();
 
@@ -294,7 +298,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     const context = await renderPage({
       farmsData: farms,
       polygonsValidationResults: validation,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     // The request checks the stored country before keeping its results.
@@ -310,6 +314,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       polygonsSubset: "valid",
       selectedMaps: [gfw],
       excludedFarms: [],
+      countryAlerts: [],
     });
     expect(context.setAnalysisDraft).toHaveBeenCalledWith(null);
     // A report choice of the earlier analysis is dropped with it
@@ -323,7 +328,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     const context = await renderPage({
       farmsData: farms,
       polygonsValidationResults: validation,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     fireEvent.click(screen.getByRole("radio", { name: "Todos (3)" }));
@@ -341,7 +346,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     await renderPage({
       farmsData: farms,
       analysisOutdated: true,
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
@@ -355,7 +360,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     const context = await renderPage({
       farmsData: farms,
       analysisOutdated: true,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       analysisDraft: { polygonsSubset: "all", selectedMapIds: [2] },
     });
 
@@ -366,6 +371,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         polygonsSubset: "valid",
         selectedMaps: [gfw],
         excludedFarms: [],
+        countryAlerts: [],
       })
     );
     // ...and leaves the draft for the next visit to the page.
@@ -377,7 +383,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
       sessionStorage.setItem("monbo.selectedCountry", "CO");
       const context = await renderPage({
-        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
         ...overrides,
       });
       fireEvent.click(screen.getByRole("button", { name: "Analizar" }));
@@ -411,6 +417,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
           polygonsSubset: "all",
           selectedMaps: [gfw],
           excludedFarms: [geometryExclusion],
+          countryAlerts: [],
         })
       );
       expect(validatePolygons).not.toHaveBeenCalled();
@@ -439,6 +446,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
             { farmId: "F02", reason: { kind: "overlap" } },
             { farmId: "F03", reason: { kind: "overlap" } },
           ],
+          countryAlerts: [],
         })
       );
     });
@@ -455,9 +463,61 @@ describe("TerritorialAnalysisLayersPageContent", () => {
           polygonsSubset: "valid",
           selectedMaps: [gfw],
           excludedFarms: [geometryExclusion],
+          countryAlerts: [],
         })
       );
       expect(context.setPolygonsValidationResults).not.toHaveBeenCalled();
+    });
+
+    describe("records the country alerts of the analysed farms", () => {
+      const outsideF01: CountryAlert = {
+        type: "outside_declared_country",
+        farmId: "F01",
+        declaredCountry: "CO",
+        detectedCountry: "PE",
+      };
+      const crossesF02: CountryAlert = {
+        type: "crosses_border",
+        farmId: "F02",
+        declaredCountry: "CO",
+        otherCountries: ["EC"],
+      };
+
+      it("keeps the analysed farm's alert and drops the excluded farm's", async () => {
+        const context = await analyse({
+          polygonsValidationResults: {
+            ...crossing,
+            countryAlerts: [outsideF01, crossesF02],
+          },
+          analysisDraft: { polygonsSubset: "all", selectedMapIds: [1] },
+        });
+
+        await waitFor(() =>
+          expect(context.setTerritorialAnalysisParams).toHaveBeenCalledWith({
+            polygonsSubset: "all",
+            selectedMaps: [gfw],
+            excludedFarms: [geometryExclusion],
+            countryAlerts: [outsideF01],
+          })
+        );
+      });
+
+      it("takes them from the validation made for a direct entry", async () => {
+        vi.mocked(validatePolygons).mockResolvedValue({
+          ...crossing,
+          countryAlerts: [outsideF01, crossesF02],
+        });
+        const context = await analyse({});
+
+        await waitFor(() =>
+          expect(context.setTerritorialAnalysisParams).toHaveBeenCalledWith({
+            polygonsSubset: "valid",
+            selectedMaps: [gfw],
+            excludedFarms: [geometryExclusion],
+            countryAlerts: [outsideF01],
+          })
+        );
+      });
     });
 
     it("but sends overlapping farms on a direct entry", async () => {
@@ -480,6 +540,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
           polygonsSubset: "valid",
           selectedMaps: [gfw],
           excludedFarms: [],
+          countryAlerts: [],
         })
       );
     });
@@ -528,6 +589,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       polygonsSubset: "valid" as const,
       selectedMaps: [gfw],
       excludedFarms: [],
+      countryAlerts: [],
     };
 
     afterEach(() => vi.useRealTimers());
@@ -599,7 +661,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       vi.mocked(validatePolygons).mockReturnValue(validating.promise);
       sessionStorage.setItem("monbo.selectedCountry", "CO");
       const context = await renderPage({
-        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       });
 
       fireEvent.click(screen.getByRole("button", { name: "Analizar" }));
@@ -629,6 +691,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         polygonsSubset: "valid",
         selectedMaps: [gfw],
         excludedFarms: [],
+        countryAlerts: [],
       };
       const { rerender } = render(
         pageTree(
@@ -705,7 +768,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
 
   it("only informs which polygons it will use without a validation", async () => {
     await renderPage({
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     expect(
@@ -741,7 +804,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
 
   it("gives no reason once a layer is ticked", async () => {
     await renderPage({
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     expect(within(footer()).queryByText("Elige al menos una capa.")).toBeNull();
@@ -803,7 +866,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     await renderPage({
       availableMaps: [gfw, upra],
       analysisOutdated: true,
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [tmf], excludedFarms: [] },
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [tmf], excludedFarms: [], countryAlerts: [] },
     });
     expect(screen.getByRole("button", { name: "Analizar" })).toBeTruthy();
 

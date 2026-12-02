@@ -36,6 +36,7 @@ const loaded = (overrides: Partial<DataContextValue> = {}) =>
     farmsData: FARMS,
     polygonsValidationResults: {
       farmResults: FARMS.map(({ id }) => ({ farmId: id, status: "NOT_VALID" as const })),
+      countryAlerts: [],
       inconsistencies: [],
     },
     uploadSources: [EXCEL],

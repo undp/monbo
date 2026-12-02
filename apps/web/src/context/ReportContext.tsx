@@ -36,6 +36,7 @@ import {
 } from "@/workers/reportPdfClient";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import type { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type {
   LayerAnalysisMapResults,
@@ -67,6 +68,8 @@ interface Selection {
   results: LayerAnalysisMapResults[];
   /** The farms the analysis left out, listed in every PDF of the report. */
   excludedFarms: ReportExcludedFarm[];
+  /** The analysed farms' country alerts, shown on their sheets in every PDF. */
+  countryAlerts: CountryAlert[];
   /** The analysis run the report shows: every PDF of it carries the run. */
   run: AnalysisRun;
   locale: string;
@@ -231,7 +234,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     availableCategories,
     invalidateAnalysis,
     farmsData,
-    territorialAnalysisParams: { excludedFarms: analysisExcludedFarms },
+    territorialAnalysisParams: {
+      excludedFarms: analysisExcludedFarms,
+      countryAlerts,
+    },
     analysisRun,
   } = useContext(DataContext);
 
@@ -273,6 +279,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         datasetReleaseDate,
       ]),
       excludedFarms,
+      countryAlerts,
       analysisRun.id, // a PDF prints its run
     ]);
     const farmPages = countFarmPages(selectedFarms, results);
@@ -285,6 +292,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       categories: availableCategories,
       results,
       excludedFarms,
+      countryAlerts,
       run: analysisRun,
       locale,
       farmPages,
@@ -297,6 +305,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     analysisExcludedFarms,
+    countryAlerts,
     analysisRun,
     farmsData,
     locale,
@@ -341,6 +350,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         excludedFarms: s.excludedFarms,
+        countryAlerts: s.countryAlerts,
         run: s.run,
       });
     },
@@ -373,6 +383,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         excludedFarms: s.excludedFarms,
+        countryAlerts: s.countryAlerts,
         run: s.run,
       });
     },
@@ -421,6 +432,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
         excludedFarms: s.excludedFarms,
+        countryAlerts: s.countryAlerts,
         run: s.run,
       });
       const limit = pLimit(20);

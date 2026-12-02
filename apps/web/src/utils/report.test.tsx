@@ -25,6 +25,7 @@ import {
 import { inTimeZone } from "@/test/timeZone";
 import type { LayerAnalysisMapResults } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
@@ -102,6 +103,7 @@ const renderProps = async ({
   categories = CATEGORIES,
   satelliteBackground = false,
   excludedFarms = [],
+  countryAlerts = [],
 }: {
   locale?: TestLocale;
   farms?: FarmData[];
@@ -110,6 +112,7 @@ const renderProps = async ({
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   excludedFarms?: ReportExcludedFarm[];
+  countryAlerts?: CountryAlert[];
 } = {}) => ({
     farmsData: farms,
     territorialAnalysisResults: results,
@@ -126,6 +129,7 @@ const renderProps = async ({
     t: await tFor(locale),
     language: locale,
     excludedFarms,
+    countryAlerts,
     run: makeAnalysisRun(),
   });
 
@@ -215,6 +219,53 @@ const pointOverLimit: ExclusionReason = {
     data: { areaHectares: 5.5, maxAreaHectares: 4 },
   },
 };
+
+describe("a farm sheet's country alert", () => {
+  const outside: CountryAlert = {
+    type: "outside_declared_country",
+    farmId: "F02",
+    declaredCountry: "CO",
+    detectedCountry: "PE",
+  };
+  const crosses: CountryAlert = {
+    type: "crosses_border",
+    farmId: "F01",
+    declaredCountry: "CO",
+    otherCountries: ["EC"],
+  };
+  const sheetOf = (pages: string[], farmId: string) =>
+    pages.find(
+      (page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) && page.includes(`n°${farmId}`)
+    )!
+
+  it("adds the alert and the caveat under the country, in Spanish", async () => {
+    const pages = pagesText(await renderReport({ countryAlerts: [outside] }));
+
+    expect(sheetOf(pages, "F02")).toContain(
+      "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m)."
+    );
+  });
+
+  it("adds a border crossing, in English", async () => {
+    const pages = pagesText(
+      await renderReport({ locale: "en", countryAlerts: [crosses] })
+    );
+
+    expect(sheetOf(pages, "F01")).toContain(
+      "Crosses the border (CO, EC). Approximate border (Natural Earth 1:50m)."
+    );
+  });
+
+  it("shows nothing for a farm without an alert, and only on the alerted farm's sheet", async () => {
+    const pages = pagesText(await renderReport({ countryAlerts: [outside] }));
+
+    expect(sheetOf(pages, "F01")).not.toContain("Límite aproximado");
+    expect(sheetOf(pages, "F03")).not.toContain("Límite aproximado");
+    expect(pages.filter((page) => page.includes("Límite aproximado"))).toHaveLength(1);
+    const clean = pagesText(await renderReport());
+    expect(clean.some((page) => page.includes("Límite aproximado"))).toBe(false);
+  });
+});
 
 describe("the excluded farms section", () => {
   it("lists the farms the analysis left out, right after the cover", async () => {

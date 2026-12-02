@@ -1115,6 +1115,38 @@
         "title": "CountryUsage",
         "type": "object"
       },
+      "CrossesBorderAlert": {
+        "properties": {
+          "declaredCountry": {
+            "title": "Declaredcountry",
+            "type": "string"
+          },
+          "farmId": {
+            "title": "Farmid",
+            "type": "string"
+          },
+          "otherCountries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Othercountries",
+            "type": "array"
+          },
+          "type": {
+            "const": "crosses_border",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmId",
+          "declaredCountry",
+          "otherCountries"
+        ],
+        "title": "CrossesBorderAlert",
+        "type": "object"
+      },
       "Document": {
         "properties": {
           "name": {
@@ -1470,6 +1502,55 @@
           "status"
         ],
         "title": "FarmResult",
+        "type": "object"
+      },
+      "FarmToValidate": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolygonDetails"
+              },
+              {
+                "$ref": "#/components/schemas/PointDetails"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "polygon",
+              "point"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "details"
+        ],
+        "title": "FarmToValidate",
         "type": "object"
       },
       "GenerateImageBody": {
@@ -2496,6 +2577,42 @@
         "title": "NotConfiguredResponse",
         "type": "object"
       },
+      "OutsideDeclaredCountryAlert": {
+        "properties": {
+          "declaredCountry": {
+            "title": "Declaredcountry",
+            "type": "string"
+          },
+          "detectedCountry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detectedcountry"
+          },
+          "farmId": {
+            "title": "Farmid",
+            "type": "string"
+          },
+          "type": {
+            "const": "outside_declared_country",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmId",
+          "declaredCountry",
+          "detectedCountry"
+        ],
+        "title": "OutsideDeclaredCountryAlert",
+        "type": "object"
+      },
       "OverlapData": {
         "properties": {
           "area": {
@@ -2674,6 +2791,27 @@
       },
       "PolygonInconsistenciesResponse": {
         "properties": {
+          "countryAlerts": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "crosses_border": "#/components/schemas/CrossesBorderAlert",
+                  "outside_declared_country": "#/components/schemas/OutsideDeclaredCountryAlert"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/OutsideDeclaredCountryAlert"
+                },
+                {
+                  "$ref": "#/components/schemas/CrossesBorderAlert"
+                }
+              ]
+            },
+            "title": "Countryalerts",
+            "type": "array"
+          },
           "farmResults": {
             "items": {
               "$ref": "#/components/schemas/FarmResult"
@@ -2717,7 +2855,8 @@
         },
         "required": [
           "farmResults",
-          "inconsistencies"
+          "inconsistencies",
+          "countryAlerts"
         ],
         "title": "PolygonInconsistenciesResponse",
         "type": "object"
@@ -4672,14 +4811,14 @@
     },
     "/polygons_validation/validate": {
       "post": {
-        "description": "Validates a list of farm polygons by checking for overlaps and geometry\ninconsistencies.\n\nArgs:\n    body (list[FarmPolygon]): List of farm polygons to validate.\n\nReturns:\n    PolygonInconsistenciesResponse: A response object containing:\n        - farmResults (list[FarmResult]): A list of validation results\n          for each farm, with status either \"VALID\" or \"NOT_VALID\"\n        - inconsistencies (list[PolygonInconsistency]): A list of detected\n          inconsistencies, which can be overlaps or geometry issues\n\nThe function performs the following validations:\n1. Converts the input FarmPolygons into Shapely geometry objects\n2. Checks for overlapping polygons between farms\n3. Validates the geometry of each polygon (e.g. self-intersections)\n4. Flags points whose area is over 4 ha, which must be declared as polygons\n5. Marks farms as \"NOT_VALID\" if they are involved in any inconsistency",
+        "description": "Validates a list of farm polygons by checking for overlaps and geometry\ninconsistencies.\n\nArgs:\n    body (list[FarmToValidate]): List of farm polygons to validate, each with\n        an optional declared country.\n\nReturns:\n    PolygonInconsistenciesResponse: A response object containing:\n        - farmResults (list[FarmResult]): A list of validation results\n          for each farm, with status either \"VALID\" or \"NOT_VALID\"\n        - inconsistencies (list[PolygonInconsistency]): A list of detected\n          inconsistencies, which can be overlaps or geometry issues\n        - countryAlerts (list[CountryAlert]): farms outside their declared\n          country or across a border. Only alerts: they never change a status\n\nThe function performs the following validations:\n1. Converts the input FarmPolygons into Shapely geometry objects\n2. Checks for overlapping polygons between farms\n3. Validates the geometry of each polygon (e.g. self-intersections)\n4. Flags points whose area is over 4 ha, which must be declared as polygons\n5. Marks farms as \"NOT_VALID\" if they are involved in any inconsistency\n6. Compares each farm that declares a country with that country's boundary",
         "operationId": "Validate_Polygons_polygons_validation_validate_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "items": {
-                  "$ref": "#/components/schemas/FarmPolygonDetailData"
+                  "$ref": "#/components/schemas/FarmToValidate"
                 },
                 "title": "Body",
                 "type": "array"

@@ -50,6 +50,7 @@ const tenFarmsResults: ValidateFarmsResponse = {
     farmId,
     status: farmId === "M" ? "VALID_MANUALLY" : farmId.startsWith("V") ? "VALID" : "NOT_VALID",
   })) as ValidateFarmsResponse["farmResults"],
+  countryAlerts: [],
   inconsistencies: [
     overlap("O1", "O2"),
     { type: "invalid_geometry", farmIds: ["E"], data: { reason: "Self-intersection" } },
@@ -62,6 +63,7 @@ const allOverlapping: ValidateFarmsResponse = {
     { farmId: "A", status: "NOT_VALID" },
     { farmId: "B", status: "NOT_VALID" },
   ] as ValidateFarmsResponse["farmResults"],
+  countryAlerts: [],
   inconsistencies: [overlap("A", "B")],
 };
 
@@ -117,7 +119,7 @@ const analysisContext = (): Partial<DataContextValue> => {
   return {
     farmsData: farmsOf(["A", "B", "C", "D", "E", "F", "G"]),
     availableCategories: [category],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [layer], excludedFarms: [] },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [layer], excludedFarms: [], countryAlerts: [] },
     territorialAnalysisResults: [
       makeMapResults(1, { A: 0, B: 0.5, C: 0.5, D: 0.5, E: 0.5, F: null, G: null }),
     ],

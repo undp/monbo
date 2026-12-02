@@ -29,6 +29,7 @@ import { useValidationTab } from "@/hooks/useValidationTab";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
 import { AS_TEXT } from "@/utils/asText";
+import { countryAlertNote, countryAlertText } from "@/utils/countryAlerts";
 import {
   applyColumnFilters,
   hasActiveFilters,
@@ -174,6 +175,24 @@ const StatusCell: React.FC<{
         >
           {t(`polygonValidation:results:actions:${action}`)}
         </Button>
+      )}
+      {view.countryAlert && (
+        <Tooltip title={countryAlertNote(t)}>
+          <Box
+            sx={{
+              flexBasis: "100%",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 0.5,
+              fontSize: 12,
+              lineHeight: 1.3,
+              color: FLOW_COLORS.warn,
+            }}
+          >
+            <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 16 }} />
+            {countryAlertText(view.countryAlert, t)}
+          </Box>
+        </Tooltip>
       )}
     </Box>
   );

@@ -1,5 +1,5 @@
 import math
-from typing import List
+from typing import List, Sequence
 
 from shapely import STRtree
 from shapely.geometry import MultiPolygon, Polygon
@@ -94,7 +94,7 @@ def get_overlap_criticality(overlap_ratio: float) -> str:
     return "HIGH" if overlap_ratio > 0.8 else "MEDIUM"
 
 
-def get_overlap_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
+def get_overlap_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon]):
     polygons = list(map(lambda x: x.polygon, farms))
 
     overlaps = detect_overlaps(polygons)
@@ -151,7 +151,7 @@ def count_holes(geometry: BaseGeometry) -> int:
     return sum(len(part.interiors) for part in parts)
 
 
-def get_geometry_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
+def get_geometry_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon]):
     """
     Check for other types of polygon inconsistencies:
     - Empty and invalid polygons (not valid geometry)
@@ -223,7 +223,7 @@ def point_area_over_limit_inconsistency(farm_id: str, radius: float) -> dict:
     }
 
 
-def get_point_area_inconsistencies(farms: list[FarmPolygonDetailDataWithPolygon]):
+def get_point_area_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon]):
     """
     Report the point farms whose area is over the limit for a point.
 

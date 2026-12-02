@@ -48,6 +48,7 @@ const results = (
 ): ValidateFarmsResponse => ({
   farmResults: Object.entries(statuses).map(([farmId, status]) => ({ farmId, status })),
   inconsistencies,
+  countryAlerts: [],
 });
 
 describe("analysisExclusions", () => {
