@@ -84,6 +84,7 @@ const RESULTS: ValidateFarmsResponse = {
       data: { reason: "Self-intersection[0 0]" },
     },
   ],
+  countryAlerts: [],
 };
 
 /** The table over a real results state, so a manual validation shows up. */
@@ -193,6 +194,7 @@ describe("ValidationResultsTable", () => {
           farmId,
           status: "VALID",
         })),
+        countryAlerts: [],
         inconsistencies: [],
       },
     });
@@ -242,6 +244,74 @@ describe("ValidationResultsTable", () => {
     fireEvent.click(tab(VALID_TAB));
     expect(within(rowOf("CO-001")).getByText("Listo")).toBeTruthy();
     expect(within(rowOf("CO-001")).queryByRole("button")).toBeNull();
+  });
+
+  describe("country alerts", () => {
+    const withAlerts = (countryAlerts: ValidateFarmsResponse["countryAlerts"]) => ({
+      results: { ...RESULTS, countryAlerts },
+    });
+
+    it("shows a valid farm outside its country as ready, with the alert", async () => {
+      await renderTable(
+        withAlerts([
+          {
+            type: "outside_declared_country",
+            farmId: "CO-001",
+            declaredCountry: "PE",
+            detectedCountry: "EC",
+          },
+        ])
+      );
+
+      fireEvent.click(tab(VALID_TAB));
+      const row = rowOf("CO-001");
+      expect(within(row).getByText("Listo")).toBeTruthy();
+      expect(within(row).getByText("Fuera del país declarado (PE)")).toBeTruthy();
+      expect(within(row).queryByRole("button")).toBeNull();
+      expect(within(rowOf("CO-008")).queryByText(/país declarado|frontera/)).toBeNull();
+    });
+
+    it("shows the countries a farm crosses into", async () => {
+      await renderTable(
+        withAlerts([
+          {
+            type: "crosses_border",
+            farmId: "CO-001",
+            declaredCountry: "CO",
+            otherCountries: ["EC"],
+          },
+        ])
+      );
+
+      fireEvent.click(tab(VALID_TAB));
+      expect(within(rowOf("CO-001")).getByText("Cruza la frontera (CO, EC)")).toBeTruthy();
+    });
+
+    it("keeps the overlap and its action next to the alert", async () => {
+      await renderTable(
+        withAlerts([
+          {
+            type: "outside_declared_country",
+            farmId: "CO-003",
+            declaredCountry: "CO",
+            detectedCountry: null,
+          },
+        ])
+      );
+
+      const row = rowOf("CO-003");
+      expect(within(row).getByText("Se superpone con CO-006")).toBeTruthy();
+      expect(within(row).getByRole("button", { name: /Validar manualmente/ })).toBeTruthy();
+      expect(
+        within(row).getByText("Fuera del país declarado (ningún país)")
+      ).toBeTruthy();
+    });
+
+    it("shows no alert line for a farm without one", async () => {
+      await renderTable();
+
+      expect(screen.queryByText(/país declarado|frontera/)).toBeNull();
+    });
   });
 
   it("lists a polygon with holes as a geometry error", async () => {
@@ -478,6 +548,7 @@ describe("ValidationResultsTable", () => {
       ],
       results: {
         farmResults: [{ farmId: "CO-010", status: "NOT_VALID" }],
+        countryAlerts: [],
         inconsistencies: [
           {
             type: "point_area_over_limit",

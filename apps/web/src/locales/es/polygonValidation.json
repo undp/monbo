@@ -7,6 +7,12 @@
     "polygon_with_holes": "Polígono con huecos",
     "point_area_over_limit": "Punto de más de 4 ha"
   },
+  "countryAlert": {
+    "outside": "Fuera del país declarado ({{country}})",
+    "outsideNone": "Fuera del país declarado (ningún país)",
+    "crosses": "Cruza la frontera ({{countries}})",
+    "approximate": "Límite aproximado (Natural Earth 1:50m)"
+  },
   "searchPlaceholder": "Buscar polígono o productor",
   "noResults": "No se encontraron resultados",
   "export": {

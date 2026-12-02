@@ -6,6 +6,8 @@ export type ValidateFarmsResponse = components["schemas"]["PolygonInconsistencie
 // Discriminated on `type`: overlap, invalid_geometry, empty_polygon, polygon_with_holes
 // or point_area_over_limit
 export type InconsistentPolygonData = ValidateFarmsResponse["inconsistencies"][number];
+// A farm outside its declared country, or across a border: a warning, not a status
+export type CountryAlert = ValidateFarmsResponse["countryAlerts"][number];
 
 export type FarmValidationStatus = components["schemas"]["FarmResult"]["status"];
 

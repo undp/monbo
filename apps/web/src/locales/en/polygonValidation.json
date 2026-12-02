@@ -7,6 +7,12 @@
     "polygon_with_holes": "Polygon with holes",
     "point_area_over_limit": "Point over 4 ha"
   },
+  "countryAlert": {
+    "outside": "Outside the declared country ({{country}})",
+    "outsideNone": "Outside the declared country (no country)",
+    "crosses": "Crosses the border ({{countries}})",
+    "approximate": "Approximate border (Natural Earth 1:50m)"
+  },
   "searchPlaceholder": "Search polygon or producer",
   "noResults": "No results found",
   "export": {

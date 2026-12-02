@@ -12,6 +12,7 @@ import type { MapData } from "@/interfaces/LayerAnalysis";
 const fetchMock = vi.fn();
 const farm = {
   id: "f1",
+  country: "PE",
   polygon: { type: "point", details: { center: { lat: 1, lng: 2 }, radius: 10 } },
 } as unknown as FarmData;
 
@@ -45,6 +46,13 @@ describe("usage headers", () => {
       "X-Monbo-Country": "PE",
     });
     expect(sentHeaders()).not.toHaveProperty("X-Monbo-Module");
+  });
+
+  it("sends each farm's declared country with a validation", async () => {
+    await validatePolygons([farm], "EC");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject([
+      { id: "f1", country: "PE" },
+    ]);
   });
 
   it("are sent with an analysis", async () => {

@@ -50,6 +50,7 @@ const tenFarmsResults: ValidateFarmsResponse = {
     farmId,
     status: farmId === "M" ? "VALID_MANUALLY" : farmId.startsWith("V") ? "VALID" : "NOT_VALID",
   })) as ValidateFarmsResponse["farmResults"],
+  countryAlerts: [],
   inconsistencies: [
     overlap("O1", "O2"),
     { type: "invalid_geometry", farmIds: ["E"], data: { reason: "Self-intersection" } },
@@ -62,6 +63,7 @@ const allOverlapping: ValidateFarmsResponse = {
     { farmId: "A", status: "NOT_VALID" },
     { farmId: "B", status: "NOT_VALID" },
   ] as ValidateFarmsResponse["farmResults"],
+  countryAlerts: [],
   inconsistencies: [overlap("A", "B")],
 };
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeFarm } from "@/test/factories";
 import type {
+  CountryAlert,
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
@@ -45,6 +46,7 @@ const results = (
     status,
   })),
   inconsistencies,
+  countryAlerts: [],
 });
 
 const statusOf = (response: ValidateFarmsResponse, farmId: string) =>
@@ -113,6 +115,70 @@ describe("farmValidationViews", () => {
   });
 });
 
+const outside = (farmId: string): CountryAlert => ({
+  type: "outside_declared_country",
+  farmId,
+  declaredCountry: "PE",
+  detectedCountry: null,
+});
+
+const withAlerts = (
+  response: ValidateFarmsResponse,
+  countryAlerts: CountryAlert[]
+): ValidateFarmsResponse => ({ ...response, countryAlerts });
+
+describe("country alerts", () => {
+  it("leave a valid farm ready, in the valid tab and the ready card only", () => {
+    const [view] = farmValidationViews(
+      [makeFarm({ id: "A" })],
+      withAlerts(results({ A: "VALID" }), [outside("A")])
+    );
+
+    expect(view.countryAlert).toEqual(outside("A"));
+    expect(view.kind).toBe("ready");
+    expect(validationTabOf(view)).toBe("valid");
+    expect(countsInKpi(view, "ready")).toBe(true);
+    expect(countsInKpi(view, "overlap")).toBe(false);
+    expect(countsInKpi(view, "error")).toBe(false);
+    expect(countByKind([view])).toEqual({ ready: 1, review: 0, error: 0 });
+  });
+
+  it("leave an overlapped farm an overlap, with its alert", () => {
+    const [view] = farmValidationViews(
+      [makeFarm({ id: "A" }), makeFarm({ id: "B" })],
+      withAlerts(results({ A: "NOT_VALID", B: "NOT_VALID" }, [overlap("A", "B")]), [
+        outside("A"),
+      ])
+    );
+
+    expect(view.kind).toBe("overlap");
+    expect(view.countryAlert).toEqual(outside("A"));
+  });
+
+  it("are null for a farm without one", () => {
+    const views = farmValidationViews(
+      [makeFarm({ id: "A" }), makeFarm({ id: "B" })],
+      withAlerts(results({ A: "VALID", B: "VALID" }), [outside("A")])
+    );
+
+    expect(views.map(({ countryAlert }) => countryAlert?.farmId ?? null)).toEqual([
+      "A",
+      null,
+    ]);
+  });
+
+  it("are kept by withFarmStatus and reconcileManualValidations", () => {
+    const alerts = [outside("A")];
+    const base = withAlerts(results({ A: "NOT_VALID" }), alerts);
+
+    expect(withFarmStatus(base, "A", "VALID_MANUALLY").countryAlerts).toEqual(alerts);
+    expect(
+      reconcileManualValidations(new Map(), base, [makeFarm({ id: "A" })]).results
+        .countryAlerts
+    ).toEqual(alerts);
+  });
+});
+
 describe("withFarmStatus", () => {
   it("changes only that farm", () => {
     const changed = withFarmStatus(
@@ -148,6 +214,15 @@ describe("withoutFarm", () => {
     expect(statusOf(left, "D")).toBe("NOT_VALID");
     expect(statusOf(left, "E")).toBe("NOT_VALID");
     expect(left.inconsistencies).toEqual([overlap("C", "D"), invalid("E")]);
+  });
+
+  it("drops the alert of the removed farm and keeps the others'", () => {
+    const left = withoutFarm(
+      withAlerts(results({ A: "VALID", B: "VALID" }), [outside("A"), outside("B")]),
+      "A"
+    );
+
+    expect(left.countryAlerts).toEqual([outside("B")]);
   });
 
   it("keeps the manual validation of a farm that still overlaps another", () => {

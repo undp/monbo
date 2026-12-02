@@ -19,6 +19,7 @@ Las tarjetas de resumen filtran la tabla; otro clic en la misma muestra todas la
 - **Se superpone con…:** se traslapa con otra finca, o con varias. **Revisar** las muestra en un mapa y permite **validarla manualmente** para incluirla igual en el análisis. Cada finca del traslape se valida desde su propia fila.
 - **Validado manualmente:** la incluiste a pesar del traslape. **Revisar** permite deshacerlo.
 - **Un error de geometría:** **Revisar** explica el problema. No se puede validar manualmente: hay que corregirla en el archivo.
+- **Fuera del país declarado / Cruza la frontera:** la finca no está, o no está entera, en el país declarado, según límites aproximados (Natural Earth 1:50m). Es solo una alerta: no la deja no válida ni la saca del análisis, y sale en la ficha de la finca del reporte.
 
 Al validar de nuevo tras **Agregar más polígonos**, se revisan todas las fincas juntas. Una finca validada manualmente lo sigue estando solo si se traslapa con las mismas fincas que antes; si una finca nueva la pisa, vuelve a quedar por revisar.
 :::

@@ -10,10 +10,11 @@ export const validatePolygons = async (
   country: string | null,
   module?: UsageModule
 ): Promise<ValidateFarmsResponse> => {
-  const body: components["schemas"]["FarmPolygonDetailData"][] = data.map(({ id, polygon }) => ({
-    id,
-    type: polygon.type,
-    details: polygon.details,
+  const body: components["schemas"]["FarmPolygonDetailData"][] = data.map((farm) => ({
+    id: farm.id,
+    type: farm.polygon.type,
+    details: farm.polygon.details,
+    country: farm.country,
   }));
   const response = await fetch(POLYGON_VALIDATION_URL, {
     method: "POST",

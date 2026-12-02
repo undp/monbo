@@ -56,6 +56,7 @@ const BEFORE: ValidateFarmsResponse = {
     { farmId: "A", status: "VALID_MANUALLY" },
     { farmId: "B", status: "NOT_VALID" },
   ],
+  countryAlerts: [],
   inconsistencies: [overlap("A", "B")],
 };
 const AFTER: ValidateFarmsResponse = {
@@ -64,6 +65,7 @@ const AFTER: ValidateFarmsResponse = {
     { farmId: "B", status: "NOT_VALID" },
     { farmId: "N", status: "VALID" },
   ],
+  countryAlerts: [],
   inconsistencies: [overlap("A", "B")],
 };
 
@@ -211,6 +213,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
         { farmId: "C", status: "NOT_VALID" },
         { farmId: "N", status: "VALID" },
       ],
+      countryAlerts: [],
       inconsistencies: [overlap("A", "B"), overlap("A", "C")],
     });
     await renderPage();
@@ -233,6 +236,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     );
     vi.mocked(validatePolygons).mockResolvedValue({
       farmResults: ["A", "B", "N"].map((farmId) => ({ farmId, status: "VALID" })),
+      countryAlerts: [],
       inconsistencies: [],
     });
     await renderPage();
@@ -256,6 +260,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
         farmId,
         status: "NOT_VALID",
       })),
+      countryAlerts: [],
       inconsistencies: [overlap("A", "B"), overlap("A", "C")],
     });
     await renderPage();
