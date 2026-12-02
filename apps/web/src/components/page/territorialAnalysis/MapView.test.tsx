@@ -43,7 +43,7 @@ const context = makeDataContext({
     polygonsSubset: "all",
     excludedFarms: [],
     selectedMaps: [
-      makeMap({ id: 1 }),
+      makeMap({ id: 1, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
       makeMap({ id: 2, name: "TMF" }),
       makeMap({ id: 5, name: "UPRA", categoryId: "agricultural_frontier" }),
       makeMap({ id: 9, name: "Gone", categoryId: "gone" }),
@@ -123,6 +123,15 @@ describe("MapView", () => {
         })
       ).getByText("Sin dato")
     ).toBeTruthy();
+  });
+
+  it("labels the legend with the layer's coverage period, not its analysis years", async () => {
+    await renderMapView();
+
+    const legend = screen.getByRole("note", { name: "Leyenda de la capa" });
+    expect(within(legend).getByText("Período de cobertura: 2021–2023")).toBeTruthy();
+    expect(legend.textContent).not.toContain("Línea base");
+    expect(legend.textContent).not.toContain("2020");
   });
 
   it("names and fills the groups with a required layer's category", async () => {
