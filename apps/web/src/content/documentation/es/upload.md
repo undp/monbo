@@ -17,7 +17,7 @@ Al elegir un método, el panel «Cómo hacerlo» muestra sus pasos, su plantilla
 
 ### ¿Qué geometrías se aceptan?
 
-- **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos se cargan como error de geometría y no se analizan ([Validación](#validation)).
+- **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos se cargan como error de geometría y no se analizan ([Validación de polígonos](#validation)).
 - **Puntos**, cuando solo se conoce la ubicación de la finca.
 
 Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Una línea, o una coordenada fuera de rango, se rechaza al cargar.

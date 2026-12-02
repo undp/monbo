@@ -85,7 +85,7 @@ The report SHALL include one methodology page that explains, without naming defo
 
 ### Requirement: Scope and limits per layer
 
-The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
+The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, coverage period, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
 
 #### Scenario: Layer with no results
 
@@ -101,6 +101,11 @@ The report SHALL include, for every selected layer, a page with its category, it
 
 - **WHEN** a layer's `datasetReleaseDate` is "2024-04-15" and the report is in Spanish
 - **THEN** its scope page shows "Fecha de publicación del dataset: 15 de abril de 2024"
+
+#### Scenario: Coverage period on the scope page
+
+- **WHEN** the report includes GFW with `periodStart` "2021-01-01" and `periodEnd` "2023-12-31", in Spanish
+- **THEN** its scope page shows the row "Período de cobertura" with "2021–2023", between "Resolución" and the content date
 
 ### Requirement: Per-farm reports and large reports keep the same content
 
@@ -282,6 +287,7 @@ The farm's verdict card SHALL:
 
 - read "No evaluable" / "Not assessable" as its chip when no layer is flagged and every layer it reads that is without data is not assessable;
 - name, whatever its class, the not-assessable layers grouped by pixel size ("No evaluable a 30 m en GFW, TMF.") and suggest verifying the farm with higher-resolution imagery;
+- write the pixel size in its sentence, and in each layer's note, with the same number format as the layer's chip;
 - keep naming, in its "Sin dato" sentence, only the layers that could not be computed.
 
 The farm sheet SHALL print a farm's area in m² up to 5 000 m² and in hectares above, so a 40 m² farm never reads "0,00 ha". The methodology page SHALL explain in one paragraph when a farm is not assessable and that it counts as missing data, never as without loss.
@@ -315,4 +321,9 @@ The farm sheet SHALL print a farm's area in m² up to 5 000 m² and in hectares 
 
 - **WHEN** the F07 report is generated in English
 - **THEN** its layers read "NOT ASSESSABLE AT 30 M" and its verdict chip "NOT ASSESSABLE"
+
+#### Scenario: A pixel size with thousands
+
+- **WHEN** a farm of 6,7 ha has `0` on a temporal layer whose pixel is 10 000 m, and the report is in Spanish
+- **THEN** the layer's chip, its row note and the verdict sentence all write the size the same way: "No evaluable a 10.000 m", "(10.000 × 10.000 m)" and "No evaluable a 10.000 m en …"
 

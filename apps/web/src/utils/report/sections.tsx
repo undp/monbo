@@ -447,13 +447,19 @@ const LayerResultRow = ({
     )}
     {result.notAssessableAt !== null && (
       <Text style={[styles.coverageNote, styles.smallLightText]}>
-        {t("reportGeneration:subPixel:rowNote", { size: result.notAssessableAt })}
+        {t("reportGeneration:subPixel:rowNote", {
+          size: formatNumber(result.notAssessableAt, 0, language),
+        })}
       </Text>
     )}
   </View>
 );
 
-const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
+const verdictSentence = (
+  verdict: PlotVerdict,
+  t: TFunction,
+  language: string
+) => {
   const names = verdictLayerNames(verdict.layers);
   const namesOf = (resultClass: ResultClass) =>
     names
@@ -464,7 +470,7 @@ const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
     ? [
         ...groups.map(({ size, names }) =>
           t("reportGeneration:subPixel:verdictText", {
-            size,
+            size: formatNumber(size, 0, language),
             layers: names.join(", "),
           })
         ),
@@ -514,9 +520,11 @@ const onlyNotAssessable = (verdict: PlotVerdict) =>
 const PlotVerdictCard = ({
   verdict,
   t,
+  language,
 }: {
   verdict: PlotVerdict;
   t: TFunction;
+  language: string;
 }) => (
   <View style={styles.card} wrap={false}>
     <View style={styles.cardRow}>
@@ -529,7 +537,7 @@ const PlotVerdictCard = ({
           : t(`reportGeneration:plotVerdict:${verdict.resultClass}`)}
       </ResultChip>
     </View>
-    <Text style={styles.bodyText}>{verdictSentence(verdict, t)}</Text>
+    <Text style={styles.bodyText}>{verdictSentence(verdict, t, language)}</Text>
   </View>
 );
 
@@ -698,7 +706,7 @@ export const FarmSheetPage = ({
         </View>
       </View>
 
-      {verdict && <PlotVerdictCard verdict={verdict} t={t} />}
+      {verdict && <PlotVerdictCard verdict={verdict} t={t} language={language} />}
 
       <View style={styles.resultsHeader}>
         <Text style={styles.sectionHeadingText}>

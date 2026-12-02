@@ -182,6 +182,12 @@ never renumber or reuse one.
   with `uv run pytest <path>` from `apps/api`.
 - **Regression suite:** `regression/` pins the results of the 10 farms in `regression_farms.xlsx`.
   Regenerate (`uv run python -m tests.regression.generate`) only for an intended change.
+- **EUDR acceptance:** the same 10 farms are the EUDR test cases, whose meaning is stated in
+  words: `regression/test_acceptance.py` (what the API answers) and the web's
+  `src/utils/reportAcceptance.test.tsx` (what the PDF report prints). The web reads
+  `src/test/fixtures/regressionResults.json`, a copy that `generate` writes next to
+  `expected_results.json`, and `test_acceptance.py` fails when they differ. A regeneration that
+  changes a case's meaning fails these tests: update them only when the meaning truly changes.
 - **Numeric baseline:** `tests/test_numeric_baseline.py` guards the deforestation numbers against
   `tests/numeric_baseline/`. Changes to the math, masking, reprojection or area, and upgrades of
   numpy, rasterio, shapely, pyproj or geopandas must keep it green. **Regenerating the baseline

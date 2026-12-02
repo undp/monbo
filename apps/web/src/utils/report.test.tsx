@@ -679,6 +679,20 @@ describe("a farm smaller than one pixel", () => {
     expect(sheet).not.toContain("NO LOSS DETECTED");
   });
 
+  it("writes a 10 000 m pixel the same way in the chip, the note and the verdict", async () => {
+    const sheet = await sheetOf({
+      area: 67074.88,
+      values: [0],
+      maps: [temporal(1, "GFW", 10000)],
+    });
+    expect(sheet.match(/NO EVALUABLE A 10\.000 M/g)).toHaveLength(1);
+    expect(sheet).toMatch(
+      /Veredicto de la parcela NO EVALUABLE No evaluable a 10\.000 m en GFW\./
+    );
+    expect(sheet).toContain("(10.000 × 10.000 m)");
+    expect(sheet).not.toContain("10000");
+  });
+
   it("keeps a farm of exactly one pixel assessable", async () => {
     const sheet = await sheetOf({ area: 900, values: [0, 0] });
     expect(sheet).toContain("SIN PÉRDIDA DETECTADA");

@@ -28,6 +28,18 @@ EXCEL_PATH = REGRESSION_DIR / "regression_farms.xlsx"
 EXPECTED_PATH = REGRESSION_DIR / "expected_results.json"
 FIXTURE_MAPS_ROOT = REGRESSION_DIR / "fixtures" / "maps"
 
+# The web's copy of the expected results, found from the repository root. It is
+# missing when only apps/api is available (e.g. the API container).
+_WEB_FIXTURE = Path("apps/web/src/test/fixtures/regressionResults.json")
+WEB_FIXTURE_PATH: Path | None = next(
+    (
+        root / _WEB_FIXTURE
+        for root in EXCEL_PATH.parents
+        if (root / "apps" / "web").is_dir()
+    ),
+    None,
+)
+
 ANALYZE_PATH = "/layer_analysis/analyze"
 # The route before the rename to /layer_analysis, which kept no alias. Only for
 # `parity` against a deployed API that predates the rename; remove it once

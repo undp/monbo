@@ -266,3 +266,51 @@ describe("documentation blocks", () => {
     }
   });
 });
+
+describe("the documentation after the EUDR report", () => {
+  const visibleText = (markdown: string) => {
+    const texts: string[] = [];
+    const visit = (node: Root | RootContent) => {
+      if (node.type === "containerDirective" && node.name === "details") return;
+      if (node.type === "text") texts.push(node.value);
+      if ("children" in node) node.children.forEach(visit);
+    };
+    visit(unified().use(remarkParse).use(remarkDirective).parse(markdown));
+    return texts.join(" ");
+  };
+
+  it.each([
+    ["es", "operador"],
+    ["en", "operator"],
+  ] as const)("says what the report proves for the EUDR in %s", async (locale, operator) => {
+    const { limits } = await readDocumentation(locale);
+
+    expect(limits).toContain("2023/1115");
+    expect(visibleText(limits)).toContain(operator);
+    expect(containerDirectives(limits).found.some(({ name }) => name === "details")).toBe(
+      true
+    );
+  });
+
+  it("doesn't call an invalid polygon no data", async () => {
+    const es = await readDocumentation("es");
+    const en = await readDocumentation("en");
+
+    expect(es.validation).not.toMatch(/inválida[^.]*N\/D/);
+    expect(en.validation).not.toMatch(/invalid[^.]*N\/A/);
+    expect(es.calculation).not.toContain("inválido o está vacío");
+    expect(en.calculation).not.toContain("invalid or empty");
+  });
+
+  it.each([
+    ["es", "Validación de polígonos"],
+    ["en", "Polygon validation"],
+  ] as const)("names every link to the validation section the same in %s", async (locale, name) => {
+    const content = await readDocumentation(locale);
+
+    for (const section of DOCUMENTATION_SECTIONS) {
+      const links = [...content[section].matchAll(/\[([^\]]+)\]\(#validation\)/g)];
+      for (const [, text] of links) expect(text, section).toBe(name);
+    }
+  });
+});

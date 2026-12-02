@@ -1,7 +1,7 @@
 # manual-farm-entry Specification
 
 ## Purpose
-How a user adds a farm without a file, on the upload step: drawing its polygon (with holes and several parts) or placing its point on a satellite map, filling in its data, and editing it before the upload.
+How a user adds a farm without a file, on the upload step: drawing its polygon (one or several parts, without holes) or placing its point on a satellite map, filling in its data, and editing it before the upload.
 ## Requirements
 ### Requirement: A farm can be added manually
 
@@ -131,7 +131,7 @@ The modal's drawing toolbar SHALL have a "How to draw?" button, with an informat
 - **WHEN** the user presses "How to draw?" in the modal
 - **THEN** a dialog shows the animation large, with the steps, and closing it returns to the drawing
 
-#### Scenario: Learning to add a hole and a part
+#### Scenario: Learning to add a part
 
 - **WHEN** the user watches the animation
 - **THEN** it shows a second part drawn beside the farm and closed with "Close polygon", and no hole is drawn

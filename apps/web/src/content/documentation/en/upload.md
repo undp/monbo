@@ -17,7 +17,7 @@ In the upload you choose a method, and the "How to do it" panel shows its steps,
 
 ### Which geometries are accepted?
 
-- **Polygons** without **holes**, in one or **several parts**. With holes they are read, but they are a geometry error and are not analysed ([Validation](#validation)).
+- **Polygons** without **holes**, in one or **several parts**. With holes they are read, but they are a geometry error and are not analysed ([Polygon validation](#validation)).
 - **Points**, when only the farm's location is known.
 
 Coordinates are longitude and latitude in degrees (WGS84, the GPS system). A line, or a coordinate out of range, is rejected on upload.

@@ -100,9 +100,10 @@ export const withFarmStatus = (
 });
 
 /**
- * The results without a farm: its result its country alert and every inconsistency it is part of are dropped,
- * and a farm left with none is valid (overlaps are detected pair by pair, so this is what a
- * new validation would say). Every other status is kept, manual validations included.
+ * The results without a farm: its result, its country alert and every
+ * inconsistency it is part of are dropped, and a farm left with none is valid
+ * (overlaps are detected pair by pair, so this is what a new validation would
+ * say). Every other status is kept, manual validations included.
  */
 export const withoutFarm = (
   results: ValidateFarmsResponse,

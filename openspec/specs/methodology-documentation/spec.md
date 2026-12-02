@@ -286,7 +286,7 @@ The calculation section SHALL explain, for any layer:
   - in "More detail": the 300 m² piece of the worked example, with corners (0, 0), (30, 0), (30, 5) and (0, 15), computed edge by edge.
 - **A worked example:** a 1 ha farm on 30 m pixels of a deforestation layer, with two marked pixels inside it and a third on its edge, giving 21%.
 - **How the percentage becomes a result:** it is read through the layer's category (see the categories section): a farm is flagged when its finding is above its category's threshold, which is the category's own or, when it has none, the deployment's deforestation threshold. The section SHALL NOT state any category's threshold as a number, since each country can set its own; it SHALL point to the layers by country section for them and give only the fallback value.
-- **No result:** a farm gets no percentage when its polygon is empty, invalid or has no area, when it lies outside the layer, or when the layer can't be read; it is shown as "no data", never as a result without findings.
+- **No result:** a farm gets no percentage when its area is 0, when it lies outside the layer, or when the layer can't be read; it is shown as "no data", never as a result without findings. A farm with an empty or invalid polygon, or with holes, is not "no data": it is left out of the analysis and the report lists it with its reason (see the validation section).
 - **The limit of the method:** the precision stops at the layer's pixel, since a marked pixel counts as marked as a whole.
 
 #### Scenario: Generic formula
@@ -313,6 +313,11 @@ The calculation section SHALL explain, for any layer:
 
 - **WHEN** a user reads the calculation section
 - **THEN** it lists the cases in which a farm gets no percentage and states that such a farm is "no data", not a result without findings
+
+#### Scenario: An invalid polygon is excluded, not "no data"
+
+- **WHEN** a user reads why a farm has no percentage, in the calculation or the validation section
+- **THEN** neither section says that a farm with an invalid geometry is shown as "no data" (N/D): both say it is left out of the analysis and listed in the report with its reason
 
 ### Requirement: The categories section explains how a layer's result is read
 
@@ -508,4 +513,28 @@ The documentation's validation section SHALL explain, in Spanish and English, in
 
 - **WHEN** the documentation tests count the Spanish words with every details block closed
 - **THEN** the count is unchanged by this change and within 1,400
+
+### Requirement: The scope and limits section says what the report proves for the EUDR
+
+The scope and limits section SHALL say, in its summary, that the report is technical evidence for an operator's EUDR due diligence and does not conclude a farm's risk. A "More detail" block, closed when the page opens, SHALL list, citing Regulation (EU) 2023/1115 by article:
+
+- what the report gives: what each layer detected inside each farm in the layer's coverage period, compared with the declared production period; geolocation checks that follow the rules of the EU information system (TRACES), with points of up to 4 ha; whether each farm lies in its declared country; and the analysis ID, the Monbo version and each dataset's version, so the result can be traced and verified;
+- what it does not give: the conclusion that the risk is none or negligible, which the operator declares (art. 4(2) and 10(1)); the legality of the production (art. 3, point (b)); a forest definition matching the regulation's (art. 2(4)), since the global layers measure tree-cover loss; the cross-check with indigenous peoples' territories (art. 10(2), point (c)); and the due diligence statement itself (art. 4(2)).
+
+Every article the section cites SHALL be checked against the consolidated text of the regulation linked from the section.
+
+#### Scenario: Summary
+
+- **WHEN** a user reads the scope and limits section in Spanish or English with every detail closed
+- **THEN** it says the report is evidence for the operator's due diligence and does not conclude the risk
+
+#### Scenario: What the report does and does not give
+
+- **WHEN** the user opens the section's "More detail" block
+- **THEN** it lists what the report gives and what it does not, each item with its article of Regulation (EU) 2023/1115, and links the regulation's text
+
+#### Scenario: Word limit
+
+- **WHEN** the section is added
+- **THEN** the Spanish documentation still has at most 1,400 words with every detail closed
 
