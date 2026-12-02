@@ -211,6 +211,8 @@ export const AdminUsagePageContent: React.FC = () => {
             to={range.to}
             country={country}
             disabled={!validRange || load.state === "notConfigured"}
+            report={validRange && load.state === "loaded" ? load.report : null}
+            countryName={countryName}
           />
         </Box>
       </Box>

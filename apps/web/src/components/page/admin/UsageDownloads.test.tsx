@@ -2,17 +2,25 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { saveAs } from "file-saver";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { downloadAdminUsageEvents } from "@/api/adminUsage";
+import { downloadAdminUsageEvents, type UsageReport } from "@/api/adminUsage";
+import { sendUsageEvent } from "@/api/usageEvents";
+import { renderUsageReportPdf } from "@/utils/report/usage/render";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { createTestI18n } from "@/test/i18n";
 import { UsageDownloads, usageEventsFileName } from "./UsageDownloads";
 
 vi.mock("@/api/adminUsage", () => ({ downloadAdminUsageEvents: vi.fn() }));
 vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
+vi.mock("@/api/usageEvents", () => ({ sendUsageEvent: vi.fn() }));
+vi.mock("@/utils/report/usage/render", () => ({
+  renderUsageReportPdf: vi.fn(),
+}));
+
+const usage = { from: "2026-11-02", to: "2026-11-29" } as UsageReport;
 
 const session = { token: "t", expiresAt: "2099-01-01T00:00:00Z", country: "CO" };
 
-const renderDownloads = async (disabled = false) => {
+const renderDownloads = async (disabled = false, report: UsageReport | null = usage) => {
   const i18n = await createTestI18n("en");
   render(
     <I18nextProvider i18n={i18n}>
@@ -30,16 +38,22 @@ const renderDownloads = async (disabled = false) => {
           to="2026-11-30"
           country="PE"
           disabled={disabled}
+          report={report}
+          countryName={(code) => code}
         />
       </AdminSessionContext.Provider>
     </I18nextProvider>
   );
   return screen.getByRole("button", { name: "Download events (CSV)" });
 };
+const pdfButton = () =>
+  screen.getByRole("button", { name: "Download report (PDF)" }) as HTMLButtonElement;
 
 beforeEach(() => {
   vi.mocked(downloadAdminUsageEvents).mockReset();
   vi.mocked(saveAs).mockReset();
+  vi.mocked(sendUsageEvent).mockReset();
+  vi.mocked(renderUsageReportPdf).mockReset();
 });
 
 describe("usageEventsFileName", () => {
@@ -109,5 +123,48 @@ describe("UsageDownloads", () => {
 
     finish(new Blob(["x"]));
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  describe("the PDF report", () => {
+    it("renders the report on screen and saves it under the range's name, without a usage event", async () => {
+      const blob = new Blob(["%PDF"]);
+      vi.mocked(renderUsageReportPdf).mockResolvedValue(blob);
+      await renderDownloads();
+
+      fireEvent.click(pdfButton());
+
+      // The first click loads the real PDF module, which takes a while
+      await waitFor(
+        () =>
+          expect(saveAs).toHaveBeenCalledWith(
+            blob,
+            "monbo-usage_2026-11-02_2026-11-29_PE.pdf"
+          ),
+        { timeout: 15000 }
+      );
+      expect(renderUsageReportPdf).toHaveBeenCalledWith(
+        expect.objectContaining({ report: usage, country: "PE", language: "en" })
+      );
+      expect(sendUsageEvent).not.toHaveBeenCalled();
+    }, 20000);
+
+    it("is disabled while there is no loaded report", async () => {
+      await renderDownloads(false, null);
+      expect(pdfButton().disabled).toBe(true);
+    });
+
+    it("shows an error and enables the button again when the render fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(renderUsageReportPdf).mockRejectedValue(new Error("boom"));
+      await renderDownloads();
+
+      fireEvent.click(pdfButton());
+
+      expect(
+        await screen.findByText("The report couldn't be built. Try again.")
+      ).toBeTruthy();
+      expect(saveAs).not.toHaveBeenCalled();
+      expect(pdfButton().disabled).toBe(false);
+    });
   });
 });

@@ -403,7 +403,9 @@
     },
     "downloads": {
       "events": "Descargar eventos (CSV)",
-      "eventsError": "No se pudieron descargar los eventos. Intenta de nuevo."
+      "eventsError": "No se pudieron descargar los eventos. Intenta de nuevo.",
+      "pdf": "Descargar informe (PDF)",
+      "pdfError": "No se pudo generar el informe. Intenta de nuevo."
     },
     "range": {
       "label": "Rango",
@@ -489,6 +491,17 @@
     },
     "notConfigured": "Las métricas de uso no están configuradas en este servidor.",
     "loadError": "No se pudieron cargar las cifras de uso.",
-    "chartNoData": "Sin datos en este rango."
+    "chartNoData": "Sin datos en este rango.",
+    "pdf": {
+      "title": "Uso de Monbo",
+      "range": "Del {{from}} al {{to}}",
+      "generated": "Generado el {{date}}",
+      "totals": "Totales",
+      "weeklySessions": "Sesiones por semana",
+      "week": "Semana del",
+      "shareOfSessions": "Parte de las sesiones",
+      "notes": "Notas",
+      "empty": "No hay uso en este rango."
+    }
   }
 }

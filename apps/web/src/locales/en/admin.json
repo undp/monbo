@@ -403,7 +403,9 @@
     },
     "downloads": {
       "events": "Download events (CSV)",
-      "eventsError": "The events couldn't be downloaded. Try again."
+      "eventsError": "The events couldn't be downloaded. Try again.",
+      "pdf": "Download report (PDF)",
+      "pdfError": "The report couldn't be built. Try again."
     },
     "range": {
       "label": "Range",
@@ -489,6 +491,17 @@
     },
     "notConfigured": "Usage metrics aren't configured on this server.",
     "loadError": "The usage figures could not be loaded.",
-    "chartNoData": "No data in this range."
+    "chartNoData": "No data in this range.",
+    "pdf": {
+      "title": "Monbo usage",
+      "range": "From {{from}} to {{to}}",
+      "generated": "Generated on {{date}}",
+      "totals": "Totals",
+      "weeklySessions": "Sessions per week",
+      "week": "Week of",
+      "shareOfSessions": "Share of sessions",
+      "notes": "Notes",
+      "empty": "There is no usage in this range."
+    }
   }
 }

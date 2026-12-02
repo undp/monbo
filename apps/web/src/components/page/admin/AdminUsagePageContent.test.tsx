@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/api/adminLayers";
@@ -172,6 +172,24 @@ describe("AdminUsagePageContent", () => {
     expect(sessions.getByText("12 · 92%")).toBeTruthy();
     expect(sessions.getByText("Other")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Share by country" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Costa Rica", "Other"]);
+  });
+
+  it("enables the PDF report only once the figures are loaded", async () => {
+    vi.mocked(getAdminUsage).mockReturnValue(new Promise(() => {}));
+    await renderPage();
+    const button = screen.getByRole("button", {
+      name: "Download report (PDF)",
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    vi.mocked(getAdminUsage).mockResolvedValue(report());
+    cleanup();
+    await renderPage();
+    await screen.findByTestId("weekly-chart");
+    expect(
+      (screen.getByRole("button", { name: "Download report (PDF)" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
   });
 
   it("shows the funnel and the outcomes charts", async () => {
