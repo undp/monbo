@@ -69,6 +69,7 @@
     "dataAnalyzedSuccessfully": "Datos analizados correctamente",
     "notValidFileContent": "El contenido del archivo no es válido",
     "farmTooLargeForExcel": "La finca {{id}} tiene demasiados vértices para una celda de Excel. Descarga los resultados en GeoJSON",
+    "geoJsonOverTracesLimit": "El GeoJSON pesa {{size}} MB. TRACES acepta hasta 25 MB por declaración de diligencia debida: reparte las fincas en varias declaraciones.",
     "errorParsingDataForExcel": "No se pudieron procesar los datos para el archivo Excel",
     "errorGeneratingExcelFile": "No se pudo generar el archivo Excel",
     "errorParsingDataForGeoJson": "No se pudieron procesar los datos para el archivo GeoJSON",

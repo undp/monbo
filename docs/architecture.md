@@ -291,6 +291,32 @@ then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is alwa
 computed). A point over 4 ha is flagged by the validation as `point_area_over_limit`:
 see [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha).
 
+The rest of the GeoJSON download follows the same TRACES description. It applies to the
+three downloads (stage 1 `step1-results.geojson`, stage 2 `step2-results.geojson`, the
+report's `report.geojson`) and to the per-farm GeoJSON that each PDF farm sheet links
+through `GET /download-geojson`:
+
+- **`ProductionPlace`** is the farm's ID. Every farm has one, because the API assigns an
+  ID when the file has none, and it is the ID the report and the Excel show, so an
+  auditor can match each geometry in the due-diligence statement (DDS) to its Monbo
+  result. TRACES reads it as the production place's name; an upload doesn't read it back.
+- **Coordinates are rounded to 6 decimals.** TRACES truncates coordinates to 6 decimals
+  before it stores them, and rejects a ring whose consecutive positions are equal after
+  that (its error 7). So the download rounds each coordinate to 6 decimals (at most
+  0.055 m), drops a vertex that becomes equal to the previous one, and keeps every ring
+  closed (`toTracesGeometry` in `utils/geojson.ts`). TRACES' truncation then leaves the
+  values unchanged. Only the GeoJSON files are rounded: the Excel coordinates column and
+  the geometry sent to `POST /layer_analysis/generate-image` keep full precision
+  (`generateGeoJsonFeature`). A ring under about 0.1 m across can collapse below 4
+  positions; module 1 flags such geometries and rounding doesn't fix them.
+- **The file is compact**: no indentation, and no `coordinates` text property (it
+  repeated the geometry as text; TRACES ignores it and an upload reads the geometry).
+- **TRACES accepts 25 MB per DDS**, all its GeoJSON files included (its error 16). When a
+  saved file is larger than 25,000,000 bytes, `useGeoJsonDownload` still saves it and then
+  shows a warning with its size, telling the user to split the farms across several
+  statements. The check is per file: several smaller files attached to one DDS don't
+  trigger it.
+
 ## Where the API reads layers from
 
 `MAPS_ROOT` decides it. At startup, the API detects the layout:
