@@ -20,20 +20,27 @@ CHECK_BLOCK_ROWS = 1024
 
 
 def gfw_loss(ee, asset_id, baseline):
+    """The loss's native projection and the loss after the baseline, as a self-masked 1"""
     raw = ee.Image(asset_id).select("lossyear")
-    return raw, raw.gt(baseline).selfMask()
+    return raw.projection(), raw.gt(baseline).selfMask()
 
 
 def tmf_loss(ee, asset_id, baseline):
-    raw = ee.ImageCollection(asset_id).mosaic()
-    return raw, raw.gt(baseline).selfMask()
+    """The loss's native projection and the loss after the baseline, as a self-masked 1.
+
+    A mosaic has Earth Engine's default projection (WGS84 at 1 degree), not the tiles' own,
+    so the native projection comes from the collection's first image.
+    """
+    collection = ee.ImageCollection(asset_id)
+    raw = collection.mosaic()
+    return collection.first().projection(), raw.gt(baseline).selfMask()
 
 
-def apply_forest_mask(ee, raw, binary, forest_asset_id):
+def apply_forest_mask(ee, loss_projection, binary, forest_asset_id):
     forest = (
         ee.Image(forest_asset_id).select("Map").eq(1).unmask(0)
         .reduceResolution(reducer=ee.Reducer.max(), maxPixels=1024)
-        .reproject(raw.projection())
+        .reproject(loss_projection)
     )
     return binary.updateMask(forest)
 
@@ -193,7 +200,7 @@ class EarthEngineDownloader(ABC):
         )
         self.logger.info("✅ Done")
 
-    def restrict(self, raw, binary):
+    def restrict(self, loss_projection, binary):
         """Hook for subclasses that restrict the binarized loss before clipping"""
         return binary
 
@@ -365,8 +372,8 @@ class GFWDownloader(EarthEngineDownloader):
         """Load GFW dataset and clip to specified countries"""
         self.logger.info(f"Loading GFW dataset from: {self.gee_asset_id}")
         self.logger.info(f"Binarizing deforestation for baseline year: {self.baseline_year}")
-        raw, binary = gfw_loss(ee, self.gee_asset_id, self.baseline_year)
-        self.data = self.restrict(raw, binary)
+        loss_projection, binary = gfw_loss(ee, self.gee_asset_id, self.baseline_year)
+        self.data = self.restrict(loss_projection, binary)
 
         self.logger.info(f"Clipping to countries: {self.countries_names}")
         self.data = self.data.clip(self.countries)
@@ -383,8 +390,8 @@ class TMFDownloader(EarthEngineDownloader):
         """Load TMF dataset, process and clip to specified countries"""
         self.logger.info(f"Loading TMF dataset from: {self.gee_asset_id}")
         self.logger.info(f"Binarizing deforestation for baseline year: {self.baseline_year}")
-        raw, binary = tmf_loss(ee, self.gee_asset_id, self.baseline_year)
-        self.data = self.restrict(raw, binary)
+        loss_projection, binary = tmf_loss(ee, self.gee_asset_id, self.baseline_year)
+        self.data = self.restrict(loss_projection, binary)
 
         self.logger.info(f"Clipping to countries: {self.countries_names}")
         self.data = self.data.clip(self.countries)
@@ -401,9 +408,9 @@ class ForestMaskMixin:
         self.reference_raster: str = reference_raster
         self.grid = GridReference.from_raster(reference_raster)
 
-    def restrict(self, raw, binary):
+    def restrict(self, loss_projection, binary):
         self.logger.info(f"Masking with the 2020 forest from: {self.forest_asset_id}")
-        return apply_forest_mask(ee, raw, binary, self.forest_asset_id)
+        return apply_forest_mask(ee, loss_projection, binary, self.forest_asset_id)
 
     def merge_and_compress_tiles(self):
         super().merge_and_compress_tiles()

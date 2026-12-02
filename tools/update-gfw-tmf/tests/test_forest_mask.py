@@ -60,15 +60,23 @@ def test_forest_mask_resamples_with_max_reducer(run_module, reference):
     assert resample.kwargs["maxPixels"] == 1024
 
 
-def test_forest_mask_reprojects_to_the_raw_loss_projection(run_module, reference):
-    forest = masked_expression(run_module, "GFW", reference).args[0]
+@pytest.mark.parametrize(
+    "kind, source",
+    [
+        ("GFW", [("Image", ("LOSS_ASSET",)), ("select", ("lossyear",))]),
+        # Not the mosaic: a mosaic has the default projection (WGS84 at 1 degree), which
+        # would spread the forest mask over 1-degree cells.
+        ("TMF", [("ImageCollection", ("LOSS_ASSET",)), ("first", ())]),
+    ],
+)
+def test_forest_mask_reprojects_to_the_native_loss_projection(
+    run_module, reference, kind, source
+):
+    forest = masked_expression(run_module, kind, reference).args[0]
     assert forest.method == "reproject"
     projection = forest.args[0]
     assert projection.method == "projection"
-    assert [(n.method, n.args) for n in projection.parent.chain()] == [
-        ("Image", ("LOSS_ASSET",)),
-        ("select", ("lossyear",)),
-    ]
+    assert [(n.method, n.args) for n in projection.parent.chain()] == source
 
 
 def test_masked_image_is_the_binarized_loss_updated_with_the_forest(
