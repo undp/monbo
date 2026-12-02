@@ -18,7 +18,7 @@ Reglamento (UE) 2023/1115 ([texto consolidado](https://eur-lex.europa.eu/eli/reg
 
 **No entrega**
 
-- La conclusión de que el riesgo es nulo o insignificante: la declara el operador (art. 4(2) y 10(1)).
+- La conclusión de que el riesgo es nulo o despreciable: la declara el operador (art. 4(2) y 10(1)).
 - La legalidad de la producción (art. 3, letra b).
 - Una definición de bosque igual a la del reglamento (art. 2(4)): las capas globales miden pérdida de cobertura arbórea.
 - El cruce con territorios indígenas (art. 10(2), letra c).
