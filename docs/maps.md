@@ -565,7 +565,46 @@ The scripts in `tools/update-gfw-tmf` do this with the Google Earth Engine API:
 
 - They read `loss_year` (GFW) or `DeforestationYear` (TMF).
 - They clip the countries of interest (currently Ecuador, Colombia and Costa Rica).
-- They download large areas in sections, then merge and compress the result.
+- They download large areas in sections, then merge and compress the result. Each
+  section is retried up to 3 times; if one still fails, the job stops with an error naming
+  it instead of merging an incomplete raster.
+
+### Forest-masked GFW and TMF (GFC2020)
+
+GFW and TMF measure tree-cover loss, while the EUDR counts the conversion of
+**forest**. The same job has two more targets (`EXECUTE_FOR` = `GFW_GFC2020` or
+`TMF_GFC2020`) that keep a loss pixel only where the JRC Global Forest Cover 2020 map
+(GFC2020 V4, Earth Engine asset `JRC/GFC2020/V4`) was forest in 2020:
+
+- **Same loss.** The loss dataset and the baseline are the ones of the `GFW` and
+  `TMF` targets, so a masked raster differs from its sibling only by the mask.
+- **Any part of the pixel is forest.** The 10 m forest map is brought to the loss
+  dataset's native grid with the `max` reducer: a loss pixel stays when any part of it
+  was forest in 2020. When the rule is wrong it keeps loss rather than dropping it, so
+  it over-flags, never under-flags.
+- **Same grid as the unmasked raster.** The output has the CRS, pixel size, origin
+  and size of `gfw.tif` or `tmf.tif`, so each pixel lines up with one pixel of the
+  layer it masks.
+- **Checked before it is kept.** The job writes a provisional file and keeps it only
+  if it is on that grid, binary, and each of its `1` pixels is also `1` in the
+  unmasked raster. A failed check deletes it and names the check and the first
+  offending pixel. A subset failure usually means the unmasked raster came from
+  another loss version than the one configured: regenerate one of the two, don't
+  relax the check.
+
+**Monbo doesn't publish these rasters.** Generating and uploading them is up to each
+country's admin, and the Git-tracked layers stay GFW and TMF. An admin who wants one
+creates it as a **new** layer in the `deforestation` category (see
+[Managing layers in the admin](#managing-layers-in-the-admin)), never by uploading it
+over GFW or TMF, because a layer `id` and its results must keep meaning the same
+dataset. Give it the coverage period of its loss dataset, a `dataset_version` that names
+both datasets (e.g. `GFC-2023-v1.11, masked with JRC GFC2020 V4`), and considerations
+that cite the JRC map: GFC2020 V4 is free to use with attribution.
+
+Running these targets needs an Earth Engine project with access to `JRC/GFC2020/V4`.
+The tool's tests stub Earth Engine and run only locally (`uv run pytest` in
+`tools/update-gfw-tmf`), not in CI. The configuration keys, the citation and the
+details are in [`tools/update-gfw-tmf/README.md`](../tools/update-gfw-tmf/README.md#forest-masked-targets).
 
 ## Seeding a new share
 
