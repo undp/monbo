@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { layoutPages, printedLines, type PrintedLine } from "@/test/pdfLayout";
 import {
+  makeAnalysisRun,
   makeCategory,
   makeFarm,
   makeFrontierCategory,
@@ -22,8 +23,9 @@ import {
   type PdfNode,
 } from "@/test/pdfTree";
 import { inTimeZone } from "@/test/timeZone";
-import type { LayerAnalysisMapResults, MapData } from "@/interfaces/LayerAnalysis";
+import type { LayerAnalysisMapResults } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
 import type { ExclusionReason, ReportExcludedFarm } from "./analysisExclusions";
@@ -92,7 +94,7 @@ const RESULTS = [
   makeMapResults(3, { F01: 0, F02: 0, F03: null }),
 ];
 
-const renderReport = async ({
+const renderProps = async ({
   locale = "es",
   farms = [F01, F02, F03],
   results = RESULTS,
@@ -108,8 +110,7 @@ const renderReport = async ({
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   excludedFarms?: ReportExcludedFarm[];
-} = {}) =>
-  ReportDocument({
+} = {}) => ({
     farmsData: farms,
     territorialAnalysisResults: results,
     mapsData: maps,
@@ -125,7 +126,12 @@ const renderReport = async ({
     t: await tFor(locale),
     language: locale,
     excludedFarms,
+    run: makeAnalysisRun(),
   });
+
+type RenderOptions = NonNullable<Parameters<typeof renderProps>[0]>;
+const renderReport = async (options: RenderOptions = {}) =>
+  ReportDocument(await renderProps(options));
 
 beforeEach(() => {
   setRuntimeConfig(makeRuntimeConfig({
@@ -315,7 +321,7 @@ describe("a farm's sheet", () => {
 
   it("shows a null result as No data, without a finding", async () => {
     const sheet = sheetOf(pagesText(await renderReport()), "F01");
-    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) 2020–2023 SIN DATO/);
+    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) Período de cobertura: no informado por la fuente SIN DATO/);
     // Deforestation has no flagged layer but one without data: not "free"
     expect(sheet).toMatch(/Deforestación SIN DATO/);
   });
@@ -545,6 +551,85 @@ describe("a farm's production period", () => {
   });
 });
 
+describe("a layer's coverage against the production date", () => {
+  inTimeZone("America/Bogota");
+
+  const COVERED_MAPS = [
+    makeMap({ ...gfw, periodEnd: "2023-12-31" }),
+    makeMap({ ...tmf, periodEnd: "2023-12-31" }),
+    runap,
+    upra,
+  ];
+  const farmUntil = (end: string) =>
+    makeFarm({ id: "F01", productionPeriod: { start: "2025-01-01", end } });
+  const renderPages = async (
+    farm: FarmData,
+    maps: MapData[],
+    locale: TestLocale = "es",
+    results = RESULTS
+  ) => pagesText(await renderReport({ locale, farms: [farm], maps, results }));
+  const sheetOf = (pages: string[]) =>
+    pages.find((page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/i.test(page))!;
+  const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+  it("says the coverage is incomplete on GFW and TMF, in each language", async () => {
+    const farm = farmUntil("2025-06-15");
+    const es = sheetOf(await renderPages(farm, COVERED_MAPS));
+    expect(count(es, "Cobertura incompleta")).toBe(2);
+    expect(count(es, "18 meses")).toBe(2);
+    expect(es).toContain("31-12-2023");
+    expect(es).toContain("15-06-2025");
+
+    const en = sheetOf(await renderPages(farm, COVERED_MAPS, "en"));
+    expect(count(en, "Incomplete coverage")).toBe(2);
+    expect(count(en, "18 months")).toBe(2);
+  });
+
+  it("adds nothing when production ends within the coverage", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2023-12-31"), COVERED_MAPS));
+    expect(sheet).not.toContain("Cobertura incompleta");
+    expect(sheet).not.toContain("no informada");
+  });
+
+  it("says the coverage is not reported for a layer without periodEnd", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2025-06-15"), MAPS));
+    expect(count(sheet, "no informada por la fuente")).toBe(2);
+    expect(sheet).not.toContain("Cobertura incompleta");
+  });
+
+  it("leaves the verdict and the count of categories as they were", async () => {
+    const results = [
+      makeMapResults(4, { F01: 0.82 }),
+      makeMapResults(1, { F01: 0 }),
+      makeMapResults(2, { F01: 0 }),
+      makeMapResults(3, { F01: 0 }),
+    ];
+    const farm = farmUntil("2025-06-15");
+    const farFuture = COVERED_MAPS.map((map) =>
+      map.periodEnd ? makeMap({ ...map, periodEnd: "2030-12-31" }) : map
+    );
+    const incomplete = sheetOf(await renderPages(farm, COVERED_MAPS, "es", results));
+    const covered = sheetOf(await renderPages(farm, farFuture, "es", results));
+
+    expect(incomplete).toContain("Cobertura incompleta");
+    expect(covered).not.toContain("Cobertura incompleta");
+    expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
+    // Deforestation and protected areas ok, the agricultural frontier flagged
+    expect(incomplete).toContain("2 de 3 categorías sin observaciones");
+    expect(covered).toContain("2 de 3 categorías sin observaciones");
+  });
+
+  it("shows the same line on the layer's map page", async () => {
+    const pages = await renderPages(farmUntil("2025-06-15"), COVERED_MAPS);
+    const gfwMap = pages.find(
+      (page) =>
+        page.startsWith("MAPA DE LA CAPA") && page.includes("Global Forest Watch")
+    )!;
+    expect(gfwMap).toContain("Cobertura incompleta");
+    expect(gfwMap).toContain("18 meses");
+  });
+});
+
 describe("the map pages", () => {
   it("are one per layer with a result, titled with category and layer", async () => {
     const pages = pagesText(await renderReport());
@@ -594,6 +679,40 @@ describe("the scope and limits pages", () => {
     ).filter((page) => page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS"));
     expect(pages).toHaveLength(4);
     expect(pages.at(-1)).toContain("Categoría : Frontera agrícola");
+  });
+});
+
+describe("a layer's coverage period", () => {
+  const datedGfw = makeMap({
+    ...gfw,
+    periodStart: "2021-01-01",
+    periodEnd: "2023-12-31",
+  });
+
+  it("is the years of its coverage dates on the sheet, the methodology and the scope page", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [datedGfw, tmf, runap, upra], farms: [F01] })
+    );
+    const sheet = pages.find((page) => page.startsWith("FICHA DEL POLÍGONO"))!;
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    const scope = pages.find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Global Forest Watch")
+    )!;
+    expect(sheet).toMatch(/Global Forest Watch \(GFW\) 2021–2023/);
+    expect(methodology).toMatch(/Global Forest Watch \(GFW\).* 2021–2023/);
+    expect(scope).toContain("Período de cobertura 2021–2023");
+    expect(pages.join(" ")).not.toContain("2020–2023");
+  });
+
+  it("is not reported on the scope page of a layer without dates", async () => {
+    const scope = pagesText(await renderReport({ farms: [F01] })).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(scope).toContain("Período de cobertura No informado por la fuente");
   });
 });
 
@@ -688,6 +807,7 @@ describe("a layer's references", () => {
         ],
         t,
         language: "es",
+        runId: makeAnalysisRun().id,
       })
     );
     const links = findAll(tree, "LINK").filter(({ props }) =>
@@ -771,12 +891,13 @@ describe("considerations longer than a page", () => {
       ],
       t: await tFor("es"),
       language: "es",
+      runId: makeAnalysisRun().id,
     });
 
   /** The printed lines of the considerations' pages, without the footer. */
   const printedContent = async (considerations: string) => {
     const isFooter = ({ text }: PrintedLine) =>
-      /^Página \d+ de \d+$|Análisis realizado por/.test(text.trim());
+      /^Página \d+ de \d+$|Análisis realizado por|^ID del análisis/.test(text.trim());
     const lines = printedLines(await layoutPages(await scopePages(considerations)));
     const content = lines.filter((line) => !isFooter(line));
     // The page's content area ends at its bottom padding (60 pt), above the footer
@@ -859,4 +980,203 @@ describe("considerations longer than a page", () => {
     expect(lineWith(content, "[H1]")).toBeDefined();
     expect(lineWith(content, "Heading H").page).toBe(lineWith(content, "[H1]").page);
   }, 30_000);
+});
+
+const RUN = makeAnalysisRun();
+
+describe("the analysis run on the cover", () => {
+  inTimeZone("America/Bogota");
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T15:00:00.000Z"));
+    setRuntimeConfig(makeRuntimeConfig({ monboVersion: "2.1.0" }));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the run's ID, date and time and the Monbo version, not the day of the PDF", async () => {
+    const [cover] = pagesText(await renderReport());
+    expect(cover).toContain(`ID del análisis : ${RUN.id}`);
+    expect(cover).toContain(
+      "Fecha del análisis : 01 de diciembre de 2026, 14:32 (UTC-05:00)"
+    );
+    expect(cover).toContain("Versión de Monbo : 2.1.0");
+    expect(cover).not.toContain("02 de diciembre");
+  });
+
+  it("is in English for the English report", async () => {
+    const [cover] = pagesText(await renderReport({ locale: "en" }));
+    expect(cover).toContain(`Analysis ID : ${RUN.id}`);
+    expect(cover).toContain(
+      "Analysis date : December 1st, 2026, 14:32 (UTC-05:00)"
+    );
+    expect(cover).toContain("Monbo version : 2.1.0");
+  });
+});
+
+describe("the analysis ID in every page's footer", () => {
+  const idLine = `ID del análisis: ${RUN.id}`;
+
+  it("is on every page, the cover included", async () => {
+    const pages = pagesText(await renderReport({ excludedFarms: [] }));
+    const withExcluded = pagesText(
+      await renderReport({
+        excludedFarms: [
+          { farmId: "F10", producer: "", reason: selfIntersection },
+        ],
+      })
+    );
+    for (const page of [...pages, ...withExcluded])
+      expect(page).toContain(idLine);
+    expect(withExcluded.length).toBeGreaterThan(pages.length);
+  });
+
+  it("is the run's: the same in two documents of one run, other in another run", async () => {
+    const other = makeAnalysisRun({ id: "9d1e4b60-0000-4000-8000-000000000000" });
+    const render = async (run: typeof RUN) =>
+      pagesText(
+        ReportDocument({
+          ...(await renderProps()),
+          run,
+        })
+      );
+    const first = await render(RUN);
+    const again = await render(RUN);
+    const second = await render(other);
+    expect(first.every((page) => page.includes(RUN.id))).toBe(true);
+    expect(again.every((page) => page.includes(RUN.id))).toBe(true);
+    expect(second.every((page) => page.includes(other.id))).toBe(true);
+    expect(second.some((page) => page.includes(RUN.id))).toBe(false);
+  });
+
+  it("prints on one line, under the page number and below the content", async () => {
+    const t = await tFor("es");
+    const lines = printedLines(
+      await layoutPages(
+        LayerScopePages({
+          groups: [
+            {
+              category: makeCategory(),
+              layers: [
+                {
+                  id: 3,
+                  categoryId: "deforestation",
+                  map: makeMap({ id: 3 }),
+                  category: makeCategory(),
+                  results: makeMapResults(3, {}),
+                },
+              ],
+            },
+          ],
+          t,
+          language: "es",
+          runId: RUN.id,
+        })
+      )
+    );
+    const idLines = lines.filter(({ text }) => text.includes(RUN.id));
+    const pageNumber = lines.find(({ text }) => /^Página 1 de 1$/.test(text.trim()));
+    expect(idLines).toHaveLength(1);
+    expect(idLines[0].text.trim()).toBe(idLine);
+    expect(pageNumber).toBeDefined();
+    expect(idLines[0].top).toBeGreaterThanOrEqual(pageNumber!.bottom - 0.5);
+    expect(idLines[0].top).toBeGreaterThanOrEqual(841.89 - 60);
+    expect(idLines[0].bottom).toBeLessThanOrEqual(841.89);
+  });
+});
+
+describe("the scope page's dataset version and release date", () => {
+  const scopeText = async (
+    map: ReturnType<typeof makeMap>,
+    locale: TestLocale = "es"
+  ) =>
+    textOf(
+      pdfTree(
+        LayerScopePages({
+          groups: [
+            {
+              category: makeCategory(),
+              layers: [
+                {
+                  id: map.id,
+                  categoryId: "deforestation",
+                  map,
+                  category: makeCategory(),
+                  results: makeMapResults(map.id, {}),
+                },
+              ],
+            },
+          ],
+          t: await tFor(locale),
+          language: locale,
+          runId: RUN.id,
+        })
+      )
+    );
+
+  it("reads the version, and not reported for a missing release date", async () => {
+    const text = await scopeText(
+      makeMap({
+        datasetVersion: "GFC-2023-v1.11",
+        datasetReleaseDate: null,
+        publishDate: null,
+      })
+    );
+    expect(text).toContain("Versión del dataset GFC-2023-v1.11");
+    expect(text).toContain(
+      "Fecha de publicación del dataset No informada por la fuente"
+    );
+    expect(text).not.toContain("Fecha de publicación N/D");
+  });
+
+  it("prints the release date in the report's language", async () => {
+    const map = makeMap({
+      datasetVersion: "v1",
+      datasetReleaseDate: "2024-04-15",
+      publishDate: "June 2020",
+    });
+    const es = await scopeText(map);
+    expect(es).toContain("Fecha de publicación del dataset 15 de abril de 2024");
+    expect(es).not.toContain("June 2020");
+    const en = await scopeText(map, "en");
+    expect(en).toContain("Dataset version v1");
+    expect(en).toContain("Dataset release date April 15th, 2024");
+  });
+});
+
+describe("the satellite source note on the map pages", () => {
+  const mapPages = (pages: string[]) =>
+    pages.filter((page) => page.startsWith("MAPA DE LA CAPA"));
+
+  it("names Google Maps and the unknown capture date under each satellite map", async () => {
+    const pages = mapPages(pagesText(await renderReport({ satelliteBackground: true })));
+    expect(pages.length).toBeGreaterThan(0);
+    for (const page of pages)
+      expect(page).toContain(
+        "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen."
+      );
+  });
+
+  it("is absent without the satellite background", async () => {
+    const pages = pagesText(await renderReport());
+    for (const page of pages)
+      expect(page).not.toContain("fecha de captura");
+  });
+});
+
+describe("the PDF's properties", () => {
+  beforeEach(() => {
+    setRuntimeConfig(makeRuntimeConfig({ monboVersion: "2.1.0" }));
+  });
+
+  it("name the analysis and the Monbo version", async () => {
+    const [document] = findAll(pdfTree(await renderReport()), "DOCUMENT");
+    expect(document.props).toMatchObject({
+      title: "Reporte de análisis territorial",
+      subject: `ID del análisis: ${RUN.id}`,
+      keywords: RUN.id,
+      creator: "Monbo 2.1.0",
+    });
+  });
 });

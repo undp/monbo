@@ -39,7 +39,6 @@
     "downloadGeojson": "Download GeoJSON",
     "analysisPerformedBy": "Analysis performed by",
     "originCountry": "Origin country",
-    "reportDate": "Report date",
     "noDocumentation": "Not available"
   },
   "buttons": {
@@ -171,5 +170,20 @@
     "periodNotReported": "period not reported",
     "ruleText": "The plot requires verification if any layer of a temporal category, such as Deforestation, is above the threshold, even when the layers disagree. If none is above it and one could not be computed, the verdict is “No data”. Only if every layer was computed and none is above the threshold is the verdict “No loss detected”, with the layers and the period measured.",
     "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
+  },
+  "productionCoverage": {
+    "incomplete_one": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
+    "incomplete_other": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
+    "unknown": "Layer coverage not reported by the source: it can't be compared with the production date."
+  },
+  "traceability": {
+    "analysisId": "Analysis ID",
+    "analysisDate": "Analysis date",
+    "monboVersion": "Monbo version",
+    "datasetVersion": "Dataset version",
+    "datasetReleaseDate": "Dataset release date",
+    "notReported": "Not reported by the source",
+    "satelliteSource": "Background image: Google Maps. Google does not report when this image was captured.",
+    "pdfTitle": "Territorial analysis report"
   }
 }

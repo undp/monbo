@@ -13,13 +13,11 @@
 - **Archivo geográfico + Excel:** tus fincas están en un archivo geográfico (por ejemplo, de Google Earth) y sus datos en un Excel; se unen por ID.
 - **Dibujar en el mapa:** tus fincas no están en un archivo, o son pocas.
 
-En la carga eliges un método, y el panel «Cómo hacerlo» muestra sus pasos, su plantilla y un ejemplo.
-
-Cada fila de la lista se puede quitar con el basurero.
+Al elegir un método, el panel «Cómo hacerlo» muestra sus pasos, su plantilla y un ejemplo.
 
 ### ¿Qué geometrías se aceptan?
 
-- **Polígonos**, con o sin **huecos** (una laguna, por ejemplo), de una o **varias partes**.
+- **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos se cargan como error de geometría y no se analizan ([Validación](#validation)).
 - **Puntos**, cuando solo se conoce la ubicación de la finca.
 
 Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Una línea, o una coordenada fuera de rango, se rechaza al cargar.

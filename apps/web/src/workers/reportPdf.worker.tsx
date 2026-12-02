@@ -15,6 +15,7 @@ import type {
 } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 import type {
@@ -81,6 +82,7 @@ const renderDocument = (params: {
   locale: Locale;
   showLinks: boolean;
   excludedFarms: ReportExcludedFarm[];
+  run: AnalysisRun;
 }) =>
   pdf(
     <ReportDocument
@@ -94,8 +96,11 @@ const renderDocument = (params: {
       language={params.locale}
       showLinks={params.showLinks}
       excludedFarms={params.excludedFarms}
+      run={params.run}
     />
   ).toBlob();
+
+const zipComment = (run: AnalysisRun) => `Monbo analysis ${run.id}`;
 
 const zipFileName = (farm: FarmData) => `report_farm_${farm.id}.pdf`;
 
@@ -117,6 +122,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         locale,
         showLinks: request.showLinks,
         excludedFarms: request.excludedFarms,
+        run: request.run,
       });
     if (request.kind === "complete") return document(request.farms);
 
@@ -124,7 +130,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
     for (const farm of request.farms) {
       zip.file(zipFileName(farm), await document([farm]));
     }
-    return zip.generateAsync({ type: "blob" });
+    return zip.generateAsync({ type: "blob", comment: zipComment(request.run) });
   });
 };
 
@@ -139,6 +145,7 @@ interface ZipJob {
   categories: LayerCategory[];
   satelliteBackground: boolean;
   excludedFarms: ReportExcludedFarm[];
+  run: AnalysisRun;
   added: number;
 }
 const zipJobs = new Map<number, ZipJob>();
@@ -159,6 +166,7 @@ const runZipCommand = async (
       categories: command.categories,
       satelliteBackground: command.satelliteBackground,
       excludedFarms: command.excludedFarms,
+      run: command.run,
       added: 0,
     });
     return { added: 0 };
@@ -174,7 +182,11 @@ const runZipCommand = async (
     zipJobs.delete(job);
     // STORE: the PDFs are already compressed (DCT images, Flate text).
     return {
-      blob: await state.zip.generateAsync({ type: "blob", compression: "STORE" }),
+      blob: await state.zip.generateAsync({
+        type: "blob",
+        compression: "STORE",
+        comment: zipComment(state.run),
+      }),
     };
   }
   const blob = await withImageUrls(command.images, (images) =>
@@ -189,6 +201,7 @@ const runZipCommand = async (
       locale: state.locale,
       showLinks: true,
       excludedFarms: state.excludedFarms,
+      run: state.run,
     })
   );
   // Cancelled while this farm rendered: drop it.

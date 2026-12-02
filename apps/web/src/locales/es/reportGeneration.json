@@ -39,7 +39,6 @@
     "downloadGeojson": "Descargar GeoJSON",
     "analysisPerformedBy": "Análisis realizado por",
     "originCountry": "País de origen",
-    "reportDate": "Fecha del reporte",
     "noDocumentation": "No disponible"
   },
   "buttons": {
@@ -171,5 +170,20 @@
     "periodNotReported": "período no informado",
     "ruleText": "La parcela requiere verificación si cualquier capa de una categoría temporal, como Deforestación, supera el umbral, aunque las capas no coincidan entre sí. Si ninguna lo supera y alguna no se pudo calcular, el veredicto es «Sin dato». Sólo si todas las capas se calcularon y ninguna supera el umbral, el veredicto es «Sin pérdida detectada», con las capas y el período medidos.",
     "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
+  },
+  "productionCoverage": {
+    "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  },
+  "traceability": {
+    "analysisId": "ID del análisis",
+    "analysisDate": "Fecha del análisis",
+    "monboVersion": "Versión de Monbo",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
+    "notReported": "No informada por la fuente",
+    "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
+    "pdfTitle": "Reporte de análisis territorial"
   }
 }

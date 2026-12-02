@@ -35,6 +35,45 @@ export const getFarmGeoJsonGeometry = (
   return { type: "Polygon", coordinates: parts.length ? toRings(parts[0]) : [[]] };
 };
 
+const TRACES_COORDINATE_DECIMALS = 6;
+
+const roundCoordinate = (x: number) =>
+  Math.round(x * 10 ** TRACES_COORDINATE_DECIMALS) / 10 ** TRACES_COORDINATE_DECIMALS;
+
+const isSamePosition = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
+
+const toTracesRing = (ring: number[][]) => {
+  const rounded = ring.map(([lng, lat]) => [roundCoordinate(lng), roundCoordinate(lat)]);
+  const kept = rounded.filter(
+    (p, i, all) => i === 0 || !isSamePosition(p, all[i - 1])
+  );
+  if (kept.length && !isSamePosition(kept[kept.length - 1], kept[0])) {
+    kept.push(kept[0]);
+  }
+  return kept;
+};
+
+/**
+ * The geometry as TRACES stores it: it truncates coordinates to 6 decimals and
+ * rejects a ring with equal consecutive positions after that (its error 7), so we
+ * round to 6 decimals and drop the vertices that collapse, keeping rings closed.
+ */
+export const toTracesGeometry = (
+  geometry: GeoJsonFeature["geometry"]
+): GeoJsonFeature["geometry"] => {
+  switch (geometry.type) {
+    case "Point":
+      return { type: "Point", coordinates: geometry.coordinates.map(roundCoordinate) };
+    case "Polygon":
+      return { type: "Polygon", coordinates: geometry.coordinates.map(toTracesRing) };
+    case "MultiPolygon":
+      return {
+        type: "MultiPolygon",
+        coordinates: geometry.coordinates.map((part) => part.map(toTracesRing)),
+      };
+  }
+};
+
 export const generateGeoJsonFeature = (farm: FarmData): GeoJsonFeature => {
   return {
     type: "Feature",
@@ -55,6 +94,7 @@ export const generateGeoJsonFarmsDataWithPolygonsValidation = (
       const feature = generateGeoJsonFeature(farm);
       return {
         ...feature,
+        geometry: toTracesGeometry(feature.geometry),
         properties: {
           ...feature.properties,
           status:
@@ -103,6 +143,7 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
       });
       return {
         ...feature,
+        geometry: toTracesGeometry(feature.geometry),
         properties: { ...feature.properties, ...results },
       };
     }),

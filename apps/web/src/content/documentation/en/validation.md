@@ -37,6 +37,7 @@ Because its geometry is invalid, or because it overlaps another farm. The invali
   ![Self-intersecting polygon](/images/documentation/polygon_self_intersection_example.png)
 
 - **Hole outside the farm:** a hole that isn't inside the boundary of its part.
+- **Polygon with holes:** TRACES doesn't accept them.
 - **Overlapping parts:** two parts of the same farm that overlap each other.
 
 ### How is an overlap measured?

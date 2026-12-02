@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createTestI18n } from "@/test/i18n";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import {
+  analysisDateTimeByLanguage,
   formatProductionPeriod,
   longFormatDateByLanguage,
   shortFormatDateByLanguage,
@@ -79,5 +80,30 @@ describe.each(TIME_ZONES)("formatProductionPeriod in %s", (zone) => {
     expect(formatProductionPeriod(period, "en", en.t)).toBe(
       "2024-01-01 to 2024-06-30"
     );
+  });
+});
+
+describe("analysisDateTimeByLanguage", () => {
+  const INSTANT = "2026-12-01T19:32:00.000Z";
+
+  describe("in Bogotá", () => {
+    inTimeZone("America/Bogota");
+    it("reads the local date and time with its UTC offset", () => {
+      expect(analysisDateTimeByLanguage(INSTANT, "es")).toBe(
+        "01 de diciembre de 2026, 14:32 (UTC-05:00)"
+      );
+      expect(analysisDateTimeByLanguage(INSTANT, "en")).toBe(
+        "December 1st, 2026, 14:32 (UTC-05:00)"
+      );
+    });
+  });
+
+  describe("in UTC", () => {
+    inTimeZone("UTC");
+    it("reads a zero offset", () => {
+      expect(analysisDateTimeByLanguage(INSTANT, "es")).toBe(
+        "01 de diciembre de 2026, 19:32 (UTC+00:00)"
+      );
+    });
   });
 });

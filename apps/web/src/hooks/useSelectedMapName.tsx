@@ -20,6 +20,9 @@ export const useSelectedMap = () => {
       alias: selectedMap?.alias ?? "",
       baseline: selectedMap?.baseline ?? null,
       comparedAgainst: selectedMap?.comparedAgainst ?? null,
+      periodStart: selectedMap?.periodStart ?? null,
+      periodEnd: selectedMap?.periodEnd ?? null,
+      contentDate: selectedMap?.contentDate ?? null,
       version: selectedMap?.version ?? null,
     };
   }, [selectedMaps, searchParams]);

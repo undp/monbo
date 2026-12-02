@@ -141,6 +141,18 @@ describe("documentation content", () => {
     expect(words).toBeGreaterThan(0);
     expect(words).toBeLessThanOrEqual(1400);
   });
+
+  it("lists a polygon with holes as invalid and doesn't accept holes on upload", async () => {
+    const cases = [
+      { locale: "es", invalid: "Polígono con huecos", accepted: "con o sin" },
+      { locale: "en", invalid: "Polygon with holes", accepted: "with or without" },
+    ];
+    for (const { locale, invalid, accepted } of cases) {
+      const content = await readDocumentation(locale);
+      expect(content.validation, locale).toContain(invalid);
+      expect(content.upload, locale).not.toContain(accepted);
+    }
+  });
 });
 
 type ContainerDirective = Extract<RootContent, { type: "containerDirective" }>;

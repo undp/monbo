@@ -40,6 +40,7 @@ import { LayerCategoryPicker } from "./LayerCategoryPicker";
 import { SubsetBanner } from "./SubsetBanner";
 import { groupLayersByCategory } from "@/utils/layerResults";
 import { analysisExclusions } from "@/utils/analysisExclusions";
+import { newAnalysisRun } from "@/utils/analysisRun";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -79,6 +80,7 @@ export function TerritorialAnalysisLayersPageContent() {
     analysisDraft,
     setAnalysisDraft,
     setTerritorialAnalysisResults,
+    setAnalysisRun,
     selectedCountry,
     analysisOutdated,
     setAnalysisOutdated,
@@ -310,6 +312,7 @@ export function TerritorialAnalysisLayersPageContent() {
         if (!isCurrent()) return settleStale();
         // The results and the choices they were analysed with change together.
         setTerritorialAnalysisResults(response);
+        setAnalysisRun(newAnalysisRun());
         setTerritorialAnalysisParams({
           polygonsSubset,
           selectedMaps: maps,
@@ -345,6 +348,7 @@ export function TerritorialAnalysisLayersPageContent() {
       polygonsValidationResults,
       router,
       setTerritorialAnalysisResults,
+      setAnalysisRun,
       setTerritorialAnalysisParams,
       setReportGenerationParams,
       setAnalysisDraft,

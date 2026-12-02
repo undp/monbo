@@ -69,6 +69,7 @@
     "dataAnalyzedSuccessfully": "Data analyzed successfully",
     "notValidFileContent": "The file content is not valid",
     "farmTooLargeForExcel": "Farm {{id}} has too many vertices for an Excel cell. Download the results as GeoJSON",
+    "geoJsonOverTracesLimit": "The GeoJSON is {{size}} MB. TRACES accepts up to 25 MB per due diligence statement: split the farms across several statements.",
     "errorParsingDataForExcel": "There was an error parsing the data to generate the Excel file",
     "errorGeneratingExcelFile": "There was an error generating the Excel file",
     "errorParsingDataForGeoJson": "There was an error parsing the data to generate the GeoJSON file",
@@ -301,5 +302,14 @@
     "blank": "(Blanks)",
     "tooMany": "Showing {{shown}} of {{total}}: search to find the rest.",
     "noRows": "No row matches the search or the filters."
+  },
+  "coveragePeriod": {
+    "title": "Coverage period",
+    "range": "{{start}}–{{end}}",
+    "from": "From {{start}}",
+    "until": "Until {{end}}",
+    "unreported": "Not reported by the source",
+    "labelled": "Coverage period: {{period}}",
+    "unreportedLabelled": "Coverage period: not reported by the source"
   }
 }
