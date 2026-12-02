@@ -215,6 +215,9 @@ date or an end before the start. It returns `FarmData.productionPeriod` as
 `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
 `utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
+The sheet and the map pages also compare `productionPeriod.end` with each temporal
+layer's `periodEnd`, as days read from the text and never through `Date`
+(`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is

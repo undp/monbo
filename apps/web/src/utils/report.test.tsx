@@ -25,6 +25,7 @@ import {
 import { inTimeZone } from "@/test/timeZone";
 import type { LayerAnalysisMapResults } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
 import type { ExclusionReason, ReportExcludedFarm } from "./analysisExclusions";
@@ -100,6 +101,7 @@ const renderProps = async ({
   categories = CATEGORIES,
   satelliteBackground = false,
   excludedFarms = [],
+  maps = MAPS,
 }: {
   locale?: TestLocale;
   farms?: FarmData[];
@@ -107,13 +109,14 @@ const renderProps = async ({
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   excludedFarms?: ReportExcludedFarm[];
+  maps?: MapData[];
 } = {}) => ({
     farmsData: farms,
     territorialAnalysisResults: results,
-    mapsData: MAPS,
+    mapsData: maps,
     categories,
     images: farms.flatMap((farm) =>
-      MAPS.map((map) => ({
+      maps.map((map) => ({
         mapId: map.id,
         farmId: farm.id,
         url: `blob:${farm.id}-${map.id}`,
@@ -318,7 +321,7 @@ describe("a farm's sheet", () => {
 
   it("shows a null result as No data, without a finding", async () => {
     const sheet = sheetOf(pagesText(await renderReport()), "F01");
-    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) 2020–2023 SIN DATO/);
+    expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) Período de cobertura: no informado por la fuente SIN DATO/);
     // Deforestation has no flagged layer but one without data: not "free"
     expect(sheet).toMatch(/Deforestación SIN DATO/);
   });
@@ -406,6 +409,85 @@ describe("a farm's production period", () => {
   });
 });
 
+describe("a layer's coverage against the production date", () => {
+  inTimeZone("America/Bogota");
+
+  const COVERED_MAPS = [
+    makeMap({ ...gfw, periodEnd: "2023-12-31" }),
+    makeMap({ ...tmf, periodEnd: "2023-12-31" }),
+    runap,
+    upra,
+  ];
+  const farmUntil = (end: string) =>
+    makeFarm({ id: "F01", productionPeriod: { start: "2025-01-01", end } });
+  const renderPages = async (
+    farm: FarmData,
+    maps: MapData[],
+    locale: TestLocale = "es",
+    results = RESULTS
+  ) => pagesText(await renderReport({ locale, farms: [farm], maps, results }));
+  const sheetOf = (pages: string[]) =>
+    pages.find((page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/i.test(page))!;
+  const count = (text: string, needle: string) => text.split(needle).length - 1;
+
+  it("says the coverage is incomplete on GFW and TMF, in each language", async () => {
+    const farm = farmUntil("2025-06-15");
+    const es = sheetOf(await renderPages(farm, COVERED_MAPS));
+    expect(count(es, "Cobertura incompleta")).toBe(2);
+    expect(count(es, "18 meses")).toBe(2);
+    expect(es).toContain("31-12-2023");
+    expect(es).toContain("15-06-2025");
+
+    const en = sheetOf(await renderPages(farm, COVERED_MAPS, "en"));
+    expect(count(en, "Incomplete coverage")).toBe(2);
+    expect(count(en, "18 months")).toBe(2);
+  });
+
+  it("adds nothing when production ends within the coverage", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2023-12-31"), COVERED_MAPS));
+    expect(sheet).not.toContain("Cobertura incompleta");
+    expect(sheet).not.toContain("no informada");
+  });
+
+  it("says the coverage is not reported for a layer without periodEnd", async () => {
+    const sheet = sheetOf(await renderPages(farmUntil("2025-06-15"), MAPS));
+    expect(count(sheet, "no informada por la fuente")).toBe(2);
+    expect(sheet).not.toContain("Cobertura incompleta");
+  });
+
+  it("leaves the verdict and the count of categories as they were", async () => {
+    const results = [
+      makeMapResults(4, { F01: 0.82 }),
+      makeMapResults(1, { F01: 0 }),
+      makeMapResults(2, { F01: 0 }),
+      makeMapResults(3, { F01: 0 }),
+    ];
+    const farm = farmUntil("2025-06-15");
+    const farFuture = COVERED_MAPS.map((map) =>
+      map.periodEnd ? makeMap({ ...map, periodEnd: "2030-12-31" }) : map
+    );
+    const incomplete = sheetOf(await renderPages(farm, COVERED_MAPS, "es", results));
+    const covered = sheetOf(await renderPages(farm, farFuture, "es", results));
+
+    expect(incomplete).toContain("Cobertura incompleta");
+    expect(covered).not.toContain("Cobertura incompleta");
+    expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
+    // Deforestation and protected areas ok, the agricultural frontier flagged
+    expect(incomplete).toContain("2 de 3 categorías sin observaciones");
+    expect(covered).toContain("2 de 3 categorías sin observaciones");
+  });
+
+  it("shows the same line on the layer's map page", async () => {
+    const pages = await renderPages(farmUntil("2025-06-15"), COVERED_MAPS);
+    const gfwMap = pages.find(
+      (page) =>
+        page.startsWith("MAPA DE LA CAPA") && page.includes("Global Forest Watch")
+    )!;
+    expect(gfwMap).toContain("Cobertura incompleta");
+    expect(gfwMap).toContain("18 meses");
+  });
+});
+
 describe("the map pages", () => {
   it("are one per layer with a result, titled with category and layer", async () => {
     const pages = pagesText(await renderReport());
@@ -455,6 +537,40 @@ describe("the scope and limits pages", () => {
     ).filter((page) => page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS"));
     expect(pages).toHaveLength(4);
     expect(pages.at(-1)).toContain("Categoría : Frontera agrícola");
+  });
+});
+
+describe("a layer's coverage period", () => {
+  const datedGfw = makeMap({
+    ...gfw,
+    periodStart: "2021-01-01",
+    periodEnd: "2023-12-31",
+  });
+
+  it("is the years of its coverage dates on the sheet, the methodology and the scope page", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [datedGfw, tmf, runap, upra], farms: [F01] })
+    );
+    const sheet = pages.find((page) => page.startsWith("FICHA DEL POLÍGONO"))!;
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    const scope = pages.find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Global Forest Watch")
+    )!;
+    expect(sheet).toMatch(/Global Forest Watch \(GFW\) 2021–2023/);
+    expect(methodology).toMatch(/Global Forest Watch \(GFW\).* 2021–2023/);
+    expect(scope).toContain("Período de cobertura 2021–2023");
+    expect(pages.join(" ")).not.toContain("2020–2023");
+  });
+
+  it("is not reported on the scope page of a layer without dates", async () => {
+    const scope = pagesText(await renderReport({ farms: [F01] })).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(scope).toContain("Período de cobertura No informado por la fuente");
   });
 });
 

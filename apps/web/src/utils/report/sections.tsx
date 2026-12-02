@@ -25,6 +25,11 @@ import {
 import { getRuntimeConfig } from "@/config/runtime";
 import type { AnalysisRun } from "../analysisRun";
 import { formatNumber, formatThreshold } from "../numbers";
+import {
+  productionCoverage,
+  productionCoverageText,
+  type ProductionCoverage,
+} from "../productionCoverage";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
   classifyFarmInCategory,
@@ -34,6 +39,7 @@ import {
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
+import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
 import { assetUrl } from "./assets";
 import { Considerations } from "./considerations";
@@ -90,12 +96,6 @@ const categoryHeaderStyle = (category: LayerCategory | null) => [
   styles.categoryCardHeader,
   { backgroundColor: categoryTints(category?.color).faintBackground },
 ];
-
-/** Baseline–comparison year, or the content date for a non-temporal layer. */
-const layerPeriod = (map: MapData, t: TFunction) =>
-  map.baseline !== null && map.comparedAgainst !== null
-    ? `${map.baseline}–${map.comparedAgainst}`
-    : map.contentDate ?? t("common:na");
 
 const Footer = ({
   t,
@@ -374,28 +374,49 @@ const farmArea = (farm: FarmData, t: TFunction, language: string) =>
 const LayerResultRow = ({
   layer,
   result,
+  coverage = null,
   t,
+  language,
 }: {
   layer: ReportLayer;
   result: LayerResult;
+  coverage?: ProductionCoverage | null;
   t: TFunction;
+  language: string;
 }) => (
-  <View style={styles.layerResultRow} wrap={false}>
-    <View style={styles.layerResultName}>
-      <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
-      <Text style={styles.smallLightText}>{layerPeriod(layer.map, t)}</Text>
+  <View style={styles.layerResultBlock} wrap={false}>
+    <View style={styles.layerResultRow}>
+      <View style={styles.layerResultName}>
+        <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
+        <Text style={styles.smallLightText}>
+          {coveragePeriodText(coveragePeriod(layer.map), t, "standalone") ??
+            t("common:na")}
+        </Text>
+      </View>
+      <View style={styles.layerResultFinding}>
+        {result.finding !== null && (
+          <>
+            <Text style={styles.smallLightText}>
+              {t("reportGeneration:farmSheet:finding")}
+            </Text>
+            <Text style={styles.boldText}>{result.findingText}</Text>
+          </>
+        )}
+      </View>
+      <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
     </View>
-    <View style={styles.layerResultFinding}>
-      {result.finding !== null && (
-        <>
-          <Text style={styles.smallLightText}>
-            {t("reportGeneration:farmSheet:finding")}
-          </Text>
-          <Text style={styles.boldText}>{result.findingText}</Text>
-        </>
-      )}
-    </View>
-    <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
+    {coverage && (
+      <Text
+        style={[
+          styles.coverageNote,
+          coverage.kind === "incomplete"
+            ? styles.coverageNoteIncomplete
+            : styles.smallLightText,
+        ]}
+      >
+        {productionCoverageText(coverage, t, language)}
+      </Text>
+    )}
   </View>
 );
 
@@ -589,7 +610,13 @@ export const FarmSheetPage = ({
                 key={layer.map.id}
                 layer={layer}
                 result={result}
+                coverage={productionCoverage(
+                  layer.map.periodEnd,
+                  farm.productionPeriod.end,
+                  layer.category
+                )}
                 t={t}
+                language={language}
               />
             ))}
           </View>
@@ -636,7 +663,17 @@ export const MapPage = ({
             {categoryName(layer.category, t, language)}
           </Text>
         </View>
-        <LayerResultRow layer={layer} result={result} t={t} />
+        <LayerResultRow
+          layer={layer}
+          result={result}
+          coverage={productionCoverage(
+            layer.map.periodEnd,
+            farm.productionPeriod.end,
+            layer.category
+          )}
+          t={t}
+          language={language}
+        />
       </View>
 
       {!!imageBlobUrl && (
@@ -845,7 +882,7 @@ export const MethodologyPage = ({
                 layerLabel(map),
                 categoryName(category, t, language),
                 map.source ?? t("common:na"),
-                layerPeriod(map, t),
+                coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na"),
                 map.resolution ?? t("common:na"),
               ]}
             />
@@ -862,6 +899,7 @@ const SCOPE_ATTRIBUTES = [
   "coverage",
   "source",
   "resolution",
+  "coveragePeriod",
   "contentDate",
   "updateFrequency",
   "datasetVersion",
@@ -918,8 +956,10 @@ export const LayerScopePages = ({
               }}
             >
               <Text>
-                {attribute === "datasetVersion" ||
-                attribute === "datasetReleaseDate"
+                {attribute === "coveragePeriod"
+                  ? t("common:coveragePeriod:title")
+                  : attribute === "datasetVersion" ||
+                    attribute === "datasetReleaseDate"
                   ? t(`reportGeneration:traceability:${attribute}`)
                   : t(`territorialAnalysis:mapsInfoModal:${attribute}`)}
               </Text>
@@ -950,6 +990,10 @@ export const LayerScopePages = ({
                     <Text>{t("common:na")}</Text>
                   )}
                 </View>
+              ) : attribute === "coveragePeriod" ? (
+                <Text>
+                  {coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na")}
+                </Text>
               ) : attribute === "datasetVersion" ? (
                 <Text>{map.datasetVersion ?? t("reportGeneration:traceability:notReported")}</Text>
               ) : attribute === "datasetReleaseDate" ? (

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import type { TFunction } from "i18next";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { MapData } from "@/interfaces/LayerAnalysis";
+import { createTestI18n } from "@/test/i18n";
 import { makeCategory, makeMap } from "@/test/factories";
-import { groupLayersByCategory, layerPeriod } from "./layerCatalog";
+import { coveragePeriod, coveragePeriodText, groupLayersByCategory } from "./layerCatalog";
 
 const deforestation = makeCategory();
 const protectedAreas = makeCategory({ id: "protected_areas", icon: "shield" });
@@ -40,32 +43,79 @@ describe("groupLayersByCategory", () => {
   });
 });
 
-describe("layerPeriod", () => {
-  it("is the analysis window, with the dataset's range apart", () => {
-    expect(
-      layerPeriod(
-        makeMap({ baseline: 2020, comparedAgainst: 2023, contentDate: "Datos entre 2000 y 2023" })
-      )
-    ).toEqual({ window: "2020 → 2023", dataRange: "Datos entre 2000 y 2023" });
+describe("coveragePeriod", () => {
+  const dated = { periodStart: "2021-01-01", periodEnd: "2023-12-31" };
+  let es: TFunction;
+  let en: TFunction;
+
+  beforeAll(async () => {
+    es = (await createTestI18n("es")).t;
+    en = (await createTestI18n("en")).t;
   });
 
-  it("has only the window when the country wrote no range", () => {
-    expect(
-      layerPeriod(makeMap({ baseline: 2021, comparedAgainst: 2022, contentDate: null }))
-    ).toEqual({ window: "2021 → 2022", dataRange: null });
+  const texts = (overrides: Partial<MapData>, t: TFunction) => {
+    const period = coveragePeriod(makeMap(overrides));
+    return {
+      cell: coveragePeriodText(period, t, "cell"),
+      standalone: coveragePeriodText(period, t, "standalone"),
+      labelled: coveragePeriodText(period, t, "labelled"),
+    };
+  };
+
+  it("is the years of the coverage dates", () => {
+    expect(texts(dated, es)).toEqual({
+      cell: "2021–2023",
+      standalone: "2021–2023",
+      labelled: "Período de cobertura: 2021–2023",
+    });
+    expect(texts(dated, en).labelled).toBe("Coverage period: 2021–2023");
   });
 
-  it("has only the range for a layer without years", () => {
+  it("is one year when both dates fall in it", () => {
     expect(
-      layerPeriod(
-        makeMap({ baseline: null, comparedAgainst: null, contentDate: "Actualizado en 2024" })
-      )
-    ).toEqual({ window: null, dataRange: "Actualizado en 2024" });
+      texts({ periodStart: "2023-01-01", periodEnd: "2023-12-31" }, es).cell
+    ).toBe("2023");
   });
 
-  it("is empty for a layer without years or range", () => {
+  it("reads 'from' and 'until' when only one date is known", () => {
+    expect(texts({ periodStart: "2021-01-01" }, es).cell).toBe("Desde 2021");
+    expect(texts({ periodStart: "2021-01-01" }, en).cell).toBe("From 2021");
+    expect(texts({ periodEnd: "2023-12-31" }, es).cell).toBe("Hasta 2023");
+    expect(texts({ periodEnd: "2023-12-31" }, en).cell).toBe("Until 2023");
+  });
+
+  it("is unreported for a layer with years and no dates, never its analysis years", () => {
+    const spanish = texts({ baseline: 2020, comparedAgainst: 2023 }, es);
+    expect(spanish).toEqual({
+      cell: "No informado por la fuente",
+      standalone: "Período de cobertura: no informado por la fuente",
+      labelled: "Período de cobertura: no informado por la fuente",
+    });
+    expect(Object.values(spanish).join(" ")).not.toContain("2020");
+    expect(texts({ baseline: 2020, comparedAgainst: 2023 }, en).labelled).toBe(
+      "Coverage period: not reported by the source"
+    );
+  });
+
+  it("reads a malformed date as unknown", () => {
+    expect(coveragePeriod(makeMap({ periodStart: "2021", periodEnd: "2023" }))).toEqual({
+      kind: "unreported",
+    });
+  });
+
+  it("keeps the content date of a layer without years, in every form", () => {
     expect(
-      layerPeriod(makeMap({ contentDate: null, baseline: null, comparedAgainst: null }))
-    ).toEqual({ window: null, dataRange: null });
+      texts({ baseline: null, comparedAgainst: null, contentDate: "Actualizado en 2024" }, es)
+    ).toEqual({
+      cell: "Actualizado en 2024",
+      standalone: "Actualizado en 2024",
+      labelled: "Actualizado en 2024",
+    });
+  });
+
+  it("is nothing for a layer without years, dates or content date", () => {
+    expect(
+      texts({ baseline: null, comparedAgainst: null, contentDate: null }, es)
+    ).toEqual({ cell: null, standalone: null, labelled: null });
   });
 });

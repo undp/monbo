@@ -4,7 +4,7 @@ import { es, enUS } from "date-fns/locale";
 
 // "2025-01-15" is a calendar day. `new Date` reads it as UTC midnight, which is
 // still the day before west of UTC: read it as local midnight instead.
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const toCalendarDate = (date: string | Date): Date => {
   if (typeof date !== "string") return date;

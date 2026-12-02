@@ -159,6 +159,11 @@
   "scope": {
     "title": "Alcances y límites de las capas"
   },
+  "productionCoverage": {
+    "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  },
   "traceability": {
     "analysisId": "ID del análisis",
     "analysisDate": "Fecha del análisis",
