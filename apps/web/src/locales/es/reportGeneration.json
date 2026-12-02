@@ -126,7 +126,6 @@
     "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
     "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
     "document": "Documento {{number}}",
-
     "assumedArea": "Área supuesta: {{area}} ha, no declarada"
   },
   "mapPage": {
@@ -158,6 +157,18 @@
   },
   "scope": {
     "title": "Alcances y límites de las capas"
+  },
+  "plotVerdict": {
+    "title": "Veredicto de la parcela",
+    "ok": "Sin pérdida detectada",
+    "flagged": "Requiere verificación",
+    "unknown": "Sin dato",
+    "okText": "Sin pérdida detectada en {{layers}}, {{period}}.",
+    "okTextPerLayer": "Sin pérdida detectada en {{layers}}.",
+    "flaggedText": "Hallazgo sobre el umbral en {{layers}}. Verifica la parcela antes de concluir sobre su riesgo.",
+    "unknownText": "No se pudo calcular en {{layers}}, y ninguna capa supera el umbral.",
+    "ruleText": "La parcela requiere verificación si cualquier capa de una categoría temporal, como Deforestación, supera el umbral, aunque las capas no coincidan entre sí. Si ninguna lo supera y alguna no se pudo calcular, el veredicto es «Sin dato». Sólo si todas las capas se calcularon y ninguna supera el umbral, el veredicto es «Sin pérdida detectada», con las capas y el período medidos.",
+    "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
   },
   "productionCoverage": {
     "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",

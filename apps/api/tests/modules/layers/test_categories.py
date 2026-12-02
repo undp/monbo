@@ -233,6 +233,35 @@ def test_a_stored_deforestation_category_wins(co):
     ]
 
 
+def test_builtin_deforestation_labels_state_what_was_detected(co):
+    response = client().get("/categories?country=CO").json()
+
+    deforestation = next(c for c in response if c["id"] == "deforestation")
+    assert deforestation["resultLabels"] == {
+        "ok": {"es": "Sin pérdida detectada", "en": "No loss detected"},
+        "flagged": {"es": "Requiere verificación", "en": "Requires verification"},
+    }
+
+
+def test_stored_deforestation_labels_win(co):
+    stored = category(
+        "deforestation",
+        temporal=True,
+        result_labels={
+            "ok": {"es": "Libre de deforestación", "en": "Deforestation-free"},
+            "flagged": {"es": "Con deforestación", "en": "With deforestation"},
+        },
+    )
+    write_categories(co, "CO", [stored])
+
+    response = client().get("/categories?country=CO").json()
+
+    assert response[0]["resultLabels"]["ok"] == {
+        "es": "Libre de deforestación",
+        "en": "Deforestation-free",
+    }
+
+
 def test_an_unknown_category_hides_only_that_layer(co, caplog):
     co.country("CO").write_index(
         [layer(0, "gfw.tif"), layer(3, "x.tif", category_id="frontier")]
@@ -428,8 +457,8 @@ def test_categories_of_a_country(co, monkeypatch):
         "polarity": "avoid",
         "thresholdPercentage": 10.0,
         "resultLabels": {
-            "ok": {"es": "Libre de deforestación", "en": "Deforestation-free"},
-            "flagged": {"es": "Con deforestación", "en": "With deforestation"},
+            "ok": {"es": "Sin pérdida detectada", "en": "No loss detected"},
+            "flagged": {"es": "Requiere verificación", "en": "Requires verification"},
         },
         "temporal": True,
     }

@@ -161,8 +161,8 @@ DEFAULT_CATEGORY: dict = StoredCategory(
     polarity="avoid",
     threshold_percentage=None,
     result_labels=_ResultLabels(
-        ok=_Label(es="Libre de deforestación", en="Deforestation-free"),
-        flagged=_Label(es="Con deforestación", en="With deforestation"),
+        ok=_Label(es="Sin pérdida detectada", en="No loss detected"),
+        flagged=_Label(es="Requiere verificación", en="Requires verification"),
     ),
     temporal=True,
     enabled=True,

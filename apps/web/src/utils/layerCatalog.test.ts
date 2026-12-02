@@ -59,6 +59,7 @@ describe("coveragePeriod", () => {
       cell: coveragePeriodText(period, t, "cell"),
       standalone: coveragePeriodText(period, t, "standalone"),
       labelled: coveragePeriodText(period, t, "labelled"),
+      inline: coveragePeriodText(period, t, "inline"),
     };
   };
 
@@ -67,8 +68,17 @@ describe("coveragePeriod", () => {
       cell: "2021–2023",
       standalone: "2021–2023",
       labelled: "Período de cobertura: 2021–2023",
+      inline: "2021–2023",
     });
     expect(texts(dated, en).labelled).toBe("Coverage period: 2021–2023");
+  });
+
+  it("reads in lower case inside a sentence", () => {
+    expect(texts(dated, es).inline).toBe("2021–2023");
+    expect(texts({ periodStart: "2021-01-01" }, es).inline).toBe("desde 2021");
+    expect(texts({ periodEnd: "2023-12-31" }, es).inline).toBe("hasta 2023");
+    expect(texts({ periodStart: "2021-01-01" }, en).inline).toBe("from 2021");
+    expect(texts({ periodEnd: "2023-12-31" }, en).inline).toBe("until 2023");
   });
 
   it("is one year when both dates fall in it", () => {
@@ -90,8 +100,12 @@ describe("coveragePeriod", () => {
       cell: "No informado por la fuente",
       standalone: "Período de cobertura: no informado por la fuente",
       labelled: "Período de cobertura: no informado por la fuente",
+      inline: "período no informado por la fuente",
     });
     expect(Object.values(spanish).join(" ")).not.toContain("2020");
+    expect(texts({ baseline: 2020, comparedAgainst: 2023 }, en).inline).toBe(
+      "period not reported by the source"
+    );
     expect(texts({ baseline: 2020, comparedAgainst: 2023 }, en).labelled).toBe(
       "Coverage period: not reported by the source"
     );
@@ -110,12 +124,13 @@ describe("coveragePeriod", () => {
       cell: "Actualizado en 2024",
       standalone: "Actualizado en 2024",
       labelled: "Actualizado en 2024",
+      inline: "Actualizado en 2024",
     });
   });
 
   it("is nothing for a layer without years, dates or content date", () => {
     expect(
       texts({ baseline: null, comparedAgainst: null, contentDate: null }, es)
-    ).toEqual({ cell: null, standalone: null, labelled: null });
+    ).toEqual({ cell: null, standalone: null, labelled: null, inline: null });
   });
 });
