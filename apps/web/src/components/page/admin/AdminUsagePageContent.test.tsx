@@ -86,6 +86,8 @@ const report = (overrides: Partial<UsageReport> = {}): UsageReport => ({
     { ...block(), weekStart: "2026-10-12" },
   ],
   sources: { server: ["upload", "validation", "analysis"], browser: ["reports"] },
+  country: null,
+  countries: ["CR", "unknown"],
   ...overrides,
 });
 

@@ -1,12 +1,15 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import env
 from app.main import create_app
 from app.modules.admin import auth
+from app.modules.admin import usage as usage_route
 from app.modules.admin.auth import LoginRateLimiter
 from tests.conftest import LayersDir
-from tests.modules.admin.support import SECRET, bearer, login
+from tests.modules.admin.support import SECRET, TODAY, bearer, login
 
 
 class AdminCountry(LayersDir):
@@ -42,3 +45,14 @@ def client(admin_env):
 @pytest.fixture
 def admin_headers(client):
     return bearer(login(client).json()["token"])
+
+
+@pytest.fixture
+def usage_dir(tmp_path, monkeypatch) -> Path:
+    path = tmp_path / "usage"
+    path.mkdir()
+    monkeypatch.setattr(env, "USAGE_DIR", str(path))
+    monkeypatch.setattr(
+        usage_route, "today_utc", lambda: usage_route.date.fromisoformat(TODAY)
+    )
+    return path

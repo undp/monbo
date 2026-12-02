@@ -159,6 +159,12 @@ class UsageReport(BaseModel):
     byCountry: list[CountryUsage]
     weekly: list[WeekUsage]
     sources: UsageSources
+    country: str | None = Field(
+        description='The country filter: a code, "unknown", or null for every country'
+    )
+    countries: list[str] = Field(
+        description="Every country with events in the range, whatever the filter"
+    )
 
 
 def _block_fields(summaries: Iterable[DaySummary]) -> dict:
@@ -220,20 +226,28 @@ def _week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def usage_report(summaries: Summaries, start: date, end: date) -> UsageReport:
-    """The response of `GET /admin/usage` for `[start, end]`, both included."""
+def usage_report(
+    summaries: Summaries, start: date, end: date, country: str | None = None
+) -> UsageReport:
+    """The response of `GET /admin/usage` for `[start, end]`, both included, and for
+    one country (or `unknown`) when `country` is given."""
     in_range = {key: s for key, s in summaries.items() if start <= key[0] <= end}
 
     countries = sorted(
         {country for _, country in in_range},
         key=lambda code: (code == UNKNOWN_COUNTRY, code),
     )
+    if country is not None:
+        in_range = {key: s for key, s in in_range.items() if key[1] == country}
+        by_country_codes = [code for code in countries if code == country]
+    else:
+        by_country_codes = countries
     by_country = [
         CountryUsage(
             country=code,
             **_block_fields(s for (_, c), s in in_range.items() if c == code),
         )
-        for code in countries
+        for code in by_country_codes
     ]
 
     weekly = []
@@ -260,5 +274,7 @@ def usage_report(summaries: Summaries, start: date, end: date) -> UsageReport:
             "sources": UsageSources(
                 server=["upload", "validation", "analysis"], browser=["reports"]
             ),
+            "country": country,
+            "countries": countries,
         }
     )

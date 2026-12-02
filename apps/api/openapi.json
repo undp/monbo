@@ -2905,6 +2905,26 @@
             "title": "Bycountry",
             "type": "array"
           },
+          "countries": {
+            "description": "Every country with events in the range, whatever the filter",
+            "items": {
+              "type": "string"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country filter: a code, \"unknown\", or null for every country",
+            "title": "Country"
+          },
           "from": {
             "format": "date",
             "title": "From",
@@ -2935,7 +2955,9 @@
           "totals",
           "byCountry",
           "weekly",
-          "sources"
+          "sources",
+          "country",
+          "countries"
         ],
         "title": "UsageReport",
         "type": "object"
@@ -3714,7 +3736,7 @@
     },
     "/admin/usage": {
       "get": {
-        "description": "Usage of the whole app, for any admin: every country's figures, whatever the\nsession's country. The only admin route not limited to the session's country.\n\n`from` and `to` are UTC days, both included; without them, the 30 days ending\ntoday. A range over 366 days, or with `from` after `to`, gets 422. The `reports`\nfigures are reported by the browser; the others are recorded by the server.\nAnswers 503 when the server has no `USAGE_DIR`.",
+        "description": "Usage of the whole app, for any admin: every country's figures, whatever the\nsession's country. The only admin route not limited to the session's country.\n\n`from` and `to` are UTC days, both included; without them, the 30 days ending\ntoday. A range over 366 days, or with `from` after `to`, gets 422. With\n`country`, the figures count only that country's events; `countries` lists every\ncountry with events in the range either way. The `reports` figures are reported\nby the browser; the others are recorded by the server. Answers 503 when the\nserver has no `USAGE_DIR`.",
         "operationId": "get_usage_admin_usage_get",
         "parameters": [
           {
@@ -3753,6 +3775,25 @@
               ],
               "description": "Last UTC day, included",
               "title": "To"
+            }
+          },
+          {
+            "description": "A country code, or \"unknown\" for events without a country",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^([A-Z]{2}|unknown)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A country code, or \"unknown\" for events without a country",
+              "title": "Country"
             }
           }
         ],
@@ -3794,6 +3835,112 @@
           }
         ],
         "summary": "Get Usage",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/usage/events": {
+      "get": {
+        "description": "The raw usage events of the range as CSV, one row per event, for any admin. Same\n`from`, `to`, `country` and errors as `GET /admin/usage`. Events hold no farm\ndata, so the export doesn't either.",
+        "operationId": "get_usage_events_admin_usage_events_get",
+        "parameters": [
+          {
+            "description": "First UTC day, included",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First UTC day, included",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last UTC day, included",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last UTC day, included",
+              "title": "To"
+            }
+          },
+          {
+            "description": "A country code, or \"unknown\" for events without a country",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^([A-Z]{2}|unknown)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A country code, or \"unknown\" for events without a country",
+              "title": "Country"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The events, one CSV row each"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotConfiguredResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Usage Events",
         "tags": [
           "Admin Module"
         ]
