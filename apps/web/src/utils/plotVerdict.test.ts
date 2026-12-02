@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTestI18n } from "@/test/i18n";
 import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
 import { categoryRule, classifyResult } from "./layerResults";
 import {
@@ -67,29 +68,53 @@ describe("verdictPeriod", () => {
   const covering = (periodStart: string | null, periodEnd: string | null) => ({
     map: makeMap({ periodStart, periodEnd }),
   });
+  const periodsOf = async (...layers: ReturnType<typeof covering>[]) => {
+    const i18n = await createTestI18n("es");
+    return verdictPeriod(layers, i18n.t, "sin período");
+  };
 
-  it("is one range when every layer covers the same years", () => {
+  it("is one range when every layer covers the same years", async () => {
     expect(
-      verdictPeriod([
+      await periodsOf(
         covering("2021-01-01", "2023-12-31"),
-        covering("2021-06-30", "2023-01-01"),
-      ])
+        covering("2021-06-30", "2023-01-01")
+      )
     ).toEqual({ periods: ["2021–2023", "2021–2023"], same: true });
   });
 
-  it("keeps each layer's range when they differ", () => {
+  it("keeps each layer's range when they differ", async () => {
     expect(
-      verdictPeriod([
+      await periodsOf(
         covering("2021-01-01", "2023-12-31"),
-        covering("2021-01-01", "2024-12-31"),
-      ])
+        covering("2021-01-01", "2024-12-31")
+      )
     ).toEqual({ periods: ["2021–2023", "2021–2024"], same: false });
   });
 
-  it("gives null, never a year, to a layer without a period", () => {
+  it("words a layer with only one end as its report row does", async () => {
     expect(
-      verdictPeriod([covering("2021-01-01", null), covering("2021-01-01", "2023-12-31")])
-    ).toEqual({ periods: [null, "2021–2023"], same: false });
+      await periodsOf(
+        covering("2021-01-01", null),
+        covering(null, "2023-12-31"),
+        covering("2021-01-01", "2023-12-31")
+      )
+    ).toEqual({
+      periods: ["Desde 2021", "Hasta 2023", "2021–2023"],
+      same: false,
+    });
+  });
+
+  it("gives the fallback, never a year, to a layer without a coverage period", async () => {
+    expect(
+      await periodsOf(
+        covering(null, null),
+        { map: makeMap({ baseline: null, comparedAgainst: null, contentDate: "2024-05-01" }) },
+        covering("2021-01-01", "2023-12-31")
+      )
+    ).toEqual({
+      periods: ["sin período", "sin período", "2021–2023"],
+      same: false,
+    });
   });
 });
 

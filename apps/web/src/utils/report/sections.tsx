@@ -441,15 +441,19 @@ const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
       layers: namesOf("unknown"),
     });
   const notReported = t("reportGeneration:plotVerdict:periodNotReported");
-  const { periods, same } = verdictPeriod(verdict.layers);
+  const { periods, same } = verdictPeriod(
+    verdict.layers,
+    t,
+    notReported
+  );
   if (same)
     return t("reportGeneration:plotVerdict:okText", {
       layers: namesOf("ok"),
-      period: periods[0] ?? notReported,
+      period: periods[0],
     });
   return t("reportGeneration:plotVerdict:okTextPerLayer", {
     layers: names
-      .map((name, i) => `${name} ${periods[i] ?? notReported}`)
+      .map((name, i) => `${name} ${periods[i]}`)
       .join(", "),
   });
 };

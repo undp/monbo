@@ -1,5 +1,7 @@
+import type { TFunction } from "i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import { coveragePeriod, coveragePeriodText } from "./layerCatalog";
 import { layerLabel } from "./layerLabel";
 import { classifyFarmInCategory, type ResultClass } from "./layerResults";
 
@@ -7,7 +9,17 @@ import { classifyFarmInCategory, type ResultClass } from "./layerResults";
 // layerResults.ts (classifyFarmInCategory); this file only picks which layers count.
 
 export interface PlotVerdictLayer {
-  map: Pick<MapData, "id" | "name" | "alias" | "periodStart" | "periodEnd">;
+  map: Pick<
+    MapData,
+    | "id"
+    | "name"
+    | "alias"
+    | "periodStart"
+    | "periodEnd"
+    | "baseline"
+    | "comparedAgainst"
+    | "contentDate"
+  >;
   /** Null when the layer's category isn't among the country's categories. */
   category: Pick<LayerCategory, "temporal"> | null;
   resultClass: ResultClass;
@@ -35,20 +47,24 @@ export const plotVerdict = (layers: PlotVerdictLayer[]): PlotVerdict | null => {
   };
 };
 
-/** "2021–2023" from two ISO dates, or null when either is missing. */
-const yearRange = (map: Pick<MapData, "periodStart" | "periodEnd">) =>
-  map.periodStart && map.periodEnd
-    ? `${map.periodStart.slice(0, 4)}–${map.periodEnd.slice(0, 4)}`
-    : null;
-
 /**
- * The coverage years of each layer (null when it has no period, never an invented
- * year) and whether they are all the same.
+ * The coverage period of each layer, worded as in its report row ("2021–2023", "Desde
+ * 2021", "Hasta 2023"), and whether they are all the same. A layer whose period is not a
+ * coverage one (unreported, a content date, nothing) gets `notReported`, never a year.
  */
 export const verdictPeriod = (
-  layers: Pick<PlotVerdictLayer, "map">[]
-): { periods: (string | null)[]; same: boolean } => {
-  const periods = layers.map(({ map }) => yearRange(map));
+  layers: Pick<PlotVerdictLayer, "map">[],
+  t: TFunction,
+  notReported: string
+): { periods: string[]; same: boolean } => {
+  const periods = layers.map(({ map }) => {
+    const period = coveragePeriod(map);
+    return period.kind === "range" ||
+      period.kind === "from" ||
+      period.kind === "until"
+      ? (coveragePeriodText(period, t, "cell") ?? notReported)
+      : notReported;
+  });
   return { periods, same: periods.every((period) => period === periods[0]) };
 };
 

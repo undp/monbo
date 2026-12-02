@@ -448,11 +448,22 @@ describe("a farm's verdict", () => {
     );
   });
 
-  it("says when a layer has no period, without inventing a year", async () => {
+  it("words a layer with only a start as its report row does", async () => {
     const sheet = await verdictCard({
       gfw: 0,
       tmf: 0,
       maps: [GFW, covering(2, "TMF", null)],
+    });
+    expect(sheet).toContain(
+      "Sin pérdida detectada en GFW 2021–2023, TMF Desde 2021."
+    );
+  });
+
+  it("says when a layer has no period, without inventing a year", async () => {
+    const sheet = await verdictCard({
+      gfw: 0,
+      tmf: 0,
+      maps: [GFW, makeMap({ id: 2, name: "TMF", alias: "TMF" })],
     });
     expect(sheet).toContain(
       "Sin pérdida detectada en GFW 2021–2023, TMF período no informado."
