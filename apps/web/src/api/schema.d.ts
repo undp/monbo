@@ -631,7 +631,8 @@ export interface paths {
          *     inconsistencies.
          *
          *     Args:
-         *         body (list[FarmPolygon]): List of farm polygons to validate.
+         *         body (list[FarmToValidate]): List of farm polygons to validate, each with
+         *             an optional declared country.
          *
          *     Returns:
          *         PolygonInconsistenciesResponse: A response object containing:
@@ -639,6 +640,8 @@ export interface paths {
          *               for each farm, with status either "VALID" or "NOT_VALID"
          *             - inconsistencies (list[PolygonInconsistency]): A list of detected
          *               inconsistencies, which can be overlaps or geometry issues
+         *             - countryAlerts (list[CountryAlert]): farms outside their declared
+         *               country or across a border. Only alerts: they never change a status
          *
          *     The function performs the following validations:
          *     1. Converts the input FarmPolygons into Shapely geometry objects
@@ -646,6 +649,7 @@ export interface paths {
          *     3. Validates the geometry of each polygon (e.g. self-intersections)
          *     4. Flags points whose area is over 4 ha, which must be declared as polygons
          *     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
+         *     6. Compares each farm that declares a country with that country's boundary
          */
         post: operations["Validate_Polygons_polygons_validation_validate_post"];
         delete?: never;
@@ -1057,6 +1061,20 @@ export interface components {
             upload: components["schemas"]["UploadUsage"];
             validation: components["schemas"]["ValidationUsage"];
         };
+        /** CrossesBorderAlert */
+        CrossesBorderAlert: {
+            /** Declaredcountry */
+            declaredCountry: string;
+            /** Farmid */
+            farmId: string;
+            /** Othercountries */
+            otherCountries: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "crosses_border";
+        };
         /** Document */
         Document: {
             /** Name */
@@ -1187,6 +1205,20 @@ export interface components {
              * @enum {string}
              */
             status: "VALID" | "VALID_MANUALLY" | "NOT_VALID";
+        };
+        /** FarmToValidate */
+        FarmToValidate: {
+            /** Country */
+            country?: string | null;
+            /** Details */
+            details: components["schemas"]["PolygonDetails"] | components["schemas"]["PointDetails"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "polygon" | "point";
         };
         /** GenerateImageBody */
         GenerateImageBody: {
@@ -1535,6 +1567,20 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** OutsideDeclaredCountryAlert */
+        OutsideDeclaredCountryAlert: {
+            /** Declaredcountry */
+            declaredCountry: string;
+            /** Detectedcountry */
+            detectedCountry: string | null;
+            /** Farmid */
+            farmId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "outside_declared_country";
+        };
         /** OverlapData */
         OverlapData: {
             /** Area */
@@ -1612,6 +1658,8 @@ export interface components {
         };
         /** PolygonInconsistenciesResponse */
         PolygonInconsistenciesResponse: {
+            /** Countryalerts */
+            countryAlerts: (components["schemas"]["OutsideDeclaredCountryAlert"] | components["schemas"]["CrossesBorderAlert"])[];
             /** Farmresults */
             farmResults: components["schemas"]["FarmResult"][];
             /** Inconsistencies */
@@ -2732,7 +2780,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FarmPolygonDetailData"][];
+                "application/json": components["schemas"]["FarmToValidate"][];
             };
         };
         responses: {

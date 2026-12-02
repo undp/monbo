@@ -2,21 +2,23 @@ import math
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.models.farms import (
-    FarmPolygonDetailData,
-    FarmPolygonDetailDataWithPolygon,
-)
+from app.models.farms import FarmPolygonDetailData
 from app.models.polygons import PointDetails
 from app.modules.usage.tracking import note_usage
 from app.utils.farms import FarmDetailsMismatchError, build_farm_geometry
 
+from .country import get_country_alerts
 from .helpers import (
     get_geometry_inconsistencies,
     get_overlap_inconsistencies,
     get_point_area_inconsistencies,
     point_area_over_limit_inconsistency,
 )
-from .models import PolygonInconsistenciesResponse
+from .models import (
+    FarmToValidate,
+    FarmToValidateWithPolygon,
+    PolygonInconsistenciesResponse,
+)
 
 router = APIRouter()
 
@@ -48,14 +50,15 @@ def _point_radius(farm: FarmPolygonDetailData) -> float | None:
 )
 def get_polygon_inconsistencies(
     request: Request,
-    body: list[FarmPolygonDetailData],
+    body: list[FarmToValidate],
 ) -> PolygonInconsistenciesResponse:
     """
     Validates a list of farm polygons by checking for overlaps and geometry
     inconsistencies.
 
     Args:
-        body (list[FarmPolygon]): List of farm polygons to validate.
+        body (list[FarmToValidate]): List of farm polygons to validate, each with
+            an optional declared country.
 
     Returns:
         PolygonInconsistenciesResponse: A response object containing:
@@ -63,6 +66,8 @@ def get_polygon_inconsistencies(
               for each farm, with status either "VALID" or "NOT_VALID"
             - inconsistencies (list[PolygonInconsistency]): A list of detected
               inconsistencies, which can be overlaps or geometry issues
+            - countryAlerts (list[CountryAlert]): farms outside their declared
+              country or across a border. Only alerts: they never change a status
 
     The function performs the following validations:
     1. Converts the input FarmPolygons into Shapely geometry objects
@@ -70,6 +75,7 @@ def get_polygon_inconsistencies(
     3. Validates the geometry of each polygon (e.g. self-intersections)
     4. Flags points whose area is over 4 ha, which must be declared as polygons
     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
+    6. Compares each farm that declares a country with that country's boundary
     """
     farms_polygons = []
     # Farms whose polygon can't be built (a ring of 1 or 2 vertices, or a point
@@ -99,10 +105,11 @@ def get_polygon_inconsistencies(
 
         # Create farm polygon object with all details
         farms_polygons.append(
-            FarmPolygonDetailDataWithPolygon(
+            FarmToValidateWithPolygon(
                 id=farm.id,
                 type=farm.type,
                 details=farm.details,
+                country=farm.country,
                 polygon=polygon,
             )
         )
@@ -117,6 +124,8 @@ def get_polygon_inconsistencies(
     overlap_inconsistencies = get_overlap_inconsistencies(farms_polygons)
     geometry_inconsistencies = get_geometry_inconsistencies(farms_polygons)
     point_area_inconsistencies = get_point_area_inconsistencies(farms_polygons)
+
+    country_alerts = get_country_alerts(farms_polygons)
 
     all_inconsistencies = (
         overlap_inconsistencies
@@ -145,5 +154,6 @@ def get_polygon_inconsistencies(
         {
             "farmResults": results,
             "inconsistencies": all_inconsistencies,
+            "countryAlerts": country_alerts,
         }
     )

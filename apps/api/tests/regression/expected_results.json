@@ -178,6 +178,58 @@
           ],
           "reason": "Self-intersection[-76.35 -0.25]"
         }
+      ],
+      "countryAlerts": [
+        {
+          "type": "outside_declared_country",
+          "farmId": "F01",
+          "declaredCountry": "CO",
+          "detectedCountry": "EC"
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F02",
+          "declaredCountry": "CO",
+          "detectedCountry": "EC"
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F03",
+          "declaredCountry": "CO",
+          "detectedCountry": "EC"
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F05",
+          "declaredCountry": "CO",
+          "detectedCountry": "CR"
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F06",
+          "declaredCountry": "CO",
+          "detectedCountry": "CR"
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F07",
+          "declaredCountry": "CO",
+          "detectedCountry": "CR"
+        },
+        {
+          "type": "crosses_border",
+          "farmId": "F08",
+          "declaredCountry": "CO",
+          "otherCountries": [
+            "EC"
+          ]
+        },
+        {
+          "type": "outside_declared_country",
+          "farmId": "F09",
+          "declaredCountry": "CO",
+          "detectedCountry": "PE"
+        }
       ]
     }
   }

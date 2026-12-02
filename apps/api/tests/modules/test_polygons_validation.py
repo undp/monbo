@@ -247,7 +247,7 @@ def test_each_inconsistency_kind_serializes_unchanged():
         {"type": "empty_polygon", "farmIds": ["d"], "data": None},
     ]
     response = PolygonInconsistenciesResponse.model_validate(
-        {"farmResults": [], "inconsistencies": inconsistencies}
+        {"farmResults": [], "inconsistencies": inconsistencies, "countryAlerts": []}
     )
     assert response.model_dump()["inconsistencies"] == inconsistencies
 

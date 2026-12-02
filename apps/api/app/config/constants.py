@@ -1,3 +1,6 @@
+from pathlib import Path
+
+
 class FarmDefaults:
     """Default values used for farm data processing."""
 
@@ -7,3 +10,11 @@ class FarmDefaults:
     # Largest area a plot may be geolocated with as a point: a larger one must be a
     # polygon (Reg. (EU) 2023/1115, art. 2(28)).
     MAX_POINT_AREA_HECTARES = 4.0
+
+
+# Natural Earth 1:50m admin-0 boundaries of every country, written by
+# apps/web/scripts/generate-country-bounds.py. A plain file, not LFS: module 1 must
+# work without `git lfs pull`.
+COUNTRY_BOUNDARIES_PATH = (
+    Path(__file__).resolve().parents[1] / "data" / "country_boundaries.geojson"
+)
