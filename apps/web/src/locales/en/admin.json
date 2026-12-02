@@ -397,6 +397,14 @@
   "usage": {
     "title": "App usage",
     "subtitle": "How Monbo is used in every country. Figures count browser sessions, not people: without a login, the same person in two tabs counts twice.",
+    "country": {
+      "label": "Country",
+      "all": "All countries"
+    },
+    "downloads": {
+      "events": "Download events (CSV)",
+      "eventsError": "The events couldn't be downloaded. Try again."
+    },
     "range": {
       "label": "Range",
       "last30": "Last 30 days",

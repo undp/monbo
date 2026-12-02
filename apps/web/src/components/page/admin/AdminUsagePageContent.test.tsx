@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/api/adminLayers";
@@ -7,7 +7,10 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { createTestI18n } from "@/test/i18n";
 import { AdminUsagePageContent } from "./AdminUsagePageContent";
 
-vi.mock("@/api/adminUsage", () => ({ getAdminUsage: vi.fn() }));
+vi.mock("@/api/adminUsage", () => ({
+  getAdminUsage: vi.fn(),
+  downloadAdminUsageEvents: vi.fn(),
+}));
 // The charts need a real layout; their data is tested in usageChartData.test.ts.
 vi.mock("./UsageCharts", () => ({
   UsageSparkline: ({ data }: { data: number[] }) => (
@@ -113,6 +116,17 @@ const renderPage = async () => {
 };
 
 const tile = (label: string) => within(screen.getByRole("group", { name: label }));
+const pickCountry = async (name: string) => {
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Country" }));
+  fireEvent.click(await screen.findByRole("option", { name }));
+};
+const peruReport = () =>
+  report({
+    country: "PE",
+    countries: ["CR", "PE", "unknown"],
+    totals: block({ sessions: 7 }),
+    byCountry: [{ ...block({ sessions: 7 }), country: "PE" }],
+  });
 const today = () => new Date().toISOString().slice(0, 10);
 
 beforeEach(() => {
@@ -173,7 +187,7 @@ describe("AdminUsagePageContent", () => {
     const from = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86400000)
       .toISOString()
       .slice(0, 10);
-    expect(getAdminUsage).toHaveBeenCalledWith("token", from, to);
+    expect(getAdminUsage).toHaveBeenCalledWith("token", from, to, null);
   });
 
   it("shows a row per country, with an unknown country and no average", async () => {
@@ -206,7 +220,8 @@ describe("AdminUsagePageContent", () => {
     expect(getAdminUsage).toHaveBeenLastCalledWith(
       "token",
       `${today().slice(0, 4)}-01-01`,
-      today()
+      today(),
+      null
     );
   });
 
@@ -231,5 +246,130 @@ describe("AdminUsagePageContent", () => {
     vi.mocked(getAdminUsage).mockRejectedValue(new AdminApiError(500, "boom"));
     await renderPage();
     expect(await screen.findByText("The usage figures could not be loaded.")).toBeTruthy();
+  });
+
+  it("lists the countries of the report, starting on all countries", async () => {
+    vi.mocked(getAdminUsage).mockResolvedValue(report({ countries: ["PE", "unknown"] }));
+    await renderPage();
+    await screen.findByTestId("weekly-chart");
+
+    const selector = screen.getByRole("combobox", { name: "Country" });
+    expect(selector.textContent).toBe("All countries");
+    fireEvent.mouseDown(selector);
+    expect(
+      (await screen.findAllByRole("option")).map((option) => option.textContent)
+    ).toEqual(["All countries", "Peru", "Unknown country"]);
+  });
+
+  it("shows only the picked country's figures, without the breakdown", async () => {
+    vi.mocked(getAdminUsage).mockImplementation(async (_t, _f, _to, country = null) =>
+      country === "PE" ? peruReport() : report({ countries: ["CR", "PE", "unknown"] })
+    );
+    await renderPage();
+    await screen.findByRole("table", { name: "Detail by country" });
+    expect(tile("Sessions").getByText("12")).toBeTruthy();
+
+    await pickCountry("Peru");
+
+    await waitFor(() => expect(tile("Sessions").getByText("7")).toBeTruthy());
+    const to = today();
+    const from = new Date(Date.parse(`${to}T00:00:00Z`) - 29 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    expect(getAdminUsage).toHaveBeenLastCalledWith("token", from, to, "PE");
+    expect(screen.queryByRole("region", { name: "Share by country" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "Uploads" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Detail by country" })).toBeNull();
+    expect(screen.getByTestId("weekly-chart")).toBeTruthy();
+  });
+
+  it("doesn't show another country's figures while the picked one loads", async () => {
+    let answerPeru: (value: UsageReport) => void = () => {};
+    vi.mocked(getAdminUsage).mockImplementation((_t, _f, _to, country = null) =>
+      country === "PE"
+        ? new Promise<UsageReport>((resolve) => {
+            answerPeru = resolve;
+          })
+        : Promise.resolve(report({ countries: ["CR", "PE", "unknown"] }))
+    );
+    await renderPage();
+    await screen.findByTestId("weekly-chart");
+
+    await pickCountry("Peru");
+
+    await waitFor(() => expect(screen.getByRole("progressbar")).toBeTruthy());
+    expect(screen.queryByTestId("weekly-chart")).toBeNull();
+    answerPeru(peruReport());
+    await waitFor(() => expect(tile("Sessions").getByText("7")).toBeTruthy());
+  });
+
+  it("brings the breakdown back when all countries is picked again", async () => {
+    vi.mocked(getAdminUsage).mockImplementation(async (_t, _f, _to, country = null) =>
+      country === "PE" ? peruReport() : report({ countries: ["CR", "PE", "unknown"] })
+    );
+    await renderPage();
+    await screen.findByRole("table", { name: "Detail by country" });
+    await pickCountry("Peru");
+    await waitFor(() => expect(tile("Sessions").getByText("7")).toBeTruthy());
+
+    await pickCountry("All countries");
+
+    expect(await screen.findByRole("table", { name: "Detail by country" })).toBeTruthy();
+    expect(getAdminUsage).toHaveBeenLastCalledWith(
+      "token",
+      expect.any(String),
+      expect.any(String),
+      null
+    );
+  });
+
+  it("keeps the country when the range changes, even if it has no events there", async () => {
+    vi.mocked(getAdminUsage).mockImplementation(async (_t, _f, _to, country = null) =>
+      country === "PE"
+        ? report({ country: "PE", countries: ["CR"] })
+        : report({ countries: ["CR", "PE"] })
+    );
+    await renderPage();
+    await screen.findByTestId("weekly-chart");
+    await pickCountry("Peru");
+    await waitFor(() =>
+      expect(getAdminUsage).toHaveBeenLastCalledWith("token", expect.any(String), expect.any(String), "PE")
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Last 90 days" }));
+
+    await waitFor(() =>
+      expect(getAdminUsage).toHaveBeenLastCalledWith(
+        "token",
+        new Date(Date.parse(`${today()}T00:00:00Z`) - 89 * 86400000)
+          .toISOString()
+          .slice(0, 10),
+        today(),
+        "PE"
+      )
+    );
+    await screen.findByTestId("weekly-chart");
+    expect(screen.getByRole("combobox", { name: "Country" }).textContent).toBe("Peru");
+  });
+
+  it("offers the events download, disabled for an invalid range", async () => {
+    await renderPage();
+    await screen.findByTestId("weekly-chart");
+    const button = screen.getByRole("button", { name: "Download events (CSV)" });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-01" } });
+
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("disables the events download when usage metrics aren't configured", async () => {
+    vi.mocked(getAdminUsage).mockRejectedValue(new AdminApiError(503, "not configured"));
+    await renderPage();
+    await screen.findByText("Usage metrics aren't configured on this server.");
+    const button = screen.getByRole("button", { name: "Download events (CSV)" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 });
