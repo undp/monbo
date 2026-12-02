@@ -4,7 +4,7 @@ import { es, enUS } from "date-fns/locale";
 
 // "2025-01-15" is a calendar day. `new Date` reads it as UTC midnight, which is
 // still the day before west of UTC: read it as local midnight instead.
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const toCalendarDate = (date: string | Date): Date => {
   if (typeof date !== "string") return date;
@@ -47,3 +47,15 @@ export const longFormatDateByLanguage = (
     { locale }
   );
 };
+
+export const analysisDateTimeByLanguage = (
+  iso: string,
+  language: string
+): string =>
+  format(
+    new Date(iso),
+    language === "es"
+      ? "dd 'de' MMMM 'de' yyyy', 'HH:mm '(UTC'xxx')'"
+      : "MMMM do, yyyy', 'HH:mm '(UTC'xxx')'",
+    { locale: language === "es" ? es : enUS }
+  );

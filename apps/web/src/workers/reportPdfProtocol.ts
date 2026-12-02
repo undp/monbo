@@ -5,6 +5,7 @@ import type {
 } from "@/interfaces/LayerAnalysis";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 
@@ -28,6 +29,8 @@ export interface ReportPdfRequest {
   images: LayerImageBlob[];
   /** The farms the analysis left out: the report lists them. */
   excludedFarms: ReportExcludedFarm[];
+  /** The analysis run every PDF prints. */
+  run: AnalysisRun;
 }
 
 /**
@@ -44,6 +47,8 @@ export type ZipCommand =
       categories: LayerCategory[];
       satelliteBackground: boolean;
       excludedFarms: ReportExcludedFarm[];
+      /** The analysis run every PDF prints. */
+      run: AnalysisRun;
     }
   | {
       op: "add";

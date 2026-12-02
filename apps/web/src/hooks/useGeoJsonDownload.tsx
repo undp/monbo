@@ -18,17 +18,30 @@ export interface GeoJsonData {
   features: GeoJsonFeature[];
 }
 
+// TRACES accepts 25 MB per due-diligence statement, all GeoJSON files included (its error 16)
+export const TRACES_MAX_FILE_BYTES = 25_000_000;
+
 export const useGeoJsonDownload = () => {
   const { openSnackbar } = useContext(SnackbarContext);
-  const { t } = useTranslation(["common"]);
+  const { t, i18n } = useTranslation(["common"]);
 
   return useCallback(
     async (data: GeoJsonData, filename: string) => {
       try {
-        const blob = new Blob([JSON.stringify(data, null, 2)], {
+        const blob = new Blob([JSON.stringify(data)], {
           type: "application/geo+json",
         });
         saveAs(blob, filename);
+        if (blob.size > TRACES_MAX_FILE_BYTES) {
+          const size = (blob.size / 1_000_000).toLocaleString(i18n.language, {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          });
+          openSnackbar({
+            message: t("common:snackbarAlerts:geoJsonOverTracesLimit", { size }),
+            type: "warning",
+          });
+        }
       } catch (error) {
         console.error("Error generating GeoJSON:", error);
         openSnackbar({
@@ -37,6 +50,6 @@ export const useGeoJsonDownload = () => {
         });
       }
     },
-    [openSnackbar, t]
+    [openSnackbar, t, i18n.language]
   );
 };

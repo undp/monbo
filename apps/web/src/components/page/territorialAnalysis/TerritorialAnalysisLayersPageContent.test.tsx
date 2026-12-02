@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { analyzeLayers } from "@/api/layerAnalysis";
@@ -519,6 +519,77 @@ describe("TerritorialAnalysisLayersPageContent", () => {
         type: "error",
       });
       expect(screen.getByRole("button", { name: "Analizar" })).toBeTruthy();
+    });
+  });
+
+  describe("the analysis run", () => {
+    const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const analysisParams = {
+      polygonsSubset: "valid" as const,
+      selectedMaps: [gfw],
+      excludedFarms: [],
+    };
+
+    afterEach(() => vi.useRealTimers());
+
+    const analyse = async () => {
+      sessionStorage.setItem("monbo.selectedCountry", "CO");
+      const context = await renderPage({
+        polygonsValidationResults: validation,
+        territorialAnalysisParams: analysisParams,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Analizar" }));
+      return context;
+    };
+
+    it("is created once per successful analysis, with the instant it finished", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-01T19:32:00Z"));
+      vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
+
+      const context = await analyse();
+
+      await waitFor(() => expect(context.setAnalysisRun).toHaveBeenCalledTimes(1));
+      expect(context.setAnalysisRun).toHaveBeenCalledWith({
+        id: expect.stringMatching(UUID_V4),
+        analyzedAt: "2026-12-01T19:32:00.000Z",
+      });
+    });
+
+    it("is different for each analysis", async () => {
+      vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
+
+      const first = await analyse();
+      await waitFor(() => expect(first.setAnalysisRun).toHaveBeenCalledTimes(1));
+      cleanup();
+      const second = await analyse();
+      await waitFor(() => expect(second.setAnalysisRun).toHaveBeenCalledTimes(1));
+
+      expect(vi.mocked(first.setAnalysisRun).mock.calls[0][0]).not.toEqual(
+        vi.mocked(second.setAnalysisRun).mock.calls[0][0]
+      );
+    });
+
+    it("is not created when the analysis fails", async () => {
+      vi.mocked(analyzeLayers).mockRejectedValue(new Error("down"));
+
+      const context = await analyse();
+
+      await waitFor(() => expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })));
+      expect(context.setAnalysisRun).not.toHaveBeenCalled();
+    });
+
+    it("is not created by a superseded response", async () => {
+      const pending = deferred<ReturnType<typeof makeMapResults>[]>();
+      vi.mocked(analyzeLayers).mockReturnValue(pending.promise);
+
+      const context = await analyse();
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalled());
+      sessionStorage.setItem("monbo.selectedCountry", "PE");
+      await act(async () => pending.resolve([makeMapResults(1, { F01: 0 })]));
+
+      expect(context.setTerritorialAnalysisResults).not.toHaveBeenCalled();
+      expect(context.setAnalysisRun).not.toHaveBeenCalled();
     });
   });
 
