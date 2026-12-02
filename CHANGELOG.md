@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-The EUDR report (undp/monbo#192): the territorial analysis report becomes geospatial evidence an operator can use in the due diligence of Regulation (EU) 2023/1115, and says what was measured, with which data, over which period and with which limits. One entry per unit (EUDR-1 to EUDR-14). It changes numbers (a threshold of 0 %, points of 4 ha) and the contract (`polygon_with_holes`, `countryAlerts`, the layer period and version fields, `productionPeriod`), so read the entries marked **Numbers** and **Contract** before deploying; the manual steps of each unit are in its pull request and in #192
+The EUDR report (undp/monbo#192): the territorial analysis report becomes geospatial evidence an operator can use in the due diligence of Regulation (EU) 2023/1115, and says what was measured, with which data, over which period and with which limits. Entries name their unit (EUDR-1 to EUDR-14); a unit can have more than one entry, and some have none. It changes numbers (a threshold of 0 %, points of 4 ha) and the contract (`polygon_with_holes`, `countryAlerts`, the layer period and version fields, `productionPeriod`), so read the entries marked **Numbers** and **Contract** before deploying; the manual steps of each unit are in its pull request and in #192
 
 ### Added
 

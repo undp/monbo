@@ -519,7 +519,7 @@ The documentation's validation section SHALL explain, in Spanish and English, in
 The scope and limits section SHALL say, in its summary, that the report is technical evidence for an operator's EUDR due diligence and does not conclude a farm's risk. A "More detail" block, closed when the page opens, SHALL list, citing Regulation (EU) 2023/1115 by article:
 
 - what the report gives: what each layer detected inside each farm in the layer's coverage period, compared with the declared production period; geolocation checks that follow the rules of the EU information system (TRACES), with points of up to 4 ha; whether each farm lies in its declared country; and the analysis ID, the Monbo version and each dataset's version, so the result can be traced and verified;
-- what it does not give: the conclusion that the risk is negligible, which belongs to the operator; the legality of the production; a forest definition matching the regulation's, since the global layers measure tree-cover loss; protected areas or indigenous territories; and the due diligence statement itself.
+- what it does not give: the conclusion that the risk is none or negligible, which the operator declares (art. 4(2) and 10(1)); the legality of the production (art. 3, point (b)); a forest definition matching the regulation's (art. 2(4)), since the global layers measure tree-cover loss; the cross-check with indigenous peoples' territories (art. 10(2), point (c)); and the due diligence statement itself (art. 4(2)).
 
 Every article the section cites SHALL be checked against the consolidated text of the regulation linked from the section.
 

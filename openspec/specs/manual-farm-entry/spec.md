@@ -131,7 +131,7 @@ The modal's drawing toolbar SHALL have a "How to draw?" button, with an informat
 - **WHEN** the user presses "How to draw?" in the modal
 - **THEN** a dialog shows the animation large, with the steps, and closing it returns to the drawing
 
-#### Scenario: Learning to add a hole and a part
+#### Scenario: Learning to add a part
 
 - **WHEN** the user watches the animation
 - **THEN** it shows a second part drawn beside the farm and closed with "Close polygon", and no hole is drawn
