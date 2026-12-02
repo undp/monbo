@@ -53,10 +53,19 @@ export const verdictPeriod = (
 };
 
 /**
- * A layer's short label without a trailing year range ("GFW 2020-2023" → "GFW"): the
+ * The layers' short labels without a trailing year range ("GFW 2020-2023" → "GFW"): the
  * sentence states the coverage period itself, and the alias's years are another one.
+ * Layers left with the same name keep their full alias, since the years are all that
+ * tells them apart.
  */
-export const verdictLayerName = (map: PlotVerdictLayer["map"]): string => {
-  const label = layerLabel(map, "short");
-  return label.replace(/\s*\d{4}\s*[-–]\s*\d{4}$/, "") || label;
+export const verdictLayerNames = (
+  layers: Pick<PlotVerdictLayer, "map">[]
+): string[] => {
+  const labels = layers.map(({ map }) => layerLabel(map, "short"));
+  const stripped = labels.map(
+    (label) => label.replace(/\s*\d{4}\s*[-–]\s*\d{4}$/, "") || label
+  );
+  return stripped.map((name, i) =>
+    stripped.indexOf(name) !== stripped.lastIndexOf(name) ? labels[i] : name
+  );
 };

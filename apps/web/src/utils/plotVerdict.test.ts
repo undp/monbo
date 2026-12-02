@@ -3,7 +3,7 @@ import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
 import { categoryRule, classifyResult } from "./layerResults";
 import {
   plotVerdict,
-  verdictLayerName,
+  verdictLayerNames,
   verdictPeriod,
   type PlotVerdictLayer,
 } from "./plotVerdict";
@@ -93,17 +93,35 @@ describe("verdictPeriod", () => {
   });
 });
 
-describe("verdictLayerName", () => {
-  const nameOf = (alias: string, name = "Name") =>
-    verdictLayerName(makeMap({ alias, name }));
+describe("verdictLayerNames", () => {
+  const namesOf = (...aliases: string[]) =>
+    verdictLayerNames(
+      aliases.map((alias, i) => ({ map: makeMap({ id: i + 1, alias, name: "Name" }) }))
+    );
 
   it("drops the alias's trailing year range", () => {
-    expect(nameOf("GFW 2020-2023")).toBe("GFW");
-    expect(nameOf("IDEAM 2020–2023")).toBe("IDEAM");
+    expect(namesOf("GFW 2020-2023")).toEqual(["GFW"]);
+    expect(namesOf("IDEAM 2020–2023")).toEqual(["IDEAM"]);
   });
 
   it("keeps a label without one, or that is only a range", () => {
-    expect(nameOf("GFW")).toBe("GFW");
-    expect(nameOf("2020-2023")).toBe("2020-2023");
+    expect(namesOf("GFW")).toEqual(["GFW"]);
+    expect(namesOf("2020-2023")).toEqual(["2020-2023"]);
+  });
+
+  it("keeps the full alias of layers that would share a name", () => {
+    expect(namesOf("MAATE 2020-2022", "MAATE 2020-2023")).toEqual([
+      "MAATE 2020-2022",
+      "MAATE 2020-2023",
+    ]);
+    expect(namesOf("GFW 2020-2023", "MAATE 2020-2022", "MAATE 2020-2023")).toEqual([
+      "GFW",
+      "MAATE 2020-2022",
+      "MAATE 2020-2023",
+    ]);
+  });
+
+  it("strips the years of the layers whose name stays unique", () => {
+    expect(namesOf("GFW 2020-2023", "MAATE 2020-2022")).toEqual(["GFW", "MAATE"]);
   });
 });

@@ -469,6 +469,19 @@ describe("a farm's verdict", () => {
     expect(sheet).not.toContain("detectada en GFW 2020-2023");
   });
 
+  it("tells two layers that differ only by their alias's years apart", async () => {
+    const maatePair = [
+      makeMap({ id: 2, name: "MAATE 2020-2022", alias: "MAATE 2020-2022" }),
+      makeMap({ id: 4, name: "MAATE 2020-2023", alias: "MAATE 2020-2023" }),
+    ];
+    const clean = await verdictCard({ gfw: 0, tmf: 0, maps: maatePair });
+    expect(clean).toContain(
+      "Sin pérdida detectada en MAATE 2020-2022, MAATE 2020-2023, período no informado."
+    );
+    const flagged = await verdictCard({ gfw: 0, tmf: 0.4, maps: maatePair });
+    expect(flagged).toContain("Hallazgo sobre el umbral en MAATE 2020-2023.");
+  });
+
   it("has no card when the farm has only non-temporal layers", async () => {
     const sheet = await verdictCard({
       gfw: 0,

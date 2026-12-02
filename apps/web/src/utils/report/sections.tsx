@@ -30,7 +30,7 @@ import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
 import {
   plotVerdict,
-  verdictLayerName,
+  verdictLayerNames,
   verdictPeriod,
   type PlotVerdict,
 } from "../plotVerdict";
@@ -375,10 +375,10 @@ const LayerResultRow = ({
 );
 
 const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
+  const names = verdictLayerNames(verdict.layers);
   const namesOf = (resultClass: ResultClass) =>
-    verdict.layers
-      .filter((layer) => layer.resultClass === resultClass)
-      .map(({ map }) => verdictLayerName(map))
+    names
+      .filter((_, i) => verdict.layers[i].resultClass === resultClass)
       .join(", ");
   if (verdict.resultClass === "flagged")
     return t("reportGeneration:plotVerdict:flaggedText", {
@@ -396,10 +396,8 @@ const verdictSentence = (verdict: PlotVerdict, t: TFunction) => {
       period: periods[0] ?? notReported,
     });
   return t("reportGeneration:plotVerdict:okTextPerLayer", {
-    layers: verdict.layers
-      .map(
-        ({ map }, i) => `${verdictLayerName(map)} ${periods[i] ?? notReported}`
-      )
+    layers: names
+      .map((name, i) => `${name} ${periods[i] ?? notReported}`)
       .join(", "),
   });
 };
