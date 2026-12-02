@@ -767,12 +767,12 @@ cobertura" row of the layer's scope page. It SHALL NOT print a layer's `baseline
 
 ### Requirement: The farm sheet shows the farm's country alert
 
-An analysis SHALL record the country alerts that its validation returned for the farms it analysed. On a farm's sheet of the report, "País / Región" SHALL add, below its value, the farm's alert followed by the approximate-border caveat: "Fuera del país declarado (PE). Límite aproximado (Natural Earth 1:50m).", "Fuera del país declarado (ningún país). Límite aproximado (Natural Earth 1:50m)." or "Cruza la frontera (CO, EC). Límite aproximado (Natural Earth 1:50m).", and in English "Outside the declared country (PE). Approximate border (Natural Earth 1:50m)." and its counterparts. A farm without an alert SHALL show no such line. The full report, the per-farm reports and the large report's preview SHALL show the same alerts.
+An analysis SHALL record the country alerts that its validation returned for the farms it analysed. On a farm's sheet of the report, "País / Región" SHALL add, below its value, the farm's alert followed by the approximate-border caveat: "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m).", "Fuera del país declarado (ningún país). Límite aproximado (Natural Earth 1:50m)." or "Cruza la frontera (CO, EC). Límite aproximado (Natural Earth 1:50m).", and in English "Outside the declared country (detected: PE). Approximate border (Natural Earth 1:50m)." and its counterparts. A farm without an alert SHALL show no such line. The full report, the per-farm reports and the large report's preview SHALL show the same alerts.
 
 #### Scenario: A farm outside its declared country
 
 - **WHEN** the analysis's validation had an `outside_declared_country` alert with `detectedCountry` `PE` for F09, in Spanish
-- **THEN** F09's sheet shows, under "País / Región", "Fuera del país declarado (PE). Límite aproximado (Natural Earth 1:50m)."
+- **THEN** F09's sheet shows, under "País / Región", "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m)."
 
 #### Scenario: A farm across a border
 

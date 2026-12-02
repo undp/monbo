@@ -9,8 +9,8 @@ interface CountryChangeOptions {
 
 /**
  * The one way to change the analysis country. Before a territorial analysis the
- * change applies at once: farms and validation results stay, chosen layers are
- * cleared. After an analysis it waits for the user to confirm a restart
+ * change applies at once: farms stay, chosen layers are cleared and the validation
+ * results are dropped, since their country alerts were computed for the old country. After an analysis it waits for the user to confirm a restart
  * (`pendingCountry`), which drops every loaded result and goes to the start page.
  */
 export function useCountryChange() {
@@ -20,6 +20,7 @@ export function useCountryChange() {
     territorialAnalysisResults,
     resetAnalysis,
     setFarmsData,
+    setPolygonsValidationResults,
     setTerritorialAnalysisParams,
     setAnalysisDraft,
     setReportGenerationParams,
@@ -43,6 +44,7 @@ export function useCountryChange() {
       setFarmsData(
         (prev) => prev?.map((farm) => ({ ...farm, country: code })) ?? null
       );
+      setPolygonsValidationResults(null);
       setReportGenerationParams((prev) => ({
         ...prev,
         seeded: false,
@@ -59,6 +61,7 @@ export function useCountryChange() {
       selectedCountry,
       territorialAnalysisResults,
       setFarmsData,
+      setPolygonsValidationResults,
       setSelectedCountry,
       setTerritorialAnalysisParams,
       setAnalysisDraft,

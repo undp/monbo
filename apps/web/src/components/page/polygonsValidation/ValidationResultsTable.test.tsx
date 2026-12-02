@@ -266,7 +266,7 @@ describe("ValidationResultsTable", () => {
       fireEvent.click(tab(VALID_TAB));
       const row = rowOf("CO-001");
       expect(within(row).getByText("Listo")).toBeTruthy();
-      expect(within(row).getByText("Fuera del país declarado (PE)")).toBeTruthy();
+      expect(within(row).getByText("Fuera del país declarado (detectado: PE)")).toBeTruthy();
       expect(within(row).queryByRole("button")).toBeNull();
       expect(within(rowOf("CO-008")).queryByText(/país declarado|frontera/)).toBeNull();
     });

@@ -26,10 +26,10 @@ const tOf = async (locale: TestLocale) =>
 describe("countryAlertText", () => {
   it("names the detected country of a farm outside its declared one", async () => {
     expect(countryAlertText(OUTSIDE, await tOf("es"))).toBe(
-      "Fuera del país declarado (PE)"
+      "Fuera del país declarado (detectado: PE)"
     );
     expect(countryAlertText(OUTSIDE, await tOf("en"))).toBe(
-      "Outside the declared country (PE)"
+      "Outside the declared country (detected: PE)"
     );
   });
 

@@ -10,7 +10,7 @@ export const validatePolygons = async (
   country: string | null,
   module?: UsageModule
 ): Promise<ValidateFarmsResponse> => {
-  const body: components["schemas"]["FarmPolygonDetailData"][] = data.map((farm) => ({
+  const body: components["schemas"]["FarmToValidate"][] = data.map((farm) => ({
     id: farm.id,
     type: farm.polygon.type,
     details: farm.polygon.details,

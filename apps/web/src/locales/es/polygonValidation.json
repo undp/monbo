@@ -8,7 +8,7 @@
     "point_area_over_limit": "Punto de más de 4 ha"
   },
   "countryAlert": {
-    "outside": "Fuera del país declarado ({{country}})",
+    "outside": "Fuera del país declarado (detectado: {{country}})",
     "outsideNone": "Fuera del país declarado (ningún país)",
     "crosses": "Cruza la frontera ({{countries}})",
     "approximate": "Límite aproximado (Natural Earth 1:50m)"

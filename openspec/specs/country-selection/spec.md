@@ -76,12 +76,17 @@ On every page, the start page included, the header SHALL show the selected count
 
 ### Requirement: Changing the country before an analysis
 
-While no deforestation analysis result exists, choosing a different country from the header or the landing page SHALL change the selected country immediately. It SHALL keep the uploaded farms and the polygon validation results, and update the country of every retained farm to the new selection. It SHALL clear the layers selected for the deforestation analysis and for the report. Any in-flight analysis for the previous selection SHALL NOT publish results. This SHALL apply on any page, including the direct deforestation upload page.
+While no deforestation analysis result exists, choosing a different country from the header or the landing page SHALL change the selected country immediately. It SHALL keep the uploaded farms, discard the polygon validation results as a new upload does (their country alerts were computed for the previous country, so the user validates again), and update the country of every retained farm to the new selection. It SHALL clear the layers selected for the deforestation analysis and for the report. Any in-flight analysis for the previous selection SHALL NOT publish results. This SHALL apply on any page, including the direct deforestation upload page.
 
 #### Scenario: Change during polygon validation
 
 - **WHEN** the user has validated 10 polygons under CO and picks Ecuador in the header
-- **THEN** the selected country is EC, the 10 polygons and their validation results remain, every retained farm has `country: "EC"`, and no layer is selected
+- **THEN** the selected country is EC, the 10 polygons remain, the validation results are discarded, every retained farm has `country: "EC"`, and no layer is selected
+
+#### Scenario: Country alerts do not outlive the country
+
+- **WHEN** a farm shows a country alert from a validation under CO and the user picks Ecuador before any analysis
+- **THEN** the validation results are null, so the alert disappears until the farms are validated again under EC
 
 #### Scenario: Change while an analysis is running
 

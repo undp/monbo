@@ -11,7 +11,7 @@ export const countryAlertOf = (
 ): CountryAlert | null => alerts.find((alert) => alert.farmId === farmId) ?? null;
 
 /**
- * "Fuera del país declarado (PE)" with the detected country, "… (ningún país)" when
+ * "Fuera del país declarado (detectado: PE)" with the detected country, "… (ningún país)" when
  * none was detected, or "Cruza la frontera (CO, EC)", the declared country first.
  */
 export const countryAlertText = (alert: CountryAlert, t: Translate): string => {

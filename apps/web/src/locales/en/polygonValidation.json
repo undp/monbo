@@ -8,7 +8,7 @@
     "point_area_over_limit": "Point over 4 ha"
   },
   "countryAlert": {
-    "outside": "Outside the declared country ({{country}})",
+    "outside": "Outside the declared country (detected: {{country}})",
     "outsideNone": "Outside the declared country (no country)",
     "crosses": "Crosses the border ({{countries}})",
     "approximate": "Approximate border (Natural Earth 1:50m)"

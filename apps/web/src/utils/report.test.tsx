@@ -242,7 +242,7 @@ describe("a farm sheet's country alert", () => {
     const pages = pagesText(await renderReport({ countryAlerts: [outside] }));
 
     expect(sheetOf(pages, "F02")).toContain(
-      "Fuera del país declarado (PE). Límite aproximado (Natural Earth 1:50m)."
+      "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m)."
     );
   });
 
