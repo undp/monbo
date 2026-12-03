@@ -50,7 +50,13 @@ import {
 } from "../plotVerdict";
 import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
-import { assetUrl } from "./assets";
+import { undpLogoPath } from "@/config/brand";
+import {
+  assetUrl,
+  REPORT_COVER_IMAGE,
+  REPORT_LOGO,
+  REPORT_LOGO_WHITE,
+} from "./assets";
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
@@ -61,13 +67,6 @@ import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
 // The report's pages. The cover shows no result (D8 of undp/monbo#116). Each farm
 // has a sheet with every selected layer's result, grouped by category, and a map
 // page per layer with a result. Methodology and each layer's scope come last.
-
-/** Targets of the cover's index (react-pdf internal links: `#<id>`). */
-export const REPORT_ANCHORS = {
-  farmSheets: "farm-sheets",
-  methodology: "methodology",
-  scope: "scope",
-} as const;
 
 /** A layer of the report, its category (null when unknown) and the farms' values. */
 export interface ReportLayer {
@@ -120,36 +119,31 @@ const categoryHeaderStyle = (category: LayerCategory | null) => [
   { backgroundColor: categoryTints(category?.color).faintBackground },
 ];
 
-const Footer = ({
-  t,
-  runId,
-  numbered = true,
-}: {
-  t: TFunction;
-  runId: string;
-  numbered?: boolean;
-}) => (
+const Footer = ({ t, runId }: { t: TFunction; runId: string }) => (
   <View style={styles.footer} fixed>
     <View style={styles.footerLeft}>
-      {numbered && (
-        <Text
-          style={styles.footerLightText}
-          render={({ pageNumber, totalPages }) =>
-            t("reportGeneration:footer:page", { pageNumber, totalPages })
-          }
-        />
-      )}
+      <Text
+        style={styles.footerLightText}
+        render={({ pageNumber, totalPages }) =>
+          t("reportGeneration:footer:page", { pageNumber, totalPages })
+        }
+      />
       <Text style={styles.footerIdText}>
         {`${t("reportGeneration:traceability:analysisId")}: ${runId}`}
       </Text>
     </View>
-    <Text style={styles.footerLightText}>
-      {t("reportGeneration:phrases:analysisPerformedBy")}{" "}
-      <ImagePDF
-        src={assetUrl("/images/Logo.png")}
-        style={styles.footerLogoImage}
-      />
-    </Text>
+  </View>
+);
+
+/** The same pair as the app's header: Monbo, a separator and UNDP. */
+const PageHeader = ({ language }: { language: string }) => (
+  <View style={styles.pageHeader} fixed>
+    <ImagePDF src={assetUrl(REPORT_LOGO)} style={styles.pageHeaderMonboLogo} />
+    <View style={styles.pageHeaderSeparator} />
+    <ImagePDF
+      src={assetUrl(undpLogoPath(language))}
+      style={styles.pageHeaderUndpLogo}
+    />
   </View>
 );
 
@@ -215,37 +209,53 @@ export const CoverPage = ({
       code ? countryName(code, language) : code
     )
   );
-  const index = [
-    ["farmSheets", REPORT_ANCHORS.farmSheets],
-    ["methodology", REPORT_ANCHORS.methodology],
-    ["scope", REPORT_ANCHORS.scope],
-  ] as const;
+  const details = [
+    [t("reportGeneration:words:association"), associationText],
+    [t("reportGeneration:phrases:originCountry"), countryText],
+    [
+      t("reportGeneration:traceability:analysisDate"),
+      analysisDateTimeByLanguage(run.analyzedAt, language),
+    ],
+    [
+      t("reportGeneration:traceability:monboVersion"),
+      getRuntimeConfig().monboVersion,
+    ],
+  ].filter(([, value]) => !!value);
 
   return (
     <Page size="A4" style={styles.coverPage}>
-      <View style={styles.coverPageBackgroundImageContainer}>
+      <View style={styles.coverImageBox}>
         <ImagePDF
-          src={assetUrl("/images/reportCoverBackground.png")}
-          style={styles.coverPageBackgroundImage}
+          src={assetUrl(REPORT_COVER_IMAGE)}
+          style={styles.coverImage}
         />
+        <View style={styles.coverImageShade} />
+        <Text style={styles.coverImageCaption}>
+          {t("reportGeneration:coverPage:imageCaption")}
+        </Text>
       </View>
 
-      <View style={styles.coverPageBackgroundWhiteImageContainer}>
-        <ImagePDF
-          src={assetUrl("/images/reportCoverBackgroundWhite.png")}
-          style={styles.coverPageBackgroundWhiteImage}
-        />
+      <View style={styles.coverTopBar}>
+        <View style={styles.coverBrand}>
+          <ImagePDF
+            src={assetUrl(REPORT_LOGO_WHITE)}
+            style={styles.coverMonboLogo}
+          />
+          <View style={styles.coverSeparator} />
+          <ImagePDF
+            src={assetUrl(undpLogoPath(language))}
+            style={styles.coverUndpLogo}
+          />
+        </View>
+        <Text style={styles.coverAnalysisNumber}>
+          {`${t("reportGeneration:coverPage:analysisNumber").toUpperCase()} ${
+            run.id
+          }`}
+        </Text>
       </View>
 
-      <View style={styles.coverPageBackgroundLeafImageContainer}>
-        <ImagePDF
-          src={assetUrl("/images/reportCoverBackgroundLeaf.png")}
-          style={styles.coverPageBackgroundLeafImage}
-        />
-      </View>
-
-      <View style={styles.coverPageSection}>
-        <View style={styles.coverTitleSection}>
+      <View style={styles.coverBlock}>
+        <View>
           <Text style={styles.coverTitleText}>
             {t("reportGeneration:coverPage:titleFirstLine")}
           </Text>
@@ -253,38 +263,6 @@ export const CoverPage = ({
             {t("reportGeneration:coverPage:titleSecondLine")}
           </Text>
         </View>
-        {!!associationText && (
-          <Text style={styles.coverRowText}>
-            {t("reportGeneration:words:association")}:{" "}
-            <Text style={styles.coverBoldText}>{associationText}</Text>
-          </Text>
-        )}
-        {!!countryText && (
-          <Text style={styles.coverRowText}>
-            {t("reportGeneration:phrases:originCountry")}:{" "}
-            <Text style={styles.coverBoldText}>{countryText}</Text>
-          </Text>
-        )}
-        <Text style={styles.coverRowText}>
-          {t("reportGeneration:traceability:analysisId")}:{" "}
-          <Text style={styles.coverBoldText}>{run.id}</Text>
-        </Text>
-        <Text style={styles.coverRowText}>
-          {t("reportGeneration:traceability:analysisDate")}:{" "}
-          <Text style={styles.coverBoldText}>
-            {analysisDateTimeByLanguage(run.analyzedAt, language)}
-          </Text>
-        </Text>
-        <Text style={styles.coverRowText}>
-          {t("reportGeneration:traceability:monboVersion")}:{" "}
-          <Text style={styles.coverBoldText}>
-            {getRuntimeConfig().monboVersion}
-          </Text>
-        </Text>
-        <Text style={styles.coverRowText}>
-          {t("reportGeneration:coverPage:polygons")}:{" "}
-          <Text style={styles.coverBoldText}>{farmsData.length}</Text>
-        </Text>
 
         <View style={styles.coverIncludes}>
           <Text style={styles.coverIncludesTitle}>
@@ -309,17 +287,17 @@ export const CoverPage = ({
               </View>
             ))}
           </View>
-          <Text style={styles.coverIncludesTitle}>
-            {t("reportGeneration:coverPage:indexTitle").toUpperCase()}
-          </Text>
-          {index.map(([key, anchor], i) => (
-            <Link key={key} src={`#${anchor}`} style={styles.coverIndexLink}>
-              {`${i + 1}. ${t(`reportGeneration:coverPage:index:${key}`)}`}
-            </Link>
+        </View>
+
+        <View style={styles.coverDetails}>
+          {details.map(([label, value]) => (
+            <View key={label} style={styles.coverDetail}>
+              <Text style={styles.coverDetailLabel}>{label.toUpperCase()}</Text>
+              <Text style={styles.coverDetailValue}>{value}</Text>
+            </View>
           ))}
         </View>
       </View>
-      <Footer t={t} runId={run.id} numbered={false} />
     </Page>
   );
 };
@@ -499,7 +477,6 @@ export const FarmSheetPage = ({
   language,
   runId,
   showLinks = true,
-  anchor = false,
   countryAlert = null,
 }: {
   farm: FarmData;
@@ -510,7 +487,6 @@ export const FarmSheetPage = ({
   runId: string;
   showLinks?: boolean;
   /** The first farm's sheet: the target of the cover's index. */
-  anchor?: boolean;
   /** The farm's country alert from the analysis's validation, when it had one. */
   countryAlert?: CountryAlert | null;
 }) => {
@@ -558,11 +534,10 @@ export const FarmSheetPage = ({
 
   return (
     <Page size="A4" style={styles.contentPage}>
-      <View id={anchor ? REPORT_ANCHORS.farmSheets : undefined}>
-        <PageTitle eyebrow={t("reportGeneration:farmSheet:eyebrow")}>
-          {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
-        </PageTitle>
-      </View>
+      <PageHeader language={language} />
+      <PageTitle eyebrow={t("reportGeneration:farmSheet:eyebrow")}>
+        {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
+      </PageTitle>
 
       <View style={styles.card}>
         <View style={styles.dataGrid}>
@@ -737,6 +712,7 @@ export const MapPage = ({
   const result = resultOf(layer, farm, layer.category, t, language);
   return (
     <Page size="A4" style={styles.contentPage}>
+      <PageHeader language={language} />
       <PageTitle eyebrow={t("reportGeneration:mapPage:eyebrow")}>
         {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
       </PageTitle>
@@ -868,9 +844,8 @@ export const MethodologyPage = ({
   const layerWidths = ["26%", "16%", "30%", "12%", "16%"];
   return (
     <Page size="A4" style={styles.contentPage}>
-      <View id={REPORT_ANCHORS.methodology}>
-        <PageTitle eyebrow={m("title")}>{m("subtitle")}</PageTitle>
-      </View>
+      <PageHeader language={language} />
+      <PageTitle eyebrow={m("title")}>{m("subtitle")}</PageTitle>
 
       <Text style={styles.bodyText}>{m("formulaText")}</Text>
       <View style={styles.formulaBox}>
@@ -962,34 +937,36 @@ export const MethodologyPage = ({
         ))}
       </View>
 
-      <Text style={styles.sectionHeadingText}>{m("layersTitle")}</Text>
-      <View style={styles.table}>
-        <TableRow
-          header
-          widths={layerWidths}
-          cells={[
-            t("reportGeneration:words:layer"),
-            t("reportGeneration:words:category"),
-            t("territorialAnalysis:mapsInfoModal:source"),
-            m("periodColumn"),
-            t("territorialAnalysis:mapsInfoModal:resolution"),
-          ]}
-        />
-        {groups.flatMap(({ category, layers }) =>
-          layers.map(({ map }) => (
-            <TableRow
-              key={map.id}
-              widths={layerWidths}
-              cells={[
-                layerLabel(map),
-                categoryName(category, t, language),
-                map.source ?? t("common:na"),
-                coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na"),
-                map.resolution ?? t("common:na"),
-              ]}
-            />
-          ))
-        )}
+      <View wrap={false} style={styles.layersBlock}>
+        <Text style={styles.sectionHeadingText}>{m("layersTitle")}</Text>
+        <View style={styles.table}>
+          <TableRow
+            header
+            widths={layerWidths}
+            cells={[
+              t("reportGeneration:words:layer"),
+              t("reportGeneration:words:category"),
+              t("territorialAnalysis:mapsInfoModal:source"),
+              m("periodColumn"),
+              t("territorialAnalysis:mapsInfoModal:resolution"),
+            ]}
+          />
+          {groups.flatMap(({ category, layers }) =>
+            layers.map(({ map }) => (
+              <TableRow
+                key={map.id}
+                widths={layerWidths}
+                cells={[
+                  layerLabel(map),
+                  categoryName(category, t, language),
+                  map.source ?? t("common:na"),
+                  coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na"),
+                  map.resolution ?? t("common:na"),
+                ]}
+              />
+            ))
+          )}
+        </View>
       </View>
 
       <Footer t={t} runId={runId} />
@@ -1025,13 +1002,12 @@ export const LayerScopePages = ({
 }) =>
   groups
     .flatMap(({ category, layers }) => layers.map((layer) => ({ category, layer })))
-    .map(({ category, layer: { map } }, layerIndex) => (
+    .map(({ category, layer: { map } }) => (
       <Page size="A4" style={styles.contentPage} key={map.id}>
-        <View id={layerIndex === 0 ? REPORT_ANCHORS.scope : undefined}>
-          <PageTitle eyebrow={t("reportGeneration:scope:title")}>
-            {layerLabel(map)}
-          </PageTitle>
-        </View>
+        <PageHeader language={language} />
+        <PageTitle eyebrow={t("reportGeneration:scope:title")}>
+          {layerLabel(map)}
+        </PageTitle>
         <View style={[styles.inlineRow, { marginBottom: 12 }]}>
           <CategoryDot category={category} />
           <Text>
@@ -1112,6 +1088,11 @@ export const LayerScopePages = ({
 
           {/* The title never ends a page alone (see Considerations) */}
           <View style={styles.appendixPageBodyText}>
+            {/* react-pdf only moves a block whose presence ahead does not fit when
+                an element precedes it in its container: without this one, a
+                heading that opens the considerations is left alone at the page's
+                bottom */}
+            <View style={styles.presenceAnchor} />
             {map.considerations ? (
               <Considerations
                 considerations={map.considerations}

@@ -139,7 +139,7 @@ export const ReportDocument = ({
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}
-      {farmsData.flatMap((farm, farmIndex) => [
+      {farmsData.flatMap((farm) => [
         <FarmSheetPage
           key={`${farm.id}-sheet`}
           farm={farm}
@@ -149,7 +149,6 @@ export const ReportDocument = ({
           language={language}
           runId={run.id}
           showLinks={showLinks}
-          anchor={farmIndex === 0}
           countryAlert={countryAlertOf(countryAlerts, farm.id)}
         />,
         ...layers

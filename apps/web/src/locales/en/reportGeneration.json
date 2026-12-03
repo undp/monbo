@@ -37,7 +37,6 @@
   },
   "phrases": {
     "downloadGeojson": "Download GeoJSON",
-    "analysisPerformedBy": "Analysis performed by",
     "originCountry": "Origin country",
     "noDocumentation": "Not available"
   },
@@ -89,16 +88,11 @@
   "coverPage": {
     "titleFirstLine": "Territorial",
     "titleSecondLine": "analysis report",
-    "polygons": "Polygons",
+    "analysisNumber": "Analysis No.",
+    "imageCaption": "Illustrative image · not the analysed polygons",
     "includesTitle": "This report includes",
     "layerCount_one": "{{count}} layer",
-    "layerCount_other": "{{count}} layers",
-    "indexTitle": "Contents",
-    "index": {
-      "farmSheets": "Sheets and results per polygon",
-      "methodology": "Methodology",
-      "scope": "Scope and limits of the layers"
-    }
+    "layerCount_other": "{{count}} layers"
   },
   "zipProgress": {
     "title": "Generating the ZIP",

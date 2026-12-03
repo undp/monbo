@@ -242,9 +242,11 @@ describe.each(["A", "B"] as const)(
     });
 
     it("names the analysis on every page and the Monbo version on the cover", () => {
-      for (const page of pages)
-        expect(page).toContain(`ID del análisis: ${makeAnalysisRun().id}`);
-      expect(pages[0]).toContain("Versión de Monbo : 2.1.0");
+      const { id } = makeAnalysisRun();
+      expect(pages[0]).toContain(`ANÁLISIS N° ${id}`);
+      for (const page of pages.slice(1))
+        expect(page).toContain(`ID del análisis: ${id}`);
+      expect(pages[0]).toContain("VERSIÓN DE MONBO 2.1.0");
     });
   }
 );
