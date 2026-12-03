@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { readPublicFile, toFile } from "@/test/files";
@@ -105,7 +106,7 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     const format = locale === "es" ? "dd/mm/aaaa" : "dd/mm/yyyy";
     expect(sheet["D2"].v).toBe(
-      locale === "es" ? "Fecha producción fin" : "Production end date"
+      locale === "es" ? "Fecha fin producción" : "Production end date"
     );
     expect(sheet["D1"]).toBeUndefined();
     expect(sheet["C3"].v).toContain(format);
@@ -129,6 +130,38 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
     }
     expect(sheet["E4"]?.z).not.toBe("@");
   });
+
+  it.each([
+    ["the farm template", getUploadFileTemplatePath],
+    ["the geo template", getGeoUploadTemplatePath],
+  ])(
+    "styles the end-date column of %s like the production date",
+    async (_name, pathOf) => {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(
+        readPublicFile(pathOf(locale).replace(/^\//, "")) as unknown as ArrayBuffer
+      );
+      const sheet = workbook.worksheets[0];
+      const style = (cell: ExcelJS.Cell) => ({
+        border: cell.border,
+        font: cell.font,
+        fill: cell.fill,
+        numFmt: cell.numFmt,
+        alignment: cell.alignment,
+      });
+
+      expect(sheet.rowCount).toBeGreaterThan(3);
+      for (let row = 1; row <= sheet.rowCount; row++) {
+        expect(style(sheet.getCell(row, 4)), `D${row}`).toEqual(
+          style(sheet.getCell(row, 3))
+        );
+      }
+      const border = sheet.getCell("D4").border;
+      for (const side of ["left", "right", "top", "bottom"] as const) {
+        expect(border?.[side], `D4 ${side}`).toBeDefined();
+      }
+    }
+  );
 
   it("doesn't recognize a renamed header", async () => {
     const file = filledTemplate(locale, (sheet) => {
