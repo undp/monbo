@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
-import { DataContext } from "@/context/DataContext";
+import { DataContext, readFlowGeneration } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
@@ -13,10 +13,16 @@ import type {
 } from "@/interfaces/PolygonValidation";
 import { makeFarm } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { deferred } from "@/test/deferred";
+import { router } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import type { UploadSource } from "@/utils/uploadSources";
 import { PolygonsValidationUploadDataPageContent } from "./PolygonsValidationUploadDataPageContent";
 
+vi.mock("@/context/DataContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/context/DataContext")>();
+  return { ...actual, readFlowGeneration: vi.fn(actual.readFlowGeneration) };
+});
 vi.mock("@/api/farms", () => ({ generateFarmsData: vi.fn() }));
 vi.mock("@/api/polygonValidation", () => ({ validatePolygons: vi.fn() }));
 // The upload step itself is covered elsewhere: here it only hands rows over.
@@ -129,7 +135,14 @@ const statusOf = (farmId: string) =>
     ?.status;
 
 describe("PolygonsValidationUploadDataPageContent", () => {
+  afterEach(() => {
+    sessionStorage.removeItem("monbo.selectedCountry");
+    vi.mocked(readFlowGeneration).mockReset();
+  });
+
   beforeEach(() => {
+    // The harness context says CO; the store is what the page reads back
+    sessionStorage.setItem("monbo.selectedCountry", "CO");
     openSnackbar.mockClear();
     vi.mocked(generateFarmsData).mockResolvedValue([farm("A"), farm("B"), farm("N")]);
   });
@@ -270,6 +283,50 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(openSnackbar).toHaveBeenCalledWith({
       message: expect.stringContaining("Se quitó 1 validación manual"),
       type: "warning",
+    });
+  });
+
+  describe("a validation that answers after the flow moved on", () => {
+    const startPending = async () => {
+      const pending = deferred<ValidateFarmsResponse>();
+      vi.mocked(validatePolygons).mockReturnValue(pending.promise);
+      await renderPage();
+      await upload();
+      await vi.waitFor(() =>
+        expect(validatePolygons).toHaveBeenCalledWith(expect.anything(), "CO")
+      );
+      expect(screen.queryByRole("button", { name: "upload" })).toBeNull();
+      return pending;
+    };
+
+    const expectDropped = () => {
+      expect(flowState().results).toBeNull();
+      expect(router.push).not.toHaveBeenCalledWith("/polygons-validation");
+      expect(screen.getByRole("button", { name: "upload" })).toBeTruthy();
+    };
+
+    it("drops a validation that answers after the country changed", async () => {
+      const pending = await startPending();
+
+      sessionStorage.setItem("monbo.selectedCountry", "EC");
+      await act(async () => pending.resolve(AFTER));
+
+      expectDropped();
+      expect(openSnackbar).toHaveBeenCalledWith({
+        type: "info",
+        message: expect.stringContaining("Cambiaste el país a Ecuador"),
+      });
+      expect(openSnackbar).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops a validation that answers after the flow was started over", async () => {
+      const pending = await startPending();
+
+      vi.mocked(readFlowGeneration).mockReturnValue(readFlowGeneration() + 1);
+      await act(async () => pending.resolve(AFTER));
+
+      expectDropped();
+      expect(openSnackbar).not.toHaveBeenCalled();
     });
   });
 });
