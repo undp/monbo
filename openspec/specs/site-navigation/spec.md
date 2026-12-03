@@ -103,8 +103,8 @@ show the language of the URL it opens and save it.
 
 #### Scenario: Navigation keeps the page's language
 
-- **WHEN** the page is in English and the user starts stage 1 without farms
-- **THEN** the browser goes to `/en/polygons-validation/upload-data`, whatever the saved language
+- **WHEN** the page is in English, English is the saved language and the user starts stage 1 without farms
+- **THEN** the browser goes to `/en/polygons-validation/upload-data`
 
 #### Scenario: A link in another language opens in the saved language
 
