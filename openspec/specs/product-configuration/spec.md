@@ -60,7 +60,7 @@ The web SHALL display overlap and deforestation percentages in the user's langua
 - With a threshold above 0, a value above it SHALL be displayed with as many decimal places as the threshold has, and at least 1.
 - A value below 100% that would round to "100%" SHALL be displayed as ">" followed by 100% minus one unit of its last decimal ("> 99,9%" with 1 decimal place, "> 99,99%" with 2), localized. A value within 1e-10 of 1 (floating-point noise of a farm covered entirely) SHALL be displayed as "100%".
 
-The Excel finding column, a number rounded to 4 decimal places of a percent, is not covered by the text rules above.
+The Excel finding column, a number in percent that keeps the finding's precision (12 significant digits, never 0 for a finding above 0; see `results-export`), is not covered by the text rules above.
 
 #### Scenario: A 1% threshold keeps one decimal
 
