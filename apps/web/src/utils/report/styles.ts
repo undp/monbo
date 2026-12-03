@@ -378,6 +378,9 @@ export const styles = StyleSheet.create({
   coverDetailValue: {
     fontSize: 11,
     fontWeight: 500,
+    // The row grows up from the page's foot: capped, many associations can't reach the title
+    maxLines: 3,
+    textOverflow: "ellipsis",
   },
   appendixPageSubtitleText: {
     fontSize: 14,

@@ -136,7 +136,7 @@ The classification SHALL take, besides a result's `value` and its rule, the farm
 - **WHEN** a farm's area is `null` or `-1`, and its result on a 30 m layer is `0`
 - **THEN** it is `ok`, classified from its value
 
-#### Scenario: The verdict treats it as missing data
+#### Scenario: The category treats it as missing data
 
 - **WHEN** a 40 m² farm has results of `0` on GFW and TMF (both 30 m, of one category), with threshold 0
 - **THEN** its class in that category is `unknown`, never `ok`

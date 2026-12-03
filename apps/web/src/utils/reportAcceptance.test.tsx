@@ -160,6 +160,10 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     expect(card).toMatch(/Global Forest Watch[^]*NO EVALUABLE A 30 M/);
     expect(card).toMatch(/Tropical Moist Forest[^]*NO EVALUABLE A 30 M/);
   });
+
+  it("F07 reads IDEAM as no data", () => {
+    expect(deforestationCardOf(pages, "F07")).toMatch(/IDEAM[^]*Sin dato/i);
+  });
 });
 
 describe("the report of the ten regression farms, with GFW and TMF only", () => {

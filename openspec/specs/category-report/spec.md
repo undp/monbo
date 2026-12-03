@@ -192,7 +192,7 @@ SHALL be compared as days, whatever the browser's time zone.
 - When the production period ends on or before the coverage end, the row SHALL add nothing.
 - A layer of a non-temporal category, or of an unknown category, SHALL add nothing.
 
-The line SHALL NOT change the layer's result, its chip, its category's verdict or the count of
+The line SHALL NOT change the layer's result, its chip, its category's result or the count of
 categories without findings.
 
 #### Scenario: Production after the coverage
@@ -230,7 +230,7 @@ categories without findings.
 - **WHEN** the report includes a layer of a non-temporal category, such as protected areas
 - **THEN** its row adds no coverage line, whatever its `periodEnd`
 
-#### Scenario: The verdict is unchanged
+#### Scenario: The category's result is unchanged
 
 - **WHEN** a farm's deforestation layers have no loss and their coverage is incomplete
 - **THEN** the layers and the category keep their "ok" label, and the count of categories without findings is the same as without the line

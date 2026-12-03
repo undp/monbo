@@ -28,13 +28,14 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { ReportDocument } from "./report";
+import { ReportDocument, reportLayerGroups } from "./report";
 import {
   LONGEST_WHOLE_WORD,
   referenceLines,
   reportWordParts,
 } from "./report/wordBreaks";
 import {
+  CoverPage,
   FarmSheetPage,
   LayerScopePages,
   MapPage,
@@ -175,6 +176,38 @@ describe("the report's cover", () => {
       expect(cover).not.toContain(category.resultLabels.flagged.es);
     }
     expect(cover).not.toContain("Sin dato");
+  });
+
+  it("keeps many associations clear of the title and the categories", async () => {
+    const farms = Array.from({ length: 15 }, (_, i) =>
+      makeFarm({
+        id: `F${i}`,
+        association: `Asociación Campesina ${String(i).padStart(2, "0")} del Sur`,
+      })
+    );
+    const lines = printedLines(
+      await layoutPages(
+        CoverPage({
+          farmsData: farms,
+          groups: reportLayerGroups(RESULTS, MAPS, CATEGORIES),
+          t: await tFor("es"),
+          language: "es",
+          run: RUN,
+        })
+      )
+    );
+    const bottomOf = (pattern: RegExp) =>
+      Math.max(
+        ...lines.filter(({ text }) => pattern.test(text)).map(({ bottom }) => bottom)
+      );
+    const details = lines.filter(({ text }) => /ASOCIACI|Asociación Campesina/.test(text));
+    const detailsTop = Math.min(...details.map(({ top }) => top));
+    expect(new Set(lines.map(({ page }) => page))).toEqual(new Set([1]));
+    expect(details.length).toBeGreaterThan(0);
+    expect(bottomOf(/Reporte de análisis|territorial/)).toBeLessThanOrEqual(detailsTop);
+    expect(bottomOf(/Deforestación ·|Áreas protegidas ·|Frontera agrícola ·/)).toBeLessThanOrEqual(
+      detailsTop
+    );
   });
 
   it("reads in English", async () => {
