@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/[locale]/documentation": ["./src/content/documentation/**/*"],
   },
+  experimental: {
+    // The default locale has no URL prefix, so the client predictor reads
+    // /documentation as /[locale] and prefetches it forever after a language
+    // change. See openspec/changes/archive/*-disable-optimistic-routing.
+    optimisticRouting: false,
+  },
   turbopack: {
     // The repo root carries its own pnpm-lock.yaml for the orchestrator (see
     // the root package.json), so Turbopack's lockfile-based root inference
