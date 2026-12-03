@@ -89,6 +89,7 @@
   },
   "countrySelection": {
     "menuLabel": "País del análisis",
+    "validationCleared": "Cambiaste el país a {{country}}. Valida tus polígonos de nuevo: la validación anterior revisaba otro país.",
     "restartModal": {
       "title": "Cambiar de país reinicia el análisis",
       "description": "Ya hiciste un análisis territorial. Para analizar {{country}} tienes que empezar de nuevo y volver a cargar tus polígonos. Vas a perder los datos que cargaste y sus resultados.",
