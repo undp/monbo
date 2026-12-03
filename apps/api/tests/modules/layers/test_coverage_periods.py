@@ -240,6 +240,20 @@ def test_an_unreadable_index_is_reported_and_the_others_continue(country_root):
     )
 
 
+def test_an_unreadable_registry_is_reported_and_nothing_is_written(country_root):
+    country_root.register("CO")
+    country_root.country("CO").write_index([entry(3)])
+    before = raw_index(country_root.root / "CO" / "index.json")
+    (country_root.root / "countries.json").write_text("{not json", encoding="utf-8")
+
+    report = fill_root(country_root.root, dry_run=False, log=lambda _: None)
+
+    assert report.errors == ["the country registry cannot be read"]
+    assert report.changes == []
+    assert raw_index(country_root.root / "CO" / "index.json") == before
+    assert main(["--root", str(country_root.root)]) == 1
+
+
 def test_main_returns_0_on_a_dry_run_and_1_when_an_index_is_unreadable(
     country_root, capsys
 ):

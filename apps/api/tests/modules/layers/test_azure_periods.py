@@ -180,3 +180,36 @@ def test_a_country_code_that_is_not_a_folder_name_is_refused():
 
     with pytest.raises(ValueError):
         publish_index(share, "../x", "v1", [])
+
+
+@pytest.mark.parametrize("content", [b"{", b'{"a": 1}', b"[1]"])
+def test_an_unreadable_index_is_reported_and_the_next_country_is_uploaded(content):
+    share = FakeShare({"CO": [layer()], "EC": [layer()]})
+    share.index("CO").data = content
+    printed = []
+
+    assert run(share, dry_run=False, log=printed.append) == 1
+
+    assert share.index("CO").uploads == 0
+    assert share.index("EC").uploads == 1
+    assert any(line.startswith("CO: cannot read CO/index.json") for line in printed)
+
+
+def test_a_registered_code_that_is_not_a_folder_name_is_refused_before_any_path():
+    share = FakeShare({"CO": [layer()]})
+    share.files["countries.json"].data = json.dumps(
+        {"countries": [{"code": "../x"}]}
+    ).encode()
+    requested = []
+    get_file_client = share.get_file_client
+
+    def spy(path):
+        requested.append(path)
+        return get_file_client(path)
+
+    share.get_file_client = spy
+
+    with pytest.raises(ValueError, match="Invalid country code"):
+        run(share, dry_run=False, log=silent)
+
+    assert requested == ["countries.json"]

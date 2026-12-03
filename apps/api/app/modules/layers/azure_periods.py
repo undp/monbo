@@ -75,13 +75,25 @@ def _registered_codes(share) -> list[str]:
     return codes
 
 
+def _download_index(share, code: str) -> tuple[str, list[dict]]:
+    index = share.get_file_client(f"{code}/index.json")
+    etag = index.get_file_properties().etag
+    entries = json.loads(index.download_file().readall())
+    if not (isinstance(entries, list) and all(isinstance(e, dict) for e in entries)):
+        raise ValueError("it is not a list of objects")
+    return etag, entries
+
+
 def run(share, dry_run: bool, log: Callable[[str], None] = print) -> int:
     """Fill every registered country's index. Returns 1 when any country failed."""
     failed = 0
     for code in _registered_codes(share):
-        index = share.get_file_client(f"{code}/index.json")
-        etag = index.get_file_properties().etag
-        entries = json.loads(index.download_file().readall())
+        try:
+            etag, entries = _download_index(share, code)
+        except Exception as error:  # the Azure SDK is only imported in main()
+            log(f"{code}: cannot read {code}/index.json: {error}")
+            failed += 1
+            continue
         filled, changes, warnings = fill_periods(entries, code)
         for change in changes:
             log(str(change))
