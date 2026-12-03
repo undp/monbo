@@ -308,5 +308,5 @@ Each index entry SHALL accept four optional, language-independent fields: `perio
 #### Scenario: Git-tracked public layers
 
 - **WHEN** the API serves the Git-tracked flat layout
-- **THEN** GFW (id 0) and TMF (id 1) are listed with the period `2021-01-01` to `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, and `datasetReleaseDate: null`, and the national layers with the four fields `null`
+- **THEN** GFW (id 0) and TMF (id 1) are listed with the period `2021-01-01` to `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, and `datasetReleaseDate: null`; the national layers are listed with the period derived from their years (id 2 `2020-01-01` to `2022-12-31`, ids 3 and 4 `2020-01-01` to `2023-12-31`, id 5 `2021-01-01` to `2022-12-31`) and `datasetVersion` and `datasetReleaseDate` `null`
 
