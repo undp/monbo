@@ -186,8 +186,8 @@ farm and its problems. A drawn farm and the rows of an Excel joined to a geo fil
 no icon: the joined Excel's problems belong to the whole file.
 
 **Production dates.** A farm has a production date and, only for a range, an end
-date: the templates' optional "Fecha producción fin" / "Production end date" column,
-right after "Fecha producción"; `productionDateEnd` · `FECHA_FIN` in a geo file; the
+date: the templates' optional "Fecha fin producción" / "Production end date" column,
+right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
 manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
 with one reader, `readProductionDay` in `utils/productionDate.ts`:
 
@@ -206,7 +206,14 @@ feature: the message quotes the value and both formats, and the file can't be
 uploaded. A missing end column or attribute, or an empty end, means a single date, so
 older templates and files still work. The four templates keep columns C and D as text
 (`@`) from row 4, so a spreadsheet in a month-first locale doesn't turn `05/03/2024`
-into 3 May before Monbo reads it.
+into 3 May before Monbo reads it. Column D has column C's style in every row (format,
+font, fill and borders), so the end date looks like the other columns;
+`utils/excelTemplates.test.ts` reads the templates with ExcelJS and fails when they
+differ. A header is matched by its exact text, so renaming one in a template means
+renaming it in `headerKeywordsMappings` (`utils/excel.ts`), in the regression
+pipeline's `HEADER_KEYWORDS` (`apps/api/tests/regression/pipeline.py`) and in row 2 of
+`regression_farms.xlsx`; `test_regression.py` checks the last two against the Spanish
+template.
 
 `/farms/parse` checks the same two formats again (`validate_production_period` in
 `app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid

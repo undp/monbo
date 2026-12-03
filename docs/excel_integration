@@ -19,6 +19,7 @@ Cada módulo de la aplicación permite ingresar datos mediante archivos Excel. P
 
 **Datos opcionales:**
 
+- Fecha fin producción (en inglés, «Production end date»): solo si la producción es un rango; la columna va justo después de «Fecha producción»
 - Asociación
 - Nombre documento 1
 - Link documento 1
