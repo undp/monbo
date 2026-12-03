@@ -400,7 +400,6 @@ export const FarmSheetPage = ({
   language: string;
   runId: string;
   showLinks?: boolean;
-  /** The first farm's sheet: the target of the cover's index. */
   /** The farm's country alert from the analysis's validation, when it had one. */
   countryAlert?: CountryAlert | null;
 }) => {

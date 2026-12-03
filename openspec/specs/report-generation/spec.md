@@ -751,15 +751,13 @@ An analysis SHALL record the country alerts that its validation returned for the
 
 ### Requirement: The report does not list the farms left out of the analysis
 
-The report SHALL NOT have a section listing the farms the analysis left out, and its cover's index
-SHALL NOT list one. A farm the analysis left out SHALL have no farm sheet and no map page, in the
-single PDF and in every PDF of the separated reports and of a large report's ZIP.
+The report SHALL NOT have a section listing the farms the analysis left out. A farm the analysis left out SHALL have no farm sheet and no
+map page, in the single PDF and in every PDF of the separated reports and of a large report's ZIP.
 
 #### Scenario: A self-intersecting farm
 
 - **WHEN** 10 farms were uploaded, F10 crosses itself and the analysis left it out
-- **THEN** no page of the report mentions F10, and the cover's index lists only the farm sheets,
-  the methodology and the layers' scope and limits
+- **THEN** no page of the report mentions F10
 
 #### Scenario: A large report's ZIP
 

@@ -27,7 +27,6 @@ export interface ReportPdfRequest {
   /** Whether the images have the satellite background (its caption). */
   satelliteBackground: boolean;
   images: LayerImageBlob[];
-  /** The farms the analysis left out: the report lists them. */
   /** The analysed farms' country alerts: each prints on its sheet. */
   countryAlerts: CountryAlert[];
   /** The analysis run every PDF prints. */
