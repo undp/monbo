@@ -17,7 +17,6 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { AnalysisRun } from "@/utils/analysisRun";
-import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 import type {
   ReportPdfMessage,
@@ -82,7 +81,6 @@ const renderDocument = (params: {
   t: TFunction;
   locale: Locale;
   showLinks: boolean;
-  excludedFarms: ReportExcludedFarm[];
   countryAlerts: CountryAlert[];
   run: AnalysisRun;
 }) =>
@@ -97,7 +95,6 @@ const renderDocument = (params: {
       t={params.t}
       language={params.locale}
       showLinks={params.showLinks}
-      excludedFarms={params.excludedFarms}
       countryAlerts={params.countryAlerts}
       run={params.run}
     />
@@ -124,7 +121,6 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         t,
         locale,
         showLinks: request.showLinks,
-        excludedFarms: request.excludedFarms,
         countryAlerts: request.countryAlerts,
         run: request.run,
       });
@@ -148,7 +144,6 @@ interface ZipJob {
   maps: MapData[];
   categories: LayerCategory[];
   satelliteBackground: boolean;
-  excludedFarms: ReportExcludedFarm[];
   countryAlerts: CountryAlert[];
   run: AnalysisRun;
   added: number;
@@ -170,7 +165,6 @@ const runZipCommand = async (
       maps: command.maps,
       categories: command.categories,
       satelliteBackground: command.satelliteBackground,
-      excludedFarms: command.excludedFarms,
       countryAlerts: command.countryAlerts,
       run: command.run,
       added: 0,
@@ -206,7 +200,6 @@ const runZipCommand = async (
       t: state.t,
       locale: state.locale,
       showLinks: true,
-      excludedFarms: state.excludedFarms,
       countryAlerts: state.countryAlerts,
       run: state.run,
     })

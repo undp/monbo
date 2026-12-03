@@ -24,22 +24,27 @@ The report and the exports SHALL classify each farm's result for a layer with th
 
 ### Requirement: The cover shows no results
 
-The report's cover SHALL be titled "Reporte de análisis territorial" / "Territorial analysis report" and SHALL show the association, the country of origin, the number of polygons, and the analysis it shows: the analysis ID ("ID del análisis" / "Analysis ID"), the date and time the analysis ran in the browser's time zone with its UTC offset ("Fecha del análisis" / "Analysis date"), and the Monbo version that `GET /config` reported ("Versión de Monbo" / "Monbo version"). It SHALL NOT show the date the PDF was generated. It SHALL include a "This report includes" block listing each category of the selected layers with its name, colour and number of selected layers, and an index of the report's sections linked to them inside the PDF. The cover SHALL NOT show any percentage, result class or result label.
+The report's cover SHALL show, across its top, the start page's aerial image with the caption "Imagen referencial · no corresponde a los polígonos analizados" / "Illustrative image · not the analysed polygons", and over that image, at the top left, Monbo's white logo, a separator and UNDP's logo (the "PNUD" logo in Spanish, the "UNDP" one in English), and at the top right "ANÁLISIS N° <ID>" / "ANALYSIS NO. <ID>", with the analysis ID printed as it is (lower case). Below the image, a navy block SHALL be titled "Reporte de análisis territorial" / "Territorial analysis report", SHALL list each category of the selected layers with its name, colour and number of selected layers ("This report includes"), and SHALL end in one row of data, each value under its label: the association, the country of origin, the date and time the analysis ran in the browser's time zone with its UTC offset ("Fecha del análisis" / "Analysis date"), and the Monbo version that `GET /config` reported ("Versión de Monbo" / "Monbo version"). An association or a country that is empty SHALL be left out of the row. The cover SHALL NOT show the date the PDF was generated, SHALL NOT have a footer, a page number, an index of the report's sections or the number of polygons, and SHALL NOT show any percentage, result class, result label or results box.
 
 #### Scenario: CO with three categories
 
 - **WHEN** a report is generated for 4 farms of CO with two deforestation layers, one protected-areas layer and one agricultural-frontier layer
-- **THEN** the cover lists "Deforestación · 2 capas", "Áreas protegidas · 1 capa" and "Frontera agrícola · 1 capa", says 4 polygons, and shows no percentage or result
+- **THEN** the cover lists "Deforestación · 2 capas", "Áreas protegidas · 1 capa" and "Frontera agrícola · 1 capa", and shows no percentage, result, index or polygon count
 
 #### Scenario: Index
 
-- **WHEN** the user clicks "Metodología" in the cover's index
-- **THEN** the PDF viewer goes to the methodology page
+- **WHEN** a report is generated
+- **THEN** the cover has no index of the report's sections and no link to any of them
 
 #### Scenario: Analysis run on the cover
 
 - **WHEN** the analysis ran on 2026-12-01 at 14:32 in Bogotá (UTC−05:00) with ID `3f0c…`, `GET /config` reports Monbo `2.1.0`, and the PDF is generated the next day
-- **THEN** the cover shows "ID del análisis: 3f0c…", "Fecha del análisis: 01 de diciembre de 2026, 14:32 (UTC-05:00)" and "Versión de Monbo: 2.1.0", and not the next day's date
+- **THEN** the cover's top right reads "ANÁLISIS N° 3f0c…", its data row shows "1 dic 2026, 14:32 (UTC-05:00)" under "FECHA DEL ANÁLISIS" and "2.1.0" under "VERSIÓN DE MONBO", and not the next day's date
+
+#### Scenario: English cover
+
+- **WHEN** the same report is generated in English
+- **THEN** the top right reads "ANALYSIS NO. 3f0c…", the cover shows the "UNDP" logo, the image caption reads "Illustrative image · not the analysed polygons", and the analysis date reads "1 Dec 2026, 14:32 (UTC-05:00)"
 
 ### Requirement: One sheet per farm grouped by category
 
@@ -85,7 +90,7 @@ The report SHALL include one methodology page that explains, without naming defo
 
 ### Requirement: Scope and limits per layer
 
-The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, coverage period, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
+The report SHALL include, for every selected layer, a page with its category, its attributes (coverage, source, resolution, coverage period, content date, update frequency, dataset version, dataset release date, references) and its considerations, in the report's language. The dataset version and release date SHALL come from the layer's `datasetVersion` and `datasetReleaseDate`; a `null` value SHALL read "No informada por la fuente" / "Not reported by the source", never "N/D". The release date SHALL be printed as every date of the report ("d MMM yyyy"). The page SHALL NOT print the layer's `publishDate`. A layer SHALL have its page even when every result for it is `null`.
 
 #### Scenario: Layer with no results
 
@@ -99,8 +104,8 @@ The report SHALL include, for every selected layer, a page with its category, it
 
 #### Scenario: Release date known
 
-- **WHEN** a layer's `datasetReleaseDate` is "2024-04-15" and the report is in Spanish
-- **THEN** its scope page shows "Fecha de publicación del dataset: 15 de abril de 2024"
+- **WHEN** a layer's `datasetReleaseDate` is "2024-04-15"
+- **THEN** its scope page shows "Fecha de publicación del dataset: 15 abr 2024" in Spanish and "Dataset release date: 15 Apr 2024" in English
 
 #### Scenario: Coverage period on the scope page
 
@@ -118,27 +123,27 @@ Each PDF in the ZIP of separated reports SHALL contain the same sections as the 
 
 ### Requirement: The farm sheet shows the production date that was uploaded
 
-The farm sheet SHALL show the farm's production period (`productionPeriod` from `/farms/parse`) as the calendar days the user uploaded, whatever the browser's time zone. Each day is a `yyyy-mm-dd` value and SHALL be read as that day, never as UTC midnight. A day SHALL be printed `dd-MM-yyyy` in Spanish and `yyyy-MM-dd` in English. A single date (`start` equal to `end`) SHALL be printed as one day. A range SHALL be printed as "<start> a <end>" in Spanish and "<start> to <end>" in English, under the same label.
+The farm sheet SHALL show the farm's production period (`productionPeriod` from `/farms/parse`) as the calendar days the user uploaded, whatever the browser's time zone. Each day is a `yyyy-mm-dd` value and SHALL be read as that day, never as UTC midnight. A day SHALL be printed "d MMM yyyy" with the month abbreviated in the report's language ("15 ene 2025" in Spanish, "15 Jan 2025" in English). A single date (`start` equal to `end`) SHALL be printed as one day. A range SHALL be printed as "<start> a <end>" in Spanish and "<start> to <end>" in English, under the same label.
 
 #### Scenario: A text date west of UTC
 
 - **WHEN** a farm's production period is 2025-01-15 to 2025-01-15 and the browser's time zone is `America/Bogota`
-- **THEN** its sheet reads `15-01-2025` in Spanish and `2025-01-15` in English
+- **THEN** its sheet reads `15 ene 2025` in Spanish and `15 Jan 2025` in English
 
 #### Scenario: A range
 
 - **WHEN** a farm's production period is 2024-01-01 to 2024-06-30
-- **THEN** its sheet reads `01-01-2024 a 30-06-2024` in Spanish and `2024-01-01 to 2024-06-30` in English
+- **THEN** its sheet reads `1 ene 2024 a 30 jun 2024` in Spanish and `1 Jan 2024 to 30 Jun 2024` in English
 
 #### Scenario: Day-first text uploaded in Spanish
 
 - **WHEN** the production date `05/03/2024` was uploaded in the Spanish template
-- **THEN** the farm sheet reads `05-03-2024`
+- **THEN** the farm sheet reads `5 mar 2024`
 
 #### Scenario: The three inputs agree
 
 - **WHEN** the same day, January 15 2025, arrives as an Excel text cell, as an Excel date cell and from the manual farm form, in `America/Bogota`, `UTC` or `Asia/Tokyo`
-- **THEN** the three farms have the production period 2025-01-15 to 2025-01-15 and show `15-01-2025` in Spanish
+- **THEN** the three farms have the production period 2025-01-15 to 2025-01-15 and show `15 ene 2025` in Spanish
 
 #### Scenario: A date that cannot be read
 
@@ -154,66 +159,21 @@ A country code the app doesn't know SHALL be shown as uploaded.
 #### Scenario: A Colombian report
 
 - **WHEN** a Spanish report is generated for farms of CO
-- **THEN** the cover reads "País de origen: Colombia" and each sheet "Colombia / {region}"
+- **THEN** the cover shows "Colombia" under "PAÍS DE ORIGEN" and each sheet "Colombia / {region}"
 
 #### Scenario: An unknown code
 
 - **WHEN** a farm's country is "XX"
 - **THEN** its sheet shows "XX"
 
-### Requirement: The farm sheet shows the farm's verdict
-
-Each farm sheet SHALL show, above its results by category, a "Veredicto de la parcela" / "Plot verdict" card with the farm's verdict (see `result-classification`) as a result chip and one sentence:
-
-- `ok`: "Sin pérdida detectada en <layers>, <period>." / "No loss detected in <layers>, <period>.", where `<layers>` lists the short labels of the layers the verdict read and `<period>` is their coverage period written in the inline form of `coveragePeriod`, which reads inside a sentence ("2021–2023", "desde 2021", "hasta 2023"); when the layers' periods differ, each layer carries its own period and the sentence has no common one; a layer with neither `periodStart` nor `periodEnd` prints "período no informado por la fuente" / "period not reported by the source", never a year, even when it has analysis years or a content date;
-- `flagged`: "Requiere verificación", with the layers that are above the threshold;
-- `unknown`: "Sin dato", with the layers that could not be computed.
-
-A farm with no verdict SHALL have no verdict card. The sheet SHALL keep its category cards and its "x de n categorías sin observaciones" line.
-
-#### Scenario: No loss in two layers
-
-- **WHEN** a farm's results for GFW and TMF are `0` and `0`, with threshold 0, and both layers cover 2021-01-01 to 2023-12-31
-- **THEN** its sheet's verdict reads "SIN PÉRDIDA DETECTADA" and "Sin pérdida detectada en GFW, TMF, 2021–2023."
-
-#### Scenario: Layers disagree
-
-- **WHEN** a farm's results for GFW and TMF are `0.591` and `0.373`, with threshold 0
-- **THEN** its sheet's verdict reads "REQUIERE VERIFICACIÓN" and names GFW and TMF
-
-#### Scenario: Missing data
-
-- **WHEN** a farm's result for GFW is `null` and for TMF is `0`
-- **THEN** its sheet's verdict reads "SIN DATO" and names GFW
-
-#### Scenario: Different periods
-
-- **WHEN** GFW covers 2021–2023 and TMF 2021–2024, and both results are `0`
-- **THEN** the sentence reads "Sin pérdida detectada en GFW 2021–2023, TMF 2021–2024."
-
-#### Scenario: Period not reported
-
-- **WHEN** a layer the verdict reads has neither `periodStart` nor `periodEnd`
-- **THEN** the sentence shows "período no informado por la fuente" for it and no invented year
-
-#### Scenario: Partial period
-
-- **WHEN** GFW covers 2021–2023, TMF has `periodStart` 2021-01-01 and no `periodEnd`, and both results are `0`
-- **THEN** the sentence reads "Sin pérdida detectada en GFW 2021–2023, TMF desde 2021.", the same period as TMF's row in lower case, since it sits inside the sentence
-
-#### Scenario: English
-
-- **WHEN** the report is generated in English for a farm with no loss
-- **THEN** its verdict reads "NO LOSS DETECTED" and "No loss detected in GFW, TMF, 2021–2023."
-
 ### Requirement: The report leaves the risk conclusion to the operator
 
-The methodology page SHALL include a fixed paragraph, in every report and whatever its results, stating that the report gives a technical finding about what the layers detected in their period, that it does not conclude that a farm's risk is negligible, and that this conclusion belongs to the operator in their due diligence. It SHALL also state how the farm's verdict is computed: "Requiere verificación" when any layer of a temporal category is above the threshold, even when the layers disagree; "Sin dato" when none is above it and one could not be computed; "Sin pérdida detectada" only when every layer was computed and none is above it.
+The methodology page SHALL include, in its "Hallazgo y umbral" / "Finding and threshold" section, a fixed paragraph, in every report and whatever its results, stating that the report gives a technical finding about what the layers detected in their period, that it does not conclude that a farm's risk is negligible, and that this conclusion belongs to the operator in their due diligence. The report SHALL NOT have a "Veredicto de la parcela" / "Plot verdict" section or card.
 
 #### Scenario: Operator paragraph
 
 - **WHEN** a report is generated, in Spanish or English, for farms that are all without loss
-- **THEN** its methodology page contains the operator paragraph and the verdict rule
+- **THEN** its methodology page contains the operator paragraph, and no page reads "Veredicto de la parcela" / "Plot verdict"
 
 ### Requirement: A layer's coverage is compared with the production period
 
@@ -225,24 +185,25 @@ SHALL be compared as days, whatever the browser's time zone.
 - When the production period ends after the coverage end, the layer's row SHALL add a line that
   starts "Cobertura incompleta" ("Incomplete coverage" in English) and gives the coverage end, the
   production end and the gap in months. The gap SHALL be the number of calendar months from the
-  coverage end's month to the production end's month, and at least 1.
+  coverage end's month to the production end's month, and at least 1. Both days SHALL be printed as
+  every date of the report ("d MMM yyyy").
 - When the layer's `periodEnd` is null, the row SHALL add a line saying the layer's coverage was not
   reported by its source, so it can't be compared with the production date. It SHALL NOT print a gap.
 - When the production period ends on or before the coverage end, the row SHALL add nothing.
 - A layer of a non-temporal category, or of an unknown category, SHALL add nothing.
 
-The line SHALL NOT change the layer's result, its chip, its category's verdict or the count of
+The line SHALL NOT change the layer's result, its chip, its category's result or the count of
 categories without findings.
 
 #### Scenario: Production after the coverage
 
 - **WHEN** a farm produced until 2025-06-15 and GFW and TMF have `periodEnd` 2023-12-31, in Spanish
-- **THEN** the rows of GFW and TMF on its sheet each say "Cobertura incompleta", "31-12-2023", "15-06-2025" and "18 meses"
+- **THEN** the rows of GFW and TMF on its sheet each say "Cobertura incompleta", "31 dic 2023", "15 jun 2025" and "18 meses"
 
 #### Scenario: In English
 
 - **WHEN** the same report is in English
-- **THEN** each row says "Incomplete coverage", "2023-12-31", "2025-06-15" and "18 months"
+- **THEN** each row says "Incomplete coverage", "31 Dec 2023", "15 Jun 2025" and "18 months"
 
 #### Scenario: A range that ends after the coverage
 
@@ -269,7 +230,7 @@ categories without findings.
 - **WHEN** the report includes a layer of a non-temporal category, such as protected areas
 - **THEN** its row adds no coverage line, whatever its `periodEnd`
 
-#### Scenario: The verdict is unchanged
+#### Scenario: The category's result is unchanged
 
 - **WHEN** a farm's deforestation layers have no loss and their coverage is incomplete
 - **THEN** the layers and the category keep their "ok" label, and the count of categories without findings is the same as without the line
@@ -281,49 +242,103 @@ categories without findings.
 
 ### Requirement: The report marks a farm smaller than a pixel as not assessable
 
-The report SHALL classify each farm's result for a layer with the farm's area and the layer's pixel size (see `result-classification`, "A farm smaller than one pixel is not assessable"). For a not-assessable layer, the farm sheet and the layer's map page SHALL show the chip "No evaluable a N m" / "Not assessable at N m" with the colours of a result without data, and no finding; the farm sheet SHALL add under that layer a note suggesting verification with higher-resolution imagery.
+The report SHALL classify each farm's result for a layer with the farm's area and the layer's pixel size (see `result-classification`, "A farm smaller than one pixel is not assessable"). For a not-assessable layer, the farm sheet and the layer's map page SHALL show the chip "No evaluable a N m" / "Not assessable at N m" with the colours of a result without data, and no finding; the farm sheet SHALL add under that layer a note suggesting verification with higher-resolution imagery, and SHALL write the pixel size in the chip and in the note with the same number format.
 
-The farm's verdict card SHALL:
-
-- read "No evaluable" / "Not assessable" as its chip when no layer is flagged and every layer it reads that is without data is not assessable;
-- name, whatever its class, the not-assessable layers grouped by pixel size ("No evaluable a 30 m en GFW, TMF.") and suggest verifying the farm with higher-resolution imagery;
-- write the pixel size in its sentence, and in each layer's note, with the same number format as the layer's chip;
-- keep naming, in its "Sin dato" sentence, only the layers that could not be computed.
+A category card on the farm sheet SHALL read "No evaluable" / "Not assessable" as its chip, with the colours of a result without data, when none of its layers is flagged and every one of its layers without data is not assessable; otherwise it keeps "Sin dato" for a category without data.
 
 The farm sheet SHALL print a farm's area in m² up to 5 000 m² and in hectares above, so a 40 m² farm never reads "0,00 ha". The methodology page SHALL explain in one paragraph when a farm is not assessable and that it counts as missing data, never as without loss.
 
 #### Scenario: F07
 
-- **WHEN** a 40 m² farm has results of `0` on GFW and TMF (30 m, temporal), with threshold 0
-- **THEN** its sheet shows "NO EVALUABLE A 30 M" for both layers and its area as "40 m²", its verdict chip reads "NO EVALUABLE", its sentence reads "No evaluable a 30 m en GFW, TMF." with the suggestion to verify with higher-resolution imagery, and nothing on the sheet reads "Sin pérdida detectada"
+- **WHEN** a 40 m² farm has results of `0` on GFW and TMF (30 m, temporal, both of Deforestación), with threshold 0
+- **THEN** its sheet shows "NO EVALUABLE A 30 M" for both layers, each with its verification note, its area as "40 m²", the Deforestación card's chip reads "NO EVALUABLE", and nothing on the sheet reads "Sin pérdida detectada"
 
 #### Scenario: A finer layer next to a coarse one
 
-- **WHEN** a 400 m² farm has `0` on GFW (30 m) and `0` on a 10 m temporal layer
-- **THEN** GFW reads "No evaluable a 30 m", the 10 m layer reads its category's `ok` label, and the verdict chip reads "No evaluable"
+- **WHEN** a 400 m² farm has `0` on GFW (30 m) and `0` on a 10 m layer of the same category
+- **THEN** GFW reads "No evaluable a 30 m", the 10 m layer reads its category's `ok` label, and the category's chip reads "No evaluable"
 
 #### Scenario: Flagged and not assessable
 
-- **WHEN** a 400 m² farm has `0` on GFW (30 m) and `0.2` on a 10 m temporal layer, with threshold 0
-- **THEN** the verdict reads "REQUIERE VERIFICACIÓN", names the 10 m layer, and also says "No evaluable a 30 m en GFW."
+- **WHEN** a 400 m² farm has `0` on GFW (30 m) and `0.2` on a 10 m layer of the same category, with threshold 0
+- **THEN** the category's chip reads "REQUIERE VERIFICACIÓN" and GFW's row still reads "No evaluable a 30 m"
 
 #### Scenario: Missing data and not assessable
 
-- **WHEN** a 40 m² farm has `null` on TMF and `0` on GFW (30 m)
-- **THEN** the verdict chip reads "SIN DATO", its "could not be computed" sentence names TMF only, and it also says "No evaluable a 30 m en GFW."
+- **WHEN** a 40 m² farm has `null` on TMF and `0` on GFW (30 m), both of Deforestación
+- **THEN** the category's chip reads "SIN DATO", TMF reads "Sin dato" and GFW "No evaluable a 30 m"
 
 #### Scenario: One pixel or more
 
 - **WHEN** a 900 m² farm has `0` on GFW and TMF (30 m)
-- **THEN** its verdict reads "SIN PÉRDIDA DETECTADA" and no layer reads "No evaluable"
+- **THEN** the category's chip reads "SIN PÉRDIDA DETECTADA" and no layer reads "No evaluable"
 
 #### Scenario: English
 
 - **WHEN** the F07 report is generated in English
-- **THEN** its layers read "NOT ASSESSABLE AT 30 M" and its verdict chip "NOT ASSESSABLE"
+- **THEN** its layers read "NOT ASSESSABLE AT 30 M" and its Deforestation card's chip "NOT ASSESSABLE"
 
 #### Scenario: A pixel size with thousands
 
 - **WHEN** a farm of 6,7 ha has `0` on a temporal layer whose pixel is 10 000 m, and the report is in Spanish
-- **THEN** the layer's chip, its row note and the verdict sentence all write the size the same way: "No evaluable a 10.000 m", "(10.000 × 10.000 m)" and "No evaluable a 10.000 m en …"
+- **THEN** the layer's chip and its row note write the size the same way: "No evaluable a 10.000 m" and "(10.000 × 10.000 m)"
+
+### Requirement: Every page after the cover shows Monbo's and UNDP's logos
+
+Every page of the report after the cover SHALL show, at the top left of the page, Monbo's logo, a
+separator and UNDP's logo (the "PNUD" logo in Spanish, the "UNDP" one in English), the same pair as
+the app's header. The logos SHALL be drawn above the page's content, never over it, also on a page
+a long section wraps onto. The report's images SHALL be PNG or JPEG files served by the web.
+
+#### Scenario: A farm sheet in Spanish
+
+- **WHEN** a Spanish report is generated
+- **THEN** every page but the cover shows Monbo's logo and the PNUD logo at its top left, and the page's first line of text starts below them
+
+#### Scenario: A scope page that wraps
+
+- **WHEN** a layer's considerations run onto a second page
+- **THEN** that second page also shows the logos, above its first line
+
+### Requirement: The methodology's layers table is not split across pages
+
+The methodology's "Capas utilizadas" / "Layers used" table SHALL be printed whole on one page,
+together with its heading: when it doesn't fit in the rest of the page, it SHALL start on the next
+page.
+
+#### Scenario: A table near the end of the page
+
+- **WHEN** the categories table leaves less room on the methodology page than the layers table needs
+- **THEN** the heading "Capas utilizadas" and every row of the table are printed on the next page
+
+### Requirement: The report writes numbers and dates one way
+
+Every number the report prints SHALL use the report's language: in Spanish a decimal comma and "."
+between thousands ("1.960,5"), in English a decimal point and "," between thousands ("1,960.5").
+A farm's production quantity SHALL keep every decimal it was uploaded with, never rounded. Every
+calendar day the report prints SHALL read "d MMM yyyy", with the month abbreviated in the report's
+language ("15 ene 2025" / "15 Jan 2025"); the analysis date SHALL add its time and UTC offset
+("1 dic 2026, 14:32 (UTC-05:00)"). Coverage periods SHALL stay years ("2021–2023"). The Excel and
+GeoJSON exports are not the report: they SHALL keep their values as they are (ISO days, raw
+numbers).
+
+#### Scenario: Production in Spanish
+
+- **WHEN** a farm's production is 960.5 kg and the report is in Spanish
+- **THEN** its sheet reads "960,5 kg"
+
+#### Scenario: Production in English with thousands
+
+- **WHEN** a farm's production is 1960.25 kg and the report is in English
+- **THEN** its sheet reads "1,960.25 kg", and the Spanish report reads "1.960,25 kg"
+
+#### Scenario: Every date of a Spanish report
+
+- **WHEN** a Spanish report has a farm produced on 2025-02-14, a layer released on 2024-04-15, and an analysis run on 2026-12-02 at 09:05 in Bogotá
+- **THEN** it prints "14 feb 2025", "15 abr 2024" and "2 dic 2026, 09:05 (UTC-05:00)", and no date as "14-02-2025" or "de diciembre de"
+
+#### Scenario: The exports keep their values
+
+- **WHEN** the same farm is exported to Excel
+- **THEN** its production date is still "2025-02-14" and its quantity 960.5
 

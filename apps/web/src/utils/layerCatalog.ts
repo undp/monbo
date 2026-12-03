@@ -60,10 +60,9 @@ export const coveragePeriod = (
 
 /**
  * `cell` drops the "Coverage period" prefix (the column or row already says it),
- * `standalone` keeps it only for an unknown period, `labelled` always has it, and
- * `inline` reads inside a sentence, so it is lower case.
+ * `standalone` keeps it only for an unknown period, and `labelled` always has it.
  */
-export type CoveragePeriodForm = "cell" | "standalone" | "labelled" | "inline";
+export type CoveragePeriodForm = "cell" | "standalone" | "labelled";
 
 export const coveragePeriodText = (
   period: CoveragePeriod,
@@ -80,15 +79,13 @@ export const coveragePeriodText = (
     }
     case "from":
     case "until": {
-      const suffix = form === "inline" ? "Inline" : "";
       const text =
         period.kind === "from"
-          ? t(`common:coveragePeriod:from${suffix}`, { start: period.start })
-          : t(`common:coveragePeriod:until${suffix}`, { end: period.end });
+          ? t("common:coveragePeriod:from", { start: period.start })
+          : t("common:coveragePeriod:until", { end: period.end });
       return form === "labelled" ? t("common:coveragePeriod:labelled", { period: text }) : text;
     }
     case "unreported":
-      if (form === "inline") return t("common:coveragePeriod:unreportedInline");
       return form === "cell"
         ? t("common:coveragePeriod:unreported")
         : t("common:coveragePeriod:unreportedLabelled");

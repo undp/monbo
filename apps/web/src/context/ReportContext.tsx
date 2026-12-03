@@ -25,7 +25,6 @@ import {
   includesSatelliteBackground,
   mapsWithResults,
 } from "@/utils/layerImages";
-import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
@@ -66,8 +65,6 @@ interface Selection {
   /** The country's categories: each layer's rule and texts in the report. */
   categories: LayerCategory[];
   results: LayerAnalysisMapResults[];
-  /** The farms the analysis left out, listed in every PDF of the report. */
-  excludedFarms: ReportExcludedFarm[];
   /** The analysed farms' country alerts, shown on their sheets in every PDF. */
   countryAlerts: CountryAlert[];
   /** The analysis run the report shows: every PDF of it carries the run. */
@@ -178,12 +175,6 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
     );
   });
 
-/** The producer as the farm's sheet shows it; empty when the farm has none. */
-const farmProducer = (farm: FarmData) =>
-  farm.producerId && farm.producer
-    ? `${farm.producerId} / ${farm.producer}`
-    : farm.producerId || farm.producer || "";
-
 /** Only `farm`'s results, per layer: all that its PDF needs. */
 const farmResults = (
   farm: FarmData,
@@ -233,11 +224,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     invalidateAnalysis,
-    farmsData,
-    territorialAnalysisParams: {
-      excludedFarms: analysisExcludedFarms,
-      countryAlerts,
-    },
+    territorialAnalysisParams: { countryAlerts },
     analysisRun,
   } = useContext(DataContext);
 
@@ -261,15 +248,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       // A category edited by the admin changes the report's results and texts.
       availableCategories,
     ]);
-    // Every farm the analysis left out, whatever farms are ticked for the report.
-    const excludedFarms = analysisExcludedFarms.map(({ farmId, reason }) => {
-      const farm = farmsData?.find(({ id }) => id === farmId);
-      return {
-        farmId,
-        producer: farm ? farmProducer(farm) : "",
-        reason,
-      };
-    });
     const key = JSON.stringify([
       imagesKey,
       selectedMaps.map(layerTextsOf),
@@ -278,7 +256,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         datasetVersion,
         datasetReleaseDate,
       ]),
-      excludedFarms,
       countryAlerts,
       analysisRun.id, // a PDF prints its run
     ]);
@@ -291,7 +268,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       maps: selectedMaps,
       categories: availableCategories,
       results,
-      excludedFarms,
       countryAlerts,
       run: analysisRun,
       locale,
@@ -304,10 +280,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedFarms,
     selectedCountry,
     availableCategories,
-    analysisExcludedFarms,
     countryAlerts,
     analysisRun,
-    farmsData,
     locale,
   ]);
 
@@ -349,7 +323,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
-        excludedFarms: s.excludedFarms,
         countryAlerts: s.countryAlerts,
         run: s.run,
       });
@@ -382,7 +355,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
-        excludedFarms: s.excludedFarms,
         countryAlerts: s.countryAlerts,
         run: s.run,
       });
@@ -431,7 +403,6 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         maps: s.maps,
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
-        excludedFarms: s.excludedFarms,
         countryAlerts: s.countryAlerts,
         run: s.run,
       });

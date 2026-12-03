@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { DATE_ONLY, shortFormatDateByLanguage } from "./dates";
+import { DATE_ONLY, formatReportDate } from "./dates";
 
 /** How a layer's coverage compares with a farm's production period. */
 export type ProductionCoverage =
@@ -47,6 +47,6 @@ export const productionCoverageText = (
     ? t("reportGeneration:productionCoverage:unknown")
     : t("reportGeneration:productionCoverage:incomplete", {
         count: coverage.months,
-        coverageEnd: shortFormatDateByLanguage(coverage.coverageEnd, language),
-        productionEnd: shortFormatDateByLanguage(coverage.productionEnd, language),
+        coverageEnd: formatReportDate(coverage.coverageEnd, language),
+        productionEnd: formatReportDate(coverage.productionEnd, language),
       });

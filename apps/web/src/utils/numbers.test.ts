@@ -4,6 +4,7 @@ import type { ClassificationRule } from "./layerResults";
 import {
   formatResultPercentage,
   formatFindingPercentage,
+  formatDeclaredNumber,
   formatNumber,
   formatOverlapPercentage,
   formatPercentage,
@@ -30,6 +31,21 @@ describe("formatNumber", () => {
   it("drops trailing zeros", () => {
     expect(formatNumber(48.5, 2, "es")).toBe("48,5");
     expect(formatNumber(48, 2, "en")).toBe("48");
+  });
+});
+
+describe("formatDeclaredNumber", () => {
+  it("uses each language's separators", () => {
+    expect(formatDeclaredNumber(960.5, "es")).toBe("960,5");
+    expect(formatDeclaredNumber(960.5, "en")).toBe("960.5");
+    expect(formatDeclaredNumber(1960.25, "es")).toBe("1.960,25");
+    expect(formatDeclaredNumber(1960.25, "en")).toBe("1,960.25");
+    expect(formatDeclaredNumber(1000, "es")).toBe("1.000");
+  });
+
+  it("keeps every decimal that was uploaded", () => {
+    expect(formatDeclaredNumber(1960.123456, "es")).toBe("1.960,123456");
+    expect(formatDeclaredNumber(0.1, "es")).toBe("0,1");
   });
 });
 

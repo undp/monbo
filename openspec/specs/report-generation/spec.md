@@ -596,52 +596,6 @@ language, and SHALL NOT name a single layer category.
 - **WHEN** the UI is in English and the user downloads the complete report
 - **THEN** the file is saved as `monbo-report.pdf`
 
-### Requirement: The report lists the farms left out of the analysis
-
-When the analysis left farms out, the report SHALL have a "Polígonos excluidos del análisis" section
-right after the cover. It SHALL list every farm the analysis left out, in upload order, one row per
-farm, with its ID, its producer and the reason in words: for a geometry error, the same words as
-the stage 1 status (for example "El polígono se cruza consigo mismo" or "El polígono tiene
-huecos"); for an overlap left out by the valid subset, that it overlaps another polygon and was not
-validated manually. The section SHALL say that these farms have no results per layer. It SHALL list
-them whatever farms are ticked on the report page; a farm the user unticks there SHALL NOT be
-listed. The cover's index SHALL list the section and link to it. With no excluded farm, the report
-SHALL have no such section and the index SHALL NOT list it. The section SHALL be in the single PDF
-and in every PDF of a large report's ZIP, and SHALL read in the report's language.
-
-#### Scenario: A self-intersecting farm
-
-- **WHEN** 10 farms were uploaded, F10 crosses itself and the analysis left it out
-- **THEN** the report has the excluded section after the cover, with one row for F10 whose reason
-  reads "El polígono se cruza consigo mismo", and F10 has no farm sheet
-
-#### Scenario: Holes and an overlap
-
-- **WHEN** the analysis of the valid polygons left out F07 for its holes and F03 for an overlap not
-  validated manually
-- **THEN** the section lists F03 and F07, in upload order, with "Se superpone con otro polígono y
-  no se validó manualmente" and "El polígono tiene huecos"
-
-#### Scenario: A farm unticked for the report
-
-- **WHEN** the analysis left nothing out and the user unticked F05 on the report page
-- **THEN** the report has no excluded section and does not mention F05
-
-#### Scenario: Nothing left out
-
-- **WHEN** the analysis left no farm out
-- **THEN** the report has no excluded section, and the cover's index doesn't list it
-
-#### Scenario: A large report's ZIP
-
-- **WHEN** a large report is downloaded as a ZIP and the analysis left F10 out
-- **THEN** every PDF of the ZIP has the excluded section listing F10
-
-#### Scenario: Report in English
-
-- **WHEN** the report is generated in English and F10 was left out for a self-intersection
-- **THEN** the section's title, texts and the reason read in English
-
 ### Requirement: The farm sheet says when a point's area was assumed
 
 On a farm's sheet of the report, "Superficie total (ha)" SHALL show the area the analysis used. When the farm is a point whose `polygon.areaEstimated` is true, the sheet SHALL add, below that value, "Área supuesta: 4 ha, no declarada" in Spanish and "Assumed area: 4 ha, not declared" in English, with the number taken from the farm's area. A point with a declared area, and a polygon farm, SHALL NOT show that line.
@@ -709,14 +663,15 @@ names SHALL stay as "Report downloads are named for Monbo" states.
 ### Requirement: Every page of the report names its analysis
 
 Every page of every PDF of the report (the complete report, each PDF of the separated reports and
-of a large report's ZIP, and the preview), cover included, SHALL show the analysis ID in its footer
-("ID del análisis: <ID>" / "Analysis ID: <ID>"), on one line, without hiding the page number or the
-Monbo logo.
+of a large report's ZIP, and the preview) SHALL show the analysis ID. The cover SHALL show it at its
+top right ("ANÁLISIS N° <ID>" / "ANALYSIS NO. <ID>"). Every other page SHALL show it in its footer,
+under "Página X de Y" / "Page X of Y", as "ID del análisis: <ID>" / "Analysis ID: <ID>" on one line;
+the footer SHALL show nothing else (no "Análisis realizado por" and no logo).
 
 #### Scenario: Complete report
 
 - **WHEN** the user downloads the complete report of an analysis with ID `3f0c…`
-- **THEN** every page's footer reads "ID del análisis: 3f0c…"
+- **THEN** the cover reads "ANÁLISIS N° 3f0c…" and every other page's footer reads "Página X de Y" and "ID del análisis: 3f0c…", and nothing else
 
 #### Scenario: Two PDFs of the same analysis
 
@@ -793,4 +748,19 @@ An analysis SHALL record the country alerts that its validation returned for the
 
 - **WHEN** the report is downloaded as one PDF per farm
 - **THEN** each farm's PDF shows the same alert as its sheet in the full report
+
+### Requirement: The report does not list the farms left out of the analysis
+
+The report SHALL NOT have a section listing the farms the analysis left out. A farm the analysis left out SHALL have no farm sheet and no
+map page, in the single PDF and in every PDF of the separated reports and of a large report's ZIP.
+
+#### Scenario: A self-intersecting farm
+
+- **WHEN** 10 farms were uploaded, F10 crosses itself and the analysis left it out
+- **THEN** no page of the report mentions F10
+
+#### Scenario: A large report's ZIP
+
+- **WHEN** a large report is downloaded as a ZIP and the analysis left F10 out
+- **THEN** no PDF of the ZIP mentions F10
 

@@ -37,7 +37,6 @@
   },
   "phrases": {
     "downloadGeojson": "Descargar GeoJSON",
-    "analysisPerformedBy": "Análisis realizado por",
     "originCountry": "País de origen",
     "noDocumentation": "No disponible"
   },
@@ -89,27 +88,11 @@
   "coverPage": {
     "titleFirstLine": "Reporte de análisis",
     "titleSecondLine": "territorial",
-    "polygons": "Polígonos",
+    "analysisNumber": "Análisis N°",
+    "imageCaption": "Imagen referencial · no corresponde a los polígonos analizados",
     "includesTitle": "Este reporte incluye",
     "layerCount_one": "{{count}} capa",
-    "layerCount_other": "{{count}} capas",
-    "indexTitle": "Contenido",
-    "index": {
-      "excludedFarms": "Polígonos excluidos del análisis",
-      "farmSheets": "Fichas y resultados por polígono",
-      "methodology": "Metodología",
-      "scope": "Alcances y límites de las capas"
-    }
-  },
-  "excludedFarms": {
-    "title": "Polígonos excluidos del análisis",
-    "intro": "Estos polígonos quedaron fuera del análisis, por lo que no tienen resultados por capa.",
-    "headers": {
-      "id": "ID",
-      "producer": "Productor",
-      "reason": "Motivo"
-    },
-    "overlapNotValidated": "Se superpone con otro polígono y no se validó manualmente"
+    "layerCount_other": "{{count}} capas"
   },
   "zipProgress": {
     "title": "Generando el ZIP",
@@ -153,22 +136,11 @@
     "polarityRequired": "No coincidir con la capa",
     "noCategoryText": "La categoría de esta capa ya no está disponible: sus resultados se muestran como «Sin dato».",
     "layersTitle": "Capas utilizadas",
-    "periodColumn": "Período"
+    "periodColumn": "Período",
+    "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
   },
   "scope": {
     "title": "Alcances y límites de las capas"
-  },
-  "plotVerdict": {
-    "title": "Veredicto de la parcela",
-    "ok": "Sin pérdida detectada",
-    "flagged": "Requiere verificación",
-    "unknown": "Sin dato",
-    "okText": "Sin pérdida detectada en {{layers}}, {{period}}.",
-    "okTextPerLayer": "Sin pérdida detectada en {{layers}}.",
-    "flaggedText": "Hallazgo sobre el umbral en {{layers}}. Verifica la parcela antes de concluir sobre su riesgo.",
-    "unknownText": "No se pudo calcular en {{layers}}, y ninguna capa supera el umbral.",
-    "ruleText": "La parcela requiere verificación si cualquier capa de una categoría temporal, como Deforestación, supera el umbral, aunque las capas no coincidan entre sí. Si ninguna lo supera y alguna no se pudo calcular, el veredicto es «Sin dato». Sólo si todas las capas se calcularon y ninguna supera el umbral, el veredicto es «Sin pérdida detectada», con las capas y el período medidos.",
-    "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
   },
   "productionCoverage": {
     "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
@@ -186,9 +158,7 @@
     "pdfTitle": "Reporte de análisis territorial"
   },
   "subPixel": {
-    "verdict": "No evaluable",
-    "verdictText": "No evaluable a {{size}} m en {{layers}}.",
-    "verifyText": "La parcela es más chica que un píxel de esas capas: verifícala con imágenes de mayor resolución antes de concluir sobre su riesgo.",
+    "category": "No evaluable",
     "rowNote": "La parcela es más chica que un píxel de esta capa ({{size}} × {{size}} m). Verifícala con imágenes de mayor resolución.",
     "methodText": "Una parcela más chica que un píxel de una capa (por ejemplo, menos de 900 m² con píxeles de 30 m) queda «No evaluable» en esa capa: la capa no puede decir en qué parte del píxel está la pérdida. Cuenta como dato faltante, nunca como sin pérdida, y conviene verificarla con imágenes de mayor resolución."
   }

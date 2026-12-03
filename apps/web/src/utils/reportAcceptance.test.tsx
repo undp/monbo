@@ -16,7 +16,6 @@ import regression from "@/test/fixtures/regressionResults.json";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { FarmData } from "@/interfaces/Farm";
 import { ReportDocument } from "./report";
-import type { ReportExcludedFarm } from "./analysisExclusions";
 
 // The ten regression farms (apps/api/tests/regression/regression_farms.xlsx),
 // declared in Colombia, rendered through the whole report. The expected text is the
@@ -32,10 +31,6 @@ const { farms, deforestation, validation } = regression;
 const countryAlerts = validation.countryAlerts as CountryAlert[];
 const farmIds = Object.keys(farms);
 const analysedIds = farmIds.filter((id) => id !== "F10");
-const geometryError = validation.inconsistencies.find(
-  (inconsistency) => inconsistency.type === "invalid_geometry"
-)!;
-
 const farmOf = (id: string): FarmData => {
   const { type, area_m2: area } = farms[id as keyof typeof farms];
   const overrides: Partial<FarmData> = {
@@ -50,21 +45,6 @@ const farmOf = (id: string): FarmData => {
     polygon: { ...farm.polygon, area, areaEstimated: id === "F05" },
   } as FarmData;
 };
-
-const excludedFarms: ReportExcludedFarm[] = [
-  {
-    farmId: "F10",
-    producer: "",
-    reason: {
-      kind: "geometry",
-      inconsistency: {
-        type: "invalid_geometry",
-        farmIds: ["F10"],
-        data: { reason: geometryError.reason as string },
-      },
-    },
-  },
-];
 
 const temporal = (id: number, alias: string, name: string) =>
   makeMap({
@@ -90,6 +70,15 @@ const valuesOf = (layerId: number) =>
     ])
   );
 
+// The labels the API gives the built-in Deforestación category.
+const DEFORESTATION = makeCategory({
+  thresholdPercentage: 0,
+  resultLabels: {
+    ok: { es: "Sin pérdida detectada", en: "No loss detected" },
+    flagged: { es: "Requiere verificación", en: "Requires verification" },
+  },
+});
+
 const SELECTIONS = {
   A: [GFW, TMF, IDEAM],
   B: [GFW, TMF],
@@ -105,12 +94,11 @@ const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) =>
         makeMapResults(map.id, valuesOf(map.id))
       ),
       mapsData: maps,
-      categories: [makeCategory({ thresholdPercentage: 0 })],
+      categories: [DEFORESTATION],
       images: [],
       satelliteBackground: false,
       t,
       language: locale,
-      excludedFarms,
       countryAlerts,
       run: makeAnalysisRun(),
     })
@@ -124,13 +112,15 @@ const sheetOf = (pages: string[], farmId: string) =>
       page.includes(`n°${farmId}`)
   )!;
 
-// What follows the "Veredicto de la parcela" heading: the chip and the sentence,
-// so a layer row or a category chip can't satisfy an assertion.
-const verdictOf = (pages: string[], farmId: string) => {
+// The Deforestación category card: what follows the sheet's results header, so the
+// farm's data or another category can't satisfy an assertion.
+const deforestationCardOf = (pages: string[], farmId: string) => {
   const sheet = sheetOf(pages, farmId);
-  const start = sheet.indexOf("Veredicto de la parcela");
-  expect(start, `${farmId} has a verdict block`).toBeGreaterThanOrEqual(0);
-  return sheet.slice(start);
+  const header = /(categorías? sin observaciones|categor(y|ies) without findings)\s*/.exec(
+    sheet
+  );
+  expect(header, `${farmId} has a results header`).not.toBeNull();
+  return sheet.slice(header!.index + header![0].length);
 };
 
 beforeEach(() => {
@@ -158,16 +148,21 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     ["F07", "SIN DATO"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
-  ])("%s reads %s", (farmId, verdict) => {
-    expect(verdictOf(pages, farmId)).toMatch(
-      new RegExp(`^Veredicto de la parcela ${verdict}`)
+  ])("%s reads %s", (farmId, chip) => {
+    expect(deforestationCardOf(pages, farmId)).toMatch(
+      new RegExp(`^Deforestación ${chip}`)
     );
   });
 
-  it("F07 says IDEAM could not be computed and GFW and TMF are not assessable", () => {
-    const verdict = verdictOf(pages, "F07");
-    expect(verdict).toContain("No se pudo calcular en IDEAM");
-    expect(verdict).toContain("No evaluable a 30 m en GFW, TMF.");
+  it("F07 reads GFW and TMF as not assessable at 30 m", () => {
+    const card = deforestationCardOf(pages, "F07");
+    expect(card.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
+    expect(card).toMatch(/Global Forest Watch[^]*NO EVALUABLE A 30 M/);
+    expect(card).toMatch(/Tropical Moist Forest[^]*NO EVALUABLE A 30 M/);
+  });
+
+  it("F07 reads IDEAM as no data", () => {
+    expect(deforestationCardOf(pages, "F07")).toMatch(/IDEAM[^]*Sin dato/i);
   });
 });
 
@@ -187,21 +182,25 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
     ["F07", "NO EVALUABLE"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
-  ])("%s reads %s", (farmId, verdict) => {
-    expect(verdictOf(pages, farmId)).toMatch(
-      new RegExp(`^Veredicto de la parcela ${verdict}`)
+  ])("%s reads %s", (farmId, chip) => {
+    expect(deforestationCardOf(pages, farmId)).toMatch(
+      new RegExp(`^Deforestación ${chip}`)
     );
   });
 
   it("F07 names GFW and TMF as not assessable at 30 m", () => {
-    expect(verdictOf(pages, "F07")).toMatch(
-      /^Veredicto de la parcela NO EVALUABLE No evaluable a 30 m en GFW, TMF\./
-    );
+    expect(
+      deforestationCardOf(pages, "F07").match(/NO EVALUABLE A 30 M/g)
+    ).toHaveLength(2);
+  });
+
+  it("no page has a plot verdict", () => {
+    expect(pages.join("\n")).not.toContain("Veredicto de la parcela");
   });
 });
 
 describe.each(["A", "B"] as const)(
-  "what every sheet says besides the verdict (layers %s)",
+  "what every sheet says besides the Deforestación chip (layers %s)",
   (selection) => {
     let pages: string[];
     beforeEach(async () => {
@@ -234,10 +233,8 @@ describe.each(["A", "B"] as const)(
       expect(sheetOf(pages, "F04")).not.toContain("Área supuesta");
     });
 
-    it("leaves F10 out of the sheets and lists it with its reason", () => {
-      expect(pages.some((page) => page.includes("n°F10"))).toBe(false);
-      expect(pages[1]).toContain("Polígonos excluidos del análisis");
-      expect(pages[1]).toMatch(/F10\s*N\/D\s*El polígono se cruza consigo mismo/);
+    it("leaves F10 out of every page", () => {
+      expect(pages.some((page) => page.includes("F10"))).toBe(false);
     });
 
     it("states the period of GFW and TMF, which end before the production", () => {
@@ -250,7 +247,7 @@ describe.each(["A", "B"] as const)(
           "Tropical Moist Forest (TMF 2020-2023) 2021–2023"
         );
         expect(sheet, farmId).toContain(
-          "la capa cubre hasta el 31-12-2023, 13 meses antes del fin de la producción (15-01-2025)"
+          "la capa cubre hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
         );
       }
     });
@@ -265,9 +262,11 @@ describe.each(["A", "B"] as const)(
     });
 
     it("names the analysis on every page and the Monbo version on the cover", () => {
-      for (const page of pages)
-        expect(page).toContain(`ID del análisis: ${makeAnalysisRun().id}`);
-      expect(pages[0]).toContain("Versión de Monbo : 2.1.0");
+      const { id } = makeAnalysisRun();
+      expect(pages[0]).toContain(`ANÁLISIS N° ${id}`);
+      for (const page of pages.slice(1))
+        expect(page).toContain(`ID del análisis: ${id}`);
+      expect(pages[0]).toContain("VERSIÓN DE MONBO 2.1.0");
     });
   }
 );
@@ -275,12 +274,10 @@ describe.each(["A", "B"] as const)(
 describe("the report in English", () => {
   it("reads F07 as not assessable and F09 as outside the declared country", async () => {
     const pages = await render("B", "en");
-    const verdict = sheetOf(pages, "F07").slice(
-      sheetOf(pages, "F07").indexOf("Plot verdict")
+    expect(deforestationCardOf(pages, "F07")).toMatch(
+      /^Deforestation NOT ASSESSABLE/
     );
-    expect(verdict).toMatch(
-      /^Plot verdict NOT ASSESSABLE Not assessable at 30 m in GFW, TMF\./
-    );
+    expect(pages.join("\n")).not.toContain("Plot verdict");
     expect(sheetOf(pages, "F09")).toContain(
       "Outside the declared country (detected: PE)"
     );

@@ -107,59 +107,9 @@ report and the exports write each class is in `category-report` and `results-exp
   `GET /categories`
 - **THEN** every result of that layer shows "Sin dato" and none counts as `ok` or `flagged`
 
-### Requirement: One verdict per farm across temporal categories
-
-The web SHALL compute a farm's verdict, in the classification module, from the classes of its analysed layers whose category is `temporal` or unknown (not among the country's categories). The verdict SHALL be:
-
-- `flagged` ("Requiere verificación") when any of those layers is `flagged`, whatever the other layers say;
-- otherwise `unknown` ("Sin dato") when any of those layers is `unknown`;
-- otherwise `ok` ("Sin pérdida detectada").
-
-Layers of a non-temporal category SHALL NOT count toward the verdict. A farm with none of those layers SHALL have no verdict. No view SHALL compute a verdict with its own rule.
-
-#### Scenario: No loss
-
-- **WHEN** the threshold is 0 and a farm's results for GFW and TMF (both `deforestation`, temporal) are `0` and `0`
-- **THEN** its verdict is `ok`
-
-#### Scenario: Any loss
-
-- **WHEN** the threshold is 0 and a farm's results for GFW and TMF are `0.000001` and `0`
-- **THEN** its verdict is `flagged`
-
-#### Scenario: Layers disagree
-
-- **WHEN** the threshold is 0 and a farm's results for GFW and TMF are `0` and `0.002`, or `0.591` and `0.373`
-- **THEN** its verdict is `flagged`
-
-#### Scenario: Missing data without loss
-
-- **WHEN** a farm's result for GFW is `null` and for TMF is `0`
-- **THEN** its verdict is `unknown`
-
-#### Scenario: Missing data with loss
-
-- **WHEN** a farm's result for GFW is `null` and for TMF is `0.05`, with threshold 0
-- **THEN** its verdict is `flagged`
-
-#### Scenario: Non-temporal categories don't count
-
-- **WHEN** a farm is `ok` on every deforestation layer and `flagged` on an agricultural-frontier layer (non-temporal)
-- **THEN** its verdict is `ok`
-
-#### Scenario: A layer whose category is unknown
-
-- **WHEN** a farm is `ok` on GFW and has a result for a layer whose category is no longer among the country's categories
-- **THEN** its verdict is `unknown`
-
-#### Scenario: No temporal layer
-
-- **WHEN** the only analysed layers of a farm belong to non-temporal categories
-- **THEN** the farm has no verdict
-
 ### Requirement: A farm smaller than one pixel is not assessable
 
-The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the plot verdict, the summaries and counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
+The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the summaries and counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
 
 #### Scenario: Smaller than a 30 m pixel
 
@@ -186,15 +136,15 @@ The classification SHALL take, besides a result's `value` and its rule, the farm
 - **WHEN** a farm's area is `null` or `-1`, and its result on a 30 m layer is `0`
 - **THEN** it is `ok`, classified from its value
 
-#### Scenario: The verdict treats it as missing data
+#### Scenario: The category treats it as missing data
 
-- **WHEN** a 40 m² farm has results of `0` on GFW and TMF (both 30 m, temporal), with threshold 0
-- **THEN** its verdict is `unknown`, never `ok`
+- **WHEN** a 40 m² farm has results of `0` on GFW and TMF (both 30 m, of one category), with threshold 0
+- **THEN** its class in that category is `unknown`, never `ok`
 
 #### Scenario: Loss on another layer still wins
 
-- **WHEN** a 400 m² farm has `0` on a 30 m temporal layer and `0.2` on a 10 m temporal layer, with threshold 0
-- **THEN** its verdict is `flagged`
+- **WHEN** a 400 m² farm has `0` on a 30 m layer and `0.2` on a 10 m layer of the same category, with threshold 0
+- **THEN** its class in that category is `flagged`
 
 ### Requirement: Stage 2 shows a not-assessable result
 

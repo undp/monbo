@@ -6,6 +6,9 @@ import { StyleSheet } from "@react-pdf/renderer";
 const MAP_IMAGE_WIDTH = 595.28 - 2 * 30;
 const MAP_IMAGE_HEIGHT = (MAP_IMAGE_WIDTH * 420) / 640;
 
+// The start page's navy (`landing.navy` in config/theme.ts)
+const COVER_NAVY = "#0A2440";
+
 export const styles = StyleSheet.create({
   document: {
     fontFamily: "Roboto",
@@ -14,74 +17,118 @@ export const styles = StyleSheet.create({
   coverPage: {
     fontSize: 16,
     fontWeight: 500,
-    color: "#3A3541",
+    color: "#FFFFFF",
+    backgroundColor: COVER_NAVY,
     position: "relative",
   },
-  coverPageBackgroundImageContainer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: "100vw",
-    height: "100vh",
-  },
-  coverPageBackgroundImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-  coverPageBackgroundLeafImageContainer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: "75%",
-    height: "auto",
-  },
-  coverPageBackgroundLeafImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-  coverPageBackgroundWhiteImageContainer: {
+  coverImageBox: {
     position: "absolute",
     top: 0,
     left: 0,
     width: "100%",
-    height: "95%",
+    height: "46%",
   },
-  coverPageBackgroundWhiteImage: {
+  coverImage: {
     width: "100%",
     height: "100%",
     objectFit: "cover",
   },
-  coverPageSection: {
-    display: "flex",
-    flex: 1,
-    flexDirection: "column",
-    justifyContent: "center",
-    position: "relative",
-    padding: 30,
+  // Keeps the white logos legible over any part of the photo
+  coverImageShade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: 110,
+    backgroundColor: COVER_NAVY,
+    opacity: 0.35,
   },
-  coverTitleSection: {
-    display: "flex",
-    flexDirection: "column",
-    marginBottom: 20,
+  coverImageCaption: {
+    position: "absolute",
+    bottom: 8,
+    right: 36,
+    fontSize: 8,
+    fontWeight: 400,
+    opacity: 0.85,
+  },
+  coverTopBar: {
+    position: "absolute",
+    top: 28,
+    left: 36,
+    right: 36,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  coverBrand: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  coverMonboLogo: {
+    height: 18,
+    width: (18 * 848) / 240,
+  },
+  coverSeparator: {
+    width: 1,
+    height: 18,
+    backgroundColor: "#FFFFFF",
+    opacity: 0.4,
+  },
+  coverUndpLogo: {
+    height: 26,
+    width: (26 * 59) / 120,
+  },
+  coverAnalysisNumber: {
+    fontSize: 8,
+    fontWeight: 400,
+    letterSpacing: 1.2,
+  },
+  coverBlock: {
+    position: "absolute",
+    top: "46%",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 36,
   },
   coverTitleText: {
-    fontSize: 48,
-  },
-  coverRowText: {
-    fontWeight: 400,
-    marginBottom: 8,
-  },
-  coverBoldText: {
-    fontWeight: 500,
+    fontSize: 32,
+    fontWeight: 700,
   },
   contentPage: {
     fontSize: 11,
     color: "#3A3541",
     padding: 30,
-    // Room for the fixed footer on pages that wrap
+    // Room for the fixed header and footer on pages that wrap
+    paddingTop: 64,
     paddingBottom: 60,
+  },
+  pageHeader: {
+    position: "absolute",
+    top: 24,
+    left: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  pageHeaderMonboLogo: {
+    height: 14,
+    width: (14 * 848) / 240,
+  },
+  pageHeaderSeparator: {
+    width: 1,
+    height: 12,
+    backgroundColor: "#000000",
+    opacity: 0.2,
+  },
+  pageHeaderUndpLogo: {
+    height: 18,
+    width: (18 * 59) / 120,
+  },
+  layersBlock: {},
+  presenceAnchor: {
+    height: 0,
   },
   pageTitleContainer: {
     marginBottom: 14,
@@ -284,13 +331,12 @@ export const styles = StyleSheet.create({
     gap: 3,
   },
   coverIncludes: {
-    marginTop: 18,
-    fontSize: 12,
+    marginTop: 24,
   },
   coverIncludesTitle: {
-    fontSize: 10,
+    fontSize: 9,
+    fontWeight: 400,
     letterSpacing: 1,
-    marginTop: 8,
     marginBottom: 8,
   },
   coverCategories: {
@@ -301,21 +347,40 @@ export const styles = StyleSheet.create({
   coverCategoryChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#DEDEDE",
+    borderColor: "rgba(255, 255, 255, 0.4)",
     borderRadius: 12,
     padding: "4px 10px",
+    fontSize: 12,
     fontWeight: 400,
   },
   coverCategoryCount: {
-    opacity: 0.6,
+    opacity: 0.7,
   },
-  coverIndexLink: {
-    color: "#3A3541",
+  coverDetails: {
+    position: "absolute",
+    bottom: 36,
+    left: 36,
+    right: 36,
+    flexDirection: "row",
+    gap: 16,
+  },
+  coverDetail: {
+    flex: 1,
+  },
+  coverDetailLabel: {
+    fontSize: 7.5,
     fontWeight: 400,
-    textDecoration: "none",
+    letterSpacing: 1,
+    color: "#8FB8DE",
     marginBottom: 4,
+  },
+  coverDetailValue: {
+    fontSize: 11,
+    fontWeight: 500,
+    // The row grows up from the page's foot: capped, many associations can't reach the title
+    maxLines: 3,
+    textOverflow: "ellipsis",
   },
   appendixPageSubtitleText: {
     fontSize: 14,
@@ -384,9 +449,5 @@ export const styles = StyleSheet.create({
     color: "#000000",
     fontWeight: 400,
     opacity: 0.6,
-  },
-  footerLogoImage: {
-    width: "100px",
-    height: "20px",
   },
 });

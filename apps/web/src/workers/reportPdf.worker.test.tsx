@@ -12,7 +12,7 @@ import { pdf } from "@react-pdf/renderer";
 import JSZip from "jszip";
 import { makeAnalysisRun, makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
-import { exclusionReasonText, type ReportExcludedFarm } from "@/utils/analysisExclusions";
+import { countryAlertText } from "@/utils/countryAlerts";
 import type { TFunction } from "i18next";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
@@ -27,20 +27,6 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
 const CONFIG = makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
 const CATEGORIES = [makeCategory(), makeCategory({ id: "agricultural_frontier" })];
 const RUN = makeAnalysisRun();
-const EXCLUDED: ReportExcludedFarm[] = [
-  {
-    farmId: "F10",
-    producer: "Ana",
-    reason: {
-      kind: "geometry",
-      inconsistency: {
-        type: "invalid_geometry",
-        farmIds: ["F10"],
-        data: { reason: "Self-intersection[1 2]" },
-      },
-    },
-  },
-];
 
 const ALERTS: CountryAlert[] = [
   {
@@ -99,7 +85,6 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: true,
       images: [],
-      excludedFarms: EXCLUDED,
       countryAlerts: ALERTS,
       run: RUN,
     };
@@ -111,7 +96,6 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: true,
       language: "es",
-      excludedFarms: EXCLUDED,
       countryAlerts: ALERTS,
       run: RUN,
     });
@@ -128,7 +112,6 @@ describe("the report worker", () => {
         maps: [makeMap()],
         categories: CATEGORIES,
         satelliteBackground: false,
-        excludedFarms: EXCLUDED,
         countryAlerts: ALERTS,
         run: RUN,
       },
@@ -151,42 +134,6 @@ describe("the report worker", () => {
     });
   });
 
-  it("gives a ZIP job's excluded farms to every farm it adds", async () => {
-    await send({
-      id: 20,
-      job: 8,
-      zip: {
-        op: "start",
-        locale: "es",
-        config: CONFIG,
-        maps: [makeMap()],
-        categories: CATEGORIES,
-        satelliteBackground: false,
-        excludedFarms: EXCLUDED,
-        countryAlerts: ALERTS,
-        run: RUN,
-      },
-    });
-    for (const [id, farmId] of [
-      [21, "F01"],
-      [22, "F02"],
-    ] as const)
-      await send({
-        id,
-        job: 8,
-        zip: {
-          op: "add",
-          farm: makeFarm({ id: farmId }),
-          results: [makeMapResults(1, { [farmId]: 0.5 })],
-          images: [],
-        },
-      });
-
-    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(2);
-    expect(documentProps(0).excludedFarms).toEqual(EXCLUDED);
-    expect(documentProps(1).excludedFarms).toEqual(EXCLUDED);
-  });
-
   it("gives the country alerts to the document of every report shape", async () => {
     const base: ReportPdfRequest = {
       kind: "complete",
@@ -199,7 +146,6 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: false,
       images: [],
-      excludedFarms: [],
       countryAlerts: ALERTS,
       run: RUN,
     };
@@ -215,7 +161,6 @@ describe("the report worker", () => {
         maps: [makeMap()],
         categories: CATEGORIES,
         satelliteBackground: false,
-        excludedFarms: [],
         countryAlerts: ALERTS,
         run: RUN,
       },
@@ -248,7 +193,6 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: false,
       images: [],
-      excludedFarms: [],
       countryAlerts: [],
       run: RUN,
     };
@@ -274,7 +218,6 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         images: [],
-        excludedFarms: [],
         countryAlerts: [],
         run: RUN,
       },
@@ -294,7 +237,6 @@ describe("the report worker", () => {
         maps: [makeMap()],
         categories: CATEGORIES,
         satelliteBackground: false,
-        excludedFarms: [],
         countryAlerts: [],
         run: RUN,
       },
@@ -315,7 +257,7 @@ describe("the report worker", () => {
     expect(await zipComment(finished)).toBe(`Monbo analysis ${RUN.id}`);
   });
 
-  it("translates an exclusion reason with the worker's own namespaces", async () => {
+  it("translates a country alert with the worker's own namespaces", async () => {
     const request: ReportPdfRequest = {
       kind: "complete",
       locale: "es",
@@ -327,7 +269,6 @@ describe("the report worker", () => {
       categories: CATEGORIES,
       satelliteBackground: false,
       images: [],
-      excludedFarms: EXCLUDED,
       countryAlerts: ALERTS,
       run: RUN,
     };
@@ -335,8 +276,8 @@ describe("the report worker", () => {
     await send({ id: 30, request });
 
     const t = documentProps().t as TFunction;
-    expect(exclusionReasonText(EXCLUDED[0].reason, t, "es")).toBe(
-      "El polígono se cruza consigo mismo"
+    expect(countryAlertText(ALERTS[0], t)).toBe(
+      "Fuera del país declarado (detectado: CR)"
     );
   });
 });
