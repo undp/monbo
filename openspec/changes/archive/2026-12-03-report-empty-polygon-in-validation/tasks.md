@@ -1,0 +1,10 @@
+## 1. Report a polygon without details as empty_polygon
+
+Files: apps/api/app/modules/polygons_validation/router.py, apps/api/tests/modules/test_polygons_validation.py
+
+- [x] 1.1 Fix tripwire first (must be red on the current tree), in `tests/modules/test_polygons_validation.py` next to `test_bad_geometry_is_reported_not_raised`: post a batch with a polygon farm `{"id": "empty", "type": "polygon", "details": None}` and a valid box farm to `/polygons_validation/validate`; assert 200, one inconsistency `{"type": "empty_polygon", "farmIds": ["empty"], "data": None}`, statuses `{"empty": "NOT_VALID", "good": "VALID"}`, and no country alert for `"empty"`. Observe it red (400 today).
+- [x] 1.2 End-to-end fix tripwire: parse an Excel-like row with WKT `POLYGON (EMPTY)` through `/farms/parse` (the same client and payload shape the existing parse tests use) and send the returned farm's `polygon.type`/`polygon.details` with a valid farm to `/validate`; assert the same `empty_polygon` result. Observe it red.
+- [x] 1.3 Regression guard: a point farm with `details: None` is still a 400 (green before and after).
+- [x] 1.4 In `router.py`, inside the loop over `body`, before `build_farm_geometry`: when `farm.type == "polygon" and farm.details is None`, append the `empty_polygon` inconsistency to `unbuildable_inconsistencies` and `continue`. Update the comment above the list (it lists what that list holds) to name this case.
+- [x] 1.5 Falsify on the post-change tree: `node "${INVENTURES_PIPELINE_HOME:-$HOME/.inventures-pipeline}/current/runtime/falsify.mjs" --file apps/api/app/modules/polygons_validation/router.py --find 'farm.type == "polygon" and farm.details is None' --replace 'False' --test apps/api/tests/modules/test_polygons_validation.py --expect red` (adjust the literal to the exact condition written in 1.4).
+- [x] 1.6 From `apps/api`: `uv run pytest tests/modules/test_polygons_validation.py tests/modules/test_polygons_validation_country.py`, `uv run ruff check .`, `uv run black --check .`, `uv run mypy app`, `uv run python -m app.openapi --check` (must show no contract change).

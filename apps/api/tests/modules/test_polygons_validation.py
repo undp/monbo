@@ -632,6 +632,37 @@ def test_type_and_details_mismatch_is_a_bad_request():
     assert response.status_code == 400
 
 
+def _empty_polygon_farm(farm_id):
+    return {"id": farm_id, "type": "polygon", "details": None}
+
+
+def _assert_empty_polygon_reported(response):
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["inconsistencies"] == [
+        {"type": "empty_polygon", "farmIds": ["empty"], "data": None}
+    ]
+    statuses = {r["farmId"]: r["status"] for r in body["farmResults"]}
+    assert statuses == {"empty": "NOT_VALID", "good": "VALID"}
+    assert all(alert["farmId"] != "empty" for alert in body["countryAlerts"])
+
+
+def test_polygon_without_details_is_reported_as_empty_not_a_bad_request():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_empty_polygon_farm("empty"), _farm("good", _box(0, 0, 1, 1))],
+    )
+    _assert_empty_polygon_reported(response)
+
+
+def test_point_without_details_is_still_a_bad_request():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[{"id": "a", "type": "point", "details": None}],
+    )
+    assert response.status_code == 400
+
+
 # --- Polygon coordinates from WKT and GeoJSON -----------------------------------
 
 OUTER = [(0, 0), (0.01, 0), (0.01, 0.01), (0, 0.01), (0, 0)]
@@ -1061,3 +1092,16 @@ def test_point_over_4_ha_still_takes_part_in_the_overlap_check():
     assert len(_overlaps(inconsistencies)) == 1
     assert len(_point_area_over_limit(inconsistencies)) == 1
     assert statuses == {"big": "NOT_VALID", "poly": "NOT_VALID"}
+
+
+@pytest.mark.parametrize(
+    "wkt", ["POLYGON (EMPTY)", "POLYGON EMPTY", "MULTIPOLYGON EMPTY"]
+)
+def test_empty_wkt_row_parses_and_validates_as_empty_polygon(wkt):
+    parsed = _parse_farm("WKT", wkt, "MultiPolygon" if "MULTI" in wkt else "Polygon")
+    empty = {"id": "empty", **{k: parsed["polygon"][k] for k in ("type", "details")}}
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[empty, _farm("good", _box(0, 0, 1, 1))],
+    )
+    _assert_empty_polygon_reported(response)
