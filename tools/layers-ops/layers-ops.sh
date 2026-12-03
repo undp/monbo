@@ -10,12 +10,14 @@
 #   tools/layers-ops/layers-ops.sh <env> countries add|rotate CC    # prints the country's new admin passkey once
 #   tools/layers-ops/layers-ops.sh <env> countries disable|enable CC
 #   tools/layers-ops/layers-ops.sh <env> countries unlock           # only after an interrupted command
+#   tools/layers-ops/layers-ops.sh <env> periods [--dry-run]        # fill the missing layer coverage periods from their years
+#   tools/layers-ops/layers-ops.sh <env> periods unlock CC          # only after an interrupted periods command
 #
 # The storage account, share and resource group come from the environment's
 # Terraform platform outputs (infra/terraform/platform); the subscription from
 # ARM_SUBSCRIPTION_ID (infra/envs/<env>.secrets.env). The commands themselves are
-# the API's (app.modules.layers.seed, .migrate_countries, app.modules.admin.countries,
-# .azure_registry), run with uv from apps/api.
+# the API's (app.modules.layers.seed, .migrate_countries, .azure_periods,
+# app.modules.admin.countries, .azure_registry), run with uv from apps/api.
 #
 # Requirements: az CLI (logged in), terraform >= 1.16, uv, python3; git-lfs with the
 # rasters pulled for `seed`.
@@ -179,15 +181,57 @@ print(" ".join(c["code"] for c in json.load(open(sys.argv[1]))["countries"]))' "
   ok "Updated countries.json on the share; the API applies it on its next request"
 }
 
+# Fills the missing coverage period (period_start, period_end) of every layer on the
+# share from its years, in every registered country (app.modules.layers.azure_periods),
+# without redeploying. A period already set is never overwritten. Each changed index
+# is uploaded under a lease and only if nobody saved it meanwhile; a country that
+# changed is skipped and the command fails, so run it again. Run `--dry-run` first.
+periods() {
+  local key answer code
+  require_cmd az
+  require_cmd uv
+  select_subscription
+  key="$(storage_key)"
+
+  if [ "${1:-}" = unlock ]; then
+    code="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"
+    [ -n "$code" ] || die "Usage: tools/layers-ops/layers-ops.sh <env> periods unlock CC"
+    echo "  Only break the lease after confirming no periods command is running."
+    read -r -p "Type unlock to continue: " answer
+    [ "$answer" = unlock ] || die "Aborted; the lease is unchanged"
+    AZURE_STORAGE_KEY="$key" uv run --quiet --group azure --directory "$REPO_ROOT/apps/api" \
+      python -m app.modules.layers.azure_periods break-stale-lease --country "$code" \
+      --account "$STORAGE_ACCOUNT_NAME" --share "$MAPS_SHARE_NAME" \
+      || die "Could not release the lease on $code/index.json"
+    ok "$code/index.json lease released"
+    return 0
+  fi
+
+  case "${1:-}" in
+    ""|--dry-run) ;;
+    *) die "Usage: tools/layers-ops/layers-ops.sh <env> periods [--dry-run] or periods unlock CC" ;;
+  esac
+  [ "$#" -le 1 ] || die "'periods' takes only --dry-run"
+  AZURE_STORAGE_KEY="$key" uv run --quiet --group azure --directory "$REPO_ROOT/apps/api" \
+    python -m app.modules.layers.azure_periods run \
+    --account "$STORAGE_ACCOUNT_NAME" --share "$MAPS_SHARE_NAME" ${1:+"$1"} \
+    || die "'periods' did not finish (see above); run it again, it is idempotent"
+  if [ "${1:-}" = --dry-run ]; then
+    ok "Dry run: nothing was uploaded"
+  else
+    ok "Coverage periods updated; the API applies them on its next request"
+  fi
+}
+
 # --- Main --------------------------------------------------------------------
 
-[ "$#" -ge 2 ] || { sed -n '2,20p' "$0"; exit 1; }
+[ "$#" -ge 2 ] || { sed -n '2,22p' "$0"; exit 1; }
 ENV_NAME="$1"
 COMMAND="$2"
 shift 2
 case "$COMMAND" in
-  seed|countries) ;;
-  *) die "Unknown command: $COMMAND (seed or countries)" ;;
+  seed|countries|periods) ;;
+  *) die "Unknown command: $COMMAND (seed, countries or periods)" ;;
 esac
 require_env "$ENV_NAME"
 load_env_secrets "$ENV_NAME"
@@ -197,6 +241,8 @@ load_platform_outputs "$ENV_NAME"
 if [ "$COMMAND" = seed ]; then
   [ "$#" -eq 0 ] || die "'seed' takes no arguments"
   seed_share
+elif [ "$COMMAND" = periods ]; then
+  periods ${@+"$@"}
 else
   # (the +-expansion keeps bash 3.2's `set -u` happy with no arguments)
   countries ${@+"$@"}

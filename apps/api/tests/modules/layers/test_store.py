@@ -97,8 +97,19 @@ def test_the_git_tracked_layers_serve_their_coverage():
         "TMF v1_2023",
         None,
     ]
-    for national in (2, 3, 4, 5):
-        assert [listed[national][field] for field in fields] == [None] * 4
+    national_periods = {
+        2: ("2020-01-01", "2022-12-31"),
+        3: ("2020-01-01", "2023-12-31"),
+        4: ("2020-01-01", "2023-12-31"),
+        5: ("2021-01-01", "2022-12-31"),
+    }
+    for national, (start, end) in national_periods.items():
+        assert [listed[national][field] for field in fields] == [
+            start,
+            end,
+            None,
+            None,
+        ]
 
 
 def test_custom_root_serves_only_its_enabled_layers(maps_root):

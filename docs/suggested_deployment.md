@@ -38,11 +38,12 @@ roles: an administrator grants the two identities their roles once
 TAG=<tag> ./infra/deploy.sh dev --skip-build       # redeploy images already in the registry
 tools/layers-ops/layers-ops.sh dev seed            # fill the share with the Git layers
 tools/layers-ops/layers-ops.sh dev countries …     # countries and their admin passkeys (below)
+tools/layers-ops/layers-ops.sh dev periods …       # fill the layers' coverage periods (every release, below)
 ```
 
 **Requirements:** the az CLI (logged in with `az login`, into the environment's
 tenant), Terraform ≥ 1.16, Docker, curl, python3, and uv plus git-lfs for `seed` and
-`countries`. UNDP's conditional access asks for a new `az login` every 24 hours: an
+`countries` (`periods` needs uv, not the rasters). UNDP's conditional access asks for a new `az login` every 24 hours: an
 error about an expired refresh token (`AADSTS70043`) means signing in again.
 
 **Secrets, the subscription and the group** are environment variables, never files in
@@ -498,6 +499,51 @@ break that lease and retry the update.
   `rotate` generate, but not for a memorable password: anyone who gets the hash could
   recover a weak passkey offline, and the login rate limit would then be the only
   protection. If a country's hash ever came from a chosen password, `rotate` it.
+
+### Coverage periods at every release
+
+Every layer with years needs a coverage period, or the report reads "período no
+informado por la fuente" for it. `layers-ops.sh <env> periods` fills the missing ones
+from the years, in every registered country of the environment's share, and never
+overwrites one already set. The rule (including GFW and TMF starting the year after
+the baseline) is in
+[maps.md](maps.md#filling-coverage-periods-from-the-years). Neither CI nor `deploy.sh`
+runs it: it is part of every release, by hand, in each environment, on `dev` once the
+release is merged into `dev` and deployed, and on `prod` once it is merged into `main`
+and deployed.
+
+1. **Dry run:** `tools/layers-ops/layers-ops.sh <env> periods --dry-run`. It uploads
+   nothing.
+2. **Review the diff, per country and layer.** Each line reads
+   `<CC> <layer id> <field>: <old> -> <new>`. Check that:
+   - every old value is `null` (the command only fills empty fields);
+   - GFW and TMF start on 1 January of the year after their baseline (`2021-01-01`),
+     and every other layer on 1 January of its baseline year;
+   - no layer built from GFW or TMF in the admin (a forest-masked one, say) appears:
+     it would get the plain rule, a year too early. Have its admin set its period in
+     the layer form, then repeat the dry run;
+   - every `Warning:` line names a layer whose years or period are invalid. The
+     command leaves it as it is, and its country's admin fixes it in the form.
+
+   Keep the output with the release notes. An empty output means there is nothing to
+   fill.
+3. **Apply:** `tools/layers-ops/layers-ops.sh <env> periods`. It uploads only the
+   indexes that changed, and the API applies them on its next request. If it fails,
+   read the line of each failed country:
+   - `<CC>/index.json changed on the share`: an admin saved meanwhile. Run it again
+     (it is idempotent), after checking that the new dry run still shows what you
+     expect;
+   - `<CC>/index.json is still leased`: an earlier run was interrupted. After checking
+     that no other `periods` command is running,
+     `tools/layers-ops/layers-ops.sh <env> periods unlock CC` (type `unlock` to
+     confirm), then run it again;
+   - `cannot read <CC>/index.json`: that country's index is missing or broken. Repair
+     it, from a share snapshot if needed (see [Rollback](#rollback)), then run it again.
+4. **Confirm:** a new `--dry-run` prints no changes.
+
+The command doesn't touch `dataset_version` or `dataset_release_date`, which stay a
+manual step in each country's layer form. To undo a filled period, set it in the
+layer form (a later run never overwrites it) or restore the share snapshot.
 
 ## Moving dev to one resource group
 
