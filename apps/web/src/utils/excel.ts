@@ -579,7 +579,7 @@ const headerKeywordsMappings: Record<string, string[]> = {
   id: ["id", "id"],
   producerName: ["nombre productor", "producer name"],
   productionDate: ["fecha producción", "production date"],
-  productionDateEnd: ["fecha producción fin", "production end date"],
+  productionDateEnd: ["fecha fin producción", "production end date"],
   productionQuantity: ["cantidad producción", "production quantity"],
   productionQuantityUnit: [
     "unidad cantidad producción",

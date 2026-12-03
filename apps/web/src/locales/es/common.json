@@ -133,7 +133,7 @@
         "id": "ID de la finca",
         "producerName": "Nombre productor",
         "productionDate": "Fecha producción",
-        "productionDateEnd": "Fecha producción fin (solo para un rango)",
+        "productionDateEnd": "Fecha fin producción (solo para un rango)",
         "productionQuantity": "Cantidad producción",
         "productionQuantityUnit": "Unidad cantidad producción",
         "cropType": "Tipo de cultivo",
