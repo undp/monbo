@@ -201,7 +201,7 @@ monbo/
 │   └── web/            # Frontend — Next.js / React / TypeScript (package `monbo-front`)
 ├── tools/
 │   ├── update-gfw-tmf/ # Offline script (Google Earth Engine) that generates the .tif rasters
-│   └── layers-ops/     # Seed the Azure share and manage countries (operators only)
+│   └── layers-ops/     # Seed the Azure share, manage countries, fill coverage periods (operators only)
 ├── infra/              # Terraform for Azure (terraform/platform, terraform/apps) and deploy.sh
 ├── docs/               # Documentation (partial — several files still empty/WIP)
 ├── pyproject.toml      # Python linter config (black, isort, ruff, mypy) for apps/api

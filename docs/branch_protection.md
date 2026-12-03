@@ -209,6 +209,15 @@ Merging a release or a hotfix into `main` deploys `prod`, once it is set up and 
 repository variable `DEPLOY_PROD` is `true`; the back-merge into `dev` deploys `dev`
 ([suggested_deployment.md](suggested_deployment.md#production)).
 
+Each release also has one manual step per environment, which no workflow runs: once
+its changes are deployed on `dev`, and again once the release deploys `prod`, fill the
+layers' missing coverage periods on that environment's share. Run
+`tools/layers-ops/layers-ops.sh <env> periods --dry-run`, review its changes per
+country and layer, then run `tools/layers-ops/layers-ops.sh <env> periods`, and
+`periods unlock CC` if an interrupted run left a lease on a country's index. The
+checklist is in
+[suggested_deployment.md](suggested_deployment.md#coverage-periods-at-every-release).
+
 ## How to apply it
 
 Two options. A **ruleset** is the modern mechanism and the one in use: it can be
