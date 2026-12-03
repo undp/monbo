@@ -4,7 +4,9 @@ import { ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
 import theme from "@/config/theme";
 import { createTestI18n } from "@/test/i18n";
-import { makeCategory } from "@/test/factories";
+import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
+import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
 import { NoObservationsCounterChip } from "./NoObservationsCounterChip";
 
@@ -55,5 +57,35 @@ describe("NoObservationsCounterChip", () => {
     const icons = container.querySelectorAll(".MuiChip-icon");
     expect(icons).toHaveLength(2);
     icons.forEach((icon) => expect(getComputedStyle(icon).color).toBe("rgb(255, 255, 255)"));
+  });
+});
+
+describe("useNoObservationsCountByMap", () => {
+  const counts = async (farms: ReturnType<typeof makeFarm>[], values: Record<string, number | null>) => {
+    const { result } = await renderHookWithData(() => useNoObservationsCountByMap(), {
+      context: makeDataContext({
+        farmsData: farms,
+        territorialAnalysisParams: {
+          polygonsSubset: "all",
+          excludedFarms: [],
+          countryAlerts: [],
+          selectedMaps: [makeMap({ id: 1 })],
+        },
+        territorialAnalysisResults: [makeMapResults(1, values)],
+        availableCategories: [makeCategory()],
+      }),
+    });
+    return result.current[0].count;
+  };
+  const small = makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 40 } });
+  const regular = makeFarm({ id: "F02" });
+
+  it("does not count a farm smaller than the layer's pixel as without observations", async () => {
+    expect(await counts([small, regular], { F01: 0, F02: 0 })).toBe(1);
+  });
+
+  it("is null when every farm is not assessable or without a result", async () => {
+    expect(await counts([small], { F01: 0 })).toBeNull();
+    expect(await counts([small, regular], { F01: 0, F02: null })).toBeNull();
   });
 });

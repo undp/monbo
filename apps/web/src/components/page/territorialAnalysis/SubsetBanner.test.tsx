@@ -22,6 +22,7 @@ const renderBanner = async (
           validCount: 7,
           allCount: 7 + notValidIds.length,
           notValidIds,
+          geometryErrorIds: [],
         }}
         onSeePolygons={onSeePolygons}
       />

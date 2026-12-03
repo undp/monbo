@@ -19,17 +19,22 @@ The overlap threshold and the deforestation threshold SHALL be configured only i
 
 ### Requirement: Configuration endpoint
 
-The API SHALL serve `GET /config` without authentication. It SHALL return `overlapThresholdPercentage` and `deforestationThresholdPercentage` as numbers, with a declared response model, reflecting the API's current environment.
+The API SHALL serve `GET /config` without authentication. It SHALL return `overlapThresholdPercentage` and `deforestationThresholdPercentage` as numbers, reflecting the API's current environment, and `monboVersion`, the deployed Monbo version as a string, equal to the version `GET /health` reports and to the version in `apps/api/pyproject.toml`. The response SHALL have a declared response model, with every field required in the OpenAPI.
 
 #### Scenario: Thresholds published
 
 - **WHEN** the API runs with `OVERLAP_THRESHOLD_PERCENTAGE=1` and `DEFORESTATION_THRESHOLD_PERCENTAGE=2`
-- **THEN** `GET /config` returns `{"overlapThresholdPercentage": 1.0, "deforestationThresholdPercentage": 2.0}`
+- **THEN** `GET /config` returns `overlapThresholdPercentage: 1.0` and `deforestationThresholdPercentage: 2.0`
 
 #### Scenario: Defaults
 
 - **WHEN** neither variable is set
 - **THEN** `GET /config` returns both thresholds as 0
+
+#### Scenario: Monbo version published
+
+- **WHEN** `apps/api/pyproject.toml` declares version `2.0.1`
+- **THEN** `GET /config` returns `monboVersion: "2.0.1"`, the same value as `GET /health`'s `version`
 
 ### Requirement: The web loads its configuration before rendering
 
@@ -55,7 +60,7 @@ The web SHALL display overlap and deforestation percentages in the user's langua
 - With a threshold above 0, a value above it SHALL be displayed with as many decimal places as the threshold has, and at least 1.
 - A value below 100% that would round to "100%" SHALL be displayed as ">" followed by 100% minus one unit of its last decimal ("> 99,9%" with 1 decimal place, "> 99,99%" with 2), localized. A value within 1e-10 of 1 (floating-point noise of a farm covered entirely) SHALL be displayed as "100%".
 
-The Excel finding column, a number rounded to 4 decimal places of a percent, is not covered by the text rules above.
+The Excel finding column, a number in percent that keeps the finding's precision (12 significant digits, never 0 for a finding above 0; see `results-export`), is not covered by the text rules above.
 
 #### Scenario: A 1% threshold keeps one decimal
 
@@ -122,4 +127,23 @@ the web SHALL draw the hero's navy behind the header for as long as the wait or 
 
 - **WHEN** the user opens `/territorial-analysis` and `GET /config` has not answered
 - **THEN** no band is drawn: the layout's header spacer already keeps the loading card below the header
+
+### Requirement: Deployed environments flag any deforestation
+
+The dev and prod deployments SHALL set the API's `DEFORESTATION_THRESHOLD_PERCENTAGE` to 0, so that any finding above 0 in a layer of a category without its own threshold is flagged. The Terraform default of `deforestation_threshold_percentage` and the API's `.env.template` SHALL also be 0. The overlap threshold SHALL NOT change.
+
+#### Scenario: Dev and prod
+
+- **WHEN** the `apps` stack is planned with `envs/dev.tfvars` or `envs/prod.tfvars`
+- **THEN** the API Container App gets `DEFORESTATION_THRESHOLD_PERCENTAGE=0` and `OVERLAP_THRESHOLD_PERCENTAGE=1`
+
+#### Scenario: Published threshold
+
+- **WHEN** the API of a deployed environment answers `GET /config`
+- **THEN** `deforestationThresholdPercentage` is 0
+
+#### Scenario: Any loss is flagged
+
+- **WHEN** the threshold is 0 and a farm's result for a deforestation layer is `0.0001`
+- **THEN** the result is `flagged`, and a result of `0` is `ok`
 

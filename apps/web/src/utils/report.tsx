@@ -3,6 +3,7 @@ import {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import { Font, Document } from "@react-pdf/renderer";
 import { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
@@ -14,7 +15,10 @@ import {
   MethodologyPage,
   type ReportLayer,
 } from "./report/sections";
+import type { AnalysisRun } from "./analysisRun";
+import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
+import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
 import { reportWordParts } from "./report/wordBreaks";
@@ -88,6 +92,8 @@ export const ReportDocument = ({
   language = "es",
   onRender,
   showLinks = true,
+  countryAlerts = [],
+  run,
 }: {
   farmsData: FarmData[];
   territorialAnalysisResults: LayerAnalysisMapResults[];
@@ -101,6 +107,10 @@ export const ReportDocument = ({
   language?: string;
   onRender?: () => void;
   showLinks?: boolean;
+  /** The country alerts of the analysed farms: each shows on its own sheet. */
+  countryAlerts?: CountryAlert[];
+  /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
+  run: AnalysisRun;
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
@@ -110,12 +120,26 @@ export const ReportDocument = ({
   const layers = groups.flatMap((group) => group.layers);
 
   return (
-    <Document style={styles.document} onRender={onRender}>
-      <CoverPage farmsData={farmsData} groups={groups} t={t} language={language} />
+    <Document
+      style={styles.document}
+      onRender={onRender}
+      title={t("reportGeneration:traceability:pdfTitle")}
+      subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
+      keywords={run.id}
+      creator={`Monbo ${getRuntimeConfig().monboVersion}`}
+      producer={`Monbo ${getRuntimeConfig().monboVersion}`}
+    >
+      <CoverPage
+        farmsData={farmsData}
+        groups={groups}
+        t={t}
+        language={language}
+        run={run}
+      />
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}
-      {farmsData.flatMap((farm, farmIndex) => [
+      {farmsData.flatMap((farm) => [
         <FarmSheetPage
           key={`${farm.id}-sheet`}
           farm={farm}
@@ -123,8 +147,9 @@ export const ReportDocument = ({
           categories={categories}
           t={t}
           language={language}
+          runId={run.id}
           showLinks={showLinks}
-          anchor={farmIndex === 0}
+          countryAlert={countryAlertOf(countryAlerts, farm.id)}
         />,
         ...layers
           .filter(
@@ -139,6 +164,7 @@ export const ReportDocument = ({
               layer={layer}
               t={t}
               language={language}
+              runId={run.id}
               imageBlobUrl={
                 images.find(
                   (i) => i.mapId === layer.map.id && i.farmId === farm.id
@@ -149,12 +175,18 @@ export const ReportDocument = ({
           )),
       ])}
 
-      <MethodologyPage groups={groups} t={t} language={language} />
+      <MethodologyPage
+        groups={groups}
+        t={t}
+        language={language}
+        runId={run.id}
+      />
 
       <LayerScopePages
         groups={groups}
         t={t}
         language={language}
+        runId={run.id}
         showLinks={showLinks}
       />
     </Document>

@@ -632,3 +632,51 @@ type (a hand edit of the share):
   `GET /admin/categories`
 - **THEN** the response is 200 and that entry is not counted in `publishedLayerCount`
 
+### Requirement: Admin manages a layer's coverage period and dataset
+
+`GET /admin/layers` SHALL include each layer's `period_start`, `period_end`, `dataset_version` and `dataset_release_date`, `null` when unknown or when the stored value is invalid (the layer then has `layer_issue: invalid_fields`). `POST /admin/layers` and `PUT /admin/layers/{id}` SHALL accept the same four fields, optional and `null` by default, store them in the session country's `index.json` under those names, and, as with every other editable field, a `PUT` SHALL replace them (an omitted field is cleared). A blank `dataset_version` SHALL be stored as `null`. The API SHALL answer 422 and write nothing when a date is not an ISO `yyyy-mm-dd` calendar date with a year from 1900 to 2100, when `period_start` is later than `period_end`, or when `dataset_version` is longer than 100 characters.
+
+#### Scenario: Save and read back
+
+- **WHEN** a CO admin edits GFW with `period_start: "2021-01-01"`, `period_end: "2023-12-31"`, `dataset_version: "GFC-2023-v1.11"` and `dataset_release_date: "2024-04-04"`
+- **THEN** `CO/index.json` stores those four values, `GET /admin/layers` returns them, `GET /maps?country=CO` returns them in camelCase, and EC's and CR's GFW are unchanged
+
+#### Scenario: Invalid date
+
+- **WHEN** an admin posts `period_end: "2023-02-30"` or `dataset_release_date: "2024/04/04"`
+- **THEN** the response is 422 and nothing is written
+
+#### Scenario: Start after end
+
+- **WHEN** an admin posts `period_start: "2024-01-01"` and `period_end: "2023-12-31"`
+- **THEN** the response is 422 and nothing is written
+
+#### Scenario: Unknown values
+
+- **WHEN** an admin creates a layer without the four fields
+- **THEN** the layer is created with the four fields `null`
+
+#### Scenario: Invalid stored value in the admin listing
+
+- **WHEN** a hand edit leaves CO's layer 7 with `period_start: 2021`
+- **THEN** `GET /admin/layers` answers 200 and shows layer 7 with `period_start: null` and `layer_issue: "invalid_fields"`
+
+### Requirement: Admin UI edits a layer's coverage period and dataset
+
+The layer form SHALL have a section, after the layer's data and before the texts per language, with four optional fields for every category: the period start and end and the dataset release date as date inputs, and the dataset version as text of at most 100 characters. The form SHALL load the stored values, send all four on every save (`null` for an empty field) and SHALL NOT save, without calling the API, when a date is not a calendar date with a year from 1900 to 2100 or the start is later than the end. All texts SHALL be in `en` and `es`.
+
+#### Scenario: Edit and save
+
+- **WHEN** a CO admin opens GFW, types the period `2021-01-01` to `2023-12-31` and the version `GFC-2023-v1.11`, and saves
+- **THEN** the API receives those values with `dataset_release_date: null`
+
+#### Scenario: Existing values kept
+
+- **WHEN** an admin opens a layer whose period is stored and changes only its pixel size
+- **THEN** the save sends the stored period unchanged
+
+#### Scenario: Start after end
+
+- **WHEN** an admin types a period start later than the period end and saves
+- **THEN** the period end field shows the error and nothing is sent to the API
+

@@ -67,6 +67,7 @@
     "dataAnalyzedSuccessfully": "Datos analizados correctamente",
     "notValidFileContent": "El contenido del archivo no es válido",
     "farmTooLargeForExcel": "La finca {{id}} tiene demasiados vértices para una celda de Excel. Descarga los resultados en GeoJSON",
+    "geoJsonOverTracesLimit": "El GeoJSON pesa {{size}} MB. TRACES acepta hasta 25 MB por declaración de diligencia debida: reparte las fincas en varias declaraciones.",
     "errorParsingDataForExcel": "No se pudieron procesar los datos para el archivo Excel",
     "errorGeneratingExcelFile": "No se pudo generar el archivo Excel",
     "errorParsingDataForGeoJson": "No se pudieron procesar los datos para el archivo GeoJSON",
@@ -80,11 +81,15 @@
     "mandatoryDataMissing": "Falta dato obligatorio ({{header}}) en la fila {{row}}",
     "invalidCoordinatesFormat": "Formato de coordenadas inválido en la fila {{row}}",
     "invalidGeometryType": "Tipo de geometría inválido en la fila {{row}}",
+    "invalidProductionDate": "Fecha de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
+    "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
+    "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en la fila {{row}}",
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
     "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país."
   },
   "countrySelection": {
     "menuLabel": "País del análisis",
+    "validationCleared": "Cambiaste el país a {{country}}. Valida tus polígonos de nuevo: la validación anterior revisaba otro país.",
     "restartModal": {
       "title": "Cambiar de país reinicia el análisis",
       "description": "Ya hiciste un análisis territorial. Para analizar {{country}} tienes que empezar de nuevo y volver a cargar tus polígonos. Vas a perder los datos que cargaste y sus resultados.",
@@ -100,6 +105,9 @@
   "geoFile": {
     "featureLabel": "elemento {{position}}",
     "featureLabelWithId": "elemento {{position}} (ID {{id}})",
+    "invalidProductionDate": "Fecha de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
+    "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
+    "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en el {{feature}}",
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
     "issues": {
       "unsupported_format": "Tipo de archivo no soportado ({{extension}}). Sube la plantilla Excel, un GeoJSON, KML, KMZ o un Shapefile en .zip",
@@ -120,11 +128,12 @@
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Obligatorio",
-      "notes": "También se aceptan los encabezados de la plantilla Excel y los nombres EUDR (ProducerName, Area), así que un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En KML/KMZ, si no hay id se usa el nombre del elemento. El Shapefile va en un .zip con su .prj y puede traer polígonos y puntos en dos Shapefiles.",
+      "notes": "También se aceptan los encabezados de la plantilla Excel y los nombres EUDR (ProducerName, Area), así que un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En KML/KMZ, si no hay id se usa el nombre del elemento. Las fechas se escriben dd/mm/aaaa o aaaa-mm-dd, con el día primero. El Shapefile va en un .zip con su .prj y puede traer polígonos y puntos en dos Shapefiles.",
       "fields": {
         "id": "ID de la finca",
         "producerName": "Nombre productor",
         "productionDate": "Fecha producción",
+        "productionDateEnd": "Fecha fin producción (solo para un rango)",
         "productionQuantity": "Cantidad producción",
         "productionQuantityUnit": "Unidad cantidad producción",
         "cropType": "Tipo de cultivo",
@@ -280,6 +289,7 @@
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
+    "notAssessable": "No evaluable a {{size}} m",
     "sheetName": "Análisis territorial"
   },
   "dataTable": {
@@ -292,5 +302,14 @@
     "blank": "(Vacías)",
     "tooMany": "Se muestran {{shown}} de {{total}}: busca para encontrar el resto.",
     "noRows": "Ninguna fila coincide con la búsqueda o los filtros."
+  },
+  "coveragePeriod": {
+    "title": "Período de cobertura",
+    "range": "{{start}}–{{end}}",
+    "from": "Desde {{start}}",
+    "until": "Hasta {{end}}",
+    "unreported": "No informado por la fuente",
+    "labelled": "Período de cobertura: {{period}}",
+    "unreportedLabelled": "Período de cobertura: no informado por la fuente"
   }
 }

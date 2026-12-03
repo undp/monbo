@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 
@@ -29,27 +30,71 @@ export const groupLayersByCategory = (
   return others.length > 0 ? [...groups, { category: null, layers: others }] : groups;
 };
 
-export interface LayerPeriod {
-  /** The analysis window, baseline → comparison year ("2020 → 2023"). */
-  window: string | null;
-  /** The dataset's own range, as its country wrote it ("Datos entre 2000 y 2023"). */
-  dataRange: string | null;
-}
+export type CoveragePeriod =
+  | { kind: "range"; start: string; end: string }
+  | { kind: "from"; start: string }
+  | { kind: "until"; end: string }
+  | { kind: "unreported" }
+  | { kind: "content"; text: string }
+  | { kind: "none" };
+
+const yearOf = (date: string | null): string | null =>
+  date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 4) : null;
 
 /**
- * The period of a layer. What backs a due diligence is the analysis window (the
- * loss after the baseline), not the years the dataset spans, so the window comes
- * first and the dataset's range only completes it.
+ * The period a layer's raster really measures, from its coverage dates. A layer with
+ * years but no usable dates is "unreported", never labelled with its analysis years;
+ * a layer without years keeps its content date.
  */
-export const layerPeriod = (map: MapData): LayerPeriod => ({
-  window:
-    map.baseline != null && map.comparedAgainst != null
-      ? `${map.baseline} → ${map.comparedAgainst}`
-      : map.baseline != null
-        ? String(map.baseline)
-        : null,
-  dataRange: map.contentDate ?? null,
-});
+export const coveragePeriod = (
+  map: Pick<MapData, "periodStart" | "periodEnd" | "baseline" | "comparedAgainst" | "contentDate">
+): CoveragePeriod => {
+  const start = yearOf(map.periodStart);
+  const end = yearOf(map.periodEnd);
+  if (start && end) return { kind: "range", start, end };
+  if (start) return { kind: "from", start };
+  if (end) return { kind: "until", end };
+  if (map.baseline !== null || map.comparedAgainst !== null) return { kind: "unreported" };
+  return map.contentDate ? { kind: "content", text: map.contentDate } : { kind: "none" };
+};
+
+/**
+ * `cell` drops the "Coverage period" prefix (the column or row already says it),
+ * `standalone` keeps it only for an unknown period, and `labelled` always has it.
+ */
+export type CoveragePeriodForm = "cell" | "standalone" | "labelled";
+
+export const coveragePeriodText = (
+  period: CoveragePeriod,
+  t: TFunction,
+  form: CoveragePeriodForm
+): string | null => {
+  switch (period.kind) {
+    case "range": {
+      const text =
+        period.start === period.end
+          ? period.start
+          : t("common:coveragePeriod:range", { start: period.start, end: period.end });
+      return form === "labelled" ? t("common:coveragePeriod:labelled", { period: text }) : text;
+    }
+    case "from":
+    case "until": {
+      const text =
+        period.kind === "from"
+          ? t("common:coveragePeriod:from", { start: period.start })
+          : t("common:coveragePeriod:until", { end: period.end });
+      return form === "labelled" ? t("common:coveragePeriod:labelled", { period: text }) : text;
+    }
+    case "unreported":
+      return form === "cell"
+        ? t("common:coveragePeriod:unreported")
+        : t("common:coveragePeriod:unreportedLabelled");
+    case "content":
+      return period.text;
+    case "none":
+      return null;
+  }
+};
 
 /**
  * Whether an address a country's admin wrote (a reference, a link in a layer's

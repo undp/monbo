@@ -11,6 +11,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
@@ -40,8 +41,10 @@ const context = makeDataContext({
   farmsData: farms,
   territorialAnalysisParams: {
     polygonsSubset: "all",
+    excludedFarms: [],
+    countryAlerts: [],
     selectedMaps: [
-      makeMap({ id: 1 }),
+      makeMap({ id: 1, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
       makeMap({ id: 2, name: "TMF" }),
       makeMap({ id: 5, name: "UPRA", categoryId: "agricultural_frontier" }),
       makeMap({ id: 9, name: "Gone", categoryId: "gone" }),
@@ -64,13 +67,13 @@ const context = makeDataContext({
   ],
 });
 
-const renderMapView = async (appTheme = theme) => {
+const renderMapView = async (appTheme = theme, value = context) => {
   const i18n = await createTestI18n("es");
   // A new element each time: re-rendering the same one would let React skip MapView.
   const ui = () => (
     <I18nextProvider i18n={i18n}>
       <ThemeProvider theme={appTheme}>
-        <DataContext.Provider value={context}>
+        <DataContext.Provider value={value}>
           <MapView />
         </DataContext.Provider>
       </ThemeProvider>
@@ -90,10 +93,10 @@ const listedFarms = (panel: HTMLElement) =>
 
 beforeEach(() => {
   mapProps.current = null;
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 50,
     overlapThresholdPercentage: 1,
-  });
+  }));
   setSearchParams({ selectedMap: "1" });
 });
 
@@ -121,6 +124,43 @@ describe("MapView", () => {
         })
       ).getByText("Sin dato")
     ).toBeTruthy();
+  });
+
+  it("lists a farm smaller than the layer's pixel with the no-data farms, naming the reason", async () => {
+    await renderMapView(
+      theme,
+      makeDataContext({
+        farmsData: [
+          makeFarm({ id: "F01", producer: "Ana", polygon: { ...makeFarm().polygon, area: 40 } }),
+          makeFarm({ id: "F02", producer: "Ana" }),
+        ],
+        territorialAnalysisParams: {
+          polygonsSubset: "all",
+          excludedFarms: [],
+          countryAlerts: [],
+          selectedMaps: [makeMap({ id: 1 })],
+        },
+        territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0 })],
+        availableCategories: [makeCategory({ thresholdPercentage: 2 })],
+      })
+    );
+
+    expect(screen.getByRole("button", { name: "Libre de deforestación (1)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sin dato (1)" }));
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+    expect(listedFarms(list)).toEqual(["F01"]);
+    expect(
+      within(within(list).getByRole("radio", { name: /^F01/ })).getByText("No evaluable a 30 m")
+    ).toBeTruthy();
+  });
+
+  it("labels the legend with the layer's coverage period, not its analysis years", async () => {
+    await renderMapView();
+
+    const legend = screen.getByRole("note", { name: "Leyenda de la capa" });
+    expect(within(legend).getByText("Período de cobertura: 2021–2023")).toBeTruthy();
+    expect(legend.textContent).not.toContain("Línea base");
+    expect(legend.textContent).not.toContain("2020");
   });
 
   it("names and fills the groups with a required layer's category", async () => {

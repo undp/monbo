@@ -127,7 +127,9 @@ CI runs these per app (`.github/workflows/ci.yml`):
 A new or changed layer touches these together:
 
 - its entry in `app/maps/index.json`: a unique `id`, `pixel_size` in meters, `baseline`,
-  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`;
+  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`. An entry also carries
+  `period_start`, `period_end`, `dataset_version` and `dataset_release_date` (`null` when
+  unknown);
 - its category: `category_id` (missing means `deforestation`, the only category of the
   flat layout) must name a category of its country (`<CC>/categories.json` in the
   per-country layout), or the layer is hidden from the public app;
@@ -181,6 +183,12 @@ never renumber or reuse one.
   with `uv run pytest <path>` from `apps/api`.
 - **Regression suite:** `regression/` pins the results of the 10 farms in `regression_farms.xlsx`.
   Regenerate (`uv run python -m tests.regression.generate`) only for an intended change.
+- **EUDR acceptance:** the same 10 farms are the EUDR test cases, whose meaning is stated in
+  words: `regression/test_acceptance.py` (what the API answers) and the web's
+  `src/utils/reportAcceptance.test.tsx` (what the PDF report prints). The web reads
+  `src/test/fixtures/regressionResults.json`, a copy that `generate` writes next to
+  `expected_results.json`, and `test_acceptance.py` fails when they differ. A regeneration that
+  changes a case's meaning fails these tests: update them only when the meaning truly changes.
 - **Numeric baseline:** `tests/test_numeric_baseline.py` guards the deforestation numbers against
   `tests/numeric_baseline/`. Changes to the math, masking, reprojection or area, and upgrades of
   numpy, rasterio, shapely, pyproj or geopandas must keep it green. **Regenerating the baseline

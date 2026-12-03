@@ -66,7 +66,7 @@ describe("geoFeaturesToFarmRows", () => {
       production: 1250.5,
       region: "Alajuela",
       association: "Coopetarrazú",
-      productionDate: new Date(2024, 10, 25).toISOString(),
+      productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
     });
 
     const { data, errorMessages } = await toRows([exported(farm)]);
@@ -77,6 +77,7 @@ describe("geoFeaturesToFarmRows", () => {
         id: "F07",
         producerName: "Luis Mora",
         productionDate: "2024-11-25",
+        productionDateEnd: null,
         // Sent as a number: in Spanish, /farms/parse would read "1250.5" as 12505.
         productionQuantity: 1250.5,
         productionQuantityUnit: "kg",
@@ -217,6 +218,57 @@ describe("geoFeaturesToFarmRows", () => {
 
     expect((await toRows([line])).errorMessages).toEqual([
       "Hay un LineString en el elemento 1 (ID F-9): una finca debe ser un polígono o un punto",
+    ]);
+  });
+});
+
+describe("geoFeaturesToFarmRows' production dates", () => {
+  it("reads a start and an end day", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionDate: "2024-01-01", FECHA_FIN: "30/06/2024" }),
+    ]);
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionDate).toBe("2024-01-01");
+    expect(data[0].productionDateEnd).toBe("2024-06-30");
+  });
+
+  it("reads a date-time as its day", async () => {
+    const { data } = await toRows([
+      feature({ ...COMPLETE, productionDate: "2025-01-15T00:00:00" }),
+    ]);
+    expect(data[0].productionDate).toBe("2025-01-15");
+  });
+
+  it("leaves the end date null without it", async () => {
+    const { data } = await toRows([feature(COMPLETE)]);
+    expect(data[0].productionDateEnd).toBeNull();
+  });
+
+  it("reports an unreadable date with its value", async () => {
+    const { errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionDate: "15/13/2024" }),
+    ]);
+    expect(errorMessages).toEqual([
+      "Fecha de producción inválida (15/13/2024) en el elemento 1. Usa dd/mm/aaaa o aaaa-mm-dd",
+    ]);
+  });
+
+  it("reports an unreadable end date", async () => {
+    const { errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionDateEnd: "mañana" })],
+      { language: "en" }
+    );
+    expect(errorMessages).toEqual([
+      "Invalid production end date (mañana) in feature 1. Use dd/mm/yyyy or yyyy-mm-dd",
+    ]);
+  });
+
+  it("reports an end before the start", async () => {
+    const { errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionDate: "2024-06-30", productionDateEnd: "2024-01-01" }),
+    ]);
+    expect(errorMessages).toEqual([
+      "La fecha de fin de producción es anterior a la de inicio en el elemento 1",
     ]);
   });
 });

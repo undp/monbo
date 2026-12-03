@@ -8,9 +8,15 @@ import { formatResultPercentage, formatNumber } from "@/utils/numbers";
 import { Box, ButtonBase } from "@mui/material";
 import { orderBy } from "lodash";
 import { useLayerReading } from "@/hooks/useLayerRules";
-import { classifyResult, findingRatio } from "@/utils/layerResults";
+import {
+  classifyResult,
+  findingRatio,
+  notAssessableAt,
+  resultScale,
+} from "@/utils/layerResults";
+import { layerResultText } from "@/utils/resultLabels";
 import { useSearchParams } from "next/navigation";
-import { useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FLOW_RESULT_PILL } from "@/components/page/flow/flowTable";
@@ -44,7 +50,11 @@ export const FarmsList: React.FC<FarmsListProps> = ({
   });
 
   const { id: selectedMapId } = useSelectedMap();
-  const { rule } = useLayerReading(selectedMapId);
+  const { category, rule, layer } = useLayerReading(selectedMapId);
+  const scaleOf = useCallback(
+    (farm: FarmData) => (layer ? resultScale(farm, layer) : null),
+    [layer]
+  );
 
   const valueByFarm = useMemo(
     () =>
@@ -63,11 +73,13 @@ export const FarmsList: React.FC<FarmsListProps> = ({
         filteredData,
         (farm) => {
           const value = valueByFarm.get(farm.id) ?? null;
-          return value === null || !rule ? null : findingRatio(value, rule.polarity);
+          return value === null || !rule || notAssessableAt(scaleOf(farm)) !== null
+            ? null
+            : findingRatio(value, rule.polarity);
         },
         "desc"
       ),
-    [filteredData, valueByFarm, rule]
+    [filteredData, valueByFarm, rule, scaleOf]
   );
 
   // A radio group: one Tab stop (the chosen row, or else the first), and the
@@ -117,11 +129,14 @@ export const FarmsList: React.FC<FarmsListProps> = ({
       )}
       {sortedData.map((farm) => {
         const value = valueByFarm.get(farm.id) ?? null;
-        const resultClass = classifyResult(value, rule);
+        const scale = scaleOf(farm);
+        const resultClass = classifyResult(value, rule, scale);
         const finding =
-          value === null || !rule
-            ? t("territorialAnalysis:noDataShortText")
-            : formatResultPercentage(value, i18n.language, rule);
+          notAssessableAt(scale) !== null
+            ? layerResultText(value, category, t, i18n.language, scale)
+            : value === null || !rule
+              ? t("territorialAnalysis:noDataShortText")
+              : formatResultPercentage(value, i18n.language, rule);
         return (
           <Row
             key={farm.id}

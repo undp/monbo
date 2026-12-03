@@ -21,6 +21,8 @@ describe("PageTitle", () => {
             farmsData: farms,
             territorialAnalysisParams: {
               polygonsSubset: "all",
+              excludedFarms: [],
+              countryAlerts: [],
               selectedMaps: [makeMap({ id: 1 })],
             },
             territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0 })],

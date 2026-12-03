@@ -13,7 +13,10 @@ import {
   makeMultiPolygonFarm,
   makePolygonFarm,
   makeValidationResults,
+  makeRuntimeConfig,
 } from "@/test/factories";
+import type { FarmData } from "@/interfaces/Farm";
+import type { GeoJsonFeature } from "@/hooks/useGeoJsonDownload";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
   generateGeoJsonFarmsDataWithPolygonsValidation,
@@ -64,9 +67,170 @@ describe("generateGeoJsonFeature", () => {
       id: "F07",
       ProducerName: "Luis Mora",
       ProducerCountry: "CR",
-      coordinates: "(-84.3,10.1)",
       cropType: "Café",
     });
+  });
+});
+
+const makePointFarm = (area: number, areaEstimated: boolean) =>
+  makeFarm({
+    polygon: {
+      type: "point",
+      area,
+      areaEstimated,
+      details: { center: { lat: 10.1, lng: -84.3 }, radius: 56.42 },
+    },
+  });
+
+describe("the TRACES properties of a GeoJSON feature", () => {
+  it("are the producer, country, production place and area, with TRACES' names", () => {
+    const farm = makePolygonFarm({
+      id: "F07",
+      producer: "Luis Mora",
+      country: "CR",
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties).toMatchObject({
+      ProducerName: "Luis Mora",
+      ProducerCountry: "CR",
+      ProductionPlace: "F07",
+    });
+    expect(properties.Area).toBeCloseTo(6.707488, 6);
+  });
+
+  it("do not repeat the geometry as a coordinates property", () => {
+    expect(generateGeoJsonFeature(makePolygonFarm()).properties).not.toHaveProperty(
+      "coordinates"
+    );
+  });
+});
+
+const lngLat = (points: [number, number][]) =>
+  points.map(([lng, lat]) => ({ lng, lat }));
+
+const makeFineFarm = (
+  parts: { exterior: [number, number][]; holes?: [number, number][][] }[]
+): FarmData => {
+  const farm = makePolygonFarm();
+  if (farm.polygon.type !== "polygon" || !farm.polygon.details) throw new Error();
+  farm.polygon.details.parts = parts.map(({ exterior, holes = [] }) => ({
+    exterior: lngLat(exterior),
+    holes: holes.map(lngLat),
+  }));
+  return farm;
+};
+
+const FINE_EXTERIOR: [number, number][] = [
+  [-84.12345678901, 10.12345678901],
+  [-84.22345678901, 10.12345678901],
+  [-84.22345678901, 10.22345678901],
+  [-84.12345678901, 10.12345678901],
+];
+const FINE_HOLE: [number, number][] = [
+  [-84.14444444444, 10.14444444444],
+  [-84.15555555555, 10.14444444444],
+  [-84.15555555555, 10.15555555555],
+  [-84.14444444444, 10.14444444444],
+];
+
+const decimals = (n: number) => String(n).split(".")[1]?.length ?? 0;
+const numbersOf = (value: unknown): number[] =>
+  Array.isArray(value) ? value.flatMap(numbersOf) : [value as number];
+
+const exportedBy = {
+  "the polygon validation builder": (farm: FarmData) =>
+    generateGeoJsonFarmsDataWithPolygonsValidation(
+      [farm],
+      makeValidationResults({})
+    ).features[0],
+  "the layer analysis builder": (farm: FarmData) =>
+    generateGeoJsonFarmsDataWithLayerAnalysis(
+      [farm],
+      [],
+      [],
+      [],
+      ((key: string) => key) as unknown as TFunction
+    ).features[0],
+};
+
+describe.each(Object.entries(exportedBy))("the geometry written by %s", (_, build) => {
+  const pointFarm = makeFarm({
+    polygon: {
+      type: "point",
+      area: 10000,
+      areaEstimated: false,
+      details: {
+        center: { lat: 10.12345678901, lng: -84.12345678901 },
+        radius: 56.42,
+      },
+    },
+  });
+
+  it("rounds a point, a polygon with a hole and a MultiPolygon to 6 decimals", () => {
+    const farms = [
+      pointFarm,
+      makeFineFarm([{ exterior: FINE_EXTERIOR, holes: [FINE_HOLE] }]),
+      makeFineFarm([{ exterior: FINE_EXTERIOR }, { exterior: FINE_HOLE }]),
+    ];
+    farms.forEach((farm) => {
+      const original = numbersOf(generateGeoJsonFeature(farm).geometry.coordinates);
+      const written = numbersOf(build(farm).geometry.coordinates);
+      expect(written).toHaveLength(original.length);
+      written.forEach((n, i) => {
+        expect(decimals(n)).toBeLessThanOrEqual(6);
+        expect(n).toBe(Math.round(original[i] * 1e6) / 1e6);
+      });
+    });
+  });
+
+  it("drops a vertex that collapses into the previous one, keeping at least 4", () => {
+    const farm = makeFineFarm([
+      {
+        exterior: [
+          [0, 0],
+          [0.01, 0],
+          [0.01000000004, 0.00000000004],
+          [0.01, 0.01],
+          [0, 0],
+        ],
+      },
+    ]);
+    const [ring] = build(farm).geometry.coordinates as number[][][];
+    expect(ring).toEqual([
+      [0, 0],
+      [0.01, 0],
+      [0.01, 0.01],
+      [0, 0],
+    ]);
+  });
+
+  it("keeps the ring closed when the vertex before the closing one collapses", () => {
+    const farm = makeFineFarm([
+      {
+        exterior: [
+          [0, 0],
+          [0.01, 0],
+          [0.01, 0.01],
+          [0.00000000004, 0.00000000004],
+          [0, 0],
+        ],
+      },
+    ]);
+    const [ring] = build(farm).geometry.coordinates as number[][][];
+    expect(ring).toEqual([
+      [0, 0],
+      [0.01, 0],
+      [0.01, 0.01],
+      [0, 0],
+    ]);
+  });
+});
+
+describe("generateGeoJsonFeature precision", () => {
+  it("keeps the vertices' full precision for the layer images", () => {
+    const farm = makeFineFarm([{ exterior: FINE_EXTERIOR }]);
+    const { geometry } = generateGeoJsonFeature(farm) as GeoJsonFeature;
+    expect(geometry.coordinates).toEqual([FINE_EXTERIOR]);
   });
 });
 
@@ -83,6 +247,16 @@ describe("the Area of a GeoJSON feature", () => {
     expect(Area).toBeCloseTo(6.707488, 6);
   });
 
+  it("is left out for a point whose area was assumed", () => {
+    const farm = makePointFarm(40000, true);
+    expect(generateGeoJsonFeature(farm).properties).not.toHaveProperty("Area");
+  });
+
+  it("is the declared hectares for a point whose area was not assumed", () => {
+    const farm = makePointFarm(25000, false);
+    expect(generateGeoJsonFeature(farm).properties.Area).toBe(2.5);
+  });
+
   it.each([-1, null])("is left out when the area is %s", (area) => {
     const farm = makeFarm();
     farm.polygon.area = area as number;
@@ -90,17 +264,25 @@ describe("the Area of a GeoJSON feature", () => {
   });
 });
 
-describe.each(TIME_ZONES)("the productionDate of a GeoJSON feature in %s", (zone) => {
+describe.each(TIME_ZONES)("the production period of a GeoJSON feature in %s", (zone) => {
   inTimeZone(zone);
 
-  it("is the calendar day of the stored date", () => {
-    const farm = makeFarm({ productionDate: new Date(2025, 0, 15).toISOString() });
-    expect(generateGeoJsonFeature(farm).properties.productionDate).toBe("2025-01-15");
+  it("is productionDate alone for a single day", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2025-01-15", end: "2025-01-15" },
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties.productionDate).toBe("2025-01-15");
+    expect(properties).not.toHaveProperty("productionDateEnd");
   });
 
-  it("is written as typed when it isn't a date", () => {
-    const farm = makeFarm({ productionDate: "15/01/2025" });
-    expect(generateGeoJsonFeature(farm).properties.productionDate).toBe("15/01/2025");
+  it("is productionDate and productionDateEnd for a range", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    const { properties } = generateGeoJsonFeature(farm);
+    expect(properties.productionDate).toBe("2024-01-01");
+    expect(properties.productionDateEnd).toBe("2024-06-30");
   });
 });
 
@@ -121,10 +303,10 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
   const categories = [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()];
 
   it("adds each layer's finding and result, named after its category, in Spanish", async () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       deforestationThresholdPercentage: 1,
       overlapThresholdPercentage: 0,
-    });
+    }));
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" }), makeFarm({ id: "F02" }), makeFarm({ id: "F03" })],
       [makeMapResults(1, { F01: 0.014, F02: 0.004, F03: null })],
@@ -145,6 +327,25 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       "Libre de deforestación",
       "Sin dato",
     ]);
+  });
+
+  it("writes a farm smaller than the layer's pixel as not assessable, in English", async () => {
+    const small = makeFarm({
+      id: "SMALL",
+      polygon: { ...makeFarm().polygon, area: 40 },
+    });
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [small],
+      [makeMapResults(1, { SMALL: 0 })],
+      [makeMap({ id: 1, alias: "GFW", pixelSize: 30 })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      await tFor("en"),
+      "en"
+    );
+    expect(data.features[0].properties).toMatchObject({
+      "Deforestation · GFW — % finding": "Not assessable at 30 m",
+      "Deforestation · GFW — Result": "Not assessable at 30 m",
+    });
   });
 
   it("reads a required category by what lies outside its layer, in English", async () => {

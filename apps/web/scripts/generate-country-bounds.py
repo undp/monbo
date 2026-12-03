@@ -1,10 +1,17 @@
-# Regenerates src/utils/countryBounds.json: each country's bounding box as
-# [west, south, east, north] in degrees, keyed by ISO 3166-1 alpha-2 code. The
-# manual farm modal opens its map on the selected country's box.
+# Regenerates two files from Natural Earth's admin-0 countries at 1:50m (public
+# domain). They only change if it does, so the app ships them:
 #
-# The source is Natural Earth's admin-0 countries at 1:50m (public domain). The
-# boxes only change if it does, so the app ships the JSON. To regenerate (from the
-# repo root), with the API's environment, which has geopandas:
+# - src/utils/countryBounds.json: each country's bounding box as
+#   [west, south, east, north] in degrees, keyed by ISO 3166-1 alpha-2 code. The
+#   manual farm modal opens its map on the selected country's box.
+# - apps/api/app/data/country_boundaries.geojson: every country's boundary, one
+#   feature per code (property `code`), which the API compares farms against. A
+#   code listed twice is dissolved into one geometry, coordinates are rounded to
+#   1e-4 degrees (about 11 m, far below the 1:50m error) and the file is compact
+#   and sorted by code.
+#
+# To regenerate (from the repo root), with the API's environment, which has
+# geopandas:
 #
 #   uv run --directory apps/api python -I ../web/scripts/generate-country-bounds.py
 #
@@ -15,7 +22,7 @@
 #   rule above, so Russia and Fiji end at 180°. One that still spans it (Kiribati)
 #   gets the narrower box across it, with its west greater than its east, as Google
 #   Maps' LatLngBounds takes it.
-# - Values are rounded outwards to 2 decimals.
+# - Box values are rounded outwards to 2 decimals.
 
 import json
 import math
@@ -25,6 +32,7 @@ import warnings
 from pathlib import Path
 
 import geopandas
+import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 
 SOURCE_URL = (
@@ -33,6 +41,10 @@ SOURCE_URL = (
 MIN_ISLAND_SHARE = 0.05
 MAX_ISLAND_DISTANCE = 3  # degrees from the largest polygon's box
 TARGET = Path(__file__).resolve().parent.parent / "src/utils/countryBounds.json"
+BOUNDARIES_TARGET = (
+    Path(__file__).resolve().parents[2] / "api/app/data/country_boundaries.geojson"
+)
+BOUNDARIES_PRECISION = 1e-4  # degrees
 
 
 def parts(geometry) -> list[Polygon]:
@@ -79,6 +91,31 @@ def bounds(polygons: list[Polygon]) -> list[float]:
     ]
 
 
+def boundary_features(countries) -> list[dict]:
+    features = []
+    for code, group in sorted(countries.groupby("ISO_A2_EH")):
+        geometries = [
+            geometry
+            for geometry in group.geometry
+            if geometry is not None and not geometry.is_empty
+        ]
+        if not geometries:
+            continue
+        geometry = shapely.set_precision(
+            shapely.union_all(geometries), BOUNDARIES_PRECISION
+        )
+        if not geometry.is_valid:
+            geometry = shapely.make_valid(geometry)
+        features.append(
+            {
+                "type": "Feature",
+                "properties": {"code": code},
+                "geometry": shapely.geometry.mapping(geometry),
+            }
+        )
+    return features
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
         archive = Path(directory) / "countries.zip"
@@ -90,6 +127,7 @@ def main() -> None:
         countries = geopandas.read_file(archive, columns=["ISO_A2_EH"])
 
     countries = countries[countries["ISO_A2_EH"].str.fullmatch(r"[A-Z]{2}")]
+    features = boundary_features(countries)
     # A code listed twice (Australia and its territories) keeps the larger. Areas in
     # square degrees: only compared, so the projection doesn't matter.
     with warnings.catch_warnings():
@@ -107,6 +145,16 @@ def main() -> None:
         json.dumps(dict(sorted(result.items())), separators=(",", ":")) + "\n"
     )
     print(f"Wrote {len(result)} country boxes to {TARGET}")
+
+    BOUNDARIES_TARGET.parent.mkdir(parents=True, exist_ok=True)
+    BOUNDARIES_TARGET.write_text(
+        json.dumps(
+            {"type": "FeatureCollection", "features": features},
+            separators=(",", ":"),
+        )
+        + "\n"
+    )
+    print(f"Wrote {len(features)} country boundaries to {BOUNDARIES_TARGET}")
 
 
 if __name__ == "__main__":

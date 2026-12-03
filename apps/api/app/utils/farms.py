@@ -181,7 +181,13 @@ def _geojson_polygon(rings: object) -> Polygon:
     for ring in rings:
         if not isinstance(ring, list):
             raise ValueError("Each ring in a GeoJSON polygon must be an array")
-        parsed.append([_position(coordinate) for coordinate in ring])
+        positions = [_position(coordinate) for coordinate in ring]
+        if positions and positions[0] != positions[-1]:
+            raise ValueError(
+                "A GeoJSON linear ring must be closed: "
+                "its last position must equal its first"
+            )
+        parsed.append(positions)
     exterior, *holes = parsed
     return Polygon(exterior, holes)
 
@@ -246,7 +252,7 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
         producer=farm.producerName,
         producerId="",
         cropType=farm.cropType,
-        productionDate=farm.productionDate,
+        productionPeriod=farm.productionPeriod,
         production=farm.productionQuantity,
         productionQuantityUnit=farm.productionQuantityUnit,
         country=farm.country,

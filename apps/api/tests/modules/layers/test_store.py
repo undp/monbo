@@ -77,6 +77,41 @@ def test_default_root_reads_the_git_tracked_layers():
         set_layers_root(None)
 
 
+def test_the_git_tracked_layers_serve_their_coverage():
+    set_layers_root(None)
+    try:
+        listed = {entry["id"]: entry for entry in client.get("/maps").json()}
+    finally:
+        set_layers_root(None)
+
+    fields = ("periodStart", "periodEnd", "datasetVersion", "datasetReleaseDate")
+    assert [listed[0][field] for field in fields] == [
+        "2021-01-01",
+        "2023-12-31",
+        "GFC-2023-v1.11",
+        None,
+    ]
+    assert [listed[1][field] for field in fields] == [
+        "2021-01-01",
+        "2023-12-31",
+        "TMF v1_2023",
+        None,
+    ]
+    national_periods = {
+        2: ("2020-01-01", "2022-12-31"),
+        3: ("2020-01-01", "2023-12-31"),
+        4: ("2020-01-01", "2023-12-31"),
+        5: ("2021-01-01", "2022-12-31"),
+    }
+    for national, (start, end) in national_periods.items():
+        assert [listed[national][field] for field in fields] == [
+            start,
+            end,
+            None,
+            None,
+        ]
+
+
 def test_custom_root_serves_only_its_enabled_layers(maps_root):
     maps_root.write_index([GFW, DISABLED])
     maps_root.write_raster("gfw-v1.tif")

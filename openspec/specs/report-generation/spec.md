@@ -596,3 +596,171 @@ language, and SHALL NOT name a single layer category.
 - **WHEN** the UI is in English and the user downloads the complete report
 - **THEN** the file is saved as `monbo-report.pdf`
 
+### Requirement: The farm sheet says when a point's area was assumed
+
+On a farm's sheet of the report, "Superficie total (ha)" SHALL show the area the analysis used. When the farm is a point whose `polygon.areaEstimated` is true, the sheet SHALL add, below that value, "Área supuesta: 4 ha, no declarada" in Spanish and "Assumed area: 4 ha, not declared" in English, with the number taken from the farm's area. A point with a declared area, and a polygon farm, SHALL NOT show that line.
+
+#### Scenario: Point without a declared area
+
+- **WHEN** the report includes a point farm with `area` 40,000 m² and `areaEstimated` true, in Spanish
+- **THEN** its sheet shows "4,00" under "Superficie total (ha)" and the line "Área supuesta: 4 ha, no declarada"
+
+#### Scenario: Point with a declared area
+
+- **WHEN** the report includes a point farm of 2.5 ha with `areaEstimated` false
+- **THEN** its sheet shows "2,50" and no assumed-area line
+
+#### Scenario: In English
+
+- **WHEN** the same assumed point is in an English report
+- **THEN** the line reads "Assumed area: 4 ha, not declared"
+
+### Requirement: A point's image draws the circle that was analysed
+
+`POST /layer_analysis/generate-image` SHALL accept `pointRadiusMeters`, a number of meters greater than 0 and at most 10,000. When the feature is a point, it SHALL draw the point as the circle of that radius, and SHALL answer 400 when `pointRadiusMeters` is missing. A value out of range SHALL be rejected with 422. For a polygon, `pointRadiusMeters` SHALL be ignored. The web SHALL send, for every image of a point farm, the farm's `polygon.details.radius`: the same radius the analysis measured.
+
+#### Scenario: A point without a declared area
+
+- **WHEN** the report asks for the image of a point farm analysed as 4 ha
+- **THEN** the request carries `pointRadiusMeters` 112.84, and the image draws a circle of 112.84 m around the point
+
+#### Scenario: A point without a radius
+
+- **WHEN** `generate-image` receives a point feature without `pointRadiusMeters`
+- **THEN** it answers 400 and generates no image
+
+#### Scenario: A polygon
+
+- **WHEN** `generate-image` receives a polygon feature, with or without `pointRadiusMeters`
+- **THEN** it draws the polygon as today
+
+### Requirement: A report belongs to one analysis run
+
+Every PDF the report page renders (the preview, the complete report, each PDF of the separated
+reports and of a large report's ZIP) SHALL be rendered for the analysis run of the results it
+shows, and SHALL receive that run's ID and instant. Two PDFs rendered from the same run SHALL carry
+the same ID, whatever farms or layers they include. A PDF rendered for one run SHALL NOT be reused
+after a new analysis. The report ZIPs SHALL carry the run's ID in their ZIP comment; their file
+names SHALL stay as "Report downloads are named for Monbo" states.
+
+#### Scenario: Preview and download of the same run
+
+- **WHEN** the user renders the preview, then downloads the complete report and the separated
+  reports of the same analysis
+- **THEN** every render request carries the same run ID
+
+#### Scenario: A new analysis
+
+- **WHEN** the user downloads the report, runs a new analysis on the same farms and layers, and
+  downloads the report again
+- **THEN** the second report is rendered again, with the new run's ID
+
+#### Scenario: ZIP comment
+
+- **WHEN** the user downloads the separated reports, or a large report's ZIP
+- **THEN** the ZIP is still saved as `monbo-reports.zip`, and its comment holds the run's ID
+
+### Requirement: Every page of the report names its analysis
+
+Every page of every PDF of the report (the complete report, each PDF of the separated reports and
+of a large report's ZIP, and the preview) SHALL show the analysis ID. The cover SHALL show it at its
+top right ("ANÁLISIS N° <ID>" / "ANALYSIS NO. <ID>"). Every other page SHALL show it in its footer,
+under "Página X de Y" / "Page X of Y", as "ID del análisis: <ID>" / "Analysis ID: <ID>" on one line;
+the footer SHALL show nothing else (no "Análisis realizado por" and no logo).
+
+#### Scenario: Complete report
+
+- **WHEN** the user downloads the complete report of an analysis with ID `3f0c…`
+- **THEN** the cover reads "ANÁLISIS N° 3f0c…" and every other page's footer reads "Página X de Y" and "ID del análisis: 3f0c…", and nothing else
+
+#### Scenario: Two PDFs of the same analysis
+
+- **WHEN** the user downloads the complete report and then the separated reports of the same
+  analysis
+- **THEN** every page of both carries the same analysis ID
+
+### Requirement: The PDF's properties name its analysis
+
+Every PDF of the report SHALL set its document properties: the title "Reporte de análisis
+territorial" / "Territorial analysis report", a subject with the analysis ID ("ID del análisis:
+<ID>"), the analysis ID as keywords, and "Monbo <version>" as creator, with the version that
+`GET /config` reported.
+
+#### Scenario: Properties of the complete report
+
+- **WHEN** the user opens the properties of `monbo-report.pdf` of an analysis with ID `3f0c…`
+  generated with Monbo 2.1.0
+- **THEN** its subject reads "ID del análisis: 3f0c…", its keywords hold `3f0c…`, and its creator
+  is "Monbo 2.1.0"
+
+### Requirement: The report labels each layer with its coverage period
+
+The report SHALL label every layer with its coverage period, as the territorial-analysis requirement
+"Every layer is labelled with its coverage period" defines it: under the layer's name in each farm
+sheet's results, in the period column of the methodology's layers table, and in a "Período de
+cobertura" row of the layer's scope page. It SHALL NOT print a layer's `baseline` and
+`comparedAgainst` years as its period.
+
+#### Scenario: GFW and TMF in Colombia
+
+- **WHEN** a report is built for a farm in CO with GFW and TMF, both with `periodStart`
+  "2021-01-01" and `periodEnd` "2023-12-31"
+- **THEN** the farm sheet, the layers table and both scope pages label them "2021–2023", and
+  "2020–2023" appears nowhere in the report
+
+#### Scenario: A layer without coverage dates
+
+- **WHEN** the report includes IDEAM with `baseline` 2020, `comparedAgainst` 2023 and no coverage
+  dates
+- **THEN** its farm-sheet row reads "Período de cobertura: no informado por la fuente", its cell in
+  the layers table and its scope-page row read "No informado por la fuente"
+
+#### Scenario: English report
+
+- **WHEN** the same report is built in English
+- **THEN** the unknown period reads "Coverage period: not reported by the source"
+
+### Requirement: The farm sheet shows the farm's country alert
+
+An analysis SHALL record the country alerts that its validation returned for the farms it analysed. On a farm's sheet of the report, "País / Región" SHALL add, below its value, the farm's alert followed by the approximate-border caveat: "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m).", "Fuera del país declarado (ningún país). Límite aproximado (Natural Earth 1:50m)." or "Cruza la frontera (CO, EC). Límite aproximado (Natural Earth 1:50m).", and in English "Outside the declared country (detected: PE). Approximate border (Natural Earth 1:50m)." and its counterparts. A farm without an alert SHALL show no such line. The full report, the per-farm reports and the large report's preview SHALL show the same alerts.
+
+#### Scenario: A farm outside its declared country
+
+- **WHEN** the analysis's validation had an `outside_declared_country` alert with `detectedCountry` `PE` for F09, in Spanish
+- **THEN** F09's sheet shows, under "País / Región", "Fuera del país declarado (detectado: PE). Límite aproximado (Natural Earth 1:50m)."
+
+#### Scenario: A farm across a border
+
+- **WHEN** the analysis's validation had a `crosses_border` alert for F08 declared `CO` with `otherCountries` `["EC"]`, in English
+- **THEN** F08's sheet shows "Crosses the border (CO, EC). Approximate border (Natural Earth 1:50m)."
+
+#### Scenario: A farm without an alert
+
+- **WHEN** a farm had no country alert
+- **THEN** its sheet shows only its country and region
+
+#### Scenario: A direct entry
+
+- **WHEN** farms are analysed without stage 1 and the validation made for the analysis returns an alert for one of them
+- **THEN** that farm's sheet shows the alert
+
+#### Scenario: Per-farm reports
+
+- **WHEN** the report is downloaded as one PDF per farm
+- **THEN** each farm's PDF shows the same alert as its sheet in the full report
+
+### Requirement: The report does not list the farms left out of the analysis
+
+The report SHALL NOT have a section listing the farms the analysis left out. A farm the analysis left out SHALL have no farm sheet and no
+map page, in the single PDF and in every PDF of the separated reports and of a large report's ZIP.
+
+#### Scenario: A self-intersecting farm
+
+- **WHEN** 10 farms were uploaded, F10 crosses itself and the analysis left it out
+- **THEN** no page of the report mentions F10
+
+#### Scenario: A large report's ZIP
+
+- **WHEN** a large report is downloaded as a ZIP and the analysis left F10 out
+- **THEN** no PDF of the ZIP mentions F10
+

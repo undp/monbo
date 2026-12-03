@@ -37,9 +37,7 @@
   },
   "phrases": {
     "downloadGeojson": "Download GeoJSON",
-    "analysisPerformedBy": "Analysis performed by",
     "originCountry": "Origin country",
-    "reportDate": "Report date",
     "noDocumentation": "Not available"
   },
   "buttons": {
@@ -82,23 +80,19 @@
     "production": "Production",
     "productionQuantity": "Production (q)",
     "productionDate": "Production Date",
+    "productionPeriodRange": "{{start}} to {{end}}",
     "country": "Country",
     "region": "Region",
-    "totalArea": "Total Area (ha)"
+    "totalArea": "Total area"
   },
   "coverPage": {
     "titleFirstLine": "Territorial",
     "titleSecondLine": "analysis report",
-    "polygons": "Polygons",
+    "analysisNumber": "Analysis No.",
+    "imageCaption": "Illustrative image · not the analysed polygons",
     "includesTitle": "This report includes",
     "layerCount_one": "{{count}} layer",
-    "layerCount_other": "{{count}} layers",
-    "indexTitle": "Contents",
-    "index": {
-      "farmSheets": "Sheets and results per polygon",
-      "methodology": "Methodology",
-      "scope": "Scope and limits of the layers"
-    }
+    "layerCount_other": "{{count}} layers"
   },
   "zipProgress": {
     "title": "Generating the ZIP",
@@ -114,7 +108,8 @@
     "finding": "Finding",
     "categoriesWithoutFindings_one": "{{ok}} of {{count}} category without findings",
     "categoriesWithoutFindings_other": "{{ok}} of {{count}} categories without findings",
-    "document": "Document {{number}}"
+    "document": "Document {{number}}",
+    "assumedArea": "Assumed area: {{area}} ha, not declared"
   },
   "mapPage": {
     "eyebrow": "Layer map",
@@ -141,9 +136,30 @@
     "polarityRequired": "Not coinciding with the layer",
     "noCategoryText": "This layer's category is no longer available: its results are shown as “No data”.",
     "layersTitle": "Layers used",
-    "periodColumn": "Period"
+    "periodColumn": "Period",
+    "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
   },
   "scope": {
     "title": "Scope and limits of the layers"
+  },
+  "productionCoverage": {
+    "incomplete_one": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
+    "incomplete_other": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
+    "unknown": "Layer coverage not reported by the source: it can't be compared with the production date."
+  },
+  "traceability": {
+    "analysisId": "Analysis ID",
+    "analysisDate": "Analysis date",
+    "monboVersion": "Monbo version",
+    "datasetVersion": "Dataset version",
+    "datasetReleaseDate": "Dataset release date",
+    "notReported": "Not reported by the source",
+    "satelliteSource": "Background image: Google Maps. Google does not report when this image was captured.",
+    "pdfTitle": "Territorial analysis report"
+  },
+  "subPixel": {
+    "category": "Not assessable",
+    "rowNote": "The plot is smaller than one pixel of this layer ({{size}} × {{size}} m). Verify it with higher-resolution imagery.",
+    "methodText": "A plot smaller than one pixel of a layer (for example, under 900 m² with 30 m pixels) is \"Not assessable\" in that layer: the layer cannot tell where in the pixel the loss is. It counts as missing data, never as no loss, and should be verified with higher-resolution imagery."
   }
 }

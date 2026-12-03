@@ -7,8 +7,18 @@ import { useSelectedMap } from "./useSelectedMapName";
 const withMaps = makeDataContext({
   territorialAnalysisParams: {
     polygonsSubset: "valid",
+    excludedFarms: [],
+    countryAlerts: [],
     selectedMaps: [
-      makeMap({ id: 1, name: "Global Forest Watch", alias: "GFW", version: 3 }),
+      makeMap({
+        id: 1,
+        name: "Global Forest Watch",
+        alias: "GFW",
+        version: 3,
+        periodStart: "2021-01-01",
+        periodEnd: "2023-12-31",
+        contentDate: "Datos entre 2000 y 2023",
+      }),
       makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF", baseline: 2019 }),
     ],
   },
@@ -32,6 +42,9 @@ describe("useSelectedMap", () => {
       alias: "GFW",
       baseline: 2020,
       comparedAgainst: 2023,
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+      contentDate: "Datos entre 2000 y 2023",
       version: 3,
     });
   });
@@ -45,6 +58,9 @@ describe("useSelectedMap", () => {
       alias: "",
       baseline: null,
       comparedAgainst: null,
+      periodStart: null,
+      periodEnd: null,
+      contentDate: null,
       version: null,
     });
   });

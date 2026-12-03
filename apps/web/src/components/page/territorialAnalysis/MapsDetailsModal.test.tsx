@@ -10,7 +10,7 @@ import { MapsDetailsModal } from "./MapsDetailsModal";
 
 const contextWith = (selectedMaps: MapData[]): DataContextValue =>
   makeDataContext({
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps, excludedFarms: [], countryAlerts: [] },
   });
 
 const renderModal = async (selectedMaps: MapData[]) => {

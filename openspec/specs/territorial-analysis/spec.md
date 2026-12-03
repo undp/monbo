@@ -28,8 +28,9 @@ returns them. The section SHALL link "Cómo leer cada capa" to the methodology p
 tab. Each category SHALL be a card with its icon, color, name and description in the UI language,
 how many of its layers are ticked out of how many it has ("3 de 3 capas"), and a button that ticks
 all its layers ("Seleccionar todas") or, when all are ticked, unticks them ("Quitar todas"). Each
-layer SHALL be a card with a checkbox, its name and, when known, its source, its period
-(`baseline → comparedAgainst`) and its resolution. The resolution SHALL be shown short ("30 × 30
+layer SHALL be a card with a checkbox, its name and, when known, its source, its coverage
+period (as the requirement "Every layer is labelled with its coverage period" defines it) and
+its resolution. The resolution SHALL be shown short ("30 × 30
 m" for "30 x 30 metros (correspondiente a…)"), with the full text in a tooltip when it was
 shortened; no badge SHALL be in uppercase. A ticked layer's card SHALL be outlined in the flow's
 blue with a checked box; an unticked card SHALL stay neutral, also on hover. A category with no
@@ -60,36 +61,53 @@ the analysis.
 - **WHEN** a layer's resolution is "30 x 30 metros (correspondiente a la resolución de Landsat)"
 - **THEN** its badge reads "30 × 30 m" and its tooltip the full text
 
+#### Scenario: Period of a layer card
+
+- **WHEN** GFW has `periodStart` "2021-01-01" and `periodEnd` "2023-12-31", and IDEAM has `baseline`
+  2020 and `comparedAgainst` 2023 but no coverage dates
+- **THEN** the GFW card reads "2021–2023" and the IDEAM card reads "Período de cobertura: no
+  informado por la fuente", never "2020 → 2023"
+
 ### Requirement: The polygon subset is chosen on the page
 
 The stage 2 selection page SHALL show, above the layers, a banner with how many polygons the
 analysis will use and a "Ver polígonos" link:
 - When validation results exist, the banner SHALL let the user choose between the valid polygons
-  and all of them, with the valid ones selected by default. With the valid ones, it SHALL name the
-  polygons left out (up to three IDs, then how many more). "Ver polígonos" SHALL go to
+  and all of them, with the valid ones selected by default. "All" SHALL mean every polygon that can
+  be analysed: every polygon except the ones with a geometry error. The banner SHALL name the
+  polygons left out (up to three IDs, then how many more): with the valid ones, every polygon that
+  is not valid; with all of them, the polygons with a geometry error. "Ver polígonos" SHALL go to
   `/polygons-validation`.
 - Without validation results, the banner SHALL only inform: the analysis uses every loaded
-  polygon, and they were not validated. "Ver polígonos" SHALL go to
-  `/territorial-analysis/upload-data`, with the list as the user left it.
+  polygon, they were not validated, and the ones with a geometry error will be left out when the
+  analysis starts. "Ver polígonos" SHALL go to `/territorial-analysis/upload-data`, with the list as
+  the user left it.
 
 The analysis SHALL use the subset shown on the page when it starts.
 
 #### Scenario: After a validation
 
-- **WHEN** 5 polygons were validated and CO-0005 is not valid
+- **WHEN** 5 polygons were validated and CO-0005 is not valid because it overlaps another polygon
 - **THEN** the banner says the analysis will use the 4 valid polygons, that CO-0005 is left out,
   and offers all (5) instead
 
+#### Scenario: All polygons with a geometry error
+
+- **WHEN** 5 polygons were validated, CO-0005 crosses itself, and the user chooses all polygons
+- **THEN** the banner offers all (4), says the analysis will use 4 polygons and that CO-0005 is
+  left out for its geometry
+
 #### Scenario: Choosing all polygons
 
-- **WHEN** the user chooses all polygons and presses "Analizar"
+- **WHEN** 5 polygons were validated without geometry errors, and the user chooses all polygons and
+  presses "Analizar"
 - **THEN** the results show the 5 polygons
 
 #### Scenario: Without a validation
 
 - **WHEN** the user uploaded 6 polygons on stage 2 without validating them
-- **THEN** the banner says the analysis will use the 6 polygons, that they were not validated, and
-  offers no choice
+- **THEN** the banner says the analysis will use the 6 polygons, that they were not validated and
+  that polygons with a geometry error will be left out, and offers no choice
 
 #### Scenario: Seeing the polygons after a validation
 
@@ -592,4 +610,142 @@ result for it) and lists the IDs of those farms, at most 10, followed by how man
 
 - **WHEN** 25 farms are "sin dato" in a category
 - **THEN** the hint lists 10 IDs and "y 15 más"
+
+### Requirement: A farm with a geometry error is never analysed
+
+A farm with a geometry error SHALL NOT be sent to `POST /layer_analysis/analyze`, whatever subset
+the user chose. A geometry error is any validation inconsistency of the farm other than `overlap`.
+When the farms were not validated (direct entry to stage 2), "Analizar" SHALL first send them to
+`POST /polygons_validation/validate` and exclude the farms with a geometry error, ignoring overlaps;
+that validation SHALL NOT replace or create the stage 1 results, and its usage headers SHALL name
+the `deforestation-analysis` module. If that validation fails, no analysis SHALL be requested and
+the page SHALL show the analysis error, as when the analysis fails.
+
+Each analysis SHALL keep, with its results, the farms it left out and why: a geometry error (with
+the inconsistency), or an overlap left out by the valid subset. The results page and the report
+SHALL show only the farms that were analysed. If every farm would be left out, no analysis SHALL be
+requested, and the page SHALL say that no polygon can be analysed.
+
+#### Scenario: All polygons with a self-intersection
+
+- **WHEN** 10 polygons were validated, F10 crosses itself, and the user chooses all polygons and
+  presses "Analizar"
+- **THEN** the analysis request has 9 farms, without F10, and the analysis keeps F10 as left out
+  for its geometry error
+
+#### Scenario: Valid polygons with an overlap
+
+- **WHEN** 10 polygons were validated, F03 overlaps F04 without a manual validation, F10 crosses
+  itself, and the user analyses the valid polygons
+- **THEN** the request has F01, F02 and F05 to F09, and the analysis keeps F03 and F04 as left out
+  for their overlap and F10 for its geometry error
+
+#### Scenario: A polygon validated manually
+
+- **WHEN** F03 was validated manually over its overlap and the user analyses the valid polygons
+- **THEN** F03 is in the request and is not left out
+
+#### Scenario: Direct entry with a self-intersection
+
+- **WHEN** the user uploaded 6 polygons on stage 2 without validating them, P06 crosses itself, and
+  the user presses "Analizar"
+- **THEN** the web validates the 6 polygons first, the analysis request has 5 farms without P06,
+  the analysis keeps P06 as left out for its geometry error, and "Ver polígonos" still goes to
+  `/territorial-analysis/upload-data`
+
+#### Scenario: Direct entry with an overlap
+
+- **WHEN** the user uploaded 2 overlapping polygons on stage 2 without validating them and presses
+  "Analizar"
+- **THEN** both are in the analysis request and none is left out
+
+#### Scenario: The validation fails on a direct entry
+
+- **WHEN** the validation request before a direct-entry analysis fails
+- **THEN** no analysis is requested, the analysis error is shown, and "Analizar" retries
+
+#### Scenario: Nothing can be analysed
+
+- **WHEN** every loaded polygon has a geometry error and the user presses "Analizar"
+- **THEN** no analysis is requested and the page says that no polygon can be analysed
+
+#### Scenario: Results after the analysis
+
+- **WHEN** F10 was left out of an analysis for its geometry error
+- **THEN** the results table, the map and the report's farm list don't show F10
+
+### Requirement: Each analysis is a run with its own ID
+
+Every analysis that succeeds (the first one, a re-run of a draft, or a recalculation after a layer
+changed) SHALL create a new analysis run: a random version 4 UUID and the instant the analysis
+response arrived, both generated in the browser. The run SHALL be kept in the flow's state
+together with the results it belongs to, and SHALL NOT be sent to or stored on the server. A new
+analysis SHALL replace the run; dropping the results (an invalidated analysis or a new flow) SHALL
+drop the run too. A failed or superseded analysis SHALL NOT create a run.
+
+#### Scenario: Two analyses
+
+- **WHEN** the user analyses the farms, goes back, changes the layers and analyses again
+- **THEN** each analysis has its own run, and the second run's ID differs from the first
+
+#### Scenario: Recalculation
+
+- **WHEN** a layer changed after the analysis and the user re-runs it
+- **THEN** the recalculated results come with a new run ID and the instant of the re-run
+
+#### Scenario: Failed analysis
+
+- **WHEN** the analysis request fails
+- **THEN** no run is created, and an earlier run, if any, is unchanged
+
+#### Scenario: New flow
+
+- **WHEN** the user starts a new flow after an analysis
+- **THEN** the run is dropped with the results
+
+### Requirement: Every layer is labelled with its coverage period
+
+A layer's coverage period SHALL be built from `periodStart` and `periodEnd` (ISO dates from
+`GET /maps`) and SHALL show only their years: "2021–2023" when both are known and fall in different
+years, "2021" when both fall in the same year, "Desde 2021" when only the start is known and "Hasta
+2023" when only the end is known. A layer with `baseline` and `comparedAgainst` (a layer of a temporal
+category) and neither date SHALL read "no informado por la fuente", standing alone as "Período de
+cobertura: no informado por la fuente"; it SHALL NOT fall back to its `baseline` and
+`comparedAgainst` years. A layer without years and without coverage dates (a layer of a category that
+is not temporal) SHALL show its `contentDate`, as before, or nothing when it has none. The same rule
+SHALL apply in every place of the public app and the report that shows a layer's period, in Spanish
+and English.
+
+#### Scenario: GFW with its coverage
+
+- **WHEN** GFW has `baseline` 2020, `comparedAgainst` 2023, `periodStart` "2021-01-01" and
+  `periodEnd` "2023-12-31"
+- **THEN** its period reads "2021–2023"
+
+#### Scenario: A national layer without coverage
+
+- **WHEN** IDEAM has `baseline` 2020, `comparedAgainst` 2023 and `periodStart` and `periodEnd` null
+- **THEN** its period reads "no informado por la fuente" and "2020" appears nowhere in it
+
+#### Scenario: Only one date known
+
+- **WHEN** a layer has `periodStart` "2021-01-01" and `periodEnd` null
+- **THEN** its period reads "Desde 2021" in Spanish and "From 2021" in English
+
+#### Scenario: A layer of a non-temporal category
+
+- **WHEN** a protected-areas layer has no years, no coverage dates and `contentDate` "2023"
+- **THEN** its period reads "2023"
+
+### Requirement: The map legend states the layer's coverage period
+
+The map view's legend SHALL state the selected layer's coverage period as "Período de cobertura:
+2021–2023" (or "Período de cobertura: no informado por la fuente") when the layer has years, instead
+of "Línea base de 2020 comparada con datos de 2023". A layer without years SHALL show no period line,
+as before.
+
+#### Scenario: Legend of GFW
+
+- **WHEN** the map view shows GFW with `periodStart` "2021-01-01" and `periodEnd` "2023-12-31"
+- **THEN** the legend reads "Período de cobertura: 2021–2023" and not "Línea base de 2020"
 

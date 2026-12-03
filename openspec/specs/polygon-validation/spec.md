@@ -63,7 +63,7 @@ An overlap's `area`, `center`, `percentage` and `paths` SHALL come from the poly
 
 ### Requirement: A farm's geometry never fails the validation
 
-A problem in a farm's geometry SHALL be reported as an inconsistency of that farm, and SHALL NOT make the request fail. A polygon with no vertices SHALL be reported as `empty_polygon`. A polygon that is invalid SHALL be reported as `invalid_geometry` with a readable `reason`. This includes a polygon with fewer than 3 distinct vertices, a hole that is not inside its part's exterior, and parts of the same farm that overlap each other. Its farm SHALL be `NOT_VALID`. A farm whose `type` doesn't match its `details` SHALL still be rejected with a 400, as it is a malformed request rather than a bad geometry.
+A problem in a farm's geometry SHALL be reported as an inconsistency of that farm, and SHALL NOT make the request fail. A polygon with no vertices SHALL be reported as `empty_polygon`, also when it arrives with no `details` at all (`details: null`), which is how `/farms/parse` returns an empty WKT or GeoJSON geometry such as `POLYGON EMPTY`; such a farm SHALL be left out of the other checks. A polygon that is invalid SHALL be reported as `invalid_geometry` with a readable `reason`. This includes a polygon with fewer than 3 distinct vertices, a hole that is not inside its part's exterior, and parts of the same farm that overlap each other. A polygon with holes SHALL be reported as `polygon_with_holes`. Its farm SHALL be `NOT_VALID`. A farm whose `type` doesn't match its `details` (point details on a polygon, polygon details or no details on a point) SHALL still be rejected with a 400, as it is a malformed request rather than a bad geometry.
 
 #### Scenario: Polygon with a single vertex
 
@@ -103,7 +103,22 @@ A problem in a farm's geometry SHALL be reported as an inconsistency of that far
 #### Scenario: Valid farm with a hole and two parts
 
 - **WHEN** a farm has two separate parts, one of them with a hole inside its exterior
+- **THEN** it is reported as `polygon_with_holes` with `holes` 1, no `invalid_geometry` is reported for it, and it is `NOT_VALID`
+
+#### Scenario: Two separate parts without holes
+
+- **WHEN** a farm has two separate parts and no holes
 - **THEN** no geometry inconsistency is reported for it
+
+#### Scenario: Polygon parsed from an empty geometry
+
+- **WHEN** a batch has a polygon farm with `details: null` (parsed from `POLYGON (EMPTY)`) and a valid farm
+- **THEN** the response is 200, the empty farm has an `empty_polygon` inconsistency and is `NOT_VALID`, and the valid farm is `VALID`
+
+#### Scenario: Point without details
+
+- **WHEN** a point farm arrives with `details: null`
+- **THEN** the response is 400
 
 ### Requirement: Polygon coordinates from WKT and GeoJSON
 
@@ -172,4 +187,140 @@ Overlaps between farms SHALL be computed on each farm's full geometry, with its 
 
 - **WHEN** farm A has a hole, and farm B lies inside A's exterior and covers the hole entirely
 - **THEN** the overlap has one part, whose exterior is B's outline and whose hole is A's hole, and its area excludes the hole
+
+### Requirement: A farm with holes is flagged
+
+`POST /polygons_validation/validate` SHALL report a `polygon_with_holes` inconsistency for every polygon farm with at least one hole in any of its parts, since TRACES rejects polygons with holes. Its `data` SHALL carry `holes`, the number of holes across all the farm's parts. Its farm SHALL be `NOT_VALID`. The farm's geometry SHALL NOT change: its holes stay in `details.parts`, are subtracted from its area and take part in the overlap check as today. A point farm and a polygon farm without holes SHALL NOT get this inconsistency.
+
+#### Scenario: Polygon with one hole
+
+- **WHEN** a polygon farm has one part with one hole inside its exterior
+- **THEN** the response is 200, with a `polygon_with_holes` inconsistency for that farm whose `holes` is 1, and the farm is `NOT_VALID`
+
+#### Scenario: Holes in two parts
+
+- **WHEN** a MultiPolygon farm has two parts, with one hole in each
+- **THEN** one `polygon_with_holes` inconsistency is reported for the farm, with `holes` 2
+
+#### Scenario: Polygon without holes
+
+- **WHEN** a polygon farm has no holes and no other problem
+- **THEN** no inconsistency is reported for it and it is `VALID`
+
+#### Scenario: A farm inside another's hole
+
+- **WHEN** a farm lies entirely inside the hole of another farm
+- **THEN** the farm with the hole gets a `polygon_with_holes` inconsistency, and no overlap is reported for the pair
+
+### Requirement: Every ring of a polygon is closed
+
+A polygon ring SHALL be closed in the input: its last position SHALL equal its first. `/farms/parse` SHALL reject a farm with an open ring as invalid coordinates (400 "Invalid farm coordinates: …"), in WKT and in a GeoJSON coordinate array alike. The API SHALL NOT close an open ring on its own.
+
+#### Scenario: Open WKT ring
+
+- **WHEN** a farm's coordinates are `POLYGON ((0 0, 1 0, 1 1, 0 1))`
+- **THEN** `/farms/parse` answers 400 with an invalid coordinates message
+
+#### Scenario: Open GeoJSON ring
+
+- **WHEN** a farm's coordinates are the GeoJSON array `[[[0, 0], [1, 0], [1, 1], [0, 1]]]`
+- **THEN** `/farms/parse` answers 400 with an invalid coordinates message that says the ring is not closed, instead of accepting a closed polygon
+
+#### Scenario: Open GeoJSON hole
+
+- **WHEN** a farm's GeoJSON coordinates have a closed exterior and a hole whose last position differs from its first
+- **THEN** `/farms/parse` answers 400 with an invalid coordinates message
+
+#### Scenario: Closed GeoJSON ring
+
+- **WHEN** a farm's GeoJSON ring repeats its first position at the end
+- **THEN** the farm is accepted as today
+
+### Requirement: A point over 4 ha must be declared as a polygon
+
+`POST /polygons_validation/validate` SHALL report a point farm whose area is over 4 ha as an inconsistency of type `point_area_over_limit` for that farm, with `data.areaHectares` (the point's area, π·radius², in hectares, rounded up to 2 decimals so a flagged point never shows 4) and `data.maxAreaHectares` (4). The area SHALL be judged from the point's radius against the radius of a 4 ha circle as the API rounds it (112.84 m), so a point declared as exactly 4 ha, or given the 4 ha default, is not reported. The farm SHALL be `NOT_VALID`. A point whose radius is at most 10,000 m SHALL still take part in the overlap check. A point whose radius is over 10,000 m SHALL get the same `point_area_over_limit` inconsistency, with its area computed the same way, without its circle being built: it SHALL be left out of the overlap and geometry checks, and the other farms of the request SHALL be validated as usual. A point radius that is not a finite number, is 0 or less, or whose area overflows SHALL make the request a 400. A polygon farm SHALL never get this inconsistency, whatever its area.
+
+#### Scenario: A 5 ha point
+
+- **WHEN** a point farm of 5 ha (radius 126.16 m) is validated
+- **THEN** the response has a `point_area_over_limit` inconsistency for it with `areaHectares` 5 and `maxAreaHectares` 4, and the farm is `NOT_VALID`
+
+#### Scenario: A 4 ha point
+
+- **WHEN** a point farm declared as 4 ha (radius 112.84 m), or without an area, is validated
+- **THEN** no `point_area_over_limit` inconsistency is reported for it
+
+#### Scenario: A point past the radius cap
+
+- **WHEN** a polygon farm and a point farm with a radius of 20,000 m are validated together
+- **THEN** the point gets a `point_area_over_limit` inconsistency with `areaHectares` 125,663.71, it is `NOT_VALID`, no overlap is reported for it, and the polygon is `VALID`
+
+#### Scenario: A point radius that can't be measured
+
+- **WHEN** a point farm's radius is `NaN`, infinite, 0, negative or `1e200`
+- **THEN** the response is 400
+
+#### Scenario: A large polygon
+
+- **WHEN** a polygon farm of 54 ha is validated
+- **THEN** no `point_area_over_limit` inconsistency is reported for it
+
+### Requirement: A farm's location is checked against its declared country
+
+Each farm in the body of `POST /polygons_validation/validate` MAY carry `country`, its declared country of production as an ISO 3166-1 alpha-2 code; a value that is not two uppercase letters SHALL make the request a 422. The API SHALL ship the admin-0 boundaries of every country from Natural Earth 1:50m and SHALL compare each farm that has a `country`, a non-empty valid geometry and a code present in those boundaries against them. The response SHALL always carry `countryAlerts`, a list with at most one alert per farm:
+
+- `outside_declared_country`, with `farmId`, `declaredCountry` and `detectedCountry`, when no part of the farm lies in the declared country. `detectedCountry` SHALL be the country holding the largest part of the farm, or `null` when no country holds any part of it.
+- `crosses_border`, with `farmId`, `declaredCountry` and `otherCountries`, when part of the farm lies in the declared country and part in at least one other. `otherCountries` SHALL list those other countries, the one holding the largest part first.
+
+Any part of the farm with an area in a country SHALL count, with no tolerance or buffer around the borders; only floating-point slivers under a millionth of the farm's area SHALL be ignored. A country alert SHALL NOT change the farm's status, SHALL NOT be reported in `inconsistencies`, and SHALL NOT change the overlap or geometry checks. A farm without `country`, with a code absent from the boundaries, with an empty or invalid geometry, or that can't be built SHALL get no country alert.
+
+#### Scenario: A farm in Peru declared in Colombia
+
+- **WHEN** a polygon farm entirely inside Peru is validated with `country` `CO`
+- **THEN** `countryAlerts` has an `outside_declared_country` alert for it with `declaredCountry` `CO` and `detectedCountry` `PE`, and the farm is `VALID`
+
+#### Scenario: A farm across the Ecuador–Colombia border
+
+- **WHEN** a polygon farm with parts on both sides of the Ecuador–Colombia border, as the boundaries draw it, is validated with `country` `CO`
+- **THEN** `countryAlerts` has a `crosses_border` alert for it with `declaredCountry` `CO` and `otherCountries` `["EC"]`, and the farm is `VALID`
+
+#### Scenario: A farm inside its declared country
+
+- **WHEN** a polygon farm inside Colombia is validated with `country` `CO`
+- **THEN** `countryAlerts` has no alert for it
+
+#### Scenario: A farm in the sea
+
+- **WHEN** a farm that lies in no country is validated with `country` `CO`
+- **THEN** it gets an `outside_declared_country` alert with `detectedCountry` `null`
+
+#### Scenario: A point farm
+
+- **WHEN** a point farm whose circle lies in Peru is validated with `country` `CO`
+- **THEN** it gets an `outside_declared_country` alert with `detectedCountry` `PE`
+
+#### Scenario: No declared country
+
+- **WHEN** a farm in Peru is validated without `country`
+- **THEN** `countryAlerts` is empty
+
+#### Scenario: An invalid geometry
+
+- **WHEN** a self-intersecting farm in Peru is validated with `country` `CO`
+- **THEN** it gets its `invalid_geometry` inconsistency and no country alert, and the response is 200
+
+#### Scenario: An alert next to an overlap
+
+- **WHEN** two overlapping farms in Peru are validated with `country` `CO`
+- **THEN** both get an `outside_declared_country` alert, the overlap is reported as usual, and both are `NOT_VALID` because of the overlap only
+
+#### Scenario: A malformed country code
+
+- **WHEN** a farm is validated with `country` `co`
+- **THEN** the response is 422
+
+#### Scenario: The document's test cases
+
+- **WHEN** the regression farms (the document's F01–F10) are validated declared as `CO`
+- **THEN** F08 gets `crosses_border` with `otherCountries` `["EC"]`, F09 gets `outside_declared_country` with `detectedCountry` `PE`, and F04 gets no alert
 

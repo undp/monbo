@@ -102,6 +102,10 @@ Each country's `index.json` is a list with one entry per layer:
   "pixel_size": 30,
   "baseline": "2020",
   "compared_against": "2023",
+  "period_start": "2021-01-01",
+  "period_end": "2023-12-31",
+  "dataset_version": "GFC-2023-v1.11",
+  "dataset_release_date": null,
   "references": ["https://glad.earthengine.app/view/global-forest-change"],
   "category_id": "deforestation"
 }
@@ -136,20 +140,185 @@ Each country's `index.json` is a list with one entry per layer:
   of categories that are not `temporal` have none: both are `null`. Always write
   both keys, even as `null`: releases before categories fail on a missing key (see
   [Rolling back](#rolling-back-to-a-release-before-categories)).
+- **period_start** / **period_end**: First and last day of the changes the layer
+  counts, as ISO dates (`yyyy-mm-dd`). They describe what the raster measures, so they
+  can differ from the years: GFW and TMF keep only loss after 2020, so their period
+  starts on `2021-01-01` while `baseline` is `"2020"`. Each one is optional and
+  independent of the other, in any category; when both are set, the start can't be
+  later than the end. A layer with years gets the ones it lacks from them at every
+  release (see [Filling coverage periods from the years](#filling-coverage-periods-from-the-years)).
+- **dataset_version**: The source dataset's version as its provider names it
+  (`"GFC-2023-v1.11"`, `"TMF v1_2023"`), 1 to 100 characters.
+- **dataset_release_date**: When the provider published that dataset version, as an
+  ISO date.
 - **category_id**: The layer's [category](#categories) in its country. Missing means
   `deforestation`.
 - **references**: http(s) links shown with the layer.
 - **available_countries_codes**: only in the flat layout, the countries the layer
   covers. In the per-country layout the folder says it.
 
+The four coverage and dataset fields are the evidence the due-diligence report cites
+for a layer, the same in every language. Each one is `null` when the source doesn't
+publish it, and a missing key also means `null`, so entries written before these
+fields keep working. Every date must be a real calendar date with a year from 1900 to
+2100. `GET /maps` serves them in camelCase (`periodStart`, `periodEnd`,
+`datasetVersion`, `datasetReleaseDate`), always present and `null` when unknown.
+They don't take part in the analysis: changing them doesn't change any ratio, and an
+open analysis isn't recalculated because of them. The report prints `datasetVersion`
+and `datasetReleaseDate` on each layer's scope page ("No informada por la fuente" when
+`null`), and a report already rendered in the browser is rendered again when an admin
+edits them.
+
+The web labels every layer with its **coverage period**, built from `periodStart` and
+`periodEnd`, never from `baseline` / `compared_against`: the years read as if the
+baseline year's loss were counted ("2020–2023"), while GFW and TMF count loss from
+2021 only. One helper writes the label everywhere (`coveragePeriod` and
+`coveragePeriodText` in `apps/web/src/utils/layerCatalog.ts`, texts in the
+`coveragePeriod` block of `locales/{es,en}/common.json`):
+
+| The layer has | Label |
+|---|---|
+| Both dates | The two years, "2021–2023", or one year when both fall in the same year |
+| Only `periodStart` / only `periodEnd` | "Desde 2021" / "Hasta 2023" |
+| Years (`baseline` or `compared_against`) but no usable date | "Período de cobertura: no informado por la fuente" |
+| No years and no dates (a non-temporal category) | Its attributes' `contentDate`, or nothing |
+
+Only the year of each date is shown, and a date that isn't `yyyy-mm-dd` counts as
+unknown. The label never falls back to the analysis years: a layer with years and no
+dates reads "no informado por la fuente". That lasts until its admin fills the period
+or the next release fills it from the years (see
+[Filling coverage periods from the years](#filling-coverage-periods-from-the-years)),
+so it is a layer created in the admin since the last release, or one the command left
+untouched for an invalid value. Every layer of the Git-tracked index has a period. The
+label appears in:
+
+- the report: under the layer's name in each farm sheet, in the methodology's layers
+  table, and as a "Período de cobertura" row in each layer's scope and limits page;
+- the stage 2 layer picker, on each layer card. A label that isn't a year range
+  ("no informado…", a `contentDate`) is cut to the card's width and shows in full in
+  a tooltip;
+- the map legend of the results, as "Período de cobertura: 2021–2023", shown only for
+  a layer with years (it replaced "Línea base de 2020 comparada con datos de 2023");
+- the layers table of the methodology page (`/documentation#layers`), with the
+  `contentDate` below it when that isn't already the label.
+
+A column or row that already says "Período" drops the "Período de cobertura:" prefix.
+The layer's alias keeps its own years ("GFW 2020-2023"), so it can differ from the
+period shown next to it. The admin's layer list still shows the index years, which
+are what its form edits.
+
+The report also compares `period_end` with the production date. For each layer of a
+temporal category, the farm sheet and the map pages compare it with the last day of the farm's production period
+and print "Cobertura incompleta" with the gap in calendar months when production ends
+later, or "Cobertura de la capa no informada por la fuente" when `period_end` is
+`null`. A temporal layer without `period_end` on a share therefore prints the "no
+informada" line on every farm sheet until its country's admin fills it in the layer
+form or the next release fills it from the years. The line never changes a result or
+a verdict (see `docs/onboarding.md`, step 8).
+
+The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
+`2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
+pages). Neither provider gives a publication date, so `dataset_release_date` is `null`
+for both rather than a guessed one. The national layers carry the period their years
+give under [the rule below](#filling-coverage-periods-from-the-years), with
+`dataset_version` and `dataset_release_date` `null`:
+
+| Layer (flat id) | Years | Period |
+|---|---|---|
+| MAATE 2020-2022 (2) | 2020, 2022 | `2020-01-01` to `2022-12-31` |
+| IDEAM 2020-2023 (3) | 2020, 2023 | `2020-01-01` to `2023-12-31` |
+| MAATE 2020-2023 (4) | 2020, 2023 | `2020-01-01` to `2023-12-31` |
+| MOCUPP 2021-2022 (5) | 2021, 2022 | `2021-01-01` to `2022-12-31` |
+
+These are an approximation from the years, not dates the sources published: a
+country's admin can replace them in the layer form, and no later release overwrites
+that. The file only [seeds new shares](#seeding-a-new-share): on an existing share,
+each country's admin fills its own copies in the layer form, and every release fills
+the periods they left empty.
+
 The admin always writes these fields with the right types. A hand edit of the share
-that doesn't (a `version` of `"3"`, `references` that aren't a list of strings) hides
+that doesn't (a `version` of `"3"`, `references` that aren't a list of strings, a
+`period_start` that isn't an ISO date, a period whose start is after its end) hides
 only that layer: see "What the public app offers" in
 [Managing categories in the admin](#managing-categories-in-the-admin).
 
 The attributes files hold `name` and `alias` (required) plus the optional
 `coverage`, `source`, `resolution`, `contentDate`, `updateFrequency` and
-`publishDate`. Considerations are Markdown.
+`publishDate`. Considerations are Markdown. These are free text per language: the
+attributes' `coverage` is the geographic coverage, not the period. `publishDate` is
+shown only in stage 2's layer details modal: the report doesn't print it, and prints
+the index's dataset version and release date instead.
+
+### Filling coverage periods from the years
+
+One command derives each layer's missing coverage period from its years
+(`app/modules/layers/coverage_periods.py`, on a share through `layers-ops.sh`). It
+runs once per release, so no country's admin has to type the periods:
+
+- **The rule.** `period_start` is 1 January of `baseline` and `period_end` is
+  31 December of `compared_against`: IDEAM, 2020 and 2023, gets `2020-01-01` to
+  `2023-12-31`.
+- **GFW and TMF start a year later.** A layer whose `attributes_filename` is
+  `gfw.json` or `tmf.json` starts on 1 January of the year **after** `baseline`
+  (`2021-01-01` for 2020), because those rasters keep only the loss after the baseline
+  year (`gt(baseline)` in `tools/update-gfw-tmf/run.py`). The file name identifies
+  them because every country's copy keeps it and the admin never renames it.
+- **Only `null` is filled.** A field that is `null` or missing gets its value; a field
+  already set, by an admin or by the repository, never changes. Each field counts on
+  its own: a layer with only `period_start` set gets only its `period_end`.
+- **Layers without years are left alone** (a non-temporal category). So is a layer
+  whose years or stored period are invalid, or whose result would start after it ends
+  (GFW with both years 2020): the command prints a warning naming the layer, and its
+  admin fixes it in the layer form.
+- **It writes only what changed.** An index is written only when one of its entries
+  changed, and an entry keeps every other key as stored (the defaults `GET /maps` adds
+  are never written back). A second run changes nothing.
+- **Dataset fields are not derived.** `dataset_version` and `dataset_release_date`
+  stay a manual step in the layer form.
+
+```sh
+# in apps/api, on a local layers root (flat or per-country)
+uv run python -m app.modules.layers.coverage_periods --root <dir> --dry-run
+uv run python -m app.modules.layers.coverage_periods --root <dir>
+
+# on an environment's share, every registered country
+tools/layers-ops/layers-ops.sh <env> periods --dry-run
+tools/layers-ops/layers-ops.sh <env> periods
+tools/layers-ops/layers-ops.sh <env> periods unlock CO   # only after an interrupted run
+```
+
+Each filled field is one line with the country, the layer id, the field, and the old
+and new values (`CO 3 period_end: null -> 2023-12-31`; the flat layout shows `-` as the
+country). `--dry-run` prints the same lines and writes nothing. On
+`apps/api/app/maps` the local command reports no changes: the repository index is
+already what the rule derives, and `tests/modules/layers/test_coverage_periods.py`
+checks it. Edit that file by hand rather than with the command, which would rewrite
+its formatting.
+
+On a share, the command downloads each registered country's `<CC>/index.json` and
+uploads only the ones that changed, each under a lease on that file and only if
+nobody saved it since the download. When someone did (an admin saving a layer), or a
+country's index can't be read, that country is reported and skipped, the others go
+on, and the command fails: run it again, it is idempotent. While the lease is held, an
+admin save to that country's layers fails and has to be retried. A run killed
+mid-upload can leave the lease behind, blocking that country's saves: after checking
+that no `periods` command is running, `periods unlock CC` breaks it. The API picks up
+the new indexes on its next request, without a redeploy. The release procedure is in
+[suggested_deployment.md](suggested_deployment.md#coverage-periods-at-every-release).
+
+What this means for a country's admin:
+
+- **An empty period field doesn't stay empty.** For a layer with years, a period
+  field left empty in the layer form is filled at the next release. To keep a period
+  that differs from the rule, type it in: it is then never overwritten.
+- **A layer built from GFW or TMF in the admin** (a
+  [forest-masked](#forest-masked-gfw-and-tmf-gfc2020) one, say) has a
+  `layer-<id>.json` attributes file, so it gets the plain rule: a start on 1 January
+  of the baseline year, one year too early. Set its period in the form before the
+  next release.
+- **A new raster year doesn't move the period.** A `period_end` already set is never
+  overwritten, so after uploading a new GFW or TMF year, update the period end in the
+  form as before (see [Managing layers in the admin](#managing-layers-in-the-admin)).
 
 ## Categories
 
@@ -161,7 +330,10 @@ the layer's `1` pixels. The category tells the web what that means:
   protected areas): the finding is `value`. `required` when *not* coinciding is a
   finding (agricultural frontier): the finding is `1 - value`.
 - **threshold**: a farm has findings when `100 × finding > threshold_percentage`.
-  Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies.
+  Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies. Dev and prod
+  set it to 0 (`infra/terraform/apps/envs/*.tfvars`), so such a category flags any
+  finding: give a category its own threshold when it should tolerate some, as CO's
+  agricultural frontier should (it used to inherit the former global 2).
 - **result labels**: the wording of a result without findings (`ok`) and with
   findings (`flagged`), in both languages.
 
@@ -201,6 +373,17 @@ global threshold), used when the file doesn't define one, so a country without
 `categories.json` keeps working as before. A country that stores its own
 `deforestation` replaces the built-in one. The flat layout has no categories file:
 its only category is the built-in one.
+
+The built-in labels state what the layers detected, not a risk conclusion, which
+belongs to the operator: "Sin pérdida detectada" / "No loss detected" (`ok`) and
+"Requiere verificación" / "Requires verification" (`flagged`), in `DEFAULT_CATEGORY`
+(`apps/api/app/modules/layers/categories.py`). A stored `deforestation` keeps its own
+labels when the built-in ones change: `migrate_countries` seeds each country with a
+copy of the built-in category, and editing it in the admin stores it too. Before
+December 2026 the built-in labels were "Libre de deforestación" / "Deforestation-free"
+and "Con deforestación" / "With deforestation", so a country seeded or edited before
+then shows them until its admin edits the category's texts.
+`GET /categories?country=CC` shows which countries still do.
 
 `GET /categories?country=CC` returns a country's enabled categories, with both
 languages and the threshold already resolved. `GET /maps` gives each layer's
@@ -347,6 +530,22 @@ The admin shows and changes only that country's layers. Then:
   raster, version and published state are not edited there. The admin shows a
   layer whose category doesn't resolve (`category_issue`) so you can move it or
   repair the category.
+- **Coverage and dataset**: a section of the layer form, between the layer data and
+  the texts per language, edits the period start and end, the dataset version and
+  its release date. All four are optional; leave a field empty when the source
+  doesn't publish it, and it is saved as `null`. For a layer with years, an empty
+  period field is filled from them at the next release
+  ([Filling coverage periods from the years](#filling-coverage-periods-from-the-years)).
+  The form checks the dates (a real
+  date, years 1900 to 2100) and that the start isn't after the end before saving;
+  the API applies the same rules and answers 422 to anything else, writing nothing.
+  Every save sends the four fields, and an edit replaces them like any other field.
+- **Replacing the raster doesn't touch them.** An upload only changes the layer's
+  raster file and version. When the new raster is a new dataset version (a new GFW
+  year, say), update the period end, the dataset version and the release date in
+  the form too, or the report keeps citing the old dataset. The form's help text
+  says so. The release's coverage periods command doesn't help here: it never
+  changes a period already set.
 - **A layer with `invalid_fields`** is listed with the field it can't read shown
   empty: `pixel_size` and `version` as `null` (the list shows "—" as the version, and
   the form starts with an empty pixel size), `references` as `[]`, `raster_filename`
@@ -374,7 +573,8 @@ Layers can't be deleted, only hidden. That keeps ids and past results stable.
 
 A country appears on the app's start page once it has at least one layer that
 `GET /maps` offers: published, with an enabled and valid category, years that fit it,
-index fields of valid types, and its raster.
+index fields of valid types and values (including the coverage and dataset fields),
+and its raster.
 
 GFW and TMF were migrated as one copy per country. The copies are independent: when a
 new GFW year comes out, each country's admin uploads it to their own copy, and
@@ -435,6 +635,8 @@ warning `no_positive_pixels`.
 3. The converted raster is compared with the upload pixel by pixel. Any difference
    aborts the upload.
 4. It is saved as `<stem>-v<version>.tif`, and the index points the layer at it.
+   Only `raster_filename` and `version` change: the coverage period and dataset
+   fields stay as they were (see [Managing layers in the admin](#managing-layers-in-the-admin)).
    `<stem>` is `layer-<id>` for layers created in the admin, and the original name
    for the seeded ones (e.g. `gfw`). A new layer's first raster is `v1`, because the
    layer is created at version 0.
@@ -466,7 +668,48 @@ The scripts in `tools/update-gfw-tmf` do this with the Google Earth Engine API:
 
 - They read `loss_year` (GFW) or `DeforestationYear` (TMF).
 - They clip the countries of interest (currently Ecuador, Colombia and Costa Rica).
-- They download large areas in sections, then merge and compress the result.
+- They download large areas in sections, then merge and compress the result. Each
+  section is retried up to 3 times; if one still fails, the job stops with an error naming
+  it instead of merging an incomplete raster.
+
+### Forest-masked GFW and TMF (GFC2020)
+
+GFW and TMF measure tree-cover loss, while the EUDR counts the conversion of
+**forest**. The same job has two more targets (`EXECUTE_FOR` = `GFW_GFC2020` or
+`TMF_GFC2020`) that keep a loss pixel only where the JRC Global Forest Cover 2020 map
+(GFC2020 V4, Earth Engine asset `JRC/GFC2020/V4`) was forest in 2020:
+
+- **Same loss.** The loss dataset and the baseline are the ones of the `GFW` and
+  `TMF` targets, so a masked raster differs from its sibling only by the mask.
+- **Any part of the pixel is forest.** The 10 m forest map is brought to the loss
+  dataset's native grid with the `max` reducer: a loss pixel stays when any part of it
+  was forest in 2020. When the rule is wrong it keeps loss rather than dropping it, so
+  it over-flags, never under-flags.
+- **Same grid as the unmasked raster.** The output has the CRS, pixel size, origin
+  and size of `gfw.tif` or `tmf.tif`, so each pixel lines up with one pixel of the
+  layer it masks.
+- **Checked before it is kept.** The job writes a provisional file and keeps it only
+  if it is on that grid, binary, and each of its `1` pixels is also `1` in the
+  unmasked raster. A failed check deletes it and names the check and the first
+  offending pixel. A subset failure usually means the unmasked raster came from
+  another loss version than the one configured: regenerate one of the two, don't
+  relax the check.
+
+**Monbo doesn't publish these rasters.** Generating and uploading them is up to each
+country's admin, and the Git-tracked layers stay GFW and TMF. An admin who wants one
+creates it as a **new** layer in the `deforestation` category (see
+[Managing layers in the admin](#managing-layers-in-the-admin)), never by uploading it
+over GFW or TMF, because a layer `id` and its results must keep meaning the same
+dataset. Give it the coverage period of its loss dataset before the next release (left
+empty, the release fills it from 1 January of the baseline year, a year too early: see
+[Filling coverage periods from the years](#filling-coverage-periods-from-the-years)), a `dataset_version` that names
+both datasets (e.g. `GFC-2023-v1.11, masked with JRC GFC2020 V4`), and considerations
+that cite the JRC map: GFC2020 V4 is free to use with attribution.
+
+Running these targets needs an Earth Engine project with access to `JRC/GFC2020/V4`.
+The tool's tests stub Earth Engine and run only locally (`uv run pytest` in
+`tools/update-gfw-tmf`), not in CI. The configuration keys, the citation and the
+details are in [`tools/update-gfw-tmf/README.md`](../tools/update-gfw-tmf/README.md#forest-masked-targets).
 
 ## Seeding a new share
 

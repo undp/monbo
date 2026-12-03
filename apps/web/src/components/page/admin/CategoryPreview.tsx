@@ -104,7 +104,8 @@ export const CategoryPreview: React.FC<Props> = ({ values, globalThreshold }) =>
               coverage(finding, category.polarity),
               category,
               t,
-              language
+              language,
+              null
             );
             // The chip follows the class the classifier returns, not the example's intent.
             return result.resultClass === "flagged" ? (

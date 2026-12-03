@@ -8,6 +8,7 @@ import { FarmDetails } from "@/components/page/territorialAnalysis/FarmDetails";
 import { LAYER_TILE_OPACITY } from "@/components/page/territorialAnalysis/LayerTilesOverlay";
 import { SelectedPolygonsMap } from "@/components/page/territorialAnalysis/SelectedPolygonsMap";
 import { useTranslation } from "react-i18next";
+import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { useSearchParams } from "next/navigation";
@@ -45,8 +46,11 @@ export const MapView: React.FC = () => {
     name: selectedMapName,
     baseline,
     comparedAgainst,
+    periodStart,
+    periodEnd,
+    contentDate,
   } = useSelectedMap();
-  const { category, rule } = useLayerReading(selectedMapId);
+  const { category, rule, layer } = useLayerReading(selectedMapId);
 
   const { farmsData, territorialAnalysisResults } =
     useVisibleDataForAnalysisPage();
@@ -56,17 +60,12 @@ export const MapView: React.FC = () => {
 
   // A farm without a result for this layer (or with a null one, or a layer whose
   // category is missing) is "no data", never ok.
-  const farmsByResult = useMemo(
-    () =>
-      groupFarmsByResult(
-        farmsData,
-        territorialAnalysisResults?.find(
-          (result) => result.mapId === selectedMapId
-        ),
-        rule
-      ),
-    [farmsData, territorialAnalysisResults, selectedMapId, rule]
-  );
+  const farmsByResult = useMemo(() => {
+    const mapResults = territorialAnalysisResults?.find(
+      (result) => result.mapId === selectedMapId
+    );
+    return groupFarmsByResult(farmsData, mapResults, rule, layer);
+  }, [farmsData, territorialAnalysisResults, selectedMapId, rule, layer]);
 
   // The groups are named with the layer's category labels. "No data" only shows
   // when it has farms; a layer without them falls back to the first group.
@@ -271,10 +270,17 @@ export const MapView: React.FC = () => {
               <>
                 {baseline !== null && comparedAgainst !== null && (
                   <Box>
-                    {t("territorialAnalysis:mapFooter", {
-                      baselineYear: baseline,
-                      comparedToYear: comparedAgainst,
-                    })}
+                    {coveragePeriodText(
+                      coveragePeriod({
+                        periodStart,
+                        periodEnd,
+                        baseline,
+                        comparedAgainst,
+                        contentDate,
+                      }),
+                      t,
+                      "labelled"
+                    )}
                   </Box>
                 )}
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, marginTop: 0.75 }}>

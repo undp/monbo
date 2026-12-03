@@ -67,6 +67,7 @@
     "dataAnalyzedSuccessfully": "Data analyzed successfully",
     "notValidFileContent": "The file content is not valid",
     "farmTooLargeForExcel": "Farm {{id}} has too many vertices for an Excel cell. Download the results as GeoJSON",
+    "geoJsonOverTracesLimit": "The GeoJSON is {{size}} MB. TRACES accepts up to 25 MB per due diligence statement: split the farms across several statements.",
     "errorParsingDataForExcel": "There was an error parsing the data to generate the Excel file",
     "errorGeneratingExcelFile": "There was an error generating the Excel file",
     "errorParsingDataForGeoJson": "There was an error parsing the data to generate the GeoJSON file",
@@ -80,11 +81,15 @@
     "mandatoryDataMissing": "Missing mandatory data ({{header}}) in row {{row}}",
     "invalidCoordinatesFormat": "Invalid coordinates format in row {{row}}",
     "invalidGeometryType": "Invalid geometry type in row {{row}}",
+    "invalidProductionDate": "Invalid production date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "invalidProductionDateEnd": "Invalid production end date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "productionDateRange": "The production end date is before the start date in row {{row}}",
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
     "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country."
   },
   "countrySelection": {
     "menuLabel": "Analysis country",
+    "validationCleared": "You changed the country to {{country}}. Validate your polygons again: the previous validation checked another country.",
     "restartModal": {
       "title": "Changing the country restarts the analysis",
       "description": "You already ran a territorial analysis. To analyze {{country}} you have to start over and upload your polygons again. You will lose the data you loaded and its results.",
@@ -100,6 +105,9 @@
   "geoFile": {
     "featureLabel": "feature {{position}}",
     "featureLabelWithId": "feature {{position}} (ID {{id}})",
+    "invalidProductionDate": "Invalid production date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "invalidProductionDateEnd": "Invalid production end date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
+    "productionDateRange": "The production end date is before the start date in {{feature}}",
     "mandatoryAttributeMissing": "Missing mandatory data ({{attribute}}) in {{feature}}",
     "issues": {
       "unsupported_format": "Unsupported file type ({{extension}}). Upload the Excel template, a GeoJSON, KML, KMZ or a zipped Shapefile",
@@ -120,11 +128,12 @@
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Mandatory",
-      "notes": "The Excel template's headers and the EUDR names (ProducerName, Area) are accepted too, so a GeoJSON downloaded from Monbo can be uploaded again as it is. In KML/KMZ, without an id the placemark's name is used. The Shapefile goes in a .zip with its .prj and can carry polygons and points as two Shapefiles.",
+      "notes": "The Excel template's headers and the EUDR names (ProducerName, Area) are accepted too, so a GeoJSON downloaded from Monbo can be uploaded again as it is. In KML/KMZ, without an id the placemark's name is used. Dates are written dd/mm/yyyy or yyyy-mm-dd, day first. The Shapefile goes in a .zip with its .prj and can carry polygons and points as two Shapefiles.",
       "fields": {
         "id": "Farm ID",
         "producerName": "Producer name",
         "productionDate": "Production date",
+        "productionDateEnd": "Production end date (only for a range)",
         "productionQuantity": "Production quantity",
         "productionQuantityUnit": "Production measurement unit",
         "cropType": "Crop type",
@@ -280,6 +289,7 @@
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % finding",
     "resultHeader": "{{- name}} — Result",
+    "notAssessable": "Not assessable at {{size}} m",
     "sheetName": "Territorial analysis"
   },
   "dataTable": {
@@ -292,5 +302,14 @@
     "blank": "(Blanks)",
     "tooMany": "Showing {{shown}} of {{total}}: search to find the rest.",
     "noRows": "No row matches the search or the filters."
+  },
+  "coveragePeriod": {
+    "title": "Coverage period",
+    "range": "{{start}}–{{end}}",
+    "from": "From {{start}}",
+    "until": "Until {{end}}",
+    "unreported": "Not reported by the source",
+    "labelled": "Coverage period: {{period}}",
+    "unreportedLabelled": "Coverage period: not reported by the source"
   }
 }

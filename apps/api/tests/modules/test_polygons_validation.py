@@ -247,7 +247,7 @@ def test_each_inconsistency_kind_serializes_unchanged():
         {"type": "empty_polygon", "farmIds": ["d"], "data": None},
     ]
     response = PolygonInconsistenciesResponse.model_validate(
-        {"farmResults": [], "inconsistencies": inconsistencies}
+        {"farmResults": [], "inconsistencies": inconsistencies, "countryAlerts": []}
     )
     assert response.model_dump()["inconsistencies"] == inconsistencies
 
@@ -412,8 +412,11 @@ def test_farm_inside_another_farms_hole_doesnt_overlap_it():
         _farm("ring", _box(0, 0, 10, 10), [_box(3, 3, 7, 7)]),
         _farm("inside", _box(4, 4, 6, 6)),
     )
-    assert inconsistencies == []
-    assert statuses == {"ring": "VALID", "inside": "VALID"}
+    assert _overlaps(inconsistencies) == []
+    assert [(i["type"], i["farmIds"]) for i in inconsistencies] == [
+        ("polygon_with_holes", ["ring"])
+    ]
+    assert statuses == {"ring": "NOT_VALID", "inside": "VALID"}
 
 
 @pytest.mark.usefixtures("overlap_threshold_1")
@@ -457,17 +460,55 @@ def test_overlap_area_keeps_its_hole():
 )
 def test_bad_holes_and_parts_are_invalid_geometries(farm):
     statuses, inconsistencies = _validate(farm, _farm("far", _box(20, 20, 21, 21)))
-    [inconsistency] = inconsistencies
-    assert inconsistency["type"] == "invalid_geometry"
+    [inconsistency] = [i for i in inconsistencies if i["type"] == "invalid_geometry"]
     assert inconsistency["farmIds"] == ["bad"]
+    # An invalid farm that also has a hole is flagged for it too
+    assert {i["type"] for i in inconsistencies} <= {
+        "invalid_geometry",
+        "polygon_with_holes",
+    }
     assert statuses == {"bad": "NOT_VALID", "far": "VALID"}
 
 
-def test_farm_with_a_hole_and_two_parts_is_valid():
+def test_farm_with_one_hole_is_flagged():
+    statuses, inconsistencies = _validate(
+        _farm("holed", _box(0, 0, 4, 4), [_box(1, 1, 2, 2)])
+    )
+    assert inconsistencies == [
+        {"type": "polygon_with_holes", "farmIds": ["holed"], "data": {"holes": 1}}
+    ]
+    assert statuses == {"holed": "NOT_VALID"}
+
+
+def test_holes_are_counted_across_the_parts_of_a_farm():
+    statuses, inconsistencies = _validate(
+        _multi_farm(
+            "farm",
+            (_box(0, 0, 4, 4), [_box(1, 1, 2, 2)]),
+            (_box(6, 0, 10, 4), [_box(7, 1, 8, 2)]),
+        )
+    )
+    [inconsistency] = inconsistencies
+    assert inconsistency["type"] == "polygon_with_holes"
+    assert inconsistency["data"] == {"holes": 2}
+    assert statuses == {"farm": "NOT_VALID"}
+
+
+def test_farm_with_a_hole_and_two_parts_is_only_flagged_for_its_hole():
     statuses, inconsistencies = _validate(
         _multi_farm(
             "farm", (_box(0, 0, 4, 4), [_box(1, 1, 2, 2)]), (_box(6, 0, 8, 2), [])
         )
+    )
+    [inconsistency] = inconsistencies
+    assert inconsistency["type"] == "polygon_with_holes"
+    assert inconsistency["data"] == {"holes": 1}
+    assert statuses == {"farm": "NOT_VALID"}
+
+
+def test_farm_of_two_parts_without_holes_is_valid():
+    statuses, inconsistencies = _validate(
+        _multi_farm("farm", (_box(0, 0, 4, 4), []), (_box(6, 0, 8, 2), []))
     )
     assert inconsistencies == []
     assert statuses == {"farm": "VALID"}
@@ -591,6 +632,37 @@ def test_type_and_details_mismatch_is_a_bad_request():
     assert response.status_code == 400
 
 
+def _empty_polygon_farm(farm_id):
+    return {"id": farm_id, "type": "polygon", "details": None}
+
+
+def _assert_empty_polygon_reported(response):
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["inconsistencies"] == [
+        {"type": "empty_polygon", "farmIds": ["empty"], "data": None}
+    ]
+    statuses = {r["farmId"]: r["status"] for r in body["farmResults"]}
+    assert statuses == {"empty": "NOT_VALID", "good": "VALID"}
+    assert all(alert["farmId"] != "empty" for alert in body["countryAlerts"])
+
+
+def test_polygon_without_details_is_reported_as_empty_not_a_bad_request():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_empty_polygon_farm("empty"), _farm("good", _box(0, 0, 1, 1))],
+    )
+    _assert_empty_polygon_reported(response)
+
+
+def test_point_without_details_is_still_a_bad_request():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[{"id": "a", "type": "point", "details": None}],
+    )
+    assert response.status_code == 400
+
+
 # --- Polygon coordinates from WKT and GeoJSON -----------------------------------
 
 OUTER = [(0, 0), (0.01, 0), (0.01, 0.01), (0, 0.01), (0, 0)]
@@ -709,6 +781,37 @@ def test_geojson_polygon_with_a_malformed_hole_is_rejected():
         parse_farm_coordinates_string("GeoJSON", "Polygon", geojson)
 
 
+@pytest.mark.parametrize(
+    "geojson",
+    [
+        pytest.param(json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]), id="exterior"),
+        pytest.param(
+            json.dumps([OUTER, [[0.004, 0.004], [0.006, 0.004], [0.006, 0.006]]]),
+            id="hole",
+        ),
+        pytest.param(
+            json.dumps([[OUTER], [[[2, 2], [3, 2], [3, 3], [2, 3]]]]),
+            id="part of a multipolygon",
+        ),
+    ],
+)
+def test_geojson_polygon_with_an_open_ring_is_rejected(geojson):
+    with pytest.raises(ValueError, match="closed"):
+        parse_farm_coordinates_string("GeoJSON", "Polygon", geojson)
+
+
+def test_open_wkt_ring_is_rejected():
+    with pytest.raises(ValueError):
+        parse_farm_coordinates_string(
+            "WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 1))"
+        )
+
+
+def test_closed_geojson_ring_is_accepted():
+    polygon = parse_farm_coordinates_string("GeoJSON", "Polygon", json.dumps([OUTER]))
+    assert polygon.is_valid
+
+
 def _upload_row(coordinates_format, coordinates, geometry_type="Polygon"):
     return {
         "id": "F01",
@@ -745,6 +848,15 @@ def test_coordinates_outside_wgs84_are_a_bad_request(
     )
     assert response.status_code == 400, response.text
     assert "latitude" in response.text or "longitude" in response.text
+
+
+def test_open_geojson_ring_is_a_bad_request():
+    response = client.post(
+        "/farms/parse",
+        json=[_upload_row("GeoJSON", json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]))],
+    )
+    assert response.status_code == 400, response.text
+    assert "Invalid farm coordinates" in response.text
 
 
 def _parse_farm(coordinates_format, coordinates, geometry_type="Polygon"):
@@ -866,3 +978,130 @@ def test_overlap_symmetric_about_the_equator_is_reported():
     [overlap] = _overlaps(inconsistencies)
     assert overlap["data"]["percentage"] == pytest.approx(0.5, abs=1e-3)
     assert statuses == {"a": "NOT_VALID", "b": "NOT_VALID"}
+
+
+# --- /validate: a point over 4 ha must be a polygon -----------------------------
+
+
+def _point(farm_id, radius, lng=0.0, lat=0.0):
+    return {
+        "id": farm_id,
+        "type": "point",
+        "details": {"center": {"lng": lng, "lat": lat}, "radius": radius},
+    }
+
+
+def _point_area_over_limit(inconsistencies):
+    return [i for i in inconsistencies if i["type"] == "point_area_over_limit"]
+
+
+def test_point_over_4_ha_is_reported():
+    statuses, inconsistencies = _validate(_point("big", 126.16))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["big"]
+    assert inconsistency["data"] == {"areaHectares": 5.0, "maxAreaHectares": 4.0}
+    assert statuses == {"big": "NOT_VALID"}
+
+
+def test_point_just_over_4_ha_reports_the_area_rounded_up():
+    _, inconsistencies = _validate(_point("edge", 112.85))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["data"]["areaHectares"] == 4.01
+
+
+@pytest.mark.parametrize(
+    ("hectares", "expected"),
+    [
+        (4.4, 4.4),
+        (4.11, 4.11),
+        (4.15, 4.15),
+        (4.19, 4.19),
+        (4.23, 4.23),
+        (4.36, 4.36),
+        (5.0003, 5.0),
+        (4.0101, 4.01),
+        (4.014, 4.02),
+    ],
+)
+def test_ceil_hectares_does_not_add_a_hundredth_from_float_noise(hectares, expected):
+    from app.modules.polygons_validation.helpers import _ceil_hectares
+
+    assert _ceil_hectares(hectares) == expected
+
+
+def test_point_radius_at_the_cap_is_accepted():
+    statuses, inconsistencies = _validate(_point("cap", 10_000))
+    assert statuses == {"cap": "NOT_VALID"}
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+
+
+@pytest.mark.parametrize("radius", ["1e200", "NaN", "Infinity", "0", "-5"])
+def test_point_radius_out_of_range_is_a_400(radius):
+    body = (
+        '[{"id":"p","type":"point","details":'
+        '{"center":{"lng":0,"lat":0},"radius":' + radius + "}}]"
+    )
+    response = client.post(
+        "/polygons_validation/validate",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 400, response.text
+
+
+@pytest.mark.parametrize("radius", [10_000.01, 1e100])
+def test_point_radius_over_the_cap_is_flagged_not_rejected(radius):
+    statuses, inconsistencies = _validate(_point("huge", radius))
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] > 31_000
+    assert inconsistency["data"]["maxAreaHectares"] == 4.0
+    assert statuses == {"huge": "NOT_VALID"}
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_point_over_the_cap_does_not_sink_the_batch_or_overlap():
+    statuses, inconsistencies = _validate(
+        _farm("poly", _box(0, 0, 10, 10)), _point("huge", 20_000)
+    )
+    [inconsistency] = _point_area_over_limit(inconsistencies)
+    assert inconsistency["farmIds"] == ["huge"]
+    assert inconsistency["data"]["areaHectares"] == 125_663.71
+    assert _overlaps(inconsistencies) == []
+    assert len(inconsistencies) == 1
+    assert statuses == {"poly": "VALID", "huge": "NOT_VALID"}
+
+
+def test_point_of_exactly_4_ha_is_not_reported():
+    statuses, inconsistencies = _validate(_point("four", 112.84))
+    assert _point_area_over_limit(inconsistencies) == []
+    assert statuses == {"four": "VALID"}
+
+
+def test_large_polygon_is_not_reported_as_a_point():
+    _, inconsistencies = _validate(_farm("poly", _box(0, 0, 70, 70)))
+    assert _point_area_over_limit(inconsistencies) == []
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_point_over_4_ha_still_takes_part_in_the_overlap_check():
+    statuses, inconsistencies = _validate(
+        _point("big", 126.16, lng=0.005, lat=0.005),
+        _farm("poly", _box(0, 0, 10, 10)),
+    )
+    assert len(_overlaps(inconsistencies)) == 1
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+    assert statuses == {"big": "NOT_VALID", "poly": "NOT_VALID"}
+
+
+@pytest.mark.parametrize(
+    "wkt", ["POLYGON (EMPTY)", "POLYGON EMPTY", "MULTIPOLYGON EMPTY"]
+)
+def test_empty_wkt_row_parses_and_validates_as_empty_polygon(wkt):
+    parsed = _parse_farm("WKT", wkt, "MultiPolygon" if "MULTI" in wkt else "Polygon")
+    empty = {"id": "empty", **{k: parsed["polygon"][k] for k in ("type", "details")}}
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[empty, _farm("good", _box(0, 0, 1, 1))],
+    )
+    _assert_empty_polygon_reported(response)

@@ -3,15 +3,19 @@ import type {
   LayerAnalysisMapResults,
   MapData,
 } from "@/interfaces/LayerAnalysis";
+import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import {
   categoryRule,
   classifyResult,
   findingRatio,
   groupLayersByCategory,
+  notAssessableAt,
+  resultScale,
   type ResultClass,
+  type ResultScale,
 } from "./layerResults";
-import { formatResultPercentage } from "./numbers";
+import { formatNumber, formatResultPercentage } from "./numbers";
 import { layerLabel } from "./layerLabel";
 import { localizedText } from "./localizedText";
 
@@ -27,18 +31,22 @@ export interface LayerResult {
   findingText: string;
   /** The category's ok or flagged label, or "No data". */
   label: string;
+  /** The layer's pixel size in meters when the farm is smaller than one pixel. */
+  notAssessableAt: number | null;
 }
 
 /**
  * A farm's result for a layer, read with the layer's category: the class from its
  * rule, the finding and the category's label in `language`. A `null` or missing
- * value, or a layer without a known category, is "No data".
+ * value, or a layer without a known category, is "No data". A farm smaller than one
+ * pixel of the layer (`scale`) is "Not assessable at N m", with no finding.
  */
 export const layerResult = (
   value: number | null | undefined,
   category: LayerCategory | null,
   t: TFunction,
-  language = "es"
+  language: string,
+  scale: ResultScale | null
 ): LayerResult => {
   if (!category || value === null || value === undefined) {
     const noData = t("territorialAnalysis:noDataShortText");
@@ -47,17 +55,33 @@ export const layerResult = (
       finding: null,
       findingText: noData,
       label: noData,
+      notAssessableAt: null,
+    };
+  }
+  const size = notAssessableAt(scale);
+  if (size !== null) {
+    const text = t("common:layerResults:notAssessable", {
+      size: formatNumber(size, 0, language),
+    });
+    return {
+      resultClass: "unknown",
+      finding: null,
+      findingText: text,
+      label: text,
+      notAssessableAt: size,
     };
   }
   const rule = categoryRule(category);
-  const resultClass = classifyResult(value, rule);
-  // classifyResult is "unknown" only for null, handled above
+  const resultClass = classifyResult(value, rule, scale);
+  // classifyResult is "unknown" only for a null value or a not-assessable farm,
+  // both handled above
   const labelClass = resultClass === "flagged" ? "flagged" : "ok";
   return {
     resultClass,
     finding: findingRatio(value, rule.polarity),
     findingText: formatResultPercentage(value, language, rule),
     label: localizedText(category.resultLabels[labelClass], language),
+    notAssessableAt: null,
   };
 };
 
@@ -80,19 +104,20 @@ export interface LayerResultColumns {
   findingHeader: string;
   resultHeader: string;
   /** A farm's result for the layer, read with its category (see `layerResult`). */
-  result: (farmId: string) => LayerResult;
+  result: (farm: Pick<FarmData, "id" | "polygon">) => LayerResult;
 }
 
 /**
  * A finding as an Excel number, in percent: sortable and the same in every
- * language. Rounded to 4 decimals, so the floating-point noise of `1 − value` goes
- * away while a finding just above a tiny threshold still shows. "No data" stays text.
+ * language. Rounded to 12 significant digits, so the floating-point noise of
+ * `1 − value` goes away while a finding above 0 is never written as 0. "No data"
+ * stays text.
  */
 export const findingPercentCell = ({
   finding,
   findingText,
 }: LayerResult): number | string =>
-  finding === null ? findingText : Math.round(finding * 1e6) / 1e4;
+  finding === null ? findingText : Number((finding * 100).toPrecision(12));
 
 /**
  * The export columns of the analysed layers, two per layer (finding and result), in
@@ -124,8 +149,14 @@ export const layerResultColumns = (
         return {
           findingHeader: t("common:layerResults:findingHeader", { name }),
           resultHeader: t("common:layerResults:resultHeader", { name }),
-          result: (farmId: string) =>
-            layerResult(valueByFarm.get(farmId), category, t, language),
+          result: (farm: Pick<FarmData, "id" | "polygon">) =>
+            layerResult(
+              valueByFarm.get(farm.id),
+              category,
+              t,
+              language,
+              resultScale(farm, map)
+            ),
         };
       })
   );

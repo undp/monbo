@@ -37,9 +37,7 @@
   },
   "phrases": {
     "downloadGeojson": "Descargar GeoJSON",
-    "analysisPerformedBy": "Análisis realizado por",
     "originCountry": "País de origen",
-    "reportDate": "Fecha del reporte",
     "noDocumentation": "No disponible"
   },
   "buttons": {
@@ -82,23 +80,19 @@
     "production": "Producción",
     "productionQuantity": "Producción (q)",
     "productionDate": "Fecha de producción",
+    "productionPeriodRange": "{{start}} a {{end}}",
     "country": "País",
     "region": "Región",
-    "totalArea": "Superficie total (ha)"
+    "totalArea": "Superficie total"
   },
   "coverPage": {
     "titleFirstLine": "Reporte de análisis",
     "titleSecondLine": "territorial",
-    "polygons": "Polígonos",
+    "analysisNumber": "Análisis N°",
+    "imageCaption": "Imagen referencial · no corresponde a los polígonos analizados",
     "includesTitle": "Este reporte incluye",
     "layerCount_one": "{{count}} capa",
-    "layerCount_other": "{{count}} capas",
-    "indexTitle": "Contenido",
-    "index": {
-      "farmSheets": "Fichas y resultados por polígono",
-      "methodology": "Metodología",
-      "scope": "Alcances y límites de las capas"
-    }
+    "layerCount_other": "{{count}} capas"
   },
   "zipProgress": {
     "title": "Generando el ZIP",
@@ -114,7 +108,8 @@
     "finding": "Hallazgo",
     "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
     "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
-    "document": "Documento {{number}}"
+    "document": "Documento {{number}}",
+    "assumedArea": "Área supuesta: {{area}} ha, no declarada"
   },
   "mapPage": {
     "eyebrow": "Mapa de la capa",
@@ -141,9 +136,30 @@
     "polarityRequired": "No coincidir con la capa",
     "noCategoryText": "La categoría de esta capa ya no está disponible: sus resultados se muestran como «Sin dato».",
     "layersTitle": "Capas utilizadas",
-    "periodColumn": "Período"
+    "periodColumn": "Período",
+    "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
   },
   "scope": {
     "title": "Alcances y límites de las capas"
+  },
+  "productionCoverage": {
+    "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  },
+  "traceability": {
+    "analysisId": "ID del análisis",
+    "analysisDate": "Fecha del análisis",
+    "monboVersion": "Versión de Monbo",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
+    "notReported": "No informada por la fuente",
+    "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
+    "pdfTitle": "Reporte de análisis territorial"
+  },
+  "subPixel": {
+    "category": "No evaluable",
+    "rowNote": "La parcela es más chica que un píxel de esta capa ({{size}} × {{size}} m). Verifícala con imágenes de mayor resolución.",
+    "methodText": "Una parcela más chica que un píxel de una capa (por ejemplo, menos de 900 m² con píxeles de 30 m) queda «No evaluable» en esa capa: la capa no puede decir en qué parte del píxel está la pérdida. Cuenta como dato faltante, nunca como sin pérdida, y conviene verificarla con imágenes de mayor resolución."
   }
 }

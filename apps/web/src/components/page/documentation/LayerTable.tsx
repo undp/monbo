@@ -1,7 +1,7 @@
 import { Box, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
-import { layerPeriod } from "@/utils/layerCatalog";
+import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
 import { LayerCell, type LayerCellText } from "./LayerCell";
 import { TABLE_HEADER_BACKGROUND } from "./methodologyStyles";
 
@@ -27,8 +27,11 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
       case "name":
         return { main: map.name ?? null, detail: map.alias ?? null, strong: true, nowrapDetail: true };
       case "period": {
-        const { window, dataRange } = layerPeriod(map);
-        return window ? { main: window, detail: dataRange, nowrap: true } : { main: dataRange };
+        const period = coveragePeriod(map);
+        const main = coveragePeriodText(period, t, "cell");
+        const detail = map.contentDate && map.contentDate !== main ? map.contentDate : null;
+        const isYears = period.kind === "range" || period.kind === "from" || period.kind === "until";
+        return { main, detail, nowrap: isYears };
       }
       default:
         return { main: map[column] ?? null };

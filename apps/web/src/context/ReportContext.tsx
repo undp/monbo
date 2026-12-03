@@ -25,6 +25,7 @@ import {
   includesSatelliteBackground,
   mapsWithResults,
 } from "@/utils/layerImages";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/workers/reportPdfClient";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import type { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type {
   LayerAnalysisMapResults,
@@ -63,6 +65,10 @@ interface Selection {
   /** The country's categories: each layer's rule and texts in the report. */
   categories: LayerCategory[];
   results: LayerAnalysisMapResults[];
+  /** The analysed farms' country alerts, shown on their sheets in every PDF. */
+  countryAlerts: CountryAlert[];
+  /** The analysis run the report shows: every PDF of it carries the run. */
+  run: AnalysisRun;
   locale: string;
   /** Its farm pages: a sheet per farm and a map per (farm, layer) with a result. */
   farmPages: number;
@@ -218,6 +224,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     invalidateAnalysis,
+    territorialAnalysisParams: { countryAlerts },
+    analysisRun,
   } = useContext(DataContext);
 
   const selection = useMemo<Selection | null>(() => {
@@ -225,6 +233,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       selectedMaps.some((map) => map.id === m.mapId)
     );
     if (
+      !analysisRun ||
       !selectedCountry ||
       !selectedFarms.length ||
       !selectedMaps.length ||
@@ -239,7 +248,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       // A category edited by the admin changes the report's results and texts.
       availableCategories,
     ]);
-    const key = JSON.stringify([imagesKey, selectedMaps.map(layerTextsOf)]);
+    const key = JSON.stringify([
+      imagesKey,
+      selectedMaps.map(layerTextsOf),
+      selectedMaps.map(({ id, datasetVersion, datasetReleaseDate }) => [
+        id,
+        datasetVersion,
+        datasetReleaseDate,
+      ]),
+      countryAlerts,
+      analysisRun.id, // a PDF prints its run
+    ]);
     const farmPages = countFarmPages(selectedFarms, results);
     return {
       key,
@@ -249,6 +268,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       maps: selectedMaps,
       categories: availableCategories,
       results,
+      countryAlerts,
+      run: analysisRun,
       locale,
       farmPages,
       isLarge: isLargeReport(farmPages),
@@ -259,6 +280,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedFarms,
     selectedCountry,
     availableCategories,
+    countryAlerts,
+    analysisRun,
     locale,
   ]);
 
@@ -300,6 +323,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        countryAlerts: s.countryAlerts,
+        run: s.run,
       });
     },
     [workerClient]
@@ -330,6 +355,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        countryAlerts: s.countryAlerts,
+        run: s.run,
       });
     },
     [workerClient]
@@ -376,6 +403,8 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         maps: s.maps,
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
+        countryAlerts: s.countryAlerts,
+        run: s.run,
       });
       const limit = pLimit(20);
       const total = s.farms.length;

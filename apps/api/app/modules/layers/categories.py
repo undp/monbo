@@ -16,8 +16,10 @@ of the public listings, and the admin shows the code so the country can fix it.
 """
 
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -31,6 +33,9 @@ CATEGORY_ID_PATTERN = r"^[a-z][a-z0-9_]{0,49}$"
 # them of the index (`years_fit`).
 YEAR_MIN = 1900
 YEAR_MAX = 2100
+# A layer's coverage dates and dataset version, as the index stores them.
+ISO_DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+DATASET_VERSION_MAX_LENGTH = 100
 # Limits of a stored category, shared with the admin's input models.
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 NAME_MAX_LENGTH = 100
@@ -156,8 +161,8 @@ DEFAULT_CATEGORY: dict = StoredCategory(
     polarity="avoid",
     threshold_percentage=None,
     result_labels=_ResultLabels(
-        ok=_Label(es="Libre de deforestación", en="Deforestation-free"),
-        flagged=_Label(es="Con deforestación", en="With deforestation"),
+        ok=_Label(es="Sin pérdida detectada", en="No loss detected"),
+        flagged=_Label(es="Requiere verificación", en="Requires verification"),
     ),
     temporal=True,
     enabled=True,
@@ -228,6 +233,27 @@ def stored_year(value: Any) -> int | None:
     return year
 
 
+def stored_date(value: Any) -> date | None:
+    """An ISO date as the index stores it ("2021-01-01"), or None when missing or
+    null. Raises `ValueError` when it isn't a string in that form, isn't a calendar
+    date, or its year is outside `YEAR_MIN`..`YEAR_MAX`."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(ISO_DATE_PATTERN, value):
+        raise ValueError(f"{value!r} is not an ISO date")
+    parsed = date.fromisoformat(value)  # ValueError for "2023-02-30"
+    if not YEAR_MIN <= parsed.year <= YEAR_MAX:
+        raise ValueError(f"{parsed.year} is out of range")
+    return parsed
+
+
+def period_problem(start: date | None, end: date | None) -> str | None:
+    """Why a coverage period is not valid, or None: the start is not after the end."""
+    if start is not None and end is not None and start > end:
+        return "period_start must not be later than period_end"
+    return None
+
+
 def years_fit(entry: dict, temporal: bool) -> bool:
     """Whether an index entry's years are valid by the rules of `LayerInput` and fit
     a category that is (or isn't) temporal: temporal categories need both years,
@@ -286,6 +312,27 @@ def invalid_index_fields(entry: dict) -> list[str]:
     for filename_field in ("attributes_filename", "considerations_filename"):
         if not isinstance(entry.get(filename_field), str):
             problems.append(filename_field)
+    period_start = period_end = None
+    try:
+        period_start = stored_date(entry.get("period_start"))
+    except ValueError:
+        problems.append("period_start")
+    try:
+        period_end = stored_date(entry.get("period_end"))
+        if period_problem(period_start, period_end) is not None:
+            problems.append("period_end")
+    except ValueError:
+        problems.append("period_end")
+    dataset_version = entry.get("dataset_version")
+    if dataset_version is not None and not (
+        isinstance(dataset_version, str)
+        and 1 <= len(dataset_version) <= DATASET_VERSION_MAX_LENGTH
+    ):
+        problems.append("dataset_version")
+    try:
+        stored_date(entry.get("dataset_release_date"))
+    except ValueError:
+        problems.append("dataset_release_date")
     return problems
 
 

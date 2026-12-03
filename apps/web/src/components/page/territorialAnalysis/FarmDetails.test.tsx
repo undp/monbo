@@ -4,18 +4,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { FarmData } from "@/interfaces/Farm";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import {
+  makeCategory,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makeRuntimeConfig,
+} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { FarmDetails } from "./FarmDetails";
 
-const renderDetails = async (farm: FarmData, onClose = () => {}) => {
+const renderDetails = async (
+  farm: FarmData,
+  onClose = () => {},
+  value: number | null = null
+) => {
   const i18n = await createTestI18n("es");
   const context = makeDataContext({
     farmsData: [farm],
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })] },
-    territorialAnalysisResults: [makeMapResults(1, { [farm.id]: null })],
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })], excludedFarms: [], countryAlerts: [] },
+    territorialAnalysisResults: [makeMapResults(1, { [farm.id]: value })],
     availableCategories: [makeCategory()],
   });
   render(
@@ -31,7 +41,7 @@ const renderDetails = async (farm: FarmData, onClose = () => {}) => {
 const surface = () => screen.getByText(/^Área/).nextElementSibling?.textContent;
 
 beforeEach(() => {
-  setRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
+  setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 }));
   setSearchParams({ selectedMap: "1" });
 });
 
@@ -55,6 +65,23 @@ describe("FarmDetails", () => {
     expect(screen.getByText("Luis Soto")).toBeTruthy();
     expect(screen.getByText("F07")).toBeTruthy();
     expect(screen.getByText("Cacao")).toBeTruthy();
+  });
+
+  it("reads a farm smaller than the layer's pixel as not assessable", async () => {
+    await renderDetails(
+      makeFarm({ polygon: { ...makeFarm().polygon, area: 40 } }),
+      () => {},
+      0
+    );
+
+    expect(screen.getByText("No evaluable a 30 m")).toBeTruthy();
+    expect(screen.queryByText("Libre de deforestación")).toBeNull();
+  });
+
+  it("reads the category's label for a farm of at least one pixel", async () => {
+    await renderDetails(makeFarm(), () => {}, 0);
+
+    expect(screen.getByText("Libre de deforestación")).toBeTruthy();
   });
 
   it("closes from its button", async () => {

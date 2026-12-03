@@ -11,7 +11,6 @@ import {
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { areaHectares } from "./download";
-import { calendarDay } from "./dates";
 import { formatOverlapPercentage } from "./numbers";
 import { findingPercentCell, layerResultColumns } from "./layerCategories";
 import {
@@ -60,7 +59,11 @@ export const farmToTemplateRow = (farm: FarmData): Cell[] => {
   const values: Record<TemplateColumn, Cell> = {
     id: farm.id,
     producerName: farm.producer,
-    productionDate: farm.productionDate ? calendarDay(farm.productionDate) : "",
+    productionDate: farm.productionPeriod.start,
+    productionDateEnd:
+      farm.productionPeriod.end !== farm.productionPeriod.start
+        ? farm.productionPeriod.end
+        : "",
     productionQuantity: farm.production,
     productionQuantityUnit: farm.productionQuantityUnit || "",
     region: farm.region || "",
@@ -68,8 +71,8 @@ export const farmToTemplateRow = (farm: FarmData): Cell[] => {
     geometryType,
     farmCoordinates: coordinates,
     // In hectares, not rounded: an upload takes 0 as a missing area and gives
-    // the point 1 ha, so a small point must keep its exact area. Empty when the
-    // API could not compute it (null or -1).
+    // the point 4 ha, so a small point must keep its exact area. Empty when the
+    // API could not compute it (null or -1) and when the point's area was assumed.
     area: areaHectares(farm) ?? "",
     cropType: farm.cropType,
     association: farm.association || "",
@@ -194,7 +197,7 @@ export const buildLayerSheets = async (
   const polygonsParsedData = farmsData.map((farm) => [
     ...farmToTemplateRow(farm),
     ...columns.flatMap(({ result }) => {
-      const farmResult = result(farm.id);
+      const farmResult = result(farm);
       return [findingPercentCell(farmResult), farmResult.label];
     }),
   ]);

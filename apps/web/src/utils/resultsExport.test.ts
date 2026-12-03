@@ -19,7 +19,9 @@ import {
   makeCategory,
   makeFarm,
   makeFrontierCategory,
+  makeMapResults,
   makeMultiPolygonFarm,
+  makeRuntimeConfig,
 } from "@/test/factories";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import {
@@ -45,7 +47,7 @@ const POLYGON_FARM: FarmData = {
   producer: "Ana Pérez",
   producerId: "",
   cropType: "Café Arábica",
-  productionDate: new Date(2024, 10, 25).toISOString(),
+  productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
   // A decimal quantity: written as text, a Spanish upload rejects "1200.5"
   production: 1200.5,
   productionQuantityUnit: "kg",
@@ -71,7 +73,7 @@ const POINT_FARM: FarmData = {
   producer: "José Mora",
   producerId: "",
   cropType: "Cacao",
-  productionDate: new Date(2024, 11, 1).toISOString(),
+  productionPeriod: { start: "2024-12-01", end: "2024-12-01" },
   production: 300,
   productionQuantityUnit: "kg",
   country: COUNTRY,
@@ -94,7 +96,7 @@ const SMALL_POINT_FARM: FarmData = {
   producer: "Luisa Rojas",
   producerId: "",
   cropType: "Cacao",
-  productionDate: new Date(2024, 11, 1).toISOString(),
+  productionPeriod: { start: "2024-12-01", end: "2024-12-01" },
   production: 20,
   productionQuantityUnit: "kg",
   country: COUNTRY,
@@ -118,6 +120,7 @@ const UPLOADED = [
     id: "F01",
     producerName: "Ana Pérez",
     productionDate: "2024-11-25",
+    productionDateEnd: null,
     productionQuantity: 1200.5,
     productionQuantityUnit: "kg",
     region: "Alajuela",
@@ -135,6 +138,7 @@ const UPLOADED = [
     id: "F02",
     producerName: "José Mora",
     productionDate: "2024-12-01",
+    productionDateEnd: null,
     productionQuantity: 300,
     productionQuantityUnit: "kg",
     region: null,
@@ -150,6 +154,7 @@ const UPLOADED = [
     id: "F03",
     producerName: "Luisa Rojas",
     productionDate: "2024-12-01",
+    productionDateEnd: null,
     productionQuantity: 20,
     productionQuantityUnit: "kg",
     region: null,
@@ -187,10 +192,10 @@ const FRONTIER_LAYER = {
 // percentages they write are labelled with the API's thresholds. The global setup
 // resets both after each test.
 beforeEach(() => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
-  });
+  }));
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readPublicFile(url.replace(/^\//, ""));
     return { ok: true, arrayBuffer: async () => bytes.buffer };
@@ -288,6 +293,26 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     });
   });
 
+  it("uploads a production range again as the start and the end", async () => {
+    const { t } = await createTestI18n(locale);
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    const sheets = await buildPolygonValidationSheets(
+      [farm],
+      [farm],
+      [],
+      [{ farmId: farm.id, status: "VALID" as const }],
+      t,
+      locale
+    );
+    const { data } = await upload(sheets, locale);
+    expect(data[0]).toMatchObject({
+      productionDate: "2024-01-01",
+      productionDateEnd: "2024-06-30",
+    });
+  });
+
   it("uploads the deforestation export again with every farm", async () => {
     expect(await upload(await layerSheets(locale), locale)).toEqual({
       data: UPLOADED,
@@ -295,6 +320,22 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
     });
+  });
+
+  it("leaves the area cell empty for a point whose area was assumed", () => {
+    const assumed = makeFarm({
+      polygon: {
+        type: "point",
+        area: 40000,
+        areaEstimated: true,
+        details: { center: { lat: 10.1, lng: -84.3 }, radius: 112.84 },
+      },
+    });
+    const declared = makeFarm();
+    const areaIndex = TEMPLATE_COLUMNS.indexOf("area");
+    expect(areaIndex).toBeGreaterThanOrEqual(0);
+    expect(farmToTemplateRow(assumed)[areaIndex]).toBe("");
+    expect(farmToTemplateRow(declared)[areaIndex]).toBe(1);
   });
 
   it("writes each value under its header", async () => {
@@ -358,6 +399,25 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(results(secondFarm).slice(2)).toEqual(
       { es: ["Sin dato", "Sin dato"], en: ["No data", "No data"] }[locale]
     );
+  });
+
+  it("writes a farm smaller than the layer's pixel as not assessable, in both cells", async () => {
+    const { t } = await createTestI18n(locale);
+    const small = makeFarm({
+      id: "SMALL",
+      polygon: { ...makeFarm().polygon, area: 40 },
+    });
+    const sheets = await buildLayerSheets(
+      [small],
+      [makeMapResults(7, { SMALL: 0 })],
+      [{ ...LAYER, pixelSize: 30 }],
+      [makeCategory()],
+      t,
+      locale
+    );
+    const [, , , row] = Object.values(sheets)[0].rows;
+    const text = { es: "No evaluable a 30 m", en: "Not assessable at 30 m" }[locale];
+    expect(row.slice(TEMPLATE_COLUMNS.length)).toEqual([text, text]);
   });
 
   it("keeps an analysed layer whose category is gone, with No data", async () => {
@@ -450,23 +510,25 @@ describe.each(LOCALES)("the %s Excel export of holes and parts", (locale) => {
   });
 });
 
-describe.each(TIME_ZONES)("the production date of a template row in %s", (zone) => {
+describe.each(TIME_ZONES)("the production period of a template row in %s", (zone) => {
   inTimeZone(zone);
 
   const cell = (farm: FarmData, column: (typeof TEMPLATE_COLUMNS)[number]) =>
     farmToTemplateRow(farm)[TEMPLATE_COLUMNS.indexOf(column)];
 
-  it("is the calendar day of an Excel cell or the manual form", () => {
+  it("is the day in the start cell and an empty end cell for a single day", () => {
     const farm = makeFarm({
-      productionDate: new Date(2025, 0, 15).toISOString(),
+      productionPeriod: { start: "2025-01-15", end: "2025-01-15" },
     });
     expect(cell(farm, "productionDate")).toBe("2025-01-15");
+    expect(cell(farm, "productionDateEnd")).toBe("");
   });
 
-  it("is written as typed when it isn't a date, and empty when missing", () => {
-    expect(cell(makeFarm({ productionDate: "15/01/2025" }), "productionDate")).toBe(
-      "15/01/2025"
-    );
-    expect(cell(makeFarm({ productionDate: "" }), "productionDate")).toBe("");
+  it("is the start and the end in their cells for a range", () => {
+    const farm = makeFarm({
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    expect(cell(farm, "productionDate")).toBe("2024-01-01");
+    expect(cell(farm, "productionDateEnd")).toBe("2024-06-30");
   });
 });

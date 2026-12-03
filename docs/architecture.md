@@ -56,7 +56,10 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`.
+frontend reads them at startup from `GET /config`. That response also carries
+`monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
+and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
+report prints it on its cover and as the PDF's creator.
 
 ## Azure resources
 
@@ -157,7 +160,7 @@ and the examples, and the tests upload every example. The list lives in the page
 | **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell |
 | **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
-| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have holes and several parts: `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
+| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them |
 
 `utils/uploadSources.ts` keeps each source's rows and errors. It sends every row
 together, in list order, and rejects an ID found in two sources, naming both.
@@ -181,6 +184,47 @@ when the row only lacks mandatory data, its error icon otherwise. The icon's too
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
+
+**Production dates.** A farm has a production date and, only for a range, an end
+date: the templates' optional "Fecha fin producción" / "Production end date" column,
+right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
+manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
+with one reader, `readProductionDay` in `utils/productionDate.ts`:
+
+- text must be `yyyy-mm-dd` or `dd/mm/yyyy`, always **day first**, in every language
+  (`05/03/2024` is 5 March); anything else is never guessed;
+- an Excel date cell is the day it shows, in any browser time zone;
+- a date-time without a zone (how `POST /farms/import` returns a geo file's date
+  field) is its date part;
+- a date-time with a zone (`Z`, `+01:00`, as Monbo's exports wrote it before November
+  2026) is the UTC day of its nearest UTC midnight, the instant plus 12 hours. So a
+  local-midnight instant exported anywhere between UTC-11 and UTC+11 reads as the
+  exporter's day in every browser.
+
+A date that can't be read, or an end before the start, is a problem of its row or
+feature: the message quotes the value and both formats, and the file can't be
+uploaded. A missing end column or attribute, or an empty end, means a single date, so
+older templates and files still work. The four templates keep columns C and D as text
+(`@`) from row 4, so a spreadsheet in a month-first locale doesn't turn `05/03/2024`
+into 3 May before Monbo reads it. Column D has column C's style in every row (format,
+font, fill and borders), so the end date looks like the other columns;
+`utils/excelTemplates.test.ts` reads the templates with ExcelJS and fails when they
+differ. A header is matched by its exact text, so renaming one in a template means
+renaming it in `headerKeywordsMappings` (`utils/excel.ts`), in the regression
+pipeline's `HEADER_KEYWORDS` (`apps/api/tests/regression/pipeline.py`) and in row 2 of
+`regression_farms.xlsx`; `test_regression.py` checks the last two against the Spanish
+template.
+
+`/farms/parse` checks the same two formats again (`validate_production_period` in
+`app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid
+date or an end before the start. It returns `FarmData.productionPeriod` as
+`{start, end}` days; a single date has `end` equal to `start`, and there is no
+`productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
+"start a end" / "start to end" for a range (`formatProductionPeriod` in
+`utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
+The sheet and the map pages also compare `productionPeriod.end` with each temporal
+layer's `periodEnd`, as days read from the text and never through `Date`
+(`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is
@@ -211,7 +255,10 @@ an `exterior` ring and its `holes`:
   it as one production place.
 - **Holes** are excluded from the farm's area, from its deforestation ratio (loss
   inside a hole doesn't count) and from overlaps (a farm inside another's hole
-  doesn't overlap it).
+  doesn't overlap it). TRACES rejects polygons with holes, so validation reports a
+  farm with at least one hole as `polygon_with_holes`, a geometry error: the farm is
+  `NOT_VALID`, can't be validated manually and is never sent to the analysis. Its
+  holes are still kept, drawn and subtracted from its area.
 - **Rings are oriented by the API**: exteriors counter-clockwise, holes clockwise.
   Google Maps only draws a hole empty when it winds opposite to its exterior, so the
   web draws the rings as they come. The manual entry's drawing tool orients the
@@ -220,7 +267,10 @@ an `exterior` ring and its `holes`:
   point Shapely guarantees inside it (a hole over the centroid, or parts apart).
 
 Uploads accept WKT and GeoJSON coordinates for Polygons and MultiPolygons, with or
-without holes. The geometry type is read from the coordinates, so `Polygon` and
+without holes: a farm with holes is parsed and listed, and validation flags it as
+above. Every ring must be closed (its last position equal to its first) in both
+formats; `/farms/parse` rejects an open ring with a 400 "Invalid farm coordinates:
+…". The geometry type is read from the coordinates, so `Polygon` and
 `MultiPolygon` are interchangeable in the template's geometry type column.
 
 `app/utils/polygons.py` is the only crossing between Shapely and the contract:
@@ -234,14 +284,95 @@ The GeoJSON download follows the EUDR Information System's GeoJSON file descript
 which reads a feature's `Area` as the hectares of a `Point` (4 ha when it is missing)
 and only as a number: a string such as `"3"` is read as 0. So the download writes
 `Area` as a number, the farm's area in hectares, not rounded, for points and polygons,
-and leaves it out when the API couldn't compute the area (`null` or `-1`). The Excel
-downloads write the same value in their area column (`areaHectares` in
-`utils/download.ts`). Both write `productionDate` as the calendar day the app shows
-(`yyyy-MM-dd`, `calendarDay` in `utils/dates.ts`), not the UTC instant stored for a
-date read from an Excel cell or the manual form; a date the app can't read is written
-as it was typed. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
+and leaves it out when the API couldn't compute the area (`null` or `-1`) and for a
+point whose area was assumed (`areaEstimated`): TRACES then gives that point its own
+4 ha default, the same area Monbo analysed. The Excel downloads write the same value
+in their area column, empty in those cases (`areaHectares` in `utils/download.ts`).
+Both write the farm's `productionPeriod` (see "Production dates" above):
+`productionDate` is its `start` day and `productionDateEnd` its `end` day, both
+`yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out and the
+Excel leaves its column empty, so a download uploads again as the same period. A
+GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
-then gets the default 1 ha; a polygon's area is always computed).
+then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is always
+computed). A point over 4 ha is flagged by the validation as `point_area_over_limit`:
+see [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha).
+
+The rest of the GeoJSON download follows the same TRACES description. It applies to the
+three downloads (stage 1 `step1-results.geojson`, stage 2 `step2-results.geojson`, the
+report's `report.geojson`) and to the per-farm GeoJSON that each PDF farm sheet links
+through `GET /download-geojson`:
+
+- **`ProductionPlace`** is the farm's ID. Every farm has one, because the API assigns an
+  ID when the file has none, and it is the ID the report and the Excel show, so an
+  auditor can match each geometry in the due-diligence statement (DDS) to its Monbo
+  result. TRACES reads it as the production place's name; an upload doesn't read it back.
+- **Coordinates are rounded to 6 decimals.** TRACES truncates coordinates to 6 decimals
+  before it stores them, and rejects a ring whose consecutive positions are equal after
+  that (its error 7). So the download rounds each coordinate to 6 decimals (at most
+  0.055 m), drops a vertex that becomes equal to the previous one, and keeps every ring
+  closed (`toTracesGeometry` in `utils/geojson.ts`). TRACES' truncation then leaves the
+  values unchanged. Only the GeoJSON files are rounded: the Excel coordinates column and
+  the geometry sent to `POST /layer_analysis/generate-image` keep full precision
+  (`generateGeoJsonFeature`). A ring under about 0.1 m across can collapse below 4
+  positions; module 1 flags such geometries and rounding doesn't fix them.
+- **The file is compact**: no indentation, and no `coordinates` text property (it
+  repeated the geometry as text; TRACES ignores it and an upload reads the geometry).
+- **TRACES accepts 25 MB per DDS**, all its GeoJSON files included (its error 16). When a
+  saved file is larger than 25,000,000 bytes, `useGeoJsonDownload` still saves it and then
+  shows a warning with its size, telling the user to split the farms across several
+  statements. The check is per file: several smaller files attached to one DDS don't
+  trigger it.
+
+## A farm's declared country
+
+Every farm carries the country selected on the start page as its declared country of
+production (`FarmData.country`). `POST /polygons_validation/validate` takes it per farm
+(`FarmToValidate`, its own model: the analysis's `FarmPolygonDetailData` doesn't carry
+it) and returns `countryAlerts` next to `farmResults` and `inconsistencies`
+(`app/modules/polygons_validation/country.py`):
+
+- `outside_declared_country`: no part of the farm lies in the declared country.
+  `detectedCountry` is the country holding most of it, any country in the world, not
+  only the ones Monbo offers; `null` when it lies in none (at sea, or with latitude and
+  longitude swapped).
+- `crosses_border`: part of the farm lies in the declared country and part in
+  `otherCountries`, largest share first.
+
+A farm without a country, with an empty or invalid polygon (it already has a geometry
+error) or whose country isn't in the boundaries gets no alert. An alert is a warning
+only: it is not a `PolygonInconsistency`, never makes a farm `NOT_VALID` and never
+keeps it out of the analysis. The web shows it under the farm's status in module 1
+and as a note under "País / Región" on the PDF's farm sheet (see
+[onboarding.md](onboarding.md), §2.2).
+
+The boundaries are every country's admin-0 border from Natural Earth at 1:50m, in
+`apps/api/app/data/country_boundaries.geojson` (one feature per ISO 3166-1 alpha-2
+code, coordinates rounded to 1e-4°, about 2 MB). The API loads the file once, at the
+first validation, into an `STRtree`.
+
+- **It is a plain Git file, not LFS and not on the share**, so module 1 works without
+  `git lfs pull` and the file ships in the API image with `app/`. A missing file makes
+  the validation fail with a 500 on purpose: it is a broken build, and skipping the
+  check would hide it.
+- **It is regenerated with the web's country boxes**, by the same script and the same
+  download: `uv run --directory apps/api python -I ../web/scripts/generate-country-bounds.py`
+  from the repo root. It only changes when Natural Earth does.
+- **The borders are approximate.** Between Natural Earth's 1:50m and 1:10m the borders
+  of Colombia, Costa Rica and Ecuador with their neighbours move by a median of
+  0.5–0.9 km and up to 5.6 km, so a
+  farm within a kilometre or two of a border can be misjudged; every text that shows
+  an alert says the border is approximate. There is no tolerance on purpose: any real
+  part of the farm in another country counts (`NOISE_SHARE` only drops floating-point
+  slivers). The shares are compared in planar degrees, never shown as areas.
+
+The alerts were computed for one declared country, so changing the country before an
+analysis drops the validation results and module 1 has to validate again
+(`hooks/useCountryChange.ts`). A validation still in flight when the country changes is
+dropped when it answers, never stored (`PolygonsValidationUploadDataPageContent.tsx`).
+An analysis keeps the alerts of the farms it analysed
+(`territorialAnalysisParams.countryAlerts`), from the validation it used, so the
+report shows what that validation said.
 
 ## Where the API reads layers from
 
@@ -368,13 +499,17 @@ to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
 
 ### 4. Report images
 
-`POST /layer_analysis/generate-image` (feature, layer id, country) draws the
-raster around a farm on top of a Google Maps satellite image (Static Maps API, with
+`POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
+`pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
 its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
+- **A point is drawn as the circle that was analysed.** The web sends the farm's
+  `polygon.details.radius` as `pointRadiusMeters` (more than 0 and at most 10,000 m,
+  a bound on the raster window a public request can ask for). A point without it is
+  a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
   (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is

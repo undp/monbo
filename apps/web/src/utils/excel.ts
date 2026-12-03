@@ -3,6 +3,8 @@ import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
 import { uniq } from "lodash";
 import { getCountryName } from "@/utils/countries";
+import { AS_TEXT } from "@/utils/asText";
+import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
 
 // TODO: refactor to use only the exceljs library
@@ -577,6 +579,7 @@ const headerKeywordsMappings: Record<string, string[]> = {
   id: ["id", "id"],
   producerName: ["nombre productor", "producer name"],
   productionDate: ["fecha producción", "production date"],
+  productionDateEnd: ["fecha fin producción", "production end date"],
   productionQuantity: ["cantidad producción", "production quantity"],
   productionQuantityUnit: [
     "unidad cantidad producción",
@@ -618,6 +621,7 @@ export const TEMPLATE_COLUMNS = [
   "id",
   "producerName",
   "productionDate",
+  "productionDateEnd",
   "productionQuantity",
   "productionQuantityUnit",
   "region",
@@ -641,6 +645,7 @@ export type GeoAttributeKey =
   | "id"
   | "producerName"
   | "productionDate"
+  | "productionDateEnd"
   | "productionQuantity"
   | "productionQuantityUnit"
   | "cropType"
@@ -680,6 +685,13 @@ export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = 
     shapefile: "FECHA_PROD",
     aliases: [],
     mandatory: true,
+  },
+  // Optional: without it the farm has a single date.
+  productionDateEnd: {
+    geoFile: "productionDateEnd",
+    shapefile: "FECHA_FIN",
+    aliases: [],
+    mandatory: false,
   },
   productionQuantity: {
     geoFile: "productionQuantity",
@@ -803,6 +815,30 @@ export const validateRows = ({
         errorMessages.push(errorMsg);
       }
     });
+
+    const start = readProductionDay(row["productionDate"]);
+    const end = readProductionDay(row["productionDateEnd"]);
+    if (row["productionDate"] && !start) {
+      errorMessages.push(
+        t("common:parseFileError:invalidProductionDate", {
+          row: rowIdx,
+          value: String(row["productionDate"]),
+          ...AS_TEXT,
+        })
+      );
+    }
+    if (row["productionDateEnd"] && !end) {
+      errorMessages.push(
+        t("common:parseFileError:invalidProductionDateEnd", {
+          row: rowIdx,
+          value: String(row["productionDateEnd"]),
+          ...AS_TEXT,
+        })
+      );
+    }
+    if (start && end && end < start) {
+      errorMessages.push(t("common:parseFileError:productionDateRange", { row: rowIdx }));
+    }
 
     // Check if coordinates format is valid
     const validCoordinatesFormats = ["WKT", "GeoJSON"];
@@ -1021,11 +1057,14 @@ export const loadExcelFileFarmsData = async (
     if (newRow.farmCoordinates) rowsWithCoordinates++;
     ignoredColumns.forEach((column) => delete newRow[column]);
 
-    // Convert productionDate to ISO string if it's a Date
-    const dateValue = newRow.productionDate as unknown as Date; // The package returns a Date object automatically
-    if (dateValue instanceof Date) {
-      newRow.productionDate = dateValue.toISOString();
-    }
+    // A date cell arrives as a Date. A date that can't be read stays as written,
+    // so validateRows can quote it.
+    ["productionDate", "productionDateEnd"].forEach((key) => {
+      const value = newRow[key];
+      if (value !== null && value !== undefined) {
+        newRow[key] = readProductionDay(value) ?? String(value);
+      }
+    });
 
     return newRow;
   });

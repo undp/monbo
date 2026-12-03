@@ -1,13 +1,15 @@
 # manual-farm-entry Specification
 
 ## Purpose
-How a user adds a farm without a file, on the upload step: drawing its polygon (with holes and several parts) or placing its point on a satellite map, filling in its data, and editing it before the upload.
+How a user adds a farm without a file, on the upload step: drawing its polygon (one or several parts, without holes) or placing its point on a satellite map, filling in its data, and editing it before the upload.
 ## Requirements
 ### Requirement: A farm can be added manually
 
 The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields are those of the template:
-- **mandatory:** producer name, production date, production quantity, its unit and crop type;
-- **optional:** ID, region, association, and up to 3 documents.
+- **mandatory:** producer name, production date (start), production quantity, its unit and crop type;
+- **optional:** production end date, right under the start date, filled in only for a range; ID, region, association, and up to 3 documents.
+
+Both dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
 
 The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
 
@@ -40,7 +42,7 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 #### Scenario: What is missing, as the user types
 
 - **WHEN** the user has drawn the farm and filled only the producer's name
-- **THEN** the footer reads "Faltan datos: Fecha producción, Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
+- **THEN** the footer reads "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
 
 #### Scenario: A unit outside the list
 
@@ -57,9 +59,24 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 - **WHEN** the user opens the modal on a 1440 px wide screen
 - **THEN** the map and its tools are on the left, the farm's fields are in a side panel on the right, and "Add" is in the footer
 
+#### Scenario: A production range
+
+- **WHEN** the user picks 2024-01-01 as the start date and 2024-06-30 as the end date and presses "Add"
+- **THEN** the farm is added with `productionDate` `2024-01-01` and `productionDateEnd` `2024-06-30`
+
+#### Scenario: End before start
+
+- **WHEN** the user picks 2024-06-30 as the start date and 2024-01-01 as the end date and presses "Add"
+- **THEN** the farm is not added, and the end field says it must not be before the start date
+
+#### Scenario: Editing keeps the days
+
+- **WHEN** the user edits, in `America/Bogota`, a manual farm saved with the range 2024-01-01 to 2024-06-30
+- **THEN** the form shows 2024-01-01 and 2024-06-30
+
 ### Requirement: The farm is drawn on the map
 
-The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have holes and several parts. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add hole" or "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
+The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have several parts, and SHALL NOT be drawn with holes: a polygon with holes is a geometry error that is never analysed. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
 
 #### Scenario: A point farm
 
@@ -83,7 +100,7 @@ The map SHALL let the user draw either a polygon farm, vertex by vertex, or one 
 
 #### Scenario: A ring left open
 
-- **WHEN** the user presses "Add hole", marks two vertices and doesn't close the ring, or presses it and marks none
+- **WHEN** the user presses "Add part", marks two vertices and doesn't close the ring, or presses it and marks none
 - **THEN** "Add" stays disabled until the ring is closed or discarded, or the drawing starts over
 
 ### Requirement: The modal lists the drawing's coordinates
@@ -107,17 +124,17 @@ Below the map, the modal SHALL list the latitude and longitude of the farm's ver
 
 ### Requirement: The modal shows how to draw
 
-The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a hole added inside it with "Add hole", and a second part added with "Add part". The animation SHALL NOT cover the map.
+The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a second part added with "Add part". Neither the animation nor the steps SHALL show or mention holes. The animation SHALL NOT cover the map.
 
 #### Scenario: Asking how to draw
 
 - **WHEN** the user presses "How to draw?" in the modal
 - **THEN** a dialog shows the animation large, with the steps, and closing it returns to the drawing
 
-#### Scenario: Learning to add a hole and a part
+#### Scenario: Learning to add a part
 
 - **WHEN** the user watches the animation
-- **THEN** it shows a hole drawn inside the farm and left empty, and a second part drawn beside it, each closed with "Close polygon"
+- **THEN** it shows a second part drawn beside the farm and closed with "Close polygon", and no hole is drawn
 
 ### Requirement: Manual farms can be edited before the upload
 
@@ -133,64 +150,19 @@ A manual farm in the upload list SHALL be editable: opening it SHALL show the mo
 - **WHEN** the user opens a manual farm of two parts, one with a hole
 - **THEN** the map shows both parts and the hole, and the user can edit any of their vertices
 
-### Requirement: A drawn farm can have holes and several parts
+### Requirement: A point's circle previews 4 ha until it has an area
 
-Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part" and "Add hole". The new ring SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
-- **Assignment:** a hole SHALL belong to the part that contains it. A part SHALL lie outside the other parts, or inside another part's hole.
-- **Where each vertex goes, from the first one:** a vertex of a hole being drawn SHALL lie on the farm (inside a part, and not in one of its holes). A vertex of a new part SHALL NOT lie on the farm; inside a hole is allowed. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
-- **Rules, enforced while drawing:**
-  - no ring crosses itself;
-  - no two rings touch or cross;
-  - every hole lies inside its part's exterior and outside that part's other holes;
-  - no part lies inside another part, except inside one of its holes.
-- **Edits:** every edit (a vertex added, moved, inserted or deleted, or a ring closed) SHALL be checked against all the rings. An edit that breaks a rule SHALL NOT be accepted, and the modal SHALL say which rule it broke.
-- **Deleting a ring:** the user SHALL be able to delete the selected vertex's whole ring: a hole, or a part with its holes. The farm SHALL keep at least one part.
-- **The row's geometry:** a GeoJSON `Polygon` whose rings are the exterior and its holes when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
+While the user places a point in the drawing modal and its area field is empty or not a positive number, the map SHALL draw the point's circle for 4 ha (a radius of 112.84 m), the area the API assumes for a point without one. Once the field has a positive area, the circle SHALL be drawn for that area. The area SHALL still be mandatory to add a point farm.
 
-#### Scenario: A farm with two plots
+#### Scenario: A point without an area yet
 
-- **WHEN** the user closes a polygon, presses "Add part", draws a second polygon away from the first and closes it
-- **THEN** the farm is added as a MultiPolygon of 2 parts
+- **WHEN** the user places a point and hasn't typed its area
+- **THEN** the map draws a circle of 112.84 m around it
 
-#### Scenario: A farm that leaves out an area
+#### Scenario: A point with its area
 
-- **WHEN** the user closes a polygon, presses "Add hole" and draws a ring inside it
-- **THEN** the farm is added as a Polygon with that hole, and the map shows the hole empty
-
-#### Scenario: A hole that touches the border
-
-- **WHEN** the user closes a hole whose edge touches or crosses its part's border
-- **THEN** the hole is not accepted, and a message says it must lie inside the farm without touching its border
-
-#### Scenario: A hole's first vertex off the farm
-
-- **WHEN** the user presses "Add hole" and clicks outside every part
-- **THEN** the vertex is not added, and a message says the hole must lie inside a part of the farm
-
-#### Scenario: A new part's vertex on the farm
-
-- **WHEN** the user presses "Add part" and types, with "Add point", coordinates inside an existing part
-- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one, though it can lie inside a hole
-
-#### Scenario: Overlapping parts
-
-- **WHEN** the user closes a part that overlaps another part
-- **THEN** the part is not accepted, and a message says a part can't lie on another one, though it can lie inside a hole
-
-#### Scenario: A plot inside a hole
-
-- **WHEN** the user draws a part inside another part's hole, without touching it
-- **THEN** the part is accepted
-
-#### Scenario: An exterior vertex dragged over a hole
-
-- **WHEN** the user drags a part's vertex so that its border crosses one of its holes
-- **THEN** the vertex goes back to where it was, and a message says the borders can't touch or cross
-
-#### Scenario: Deleting a hole
-
-- **WHEN** the user selects a vertex of a hole and presses "Delete hole"
-- **THEN** the hole is removed and the part stays
+- **WHEN** the user then types 2,5 in the area field
+- **THEN** the circle's radius becomes 89.21 m
 
 ### Requirement: The drawing map starts on the listed farms
 
@@ -215,4 +187,41 @@ The modal's coordinate input SHALL remain the way to go to a given place.
 
 - **WHEN** the list is empty and the user opens the drawing modal
 - **THEN** the map opens on the selected country
+
+### Requirement: A drawn farm can have several parts
+
+Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part", and SHALL NOT offer "Add hole" nor "Delete hole". The new part SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
+- **Where each vertex goes, from the first one:** a vertex of a new part SHALL NOT lie on the farm. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
+- **Rules, enforced while drawing:**
+  - no ring crosses itself;
+  - no two rings touch or cross;
+  - no part lies inside another part.
+- **Edits:** every edit (a vertex added, moved, inserted or deleted, or a ring closed) SHALL be checked against all the rings. An edit that breaks a rule SHALL NOT be accepted, and the modal SHALL say which rule it broke.
+- **Deleting a part:** the user SHALL be able to delete the selected vertex's whole part with "Delete part". The farm SHALL keep at least one part.
+- **The row's geometry:** a GeoJSON `Polygon` with one ring when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
+
+#### Scenario: A farm with two plots
+
+- **WHEN** the user closes a polygon, presses "Add part", draws a second polygon away from the first and closes it
+- **THEN** the farm is added as a MultiPolygon of 2 parts
+
+#### Scenario: No hole can be drawn
+
+- **WHEN** the user closes a polygon
+- **THEN** the toolbar offers "Add part", "Delete vertex", "Delete part" and "Start over", and no "Add hole" nor "Delete hole"
+
+#### Scenario: A new part's vertex on the farm
+
+- **WHEN** the user presses "Add part" and types, with "Add point", coordinates inside an existing part
+- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one
+
+#### Scenario: Overlapping parts
+
+- **WHEN** the user closes a part that overlaps another part
+- **THEN** the part is not accepted, and a message says a part can't lie on another one
+
+#### Scenario: Deleting a part
+
+- **WHEN** the farm has two parts and the user selects a vertex of the second one and presses "Delete part"
+- **THEN** the second part is removed and the first one stays
 

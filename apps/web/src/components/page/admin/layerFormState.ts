@@ -16,6 +16,10 @@ export interface LayerFormValues {
   pixel_size: string;
   baseline: string;
   compared_against: string;
+  period_start: string;
+  period_end: string;
+  dataset_version: string;
+  dataset_release_date: string;
   // useFieldArray needs objects, not plain strings
   references: { url: string }[];
   attributes: Record<AdminLanguage, Record<keyof LayerAttributes, string>>;
@@ -51,6 +55,10 @@ export const toFormValues = (layer?: AdminLayer): LayerFormValues => {
     baseline: layer?.baseline != null ? String(layer.baseline) : "2020",
     compared_against:
       layer?.compared_against != null ? String(layer.compared_against) : "",
+    period_start: layer?.period_start ?? "",
+    period_end: layer?.period_end ?? "",
+    dataset_version: layer?.dataset_version ?? "",
+    dataset_release_date: layer?.dataset_release_date ?? "",
     references: (layer?.references ?? []).map((url) => ({ url })),
     attributes,
     considerations,
@@ -85,6 +93,11 @@ export const toLayerInput = (
     pixel_size: Number(values.pixel_size),
     baseline: category?.temporal ? Number(values.baseline) : null,
     compared_against: category?.temporal ? Number(values.compared_against) : null,
+    // Always sent: a PUT replaces the layer, so leaving one out would clear it
+    period_start: values.period_start.trim() || null,
+    period_end: values.period_end.trim() || null,
+    dataset_version: values.dataset_version.trim() || null,
+    dataset_release_date: values.dataset_release_date.trim() || null,
     references: values.references.map((r) => r.url.trim()).filter(Boolean),
     attributes,
     considerations,
@@ -95,6 +108,16 @@ export const toLayerInput = (
 // the translation key of the problem.
 const isYear = (value: string) =>
   /^\d{4}$/.test(value.trim()) && Number(value) >= 1900 && Number(value) <= 2100;
+
+// Empty, or a real calendar date as yyyy-mm-dd with a year from 1900 to 2100.
+const isIsoDate = (value: string) => {
+  if (value === "") return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 2100) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 /**
  * The categories a layer can be saved in: the enabled ones, and its current one
@@ -146,6 +169,16 @@ export const validators = {
     }
     return true;
   },
+  isoDate: (value: string) => isIsoDate(value) || "admin:form:errors:date",
+  periodEnd: (value: string, values: LayerFormValues) => {
+    if (!isIsoDate(value)) return "admin:form:errors:date";
+    if (value && isIsoDate(values.period_start) && values.period_start > value) {
+      return "admin:form:errors:periodStartAfterEnd";
+    }
+    return true;
+  },
+  datasetVersion: (value: string) =>
+    value.trim().length <= 100 || "admin:form:errors:datasetVersionLength",
   reference: (value: string) =>
     !value.trim() ||
     /^https?:\/\//.test(value.trim()) ||

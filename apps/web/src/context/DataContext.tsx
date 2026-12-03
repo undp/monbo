@@ -12,8 +12,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
+import {
+  CountryAlert,
+  ValidateFarmsResponse,
+} from "@/interfaces/PolygonValidation";
 import { FarmData } from "@/interfaces/Farm";
+import type { ExcludedFarm } from "@/utils/analysisExclusions";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import type { UploadSource } from "@/utils/uploadSources";
 import {
   LayerAnalysisMapResults,
@@ -58,6 +63,10 @@ export interface DataContextValue {
   territorialAnalysisParams: {
     polygonsSubset: "all" | "valid" | null;
     selectedMaps: MapData[];
+    /** The farms the analysis left out, and why. */
+    excludedFarms: ExcludedFarm[];
+    /** The country alerts of the analysed farms, from the validation it used. */
+    countryAlerts: CountryAlert[];
   };
   setTerritorialAnalysisParams: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisParams"]>
@@ -69,6 +78,9 @@ export interface DataContextValue {
   setTerritorialAnalysisResults: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisResults"]>
   >;
+  /** The run of `territorialAnalysisResults`: set and dropped with them. */
+  analysisRun: AnalysisRun | null;
+  setAnalysisRun: Dispatch<SetStateAction<AnalysisRun | null>>;
   analysisOutdated: boolean;
   setAnalysisOutdated: Dispatch<SetStateAction<boolean>>;
   /** Drop results computed on a layer that changed since, and ask for a re-run. */
@@ -171,6 +183,8 @@ const initialTerritorialAnalysisParams: DataContextValue["territorialAnalysisPar
   {
     polygonsSubset: "valid",
     selectedMaps: [],
+    excludedFarms: [],
+    countryAlerts: [],
   };
 
 /** No report choice: the report page sets its defaults on its next visit. */
@@ -193,6 +207,8 @@ export const DataContext = createContext<DataContextValue>({
   setAnalysisDraft: () => {},
   territorialAnalysisResults: null,
   setTerritorialAnalysisResults: () => {},
+  analysisRun: null,
+  setAnalysisRun: () => {},
   analysisOutdated: false,
   setAnalysisOutdated: () => {},
   invalidateAnalysis: () => {},
@@ -230,6 +246,7 @@ type KeptKey =
   | "territorialAnalysisParams"
   | "analysisDraft"
   | "territorialAnalysisResults"
+  | "analysisRun"
   | "analysisOutdated"
   | "reportGenerationParams"
   | "uploadSources"
@@ -297,6 +314,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
 
   const [territorialAnalysisResults, setTerritorialAnalysisResults] =
     useKeptState("territorialAnalysisResults", null);
+  const [analysisRun, setAnalysisRun] = useKeptState("analysisRun", null);
   const [analysisOutdated, setAnalysisOutdated] = useKeptState(
     "analysisOutdated",
     false
@@ -336,9 +354,15 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     // The API results and report used previous calculation inputs. Hide them
     // before the map or its interpretation switches to the new values.
     setTerritorialAnalysisResults(null);
+    setAnalysisRun(null);
     setReportGenerationParams(initialReportGenerationParams);
     setAnalysisOutdated(true);
-  }, [setTerritorialAnalysisResults, setReportGenerationParams, setAnalysisOutdated]);
+  }, [
+    setTerritorialAnalysisResults,
+    setAnalysisRun,
+    setReportGenerationParams,
+    setAnalysisOutdated,
+  ]);
 
   // TODO: fetch API for available maps
   const [availableMaps, setAvailableMaps] = useState<
@@ -385,6 +409,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setFarmsData(null);
     setPolygonsValidationResults(null);
     setTerritorialAnalysisResults(null);
+    setAnalysisRun(null);
     setAnalysisOutdated(false);
     setTerritorialAnalysisParams(initialTerritorialAnalysisParams);
     setAnalysisDraft(null);
@@ -400,6 +425,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setFarmsData,
     setPolygonsValidationResults,
     setTerritorialAnalysisResults,
+    setAnalysisRun,
     setAnalysisOutdated,
     setTerritorialAnalysisParams,
     setReportGenerationParams,
@@ -703,6 +729,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       setAnalysisDraft,
       territorialAnalysisResults,
       setTerritorialAnalysisResults,
+      analysisRun,
+      setAnalysisRun,
       analysisOutdated,
       setAnalysisOutdated,
       invalidateAnalysis,
@@ -743,6 +771,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setAnalysisDraft,
     territorialAnalysisResults,
     setTerritorialAnalysisResults,
+    analysisRun,
+    setAnalysisRun,
     analysisOutdated,
     setAnalysisOutdated,
     invalidateAnalysis,

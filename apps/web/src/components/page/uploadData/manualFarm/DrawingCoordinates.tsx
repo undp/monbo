@@ -77,12 +77,9 @@ const coordinateGroups = (
   ...(drawing.open?.vertices.length
     ? [
         {
-          title:
-            drawing.open.kind === "part"
-              ? t("manualFarm:coordinates:part", {
-                  number: drawing.parts.length + 1,
-                })
-              : t("manualFarm:coordinates:newHole"),
+          title: t("manualFarm:coordinates:part", {
+            number: drawing.parts.length + 1,
+          }),
           ring: "open" as const,
           vertices: drawing.open.vertices,
         },

@@ -24,7 +24,7 @@ The Excel exports of "Polygon validation" and "Deforestation analysis" SHALL sta
 
 ### Requirement: Excel exports can be uploaded again
 
-An Excel export SHALL be readable as a farms file in the same language: uploading it SHALL give back the same farms, with the same ID, producer, production date, quantity, unit, region, crop, association, documents and geometry. A point's area SHALL come back as it was, not rounded: an upload takes a zero area as missing and gives the point the default 1 ha. Production quantity and area SHALL be written as numeric cells, so they don't depend on the language's decimal separator.
+An Excel export SHALL be readable as a farms file in the same language: uploading it SHALL give back the same farms, with the same ID, producer, production date or production range, quantity, unit, region, crop, association, documents and geometry. A point's declared area SHALL come back as it was, not rounded: an upload takes a missing or zero area as undeclared and gives the point the default 4 ha. A point whose area was assumed (`areaEstimated` true) SHALL be written with an empty area, so it comes back as undeclared, with the 4 ha default and `areaEstimated` true again. Production quantity and area SHALL be written as numeric cells, so they don't depend on the language's decimal separator.
 
 #### Scenario: Spanish export uploaded again
 
@@ -36,9 +36,19 @@ An Excel export SHALL be readable as a farms file in the same language: uploadin
 - **WHEN** the same farms are exported and uploaded in English
 - **THEN** they parse with no errors and the same values
 
+#### Scenario: A range uploaded again
+
+- **WHEN** a farm with the production period 2024-01-01 to 2024-06-30 is exported to Excel and uploaded again, in either language
+- **THEN** it parses with the same period
+
+#### Scenario: A point with an assumed area
+
+- **WHEN** a point farm whose area was assumed is exported
+- **THEN** its area cell is empty
+
 ### Requirement: Layer results are exported by category and layer
 
-The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: the finding percentage and the result label. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Frontera agrícola · UPRA 2023 — % hallazgo" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the finding, which in the Excel SHALL be a numeric cell in percent (rounded to 4 decimals), so it can be sorted and filtered the same in any language. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the finding as formatted text ("18%", "< 2%").
+The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: the finding percentage and the result label. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Frontera agrícola · UPRA 2023 — % hallazgo" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the finding, which in the Excel SHALL be a numeric cell in percent, so it can be sorted and filtered the same in any language. The finding cell SHALL keep the finding's precision, dropping only floating-point noise (12 significant digits): a finding above 0 SHALL never be written as `0`, so the cell never contradicts a flagged label. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the finding as formatted text ("18%", "< 2%").
 
 #### Scenario: English Excel
 
@@ -60,6 +70,11 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 - **WHEN** a farm's result for a `required` layer with threshold 5 is `0.82`
 - **THEN** its finding cell is the number 18 and its result cell the category's flagged label
 
+#### Scenario: Tiny finding over a 0 % threshold
+
+- **WHEN** a farm's deforestation finding is 0.00004 % (a result of `0.0000004`) and the threshold is 0 %
+- **THEN** its result cell is the flagged label and its finding cell is the number 0.00004, not 0
+
 #### Scenario: Layer whose category was disabled
 
 - **WHEN** a layer was analysed and its category is disabled before the export
@@ -75,8 +90,10 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 Each feature of a GeoJSON export SHALL carry `Area` as a JSON number: the farm's area in
 hectares (its area in m² divided by 10,000), not rounded, for points and polygons alike. When
 the area could not be computed (`null` or `-1`), the feature SHALL NOT have an `Area` property.
-`Area` SHALL never be written as a string. Uploading a GeoJSON whose `Area` is `0` or `"0"`, as
-exports made before this rule wrote, SHALL still read it as a missing area.
+When the farm is a point whose area was assumed (`areaEstimated` true), the feature SHALL NOT have
+an `Area` property either: TRACES then assigns the point its own default, the same 4 ha Monbo
+analysed. `Area` SHALL never be written as a string. Uploading a GeoJSON whose `Area` is `0` or
+`"0"`, as exports made before this rule wrote, SHALL still read it as a missing area.
 
 #### Scenario: Point farm
 
@@ -93,6 +110,11 @@ exports made before this rule wrote, SHALL still read it as a missing area.
 - **WHEN** a farm whose area is `-1` is exported to GeoJSON
 - **THEN** its feature has no `Area` property
 
+#### Scenario: Point with an assumed area
+
+- **WHEN** a point farm whose area was assumed is exported to GeoJSON
+- **THEN** its feature has no `Area` property
+
 #### Scenario: An old export uploaded again
 
 - **WHEN** a GeoJSON exported with `"Area": "0"` is uploaded
@@ -100,18 +122,96 @@ exports made before this rule wrote, SHALL still read it as a missing area.
 
 ### Requirement: Exports write the production date as a day
 
-The GeoJSON and Excel exports SHALL write each farm's production date as the calendar day the
-report shows for it, as `yyyy-MM-dd`, whatever the browser's time zone. A production date the
-app can't read as a date SHALL be written as it was entered. An empty date SHALL stay empty.
+The GeoJSON and Excel exports SHALL write each farm's production period as `yyyy-MM-dd` days, whatever the browser's time zone. The start SHALL be written as the production date (the Excel's "Fecha producción"/"Production date" column, the GeoJSON's `productionDate`). A range SHALL also write its end (the Excel's "Fecha fin producción"/"Production end date" column, the GeoJSON's `productionDateEnd`). A single date SHALL leave the Excel end column empty and SHALL NOT write `productionDateEnd` in the GeoJSON.
 
 #### Scenario: Date from an Excel cell
 
-- **WHEN** a farm whose production date came from an Excel date cell for 15 January 2025 is
-  exported, in Bogotá, UTC or Tokyo
-- **THEN** both exports write `2025-01-15`
+- **WHEN** a farm whose production period came from an Excel date cell for 15 January 2025 is exported, in Bogotá, UTC or Tokyo
+- **THEN** both exports write `2025-01-15` as the production date, the Excel's end column is empty, and the GeoJSON has no `productionDateEnd`
 
 #### Scenario: Date typed in another format
 
-- **WHEN** a farm's production date is the text `15/01/2025`
-- **THEN** both exports write `15/01/2025`
+- **WHEN** a farm's production date was uploaded as the day-first text `15/01/2025` in the Spanish template and is exported
+- **THEN** both exports write `2025-01-15`, the day `/farms/parse` returned
+
+#### Scenario: A range
+
+- **WHEN** a farm whose production period is 2024-01-01 to 2024-06-30 is exported
+- **THEN** both exports write `2024-01-01` as the production date and `2024-06-30` as the end date
+
+### Requirement: The GeoJSON export follows the TRACES file format
+
+Every GeoJSON export (the downloads of "Polygon validation", "Deforestation analysis" and the
+report, and the report's per-farm GeoJSON link) SHALL follow the TRACES GeoJSON File Description:
+
+- Each feature SHALL carry `ProducerName`, `ProducerCountry` and `ProductionPlace`, with that exact
+  case, and `Area` under the rule of "The GeoJSON export writes each farm's area for the EUDR".
+  `ProductionPlace` SHALL be the farm's ID.
+- Every coordinate SHALL be rounded to 6 decimals. In every ring, a vertex equal to the one
+  before it after rounding SHALL be dropped. Every ring SHALL stay closed: its last position
+  equal to its first.
+- The feature SHALL NOT carry the `coordinates` text property; the geometry carries the
+  coordinates.
+- The file SHALL be written as compact JSON, without indentation.
+- When the saved file is larger than 25 MB (25,000,000 bytes), the user SHALL see a warning that
+  TRACES accepts up to 25 MB per due-diligence statement, with the file's size. The file SHALL be
+  saved anyway.
+
+The geometry sent to the layer image endpoint and the Excel export's coordinates SHALL keep the
+farm's full precision.
+
+#### Scenario: TRACES properties
+
+- **WHEN** a polygon farm with ID `F07`, producer "Luis Mora", country `CR` and 6.707488 ha is
+  exported to GeoJSON
+- **THEN** its feature has `"ProducerName": "Luis Mora"`, `"ProducerCountry": "CR"`,
+  `"ProductionPlace": "F07"` and `"Area": 6.707488`, and no `coordinates` property
+
+#### Scenario: Coordinates with more than 6 decimals
+
+- **WHEN** a farm whose vertices have 10 decimals is exported to GeoJSON
+- **THEN** no coordinate of its geometry has more than 6 decimals, and each is the original
+  rounded to 6 decimals
+
+#### Scenario: Two vertices that collapse when rounded
+
+- **WHEN** a polygon has two consecutive vertices that differ only after the sixth decimal
+- **THEN** its exported ring has one of them, no two consecutive positions are equal, the ring
+  has at least 4 positions and its last position equals its first
+
+#### Scenario: The vertex before the closing one collapses
+
+- **WHEN** a polygon's last vertex before the closing position differs from the first vertex only
+  after the sixth decimal
+- **THEN** its exported ring has no two consecutive equal positions and is still closed
+
+#### Scenario: Images keep full precision
+
+- **WHEN** the layer image of a farm whose vertices have 10 decimals is requested
+- **THEN** the geometry sent to the image endpoint has the 10 decimals
+
+#### Scenario: File over 25 MB
+
+- **WHEN** a GeoJSON export larger than 25 MB is saved
+- **THEN** the file is saved and a warning says TRACES accepts up to 25 MB per due-diligence
+  statement, with the file's size
+
+#### Scenario: File within the limit
+
+- **WHEN** a GeoJSON export of 25 MB or less is saved
+- **THEN** the file is saved with no warning
+
+### Requirement: A not-assessable result is exported as such
+
+The Excel and GeoJSON exports of the layer analysis SHALL write a not-assessable result (see `result-classification`) as "No evaluable a N m" / "Not assessable at N m", as text, in both of that layer's columns (finding and result), in the user's language. They SHALL NOT write its ratio as a finding.
+
+#### Scenario: Excel, sub-pixel farm
+
+- **WHEN** a 40 m² farm with a result of `0` on a 30 m layer is exported to Excel in Spanish
+- **THEN** both of that layer's cells read "No evaluable a 30 m", and its row is still exported
+
+#### Scenario: GeoJSON, English
+
+- **WHEN** the same farm is exported to GeoJSON in English
+- **THEN** both of that layer's properties read "Not assessable at 30 m"
 

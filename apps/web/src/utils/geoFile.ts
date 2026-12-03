@@ -5,6 +5,7 @@ import { Accept } from "react-dropzone";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { ImportedFeature, ImportedFile, ImportIssue } from "@/interfaces/Farm";
 import { getCountryName } from "@/utils/countries";
+import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
 import {
   GeoAttributeKey,
@@ -229,6 +230,12 @@ export const geoFeaturesToFarmRows = (
     DATA_KEYS.forEach((key) => {
       row[key] = readAttribute(properties, geoAttributeAcceptedNames(key));
     });
+    (["productionDate", "productionDateEnd"] as const).forEach((key) => {
+      const value = row[key];
+      if (value !== null && value !== undefined) {
+        row[key] = readProductionDay(value) ?? String(value);
+      }
+    });
     row.productionQuantity = toNumberIfMachineFormatted(row.productionQuantity);
     row.area = toNumberIfMachineFormatted(row.area);
     // Exports made before the area was written carry "Area": "0" for every farm
@@ -240,6 +247,31 @@ export const geoFeaturesToFarmRows = (
     const missingHere = DATA_KEYS.filter(
       (key) => geoAttributeMappings[key].mandatory && row[key] === null
     );
+    const start = readProductionDay(row.productionDate);
+    const end = readProductionDay(row.productionDateEnd);
+    const dateErrors = [
+      ...(row.productionDate && !start
+        ? [
+            t("common:geoFile:invalidProductionDate", {
+              feature: label,
+              value: String(row.productionDate),
+              ...AS_TEXT,
+            }),
+          ]
+        : []),
+      ...(row.productionDateEnd && !end
+        ? [
+            t("common:geoFile:invalidProductionDateEnd", {
+              feature: label,
+              value: String(row.productionDateEnd),
+              ...AS_TEXT,
+            }),
+          ]
+        : []),
+      ...(start && end && end < start
+        ? [t("common:geoFile:productionDateRange", { feature: label, ...AS_TEXT })]
+        : []),
+    ];
     rowProblems.push({
       otherCountry: country
         ? otherCountryError([country], t, language, selectedCountry)
@@ -253,6 +285,7 @@ export const geoFeaturesToFarmRows = (
             ...AS_TEXT,
           })
         ),
+        ...dateErrors,
       ],
       missing: missingHere,
     });

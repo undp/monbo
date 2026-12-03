@@ -4,6 +4,7 @@ import { Box, styled } from "@mui/material";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { undpLogoPath } from "@/config/brand";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
 import { localizedPath } from "@/utils/languageChange";
 
@@ -47,7 +48,7 @@ export const HeaderBrand: React.FC = () => {
       <UndpLogo
         alt=""
         aria-hidden
-        src={i18n.language === "en" ? "/images/undp-logo-en.png" : "/images/pnud-logo-es.png"}
+        src={undpLogoPath(i18n.language)}
         height={40}
         width={20}
       />

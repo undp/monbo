@@ -107,7 +107,7 @@ const productionExcel = () => {
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(
     sheet,
-    [["F-1", "Ana Pérez", new Date(2024, 10, 25), 48.5, "kg", "Alajuela", null, null, null, 6.71, "Café"]],
+    [["F-1", "Ana Pérez", new Date(2024, 10, 25), null, 48.5, "kg", "Alajuela", null, null, null, 6.71, "Café"]],
     { origin: "A4", cellDates: true }
   );
   return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
@@ -119,7 +119,7 @@ const invalidThenValidExcel = () => {
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const row = (id: string, coordinates: string) => [
-    id, "Ana Pérez", new Date(2024, 10, 25), 48.5, "kg", "Alajuela",
+    id, "Ana Pérez", new Date(2024, 10, 25), null, 48.5, "kg", "Alajuela",
     "GeoJSON", "Polygon", coordinates, 6.71, "Café",
   ];
   XLSX.utils.sheet_add_aoa(

@@ -1,8 +1,13 @@
+import tomllib
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import env
 from app.main import create_app
+
+PYPROJECT = Path(__file__).resolve().parents[3] / "pyproject.toml"
 
 
 @pytest.fixture
@@ -17,20 +22,28 @@ def test_config_publishes_both_thresholds(client, monkeypatch):
     response = client.get("/config")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "overlapThresholdPercentage": 1.0,
-        "deforestationThresholdPercentage": 2.0,
-    }
+    body = response.json()
+    assert body["overlapThresholdPercentage"] == 1.0
+    assert body["deforestationThresholdPercentage"] == 2.0
 
 
 def test_config_defaults_to_zero(client, monkeypatch):
     monkeypatch.setattr(env, "OVERLAP_THRESHOLD_PERCENTAGE", 0)
     monkeypatch.setattr(env, "DEFORESTATION_THRESHOLD_PERCENTAGE", 0)
 
-    assert client.get("/config").json() == {
-        "overlapThresholdPercentage": 0,
-        "deforestationThresholdPercentage": 0,
-    }
+    body = client.get("/config").json()
+    assert body["overlapThresholdPercentage"] == 0
+    assert body["deforestationThresholdPercentage"] == 0
+
+
+def test_config_publishes_the_monbo_version(client):
+    with PYPROJECT.open("rb") as file:
+        released = tomllib.load(file)["project"]["version"]
+
+    version = client.get("/config").json()["monboVersion"]
+
+    assert version == released
+    assert version == client.get("/health").json()["version"]
 
 
 @pytest.mark.parametrize(

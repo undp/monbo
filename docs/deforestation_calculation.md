@@ -18,7 +18,7 @@ Each loss pixel counts only by the part of it that lies inside the farm. If the 
 
 ## Step by step
 
-1. **Reproject the farm to the raster's CRS.** The farm comes in latitude and longitude (EPSG:4326) and is reprojected to the layer's CRS. GFW and TMF are already in EPSG:4326; the MAATE layers are in UTM 17S, in metres. A farm given as a point is analysed as the circle built from its declared area.
+1. **Reproject the farm to the raster's CRS.** The farm comes in latitude and longitude (EPSG:4326) and is reprojected to the layer's CRS. GFW and TMF are already in EPSG:4326; the MAATE layers are in UTM 17S, in metres. A farm given as a point is analysed as the circle of its declared area. A point with no area (missing, blank or zero) gets 4 ha, the area TRACES assigns to it, and the report's farm sheet says the area was assumed (see `docs/polygon_area_calculation.md`, "Points").
 
 2. **Read the pixels the farm touches.** `rasterio.mask(..., crop=True, all_touched=True)` crops the raster to the farm and includes every pixel the polygon touches, even barely. Pixels outside the polygon are filled as nodata, so they never count as loss.
 
@@ -51,6 +51,19 @@ A farm of 1 ha (10,000 m²) on a 30 m UTM layer (900 m² per pixel):
 | Before October 2026 (whole pixels) | 3 × 900 / 10,000 | 27% |
 | Now (area inside the farm) | (1,800 + 300) / 10,000 | 21% |
 
+## Which farms are analysed
+
+Only farms without a geometry error reach this calculation. Stage 1's validation marks as a geometry error an invalid geometry (a self-intersecting polygon, for example), an empty polygon, a polygon with at least one hole (TRACES rejects holes) and a point over 4 ha (the EUDR asks for a polygon above 4 ha). The web never sends such a farm to `POST /layer_analysis/analyze`, whatever subset the user analyses (`utils/analysisExclusions.ts`): it has no ratio and no farm sheet, and neither the results table nor the PDF lists it. It is not "no data": it was never measured. The API still answers `null` for a polygon it can't measure (see "The farm's geodesic area" below), as a defence for any other caller.
+
+## From the ratio to a result
+
+The API returns the ratio; the web decides what it means (`classifyResult` in `apps/web/src/utils/layerResults.ts`), with the rule of the layer's category:
+
+- **Threshold.** A ratio above the category's threshold is a finding ("Requiere verificación" / "Requires verification"); at or below it, "Sin pérdida detectada" / "No loss detected". A category without its own threshold uses the global one, `DEFORESTATION_THRESHOLD_PERCENTAGE`, which the web reads from `GET /config`. Dev and prod set it to **0 %** (`deforestation_threshold_percentage` in `infra/terraform/apps/envs/*.tfvars`), so any loss inside a farm, even the sliver of one pixel, is a finding. A ratio above 0 that rounds to 0 is written "< 0.1%".
+- **No ratio.** A `null` ratio is "Sin dato" / "No data", never 0 %. So is a farm smaller than one pixel of the layer, whatever its ratio (see "Farms smaller than one pixel" below).
+- **The category's result.** Each category card on the PDF's farm sheet combines the farm's results on that category's layers (`classifyFarmInCategory` in `utils/layerResults.ts`): flagged if any layer flags it, even when the layers disagree; otherwise "Sin dato" if any layer has no result; otherwise the category's label without findings. The PDF has no plot verdict across categories (see `docs/onboarding.md` §2.3). A result states what the layers detected: concluding that the plot's risk is negligible belongs to the operator, as the methodology's "Hallazgo y umbral" section says (§2.4 of the onboarding guide).
+- **The coverage period.** GFW and TMF mark the loss of 2021 to 2023 (loss year after the 2020 baseline, up to 2023; `period_start` 2021-01-01 and `period_end` 2023-12-31 in `apps/api/app/maps/index.json`). The national layers cover 1 January of their baseline year to 31 December of their comparison year (IDEAM: 2020-01-01 to 2023-12-31), an approximation from their years that a country's admin can replace. Every release fills a period missing on a share with the same rule and never overwrites one already set (see "Filling coverage periods from the years" in `docs/maps.md`). Every layer is labelled with its coverage period, "2021–2023", never with its `baseline`–`compared_against` years; a layer with years and no period (one created in the admin since the last release, say) reads "período no informado por la fuente" / "period not reported by the source". When a farm's production ends after a layer's `period_end`, its row in the report adds "Cobertura incompleta" / "Incomplete coverage": loss after that date can't be in that layer. The line changes no result.
+
 ## Units
 
 Both areas are measured in the units of the raster's CRS:
@@ -62,7 +75,7 @@ This was checked against an equal-area projection (EPSG:6933, the union of the l
 
 ## The farm's geodesic area
 
-`GeometryCalculator.calculate_polygon_area` (`apps/api/app/helpers/GeometryCalculator.py`) measures the farm's area on the WGS84 ellipsoid, with no map projection (`pyproj.Geod.geometry_area_perimeter`): holes are subtracted and parts added. It is the area the web shows and the one overlaps are measured with. It replaced Albers equal-area projections, which gave the same areas to the square centimetre on farms but were undefined for a farm larger than about 20 ha whose latitudes are opposite about the equator. It doesn't enter the ratio. It only decides whether the farm can be measured: an empty, invalid or zero-area polygon gets no ratio (`null`), and so does a farm outside the raster or one whose layer can't be read.
+`GeometryCalculator.calculate_polygon_area` (`apps/api/app/helpers/GeometryCalculator.py`) measures the farm's area on the WGS84 ellipsoid, with no map projection (`pyproj.Geod.geometry_area_perimeter`): holes are subtracted and parts added. It is the area the web shows and the one overlaps are measured with. It replaced Albers equal-area projections, which gave the same areas to the square centimetre on farms but were undefined for a farm larger than about 20 ha whose latitudes are opposite about the equator. It doesn't enter the ratio. It only decides whether the farm can be measured: an empty, invalid or zero-area polygon gets no ratio (`null`), and so does a farm outside the raster or one whose layer can't be read. The web doesn't send the invalid or empty ones (see "Which farms are analysed"). The farm's area also decides whether it is smaller than one pixel (below).
 
 The deforested area in hectares, if it is ever shown, would be the ratio × the farm's geodesic area.
 
@@ -101,3 +114,39 @@ coarser it is.
 ## The limit of the method
 
 The precision stops at the pixel. When a layer marks a pixel as loss, the whole pixel (30 × 30 m, or 10 × 10 m in Costa Rica) is taken as lost forest. The calculation splits each pixel exactly between the farm and its surroundings, but it can't know where the loss was inside the pixel. That depends on each layer's resolution, not on the calculation.
+
+## Farms smaller than one pixel
+
+A farm smaller than one pixel of a layer is **not assessable** on that layer: the layer
+can't say where inside the pixel the loss is, so its ratio can't support a conclusion
+either way (Reg. (EU) 2023/1115, art. 9(1)(g), asks for information that is "adequately
+conclusive and verifiable"). The rule lives in the web, not in the API: the API still
+returns the ratio, computed as above, and nothing in this page's formula changes.
+
+- **When.** The farm's geodesic area, in m², is strictly smaller than `pixel_size²` of
+  the layer: under 900 m² on a 30 m layer, under 100 m² on Costa Rica's 10 m layer.
+  It uses the layer's declared `pixel_size` (`MapData.pixelSize`), not the raster's
+  measured cells. A farm with an unknown area (`null`, the `-1` sentinel or 0) is never
+  marked by it, and a farm of exactly one pixel is assessable.
+- **What it does.** The result's class is `unknown`, whatever its ratio and the
+  category's threshold: never `ok`, never `flagged`. It is labelled "No evaluable a N m" /
+  "Not assessable at N m" with the layer's pixel size, and it counts as missing data
+  wherever `unknown` is counted. The code is `notAssessableAt` and `classifyResult` in
+  `apps/web/src/utils/layerResults.ts`; every view that classifies passes the farm's area
+  and the layer's pixel size (`resultScale`).
+- **Where it shows.** Stage 2's results table, farm list and map popup show the label
+  with the "no data" colour, and the map's "No data" group, the per-layer counter and the
+  category summaries count it as missing data. The Excel and GeoJSON exports write the
+  label in both of that layer's columns. In the PDF, the layer's chip on the farm sheet
+  and on its map page reads the label and the sheet adds a note to verify the plot with
+  higher-resolution imagery. When those layers are a category's only missing data, the
+  category card's chip reads "No evaluable" / "Not assessable" instead of "Sin dato"; a
+  flagged layer still makes it the category's flagged label ("Requiere verificación" for
+  deforestation). The farm sheet prints the area in m² up to 5,000 m², so a 40 m² farm
+  reads "40 m²", not "0,00 ha".
+
+The methodology page of the PDF and the "More detail" block of `calculation.md` explain
+the rule to users. The details are in the archived OpenSpec changes
+`openspec/changes/archive/2026-12-02-subpixel-not-assessable-*`, and the move of the
+"No evaluable" reading from the plot verdict to the category chip in
+`openspec/changes/archive/2026-12-03-drop-plot-verdict/`.

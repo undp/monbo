@@ -11,6 +11,7 @@ import type { MapData } from "@/interfaces/LayerAnalysis";
 import { deferred } from "@/test/deferred";
 import { createTestI18n } from "@/test/i18n";
 import {
+  makeAnalysisRun,
   makeCategory,
   makeFarm,
   makeFrontierCategory,
@@ -242,7 +243,7 @@ describe("DataProvider polling with a selected layer", () => {
     act(() => {
       const { current } = provider.result;
       current.setFarmsData([farm]);
-      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw] });
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] });
       if (withResults) {
         current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0.1 })]);
         current.setReportGenerationParams({
@@ -486,7 +487,7 @@ describe("DataProvider layer texts across a language change", () => {
     act(() => {
       const { current } = provider.result;
       current.setFarmsData([farm]);
-      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: maps });
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] });
       current.setTerritorialAnalysisResults(
         maps.map(({ id }) => makeMapResults(id, { F01: 0.1 }))
       );
@@ -585,6 +586,7 @@ describe("DataProvider analysis flow", () => {
     act(() => {
       result.current.setFarmsData([makeFarm()]);
       result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
       result.current.setAnalysisOutdated(true);
     });
     const generation = readFlowGeneration();
@@ -595,8 +597,9 @@ describe("DataProvider analysis flow", () => {
       farmsData: null,
       polygonsValidationResults: null,
       territorialAnalysisResults: null,
+      analysisRun: null,
       analysisOutdated: false,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [] },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [], excludedFarms: [], countryAlerts: [] },
       reportGenerationParams: {
         seeded: false,
         selectedMaps: [],
@@ -614,12 +617,14 @@ describe("DataProvider analysis flow", () => {
     act(() => {
       result.current.setFarmsData([makeFarm()]);
       result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
     });
 
     act(() => result.current.invalidateAnalysis());
 
     expect(result.current.farmsData).toHaveLength(1);
     expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisRun).toBeNull();
     expect(result.current.analysisOutdated).toBe(true);
   });
 
@@ -629,6 +634,8 @@ describe("DataProvider analysis flow", () => {
     act(() =>
       result.current.setTerritorialAnalysisParams({
         polygonsSubset: "all",
+        excludedFarms: [],
+        countryAlerts: [],
         selectedMaps: [makeMap({ id: 3 }), makeMap({ id: 1 }), makeMap({ id: 2 })],
       })
     );
@@ -648,6 +655,17 @@ describe("DataProvider analysis flow", () => {
     expect(provider.result.current.farmsData).toHaveLength(1);
     expect(provider.result.current.selectedCountry).toBe("CR");
     expect(getMaps).toHaveBeenLastCalledWith("en", "CR");
+  });
+
+  it("keeps the analysis run across a language change", async () => {
+    const provider = await withCountry("CR");
+    const run = makeAnalysisRun();
+    act(() => provider.result.current.setAnalysisRun(run));
+
+    await provider.remount("en");
+    await flush();
+
+    expect(provider.result.current.analysisRun).toEqual(run);
   });
 
   it("loads a flow in one test…", async () => {

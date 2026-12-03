@@ -26,7 +26,7 @@ For example, on a deforestation layer, a 1 ha farm (10,000 m²) on 30 m pixels (
 % of the farm = (2 × 900 + 300) / 10,000 × 100 = 21%
 ```
 
-In a category such as Deforestation, a farm above its category's threshold is shown with deforestation on that layer; at the threshold or less, as **deforestation-free**. Each category's threshold is in [Layers by country](#layers); a category without its own uses the general one, {{deforestationThreshold}}.
+In a category such as Deforestation, a farm above its category's threshold is shown as **"Requires verification"** on that layer; at the threshold or less, as **"No loss detected"**. Each category's threshold is in [Layers by country](#layers); a category without its own uses the general one, {{deforestationThreshold}}.
 
 ### How is each area measured?
 
@@ -44,12 +44,15 @@ The corners are taken in order. Each edge forms a triangle with the origin (0, 0
 
 A farm gets **no data (N/A)**, instead of 0%, when it can't be measured:
 
-- its polygon is invalid or empty (see [Polygon validation](#validation));
 - its area is 0;
 - it lies entirely outside the area the layer covers;
 - the layer couldn't be read at that moment.
 
 On the analysis map it is listed in its own tab, **No data**, with N/A, and the counter of farms without findings leaves it out. It is not a result without findings: it couldn't be measured.
+
+:::details[More detail: a farm smaller than one pixel]
+A farm smaller than one pixel (under 900 m² with 30 m pixels) is **Not assessable**: it counts as no data and should be verified with higher-resolution imagery.
+:::
 
 :::details[More detail: Gauss's formula step by step]
 The 300 m² piece of the example has its corners at (0, 0), (30, 0), (30, 5) and (0, 15), in metres. Each edge adds one term:
@@ -85,7 +88,7 @@ The report and the tables round each percentage and, in some cases, write it wit
 :::
 
 :::details[More detail: holes, several parts and the layer's coordinates]
-- If the farm has holes, what the layer marks inside a hole doesn't count. If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
+- An invalid polygon, or one with holes, is not analysed, so it is not "no data": it is a geometry error (see [Polygon validation](#validation)). If it has several parts, what coincides in all of them is added up and divided by their total area. Each farm gets a single percentage per layer.
 - A farm with no result doesn't affect the others' results.
 - Both areas are measured on the layer itself, in its own coordinates, not with the hectares shown in the tables (see [Farm area](#area)). Some layers are in metres and others in degrees of latitude and longitude. In degrees, a degree of longitude covers less ground away from the equator, but at a farm's size that distortion affects both areas of the percentage equally, so it cancels out in the division. The ratio is the same as on the ground.
 :::

@@ -9,10 +9,11 @@ import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
+import { makeCategory, makeFrontierCategory, makeMap, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import type { DocumentationContent } from "@/utils/documentation";
+import { readDocumentation } from "@/utils/documentationContent";
 import { MethodologyDocument } from "./MethodologyDocument";
 
 vi.mock("@/api/layerAnalysis", () => ({ getMaps: vi.fn() }));
@@ -59,13 +60,16 @@ const CATALOG: Record<string, { categories: LayerCategory[]; maps: MapData[] }> 
   CO: {
     categories: [deforestation, protectedAreas, frontier],
     maps: [
-      makeMap({ id: 0, name: "Global Forest Watch", alias: "GFW 2020-2023", country: "CO", coverage: "Global", contentDate: "Datos entre 2000 y 2023", baseline: 2020, comparedAgainst: 2023, considerations: "### Límites\n\nNo distingue plantaciones. <b>negrita</b>", references: ["https://glad.example.org", "javascript:alert(1)"] }),
+      makeMap({ id: 0, name: "Global Forest Watch", alias: "GFW 2020-2023", country: "CO", coverage: "Global", contentDate: "Datos entre 2000 y 2023", periodStart: "2021-01-01", periodEnd: "2023-12-31", baseline: 2020, comparedAgainst: 2023, considerations: "### Límites\n\nNo distingue plantaciones. <b>negrita</b>", references: ["https://glad.example.org", "javascript:alert(1)"] }),
       makeMap({ id: 3, name: "IDEAM", alias: null, country: "CO", coverage: "Colombia", source: "Instituto de Hidrología", resolution: "30 x 30 metros", updateFrequency: "Anual" }),
     ],
   },
   EC: {
     categories: [deforestation],
-    maps: [makeMap({ id: 2, name: "MAATE", country: "EC", coverage: "Ecuador", considerations: null })],
+    maps: [
+      makeMap({ id: 2, name: "MAATE", country: "EC", coverage: "Ecuador", considerations: null }),
+      makeMap({ id: 7, name: "Cobertura 2024", country: "EC", baseline: null, comparedAgainst: null, contentDate: "Actualizado en 2024" }),
+    ],
   },
   CR: { categories: [deforestation], maps: [] },
 };
@@ -77,12 +81,13 @@ beforeEach(() => {
 
 const renderDocument = async (
   locale: TestLocale = "es",
-  context: Partial<DataContextValue> = {}
+  context: Partial<DataContextValue> = {},
+  content: DocumentationContent = CONTENT
 ) => {
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     overlapThresholdPercentage: 1,
     deforestationThresholdPercentage: 2,
-  });
+  }));
   const i18n = await createTestI18n(locale);
   const value = makeDataContext({
     availableCountries: ["CO", "CR", "EC"],
@@ -93,7 +98,7 @@ const renderDocument = async (
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
         <DataContext.Provider value={value}>
-          <MethodologyDocument content={CONTENT} />
+          <MethodologyDocument content={content} />
         </DataContext.Provider>
       </I18nextProvider>
     </ThemeProvider>
@@ -285,12 +290,12 @@ describe("MethodologyDocument layers by country", () => {
     expect(getMaps).toHaveBeenCalledWith("es", "CO");
   });
 
-  it("shows the analysis window as the period, with the dataset's range below", async () => {
+  it("shows the coverage period, with the dataset's range below", async () => {
     await renderDocument();
 
     const row = (await within(layersSection()).findByText("Global Forest Watch")).closest("tr")!;
     const period = row.querySelector('td[data-label="Período"]')!;
-    expect(period.textContent).toBe("2020 → 2023Datos entre 2000 y 2023");
+    expect(period.textContent).toBe("2021–2023Datos entre 2000 y 2023");
   });
 
   it("states a 'what is allowed' category's rule on the share outside the layer", async () => {
@@ -334,10 +339,19 @@ describe("MethodologyDocument layers by country", () => {
       ["Capa", "IDEAM"],
       ["Cobertura", "Colombia"],
       ["Fuente", "Instituto de Hidrología"],
-      ["Período", "2020 → 2023"],
+      ["Período", "No informado por la fuente"],
       ["Resolución", "30 x 30 metros"],
       ["Actualización", "Anual"],
     ]);
+  });
+
+  it("shows the content date of a layer without years once, not as the detail too", async () => {
+    await renderDocument();
+    await within(layersSection()).findByText("IDEAM");
+    fireEvent.click(within(layersSection()).getByRole("tab", { name: "Ecuador" }));
+
+    const row = (await within(layersSection()).findByText("Cobertura 2024")).closest("tr")!;
+    expect(row.querySelector('td[data-label="Período"]')!.textContent).toBe("Actualizado en 2024");
   });
 
   it("switches tabs without changing the session's country", async () => {
@@ -428,4 +442,19 @@ describe("MethodologyDocument scope and limits", () => {
       await within(limitsSection()).findByText("Esta capa no tiene consideraciones publicadas.")
     ).toBeTruthy();
   });
+
+  it.each([
+    ["es", "corresponde al operador"],
+    ["en", "belongs to the operator"],
+  ] as const)(
+    "words the result as a finding, never as deforestation-free (%s)",
+    async (locale, operatorSentence) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+
+      const text = (document.body.textContent ?? "").toLowerCase();
+      expect(text).not.toContain("libre de deforestación");
+      expect(text).not.toContain("deforestation-free");
+      expect(text).toContain(operatorSentence);
+    }
+  );
 });

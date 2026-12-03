@@ -51,7 +51,7 @@ An index SHALL link to the seven anchors: beside the content, and visible while 
 
 The polygon validation section SHALL explain, in plain language:
 
-- **Invalid geometries:** an empty polygon, a polygon with fewer than 3 distinct points, a self-intersecting polygon, a hole outside its part's boundary, and parts of the same farm that overlap each other.
+- **Invalid geometries:** an empty polygon, a polygon with fewer than 3 distinct points, a self-intersecting polygon, a hole outside its part's boundary, a polygon with holes (TRACES rejects them), parts of the same farm that overlap each other, and a point of more than 4 ha, which must be declared as a polygon.
 - **Overlaps between farms:**
   - an overlap's percentage is the area shared by two farms divided by the area of the smaller one;
   - it is reported only when it is above the overlap threshold;
@@ -71,7 +71,7 @@ The accepted geometry SHALL be explained in the farm upload section, which the v
 #### Scenario: Invalid geometries listed
 
 - **WHEN** a user reads the validation section
-- **THEN** it names each geometry problem that makes a farm invalid and shows an example image of an overlap, a self-intersection and a polygon with too few points
+- **THEN** it names each geometry problem that makes a farm invalid, including a polygon with holes, and shows an example image of an overlap, a self-intersection and a polygon with too few points
 
 #### Scenario: Accepted geometry not repeated
 
@@ -210,12 +210,12 @@ The farm upload section SHALL explain, in plain language:
 - **The four ways to upload farms**, and when each one fits: the Excel template; a geo file with the farms' data; a geo file joined to an Excel by ID; and drawing a farm on the map.
 - **Accepted formats:** the Excel template, with coordinates as WKT or GeoJSON in a cell, and geo files in GeoJSON, KML, KMZ or a Shapefile in a `.zip`.
 - **Accepted geometry:**
-  - polygons and MultiPolygons, with or without holes, and points;
+  - polygons and MultiPolygons without holes, and points; a polygon with holes is read, but the validation marks it as a geometry error and it is not analysed;
   - coordinates are longitude and latitude in WGS84 (longitude −180 to 180, latitude −90 to 90);
   - a geo file in another coordinate system is converted to WGS84 when it is read;
   - a Shapefile without its `.prj` file is rejected;
   - lines and other geometries are rejected.
-- **A point farm's area:** it is the area declared for it, in the Excel or in the geo file's attributes, and 1 ha when none is given; a point drawn on the map requires its area.
+- **A point farm's area:** it is the area declared for it, in the Excel or in the geo file's attributes, and 4 ha when none is given; a point drawn on the map requires its area.
 
 Its "More detail" SHALL list the accepted attribute names of a geo file and the size limits (20 MB per file, 200 MB uncompressed for a `.zip` or `.kmz`). The section SHALL NOT repeat the steps that each upload card already shows in the app.
 
@@ -232,7 +232,12 @@ Its "More detail" SHALL list the accepted attribute names of a geo file and the 
 #### Scenario: A point farm's area
 
 - **WHEN** a user reads the upload section
-- **THEN** it states where a point farm's area comes from in each way to upload, and that it is 1 ha when the Excel or the geo file gives none
+- **THEN** it states where a point farm's area comes from in each way to upload, and that it is 4 ha when the Excel or the geo file gives none
+
+#### Scenario: A farm with holes
+
+- **WHEN** a user reads the upload section
+- **THEN** it states that a farm with holes is read but marked as a geometry error and not analysed, and does not say that polygons with holes are accepted
 
 ### Requirement: Each section has a summary and collapsible details
 
@@ -281,7 +286,7 @@ The calculation section SHALL explain, for any layer:
   - in "More detail": the 300 m² piece of the worked example, with corners (0, 0), (30, 0), (30, 5) and (0, 15), computed edge by edge.
 - **A worked example:** a 1 ha farm on 30 m pixels of a deforestation layer, with two marked pixels inside it and a third on its edge, giving 21%.
 - **How the percentage becomes a result:** it is read through the layer's category (see the categories section): a farm is flagged when its finding is above its category's threshold, which is the category's own or, when it has none, the deployment's deforestation threshold. The section SHALL NOT state any category's threshold as a number, since each country can set its own; it SHALL point to the layers by country section for them and give only the fallback value.
-- **No result:** a farm gets no percentage when its polygon is empty, invalid or has no area, when it lies outside the layer, or when the layer can't be read; it is shown as "no data", never as a result without findings.
+- **No result:** a farm gets no percentage when its area is 0, when it lies outside the layer, or when the layer can't be read; it is shown as "no data", never as a result without findings. A farm with an empty or invalid polygon, or with holes, is not "no data": it is left out of the analysis and the report lists it with its reason (see the validation section).
 - **The limit of the method:** the precision stops at the layer's pixel, since a marked pixel counts as marked as a whole.
 
 #### Scenario: Generic formula
@@ -309,6 +314,11 @@ The calculation section SHALL explain, for any layer:
 - **WHEN** a user reads the calculation section
 - **THEN** it lists the cases in which a farm gets no percentage and states that such a farm is "no data", not a result without findings
 
+#### Scenario: An invalid polygon is excluded, not "no data"
+
+- **WHEN** a user reads why a farm has no percentage, in the calculation or the validation section
+- **THEN** neither section says that a farm with an invalid geometry is shown as "no data" (N/D): both say it is left out of the analysis and listed in the report with its reason
+
 ### Requirement: The categories section explains how a layer's result is read
 
 The categories section SHALL explain, in plain language:
@@ -318,7 +328,10 @@ The categories section SHALL explain, in plain language:
 - **polarity "what is allowed"** (agricultural frontier): falling outside the layer is a finding, so the finding is 100% minus the percentage;
 - a farm is **with findings** when its finding is above its category's threshold, and **without findings** otherwise; a category without its own threshold uses the deployment's deforestation threshold;
 - a farm with no percentage is **no data**, never without findings;
+- a result is a technical finding about what the layers detected in their period; concluding that a farm's risk is negligible belongs to the operator, not to Monbo;
 - each country's categories, with their thresholds, are in the layers by country section, linked from here.
+
+When it gives an example of a category's result text, it SHALL use the built-in deforestation labels, "Sin pérdida detectada" and "Requiere verificación" ("No loss detected" and "Requires verification" in English), and SHALL NOT call a result "libre de deforestación", "deforestation-free" or "con deforestación".
 
 Its "More detail" SHALL work out one farm with a 30% percentage under each polarity with a 0% threshold.
 
@@ -337,9 +350,14 @@ Its "More detail" SHALL work out one farm with a 30% percentage under each polar
 - **WHEN** `deforestationThresholdPercentage` is 2 and a user reads the categories section
 - **THEN** it states that a category without its own threshold uses 2%
 
+#### Scenario: The operator concludes
+
+- **WHEN** a user reads the categories section in Spanish or English
+- **THEN** it states that the result is a technical finding and that the risk conclusion belongs to the operator, and it contains neither "libre de deforestación" nor "deforestation-free"
+
 ### Requirement: The layers by country section lists each country's layers by category
 
-The layers by country section SHALL show one tab per country that `GET /countries` returns, with the country's silhouette and its name in the page's language, sorted by name. The selected tab SHALL show the country's enabled categories from `GET /categories?country=<code>`, in the API's order, and under each category the country's layers from `GET /maps?country=<code>&language=<page language>` whose `categoryId` is that category, in the API's order. Each category SHALL show its icon, color, name and description in the page's language; its polarity in words ("what to avoid" or "what is allowed"); its threshold; and its two result labels, each with its rule stated on what is compared with the threshold: the share of the farm inside the layer for "what to avoid", and the share outside it for "what is allowed". Each layer SHALL show its name and alias, coverage, source, period, resolution and update frequency. The period SHALL be the analysis window, `baseline → comparedAgainst` ("2020 → 2023"), with `contentDate` (the dataset's own range) below it when there is one; a layer without years shows its `contentDate` alone. A missing value SHALL show "—". On screens 1100 px wide or more the layers SHALL be a table that fits its column without scrolling; on narrower screens, one card per layer with the same fields.
+The layers by country section SHALL show one tab per country that `GET /countries` returns, with the country's silhouette and its name in the page's language, sorted by name. The selected tab SHALL show the country's enabled categories from `GET /categories?country=<code>`, in the API's order, and under each category the country's layers from `GET /maps?country=<code>&language=<page language>` whose `categoryId` is that category, in the API's order. Each category SHALL show its icon, color, name and description in the page's language; its polarity in words ("what to avoid" or "what is allowed"); its threshold; and its two result labels, each with its rule stated on what is compared with the threshold: the share of the farm inside the layer for "what to avoid", and the share outside it for "what is allowed". Each layer SHALL show its name and alias, coverage, source, period, resolution and update frequency. The period SHALL be the layer's coverage period, as the territorial-analysis requirement "Every layer is labelled with its coverage period" defines it ("2021–2023", or "No informado por la fuente" for a layer with years and no coverage dates), with `contentDate` (the dataset's own range) below it when there is one; a layer without years and without coverage dates shows its `contentDate` alone. A missing value SHALL show "—". On screens 1100 px wide or more the layers SHALL be a table that fits its column without scrolling; on narrower screens, one card per layer with the same fields.
 
 A category with no published layer SHALL say so. A layer whose `categoryId` is not among the categories SHALL be listed under "Other layers", with no polarity or threshold. The section SHALL show a loading state while either request is pending, and a message with a retry button when one fails; a failure SHALL affect only this section and the scope and limits section.
 
@@ -367,8 +385,13 @@ The first selected tab SHALL be the session's analysis country when it is among 
 
 #### Scenario: Period of a layer
 
-- **WHEN** GFW has `baseline` 2020, `comparedAgainst` 2023 and `contentDate` "Datos entre 2000 y 2023"
-- **THEN** its period reads "2020 → 2023", with "Datos entre 2000 y 2023" below it
+- **WHEN** GFW has `baseline` 2020, `comparedAgainst` 2023, `periodStart` "2021-01-01", `periodEnd` "2023-12-31" and `contentDate` "Datos entre 2000 y 2023"
+- **THEN** its period reads "2021–2023", with "Datos entre 2000 y 2023" below it
+
+#### Scenario: Period of a layer without coverage dates
+
+- **WHEN** IDEAM has `baseline` 2020, `comparedAgainst` 2023 and no coverage dates
+- **THEN** its period reads "No informado por la fuente", not "2020 → 2023"
 
 #### Scenario: Session country first
 
@@ -462,4 +485,56 @@ It SHALL NOT state any category's threshold as a number.
 - **WHEN** a user opens the calculation section's "More detail" on how percentages are written
 - **THEN** it explains "< X%", "> X%", "< 0,1%" and "> 99,9%", in Spanish and in English with
   the English decimal point
+
+### Requirement: The calculation section says when a farm is not assessable
+
+The calculation section of `/documentation` SHALL say, in `es` and `en`, that a farm smaller than one pixel of a layer (for example, under 900 m² with 30 m pixels) is "No evaluable" / "Not assessable" on that layer, that it counts as missing data, and that it should be verified with higher-resolution imagery. The Spanish text with every detail closed SHALL stay within 1 400 words.
+
+#### Scenario: Spanish
+
+- **WHEN** the calculation section is read in Spanish
+- **THEN** it contains "No evaluable" and "900 m²", and the word cap test passes
+
+#### Scenario: English
+
+- **WHEN** the calculation section is read in English
+- **THEN** it contains "Not assessable" and "900 m²"
+
+### Requirement: The validation section explains the country alert
+
+The documentation's validation section SHALL explain, in Spanish and English, inside its collapsible details on reviewing results, that a farm outside its declared country or across a border gets an alert, that the borders are approximate (Natural Earth 1:50m), and that the alert neither makes the farm not valid nor leaves it out of the analysis. The Spanish text with every details block closed SHALL stay within its 1,400-word cap.
+
+#### Scenario: Reading the validation section
+
+- **WHEN** a reader opens "Más detalle: estados y nuevas cargas" in the validation section
+- **THEN** it explains the country alert, its approximate borders, and that it doesn't block the analysis
+
+#### Scenario: Word cap
+
+- **WHEN** the documentation tests count the Spanish words with every details block closed
+- **THEN** the count is unchanged by this change and within 1,400
+
+### Requirement: The scope and limits section says what the report proves for the EUDR
+
+The scope and limits section SHALL say, in its summary, that the report is technical evidence for an operator's EUDR due diligence and does not conclude a farm's risk. A "More detail" block, closed when the page opens, SHALL list, citing Regulation (EU) 2023/1115 by article:
+
+- what the report gives: what each layer detected inside each farm in the layer's coverage period, compared with the declared production period; geolocation checks that follow the rules of the EU information system (TRACES), with points of up to 4 ha; whether each farm lies in its declared country; and the analysis ID, the Monbo version and each dataset's version, so the result can be traced and verified;
+- what it does not give: the conclusion that the risk is none or negligible, which the operator declares (art. 4(2) and 10(1)); the legality of the production (art. 3, point (b)); a forest definition matching the regulation's (art. 2(4)), since the global layers measure tree-cover loss; the cross-check with indigenous peoples' territories (art. 10(2), point (c)); and the due diligence statement itself (art. 4(2)).
+
+Every article the section cites SHALL be checked against the consolidated text of the regulation linked from the section.
+
+#### Scenario: Summary
+
+- **WHEN** a user reads the scope and limits section in Spanish or English with every detail closed
+- **THEN** it says the report is evidence for the operator's due diligence and does not conclude the risk
+
+#### Scenario: What the report does and does not give
+
+- **WHEN** the user opens the section's "More detail" block
+- **THEN** it lists what the report gives and what it does not, each item with its article of Regulation (EU) 2023/1115, and links the regulation's text
+
+#### Scenario: Word limit
+
+- **WHEN** the section is added
+- **THEN** the Spanish documentation still has at most 1,400 words with every detail closed
 

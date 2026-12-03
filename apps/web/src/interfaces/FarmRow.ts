@@ -9,8 +9,10 @@ import type { FarmOrigin } from "@/interfaces/Farm";
 export type FarmRow = Record<string, unknown> & {
   id?: string | null;
   producerName?: string | null;
-  // ISO date, as the Excel loader writes it
+  // yyyy-MM-dd once read by the Excel or geo file loader (utils/productionDate.ts)
   productionDate?: string | null;
+  // yyyy-MM-dd, only for a production range
+  productionDateEnd?: string | null;
   productionQuantity?: number | string | null;
   productionQuantityUnit?: string | null;
   region?: string | null;

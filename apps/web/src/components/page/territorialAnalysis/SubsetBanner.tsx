@@ -27,6 +27,8 @@ interface Props {
     allCount: number;
     /** The IDs of the polygons that didn't pass the validation. */
     notValidIds: string[];
+    /** The IDs of the polygons with a geometry error: no subset analyses them. */
+    geometryErrorIds: string[];
   } | null;
   onSeePolygons: () => void;
 }
@@ -39,10 +41,9 @@ interface Props {
 export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons }) => {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const leftOutForValidity = validation?.subset === "valid";
   const leftOut =
-    validation?.subset === "valid" && validation.notValidIds.length > 0
-      ? validation.notValidIds
-      : [];
+    (leftOutForValidity ? validation.notValidIds : validation?.geometryErrorIds) ?? [];
   const named = leftOut.slice(0, NAMED_IDS).join(", ");
   const ids =
     leftOut.length > NAMED_IDS
@@ -76,31 +77,37 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         <Box component="span">
           {validation
             ? t("territorialAnalysis:uploadDataPage:subset.message", { count })
-            : t("territorialAnalysis:uploadDataPage:subset.unvalidated", { count })}
+            : `${t("territorialAnalysis:uploadDataPage:subset.unvalidated", { count })} ${t("territorialAnalysis:uploadDataPage:subset.unvalidatedGeometry")}`}
         </Box>
         {leftOut.length > 0 && (
           <Box component="span">
             {" "}
-            {t("territorialAnalysis:uploadDataPage:subset.leftOut", {
-              ids,
-              count: leftOut.length,
-              ...AS_TEXT,
-            })}{" "}
-            <Link
-              component="button"
-              type="button"
-              underline="hover"
-              onClick={() =>
-                router.push(
-                  localizedPath("/polygons-validation?status=inconsistent", i18n.language)
-                )
-              }
-              sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
-            >
-              {t("territorialAnalysis:uploadDataPage:subset.validateLeftOut", {
-                count: leftOut.length,
-              })}
-            </Link>
+            {t(
+              leftOutForValidity
+                ? "territorialAnalysis:uploadDataPage:subset.leftOut"
+                : "territorialAnalysis:uploadDataPage:subset.leftOutGeometry",
+              { ids, count: leftOut.length, ...AS_TEXT }
+            )}
+            {leftOutForValidity && (
+              <>
+                {" "}
+                <Link
+                  component="button"
+                  type="button"
+                  underline="hover"
+                  onClick={() =>
+                    router.push(
+                      localizedPath("/polygons-validation?status=inconsistent", i18n.language)
+                    )
+                  }
+                  sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
+                >
+                  {t("territorialAnalysis:uploadDataPage:subset.validateLeftOut", {
+                    count: leftOut.length,
+                  })}
+                </Link>
+              </>
+            )}
           </Box>
         )}
       </Box>

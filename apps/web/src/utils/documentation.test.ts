@@ -13,16 +13,17 @@ import {
 } from "./documentation";
 import { readDocumentation } from "./documentationContent";
 import { DOCUMENTATION_BLOCKS } from "./remarkDocumentationBlocks";
+import { makeRuntimeConfig } from "@/test/factories";
 
 const TEXT =
   "Overlap above {{overlapThreshold}}; deforestation above {{deforestationThreshold}}.";
 
 describe("fillDocumentationPlaceholders", () => {
   it("writes the thresholds as percentages in Spanish and English", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 1,
       deforestationThresholdPercentage: 2,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 1%; deforestation above 2%."
@@ -33,10 +34,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("keeps the threshold's decimals", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 0.25,
       deforestationThresholdPercentage: 0.5,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 0,25%; deforestation above 0,5%."
@@ -47,10 +48,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("writes a threshold of 0 as 0%", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 0,
       deforestationThresholdPercentage: 0,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
       "Overlap above 0%; deforestation above 0%."
@@ -58,10 +59,10 @@ describe("fillDocumentationPlaceholders", () => {
   });
 
   it("leaves an unknown placeholder as written", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 1,
       deforestationThresholdPercentage: 2,
-    });
+    }));
 
     expect(fillDocumentationPlaceholders("{{foo}} and {{overlapThreshold}}", "en")).toBe(
       "{{foo}} and 1%"
@@ -139,6 +140,28 @@ describe("documentation content", () => {
 
     expect(words).toBeGreaterThan(0);
     expect(words).toBeLessThanOrEqual(1400);
+  });
+
+  it.each([
+    ["es", "No evaluable"],
+    ["en", "Not assessable"],
+  ] as const)("explains a farm smaller than a pixel in %s", async (locale, label) => {
+    const { calculation } = await readDocumentation(locale);
+
+    expect(calculation).toContain(label);
+    expect(calculation).toContain("900 m²");
+  });
+
+  it("lists a polygon with holes as invalid and doesn't accept holes on upload", async () => {
+    const cases = [
+      { locale: "es", invalid: "Polígono con huecos", accepted: "con o sin" },
+      { locale: "en", invalid: "Polygon with holes", accepted: "with or without" },
+    ];
+    for (const { locale, invalid, accepted } of cases) {
+      const content = await readDocumentation(locale);
+      expect(content.validation, locale).toContain(invalid);
+      expect(content.upload, locale).not.toContain(accepted);
+    }
   });
 });
 
@@ -240,6 +263,54 @@ describe("documentation blocks", () => {
       for (const directive of [...esDetails, ...enDetails]) {
         expect(label(directive).trim(), section).not.toBe("");
       }
+    }
+  });
+});
+
+describe("the documentation after the EUDR report", () => {
+  const visibleText = (markdown: string) => {
+    const texts: string[] = [];
+    const visit = (node: Root | RootContent) => {
+      if (node.type === "containerDirective" && node.name === "details") return;
+      if (node.type === "text") texts.push(node.value);
+      if ("children" in node) node.children.forEach(visit);
+    };
+    visit(unified().use(remarkParse).use(remarkDirective).parse(markdown));
+    return texts.join(" ");
+  };
+
+  it.each([
+    ["es", "operador"],
+    ["en", "operator"],
+  ] as const)("says what the report proves for the EUDR in %s", async (locale, operator) => {
+    const { limits } = await readDocumentation(locale);
+
+    expect(limits).toContain("2023/1115");
+    expect(visibleText(limits)).toContain(operator);
+    expect(containerDirectives(limits).found.some(({ name }) => name === "details")).toBe(
+      true
+    );
+  });
+
+  it("doesn't call an invalid polygon no data", async () => {
+    const es = await readDocumentation("es");
+    const en = await readDocumentation("en");
+
+    expect(es.validation).not.toMatch(/inválida[^.]*N\/D/);
+    expect(en.validation).not.toMatch(/invalid[^.]*N\/A/);
+    expect(es.calculation).not.toContain("inválido o está vacío");
+    expect(en.calculation).not.toContain("invalid or empty");
+  });
+
+  it.each([
+    ["es", "Validación de polígonos"],
+    ["en", "Polygon validation"],
+  ] as const)("names every link to the validation section the same in %s", async (locale, name) => {
+    const content = await readDocumentation(locale);
+
+    for (const section of DOCUMENTATION_SECTIONS) {
+      const links = [...content[section].matchAll(/\[([^\]]+)\]\(#validation\)/g)];
+      for (const [, text] of links) expect(text, section).toBe(name);
     }
   });
 });

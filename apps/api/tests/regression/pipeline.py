@@ -28,6 +28,18 @@ EXCEL_PATH = REGRESSION_DIR / "regression_farms.xlsx"
 EXPECTED_PATH = REGRESSION_DIR / "expected_results.json"
 FIXTURE_MAPS_ROOT = REGRESSION_DIR / "fixtures" / "maps"
 
+# The web's copy of the expected results, found from the repository root. It is
+# missing when only apps/api is available (e.g. the API container).
+_WEB_FIXTURE = Path("apps/web/src/test/fixtures/regressionResults.json")
+WEB_FIXTURE_PATH: Path | None = next(
+    (
+        root / _WEB_FIXTURE
+        for root in EXCEL_PATH.parents
+        if (root / "apps" / "web").is_dir()
+    ),
+    None,
+)
+
 ANALYZE_PATH = "/layer_analysis/analyze"
 # The route before the rename to /layer_analysis, which kept no alias. Only for
 # `parity` against a deployed API that predates the rename; remove it once
@@ -38,14 +50,16 @@ LEGACY_ANALYZE_PATH = "/deforestation_analysis/analize"
 OVERLAP_THRESHOLD_PERCENTAGE = 1.0
 LOCALE = "es"
 # The frontend sets the country chosen on its landing page on every row. The farms
-# are in several countries, but no result depends on it.
-COUNTRY = "EC"
+# are in several countries: this is the one the document declared. The analysis
+# results don't depend on it; the validation's country alerts do.
+COUNTRY = "CO"
 
 # attribute: (es-header, en-header), as in the frontend's headerKeywordsMappings
 HEADER_KEYWORDS = {
     "id": ("id", "id"),
     "producerName": ("nombre productor", "producer name"),
     "productionDate": ("fecha producción", "production date"),
+    "productionDateEnd": ("fecha fin producción", "production end date"),
     "productionQuantity": ("cantidad producción", "production quantity"),
     "productionQuantityUnit": (
         "unidad cantidad producción",
@@ -88,7 +102,9 @@ def read_farm_rows(path: Path = EXCEL_PATH) -> list[dict[str, Any]]:
             value = sheet.cell(row_number, column).value
             if isinstance(value, str):
                 value = value.strip() or None
-            elif isinstance(value, (datetime, date)):
+            elif isinstance(value, datetime):
+                value = value.date().isoformat()
+            elif isinstance(value, date):
                 value = value.isoformat()
             row[key] = value
         if all(value is None for value in row.values()):
@@ -154,6 +170,9 @@ def run_pipeline(
             for entry in get_all_maps()
             if country is None or entry["country"] in (None, country)
         )
+    validation_payload = [
+        {**item, "country": farm["country"]} for item, farm in zip(payload, farms)
+    ]
     analysis_body: dict[str, Any] = {"maps": map_ids, "farms": payload}
     if country is not None:
         # Per-country layout: layer ids are numbered within each country.
@@ -169,7 +188,7 @@ def run_pipeline(
         else nullcontext()
     )
     with pinned_threshold:
-        response = client.post("/polygons_validation/validate", json=payload)
+        response = client.post("/polygons_validation/validate", json=validation_payload)
     response.raise_for_status()
     validation = response.json()
 
@@ -209,6 +228,7 @@ def run_pipeline(
                 }
                 for inconsistency in validation["inconsistencies"]
             ],
+            "countryAlerts": validation["countryAlerts"],
         },
     }
 

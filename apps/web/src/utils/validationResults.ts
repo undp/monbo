@@ -1,10 +1,12 @@
 import { FarmData } from "@/interfaces/Farm";
 import {
+  CountryAlert,
   FarmValidationStatus,
   InconsistentPolygonData,
   OverlapData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
+import { countryAlertOf } from "@/utils/countryAlerts";
 
 // The stage 1 results as one table: a view per farm built from the API's
 // farmResults and its pairwise inconsistencies.
@@ -36,6 +38,8 @@ export interface FarmValidationView {
   kind: FarmStatusKind;
   geometryInconsistency: GeometryInconsistency | null;
   overlaps: FarmOverlap[];
+  /** A warning only: it is no input to the status, the tab or the cards. */
+  countryAlert: CountryAlert | null;
 }
 
 const overlapsOf = (
@@ -72,7 +76,14 @@ export const farmValidationViews = (
         : overlaps.length > 0
           ? "overlap"
           : "ready";
-    return { farm, status, kind, geometryInconsistency, overlaps };
+    return {
+      farm,
+      status,
+      kind,
+      geometryInconsistency,
+      overlaps,
+      countryAlert: countryAlertOf(results.countryAlerts, farm.id),
+    };
   });
 };
 
@@ -89,9 +100,10 @@ export const withFarmStatus = (
 });
 
 /**
- * The results without a farm: its result and every inconsistency it is part of are dropped,
- * and a farm left with none is valid (overlaps are detected pair by pair, so this is what a
- * new validation would say). Every other status is kept, manual validations included.
+ * The results without a farm: its result, its country alert and every
+ * inconsistency it is part of are dropped, and a farm left with none is valid
+ * (overlaps are detected pair by pair, so this is what a new validation would
+ * say). Every other status is kept, manual validations included.
  */
 export const withoutFarm = (
   results: ValidateFarmsResponse,
@@ -110,6 +122,7 @@ export const withoutFarm = (
           : { ...result, status: FarmValidationStatus.VALID }
       ),
     inconsistencies,
+    countryAlerts: results.countryAlerts.filter((alert) => alert.farmId !== farmId),
   };
 };
 

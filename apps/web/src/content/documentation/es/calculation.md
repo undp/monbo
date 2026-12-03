@@ -26,17 +26,17 @@ Por ejemplo, en una capa de deforestación, una finca de 1 ha (10.000 m²) sobre
 % de la finca = (2 × 900 + 300) / 10.000 × 100 = 21%
 ```
 
-En una categoría como Deforestación, una finca sobre el umbral de su categoría se muestra con deforestación en esa capa; con el umbral o menos, como **libre de deforestación**. El umbral de cada categoría está en [Capas por país](#layers); si una categoría no tiene uno propio, se usa el general, {{deforestationThreshold}}.
+En una categoría como Deforestación, una finca sobre el umbral de su categoría se muestra como **«Requiere verificación»** en esa capa; con el umbral o menos, como **«Sin pérdida detectada»**. Los umbrales están en [Capas por país](#layers); sin uno propio, se usa el general, {{deforestationThreshold}}.
 
 ### ¿Cómo se mide cada superficie?
 
-Cada trozo de píxel dentro del polígono, y el polígono mismo, es un polígono definido por sus esquinas. Su superficie se calcula con la **fórmula del área de Gauss** (o del cordón de zapato):
+El polígono y cada trozo de píxel dentro de él se definen por sus esquinas. Su superficie se calcula con la **fórmula del área de Gauss** (o del cordón de zapato):
 
 ```
 A = ½ · | Σ (xᵢ · yᵢ₊₁ − xᵢ₊₁ · yᵢ) |
 ```
 
-Se recorren las esquinas en orden. Cada lado forma un triángulo con el origen (0, 0), que suma si el lado avanza en un sentido y resta si vuelve en el otro. Lo que queda fuera del polígono se suma y se resta, así que se anula: solo queda la superficie de adentro. Por eso sirve para cualquier forma, como el trozo irregular de un píxel cortado.
+Se recorren las esquinas en orden; cada lado forma un triángulo con el origen (0, 0), que suma si el lado avanza en un sentido y resta si vuelve en el otro. Lo de fuera se suma y se resta, así que se anula: solo queda la superficie de adentro. Por eso sirve para cualquier forma, como un píxel cortado.
 
 ![El trozo de 300 m² dividido en los triángulos que forman sus lados con el origen: 75 m² y 225 m²](/images/documentation/gauss_area_formula.svg)
 
@@ -44,12 +44,15 @@ Se recorren las esquinas en orden. Cada lado forma un triángulo con el origen (
 
 Una finca queda **sin dato (N/D)**, en lugar de 0%, cuando no se puede medir:
 
-- su polígono es inválido o está vacío (ver [Validación de polígonos](#validation));
 - su superficie es 0;
 - está completamente fuera de la zona que cubre la capa;
 - la capa no se pudo leer en ese momento.
 
-En el mapa del análisis aparece en su propia pestaña, **Sin dato**, con N/D, y no suma en el contador de fincas sin observaciones. No es un resultado sin observaciones: no se pudo medir.
+En el mapa aparece en su propia pestaña, **Sin dato**, y no suma en el contador de fincas sin observaciones. No es un resultado sin observaciones: no se pudo medir.
+
+:::details[Más detalle: una finca más chica que un píxel]
+Una finca más chica que un píxel (menos de 900 m² con píxeles de 30 m) queda **No evaluable**: cuenta como sin dato y conviene verificarla con imágenes de mayor resolución.
+:::
 
 :::details[Más detalle: la fórmula de Gauss paso a paso]
 El trozo de 300 m² del ejemplo tiene sus esquinas en (0, 0), (30, 0), (30, 5) y (0, 15), en metros. Cada lado aporta un término:
@@ -85,7 +88,7 @@ El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escrib
 :::
 
 :::details[Más detalle: huecos, varias partes y coordenadas de la capa]
-- Si la finca tiene huecos, lo que la capa marca dentro de un hueco no cuenta. Si tiene varias partes, se suma lo que coincide en todas y se divide por su superficie total. Cada finca recibe un solo porcentaje por capa.
+- Un polígono inválido, o con huecos, no se analiza, así que no es «sin dato»: es un error de geometría (ver [Validación de polígonos](#validation)). Si tiene varias partes, se suma lo que coincide en todas y se divide por su superficie total. Cada finca recibe un solo porcentaje por capa.
 - Una finca sin resultado no afecta los resultados de las demás.
 - Las dos superficies se miden sobre la propia capa, en sus coordenadas, no con las hectáreas de las tablas (ver [Superficie de las fincas](#area)). Algunas capas están en metros y otras en grados de latitud y longitud. En grados, un grado de longitud cubre menos terreno lejos del ecuador, pero al tamaño de una finca esa deformación afecta por igual a las dos superficies del porcentaje, así que se cancela al dividir. La proporción es la misma que sobre el terreno.
 :::

@@ -5,6 +5,8 @@ import type {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { AnalysisRun } from "@/utils/analysisRun";
+import type { RuntimeConfig } from "@/config/runtime";
 import type {
   FarmValidationStatus,
   ValidateFarmsResponse,
@@ -13,12 +15,20 @@ import type {
 // Typed test data: a field added to the API contract fails the type-check here,
 // not in every test.
 
+export const makeAnalysisRun = (
+  overrides: Partial<AnalysisRun> = {},
+): AnalysisRun => ({
+  id: "3f0c2a7e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+  analyzedAt: "2026-12-01T19:32:00.000Z",
+  ...overrides,
+});
+
 export const makeFarm = (overrides: Partial<FarmData> = {}): FarmData => ({
   id: "F01",
   producer: "Ana Pérez",
   producerId: "P01",
   production: 100,
-  productionDate: "2024-11-25T00:00:00.000Z",
+  productionPeriod: { start: "2024-11-25", end: "2024-11-25" },
   productionQuantityUnit: "kg",
   country: "CR",
   region: "Alajuela",
@@ -106,6 +116,10 @@ export const makeMap = (overrides: Partial<MapData> = {}): MapData => ({
   contentDate: null,
   country: "CR",
   coverage: null,
+  datasetReleaseDate: null,
+  datasetVersion: null,
+  periodEnd: null,
+  periodStart: null,
   pixelSize: 30,
   publishDate: null,
   references: [],
@@ -139,6 +153,7 @@ export const makeValidationResults = (
     status,
   })),
   inconsistencies: [],
+  countryAlerts: [],
 });
 
 /** The built-in deforestation category, as `GET /categories` returns it. */
@@ -214,6 +229,10 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
   pixel_size: 30,
   baseline: 2020,
   compared_against: 2023,
+  period_start: null,
+  period_end: null,
+  dataset_version: null,
+  dataset_release_date: null,
   references: [],
   enabled: true,
   version: 1,
@@ -242,5 +261,14 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
     },
   },
   considerations: { en: null, es: null },
+  ...overrides,
+});
+
+export const makeRuntimeConfig = (
+  overrides: Partial<RuntimeConfig> = {},
+): RuntimeConfig => ({
+  overlapThresholdPercentage: 0,
+  deforestationThresholdPercentage: 0,
+  monboVersion: "0.0.0-test",
   ...overrides,
 });

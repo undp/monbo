@@ -2,7 +2,18 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.models.farms import FarmPolygonDetailData, FarmPolygonDetailDataWithPolygon
+from app.models.maps import CountryCode
 from app.models.polygons import Coordinates, PolygonPart
+
+
+class FarmToValidate(FarmPolygonDetailData):
+    # The declared country of production; without it the farm's location isn't checked
+    country: CountryCode | None = None
+
+
+class FarmToValidateWithPolygon(FarmPolygonDetailDataWithPolygon):
+    country: str | None = None
 
 
 class OverlapData(BaseModel):
@@ -16,6 +27,10 @@ class OverlapData(BaseModel):
 
 class InvalidGeometryInconsistencyData(BaseModel):
     reason: str
+
+
+class PolygonWithHolesInconsistencyData(BaseModel):
+    holes: int
 
 
 class OverlapInconsistency(BaseModel):
@@ -36,9 +51,30 @@ class EmptyPolygonInconsistency(BaseModel):
     data: None
 
 
+class PolygonWithHolesInconsistency(BaseModel):
+    type: Literal["polygon_with_holes"]
+    farmIds: list[str]
+    data: PolygonWithHolesInconsistencyData
+
+
+class PointAreaOverLimitData(BaseModel):
+    areaHectares: float
+    maxAreaHectares: float
+
+
+class PointAreaOverLimitInconsistency(BaseModel):
+    type: Literal["point_area_over_limit"]
+    farmIds: list[str]
+    data: PointAreaOverLimitData
+
+
 # Discriminated on `type`, so the generated frontend type narrows `data` by kind.
 PolygonInconsistency = Annotated[
-    OverlapInconsistency | InvalidGeometryInconsistency | EmptyPolygonInconsistency,
+    OverlapInconsistency
+    | InvalidGeometryInconsistency
+    | EmptyPolygonInconsistency
+    | PolygonWithHolesInconsistency
+    | PointAreaOverLimitInconsistency,
     Field(discriminator="type"),
 ]
 
@@ -53,6 +89,30 @@ class FarmResult(BaseModel):
     status: Literal["VALID", "VALID_MANUALLY", "NOT_VALID"]
 
 
+class OutsideDeclaredCountryAlert(BaseModel):
+    type: Literal["outside_declared_country"]
+    farmId: str
+    declaredCountry: str
+    # The country holding most of the farm; null when no country holds any of it
+    detectedCountry: str | None
+
+
+class CrossesBorderAlert(BaseModel):
+    type: Literal["crosses_border"]
+    farmId: str
+    declaredCountry: str
+    # The other countries the farm reaches, the one holding most of it first
+    otherCountries: list[str]
+
+
+# An alert only: it never changes a farm's status, so it is not an inconsistency.
+CountryAlert = Annotated[
+    OutsideDeclaredCountryAlert | CrossesBorderAlert,
+    Field(discriminator="type"),
+]
+
+
 class PolygonInconsistenciesResponse(BaseModel):
     farmResults: list[FarmResult]
     inconsistencies: list[PolygonInconsistency]
+    countryAlerts: list[CountryAlert]
