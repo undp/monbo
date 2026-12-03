@@ -21,11 +21,11 @@ import { parsePolygonArea } from "../polygons";
 import {
   analysisDateTimeByLanguage,
   formatProductionPeriod,
-  longFormatDateByLanguage,
+  formatReportDate,
 } from "../dates";
 import { getRuntimeConfig } from "@/config/runtime";
 import type { AnalysisRun } from "../analysisRun";
-import { formatNumber, formatThreshold } from "../numbers";
+import { formatDeclaredNumber, formatNumber, formatThreshold } from "../numbers";
 import {
   productionCoverage,
   productionCoverageText,
@@ -554,7 +554,7 @@ export const FarmSheetPage = ({
             label={t("reportGeneration:attributes:production")}
             value={
               farm.production
-                ? `${farm.production} ${farm.productionQuantityUnit ?? ""}`.trim()
+                ? `${formatDeclaredNumber(farm.production, language)} ${farm.productionQuantityUnit ?? ""}`.trim()
                 : t("common:na")
             }
           />
@@ -1077,7 +1077,7 @@ export const LayerScopePages = ({
               ) : attribute === "datasetReleaseDate" ? (
                 <Text>
                   {map.datasetReleaseDate
-                    ? longFormatDateByLanguage(map.datasetReleaseDate, language)
+                    ? formatReportDate(map.datasetReleaseDate, language)
                     : t("reportGeneration:traceability:notReported")}
                 </Text>
               ) : (

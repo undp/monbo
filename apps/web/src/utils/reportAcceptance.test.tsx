@@ -227,7 +227,7 @@ describe.each(["A", "B"] as const)(
           "Tropical Moist Forest (TMF 2020-2023) 2021–2023"
         );
         expect(sheet, farmId).toContain(
-          "la capa cubre hasta el 31-12-2023, 13 meses antes del fin de la producción (15-01-2025)"
+          "la capa cubre hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
         );
       }
     });

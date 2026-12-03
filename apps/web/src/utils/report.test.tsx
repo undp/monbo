@@ -108,6 +108,7 @@ const renderProps = async ({
   categories = CATEGORIES,
   satelliteBackground = false,
   countryAlerts = [],
+  run = RUN,
 }: {
   locale?: TestLocale;
   farms?: FarmData[];
@@ -116,6 +117,7 @@ const renderProps = async ({
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   countryAlerts?: CountryAlert[];
+  run?: ReturnType<typeof makeAnalysisRun>;
 } = {}) => ({
     farmsData: farms,
     territorialAnalysisResults: results,
@@ -132,7 +134,7 @@ const renderProps = async ({
     t: await tFor(locale),
     language: locale,
     countryAlerts,
-    run: makeAnalysisRun(),
+    run,
   });
 
 type RenderOptions = NonNullable<Parameters<typeof renderProps>[0]>;
@@ -775,20 +777,70 @@ describe("a farm's production period", () => {
 
   it("is the single day, as F01 of regression_farms.xlsx", async () => {
     const period = { start: "2025-01-15", end: "2025-01-15" };
-    expect(await sheetWith(period)).toContain("Fecha de producción 15-01-2025");
+    expect(await sheetWith(period)).toContain("Fecha de producción 15 ene 2025");
     expect(await sheetWith(period, "en")).toContain(
-      "Production Date 2025-01-15"
+      "Production Date 15 Jan 2025"
     );
   });
 
   it("is the start and the end for a range", async () => {
     const period = { start: "2024-01-01", end: "2024-06-30" };
     expect(await sheetWith(period)).toContain(
-      "Fecha de producción 01-01-2024 a 30-06-2024"
+      "Fecha de producción 1 ene 2024 a 30 jun 2024"
     );
     expect(await sheetWith(period, "en")).toContain(
-      "Production Date 2024-01-01 to 2024-06-30"
+      "Production Date 1 Jan 2024 to 30 Jun 2024"
     );
+  });
+});
+
+describe("a farm's production quantity", () => {
+  const sheetWith = async (production: number, locale: TestLocale = "es") => {
+    const farms = [makeFarm({ id: "F01", production })];
+    const pages = pagesText(await renderReport({ locale, farms }));
+    return pages.find((page) => page.includes("n°F01"))!;
+  };
+
+  it("uses the report's separators and keeps every decimal", async () => {
+    expect(await sheetWith(960.5)).toContain("960,5 kg");
+    expect(await sheetWith(960.5, "en")).toContain("960.5 kg");
+    expect(await sheetWith(1960.25)).toContain("1.960,25 kg");
+    expect(await sheetWith(1960.25, "en")).toContain("1,960.25 kg");
+  });
+});
+
+describe("every date of the report", () => {
+  inTimeZone("America/Bogota");
+
+  const render = async (locale: TestLocale) => {
+    const farms = [
+      makeFarm({
+        id: "F01",
+        productionPeriod: { start: "2025-02-14", end: "2025-02-14" },
+      }),
+    ];
+    const maps = [{ ...gfw, datasetReleaseDate: "2024-04-15" }, tmf, runap, upra];
+    const run = makeAnalysisRun({ analyzedAt: "2026-12-02T14:05:00.000Z" });
+    return pagesText(await renderReport({ locale, farms, maps, run }));
+  };
+
+  it("reads d MMM yyyy in Spanish, and the analysis date adds its time", async () => {
+    const pages = await render("es");
+    const text = pages.join(" ").replace(/\s+/g, " ");
+    expect(text).toContain("14 feb 2025");
+    expect(text).toContain("15 abr 2024");
+    expect(pages[0]).toContain("2 dic 2026, 09:05 (UTC-05:00)");
+    expect(text).not.toMatch(/\b\d{2}-\d{2}-\d{4}\b/);
+    expect(text).not.toContain("de abril de");
+    expect(text).not.toContain("de diciembre de");
+  });
+
+  it("reads d MMM yyyy in English", async () => {
+    const pages = await render("en");
+    const text = pages.join(" ").replace(/\s+/g, " ");
+    expect(text).toContain("14 Feb 2025");
+    expect(text).toContain("15 Apr 2024");
+    expect(pages[0]).toContain("2 Dec 2026, 09:05 (UTC-05:00)");
   });
 });
 
@@ -818,8 +870,8 @@ describe("a layer's coverage against the production date", () => {
     const es = sheetOf(await renderPages(farm, COVERED_MAPS));
     expect(count(es, "Cobertura incompleta")).toBe(2);
     expect(count(es, "18 meses")).toBe(2);
-    expect(es).toContain("31-12-2023");
-    expect(es).toContain("15-06-2025");
+    expect(es).toContain("31 dic 2023");
+    expect(es).toContain("15 jun 2025");
 
     const en = sheetOf(await renderPages(farm, COVERED_MAPS, "en"));
     expect(count(en, "Incomplete coverage")).toBe(2);
@@ -1282,17 +1334,17 @@ describe("the analysis run on the cover", () => {
     const [cover] = pagesText(await renderReport());
     expect(cover).toContain(`ANÁLISIS N° ${RUN.id}`);
     expect(cover).toContain(
-      "FECHA DEL ANÁLISIS 01 de diciembre de 2026, 14:32 (UTC-05:00)"
+      "FECHA DEL ANÁLISIS 1 dic 2026, 14:32 (UTC-05:00)"
     );
     expect(cover).toContain("VERSIÓN DE MONBO 2.1.0");
-    expect(cover).not.toContain("02 de diciembre");
+    expect(cover).not.toContain("2 dic 2026");
   });
 
   it("is in English for the English report", async () => {
     const [cover] = pagesText(await renderReport({ locale: "en" }));
     expect(cover).toContain(`ANALYSIS NO. ${RUN.id}`);
     expect(cover).toContain(
-      "ANALYSIS DATE December 1st, 2026, 14:32 (UTC-05:00)"
+      "ANALYSIS DATE 1 Dec 2026, 14:32 (UTC-05:00)"
     );
     expect(cover).toContain("MONBO VERSION 2.1.0");
   });
@@ -1428,11 +1480,11 @@ describe("the scope page's dataset version and release date", () => {
       publishDate: "June 2020",
     });
     const es = await scopeText(map);
-    expect(es).toContain("Fecha de publicación del dataset 15 de abril de 2024");
+    expect(es).toContain("Fecha de publicación del dataset 15 abr 2024");
     expect(es).not.toContain("June 2020");
     const en = await scopeText(map, "en");
     expect(en).toContain("Dataset version v1");
-    expect(en).toContain("Dataset release date April 15th, 2024");
+    expect(en).toContain("Dataset release date 15 Apr 2024");
   });
 });
 

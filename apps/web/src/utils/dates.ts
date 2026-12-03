@@ -11,14 +11,15 @@ const toCalendarDate = (date: string | Date): Date => {
   return DATE_ONLY.test(date) ? parseISO(date) : new Date(date);
 };
 
-export const shortFormatDateByLanguage = (
-  date: string,
-  language: string
-): string => {
+const REPORT_DATE_PATTERN = "d MMM yyyy";
+
+export const formatReportDate = (date: string, language: string): string => {
   const dateObject = toCalendarDate(date);
   // A date typed in another format is shown as written, rather than failing the report.
   if (!isValid(dateObject)) return date;
-  return format(dateObject, language === "en" ? "yyyy-MM-dd" : "dd-MM-yyyy");
+  return format(dateObject, REPORT_DATE_PATTERN, {
+    locale: language === "es" ? es : enUS,
+  });
 };
 
 export const formatProductionPeriod = (
@@ -26,11 +27,11 @@ export const formatProductionPeriod = (
   language: string,
   t: TFunction
 ): string => {
-  const start = shortFormatDateByLanguage(period.start, language);
+  const start = formatReportDate(period.start, language);
   if (period.start === period.end) return start;
   return t("reportGeneration:attributes:productionPeriodRange", {
     start,
-    end: shortFormatDateByLanguage(period.end, language),
+    end: formatReportDate(period.end, language),
   });
 };
 
@@ -54,8 +55,6 @@ export const analysisDateTimeByLanguage = (
 ): string =>
   format(
     new Date(iso),
-    language === "es"
-      ? "dd 'de' MMMM 'de' yyyy', 'HH:mm '(UTC'xxx')'"
-      : "MMMM do, yyyy', 'HH:mm '(UTC'xxx')'",
+    `${REPORT_DATE_PATTERN}', 'HH:mm '(UTC'xxx')'`,
     { locale: language === "es" ? es : enUS }
   );

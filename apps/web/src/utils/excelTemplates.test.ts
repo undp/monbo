@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { readPublicFile, toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
-import { shortFormatDateByLanguage } from "./dates";
+import { formatReportDate } from "./dates";
 import {
   getGeoUploadTemplatePath,
   getUploadFileTemplatePath,
@@ -182,7 +182,7 @@ describe.each(TIME_ZONES)("an uploaded production date in %s", (zone) => {
 
   const shownDate = async (edit: (sheet: XLSX.WorkSheet) => void) => {
     const { data } = await loaded(edit);
-    return shortFormatDateByLanguage(data[0].productionDate as string, "es");
+    return formatReportDate(data[0].productionDate as string, "es");
   };
 
   it("is the day of a date cell", async () => {
@@ -193,7 +193,7 @@ describe.each(TIME_ZONES)("an uploaded production date in %s", (zone) => {
         cellDates: true,
       });
     };
-    expect(await shownDate(edit)).toBe("15-01-2025");
+    expect(await shownDate(edit)).toBe("15 ene 2025");
     expect((await loaded(edit)).data[0].productionDate).toBe("2025-01-15");
   });
 
@@ -201,7 +201,7 @@ describe.each(TIME_ZONES)("an uploaded production date in %s", (zone) => {
     const edit = (sheet: XLSX.WorkSheet) => {
       sheet["C4"] = { t: "s", v: "2025-01-15" };
     };
-    expect(await shownDate(edit)).toBe("15-01-2025");
+    expect(await shownDate(edit)).toBe("15 ene 2025");
     expect((await loaded(edit)).data[0].productionDate).toBe("2025-01-15");
   });
 

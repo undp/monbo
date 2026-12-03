@@ -65,7 +65,7 @@ describe("productionCoverageText", () => {
 
   it("prints the days and the gap in Spanish", async () => {
     const es = await text("es", eighteen);
-    for (const part of ["Cobertura incompleta", "31-12-2023", "15-06-2025", "18 meses"]) {
+    for (const part of ["Cobertura incompleta", "31 dic 2023", "15 jun 2025", "18 meses"]) {
       expect(es).toContain(part);
     }
     expect(await text("es", one)).toContain("1 mes antes");
@@ -74,7 +74,7 @@ describe("productionCoverageText", () => {
 
   it("prints the days and the gap in English", async () => {
     const en = await text("en", eighteen);
-    for (const part of ["Incomplete coverage", "2023-12-31", "2025-06-15", "18 months"]) {
+    for (const part of ["Incomplete coverage", "31 Dec 2023", "15 Jun 2025", "18 months"]) {
       expect(en).toContain(part);
     }
     expect(await text("en", one)).toContain("1 month before");

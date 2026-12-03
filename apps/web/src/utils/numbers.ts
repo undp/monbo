@@ -84,6 +84,16 @@ export const formatNumber = (
 };
 
 /**
+ * Formats a quantity the user declared: the language's separators and every
+ * decimal it was uploaded with, never rounded.
+ */
+export const formatDeclaredNumber = (value: number, language = "es"): string =>
+  new Intl.NumberFormat(languageLocale[language], {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: MAX_THRESHOLD_DECIMAL_PLACES,
+  }).format(value);
+
+/**
  * Formats a number as a percentage string.
  *
  * @param value - The number to format as a percentage.
