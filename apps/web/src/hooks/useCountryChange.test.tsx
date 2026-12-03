@@ -208,6 +208,18 @@ describe("useCountryChange", () => {
       expect(result.current.pendingCountry).toBeNull();
     });
 
+    it("goes to the start page in English after a restart in English", async () => {
+      const { result } = await renderHookWithData(useCountryChange, {
+        context: afterAnalysis(),
+        locale: "en",
+      });
+
+      act(() => result.current.requestCountryChange("PE"));
+      act(() => result.current.confirmRestart());
+
+      expect(router.push).toHaveBeenCalledWith("/en");
+    });
+
     it("keeps everything when the restart is cancelled", async () => {
       const { result, context } = await renderHookWithData(useCountryChange, {
         context: afterAnalysis(),

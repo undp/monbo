@@ -2,6 +2,7 @@ import { useCallback, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { DataContext } from "@/context/DataContext";
+import { localizedPath } from "@/utils/languageChange";
 import { useModuleRouter } from "./useModuleRouter";
 
 export type EntryStage = 1 | 2;
@@ -33,7 +34,7 @@ export function useStageEntry(stage: EntryStage) {
     resetAnalysis,
   } = useContext(DataContext);
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const goToStage = useModuleRouter(path);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -60,7 +61,7 @@ export function useStageEntry(stage: EntryStage) {
         title: t("home:sameDataModal:uploadNewData"),
         handler: () => {
           resetAnalysis();
-          router.push(`${path}/upload-data`);
+          router.push(localizedPath(`${path}/upload-data`, i18n.language));
         },
         variant: "outlined" as const,
       },

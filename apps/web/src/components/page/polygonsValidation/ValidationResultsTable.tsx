@@ -36,6 +36,7 @@ import {
   type ColumnFilters,
 } from "@/utils/dataTable";
 import { geometryErrorText } from "@/utils/geometryErrors";
+import { localizedPath } from "@/utils/languageChange";
 import { formatNumber } from "@/utils/numbers";
 import { formatArea, knownArea } from "@/utils/polygons";
 import { removeDiacritics } from "@/utils/strings";
@@ -440,7 +441,11 @@ export const ValidationResultsTable: React.FC = () => {
       {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
         <Button
           startIcon={<AddRoundedIcon />}
-          onClick={() => router.push("/polygons-validation/upload-data")}
+          onClick={() =>
+            router.push(
+              localizedPath("/polygons-validation/upload-data", i18n.language)
+            )
+          }
           sx={{ textTransform: "none", fontSize: 14, fontWeight: 500 }}
         >
           {t("polygonValidation:results:addMore")}
