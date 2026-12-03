@@ -53,7 +53,7 @@ A farm of 1 ha (10,000 m²) on a 30 m UTM layer (900 m² per pixel):
 
 ## Which farms are analysed
 
-Only farms without a geometry error reach this calculation. Stage 1's validation marks as a geometry error an invalid geometry (a self-intersecting polygon, for example), an empty polygon, a polygon with at least one hole (TRACES rejects holes) and a point over 4 ha (the EUDR asks for a polygon above 4 ha). The web never sends such a farm to `POST /layer_analysis/analyze`, whatever subset the user analyses (`utils/analysisExclusions.ts`): it has no ratio and no farm sheet, and the PDF lists it under "Polígonos excluidos del análisis" / "Polygons excluded from the analysis" with its reason in words ("El polígono se cruza consigo mismo"). It is not "no data": it was never measured. The API still answers `null` for a polygon it can't measure (see "The farm's geodesic area" below), as a defence for any other caller.
+Only farms without a geometry error reach this calculation. Stage 1's validation marks as a geometry error an invalid geometry (a self-intersecting polygon, for example), an empty polygon, a polygon with at least one hole (TRACES rejects holes) and a point over 4 ha (the EUDR asks for a polygon above 4 ha). The web never sends such a farm to `POST /layer_analysis/analyze`, whatever subset the user analyses (`utils/analysisExclusions.ts`): it has no ratio and no farm sheet, and neither the results table nor the PDF lists it. It is not "no data": it was never measured. The API still answers `null` for a polygon it can't measure (see "The farm's geodesic area" below), as a defence for any other caller.
 
 ## From the ratio to a result
 
@@ -61,7 +61,7 @@ The API returns the ratio; the web decides what it means (`classifyResult` in `a
 
 - **Threshold.** A ratio above the category's threshold is a finding ("Requiere verificación" / "Requires verification"); at or below it, "Sin pérdida detectada" / "No loss detected". A category without its own threshold uses the global one, `DEFORESTATION_THRESHOLD_PERCENTAGE`, which the web reads from `GET /config`. Dev and prod set it to **0 %** (`deforestation_threshold_percentage` in `infra/terraform/apps/envs/*.tfvars`), so any loss inside a farm, even the sliver of one pixel, is a finding. A ratio above 0 that rounds to 0 is written "< 0.1%".
 - **No ratio.** A `null` ratio is "Sin dato" / "No data", never 0 %. So is a farm smaller than one pixel of the layer, whatever its ratio (see "Farms smaller than one pixel" below).
-- **The plot verdict.** The PDF's farm sheet combines the farm's results on every layer of a temporal category, such as deforestation (`utils/plotVerdict.ts`): "Requiere verificación" if any layer flags it, even when the layers disagree; otherwise "Sin dato" if any layer has no result; otherwise "Sin pérdida detectada", naming the layers and their coverage period. The rule, and the "No evaluable" variant, are in `docs/onboarding.md` §2.3. A verdict states what the layers detected: concluding that the plot's risk is negligible belongs to the operator (§2.4 of the onboarding guide).
+- **The category's result.** Each category card on the PDF's farm sheet combines the farm's results on that category's layers (`classifyFarmInCategory` in `utils/layerResults.ts`): flagged if any layer flags it, even when the layers disagree; otherwise "Sin dato" if any layer has no result; otherwise the category's label without findings. The PDF has no plot verdict across categories (see `docs/onboarding.md` §2.3). A result states what the layers detected: concluding that the plot's risk is negligible belongs to the operator, as the methodology's "Hallazgo y umbral" section says (§2.4 of the onboarding guide).
 - **The coverage period.** GFW and TMF mark the loss of 2021 to 2023 (loss year after the 2020 baseline, up to 2023; `period_start` 2021-01-01 and `period_end` 2023-12-31 in `apps/api/app/maps/index.json`). The national layers cover 1 January of their baseline year to 31 December of their comparison year (IDEAM: 2020-01-01 to 2023-12-31), an approximation from their years that a country's admin can replace. Every release fills a period missing on a share with the same rule and never overwrites one already set (see "Filling coverage periods from the years" in `docs/maps.md`). Every layer is labelled with its coverage period, "2021–2023", never with its `baseline`–`compared_against` years; a layer with years and no period (one created in the admin since the last release, say) reads "período no informado por la fuente" / "period not reported by the source". When a farm's production ends after a layer's `period_end`, its row in the report adds "Cobertura incompleta" / "Incomplete coverage": loss after that date can't be in that layer. The line changes no result.
 
 ## Units
@@ -138,13 +138,15 @@ returns the ratio, computed as above, and nothing in this page's formula changes
   with the "no data" colour, and the map's "No data" group, the per-layer counter and the
   category summaries count it as missing data. The Excel and GeoJSON exports write the
   label in both of that layer's columns. In the PDF, the layer's chip on the farm sheet
-  and on its map page reads the label, the sheet adds a note to verify the plot with
-  higher-resolution imagery, and the plot verdict names the not-assessable layers by
-  pixel size ("No evaluable a 30 m en GFW, TMF."). When those layers are the verdict's
-  only missing data, its chip reads "No evaluable" / "Not assessable" instead of
-  "Sin dato"; a flagged layer still makes it "Requiere verificación". The farm sheet
-  prints the area in m² up to 5,000 m², so a 40 m² farm reads "40 m²", not "0,00 ha".
+  and on its map page reads the label and the sheet adds a note to verify the plot with
+  higher-resolution imagery. When those layers are a category's only missing data, the
+  category card's chip reads "No evaluable" / "Not assessable" instead of "Sin dato"; a
+  flagged layer still makes it the category's flagged label ("Requiere verificación" for
+  deforestation). The farm sheet prints the area in m² up to 5,000 m², so a 40 m² farm
+  reads "40 m²", not "0,00 ha".
 
 The methodology page of the PDF and the "More detail" block of `calculation.md` explain
 the rule to users. The details are in the archived OpenSpec changes
-`openspec/changes/archive/2026-12-02-subpixel-not-assessable-*`.
+`openspec/changes/archive/2026-12-02-subpixel-not-assessable-*`, and the move of the
+"No evaluable" reading from the plot verdict to the category chip in
+`openspec/changes/archive/2026-12-03-drop-plot-verdict/`.
