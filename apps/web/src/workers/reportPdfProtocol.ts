@@ -7,7 +7,6 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { AnalysisRun } from "@/utils/analysisRun";
-import type { ReportExcludedFarm } from "@/utils/analysisExclusions";
 import type { LayerImageBlob } from "@/utils/layerImages";
 
 // Messages between the report page and src/workers/reportPdf.worker.tsx. Everything
@@ -29,7 +28,6 @@ export interface ReportPdfRequest {
   satelliteBackground: boolean;
   images: LayerImageBlob[];
   /** The farms the analysis left out: the report lists them. */
-  excludedFarms: ReportExcludedFarm[];
   /** The analysed farms' country alerts: each prints on its sheet. */
   countryAlerts: CountryAlert[];
   /** The analysis run every PDF prints. */
@@ -49,7 +47,6 @@ export type ZipCommand =
       maps: MapData[];
       categories: LayerCategory[];
       satelliteBackground: boolean;
-      excludedFarms: ReportExcludedFarm[];
       countryAlerts: CountryAlert[];
       /** The analysis run every PDF prints. */
       run: AnalysisRun;

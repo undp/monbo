@@ -16,7 +16,6 @@ import regression from "@/test/fixtures/regressionResults.json";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { FarmData } from "@/interfaces/Farm";
 import { ReportDocument } from "./report";
-import type { ReportExcludedFarm } from "./analysisExclusions";
 
 // The ten regression farms (apps/api/tests/regression/regression_farms.xlsx),
 // declared in Colombia, rendered through the whole report. The expected text is the
@@ -32,10 +31,6 @@ const { farms, deforestation, validation } = regression;
 const countryAlerts = validation.countryAlerts as CountryAlert[];
 const farmIds = Object.keys(farms);
 const analysedIds = farmIds.filter((id) => id !== "F10");
-const geometryError = validation.inconsistencies.find(
-  (inconsistency) => inconsistency.type === "invalid_geometry"
-)!;
-
 const farmOf = (id: string): FarmData => {
   const { type, area_m2: area } = farms[id as keyof typeof farms];
   const overrides: Partial<FarmData> = {
@@ -50,21 +45,6 @@ const farmOf = (id: string): FarmData => {
     polygon: { ...farm.polygon, area, areaEstimated: id === "F05" },
   } as FarmData;
 };
-
-const excludedFarms: ReportExcludedFarm[] = [
-  {
-    farmId: "F10",
-    producer: "",
-    reason: {
-      kind: "geometry",
-      inconsistency: {
-        type: "invalid_geometry",
-        farmIds: ["F10"],
-        data: { reason: geometryError.reason as string },
-      },
-    },
-  },
-];
 
 const temporal = (id: number, alias: string, name: string) =>
   makeMap({
@@ -110,7 +90,6 @@ const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) =>
       satelliteBackground: false,
       t,
       language: locale,
-      excludedFarms,
       countryAlerts,
       run: makeAnalysisRun(),
     })
@@ -234,10 +213,8 @@ describe.each(["A", "B"] as const)(
       expect(sheetOf(pages, "F04")).not.toContain("Área supuesta");
     });
 
-    it("leaves F10 out of the sheets and lists it with its reason", () => {
-      expect(pages.some((page) => page.includes("n°F10"))).toBe(false);
-      expect(pages[1]).toContain("Polígonos excluidos del análisis");
-      expect(pages[1]).toMatch(/F10\s*N\/D\s*El polígono se cruza consigo mismo/);
+    it("leaves F10 out of every page", () => {
+      expect(pages.some((page) => page.includes("F10"))).toBe(false);
     });
 
     it("states the period of GFW and TMF, which end before the production", () => {

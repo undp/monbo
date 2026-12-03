@@ -12,7 +12,7 @@ The regression farms F01–F10 of `apps/api/tests/regression/regression_farms.xl
 - F05, F06, F07 and F09 read "Sin dato", because IDEAM has no data outside Colombia, and F07 also says "No evaluable a 30 m en GFW, TMF.";
 - F05 shows "Área supuesta: 4 ha, no declarada", and F04 shows its declared 4 ha without that line;
 - F01, F02 and F03 carry "Fuera del país declarado (detectado: EC)", F05, F06 and F07 "Fuera del país declarado (detectado: CR)", F09 "Fuera del país declarado (detectado: PE)", F08 "Cruza la frontera (CO, EC)", and F04 no country alert;
-- F10 has no farm sheet and is listed among the farms left out of the analysis with "El polígono se cruza consigo mismo";
+- F10 has no farm sheet and no page of the report mentions it;
 - GFW and TMF state the period "2021–2023", and the report names its analysis ID and the Monbo version.
 
 With GFW and TMF only, the same holds except that F05 and F06 read "Sin pérdida detectada" and F07 reads "No evaluable", with "No evaluable a 30 m en GFW, TMF.".
@@ -24,7 +24,7 @@ The web test SHALL read the same regression results the API suite pins, and a te
 #### Scenario: The report of the ten farms
 
 - **WHEN** the web renders the report of the ten regression farms in Spanish with GFW, TMF and IDEAM and the threshold at 0 %
-- **THEN** each farm sheet shows the verdict, area line and country alert listed above, and F10 appears only in the list of excluded farms, with its reason
+- **THEN** each farm sheet shows the verdict, area line and country alert listed above, and no page mentions F10
 
 #### Scenario: GFW and TMF only
 

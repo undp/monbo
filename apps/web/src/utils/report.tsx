@@ -9,14 +9,12 @@ import { TFunction } from "i18next";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import {
   CoverPage,
-  ExcludedFarmsPage,
   FarmSheetPage,
   LayerScopePages,
   MapPage,
   MethodologyPage,
   type ReportLayer,
 } from "./report/sections";
-import type { ReportExcludedFarm } from "./analysisExclusions";
 import type { AnalysisRun } from "./analysisRun";
 import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
@@ -94,7 +92,6 @@ export const ReportDocument = ({
   language = "es",
   onRender,
   showLinks = true,
-  excludedFarms = [],
   countryAlerts = [],
   run,
 }: {
@@ -110,8 +107,6 @@ export const ReportDocument = ({
   language?: string;
   onRender?: () => void;
   showLinks?: boolean;
-  /** The farms the analysis left out: listed after the cover, with no sheet. */
-  excludedFarms?: ReportExcludedFarm[];
   /** The country alerts of the analysed farms: each shows on its own sheet. */
   countryAlerts?: CountryAlert[];
   /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
@@ -140,17 +135,7 @@ export const ReportDocument = ({
         t={t}
         language={language}
         run={run}
-        hasExcludedFarms={excludedFarms.length > 0}
       />
-
-      {excludedFarms.length > 0 && (
-        <ExcludedFarmsPage
-          farms={excludedFarms}
-          t={t}
-          language={language}
-          runId={run.id}
-        />
-      )}
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}

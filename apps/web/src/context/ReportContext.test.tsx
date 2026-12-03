@@ -183,17 +183,15 @@ describe("ReportProvider before the preview is asked for", () => {
 });
 
 describe("ReportProvider with farms left out of the analysis", () => {
-  const expected = [{ ...excludedF10, producer: "P10 / Luis" }];
-
-  it("sends them to the worker, whatever farms are ticked for the report", async () => {
+  it("does not send them to the worker", async () => {
     const { result } = await renderReport(withExcluded([excludedF10]));
 
     await result.current.getCompleteReport();
 
-    expect(requests()[0]).toMatchObject({ farms: [f1, f2], excludedFarms: expected });
+    expect(requests()[0]).not.toHaveProperty("excludedFarms");
   });
 
-  it("sends them to the worker with the ZIP's start", async () => {
+  it("does not send them with the ZIP's start", async () => {
     vi.mocked(isLargeReport).mockReturnValue(true);
     vi.mocked(fetchFarmImages).mockResolvedValue([]);
     client.startZip.mockResolvedValue({
@@ -205,27 +203,17 @@ describe("ReportProvider with farms left out of the analysis", () => {
 
     await result.current.buildLargeReportZip(() => {});
 
-    expect(client.startZip).toHaveBeenCalledWith(
-      expect.objectContaining({ excludedFarms: expected })
-    );
+    expect(client.startZip.mock.calls[0][0]).not.toHaveProperty("excludedFarms");
   });
 
-  it("sends none when the analysis left nothing out", async () => {
-    const { result } = await renderReport();
-
-    await result.current.getCompleteReport();
-
-    expect(requests()[0].excludedFarms).toEqual([]);
-  });
-
-  it("leaves the preview stale when a new analysis changes them", async () => {
+  it("keeps the preview current when a new analysis changes them", async () => {
     const rendered = await renderPreviewed();
     await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
 
     rendered.setContext(withExcluded([excludedF10]));
     rendered.rerender(undefined);
 
-    expect(rendered.result.current.isPreviewStale).toBe(true);
+    expect(rendered.result.current.isPreviewStale).toBe(false);
   });
 });
 

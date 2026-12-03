@@ -29,7 +29,6 @@ import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { ReportDocument } from "./report";
-import type { ExclusionReason, ReportExcludedFarm } from "./analysisExclusions";
 import {
   LONGEST_WHOLE_WORD,
   referenceLines,
@@ -102,7 +101,6 @@ const renderProps = async ({
   maps = MAPS,
   categories = CATEGORIES,
   satelliteBackground = false,
-  excludedFarms = [],
   countryAlerts = [],
 }: {
   locale?: TestLocale;
@@ -111,7 +109,6 @@ const renderProps = async ({
   maps?: MapData[];
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
-  excludedFarms?: ReportExcludedFarm[];
   countryAlerts?: CountryAlert[];
 } = {}) => ({
     farmsData: farms,
@@ -128,7 +125,6 @@ const renderProps = async ({
     satelliteBackground,
     t: await tFor(locale),
     language: locale,
-    excludedFarms,
     countryAlerts,
     run: makeAnalysisRun(),
   });
@@ -173,14 +169,12 @@ describe("the report's cover", () => {
     const tree = pdfTree(await renderReport());
     const [cover] = findAll(tree, "PAGE");
     const links = findAll(cover.children, "LINK").map(({ props }) => props.src);
-    const anchors = Object.values(REPORT_ANCHORS).filter(
-      (anchor) => anchor !== REPORT_ANCHORS.excludedFarms
-    );
+    const anchors = Object.values(REPORT_ANCHORS);
+    expect(links).toEqual(["#farm-sheets", "#methodology", "#scope"]);
     expect(links).toEqual(anchors.map((anchor) => `#${anchor}`));
     const ids = findAll(tree, "VIEW").map(({ props }) => props.id);
     for (const anchor of anchors)
       expect(ids.filter((id) => id === anchor)).toHaveLength(1);
-    expect(ids).not.toContain(REPORT_ANCHORS.excludedFarms);
   });
 
   it("draws its images from files that exist under public/", async () => {
@@ -198,27 +192,6 @@ describe("the report's cover", () => {
       expect(existsSync(path.join(process.cwd(), "public", image))).toBe(true);
   });
 });
-
-const selfIntersection: ExclusionReason = {
-  kind: "geometry",
-  inconsistency: {
-    type: "invalid_geometry",
-    farmIds: ["F10"],
-    data: { reason: "Self-intersection[1 2]" },
-  },
-};
-const withHoles: ExclusionReason = {
-  kind: "geometry",
-  inconsistency: { type: "polygon_with_holes", farmIds: ["F07"], data: { holes: 1 } },
-};
-const pointOverLimit: ExclusionReason = {
-  kind: "geometry",
-  inconsistency: {
-    type: "point_area_over_limit",
-    farmIds: ["F04"],
-    data: { areaHectares: 5.5, maxAreaHectares: 4 },
-  },
-};
 
 describe("a farm sheet's country alert", () => {
   const outside: CountryAlert = {
@@ -268,76 +241,15 @@ describe("a farm sheet's country alert", () => {
 });
 
 describe("the excluded farms section", () => {
-  it("lists the farms the analysis left out, right after the cover", async () => {
-    const pages = pagesText(
-      await renderReport({
-        excludedFarms: [
-          { farmId: "F03", producer: "Ana", reason: { kind: "overlap" } },
-          { farmId: "F07", producer: "", reason: withHoles },
-          { farmId: "F10", producer: "Luis", reason: selfIntersection },
-        ],
-      })
-    );
-
-    const section = pages[1];
-    expect(section).toContain("Polígonos excluidos del análisis");
-    expect(section).toContain("no tienen resultados por capa");
-    expect(section).toMatch(
-      /F03\s*Ana\s*Se superpone con otro polígono y no se validó manualmente\s*F07\s*N\/D\s*El polígono tiene huecos\s*F10\s*Luis\s*El polígono se cruza consigo mismo/
-    );
-    expect(pages.some((page) => page.includes("n°F10"))).toBe(false);
-    expect(pages[2]).toMatch(/^FICHA DEL POLÍGONO/);
-  });
-
-  it("is listed in the cover's index and links to its anchor", async () => {
-    const document = await renderReport({
-      excludedFarms: [{ farmId: "F10", producer: "Luis", reason: selfIntersection }],
-    });
-    const tree = pdfTree(document);
-    const [cover] = findAll(tree, "PAGE");
-
-    expect(pagesText(document)[0]).toContain("1. Polígonos excluidos del análisis");
-    expect(findAll(cover.children, "LINK").map(({ props }) => props.src)).toEqual(
-      Object.values(REPORT_ANCHORS).map((anchor) => `#${anchor}`)
-    );
-    const ids = findAll(tree, "VIEW").map(({ props }) => props.id);
-    expect(ids.filter((id) => id === REPORT_ANCHORS.excludedFarms)).toHaveLength(1);
-  });
-
-  it("reads in English", async () => {
-    const pages = pagesText(
-      await renderReport({
-        locale: "en",
-        excludedFarms: [{ farmId: "F10", producer: "Luis", reason: selfIntersection }],
-      })
-    );
-
-    expect(pages[1]).toContain("Polygons excluded from the analysis");
-    expect(pages[1]).toContain("The polygon crosses itself");
-  });
-
   it.each([
-    ["es", "Punto de 5,5 ha: más de 4 ha se declara como polígono"],
-    ["en", "5.5 ha point: over 4 ha must be declared as a polygon"],
-  ] as const)("words a point over 4 ha with its area in %s", async (locale, text) => {
+    ["es", "Polígonos excluidos"],
+    ["en", "Polygons excluded"],
+  ] as const)("is gone from the report in %s", async (locale, title) => {
     const pages = pagesText(
-      await renderReport({
-        locale,
-        excludedFarms: [{ farmId: "F04", producer: "Ana", reason: pointOverLimit }],
-      })
+      await renderReport({ locale })
     );
 
-    expect(pages[1]).toContain(text);
-  });
-
-  it("has no section and no index entry when nothing was left out", async () => {
-    const document = await renderReport({ excludedFarms: [] });
-    const pages = pagesText(document);
-
-    expect(pages.some((page) => page.includes("excluidos del análisis"))).toBe(false);
-    const [cover] = findAll(pdfTree(document), "PAGE");
-    expect(findAll(cover.children, "LINK")).toHaveLength(3);
-    expect(pages[0]).toContain("1. Fichas y resultados por polígono");
+    expect(pages.some((page) => page.includes(title))).toBe(false);
   });
 });
 
@@ -1218,17 +1130,9 @@ describe("the analysis ID in every page's footer", () => {
   const idLine = `ID del análisis: ${RUN.id}`;
 
   it("is on every page, the cover included", async () => {
-    const pages = pagesText(await renderReport({ excludedFarms: [] }));
-    const withExcluded = pagesText(
-      await renderReport({
-        excludedFarms: [
-          { farmId: "F10", producer: "", reason: selfIntersection },
-        ],
-      })
-    );
-    for (const page of [...pages, ...withExcluded])
-      expect(page).toContain(idLine);
-    expect(withExcluded.length).toBeGreaterThan(pages.length);
+    const pages = pagesText(await renderReport());
+    for (const page of pages) expect(page).toContain(idLine);
+    expect(pages.length).toBeGreaterThan(1);
   });
 
   it("is the run's: the same in two documents of one run, other in another run", async () => {
