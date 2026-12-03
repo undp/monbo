@@ -1,4 +1,5 @@
 import math
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -78,11 +79,16 @@ def get_polygon_inconsistencies(
     6. Compares each farm that declares a country with that country's boundary
     """
     farms_polygons = []
-    # Farms whose polygon can't be built (a ring of 1 or 2 vertices, or a point
-    # radius past the cap). They are reported on their own and left out of the
-    # other checks.
-    unbuildable_inconsistencies = []
+    # Farms whose polygon can't be built (a ring of 1 or 2 vertices, a point
+    # radius past the cap) or that have none (a polygon without details, from an
+    # empty WKT). They are reported on their own and left out of the other checks.
+    unbuildable_inconsistencies: list[dict[str, Any]] = []
     for farm in body:
+        if farm.type == "polygon" and farm.details is None:
+            unbuildable_inconsistencies.append(
+                {"type": "empty_polygon", "farmIds": [farm.id], "data": None}
+            )
+            continue
         radius = _point_radius(farm)
         if radius is not None and radius > MAX_POINT_RADIUS_METERS:
             unbuildable_inconsistencies.append(

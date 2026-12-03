@@ -368,7 +368,9 @@ first validation, into an `STRtree`.
 
 The alerts were computed for one declared country, so changing the country before an
 analysis drops the validation results and module 1 has to validate again
-(`hooks/useCountryChange.ts`). An analysis keeps the alerts of the farms it analysed
+(`hooks/useCountryChange.ts`). A validation still in flight when the country changes is
+dropped when it answers, never stored (`PolygonsValidationUploadDataPageContent.tsx`).
+An analysis keeps the alerts of the farms it analysed
 (`territorialAnalysisParams.countryAlerts`), from the validation it used, so the
 report shows what that validation said.
 

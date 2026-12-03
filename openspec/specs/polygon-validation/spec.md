@@ -63,7 +63,7 @@ An overlap's `area`, `center`, `percentage` and `paths` SHALL come from the poly
 
 ### Requirement: A farm's geometry never fails the validation
 
-A problem in a farm's geometry SHALL be reported as an inconsistency of that farm, and SHALL NOT make the request fail. A polygon with no vertices SHALL be reported as `empty_polygon`. A polygon that is invalid SHALL be reported as `invalid_geometry` with a readable `reason`. This includes a polygon with fewer than 3 distinct vertices, a hole that is not inside its part's exterior, and parts of the same farm that overlap each other. A polygon with holes SHALL be reported as `polygon_with_holes`. Its farm SHALL be `NOT_VALID`. A farm whose `type` doesn't match its `details` SHALL still be rejected with a 400, as it is a malformed request rather than a bad geometry.
+A problem in a farm's geometry SHALL be reported as an inconsistency of that farm, and SHALL NOT make the request fail. A polygon with no vertices SHALL be reported as `empty_polygon`, also when it arrives with no `details` at all (`details: null`), which is how `/farms/parse` returns an empty WKT or GeoJSON geometry such as `POLYGON EMPTY`; such a farm SHALL be left out of the other checks. A polygon that is invalid SHALL be reported as `invalid_geometry` with a readable `reason`. This includes a polygon with fewer than 3 distinct vertices, a hole that is not inside its part's exterior, and parts of the same farm that overlap each other. A polygon with holes SHALL be reported as `polygon_with_holes`. Its farm SHALL be `NOT_VALID`. A farm whose `type` doesn't match its `details` (point details on a polygon, polygon details or no details on a point) SHALL still be rejected with a 400, as it is a malformed request rather than a bad geometry.
 
 #### Scenario: Polygon with a single vertex
 
@@ -109,6 +109,16 @@ A problem in a farm's geometry SHALL be reported as an inconsistency of that far
 
 - **WHEN** a farm has two separate parts and no holes
 - **THEN** no geometry inconsistency is reported for it
+
+#### Scenario: Polygon parsed from an empty geometry
+
+- **WHEN** a batch has a polygon farm with `details: null` (parsed from `POLYGON (EMPTY)`) and a valid farm
+- **THEN** the response is 200, the empty farm has an `empty_polygon` inconsistency and is `NOT_VALID`, and the valid farm is `VALID`
+
+#### Scenario: Point without details
+
+- **WHEN** a point farm arrives with `details: null`
+- **THEN** the response is 400
 
 ### Requirement: Polygon coordinates from WKT and GeoJSON
 

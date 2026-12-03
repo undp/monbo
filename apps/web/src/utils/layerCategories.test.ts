@@ -158,6 +158,17 @@ describe("findingPercentCell", () => {
     );
   });
 
+  it("never writes a flagged finding as 0", async () => {
+    const t = await tFor("es");
+    const zeroThreshold = makeCategory({ thresholdPercentage: 0 });
+    const tiny = layerResult(0.0000004, zeroThreshold, t, "es", null);
+    expect(tiny.resultClass).toBe("flagged");
+    expect(findingPercentCell(tiny)).toBe(0.00004);
+    expect(
+      findingPercentCell(layerResult(0.0000001, zeroThreshold, t, "es", null))
+    ).toBe(0.00001);
+  });
+
   it("is No data, as text, without a result", async () => {
     const t = await tFor("en");
     expect(findingPercentCell(layerResult(null, deforestation, t, "en", null))).toBe(

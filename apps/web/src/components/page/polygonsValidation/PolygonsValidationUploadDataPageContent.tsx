@@ -16,6 +16,7 @@ import { LoadingScreen } from "@/components/reusable/LoadingScreen";
 import { FarmsUploadStep } from "@/components/page/uploadData/FarmsUploadStep";
 import { useUploadSources } from "@/components/page/uploadData/useUploadSources";
 import { useTranslation } from "react-i18next";
+import { getCountryName } from "@/utils/countries";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmRow } from "@/interfaces/FarmRow";
 import {
@@ -59,10 +60,33 @@ export function PolygonsValidationUploadDataPageContent() {
       validatedBefore: ManualValidations = new Map()
     ): Promise<boolean> => {
       setLoading(true);
+      // The country the farms carry: it can change while the parser is in flight.
+      const country = readSelectedCountry() ?? selectedCountry;
+      const generation = readFlowGeneration();
       try {
+        const validation = await validatePolygons(data, country);
+        // The menu stays usable meanwhile: a response for another country or an
+        // earlier flow must not be stored, or its alerts reach the analysis.
+        const current = readSelectedCountry();
+        if (current !== country || readFlowGeneration() !== generation) {
+          if (mountedRef.current) setLoading(false);
+          if (current !== country) {
+            const name =
+              getCountryName(current ?? "", i18n.language as "en" | "es") ??
+              current ??
+              "";
+            openSnackbar({
+              type: "info",
+              message: t("common:countrySelection:validationCleared", {
+                country: name,
+              }),
+            });
+          }
+          return false;
+        }
         const { results: response, dropped } = reconcileManualValidations(
           validatedBefore,
-          await validatePolygons(data, selectedCountry),
+          validation,
           data
         );
         setPolygonsValidationResults(response);
@@ -105,7 +129,7 @@ export function PolygonsValidationUploadDataPageContent() {
         return false;
       }
     },
-    [setPolygonsValidationResults, router, openSnackbar, t, selectedCountry]
+    [setPolygonsValidationResults, router, openSnackbar, t, i18n.language, selectedCountry]
   );
 
   // The manual validations of a validation that failed: its results were
