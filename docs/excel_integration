@@ -48,7 +48,7 @@ El archivo Excel descargado de este módulo contiene dos pestañas, con el nombr
   - Status **"VALID"**: cuando la validación se realiza automáticamente por la lógica interna de la aplicación.
   - Status **"VALID_MANUALLY"**: cuando la validación es realizada manualmente por un usuario.
 
-- **Polígonos inconsistentes**. En esta pestaña se detalla la información de los polígonos que presemntan inconsistencias.
+- **Polígonos inconsistentes**. En esta pestaña se detalla la información de los polígonos que presentan inconsistencias.
   - Presenta una lista detallada de los polígonos con inconsistencias, incluyendo el porcentaje de traslape que genera dichas inconsistencias.
 
 #### **Módulo de Análisis Territorial**
