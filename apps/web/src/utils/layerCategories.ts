@@ -109,14 +109,15 @@ export interface LayerResultColumns {
 
 /**
  * A finding as an Excel number, in percent: sortable and the same in every
- * language. Rounded to 4 decimals, so the floating-point noise of `1 − value` goes
- * away while a finding just above a tiny threshold still shows. "No data" stays text.
+ * language. Rounded to 12 significant digits, so the floating-point noise of
+ * `1 − value` goes away while a finding above 0 is never written as 0. "No data"
+ * stays text.
  */
 export const findingPercentCell = ({
   finding,
   findingText,
 }: LayerResult): number | string =>
-  finding === null ? findingText : Math.round(finding * 1e6) / 1e4;
+  finding === null ? findingText : Number((finding * 100).toPrecision(12));
 
 /**
  * The export columns of the analysed layers, two per layer (finding and result), in
