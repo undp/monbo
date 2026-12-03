@@ -286,6 +286,28 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     });
   });
 
+  it("validates for the country the farms were parsed with when it changed during the parse", async () => {
+    const parsing = deferred<FarmData[]>();
+    vi.mocked(generateFarmsData).mockReturnValue(parsing.promise);
+    vi.mocked(validatePolygons).mockResolvedValue(AFTER);
+    await renderPage();
+    await upload();
+
+    sessionStorage.setItem("monbo.selectedCountry", "EC");
+    await act(async () =>
+      parsing.resolve([farm("A"), farm("B"), farm("N")])
+    );
+
+    expect(validatePolygons).toHaveBeenCalledWith(expect.anything(), "EC");
+    expect(statusOf("N")).toBe("VALID");
+    expect(router.push).toHaveBeenCalledWith("/polygons-validation");
+    expect(openSnackbar).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("Cambiaste el país"),
+      })
+    );
+  });
+
   describe("a validation that answers after the flow moved on", () => {
     const startPending = async () => {
       const pending = deferred<ValidateFarmsResponse>();

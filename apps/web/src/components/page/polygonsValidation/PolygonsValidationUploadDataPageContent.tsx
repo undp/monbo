@@ -60,7 +60,8 @@ export function PolygonsValidationUploadDataPageContent() {
       validatedBefore: ManualValidations = new Map()
     ): Promise<boolean> => {
       setLoading(true);
-      const country = selectedCountry;
+      // The country the farms carry: it can change while the parser is in flight.
+      const country = readSelectedCountry() ?? selectedCountry;
       const generation = readFlowGeneration();
       try {
         const validation = await validatePolygons(data, country);
