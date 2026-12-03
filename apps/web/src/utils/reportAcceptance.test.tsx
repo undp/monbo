@@ -70,6 +70,15 @@ const valuesOf = (layerId: number) =>
     ])
   );
 
+// The labels the API gives the built-in Deforestación category.
+const DEFORESTATION = makeCategory({
+  thresholdPercentage: 0,
+  resultLabels: {
+    ok: { es: "Sin pérdida detectada", en: "No loss detected" },
+    flagged: { es: "Requiere verificación", en: "Requires verification" },
+  },
+});
+
 const SELECTIONS = {
   A: [GFW, TMF, IDEAM],
   B: [GFW, TMF],
@@ -85,7 +94,7 @@ const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) =>
         makeMapResults(map.id, valuesOf(map.id))
       ),
       mapsData: maps,
-      categories: [makeCategory({ thresholdPercentage: 0 })],
+      categories: [DEFORESTATION],
       images: [],
       satelliteBackground: false,
       t,
@@ -103,13 +112,15 @@ const sheetOf = (pages: string[], farmId: string) =>
       page.includes(`n°${farmId}`)
   )!;
 
-// What follows the "Veredicto de la parcela" heading: the chip and the sentence,
-// so a layer row or a category chip can't satisfy an assertion.
-const verdictOf = (pages: string[], farmId: string) => {
+// The Deforestación category card: what follows the sheet's results header, so the
+// farm's data or another category can't satisfy an assertion.
+const deforestationCardOf = (pages: string[], farmId: string) => {
   const sheet = sheetOf(pages, farmId);
-  const start = sheet.indexOf("Veredicto de la parcela");
-  expect(start, `${farmId} has a verdict block`).toBeGreaterThanOrEqual(0);
-  return sheet.slice(start);
+  const header = /(categorías? sin observaciones|categor(y|ies) without findings)\s*/.exec(
+    sheet
+  );
+  expect(header, `${farmId} has a results header`).not.toBeNull();
+  return sheet.slice(header!.index + header![0].length);
 };
 
 beforeEach(() => {
@@ -137,16 +148,17 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     ["F07", "SIN DATO"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
-  ])("%s reads %s", (farmId, verdict) => {
-    expect(verdictOf(pages, farmId)).toMatch(
-      new RegExp(`^Veredicto de la parcela ${verdict}`)
+  ])("%s reads %s", (farmId, chip) => {
+    expect(deforestationCardOf(pages, farmId)).toMatch(
+      new RegExp(`^Deforestación ${chip}`)
     );
   });
 
-  it("F07 says IDEAM could not be computed and GFW and TMF are not assessable", () => {
-    const verdict = verdictOf(pages, "F07");
-    expect(verdict).toContain("No se pudo calcular en IDEAM");
-    expect(verdict).toContain("No evaluable a 30 m en GFW, TMF.");
+  it("F07 reads GFW and TMF as not assessable at 30 m", () => {
+    const card = deforestationCardOf(pages, "F07");
+    expect(card.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
+    expect(card).toMatch(/Global Forest Watch[^]*NO EVALUABLE A 30 M/);
+    expect(card).toMatch(/Tropical Moist Forest[^]*NO EVALUABLE A 30 M/);
   });
 });
 
@@ -166,21 +178,25 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
     ["F07", "NO EVALUABLE"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
-  ])("%s reads %s", (farmId, verdict) => {
-    expect(verdictOf(pages, farmId)).toMatch(
-      new RegExp(`^Veredicto de la parcela ${verdict}`)
+  ])("%s reads %s", (farmId, chip) => {
+    expect(deforestationCardOf(pages, farmId)).toMatch(
+      new RegExp(`^Deforestación ${chip}`)
     );
   });
 
   it("F07 names GFW and TMF as not assessable at 30 m", () => {
-    expect(verdictOf(pages, "F07")).toMatch(
-      /^Veredicto de la parcela NO EVALUABLE No evaluable a 30 m en GFW, TMF\./
-    );
+    expect(
+      deforestationCardOf(pages, "F07").match(/NO EVALUABLE A 30 M/g)
+    ).toHaveLength(2);
+  });
+
+  it("no page has a plot verdict", () => {
+    expect(pages.join("\n")).not.toContain("Veredicto de la parcela");
   });
 });
 
 describe.each(["A", "B"] as const)(
-  "what every sheet says besides the verdict (layers %s)",
+  "what every sheet says besides the Deforestación chip (layers %s)",
   (selection) => {
     let pages: string[];
     beforeEach(async () => {
@@ -254,12 +270,10 @@ describe.each(["A", "B"] as const)(
 describe("the report in English", () => {
   it("reads F07 as not assessable and F09 as outside the declared country", async () => {
     const pages = await render("B", "en");
-    const verdict = sheetOf(pages, "F07").slice(
-      sheetOf(pages, "F07").indexOf("Plot verdict")
+    expect(deforestationCardOf(pages, "F07")).toMatch(
+      /^Deforestation NOT ASSESSABLE/
     );
-    expect(verdict).toMatch(
-      /^Plot verdict NOT ASSESSABLE Not assessable at 30 m in GFW, TMF\./
-    );
+    expect(pages.join("\n")).not.toContain("Plot verdict");
     expect(sheetOf(pages, "F09")).toContain(
       "Outside the declared country (detected: PE)"
     );

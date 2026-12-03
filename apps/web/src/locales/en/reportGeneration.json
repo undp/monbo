@@ -136,22 +136,11 @@
     "polarityRequired": "Not coinciding with the layer",
     "noCategoryText": "This layer's category is no longer available: its results are shown as “No data”.",
     "layersTitle": "Layers used",
-    "periodColumn": "Period"
+    "periodColumn": "Period",
+    "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
   },
   "scope": {
     "title": "Scope and limits of the layers"
-  },
-  "plotVerdict": {
-    "title": "Plot verdict",
-    "ok": "No loss detected",
-    "flagged": "Requires verification",
-    "unknown": "No data",
-    "okText": "No loss detected in {{layers}}, {{period}}.",
-    "okTextPerLayer": "No loss detected in {{layers}}.",
-    "flaggedText": "Finding above the threshold in {{layers}}. Verify the plot before concluding on its risk.",
-    "unknownText": "Could not be computed in {{layers}}, and no layer is above the threshold.",
-    "ruleText": "The plot requires verification if any layer of a temporal category, such as Deforestation, is above the threshold, even when the layers disagree. If none is above it and one could not be computed, the verdict is “No data”. Only if every layer was computed and none is above the threshold is the verdict “No loss detected”, with the layers and the period measured.",
-    "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
   },
   "productionCoverage": {
     "incomplete_one": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
@@ -169,9 +158,7 @@
     "pdfTitle": "Territorial analysis report"
   },
   "subPixel": {
-    "verdict": "Not assessable",
-    "verdictText": "Not assessable at {{size}} m in {{layers}}.",
-    "verifyText": "The plot is smaller than one pixel of those layers: verify it with higher-resolution imagery before concluding on its risk.",
+    "category": "Not assessable",
     "rowNote": "The plot is smaller than one pixel of this layer ({{size}} × {{size}} m). Verify it with higher-resolution imagery.",
     "methodText": "A plot smaller than one pixel of a layer (for example, under 900 m² with 30 m pixels) is \"Not assessable\" in that layer: the layer cannot tell where in the pixel the loss is. It counts as missing data, never as no loss, and should be verified with higher-resolution imagery."
   }

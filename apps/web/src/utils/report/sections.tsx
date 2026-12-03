@@ -41,13 +41,6 @@ import {
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel } from "../layerLabel";
-import {
-  notAssessableGroups,
-  plotVerdict,
-  verdictLayerNames,
-  verdictPeriod,
-  type PlotVerdict,
-} from "../plotVerdict";
 import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
 import { undpLogoPath } from "@/config/brand";
@@ -383,91 +376,12 @@ const LayerResultRow = ({
   </View>
 );
 
-const verdictSentence = (
-  verdict: PlotVerdict,
-  t: TFunction,
-  language: string
-) => {
-  const names = verdictLayerNames(verdict.layers);
-  const namesOf = (resultClass: ResultClass) =>
-    names
-      .filter((_, i) => verdict.layers[i].resultClass === resultClass)
-      .join(", ");
-  const groups = notAssessableGroups(verdict.layers);
-  const notAssessableText = groups.length
-    ? [
-        ...groups.map(({ size, names }) =>
-          t("reportGeneration:subPixel:verdictText", {
-            size: formatNumber(size, 0, language),
-            layers: names.join(", "),
-          })
-        ),
-        t("reportGeneration:subPixel:verifyText"),
-      ]
-    : [];
-  if (verdict.resultClass === "flagged")
-    return [
-      t("reportGeneration:plotVerdict:flaggedText", {
-        layers: namesOf("flagged"),
-      }),
-      ...notAssessableText,
-    ].join(" ");
-  if (verdict.resultClass === "unknown") {
-    const unmeasured = names
-      .filter((_, i) => {
-        const { resultClass, notAssessableAt } = verdict.layers[i];
-        return resultClass === "unknown" && notAssessableAt === null;
-      })
-      .join(", ");
-    return [
-      ...(unmeasured
-        ? [t("reportGeneration:plotVerdict:unknownText", { layers: unmeasured })]
-        : []),
-      ...notAssessableText,
-    ].join(" ");
-  }
-  const { periods, same } = verdictPeriod(verdict.layers, t);
-  if (same)
-    return t("reportGeneration:plotVerdict:okText", {
-      layers: namesOf("ok"),
-      period: periods[0],
-    });
-  return t("reportGeneration:plotVerdict:okTextPerLayer", {
-    layers: names
-      .map((name, i) => `${name} ${periods[i]}`)
-      .join(", "),
-  });
-};
-
-const onlyNotAssessable = (verdict: PlotVerdict) =>
-  verdict.resultClass === "unknown" &&
-  verdict.layers
-    .filter(({ resultClass }) => resultClass === "unknown")
-    .every(({ notAssessableAt }) => notAssessableAt !== null);
-
-const PlotVerdictCard = ({
-  verdict,
-  t,
-  language,
-}: {
-  verdict: PlotVerdict;
-  t: TFunction;
-  language: string;
-}) => (
-  <View style={styles.card} wrap={false}>
-    <View style={styles.cardRow}>
-      <Text style={styles.sectionTitleText}>
-        {t("reportGeneration:plotVerdict:title")}
-      </Text>
-      <ResultChip resultClass={verdict.resultClass}>
-        {onlyNotAssessable(verdict)
-          ? t("reportGeneration:subPixel:verdict")
-          : t(`reportGeneration:plotVerdict:${verdict.resultClass}`)}
-      </ResultChip>
-    </View>
-    <Text style={styles.bodyText}>{verdictSentence(verdict, t, language)}</Text>
-  </View>
-);
+const onlyNotAssessable = (
+  layers: { result: { resultClass: ResultClass; notAssessableAt: number | null } }[]
+) =>
+  layers
+    .filter(({ result }) => result.resultClass === "unknown")
+    .every(({ result }) => result.notAssessableAt !== null);
 
 export const FarmSheetPage = ({
   farm,
@@ -501,16 +415,6 @@ export const FarmSheetPage = ({
     classifyFarmInCategory(layers.map(({ result }) => result.resultClass))
   );
   const okCategories = classes.filter((c) => c === "ok").length;
-  const verdict = plotVerdict(
-    results.flatMap(({ category, layers }) =>
-      layers.map(({ layer, result }) => ({
-        map: layer.map,
-        category,
-        resultClass: result.resultClass,
-        notAssessableAt: result.notAssessableAt,
-      }))
-    )
-  );
 
   const geojsonData = generateGeoJsonFarmsDataWithLayerAnalysis(
     [farm],
@@ -631,8 +535,6 @@ export const FarmSheetPage = ({
         </View>
       </View>
 
-      {verdict && <PlotVerdictCard verdict={verdict} t={t} language={language} />}
-
       <View style={styles.resultsHeader}>
         <Text style={styles.sectionHeadingText}>
           {t("reportGeneration:farmSheet:resultsTitle")}
@@ -650,7 +552,9 @@ export const FarmSheetPage = ({
         const label =
           category && resultClass !== "unknown"
             ? localizedText(category.resultLabels[resultClass], language)
-            : t("territorialAnalysis:noDataShortText");
+            : resultClass === "unknown" && onlyNotAssessable(layers)
+              ? t("reportGeneration:subPixel:category")
+              : t("territorialAnalysis:noDataShortText");
         return (
           <View
             key={category?.id ?? "no-category"}
@@ -868,14 +772,8 @@ export const MethodologyPage = ({
         {t("reportGeneration:subPixel:methodText")}
       </Text>
 
-      <Text style={styles.sectionHeadingText}>
-        {t("reportGeneration:plotVerdict:title")}
-      </Text>
       <Text style={styles.bodyText}>
-        {t("reportGeneration:plotVerdict:ruleText")}
-      </Text>
-      <Text style={styles.bodyText}>
-        {t("reportGeneration:plotVerdict:operatorText")}
+        {t("reportGeneration:methodology:operatorText")}
       </Text>
 
       <Text style={styles.sectionHeadingText}>{m("categoriesTitle")}</Text>

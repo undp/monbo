@@ -427,7 +427,7 @@ describe("a farm's sheet", () => {
     const pages = pagesText(await renderReport());
     const sheet = sheetOf(pages, "F03");
     expect(sheet).toContain("0 de 3 categorías sin observaciones");
-    expect(sheet.match(/SIN DATO/g)).toHaveLength(1 + 3 + 4); // the verdict card, 3 categories, 4 layers
+    expect(sheet.match(/SIN DATO/g)).toHaveLength(3 + 4); // 3 categories, 4 layers
     // An area that could not be computed is not a value
     expect(sheet).toContain("Superficie total N/D");
     // No map page for it
@@ -474,161 +474,42 @@ describe("a farm's sheet", () => {
   });
 });
 
-describe("a farm's verdict", () => {
-  const strict = makeCategory({ thresholdPercentage: 0 });
-  const covering = (id: number, alias: string, periodEnd: string | null = "2023-12-31") =>
-    makeMap({
-      id,
-      name: alias,
-      alias,
-      periodStart: "2021-01-01",
-      periodEnd,
-    });
-  const GFW = covering(1, "GFW");
-  const TMF = covering(2, "TMF");
-  const verdictCard = async ({
-    gfw: gfwValue,
-    tmf: tmfValue,
-    maps = [GFW, TMF],
-    locale = "es",
-    categories = [strict, frontier],
-  }: {
-    gfw: number | null;
-    tmf: number | null;
-    maps?: MapData[];
-    locale?: TestLocale;
-    categories?: LayerCategory[];
-  }) => {
-    const pages = pagesText(
-      await renderReport({
-        locale,
-        farms: [F01],
-        maps,
-        categories,
-        results: [
-          makeMapResults(maps[0].id, { F01: gfwValue }),
-          makeMapResults(maps[1].id, { F01: tmfValue }),
-        ],
-      })
-    );
-    return pages.find((page) => page.includes("n°F01"))!;
-  };
+describe("a farm sheet has no verdict", () => {
+  const methodologyOf = async (locale: TestLocale) =>
+    pagesText(await renderReport({ locale }))
+      .join(" ")
+      .replace(/\s+/g, " ");
 
-  it("reads no loss in the layers and their period", async () => {
-    const sheet = await verdictCard({ gfw: 0, tmf: 0 });
-    expect(sheet).toContain("Veredicto de la parcela");
-    expect(sheet).toContain("SIN PÉRDIDA DETECTADA");
-    expect(sheet).toContain("Sin pérdida detectada en GFW, TMF, 2021–2023.");
+  it.each(["es", "en"] as const)("has no verdict card or section in %s", async (locale) => {
+    const text = await methodologyOf(locale);
+    expect(text).not.toContain("Veredicto de la parcela");
+    expect(text).not.toContain("Plot verdict");
   });
 
-  it("requires verification, naming the layers, when they disagree", async () => {
-    const sheet = await verdictCard({ gfw: 0.591, tmf: 0.373 });
-    expect(sheet).toContain("REQUIERE VERIFICACIÓN");
-    expect(sheet).toContain("Hallazgo sobre el umbral en GFW, TMF.");
-    expect(sheet).not.toContain("Sin pérdida detectada en");
-  });
-
-  it("is No data, naming the layer, when a layer could not be computed", async () => {
-    const sheet = await verdictCard({ gfw: null, tmf: 0 });
-    expect(sheet).toContain("No se pudo calcular en GFW, y ninguna capa supera el umbral.");
-    expect(sheet).not.toContain("Sin pérdida detectada en");
-  });
-
-  it("gives each layer its period when they differ", async () => {
-    const sheet = await verdictCard({
-      gfw: 0,
-      tmf: 0,
-      maps: [GFW, covering(2, "TMF", "2024-12-31")],
-    });
-    expect(sheet).toContain(
-      "Sin pérdida detectada en GFW 2021–2023, TMF 2021–2024."
-    );
-  });
-
-  it("words a layer with only a start in lower case, inside the sentence", async () => {
-    const sheet = await verdictCard({
-      gfw: 0,
-      tmf: 0,
-      maps: [GFW, covering(2, "TMF", null)],
-    });
-    expect(sheet).toContain(
-      "Sin pérdida detectada en GFW 2021–2023, TMF desde 2021."
-    );
-  });
-
-  it("says when a layer has no period, without inventing a year", async () => {
-    const sheet = await verdictCard({
-      gfw: 0,
-      tmf: 0,
-      maps: [GFW, makeMap({ id: 2, name: "TMF", alias: "TMF" })],
-    });
-    expect(sheet).toContain(
-      "Sin pérdida detectada en GFW 2021–2023, TMF período no informado por la fuente."
-    );
-  });
-
-  it("reads in English", async () => {
-    const sheet = await verdictCard({ gfw: 0, tmf: 0, locale: "en" });
-    expect(sheet).toContain("NO LOSS DETECTED");
-    expect(sheet).toContain("No loss detected in GFW, TMF, 2021–2023.");
-  });
-
-  it("drops the years an alias carries, so only the coverage period is stated", async () => {
-    const sheet = await verdictCard({
-      gfw: 0,
-      tmf: 0,
-      maps: [covering(1, "GFW 2020-2023"), covering(2, "TMF 2020-2023")],
-    });
-    expect(sheet).toContain("Sin pérdida detectada en GFW, TMF, 2021–2023.");
-    expect(sheet).not.toContain("detectada en GFW 2020-2023");
-  });
-
-  it("tells two layers that differ only by their alias's years apart", async () => {
-    const maatePair = [
-      makeMap({ id: 2, name: "MAATE 2020-2022", alias: "MAATE 2020-2022" }),
-      makeMap({ id: 4, name: "MAATE 2020-2023", alias: "MAATE 2020-2023" }),
-    ];
-    const clean = await verdictCard({ gfw: 0, tmf: 0, maps: maatePair });
-    expect(clean).toContain(
-      "Sin pérdida detectada en MAATE 2020-2022, MAATE 2020-2023, período no informado por la fuente."
-    );
-    const flagged = await verdictCard({ gfw: 0, tmf: 0.4, maps: maatePair });
-    expect(flagged).toContain("Hallazgo sobre el umbral en MAATE 2020-2023.");
-  });
-
-  it("has no card when the farm has only non-temporal layers", async () => {
-    const sheet = await verdictCard({
-      gfw: 0,
-      tmf: 0,
-      categories: [strict, frontier],
-      maps: [
-        makeMap({ id: 1, alias: "UPRA 1", categoryId: "agricultural_frontier" }),
-        makeMap({ id: 2, alias: "UPRA 2", categoryId: "agricultural_frontier" }),
-      ],
-    });
-    expect(sheet).not.toContain("Veredicto de la parcela");
-    expect(sheet).toContain("Resultados por categoría");
-  });
-
-  it("leaves the risk conclusion to the operator, in each language", async () => {
-    const methodology = async (locale: TestLocale) =>
-      pagesText(await renderReport({ locale }))
-        .join(" ")
-        .replace(/\s+/g, " ");
-    expect(await methodology("es")).toContain(
-      "esa conclusión le corresponde al operador en su diligencia debida."
-    );
-    expect(await methodology("es")).toContain(
-      "Sólo si todas las capas se calcularon"
-    );
-    expect(await methodology("en")).toContain(
+  it("leaves the risk conclusion to the operator, under the finding and threshold", async () => {
+    const es = await methodologyOf("es");
+    const operator =
+      "esa conclusión le corresponde al operador en su diligencia debida.";
+    expect(es).toContain(operator);
+    expect(es.indexOf("Hallazgo y umbral")).toBeLessThan(es.indexOf(operator));
+    expect(es.indexOf(operator)).toBeLessThan(es.indexOf("Cómo se lee cada categoría"));
+    const en = await methodologyOf("en");
+    expect(en).toContain(
       "that conclusion belongs to the operator in their due diligence."
     );
+    expect(en).toContain("Finding and threshold");
   });
 });
 
 describe("a farm smaller than one pixel", () => {
-  const strict = makeCategory({ thresholdPercentage: 0 });
+  // The labels the API gives the built-in Deforestación category.
+  const strict = makeCategory({
+    thresholdPercentage: 0,
+    resultLabels: {
+    ok: { es: "Sin pérdida detectada", en: "No loss detected" },
+    flagged: { es: "Requiere verificación", en: "Requires verification" },
+  },
+  });
   const temporal = (id: number, alias: string, pixelSize = 30) =>
     makeMap({
       id,
@@ -667,14 +548,12 @@ describe("a farm smaller than one pixel", () => {
     return pages.find((page) => page.includes("n°F01"))!;
   };
 
-  it("is not assessable in each layer and in its verdict, never without loss", async () => {
+  it("is not assessable in each layer and in its category, never without loss", async () => {
     const sheet = await sheetOf({ area: 40, values: [0, 0] });
     expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
     expect(sheet).toContain("Superficie total 40 m²");
-    expect(sheet).toMatch(
-      /Veredicto de la parcela NO EVALUABLE No evaluable a 30 m en GFW, TMF\./
-    );
-    expect(sheet).toContain("verifícala con imágenes de mayor resolución");
+    expect(sheet).toMatch(/Deforestación NO EVALUABLE /);
+    expect(sheet).not.toContain("Veredicto de la parcela");
     expect(
       sheet.match(/más chica que un píxel de esta capa \(30 × 30 m\)/g)
     ).toHaveLength(2);
@@ -682,14 +561,14 @@ describe("a farm smaller than one pixel", () => {
     expect(sheet).not.toContain("Sin pérdida detectada");
   });
 
-  it("requires verification, naming the layer not assessable, when another one is flagged", async () => {
+  it("requires verification when another layer is flagged, and keeps the row not assessable", async () => {
     const sheet = await sheetOf({
       area: 400,
       values: [0, 0.2],
       maps: [GFW, temporal(2, "TMF", 10)],
     });
-    expect(sheet).toContain("REQUIERE VERIFICACIÓN");
-    expect(sheet).toContain("No evaluable a 30 m en GFW.");
+    expect(sheet).toMatch(/Deforestación REQUIERE VERIFICACIÓN /);
+    expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(1);
   });
 
   it("keeps a finer layer assessable next to a coarse one that is not", async () => {
@@ -699,49 +578,43 @@ describe("a farm smaller than one pixel", () => {
       maps: [GFW, temporal(2, "TMF", 10)],
     });
     expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(1);
-    expect(sheet).toMatch(
-      /Veredicto de la parcela NO EVALUABLE No evaluable a 30 m en GFW\./
-    );
+    expect(sheet).toMatch(/Deforestación NO EVALUABLE /);
     expect(
       sheet.match(/más chica que un píxel de esta capa \(30 × 30 m\)/g)
     ).toHaveLength(1);
   });
 
-  it("names only the layer that could not be computed as such", async () => {
+  it("reads No data when a layer could not be computed, and not assessable on the other", async () => {
     const sheet = await sheetOf({ area: 40, values: [0, null] });
-    expect(sheet).toContain("SIN DATO");
-    expect(sheet).toContain("No se pudo calcular en TMF");
-    expect(sheet).not.toContain("No se pudo calcular en GFW");
-    expect(sheet).toContain("No evaluable a 30 m en GFW.");
+    expect(sheet).toMatch(/Deforestación SIN DATO /);
+    expect(sheet).not.toMatch(/Deforestación NO EVALUABLE /);
+    expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(1);
   });
 
   it("reads in English", async () => {
     const sheet = await sheetOf({ area: 40, values: [0, 0], locale: "en" });
     expect(sheet).toContain("NOT ASSESSABLE AT 30 M");
-    expect(sheet).toMatch(/Plot verdict NOT ASSESSABLE /);
+    expect(sheet).toMatch(/Deforestation NOT ASSESSABLE /);
     expect(
       sheet.match(/smaller than one pixel of this layer \(30 × 30 m\)/g)
     ).toHaveLength(2);
     expect(sheet).not.toContain("NO LOSS DETECTED");
   });
 
-  it("writes a 10 000 m pixel the same way in the chip, the note and the verdict", async () => {
+  it("writes a 10 000 m pixel the same way in the chip and the note", async () => {
     const sheet = await sheetOf({
       area: 67074.88,
       values: [0],
       maps: [temporal(1, "GFW", 10000)],
     });
     expect(sheet.match(/NO EVALUABLE A 10\.000 M/g)).toHaveLength(1);
-    expect(sheet).toMatch(
-      /Veredicto de la parcela NO EVALUABLE No evaluable a 10\.000 m en GFW\./
-    );
     expect(sheet).toContain("(10.000 × 10.000 m)");
     expect(sheet).not.toContain("10000");
   });
 
   it("keeps a farm of exactly one pixel assessable", async () => {
     const sheet = await sheetOf({ area: 900, values: [0, 0] });
-    expect(sheet).toContain("SIN PÉRDIDA DETECTADA");
+    expect(sheet).toMatch(/Deforestación SIN PÉRDIDA DETECTADA /);
     expect(sheet).not.toContain("No evaluable");
     expect(sheet).not.toContain("NO EVALUABLE");
   });
@@ -890,7 +763,7 @@ describe("a layer's coverage against the production date", () => {
     expect(sheet).not.toContain("Cobertura incompleta");
   });
 
-  it("leaves the verdict and the count of categories as they were", async () => {
+  it("leaves the category chips and their count as they were", async () => {
     const results = [
       makeMapResults(4, { F01: 0.82 }),
       makeMapResults(1, { F01: 0 }),
@@ -907,8 +780,7 @@ describe("a layer's coverage against the production date", () => {
     expect(incomplete).toContain("Cobertura incompleta");
     expect(covered).not.toContain("Cobertura incompleta");
     expect(incomplete).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
-    expect(incomplete).toContain("SIN PÉRDIDA DETECTADA");
-    expect(covered).toContain("SIN PÉRDIDA DETECTADA");
+    expect(covered).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
     // Deforestation and protected areas ok, the agricultural frontier flagged
     expect(incomplete).toContain("2 de 3 categorías sin observaciones");
     expect(covered).toContain("2 de 3 categorías sin observaciones");
