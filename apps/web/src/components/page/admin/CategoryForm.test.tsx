@@ -231,6 +231,82 @@ describe("CategoryForm texts with ' and &", () => {
   });
 });
 
+describe("CategoryForm raster explanation", () => {
+  const grid = () => within(screen.getByTestId("pixel-grid-preview"));
+  const choose = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+
+  it("hatches the 1-pixels for what to avoid and the 0-pixels for what is allowed", async () => {
+    await renderForm(null);
+    expect(screen.queryByTestId("pixel-grid-preview")).toBeNull();
+    expect(screen.queryByRole("img", { name: /Example of a farm on a 6 × 6 pixel layer/ })).toBeNull();
+
+    choose(/What must be avoided/);
+    const hatched = () => Array.from(document.querySelectorAll("[data-finding]"));
+    expect(hatched().length).toBeGreaterThan(0);
+    expect(hatched().every((cell) => cell.getAttribute("data-value") === "1")).toBe(true);
+    expect(
+      screen.getByRole("img", { name: /its part on 1-pixels counts as a finding/ })
+    ).toBeTruthy();
+
+    choose(/What is allowed/);
+    expect(hatched().length).toBeGreaterThan(0);
+    expect(hatched().every((cell) => cell.getAttribute("data-value") === "0")).toBe(true);
+    expect(
+      screen.getByRole("img", { name: /its part on 0-pixels counts as a finding/ })
+    ).toBeTruthy();
+  });
+
+  it("states the exact share of the drawn farm", async () => {
+    await renderForm(null);
+    choose(/What must be avoided/);
+    expect(
+      grid().getByText("Example: the finding is the part of the farm on 1-pixels, 49.35%.")
+    ).toBeTruthy();
+    choose(/What is allowed/);
+    expect(
+      grid().getByText("Example: the finding is the part of the farm on 0-pixels, 50.65%.")
+    ).toBeTruthy();
+  });
+
+  it("classifies the grid's finding with the form's threshold", async () => {
+    await renderForm(null);
+    fillFrontier();
+    choose(/What must be avoided/);
+    // Global threshold 0 in this fixture: the farm is above it.
+    expect(grid().getByText(/Outside the agricultural frontier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Use the global threshold/ }));
+    type("Category threshold (%) *", "50");
+    expect(grid().getByText("Inside the agricultural frontier")).toBeTruthy();
+    expect(grid().queryByText(/Outside the agricultural frontier/)).toBeNull();
+  });
+
+  it("explains the threshold and the result texts for the chosen polarity", async () => {
+    await renderForm(null);
+    expect(
+      screen.getByText(/Which part that is depends on what the layers mark\./)
+    ).toBeTruthy();
+    expect(screen.queryByText(/on 0-pixels, outside what is allowed/)).toBeNull();
+
+    choose(/What is allowed/);
+    expect(
+      screen.getByText(/its part on 0-pixels, outside what is allowed, is above the threshold/)
+    ).toBeTruthy();
+
+    choose(/What must be avoided/);
+    expect(
+      screen.getByText("Shown when the part of the farm on 1-pixels is above the threshold.")
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Shown when the part of the farm on 1-pixels is not above the threshold.")
+    ).toBeTruthy();
+  });
+
+  it("explains a locked polarity with its saved value", async () => {
+    await renderForm(makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 }));
+    expect(screen.getByText(/A farm has findings when its part on 1-pixels is above/)).toBeTruthy();
+  });
+});
+
 describe("CategoryPreview", () => {
   const renderPreview = async (polarity: "avoid" | "required" | null, threshold = "") => {
     const i18n = await createTestI18n("en");

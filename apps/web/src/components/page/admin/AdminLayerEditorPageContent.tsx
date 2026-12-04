@@ -26,7 +26,7 @@ import {
   takeOverOnLanguageChange,
 } from "@/utils/languageChange";
 import { apiRefusalReason, describeValidationError } from "./adminErrors";
-import { categoryName } from "./adminLayerText";
+import { categoryName, layerCategoryFor } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { LayerForm, Section } from "./LayerForm";
 import { LayerVisibilityAlert } from "./LayerVisibilityNotice";
@@ -249,6 +249,7 @@ export const AdminLayerEditorPageContent: React.FC<Props> = ({ layerId }) => {
           <RasterUploadSection
             layer={layer}
             categoryName={categoryName(categories, layer.category_id, i18n.language)}
+            category={layerCategoryFor(categories, layer.category_id, i18n.language)}
             onLayerChanged={reload}
           />
         </Section>

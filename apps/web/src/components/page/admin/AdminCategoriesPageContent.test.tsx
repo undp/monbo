@@ -80,7 +80,12 @@ describe("AdminCategoriesPageContent", () => {
     expect(card("Agricultural frontier").getByText("Threshold: 5%")).toBeTruthy();
     expect(
       card("Agricultural frontier").getByText(
-        "Marks what is allowed: falling outside the layer is a finding."
+        "Marks what is allowed: the part of a farm on 0-pixels is a finding."
+      )
+    ).toBeTruthy();
+    expect(
+      card("Deforestation").getByText(
+        "Marks what to avoid: the part of a farm on 1-pixels is a finding."
       )
     ).toBeTruthy();
     expect(card("Agricultural frontier").getByText("No layers yet.")).toBeTruthy();

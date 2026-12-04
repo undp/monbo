@@ -101,8 +101,8 @@
       "noLayers": "No layers yet."
     },
     "polarity": {
-      "avoid": "Marks what must be avoided: overlapping the layer is a finding.",
-      "required": "Marks what is allowed: falling outside the layer is a finding."
+      "avoid": "Marks what to avoid: the part of a farm on 1-pixels is a finding.",
+      "required": "Marks what is allowed: the part of a farm on 0-pixels is a finding."
     },
     "locks": {
       "enabled": "It has published layers ({{layers}}). Hide them to enable or disable the category.",
@@ -161,14 +161,15 @@
       "swatch": "Color {{color}}",
       "customColor": "Other color",
       "polarity": "What do this category's layers mark?",
+      "polarityHelp": "Each layer's raster has 1-pixels where the layer's subject is and 0-pixels elsewhere. Choose whether lying on the 1s is what to avoid or what is allowed.",
       "polarityOptions": {
         "avoid": {
           "title": "What must be avoided",
-          "help": "For example, forest loss or protected areas. A polygon that overlaps the layer has a finding."
+          "help": "The 1s mark what a farm must not touch, such as forest loss or a protected area. The finding is the part of the farm on 1-pixels. Nodata pixels and anything outside the raster count as 0: they never add to the finding."
         },
         "required": {
           "title": "What is allowed",
-          "help": "For example, the agricultural frontier. A polygon that falls outside the layer has a finding."
+          "help": "The 1s mark where production is allowed, such as the agricultural frontier. The finding is the part of the farm on 0-pixels. Nodata pixels and anything outside the raster also count as 0, so they add to the finding."
         }
       },
       "temporal": "Layers compare two years",
@@ -176,10 +177,26 @@
       "threshold": "Threshold",
       "useGlobalThreshold": "Use the global threshold ({{threshold}})",
       "ownThreshold": "Category threshold (%)",
-      "thresholdHelp": "A polygon has findings when its finding is above the threshold.",
+      "thresholdHelpByPolarity": {
+        "none": "A farm has findings when the part that counts as a finding is above the threshold. Which part that is depends on what the layers mark.",
+        "avoid": "A farm has findings when its part on 1-pixels is above the threshold. With a 0% threshold, any part is enough.",
+        "required": "A farm has findings when its part on 0-pixels, outside what is allowed, is above the threshold. With a 0% threshold, any part is enough."
+      },
       "resultLabels": "How the result looks",
       "ok": "No findings",
       "flagged": "With findings",
+      "resultHelp": {
+        "ok": {
+          "none": "Shown when the finding is not above the threshold.",
+          "avoid": "Shown when the part of the farm on 1-pixels is not above the threshold.",
+          "required": "Shown when the part of the farm on 0-pixels is not above the threshold."
+        },
+        "flagged": {
+          "none": "Shown when the finding is above the threshold.",
+          "avoid": "Shown when the part of the farm on 1-pixels is above the threshold.",
+          "required": "Shown when the part of the farm on 0-pixels is above the threshold."
+        }
+      },
       "publishedNote": "This category has published layers: changing the threshold or the texts changes how their results read from now on.",
       "preview": {
         "title": "Preview",
@@ -187,7 +204,23 @@
         "unnamed": "Unnamed",
         "avoid": "Polygon that overlaps the layer by {{finding}}",
         "required": "Polygon with {{finding}} outside the layer",
-        "nothingFlagged": "With a 100% threshold no polygon has findings."
+        "nothingFlagged": "With a 100% threshold no polygon has findings.",
+        "grid": {
+          "caption": {
+            "avoid": "Example: the finding is the part of the farm on 1-pixels, {{finding}}.",
+            "required": "Example: the finding is the part of the farm on 0-pixels, {{finding}}."
+          },
+          "label": {
+            "avoid": "Example of a farm on a 6 × 6 pixel layer: its part on 1-pixels counts as a finding.",
+            "required": "Example of a farm on a 6 × 6 pixel layer: its part on 0-pixels counts as a finding."
+          },
+          "legend": {
+            "one": "1-pixel",
+            "zero": "0-pixel",
+            "farm": "Farm",
+            "finding": "Counts as a finding"
+          }
+        }
       },
       "cancel": "Cancel",
       "create": "Create category",
@@ -314,6 +347,10 @@
   },
   "raster": {
     "intro": "A single-band GeoTIFF with values 0 (outside the layer) and 1 (inside the layer). We check every pixel and convert it to an optimized GeoTIFF. The layer keeps its current raster until the new one is validated.",
+    "guide": {
+      "avoid": "\"{{category}}\" marks what to avoid: paint with 1 what a farm must not touch, and with 0 the rest. A farm on 1-pixels has a finding. Nodata pixels and areas the raster doesn't cover count as 0: they never produce findings, so a gap in the data can hide one.",
+      "required": "\"{{category}}\" marks what is allowed: paint with 1 the whole area where production is allowed, and with 0 the rest. A farm on 0-pixels has a finding. Nodata pixels and areas the raster doesn't cover also count as 0 and produce findings: cover everything allowed with 1."
+    },
     "steps": {
       "label": "Step {{number}}",
       "select": {

@@ -267,6 +267,22 @@ describe("documentation blocks", () => {
   });
 });
 
+describe("the categories section's detail on the raster's 0s and 1s", () => {
+  it.each([
+    ["es", "Más detalle: los 0 y 1 de la capa", ["píxeles 1", "píxeles 0", "sin dato", "N/D"]],
+    ["en", "More detail: the layer's 0s and 1s", ["1-pixels", "0-pixels", "Nodata", "N/A"]],
+  ] as const)("is labelled and complete in %s", async (locale, title, words) => {
+    const { categories } = await readDocumentation(locale);
+    const block = containerDirectives(categories).found.find(
+      (directive) => directive.name === "details" && label(directive).trim() === title
+    );
+
+    expect(block, locale).toBeDefined();
+    const text = categories.slice(block!.position!.start.offset, block!.position!.end.offset);
+    for (const word of words) expect(text, `${locale}: ${word}`).toContain(word);
+  });
+});
+
 describe("the documentation after the EUDR report", () => {
   const visibleText = (markdown: string) => {
     const texts: string[] = [];

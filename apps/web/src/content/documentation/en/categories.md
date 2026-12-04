@@ -27,3 +27,14 @@ what is allowed:   finding = 100% − 30% = 70% → with findings
 
 If the farm coincided 100%, it would have a 100% finding in the first and 0% in the second: it would be without findings only in the second.
 :::
+
+:::details[More detail: the layer's 0s and 1s]
+Each layer is a raster: its pixels are **1** where the layer's subject is and **0** elsewhere. The raster doesn't say whether that is good or bad; the category does:
+
+```
+what to avoid:     finding = part of the farm on 1-pixels
+what is allowed:   finding = part of the farm on 0-pixels
+```
+
+Nodata pixels, and the part of the farm outside the area the layer covers, count as 0: under what to avoid they never add to the finding, and under what is allowed they do. A farm entirely outside the layer is still no data (N/A).
+:::

@@ -101,8 +101,8 @@
       "noLayers": "Todavía no tiene capas."
     },
     "polarity": {
-      "avoid": "Marca lo que se debe evitar: coincidir con la capa es una observación.",
-      "required": "Marca lo permitido: quedar fuera de la capa es una observación."
+      "avoid": "Marca lo que se debe evitar: la parte de una finca sobre píxeles 1 es una observación.",
+      "required": "Marca lo permitido: la parte de una finca sobre píxeles 0 es una observación."
     },
     "locks": {
       "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
@@ -161,14 +161,15 @@
       "swatch": "Color {{color}}",
       "customColor": "Otro color",
       "polarity": "¿Qué marcan las capas de esta categoría?",
+      "polarityHelp": "El raster de cada capa tiene píxeles 1 donde está lo que mide la capa y 0 en el resto. Elige si estar sobre los 1 es lo que se debe evitar o lo permitido.",
       "polarityOptions": {
         "avoid": {
           "title": "Lo que se debe evitar",
-          "help": "Por ejemplo, pérdida de bosque o áreas protegidas. Un polígono que coincide con la capa tiene una observación."
+          "help": "Los 1 marcan lo que una finca no debe tocar, como pérdida de bosque o un área protegida. La observación es la parte de la finca sobre píxeles 1. Los píxeles sin dato y lo que queda fuera del raster cuentan como 0: nunca suman a la observación."
         },
         "required": {
           "title": "Lo permitido",
-          "help": "Por ejemplo, la frontera agrícola. Un polígono que queda fuera de la capa tiene una observación."
+          "help": "Los 1 marcan dónde se puede producir, como la frontera agrícola. La observación es la parte de la finca sobre píxeles 0. Los píxeles sin dato y lo que queda fuera del raster también cuentan como 0, así que suman a la observación."
         }
       },
       "temporal": "Las capas comparan dos años",
@@ -176,10 +177,26 @@
       "threshold": "Umbral",
       "useGlobalThreshold": "Usar el umbral global ({{threshold}})",
       "ownThreshold": "Umbral de la categoría (%)",
-      "thresholdHelp": "Un polígono tiene observaciones cuando su hallazgo supera el umbral.",
+      "thresholdHelpByPolarity": {
+        "none": "Una finca queda con observaciones cuando la parte que cuenta como observación supera el umbral. Qué parte es depende de qué marcan las capas.",
+        "avoid": "Una finca queda con observaciones cuando su parte sobre píxeles 1 supera el umbral. Con umbral 0 %, basta un trozo.",
+        "required": "Una finca queda con observaciones cuando su parte sobre píxeles 0, fuera de lo permitido, supera el umbral. Con umbral 0 %, basta un trozo."
+      },
       "resultLabels": "Cómo se ve el resultado",
       "ok": "Sin observaciones",
       "flagged": "Con observaciones",
+      "resultHelp": {
+        "ok": {
+          "none": "Se muestra cuando la observación no supera el umbral.",
+          "avoid": "Se muestra cuando la parte de la finca sobre píxeles 1 no supera el umbral.",
+          "required": "Se muestra cuando la parte de la finca sobre píxeles 0 no supera el umbral."
+        },
+        "flagged": {
+          "none": "Se muestra cuando la observación supera el umbral.",
+          "avoid": "Se muestra cuando la parte de la finca sobre píxeles 1 supera el umbral.",
+          "required": "Se muestra cuando la parte de la finca sobre píxeles 0 supera el umbral."
+        }
+      },
       "publishedNote": "Esta categoría tiene capas publicadas: si cambias el umbral o los textos, cambia cómo se leen sus resultados desde ahora.",
       "preview": {
         "title": "Vista previa",
@@ -187,7 +204,23 @@
         "unnamed": "Sin nombre",
         "avoid": "Polígono que coincide {{finding}} con la capa",
         "required": "Polígono que queda {{finding}} fuera de la capa",
-        "nothingFlagged": "Con un umbral de 100 % ningún polígono tiene observaciones."
+        "nothingFlagged": "Con un umbral de 100 % ningún polígono tiene observaciones.",
+        "grid": {
+          "caption": {
+            "avoid": "Ejemplo: la observación es la parte de la finca sobre píxeles 1, {{finding}}.",
+            "required": "Ejemplo: la observación es la parte de la finca sobre píxeles 0, {{finding}}."
+          },
+          "label": {
+            "avoid": "Ejemplo de una finca sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 1 cuenta como observación.",
+            "required": "Ejemplo de una finca sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 0 cuenta como observación."
+          },
+          "legend": {
+            "one": "Píxel 1",
+            "zero": "Píxel 0",
+            "farm": "Finca",
+            "finding": "Cuenta como observación"
+          }
+        }
       },
       "cancel": "Cancelar",
       "create": "Crear categoría",
@@ -314,6 +347,10 @@
   },
   "raster": {
     "intro": "GeoTIFF de una banda con valores 0 (fuera de la capa) y 1 (dentro de la capa). Validamos cada píxel y lo convertimos a GeoTIFF optimizado. La capa sigue usando su raster actual hasta que el nuevo termine de validarse.",
+    "guide": {
+      "avoid": "«{{category}}» marca lo que se debe evitar: pinta con 1 lo que una finca no debe tocar y con 0 el resto. Una finca sobre píxeles 1 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre cuentan como 0: nunca generan observaciones, así que un hueco en los datos puede esconder una.",
+      "required": "«{{category}}» marca lo permitido: pinta con 1 toda la zona donde se puede producir y con 0 el resto. Una finca sobre píxeles 0 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre también cuentan como 0 y generan observaciones: cubre con 1 todo lo permitido."
+    },
     "steps": {
       "label": "Paso {{number}}",
       "select": {
