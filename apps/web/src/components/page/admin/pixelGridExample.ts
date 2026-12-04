@@ -69,7 +69,7 @@ export const shareOnOnes = (): number => {
   const onOnes = GRID.reduce(
     (sum, row, y) =>
       sum +
-      row.reduce(
+      row.reduce<number>(
         (rowSum, cell, x) =>
           cell === 1 ? rowSum + area(clipToPixel(FARM, x, y)) : rowSum,
         0
