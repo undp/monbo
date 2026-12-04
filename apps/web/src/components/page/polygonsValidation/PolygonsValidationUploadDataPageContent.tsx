@@ -17,6 +17,7 @@ import { FarmsUploadStep } from "@/components/page/uploadData/FarmsUploadStep";
 import { useUploadSources } from "@/components/page/uploadData/useUploadSources";
 import { useTranslation } from "react-i18next";
 import { getCountryName } from "@/utils/countries";
+import { localizedPath } from "@/utils/languageChange";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmRow } from "@/interfaces/FarmRow";
 import {
@@ -90,7 +91,7 @@ export function PolygonsValidationUploadDataPageContent() {
           data
         );
         setPolygonsValidationResults(response);
-        router.push("/polygons-validation");
+        router.push(localizedPath("/polygons-validation", i18n.language));
         const counts = countByTab(farmValidationViews(data, response));
         const ready = t("polygonValidation:validationDone.readyCount", {
           count: counts.valid,
