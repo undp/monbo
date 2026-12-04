@@ -327,8 +327,12 @@ always returns the same `value` for a farm and a layer: the fraction of the farm
 the layer's `1` pixels. The category tells the web what that means:
 
 - **polarity**: `avoid` when coinciding with the layer is a finding (deforestation,
-  protected areas): the finding is `value`. `required` when *not* coinciding is a
-  finding (agricultural frontier): the finding is `1 - value`.
+  protected areas): the finding is `value`, the part of the farm on `1` pixels.
+  `required` when *not* coinciding is a finding (agricultural frontier): the finding
+  is `1 - value`, the part of the farm on `0` pixels. The raster is painted the same
+  way under both: `1` where the layer's subject is (the loss, the protected area, the
+  area where production is allowed), `0` elsewhere. The polarity alone decides
+  whether lying on the `1`s is good or bad.
 - **threshold**: a farm has findings when `100 × finding > threshold_percentage`.
   Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies. Dev and prod
   set it to 0 (`infra/terraform/apps/envs/*.tfvars`), so such a category flags any
@@ -336,6 +340,20 @@ the layer's `1` pixels. The category tells the web what that means:
   agricultural frontier should (it used to inherit the former global 2).
 - **result labels**: the wording of a result without findings (`ok`) and with
   findings (`flagged`), in both languages.
+
+**Nodata and the area outside the raster count as `0`.** The analysis counts only the
+pixels equal to `1` (`get_loss_area_fraction` in
+`apps/api/app/modules/layer_analysis/helpers.py`) and divides by the farm's whole
+area, so a nodata pixel inside the farm, and the part of a farm beyond the raster's
+edge, read as `0`. Under `avoid` they never add to the finding, so a gap in the data
+can hide one. Under `required` they are part of the finding, so a gap in the data
+creates one: a `required` raster must cover everything allowed with `1`. A farm
+entirely outside the raster still gets `value: null` ("Sin dato"). This is the
+intended behaviour, not a bug, and there is no third result for a farm partly on
+nodata. Neither mistake raises an error: a category with the wrong polarity, or a
+raster painted the wrong way round, gives every farm the opposite result. That is why
+the admin and the methodology explain it (below, and the "More detail" block of
+`apps/web/src/content/documentation/{es,en}/categories.md`).
 
 A country's categories live in `<CC>/categories.json`, a list like this one:
 
@@ -474,7 +492,19 @@ polarity, "layers compare two years", a published layer's category in the layer
 form) is locked and says why, naming the layers to hide first. The polarity has no
 default: a new category can't be saved until the admin chooses it, and the editor's
 preview, beside the form, classifies two example polygons with the app's own classifier, so it shows
-which polygon gets the observation. The layer form shows the baseline and
+which polygon gets the observation. The editor states the polarity, the threshold and
+the result texts in terms of the raster: under `avoid` the finding is the farm's part
+on `1` pixels, under `required` its part on `0` pixels, nodata and the area outside
+the raster included (the help texts change with the chosen polarity, and before one
+is chosen they name no pixels). The preview adds a 6×6 pixel grid
+(`PixelGridPreview.tsx`, geometry in `pixelGridExample.ts`) with a farm outline over
+it: the part that counts as a finding is hatched, with its percentage and the result
+chip the classifier gives it under the form's threshold, and switching the polarity
+moves the hatching from the `1`s to the `0`s. The Categories page's cards state each
+polarity the same way. Below its generic "0 outside, 1 inside" text, a layer's Raster
+section says, for the layer's saved category, what to paint with `1` and how nodata
+counts under its polarity; when the category doesn't resolve, only the generic text
+shows. The layer form shows the baseline and
 comparison years only for a temporal category and sends them as `null` otherwise.
 The layers list and the layer editor say why an enabled layer isn't public
 (`category_issue`, a disabled category, `layer_issue`) and how to fix it. Rejected
@@ -610,7 +640,10 @@ values. A raster must be:
   reference system**;
 - **binary**: only `0` (outside the layer), `1` (inside the layer) and, optionally, a
   nodata value. Every pixel is checked. Nodata cannot be `1`, because the analysis
-  counts the `1` pixels as the layer.
+  counts the `1` pixels as the layer. Paint `1` where the layer's subject is, whatever
+  the category's polarity, and mind the gaps: nodata and the area the raster doesn't
+  cover count as `0`, which hides findings under `avoid` and creates them under
+  `required` (see [Categories](#categories)). The check doesn't catch either.
 - have a pixel area consistent with the layer's `pixel_size` (within 5% at every
   latitude of the raster).
 - no larger than `ADMIN_MAX_UPLOAD_MB` (500 MB by default).
