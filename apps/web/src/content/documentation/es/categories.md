@@ -27,3 +27,14 @@ lo permitido:           observación = 100% − 30% = 70% → con observaciones
 
 Si la finca coincidiera en un 100%, en la primera tendría una observación de 100% y en la segunda de 0%: quedaría sin observaciones solo en la segunda.
 :::
+
+:::details[Más detalle: los 0 y 1 de la capa]
+Cada capa es un raster: sus píxeles valen **1** donde está lo que la capa representa y **0** en el resto. El raster no dice si eso es bueno o malo; lo dice la categoría:
+
+```
+lo que se debe evitar:  observación = parte de la finca sobre píxeles 1
+lo permitido:           observación = parte de la finca sobre píxeles 0
+```
+
+Los píxeles sin dato, y la parte de la finca fuera de la zona que cubre la capa, cuentan como 0: en lo que se debe evitar nunca suman a la observación, y en lo permitido sí suman. Una finca completamente fuera de la capa sigue quedando sin dato (N/D).
+:::

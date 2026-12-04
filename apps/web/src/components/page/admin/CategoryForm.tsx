@@ -282,6 +282,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
     reValidateMode: "onChange",
   });
   const { control, handleSubmit, formState } = form;
+  const polarity = useWatch({ control, name: "polarity" });
   const [refusal, setRefusal] = useState<string | null>(null);
 
   const thresholdText = formatThreshold(globalThreshold, i18n.language);
@@ -447,6 +448,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                 rules={{ validate: categoryValidators.polarity }}
                 render={({ field, fieldState: { error } }) => (
                   <Field label={t("admin:categories:form:polarity")}>
+                    <Text variant="body2" color="secondary" sx={{ marginBottom: 1 }}>
+                      {t("admin:categories:form:polarityHelp")}
+                    </Text>
                     <Box
                       role="radiogroup"
                       aria-label={t("admin:categories:form:polarity")}
@@ -536,7 +540,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
 
               <Field
                 label={t("admin:categories:form:threshold")}
-                help={t("admin:categories:form:thresholdHelp")}
+                help={t(`admin:categories:form:thresholdHelpByPolarity:${polarity ?? "none"}`)}
               >
                 <Controller
                   control={control}
@@ -571,6 +575,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                 <Box key={kind}>
                   <Text variant="caption" color="secondary" component="p" sx={{ marginBottom: 0.75 }}>
                     {t(`admin:categories:form:${kind}`)}
+                  </Text>
+                  <Text variant="caption" color="secondary" component="p" sx={{ marginBottom: 0.75 }}>
+                    {t(`admin:categories:form:resultHelp:${kind}:${polarity ?? "none"}`)}
                   </Text>
                   <Pair>
                     {ADMIN_LANGUAGES.map((language) => (
