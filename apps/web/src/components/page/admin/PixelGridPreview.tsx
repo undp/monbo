@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId } from "react";
-import { Box, useTheme } from "@mui/material";
+import { Box, alpha, useTheme } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -18,6 +18,7 @@ import { FARM, GRID, findingPixel, shareOnOnes } from "./pixelGridExample";
 const CELL = 40;
 const SIZE = GRID.length * CELL;
 const HATCH_GAP = 7;
+const ONE_OPACITY = 0.25;
 
 const farmPoints = FARM.map(([x, y]) => `${x * CELL},${y * CELL}`).join(" ");
 
@@ -84,7 +85,7 @@ export const PixelGridPreview: React.FC<Props> = ({ category }) => {
             width={CELL}
             height={CELL}
             fill={cell === 1 ? oneFill : FLOW_COLORS.white}
-            fillOpacity={cell === 1 ? 0.25 : 1}
+            fillOpacity={cell === 1 ? ONE_OPACITY : 1}
             stroke={FLOW_COLORS.line}
           />
         ))}
@@ -135,6 +136,7 @@ export const PixelGridPreview: React.FC<Props> = ({ category }) => {
           >
             <Box
               aria-hidden
+              data-legend={item}
               sx={{
                 width: 14,
                 height: 14,
@@ -143,10 +145,10 @@ export const PixelGridPreview: React.FC<Props> = ({ category }) => {
                 border: `${item === "farm" ? 2 : 1}px solid ${
                   item === "farm" ? FLOW_COLORS.ink : item === "finding" ? hatch : FLOW_COLORS.line
                 }`,
-                backgroundColor: item === "one" ? oneFill : FLOW_COLORS.white,
-                opacity: 1,
+                backgroundColor:
+                  item === "one" ? alpha(oneFill, ONE_OPACITY) : FLOW_COLORS.white,
                 ...(item === "finding" && {
-                  backgroundImage: `repeating-linear-gradient(45deg, ${hatch} 0 2px, transparent 2px 5px)`,
+                  backgroundImage: `repeating-linear-gradient(-45deg, ${hatch} 0 2px, transparent 2px 5px)`,
                 }),
               }}
             />

@@ -334,26 +334,26 @@ describe("CategoryPreview", () => {
     expect(screen.queryByText(/Outside/)).toBeNull();
   });
 
-  it("changes which polygon has findings with the polarity", async () => {
+  it("changes which pixels the example counts with the polarity", async () => {
     const { unmount } = await renderPreview("avoid");
     const preview = () => within(screen.getByRole("region", { name: "Preview" }));
-    expect(preview().getByText("Polygon that overlaps the layer by 18%")).toBeTruthy();
+    expect(preview().getByText("Farm with 18% on 1-pixels")).toBeTruthy();
     expect(preview().getByText("18% · Outside")).toBeTruthy();
     expect(preview().getByText("Inside")).toBeTruthy();
     unmount();
 
     await renderPreview("required");
-    expect(preview().getByText("Polygon with 18% outside the layer")).toBeTruthy();
-    expect(preview().queryByText("Polygon that overlaps the layer by 18%")).toBeNull();
+    expect(preview().getByText("Farm with 18% on 0-pixels")).toBeTruthy();
+    expect(preview().queryByText("Farm with 18% on 1-pixels")).toBeNull();
     // The classifier, not the caption, picks the chip: 18% outside is still flagged.
     expect(preview().getByText("18% · Outside")).toBeTruthy();
   });
 
   it("keeps the example above the threshold, and says when nothing can be flagged", async () => {
     const { unmount } = await renderPreview("avoid", "40");
-    expect(screen.getByText("Polygon that overlaps the layer by 45%")).toBeTruthy();
+    expect(screen.getByText("Farm with 45% on 1-pixels")).toBeTruthy();
     unmount();
     await renderPreview("avoid", "100");
-    expect(screen.getByText("With a 100% threshold no polygon has findings.")).toBeTruthy();
+    expect(screen.getByText("With a 100% threshold no farm has findings.")).toBeTruthy();
   });
 });

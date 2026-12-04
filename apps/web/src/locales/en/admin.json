@@ -202,9 +202,9 @@
         "title": "Preview",
         "choosePolarity": "Choose what the layers mark to see the preview.",
         "unnamed": "Unnamed",
-        "avoid": "Polygon that overlaps the layer by {{finding}}",
-        "required": "Polygon with {{finding}} outside the layer",
-        "nothingFlagged": "With a 100% threshold no polygon has findings.",
+        "avoid": "Farm with {{finding}} on 1-pixels",
+        "required": "Farm with {{finding}} on 0-pixels",
+        "nothingFlagged": "With a 100% threshold no farm has findings.",
         "grid": {
           "caption": {
             "avoid": "Example: the finding is the part of the farm on 1-pixels, {{finding}}.",

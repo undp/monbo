@@ -202,9 +202,9 @@
         "title": "Vista previa",
         "choosePolarity": "Elige qué marcan las capas para ver la vista previa.",
         "unnamed": "Sin nombre",
-        "avoid": "Polígono que coincide {{finding}} con la capa",
-        "required": "Polígono que queda {{finding}} fuera de la capa",
-        "nothingFlagged": "Con un umbral de 100 % ningún polígono tiene observaciones.",
+        "avoid": "Finca con {{finding}} sobre píxeles 1",
+        "required": "Finca con {{finding}} sobre píxeles 0",
+        "nothingFlagged": "Con un umbral de 100 % ninguna finca tiene observaciones.",
         "grid": {
           "caption": {
             "avoid": "Ejemplo: la observación es la parte de la finca sobre píxeles 1, {{finding}}.",
