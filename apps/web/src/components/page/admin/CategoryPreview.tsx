@@ -17,6 +17,7 @@ import { layerResult } from "@/utils/layerCategories";
 import type { Polarity } from "@/utils/layerResults";
 import { formatThreshold } from "@/utils/numbers";
 import type { CategoryFormValues } from "./categoryFormState";
+import { PixelGridPreview } from "./PixelGridPreview";
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 // The mockup's example finding, in percent
@@ -144,6 +145,7 @@ export const CategoryPreview: React.FC<Props> = ({ values, globalThreshold }) =>
       </Box>
       {category ? (
         <>
+          <PixelGridPreview category={category} />
           {example(0)}
           {flaggedFinding === null ? (
             <Text variant="body2" color="secondary">

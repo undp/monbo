@@ -26,7 +26,11 @@ vi.mock("@/api/adminLayers", async (importOriginal) => ({
   setAdminLayerEnabled: vi.fn(),
 }));
 // The raster flow has its own states; these tests are about the form and the list.
-vi.mock("./RasterUploadSection", () => ({ RasterUploadSection: () => null }));
+vi.mock("./RasterUploadSection", () => ({
+  RasterUploadSection: ({ category }: { category?: unknown }) => (
+    <div data-testid="raster-section" data-category={JSON.stringify(category ?? null)} />
+  ),
+}));
 
 const session = { token: "t", expiresAt: "2099-01-01T00:00:00Z", country: "CO" };
 const openSnackbar = vi.fn();
@@ -223,6 +227,23 @@ describe("layer form", () => {
     ).toEqual(["Layer data", "Coverage and dataset", "Texts per language", "Raster"]);
     // The raster section keeps its anchor
     expect(document.getElementById("raster")).toBeTruthy();
+  });
+
+  it("hands the raster section the layer's saved category, with its polarity", async () => {
+    mockApi([makeAdminLayer({ id: 6, category_id: "frontier" })], [makeAdminCategory(), frontier]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    const section = await screen.findByTestId("raster-section");
+    expect(JSON.parse(section.getAttribute("data-category")!)).toEqual({
+      name: "Agricultural frontier",
+      polarity: "required",
+    });
+  });
+
+  it("hands the raster section no category when the layer's is unknown", async () => {
+    mockApi([makeAdminLayer({ id: 6, category_id: "wetlands" })], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    const section = await screen.findByTestId("raster-section");
+    expect(section.getAttribute("data-category")).toBe("null");
   });
 
   it("warns in the coverage section to update the dataset fields when the raster is replaced", async () => {
