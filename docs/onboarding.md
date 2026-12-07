@@ -181,7 +181,9 @@ A change that makes the report give or stop giving one of these updates both lis
 - **Google Earth Engine**: only in the offline raster-generation script.
 - **No DB and no queues.** In Azure the layers live on an **Azure Files share**; raster uploads from the admin are processed as in-process background jobs, one at a time.
 - **Raster ingestion checks the layer's data.** Nodata cannot be `1` (it would read
-  as loss), and the area of the configured `pixel_size` must be within 5% of the raster's cell
+  as loss). What it can't check is the polarity: nodata and the area outside the
+  raster count as `0`, which hides findings under an `avoid` category and creates them
+  under a `required` one, with no error either way (`docs/maps.md`, "Categories"). The area of the configured `pixel_size` must be within 5% of the raster's cell
   area at every latitude it covers. The same size check applies when an admin edits
   a layer with a raster.
 - **Silently swallowed errors**: the analysis catches per-farm/per-map exceptions and returns `value: null` instead of failing; `calculate_polygon_area` returns `-1` for invalid geometries. A `null`/`-1` in the results means "could not be computed", not a crash.

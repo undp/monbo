@@ -71,6 +71,58 @@ describe("RasterUploadSection texts", () => {
   });
 });
 
+describe("RasterUploadSection guide", () => {
+  const renderGuide = async (
+    category: { name: string; polarity: "avoid" | "required" } | null
+  ) => {
+    const i18n = await createTestI18n("en");
+    render(
+      <ThemeProvider theme={theme}>
+        <I18nextProvider i18n={i18n}>
+          <AdminSessionContext.Provider
+            value={{
+              session,
+              ready: true,
+              login: vi.fn(),
+              logout: vi.fn(),
+              withToken: (call) => call("token"),
+            }}
+          >
+            <SnackbarContext.Provider value={{ openSnackbar: vi.fn() }}>
+              <RasterUploadSection
+                layer={makeAdminLayer({ id: 9, has_raster: false })}
+                categoryName="Deforestation"
+                category={category}
+                onLayerChanged={vi.fn()}
+              />
+            </SnackbarContext.Provider>
+          </AdminSessionContext.Provider>
+        </I18nextProvider>
+      </ThemeProvider>
+    );
+  };
+
+  it("tells what to paint with 1 for a category of what is allowed, naming it", async () => {
+    await renderGuide({ name: "Agricultural frontier", polarity: "required" });
+    expect(
+      screen.getByText(/"Agricultural frontier" marks what is allowed: paint with 1 the whole area/)
+    ).toBeTruthy();
+    expect(screen.getByText(/cover everything allowed with 1\./)).toBeTruthy();
+  });
+
+  it("warns that a gap in the data can hide a finding for a category to avoid", async () => {
+    await renderGuide({ name: "Deforestation", polarity: "avoid" });
+    expect(screen.getByText(/"Deforestation" marks what to avoid/)).toBeTruthy();
+    expect(screen.getByText(/a gap in the data can hide one/)).toBeTruthy();
+  });
+
+  it("shows only the generic description without a category", async () => {
+    await renderGuide(null);
+    expect(screen.getByText(/A single-band GeoTIFF with values 0/)).toBeTruthy();
+    expect(screen.queryByText(/marks what/)).toBeNull();
+  });
+});
+
 describe("RasterUploadSection upload failures", () => {
   const renderSection = async (locale: "en" | "es") => {
     const i18n = await createTestI18n(locale);
