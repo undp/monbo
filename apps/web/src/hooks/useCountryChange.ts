@@ -109,8 +109,8 @@ export function useCountryChange() {
     resetAnalysis();
     setSelectedCountry(pendingCountry);
     setPendingCountry(null);
-    router.push("/");
-  }, [pendingCountry, resetAnalysis, setSelectedCountry, router]);
+    router.push(localizedPath("/", i18n.language));
+  }, [pendingCountry, resetAnalysis, setSelectedCountry, router, i18n.language]);
 
   const cancelRestart = useCallback(() => setPendingCountry(null), []);
 

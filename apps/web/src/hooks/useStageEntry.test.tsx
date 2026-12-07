@@ -57,6 +57,19 @@ describe("useStageEntry", () => {
     expect(router.push).toHaveBeenCalledWith("/polygons-validation/upload-data");
   });
 
+  it("drops the data to upload new data in English", async () => {
+    const { result, context } = await renderHookWithData(() => useStageEntry(1), {
+      context: withFarms,
+      locale: "en",
+    });
+
+    act(() => result.current.enter());
+    act(() => result.current.modal.actions[0].handler());
+
+    expect(context.resetAnalysis).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledWith("/en/polygons-validation/upload-data");
+  });
+
   it("can't continue into the validation after a direct analysis", async () => {
     const { result } = await renderHookWithData(() => useStageEntry(1), {
       context: makeDataContext({
