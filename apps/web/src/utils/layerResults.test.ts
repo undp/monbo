@@ -226,13 +226,14 @@ describe("classifyFarmInCategory", () => {
     expect(classifyFarmInCategory(["unknown", "flagged"])).toBe("flagged");
   });
 
-  it("is unknown when a layer has no data and none is flagged", () => {
-    expect(classifyFarmInCategory(["ok", "unknown"])).toBe("unknown");
-    expect(classifyFarmInCategory([])).toBe("unknown");
+  it("is ok when a layer is ok and none is flagged, whatever the others", () => {
+    expect(classifyFarmInCategory(["ok", "unknown"])).toBe("ok");
+    expect(classifyFarmInCategory(["ok", "ok"])).toBe("ok");
   });
 
-  it("is ok only when every layer is ok", () => {
-    expect(classifyFarmInCategory(["ok", "ok"])).toBe("ok");
+  it("is unknown when no layer is ok or flagged", () => {
+    expect(classifyFarmInCategory(["unknown", "unknown"])).toBe("unknown");
+    expect(classifyFarmInCategory([])).toBe("unknown");
   });
 });
 

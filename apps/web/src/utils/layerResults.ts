@@ -159,13 +159,13 @@ export const groupFarmsByResult = <
 
 /**
  * A farm's class in a category, from its class in each of the category's layers: a
- * finding in any layer is a finding; otherwise missing data in any layer is
- * `unknown`; only a farm with every layer `ok` is `ok`.
+ * finding in any layer is a finding; otherwise an `ok` in any layer is `ok`; only a
+ * category with no layer `ok` or `flagged` is `unknown`.
  */
 export const classifyFarmInCategory = (classes: ResultClass[]): ResultClass => {
   if (classes.includes("flagged")) return "flagged";
-  if (classes.length === 0 || classes.includes("unknown")) return "unknown";
-  return "ok";
+  if (classes.includes("ok")) return "ok";
+  return "unknown";
 };
 
 export interface LayerGroup<Layer> {

@@ -436,7 +436,7 @@ describe("a farm's sheet", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // 18% outside the agricultural frontier (required, threshold 5)
     expect(sheet).toMatch(/UPRA\) 2023 Hallazgo 18% FUERA DE LA FRONTERA AGRÍCOLA/);
-    expect(sheet).toContain("1 de 3 categorías sin observaciones");
+    expect(sheet).toContain("2 de 3 categorías sin observaciones");
   });
 
   it("names the country in the place, or keeps an unknown code", async () => {
@@ -449,11 +449,11 @@ describe("a farm's sheet", () => {
     expect(sheetOf(pages, "F09")).toContain("XX / Alajuela");
   });
 
-  it("shows a null result as No data, without a finding", async () => {
+  it("shows a null result as No data, without hiding the other layer's ok", async () => {
     const sheet = sheetOf(pagesText(await renderReport()), "F01");
     expect(sheet).toMatch(/Tropical Moist Forest \(TMF\) Período de cobertura: no informado por la fuente SIN DATO/);
-    // Deforestation has no flagged layer but one without data: not "free"
-    expect(sheet).toMatch(/Deforestación SIN DATO/);
+    // The layer without data does not hide the ok of the other one
+    expect(sheet).toMatch(/Deforestación LIBRE DE DEFORESTACIÓN/);
   });
 
   it("keeps a farm whose every result is null", async () => {
@@ -604,14 +604,15 @@ describe("a farm smaller than one pixel", () => {
     expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(1);
   });
 
-  it("keeps a finer layer assessable next to a coarse one that is not", async () => {
+  it("lets a finer ok layer decide when a coarse one is not assessable", async () => {
     const sheet = await sheetOf({
       area: 400,
       values: [0, 0],
       maps: [GFW, temporal(2, "TMF", 10)],
     });
     expect(sheet.match(/NO EVALUABLE A 30 M/g)).toHaveLength(1);
-    expect(sheet).toMatch(/Deforestación NO EVALUABLE /);
+    expect(sheet).toMatch(/Deforestación SIN PÉRDIDA DETECTADA /);
+    expect(sheet).not.toMatch(/Deforestación NO EVALUABLE /);
     expect(
       sheet.match(/más chica que un píxel de esta capa \(30 × 30 m\)/g)
     ).toHaveLength(1);

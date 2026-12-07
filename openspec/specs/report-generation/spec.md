@@ -412,10 +412,11 @@ over SHALL drop the choice, and the page SHALL set the defaults again on its nex
 ### Requirement: Polygon rows summarise their results by category
 
 Each polygon row SHALL show one icon per category that has a ticked report layer. The icon SHALL
-take the colour of the category's worst result for that polygon among its ticked layers:
+take the colour of the category's result for that polygon among its ticked layers (see
+`result-classification`, "A farm's class in a category"):
 - flagged when any layer is flagged;
-- no data when none is flagged and any layer has no result;
-- ok otherwise.
+- ok when none is flagged and any layer is ok;
+- no data otherwise.
 
 The icon's tooltip SHALL show the category's name as its heading and then one row per ticked layer
 of the category, in two columns: the layer's short label and its finding, written as on the stage
@@ -433,7 +434,12 @@ its result and each layer's finding.
 #### Scenario: A layer without a result
 
 - **WHEN** a polygon is ok on GFW and has no result on TMF
-- **THEN** its deforestation icon has the no-data colour, and the tooltip's TMF row says "Sin dato"
+- **THEN** its deforestation icon has the ok colour, and the tooltip's TMF row says "Sin dato"
+
+#### Scenario: No layer with a result
+
+- **WHEN** a polygon has no result on GFW nor on TMF
+- **THEN** its deforestation icon has the no-data colour
 
 #### Scenario: An unticked layer
 
