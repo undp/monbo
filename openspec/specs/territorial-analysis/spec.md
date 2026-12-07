@@ -214,36 +214,6 @@ which reuses the subset and layers already chosen.
 - **THEN** opening the results sends the user to `/territorial-analysis/layers`, which
   recalculates it with the same subset and layers
 
-### Requirement: Results summarised per category
-
-The stage 2 results page SHALL show one summary card per analysed category with its icon, name and
-how many of its layers were analysed, its main figure "N de M" with the category's `ok` result
-label, and a bar split by how many of the visible farms are `ok`, `flagged` ("Con
-observaciones") and `unknown` ("Sin dato") for that category. A farm SHALL be `flagged` in a
-category when any of the category's analysed layers classifies it `flagged`; otherwise `unknown`
-when any of them classifies it `unknown`; otherwise `ok`.
-
-#### Scenario: A finding in one of two layers
-
-- **WHEN** a farm is `ok` in GFW and `flagged` in TMF, both in Deforestación
-- **THEN** it counts as "Con observaciones" in Deforestación
-
-#### Scenario: No data does not count as ok
-
-- **WHEN** a farm is `ok` in GFW and `unknown` in TMF
-- **THEN** it counts as "Sin dato" in Deforestación, not as "Libre de deforestación"
-
-#### Scenario: Agricultural frontier
-
-- **WHEN** Frontera agrícola is `required` with a threshold of 5, and a farm's value for its layer
-  is `0.82`
-- **THEN** the farm counts as "Con observaciones" in Frontera agrícola
-
-#### Scenario: The main figure
-
-- **WHEN** 4 of 5 farms are `ok` in Deforestación, analysed with 3 layers
-- **THEN** its card reads "3 capas" and "4 de 5 libre de deforestación"
-
 ### Requirement: Results table grouped by category
 
 The stage 2 results table SHALL be in a "Resultado por polígono y capa" section, subtitled
@@ -347,9 +317,10 @@ polygons were crossed with how many layers of the country. "Cambiar capas" and t
 or GeoJSON) SHALL be at the head's right. "Cambiar capas" SHALL open
 `/territorial-analysis/layers` with the choices of the results on screen. The section's
 "Ver en el mapa" SHALL switch it to the map (`?view=map`), and the map SHALL offer "Ver tabla" to
-switch back. The page SHALL end with the flow's step footer: how many farms have no findings, have findings
-and have no data across the analysed categories, "Cambiar capas" as its back link (as the head's
-button), and "Ir al reporte", which opens `/report-generation`.
+switch back. The page SHALL show no summary above the results section: the results table's footer
+row of counters is its only summary. The page SHALL end with the flow's step footer, with no farm
+counters: "Cambiar capas" as its back link (as the head's button), and "Ir al reporte", which opens
+`/report-generation`.
 
 #### Scenario: The head
 
@@ -360,7 +331,13 @@ button), and "Ir al reporte", which opens `/report-generation`.
 #### Scenario: A wide screen
 
 - **WHEN** the user opens the results on a 1920 px wide screen
-- **THEN** the head, the summary cards and the table span the page's width, not 1,180 px
+- **THEN** the head and the table span the page's width, not 1,180 px
+
+#### Scenario: No summary above the table
+
+- **WHEN** 6 farms were analysed with 3 layers of Deforestación
+- **THEN** no card or count of farms per category is shown between the head and the "Resultado por
+  polígono y capa" section
 
 #### Scenario: To the map and back
 
@@ -375,7 +352,7 @@ button), and "Ir al reporte", which opens `/report-generation`.
 #### Scenario: The footer
 
 - **WHEN** 7 farms were analysed and 1 has no findings, 4 have findings and 2 have no data
-- **THEN** the footer reads "1 sin observaciones", "4 con observaciones" and "2 sin dato", and
+- **THEN** the footer shows no "sin observaciones", "con observaciones" or "sin dato" count, and
   "Ir al reporte" opens `/report-generation`
 
 ### Requirement: Analysed layer texts follow the UI language

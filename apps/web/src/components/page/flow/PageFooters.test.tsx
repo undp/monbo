@@ -129,13 +129,13 @@ const analysisContext = (): Partial<DataContextValue> => {
 describe("the analysis results footer", () => {
   beforeEach(() => router.push.mockClear());
 
-  it("counts the farms across the categories and goes to the report", async () => {
+  it("shows no farm counts and goes to the report", async () => {
     await renderFooter(<AnalysisPageFooter />, analysisContext());
 
     const text = footer().textContent;
-    expect(text).toContain("1sin observaciones");
-    expect(text).toContain("4con observaciones");
-    expect(text).toContain("2sin dato");
+    expect(text).not.toContain("sin observaciones");
+    expect(text).not.toContain("con observaciones");
+    expect(text).not.toContain("sin dato");
 
     fireEvent.click(within(footer()).getByRole("button", { name: "Ir al reporte" }));
     expect(router.push).toHaveBeenCalledWith("/report-generation");

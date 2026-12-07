@@ -45,8 +45,6 @@ describe("theme result colors", () => {
       flaggedBackground: "rgba(211, 47, 47, 0.08)",
       unknown: "#676767",
       unknownBackground: "#D5D5D5",
-      meterFlagged: "#f2b8b2",
-      meterUnknown: "#c7d3df",
       neutralBackground: "#eef2f6",
       layerTile: "#ff0000",
     });

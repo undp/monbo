@@ -83,12 +83,12 @@ The map view SHALL put each farm whose result for the selected layer is `unknown
 
 ### Requirement: Each layer's rule comes from its category
 
-In the stage 2 views (results table, per-layer counter, summary per category, map groups, map
-popup, farm list), in the PDF report and in the exports, the web SHALL classify a layer's
-results with the rule of the layer's category: its polarity and its `thresholdPercentage` from
-`GET /categories`. When the layer's `categoryId` is not among the country's categories, every
-result of that layer SHALL be `unknown`; the web SHALL NOT fall back to another rule. How the
-report and the exports write each class is in `category-report` and `results-export`.
+In the stage 2 views (results table, per-layer counter, map groups, map popup, farm list), in the
+PDF report and in the exports, the web SHALL classify a layer's results with the rule of the
+layer's category: its polarity and its `thresholdPercentage` from `GET /categories`. When the
+layer's `categoryId` is not among the country's categories, every result of that layer SHALL be
+`unknown`; the web SHALL NOT fall back to another rule. How the report and the exports write each
+class is in `category-report` and `results-export`.
 
 #### Scenario: Required category
 
@@ -164,4 +164,27 @@ In stage 2, the results table cell, the map popup and the farm list SHALL show a
 
 - **WHEN** a 400 m² farm has a result of `0` on a 10 m layer
 - **THEN** its cell for that layer shows the category's `ok` label
+
+### Requirement: A farm's class in a category
+
+Where a view gives a farm one class in a category from the classes of the category's layers (the
+PDF report's category card and the report page's farm list), a farm SHALL be `flagged` in the
+category when any of the category's layers classifies it `flagged`; otherwise `unknown` when any of
+them classifies it `unknown`; otherwise `ok`. A category with no layer for the farm SHALL be
+`unknown`.
+
+#### Scenario: A finding in one of two layers
+
+- **WHEN** a farm is `ok` in GFW and `flagged` in TMF, both in Deforestación
+- **THEN** it is `flagged` in Deforestación
+
+#### Scenario: No data does not count as ok
+
+- **WHEN** a farm is `ok` in GFW and `unknown` in TMF
+- **THEN** it is `unknown` in Deforestación, not `ok`
+
+#### Scenario: Every layer ok
+
+- **WHEN** a farm is `ok` in GFW and in TMF
+- **THEN** it is `ok` in Deforestación
 

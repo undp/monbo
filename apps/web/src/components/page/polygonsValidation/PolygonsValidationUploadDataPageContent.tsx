@@ -109,7 +109,7 @@ export function PolygonsValidationUploadDataPageContent() {
                     count: counts.inconsistent,
                   }),
                 }),
-                type: "warning",
+                type: "info",
               }
         );
         if (dropped > 0)

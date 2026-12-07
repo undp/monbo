@@ -235,7 +235,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     expect(openSnackbar).toHaveBeenCalledWith({
       message: "Validación lista: 1 listo, 3 por revisar",
-      type: "warning",
+      type: "info",
     });
     const messages = openSnackbar.mock.calls.map(([{ message }]) => message);
     expect(messages.filter((message) => /^Validación lista/.test(message))).toHaveLength(1);

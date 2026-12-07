@@ -64,15 +64,8 @@
   },
   "results": {
     "totalNoObservations": "Total sin observaciones",
-    "summaryLabel": "Resumen por categoría",
     "layerCount_one": "{{count}} capa",
     "layerCount_other": "{{count}} capas",
-    "okOfTotal": "{{ok}} de {{total}}",
-    "flaggedCount": "{{count}} con observaciones",
-    "noDataCount": "{{count}} sin dato",
-    "noDataRule": "Una finca queda sin dato en esta categoría cuando ninguna de sus capas la marca y al menos una no tiene resultado para ella.",
-    "noDataFarms": "Fincas: {{ids}}",
-    "noDataMore": "y {{count}} más",
     "title": "Resultados del análisis territorial",
     "subtitle": "{{polygons}} cruzados con {{layers}} de {{country}}.",
     "polygonCount_one": "{{count}} polígono",
@@ -104,9 +97,6 @@
   },
   "mapFilters": "Filtrar por resultado",
   "footer": {
-    "ok": "sin observaciones",
-    "flagged": "con observaciones",
-    "unknown": "sin dato",
     "toReport": "Ir al reporte"
   }
 }

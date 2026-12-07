@@ -64,15 +64,8 @@
   },
   "results": {
     "totalNoObservations": "Total with no findings",
-    "summaryLabel": "Summary by category",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
-    "okOfTotal": "{{ok}} of {{total}}",
-    "flaggedCount": "{{count}} with findings",
-    "noDataCount": "{{count}} no data",
-    "noDataRule": "A farm has no data in this category when none of its layers flags it and at least one has no result for it.",
-    "noDataFarms": "Farms: {{ids}}",
-    "noDataMore": "and {{count}} more",
     "title": "Territorial analysis results",
     "subtitle": "{{polygons}} crossed with {{layers}} of {{country}}.",
     "polygonCount_one": "{{count}} polygon",
@@ -104,9 +97,6 @@
   },
   "mapFilters": "Filter by result",
   "footer": {
-    "ok": "with no findings",
-    "flagged": "with findings",
-    "unknown": "no data",
     "toReport": "Go to the report"
   }
 }
