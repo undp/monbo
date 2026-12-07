@@ -29,6 +29,14 @@ const renderFooter = async (
 
 const footer = () => screen.getByRole("region", { name: "Avance de la etapa" });
 
+const summary = () => {
+  const copy = footer().cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("button").forEach((button) => button.remove());
+  return copy
+    .textContent!.replace(/(\d)([a-zá])/g, "$1 $2")
+    .replace(/s(\d)/g, "s · $1");
+};
+
 const overlap = (a: string, b: string): InconsistentPolygonData => ({
   type: "overlap",
   farmIds: [a, b],
@@ -129,16 +137,58 @@ const analysisContext = (): Partial<DataContextValue> => {
 describe("the analysis results footer", () => {
   beforeEach(() => router.push.mockClear());
 
-  it("shows no farm counts and goes to the report", async () => {
+  it("shows the analysis scope, no farm counts, and goes to the report", async () => {
     await renderFooter(<AnalysisPageFooter />, analysisContext());
 
-    const text = footer().textContent;
+    const text = summary();
+    expect(text).toContain("7 polígonos");
+    expect(text).toContain("1 capa en 1 categoría");
     expect(text).not.toContain("sin observaciones");
     expect(text).not.toContain("con observaciones");
     expect(text).not.toContain("sin dato");
 
     fireEvent.click(within(footer()).getByRole("button", { name: "Ir al reporte" }));
     expect(router.push).toHaveBeenCalledWith("/report-generation");
+  });
+
+  it("counts the distinct categories of the analysed layers, not the layers", async () => {
+    const context = analysisContext();
+    const farms = { A: 0, B: 0.5, C: 0.5, D: 0.5, E: 0.5, F: null, G: null };
+    await renderFooter(<AnalysisPageFooter />, {
+      ...context,
+      availableCategories: [
+        makeCategory({ id: "deforestation" }),
+        makeCategory({ id: "protected" }),
+      ],
+      territorialAnalysisParams: {
+        ...context.territorialAnalysisParams!,
+        selectedMaps: [
+          makeMap({ id: 1, categoryId: "deforestation" }),
+          makeMap({ id: 2, categoryId: "deforestation" }),
+          makeMap({ id: 3, categoryId: "protected" }),
+        ],
+      },
+      territorialAnalysisResults: [
+        makeMapResults(1, farms),
+        makeMapResults(2, farms),
+        makeMapResults(3, farms),
+      ],
+    });
+
+    expect(summary()).toContain("3 capas en 2 categorías");
+  });
+
+  it("does not count a selected layer that has no results", async () => {
+    const context = analysisContext();
+    await renderFooter(<AnalysisPageFooter />, {
+      ...context,
+      territorialAnalysisParams: {
+        ...context.territorialAnalysisParams!,
+        selectedMaps: [makeMap({ id: 1 }), makeMap({ id: 2 })],
+      },
+    });
+
+    expect(summary()).toContain("1 capa en 1 categoría");
   });
 
   it("changes layers from the footer as the head's button does", async () => {

@@ -29,15 +29,14 @@ import { FlowPage } from "@/components/page/flow/FlowPage";
 import { FlowPageHead } from "@/components/page/flow/FlowPageHead";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { StepFooter } from "@/components/page/flow/StepFooter";
-import { SummaryStat } from "@/components/page/flow/SummaryStat";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { Box, Link } from "@mui/material";
+import { Link } from "@mui/material";
 import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
-import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { getCountryName } from "@/utils/countries";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
 import { SubsetBanner } from "./SubsetBanner";
+import { AnalysisScopeStats } from "./AnalysisScopeStats";
 import { groupLayersByCategory } from "@/utils/layerResults";
 import { analysisExclusions } from "@/utils/analysisExclusions";
 import { newAnalysisRun } from "@/utils/analysisRun";
@@ -526,32 +525,11 @@ export function TerritorialAnalysisLayersPageContent() {
       <StepFooter
         label={t("flow:stepFooter.label")}
         counters={
-          <>
-            <SummaryStat
-              icon={<PentagonOutlinedIcon fontSize="small" />}
-              count={analysedFarmsCount}
-              label={t("territorialAnalysis:uploadDataPage:polygonsLabel", {
-                count: analysedFarmsCount,
-              })}
-            />
-            <SummaryStat
-              icon={<LayersOutlinedIcon fontSize="small" />}
-              count={draftLayers.length}
-              label={
-                <span>
-                  {t("territorialAnalysis:uploadDataPage:layersInLabel", {
-                    count: draftLayers.length,
-                  })}{" "}
-                  <Box component="b" sx={{ color: FLOW_COLORS.ink, fontSize: 16 }}>
-                    {selectedCategoriesCount}
-                  </Box>{" "}
-                  {t("territorialAnalysis:uploadDataPage:categoriesLabel", {
-                    count: selectedCategoriesCount,
-                  })}
-                </span>
-              }
-            />
-          </>
+          <AnalysisScopeStats
+            polygons={analysedFarmsCount}
+            layers={draftLayers.length}
+            categories={selectedCategoriesCount}
+          />
         }
         reason={
           canAnalyze ? null : t("territorialAnalysis:uploadDataPage:noLayerReason")
