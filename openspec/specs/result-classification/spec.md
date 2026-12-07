@@ -109,7 +109,7 @@ class is in `category-report` and `results-export`.
 
 ### Requirement: A farm smaller than one pixel is not assessable
 
-The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the summaries and counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
+The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the per-layer counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
 
 #### Scenario: Smaller than a 30 m pixel
 
@@ -148,7 +148,7 @@ The classification SHALL take, besides a result's `value` and its rule, the farm
 
 ### Requirement: Stage 2 shows a not-assessable result
 
-In stage 2, the results table cell, the map popup and the farm list SHALL show a not-assessable result (see "A farm smaller than one pixel is not assessable") as "No evaluable a N m" / "Not assessable at N m", with the colours of a result without data and no finding. The map SHALL list the farm in the "No data" group, and the per-layer counter, the category summaries, the footer counts and the report's farm list SHALL count it as without data, never as without observations.
+In stage 2, the results table cell, the map popup and the farm list SHALL show a not-assessable result (see "A farm smaller than one pixel is not assessable") as "No evaluable a N m" / "Not assessable at N m", with the colours of a result without data and no finding. The map SHALL list the farm in the "No data" group, and the per-layer counter SHALL count it as without data, never as without observations. The report's farm list takes a farm's class in a category from "A farm's class in a category".
 
 #### Scenario: Results table and popup
 

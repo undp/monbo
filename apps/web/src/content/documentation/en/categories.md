@@ -13,7 +13,7 @@ Each category has a name, icon, color, threshold and the texts of its two result
 
 ### When does a farm have findings?
 
-When its finding is above the category's threshold. Otherwise it is **without findings**, with the category's result text, such as "No loss detected". It is a technical finding about what the layers detected in their period: concluding that the risk is negligible belongs to the operator, not to Monbo. A category without its own threshold uses the general one, {{deforestationThreshold}}. A farm with **no data** (N/A) is neither with nor without findings (see [How we calculate](#calculation)).
+When its finding is above the category's threshold. Otherwise it is **without findings**, with the category's result text, such as "No loss detected". It is a technical finding about what the layers detected in their period: concluding that the risk is negligible belongs to the operator, not to Monbo. A category without its own threshold uses the general one, {{deforestationThreshold}}. A layer with **no data** (N/A) is not without findings on its own (see [How we calculate](#calculation)).
 
 Each country's categories and thresholds are in [Layers by country](#layers).
 
@@ -37,4 +37,6 @@ what is allowed:   finding = part of the farm on 0-pixels
 ```
 
 Nodata pixels, and the part of the farm outside the area the layer covers, count as 0: under what to avoid they never add to the finding, and under what is allowed they do. A farm entirely outside the layer is still no data (N/A).
+
+With several layers in a category, the result comes from the layers that have data: with findings if any has them; otherwise without findings if at least one layer has none; no data only if no layer has a result.
 :::

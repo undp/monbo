@@ -519,6 +519,13 @@ describe("a farm sheet has no verdict", () => {
     expect(text).not.toContain("Plot verdict");
   });
 
+  it.each([
+    ["es", "queda «Sin dato» sólo si ninguna capa tiene resultado"],
+    ["en", "stays “No data” only if no layer has a result"],
+  ] as const)("explains how a category takes its result from its layers in %s", async (locale, text) => {
+    expect(await methodologyOf(locale)).toContain(text);
+  });
+
   it("leaves the risk conclusion to the operator, under the finding and threshold", async () => {
     const es = await methodologyOf("es");
     const operator =

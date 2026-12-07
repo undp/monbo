@@ -327,7 +327,7 @@ The categories section SHALL explain, in plain language:
 - **polarity "what to avoid"** (deforestation, protected areas): coinciding with the layer is a finding, so the finding is the percentage;
 - **polarity "what is allowed"** (agricultural frontier): falling outside the layer is a finding, so the finding is 100% minus the percentage;
 - a farm is **with findings** when its finding is above its category's threshold, and **without findings** otherwise; a category without its own threshold uses the deployment's deforestation threshold;
-- a farm with no percentage is **no data**, never without findings;
+- a farm with no percentage on a layer is **no data** on it, never without findings by itself; a category takes its result from the layers that have one: with findings if any flags the farm, otherwise without findings if at least one layer has a result, and **no data** only when none does;
 - a result is a technical finding about what the layers detected in their period; concluding that a farm's risk is negligible belongs to the operator, not to Monbo;
 - each country's categories, with their thresholds, are in the layers by country section, linked from here.
 

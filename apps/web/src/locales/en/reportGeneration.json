@@ -127,7 +127,7 @@
     "findingAvoid": "In a category to avoid (for example, deforestation or protected areas), the finding is the part of the polygon that coincides with the layer.",
     "findingRequired": "In a category to comply with (for example, the agricultural frontier), the finding is the part of the polygon that does not coincide with the layer.",
     "thresholdText": "A polygon has findings in a layer when its finding is above the category's threshold. Otherwise, the category's result without findings is shown.",
-    "noDataText": "“No data” means that the result could not be calculated, for example because the polygon lies outside the layer's coverage. A result with no data never counts as without findings.",
+    "noDataText": "“No data” means that a layer's result could not be calculated, for example because the polygon lies outside the layer's coverage. A layer with no data never counts as without findings on its own, but a category without findings counts as without observations when at least one of its layers has a result; it stays “No data” only if no layer has a result.",
     "categoriesTitle": "How each category reads",
     "findingColumn": "What a finding is",
     "thresholdColumn": "Threshold",
