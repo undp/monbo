@@ -1,16 +1,17 @@
 # Example files
 
-The upload page offers these files as examples, and the start page links the sample
-report. The farms are five coffee plots in Costa Rica.
+The upload page offers the KML and the Shapefile as examples, and the start page links
+the sample report. The farms are five coffee plots in Costa Rica.
 
 | File (`es/` · `en/`) | What it is |
 |---|---|
-| `ejemplo-fincas-con-coordenadas.xlsx` · `example-farms-with-coordinates.xlsx` | Excel template filled in, with WKT/GeoJSON coordinates |
-| `ejemplo-fincas-con-datos.geojson` · `example-farms-with-data.geojson` | Geographic file with the production data |
-| `ejemplo-fincas-con-datos-shapefile.zip` · `example-farms-with-data-shapefile.zip` | The same, as a Shapefile |
+| `ejemplo-fincas-con-datos-shapefile.zip` · `example-farms-with-data-shapefile.zip` | Geographic file with the production data, as a Shapefile |
 | `ejemplo-fincas-por-id.kml` · `example-farms-by-id.kml` | Geometries only, joined by ID |
-| `ejemplo-datos-produccion-por-id.xlsx` · `example-production-data-by-id.xlsx` | Production data for the KML, by ID |
 | `ejemplo-reporte.pdf` · `example-report.pdf` | Sample report, opened from "Ver ejemplo de reporte" on the start page |
+
+The Excel examples and the GeoJSON example are generated in the browser from the
+selected country's fields, so they are not served from here. Their versions with the
+default fields are test fixtures in `src/test/fixtures/upload-examples/{es,en}/`.
 
 ## Regenerating the sample report
 
@@ -51,8 +52,8 @@ Then, for each language:
 
 1. Open the start page in that language (`/` or `/en`), choose **Costa Rica** and press
    step 1.
-2. Upload `ejemplo-fincas-con-coordenadas.xlsx` (or `example-farms-with-coordinates.xlsx`)
-   in the Excel option and validate the polygons.
+2. With Costa Rica selected and its default fields, download "Ver ejemplo" (or "See
+   example") from the Excel card, upload it in that option and validate the polygons.
 3. Press "Continuar" to go to stage 2, tick every layer (GFW, TMF and MOCUPP) and press
    "Analizar".
 4. Press "Continuar" in the next-stage card. The report page starts with every polygon

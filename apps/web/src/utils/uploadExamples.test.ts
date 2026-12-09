@@ -36,9 +36,10 @@ import {
 } from "./uploadSources";
 
 // The example files each upload card offers, and option 3's template, read by the
-// web's real readers. The Excel examples are generated in the browser (the static
-// ones in public/files/examples/ are the reference they must match); the geo files
-// are static, made by scripts/generate-upload-examples.py. The geo files are read by /farms/import in
+// web's real readers. The Excel examples are generated in the browser (the default
+// ones in src/test/fixtures/upload-examples/ are the reference they must match, as
+// is the GeoJSON); the KML and the Shapefile are static, made by
+// scripts/generate-upload-examples.py. The geo files are read by /farms/import in
 // production: the API's tests/modules/farms/test_upload_examples.py sends them
 // through it (GDAL) and through /farms/parse. Here the API is mocked with what it
 // returns for each file: its features' attributes as written, in file order.
@@ -79,6 +80,15 @@ const exampleFile = (locale: TestLocale, example: Example) => {
   const relativePath = examplePath(locale, example);
   return toFile(readPublicFile(relativePath), relativePath.split("/").pop()!);
 };
+
+const geojsonFixtureText = (locale: TestLocale) =>
+  new TextDecoder().decode(readExampleFixture(locale, "geojson"));
+
+const geojsonFixtureFile = (locale: TestLocale) =>
+  toFile(
+    readExampleFixture(locale, "geojson"),
+    locale === "en" ? "example-farms-with-data.geojson" : "ejemplo-fincas-con-datos.geojson"
+  );
 
 const exampleText = (locale: TestLocale, example: Example) =>
   new TextDecoder().decode(readPublicFile(examplePath(locale, example)));
@@ -125,7 +135,7 @@ const wkt = (geometry: GeoJsonGeometry) => {
 };
 
 const geoJsonImport = (locale: TestLocale): ImportedFile => {
-  const collection = JSON.parse(exampleText(locale, "geojson")) as {
+  const collection = JSON.parse(geojsonFixtureText(locale)) as {
     features: {
       properties: ImportedFeature["properties"];
       geometry: GeoJsonGeometry;
@@ -244,7 +254,7 @@ describe.each(LOCALES)("the %s upload examples", (locale) => {
   it("option 2: a GeoJSON with the accepted attribute names", async () => {
     mockImport(geoJsonImport(locale));
     const source = await readGeoSource(
-      exampleFile(locale, "geojson"),
+      geojsonFixtureFile(locale),
       await context(locale)
     );
 
@@ -503,7 +513,7 @@ describe.each(LOCALES)("the %s generated GeoJSON example", (locale) => {
     const generated = await readGeoSource(file, await context(locale));
     mockImport(geoJsonImport(locale));
     const reference = await readGeoSource(
-      exampleFile(locale, "geojson"),
+      geojsonFixtureFile(locale),
       await context(locale)
     );
 

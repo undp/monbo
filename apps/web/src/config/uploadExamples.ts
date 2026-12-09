@@ -1,11 +1,11 @@
 // Example files for each way to upload farms. The static ones are in
 // public/files/examples/{es,en}/ (generate-upload-examples.py makes them,
 // uploadExamples.test.ts uploads them). The Excel and GeoJSON examples are generated
-// in the browser; the static GeoJSON stays as the reference they must match.
+// in the browser; their default versions are test fixtures in
+// src/test/fixtures/upload-examples/.
 
 interface UploadExamples {
-  /** Option 2: geo files whose attributes carry the farms' data */
-  geojson: string;
+  /** Option 2: a Shapefile whose attributes carry the farms' data */
   shapefile: string;
   /** Option 3: a KML whose placemark names are the IDs */
   kml: string;
@@ -15,12 +15,10 @@ type Language = "es" | "en";
 
 const FILES: Record<Language, UploadExamples> = {
   es: {
-    geojson: "ejemplo-fincas-con-datos.geojson",
     shapefile: "ejemplo-fincas-con-datos-shapefile.zip",
     kml: "ejemplo-fincas-por-id.kml",
   },
   en: {
-    geojson: "example-farms-with-data.geojson",
     shapefile: "example-farms-with-data-shapefile.zip",
     kml: "example-farms-by-id.kml",
   },
