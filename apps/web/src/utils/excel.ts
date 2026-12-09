@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
 import { uniq } from "lodash";
 import { getCountryName } from "@/utils/countries";
+import { isHttpUrl } from "@/utils/fieldValues";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -895,20 +896,6 @@ const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
   es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
 };
 
-// `new URL` repairs `https:x`, `http:/x` and backslashes, while the API's `urlparse`
-// (apps/api/app/utils/url.py) leaves the host empty, so require `//` and a host first.
-const HTTP_AUTHORITY = /^https?:\/\/[^/?#]/i;
-
-const isHttpLink = (text: string): boolean => {
-  if (!HTTP_AUTHORITY.test(text)) return false;
-  try {
-    const url = new URL(text);
-    return (url.protocol === "http:" || url.protocol === "https:") && !!url.host;
-  } catch {
-    return false;
-  }
-};
-
 type CustomValue =
   | { kind: "empty" }
   | { kind: "value"; value: string | number }
@@ -952,7 +939,7 @@ const readCustomValue = (
         : String(raw);
   if (type === "text" && text.length > TEXT_MAX_LENGTH)
     return { kind: "tooLong", max: TEXT_MAX_LENGTH };
-  if (type === "link" && !isHttpLink(text)) return { kind: "invalid" };
+  if (type === "link" && !isHttpUrl(text)) return { kind: "invalid" };
   return text ? { kind: "value", value: text } : { kind: "invalid" };
 };
 
