@@ -143,8 +143,8 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     ["F02", "REQUIERE VERIFICACIÓN"],
     ["F03", "SIN PÉRDIDA DETECTADA"],
     ["F04", "REQUIERE VERIFICACIÓN"],
-    ["F05", "SIN DATO"],
-    ["F06", "SIN DATO"],
+    ["F05", "SIN PÉRDIDA DETECTADA"],
+    ["F06", "SIN PÉRDIDA DETECTADA"],
     ["F07", "SIN DATO"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
@@ -159,6 +159,12 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     expect(card.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
     expect(card).toMatch(/Global Forest Watch[^]*NO EVALUABLE A 30 M/);
     expect(card).toMatch(/Tropical Moist Forest[^]*NO EVALUABLE A 30 M/);
+  });
+
+  it("F05 and F06 read IDEAM as no data", () => {
+    for (const farmId of ["F05", "F06"]) {
+      expect(deforestationCardOf(pages, farmId)).toMatch(/IDEAM[^]*Sin dato/i);
+    }
   });
 
   it("F07 reads IDEAM as no data", () => {

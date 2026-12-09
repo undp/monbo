@@ -43,8 +43,6 @@ interface ResultPalette {
   flaggedBackground: string;
   unknown: string;
   unknownBackground: string;
-  meterFlagged: string;
-  meterUnknown: string;
   neutralBackground: string;
   layerTile: string;
 }
@@ -60,8 +58,6 @@ export const RESULT_COLORS: ResultPalette = {
   flaggedBackground: alpha("#D32F2F", 0.08),
   unknown: "#676767",
   unknownBackground: "#D5D5D5",
-  meterFlagged: "#f2b8b2",
-  meterUnknown: "#c7d3df",
   neutralBackground: "#eef2f6",
   layerTile: "#ff0000",
 };

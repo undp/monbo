@@ -48,12 +48,17 @@ The report's cover SHALL show, across its top, the start page's aerial image wit
 
 ### Requirement: One sheet per farm grouped by category
 
-For each selected farm, the report SHALL include a sheet with the farm's data (ID, producer, crop, production, production date, country and region, area), its GeoJSON link and its documents, followed by its results grouped by category in the order of `GET /categories`. Each category SHALL show its name, its colour and its overall class: `flagged` when any of its layers is flagged, otherwise `unknown` when any of its layers is unknown, otherwise `ok`. Under it, each selected layer of that category SHALL be one row with the layer's name and period, the finding percentage and the result label. A farm SHALL have its sheet even when all its results are `null`.
+For each selected farm, the report SHALL include a sheet with the farm's data (ID, producer, crop, production, production date, country and region, area), its GeoJSON link and its documents, followed by its results grouped by category in the order of `GET /categories`. Each category SHALL show its name, its colour and its overall class: `flagged` when any of its layers is flagged, otherwise `ok` when any of its layers is ok, otherwise `unknown` (see `result-classification`, "A farm's class in a category"). Under it, each selected layer of that category SHALL be one row with the layer's name and period, the finding percentage and the result label. A farm SHALL have its sheet even when all its results are `null`.
 
 #### Scenario: A null result
 
-- **WHEN** a farm's result for one layer is `null` and the others have values
-- **THEN** its sheet lists that layer with "Sin dato" and no percentage, and the category containing it is not shown as without findings unless another layer in it is flagged
+- **WHEN** a farm's result for one layer is `null`, another layer of the same category is `ok` and none is flagged
+- **THEN** its sheet lists the null layer with "Sin dato" and no percentage, and the category shows its ok label
+
+#### Scenario: Every result of a category null
+
+- **WHEN** every result of a farm in a category is `null`
+- **THEN** the category shows "Sin dato"
 
 #### Scenario: Every result null
 
@@ -81,12 +86,17 @@ After each farm's sheet, the report SHALL include one map page per selected laye
 
 ### Requirement: Generic methodology page
 
-The report SHALL include one methodology page that explains, without naming deforestation as the only analysis: the formula (share of the polygon's area that coincides with the layer), what the finding is for an `avoid` and a `required` category, that a result has findings when the finding is above the category's threshold, and that "No data" means the result could not be computed. It SHALL list each category of the selected layers with its description, polarity reading, threshold and both result labels, and each selected layer with its category, source, period and resolution (its coverage is on its scope and limits page).
+The report SHALL include one methodology page that explains, without naming deforestation as the only analysis: the formula (share of the polygon's area that coincides with the layer), what the finding is for an `avoid` and a `required` category, that a result has findings when the finding is above the category's threshold, that "No data" means the result of a layer could not be computed, and how a category takes its result from its layers: a layer with no data never counts as without findings by itself, but a category without findings counts as without findings when at least one of its layers has a result, and stays "No data" only when none does. It SHALL list each category of the selected layers with its description, polarity reading, threshold and both result labels, and each selected layer with its category, source, period and resolution (its coverage is on its scope and limits page).
 
 #### Scenario: Required category explained
 
 - **WHEN** the report includes an agricultural-frontier category
 - **THEN** the methodology page says that for it the finding is the share of the polygon outside the layer, and shows its threshold and its two labels
+
+#### Scenario: The category rule is stated
+
+- **WHEN** a user reads the methodology page in Spanish or English
+- **THEN** it states that a category without findings is without findings when at least one of its layers has a result, and "No data" only when none does
 
 ### Requirement: Scope and limits per layer
 
@@ -244,7 +254,7 @@ categories without findings.
 
 The report SHALL classify each farm's result for a layer with the farm's area and the layer's pixel size (see `result-classification`, "A farm smaller than one pixel is not assessable"). For a not-assessable layer, the farm sheet and the layer's map page SHALL show the chip "No evaluable a N m" / "Not assessable at N m" with the colours of a result without data, and no finding; the farm sheet SHALL add under that layer a note suggesting verification with higher-resolution imagery, and SHALL write the pixel size in the chip and in the note with the same number format.
 
-A category card on the farm sheet SHALL read "No evaluable" / "Not assessable" as its chip, with the colours of a result without data, when none of its layers is flagged and every one of its layers without data is not assessable; otherwise it keeps "Sin dato" for a category without data.
+A category card on the farm sheet SHALL read "No evaluable" / "Not assessable" as its chip, with the colours of a result without data, only when none of its layers has a result and every one of them is not assessable; when one of its layers is `ok` and none is flagged, it reads the category's `ok` label, and otherwise it keeps "Sin dato" for a category without data. A not-assessable layer's own row still reads "No evaluable a N m".
 
 The farm sheet SHALL print a farm's area in m² up to 5 000 m² and in hectares above, so a 40 m² farm never reads "0,00 ha". The methodology page SHALL explain in one paragraph when a farm is not assessable and that it counts as missing data, never as without loss.
 
@@ -256,7 +266,7 @@ The farm sheet SHALL print a farm's area in m² up to 5 000 m² and in hectares 
 #### Scenario: A finer layer next to a coarse one
 
 - **WHEN** a 400 m² farm has `0` on GFW (30 m) and `0` on a 10 m layer of the same category
-- **THEN** GFW reads "No evaluable a 30 m", the 10 m layer reads its category's `ok` label, and the category's chip reads "No evaluable"
+- **THEN** GFW reads "No evaluable a 30 m", the 10 m layer reads its category's `ok` label, and the category's chip reads its `ok` label, such as "SIN PÉRDIDA DETECTADA"
 
 #### Scenario: Flagged and not assessable
 

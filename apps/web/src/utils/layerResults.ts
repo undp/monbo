@@ -159,13 +159,13 @@ export const groupFarmsByResult = <
 
 /**
  * A farm's class in a category, from its class in each of the category's layers: a
- * finding in any layer is a finding; otherwise missing data in any layer is
- * `unknown`; only a farm with every layer `ok` is `ok`.
+ * finding in any layer is a finding; otherwise an `ok` in any layer is `ok`; only a
+ * category with no layer `ok` or `flagged` is `unknown`.
  */
 export const classifyFarmInCategory = (classes: ResultClass[]): ResultClass => {
   if (classes.includes("flagged")) return "flagged";
-  if (classes.length === 0 || classes.includes("unknown")) return "unknown";
-  return "ok";
+  if (classes.includes("ok")) return "ok";
+  return "unknown";
 };
 
 export interface LayerGroup<Layer> {
@@ -194,101 +194,4 @@ export const groupLayersByCategory = <Layer extends Pick<MapData, "id" | "catego
   const orphans = layers.filter(({ categoryId }) => !known.has(categoryId)).sort(byId);
   if (orphans.length > 0) groups.push({ category: null, layers: orphans });
   return groups;
-};
-
-const countClasses = (classes: ResultClass[]): Record<ResultClass, number> => {
-  const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
-  for (const resultClass of classes) counts[resultClass] += 1;
-  return counts;
-};
-
-export interface CategorySummary {
-  category: LayerCategory;
-  /** The analysed layers of the category. */
-  layerIds: number[];
-  /** Farms by their class in the category (see classifyFarmInCategory). */
-  counts: Record<ResultClass, number>;
-  /** The ids of the farms that are unknown in the category, in the order of `farms`. */
-  unknownFarmIds: string[];
-}
-
-interface CategoryFarmClasses {
-  category: LayerCategory;
-  layerIds: number[];
-  /** Each farm's class in the category, in the order of `farms`. */
-  farmClasses: ResultClass[];
-}
-
-/** Every farm's class in each category with analysed layers (see classifyFarmInCategory). */
-const classifyFarmsByCategory = (
-  farms: { id: string; polygon: { area: number | null } }[],
-  results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
-  categories: LayerCategory[]
-): CategoryFarmClasses[] => {
-  const analysed = layers.filter(({ id }) => results.some(({ mapId }) => mapId === id));
-  const valuesByLayer = new Map(
-    results.map(({ mapId, farmResults }) => [
-      mapId,
-      new Map(farmResults.map(({ farmId, value }) => [farmId, value])),
-    ])
-  );
-  return groupLayersByCategory(analysed, categories).flatMap(({ category, layers }) => {
-    if (!category) return [];
-    const rule = categoryRule(category);
-    const farmClasses = farms.map((farm) =>
-      classifyFarmInCategory(
-        layers.map((layer) =>
-          classifyResult(valuesByLayer.get(layer.id)?.get(farm.id), rule, resultScale(farm, layer))
-        )
-      )
-    );
-    return [{ category, layerIds: layers.map(({ id }) => id), farmClasses }];
-  });
-};
-
-/**
- * Per category with analysed layers, how many of `farms` are ok, flagged or unknown
- * in it. Layers whose category is missing have no rule and no summary.
- */
-export const summarizeCategories = (
-  farms: { id: string; polygon: { area: number | null } }[],
-  results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
-  categories: LayerCategory[]
-): CategorySummary[] =>
-  classifyFarmsByCategory(farms, results, layers, categories).map(
-    ({ category, layerIds, farmClasses }) => {
-      const unknownFarmIds: string[] = [];
-      farms.forEach((farm, index) => {
-        const farmClass = farmClasses[index];
-        if (farmClass === "unknown") unknownFarmIds.push(farm.id);
-      });
-      return {
-        category,
-        layerIds,
-        counts: countClasses(farmClasses),
-        unknownFarmIds,
-      };
-    }
-  );
-
-/**
- * How many of `farms` are ok, flagged or unknown across every analysed category,
- * with the category rule applied over the farm's classes in each one. With no
- * analysed category every farm is unknown.
- */
-export const summarizeFarmResults = (
-  farms: { id: string; polygon: { area: number | null } }[],
-  results: LayerAnalysisMapResults[],
-  layers: Pick<MapData, "id" | "categoryId" | "pixelSize">[],
-  categories: LayerCategory[]
-): Record<ResultClass, number> => {
-  const byCategory = classifyFarmsByCategory(farms, results, layers, categories);
-  const counts: Record<ResultClass, number> = { ok: 0, flagged: 0, unknown: 0 };
-  farms.forEach((_farm, index) => {
-    const perCategory = byCategory.map(({ farmClasses }) => farmClasses[index]);
-    counts[classifyFarmInCategory(perCategory)] += 1;
-  });
-  return counts;
 };
