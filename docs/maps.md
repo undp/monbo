@@ -544,18 +544,20 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API, the farm details and the PDF report.** Each country's
-admin edits them on the **Fields** page (see
+**Wired in so far: the API, the upload template, the Excel reader, the farm details
+and the PDF report.** Each country's admin edits them on the **Fields** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
 (`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
 validates each farm against them (see
-[Validating uploaded farms](#validating-uploaded-farms)). The farm details on the
-results map show a farm's enabled region, association, documents and custom values
-(see [In the farm details](#in-the-farm-details)), and the PDF report prints the ones
-in the report (see [In the report](#in-the-report)). The template, the browser's file
-readers, the tables and the Excel and GeoJSON exports still use their fixed columns.
-Until a later change wires them in, a `fields.json` changes no other public screen or
-file.
+[Validating uploaded farms](#validating-uploaded-farms)). The upload template is
+generated from them and the Excel of methods 1 and 3 is read by them (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)). The
+farm details on the results map show a farm's enabled region, association, documents
+and custom values (see [In the farm details](#in-the-farm-details)), and the PDF report
+prints the ones in the report (see [In the report](#in-the-report)). The geo file
+reader, the manual form, the tables and the Excel and GeoJSON exports still use their
+fixed columns. Until a later change wires them in, a `fields.json` changes no other
+public screen or file.
 
 ### Kinds of field
 
@@ -756,8 +758,111 @@ the field can't reach the report.
 The core fields don't change: `producerName`, `productionQuantity`,
 `productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
 missing one is still a 422). Nothing about the fields is stored or reaches the usage
-events. The web sends no `attributes` yet and shows its generic error for any 400 of
-`/farms/parse`.
+events. Of the web's sources, only an Excel sends `attributes`, and it checks them
+first with the same rules (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)); geo
+files and the manual form send none yet. The web shows its generic error for any 400
+of `/farms/parse`.
+
+### In the template and the Excel reader
+
+The upload template and the reader of an uploaded Excel (methods 1 and 3) follow the
+selected country's fields. Nothing reads a static template any more: the template is
+built in the browser (`apps/web/src/utils/uploadTemplate.ts`) and the reader matches
+headers with `utils/templateHeaders.ts` (`utils/excel.ts` reads the file).
+
+**The template** has one sheet ("Plantilla" / "Template"), built for a variant and
+the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"), row
+2 has the headers and row 3 an example, and the farms go from row 4.
+
+- **Columns:** one per column of each enabled field, in the country's order. A
+  disabled field has no column. Method 1's variant (`coordinates`) has the three
+  coordinate columns; method 3's (`geo`) has none.
+- **Headers:** a single-column field (`id`, `producer`, the two dates, `area`,
+  `cropType`, `region`, `association` and every custom field) uses its label in that
+  language. Production (quantity and unit), the coordinates (format, geometry type and
+  coordinates) and the six document columns use fixed headers, the i18n keys
+  `common:uploadTemplate:columns:*`.
+- **Examples:** the core and builtin columns use fixed i18n examples
+  (`common:uploadTemplate:examples:*`; method 3's ID has its own). A custom field uses
+  its `example` in that language or, without one, a hint for its type: "Texto" /
+  "Text", "Número" / "Number", "dd/mm/aaaa" / "dd/mm/yyyy", "https://…".
+- **Required marks:** producer, production date, production quantity and unit, and
+  crop type always; the three coordinate columns in method 1's template, the ID instead
+  in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
+  custom field is marked when its `required` is true. A required `documents` marks
+  only "Enlace documento 1" / "Document link 1": it means at least one link.
+- **Look:** the static files' fills, fonts and borders down to row 940, and every date
+  column (the production dates and each custom `date` field) formatted as text, so a
+  spreadsheet doesn't turn a typed date into a number or a month-first date.
+- **File name:** `m1-upload-file-template-<cc>-<lang>.xlsx`, or
+  `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, the country in lower
+  case.
+
+With the default configuration the generated templates have, cell for cell, rows 1 to
+3 of the four templates Monbo served before, now test fixtures in
+`apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`). The
+results Excel export takes its three header rows from the same i18n keys
+(`exportTemplateRows` in `utils/resultsExport.ts`), so it no longer reads a template
+file either.
+
+**The download** (`hooks/useUploadTemplateDownload.ts` and
+`components/reusable/TemplateDownloadButton.tsx`) is offered in methods 1 and 3 and on
+the start page's step 1 card (method 1's template), for the country selected in the
+header or with the start page's pills. It is off, and marked busy, without a country
+or while `GET /fields` loads. When the fields fail to load it stays off and says so:
+"No pudimos cargar los campos de {{country}}. Recarga la página para descargar la
+plantilla." No download falls back to a static file: a wrong template is worse than
+none. On the start page only the button follows the country; the step cards don't
+re-render.
+
+**The reader** reads row 2's headers over the sheet's whole width (no longer
+`A1:AA3`, which hid a 28th column). A header is recognized by, in this order, with the
+first claim winning:
+
+1. the fixed es/en names of every core and builtin column, and the old `country`
+   column (`headerKeywordsMappings`). They are always accepted, so a template
+   downloaded before still uploads;
+2. the current es/en labels of `region` and `association`;
+3. a custom field's key and its es/en labels, whose values go to the row's
+   `attributes`.
+
+Case, surrounding spaces and repeated inner spaces don't matter, and a header that
+holds both languages, one per line, matches by either line. A header nobody claims,
+and the column of a disabled field, are ignored.
+
+- **Required columns** are the core ones the template marks for its variant plus each
+  enabled builtin or custom field whose `required` is true (`documents`: any document
+  link column). They are the old fixed lists for the default configuration.
+- **A required column the file doesn't have** is one problem of the whole file, not
+  one per row: "Falta la columna obligatoria «…». Descarga la plantilla actualizada
+  desde el paso de carga y copia tus datos en ella." It names the column in the page's
+  language, and the file can't be uploaded until it is fixed or removed. A method 1
+  Excel without any coordinates keeps only its own message, which points to method 3.
+- **Custom values** go to `attributes` by key, only when not empty, so a row without
+  any has no `attributes` and the default configuration's rows are the ones sent
+  before. They are checked in the browser with the API's rules, so a bad value is a
+  problem of its row that names the field's label and the row, instead of the generic
+  error of a 400:
+  - a required field left empty is a missing value, like a core column;
+  - `number`: a number cell as it is, or text in the page language's format (the two
+    patterns of `apps/api/app/utils/numbers.py`), sent as text for the API to read;
+  - `date`: `dd/mm/aaaa` or `aaaa-mm-dd`, day first, or a date cell, sent as
+    `yyyy-mm-dd` (`readProductionDay`, the production date's reader);
+  - `link`: an `http` or `https` URL with a host (`isHttpUrl`, shared with the farm
+    details);
+  - `text` and `link`: a number cell becomes its text; text over 500 characters once
+    trimmed, or any value over 2048, is too long.
+
+  An invalid value is quoted, cut to 40 characters.
+- **Without fields** (`GET /fields` failed), the reader keeps the core rules and the
+  fixed names: builtin columns are optional and custom columns are ignored. The API
+  still checks every farm against the country's fields.
+- **Changing the country** reads the listed files again with the new country's fields.
+  Each source remembers the country and the fields it was read with (`readFor` and
+  `readWith` in `utils/uploadSources.ts`). While the new fields load, the list counts
+  as being read and can't be sent; once they arrive, or fail, every listed file not
+  read with them is read again, its deleted rows kept out. Drawn farms aren't re-read.
 
 ### In the farm details
 
@@ -767,9 +872,9 @@ clicked) are the one public screen that shows the configurable fields. Between t
 type and the selected layer's result, they add one row per builtin (`region`,
 `association`, `documents`) or custom field that is enabled in the selected country and
 has a value on that farm, in the country's order and labelled with its label in the UI
-language. Core fields keep their own fixed rows and are never repeated. The web's file
-readers send no `attributes` yet, so until a later change wires them in, only `region`,
-`association` and `documents` reach the panel from a real upload.
+language. Core fields keep their own fixed rows and are never repeated. Custom values
+reach the panel only from an Excel (methods 1 and 3): geo files and the manual form
+send no `attributes` yet.
 
 - **What counts as a value.** `region` and `association` when not blank, `documents`
   when the list isn't empty, a custom field when `attributes` has its key with a
@@ -858,12 +963,12 @@ part of the selection's key: a complete report pre-rendered for other fields is
 rendered again before it is downloaded. They are not part of the images' key, so a
 change of fields never fetches the layer images again.
 
-The web's file readers send no `attributes` yet (see
-[In the farm details](#in-the-farm-details)), so until a later change wires them in,
-only `region`, `association` and `documents` reach the report from a real upload.
-`farmFields.ts` imports `getHeaderKey` from `utils/excel.ts`, which pulls `xlsx` and
-`exceljs` into the PDF worker's bundle; the header table is due to move to a module
-without them (`utils/templateHeaders.ts`).
+Custom values reach the report only from an Excel (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)): geo
+files and the manual form send no `attributes` yet. `farmFields.ts` imports
+`getHeaderKey` from `utils/templateHeaders.ts`, which imports neither `xlsx` nor
+`exceljs`, so neither reaches the PDF worker's bundle
+(`utils/templateHeaders.test.ts` walks its import graph).
 
 ### Managing fields in the admin
 
@@ -882,9 +987,10 @@ a field of that country answers 404.
   request takes no key. The API makes the permanent key from the Spanish label
   ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
   `field` when the label has no letter to start one with. A key that is reserved, is a
-  core or builtin id in any case, or is already in the file (disabled fields included)
-  gets `_2`, `_3`..., with the base shortened to stay within 10 characters. The
-  response (201) returns the field with its key.
+  core or builtin id in any case, is already in the file (disabled fields included),
+  or equals another field's Spanish or English label as the Excel reader compares
+  headers, gets `_2`, `_3`..., with the base shortened to stay within 10 characters.
+  The response (201) returns the field with its key.
 - `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
   `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
   stored value, and `required` or `inReport` sent as `null` is a 422. A custom field
@@ -908,13 +1014,31 @@ wrong, when:
 |---|---|
 | Edit, enable or disable | the field is core ("only its position can change") |
 | Create | the country already has 10 custom fields, disabled ones included |
-| Create, or set or restore a label | the label equals, ignoring case and surrounding spaces, the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
+| Create, or set or restore a label | the Spanish or English label has a line break ("A label can't have a line break") |
+| Create, or set or restore a label | the label is one of the fixed headers the Excel reader always recognizes, unless it belongs to the field's own column (`region` may be "Región"). The message names the field that owns it |
+| Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
+| Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
 | Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
 | Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
 
 A body that breaks a shape rule (an empty label, a label over 60 or an example over
 100 characters, an unknown type or property) answers 422. Nothing is written on any
 refusal.
+
+**Why the label rules.** The Excel reader knows a column by its fixed names, by the
+labels of `region` and `association` and by a custom field's key and labels, and the
+first claim wins (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)). A
+label that collides with any of them would make the country's own template read a
+column as another field: a required field then fails with "missing required column",
+or an optional one silently overwrites another's value. So labels are compared as the
+reader compares headers, ignoring case, surrounding spaces and repeated inner spaces
+(`_normalized`). A line break is refused because the reader splits a header by lines.
+The fixed headers are `READER_HEADER_NAMES` in `apps/api/app/modules/admin/fields.py`,
+which must equal the web's `headerKeywordsMappings`: an API test and a web test check
+both against `apps/web/src/test/fixtures/readerHeaderNames.json`. The rules apply only
+to the admin's writes: a label already stored, or a hand-written `fields.json`, is not
+rejected until that label is edited.
 
 **How a write touches the file.** Every write is one read-modify-write under the
 store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.py`):

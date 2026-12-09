@@ -149,15 +149,22 @@ ingestions at once. Don't scale the API out while the admin is enabled.
 
 The upload step of "Polygon validation" and "Deforestation analysis" shows one card
 per way to add farms (`FarmsUploadStep`). The cards build one list of farms, and the
-user sends it with the step's button. Templates and example files are in
-`public/files/`. `scripts/generate-upload-examples.py` makes the option 3 template
-and the examples, and the tests upload every example. The list lives in the page
+user sends it with the step's button. The upload templates are generated in the
+browser from the selected country's upload fields (`utils/uploadTemplate.ts`, see
+"In the template and the Excel reader" in `docs/maps.md`); none is served. The
+example files are in `public/files/examples/`. The default templates (the ones
+before per-country fields) are test fixtures in `src/test/fixtures/upload-templates/`:
+the generated default must equal them in rows 1 to 3, and the API's regression suite
+reads the Spanish one. `scripts/generate-upload-examples.py` reads the main fixture,
+writes the option 3 fixture next to it and makes the examples, and the tests upload
+every example. A test (`utils/publicFiles.test.ts`) fails if an upload template is
+put back in `public/files/`. The list lives in the page
 (`useUploadSources`), so it survives the loading screen. Each source yields the rows
 `/farms/parse` takes (`FarmRow`, the Excel template's keys):
 
 | Source | How its rows are made |
 |---|---|
-| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell |
+| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell; columns, required columns and custom values follow the country's fields |
 | **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
 | **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them |
@@ -204,16 +211,32 @@ with one reader, `readProductionDay` in `utils/productionDate.ts`:
 A date that can't be read, or an end before the start, is a problem of its row or
 feature: the message quotes the value and both formats, and the file can't be
 uploaded. A missing end column or attribute, or an empty end, means a single date, so
-older templates and files still work. The four templates keep columns C and D as text
-(`@`) from row 4, so a spreadsheet in a month-first locale doesn't turn `05/03/2024`
-into 3 May before Monbo reads it. Column D has column C's style in every row (format,
-font, fill and borders), so the end date looks like the other columns;
-`utils/excelTemplates.test.ts` reads the templates with ExcelJS and fails when they
-differ. A header is matched by its exact text, so renaming one in a template means
-renaming it in `headerKeywordsMappings` (`utils/excel.ts`), in the regression
-pipeline's `HEADER_KEYWORDS` (`apps/api/tests/regression/pipeline.py`) and in row 2 of
-`regression_farms.xlsx`; `test_regression.py` checks the last two against the Spanish
-template.
+older templates and files still work. The generated template formats every date
+column as text (`@`) from row 3 to row 940: the production date, the end date and
+each custom field of type `date`. So a spreadsheet in a month-first locale doesn't
+turn `05/03/2024` into 3 May before Monbo reads it (`utils/uploadTemplate.test.ts`
+checks every date column, and no other). The four fixtures keep columns C and D as
+text from row 4, with column D in column C's style; `utils/excelTemplates.test.ts`
+reads them with ExcelJS and fails when they differ.
+
+A fixed header is matched by its text, ignoring case, surrounding spaces and repeated
+inner spaces (`normalizeHeader` in `utils/templateHeaders.ts`). The reader always
+recognizes these fixed es/en names, so a template downloaded before still uploads.
+Renaming one means renaming it in:
+
+- `headerKeywordsMappings` (`utils/templateHeaders.ts`), the reader's names;
+- the `common:uploadTemplate:columns` keys, the generated template's headers (a test
+  maps each one back to its own column);
+- `src/test/fixtures/readerHeaderNames.json` and `READER_HEADER_NAMES` in
+  `apps/api/app/modules/admin/fields.py`, which the field admin refuses as labels (a
+  web test and an API test check both against the fixture);
+- the regression pipeline's `HEADER_KEYWORDS` (`apps/api/tests/regression/pipeline.py`)
+  and row 2 of `regression_farms.xlsx`; `test_regression.py` checks those two against
+  the Spanish fixture.
+
+`utils/templateHeaders.ts` imports neither `xlsx` nor `exceljs`, so the PDF report can
+use it without pulling them into its worker (`utils/templateHeaders.test.ts` walks
+both import graphs).
 
 `/farms/parse` checks the same two formats again (`validate_production_period` in
 `app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid
