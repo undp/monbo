@@ -266,6 +266,9 @@ const keptState: Partial<Pick<DataContextValue, KeptKey>> = {};
 // The texts of each layer seen in each UI language, so an analysed layer that is
 // later hidden (and no longer listed by /maps) still reads in the current language.
 const keptLayerTexts = new Map<string, LayerTexts>();
+// The selected country's upload fields: a language change remounts the provider, and
+// the configuration is fetched once per country, not once per mount.
+let keptUploadFields: { country: string; fields: UploadField[] } | null = null;
 // `<language>:<country>` fetches in flight, so a language is fetched once.
 const layerTextsFetches = new Set<string>();
 const textsKey = (language: string, country: string, id: number) =>
@@ -279,6 +282,7 @@ const textsKey = (language: string, country: string, id: number) =>
 export const resetDataStoreForTests = () => {
   (Object.keys(keptState) as KeptKey[]).forEach((key) => delete keptState[key]);
   keptLayerTexts.clear();
+  keptUploadFields = null;
   layerTextsFetches.clear();
   inMemorySelectedCountry = null;
   selectedCountryListeners.clear();
@@ -405,7 +409,11 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     fields: UploadField[] | null;
   } | null>(null);
   const uploadFieldsOfCountry =
-    uploadFieldsResult?.country === selectedCountry ? uploadFieldsResult : null;
+    uploadFieldsResult?.country === selectedCountry
+      ? uploadFieldsResult
+      : keptUploadFields?.country === selectedCountry
+        ? keptUploadFields
+        : null;
   const uploadFields = uploadFieldsOfCountry?.fields ?? null;
   const uploadFieldsError = uploadFieldsOfCountry !== null && uploadFields === null;
   const countryHydrated = useSyncExternalStore(
@@ -674,6 +682,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
   useEffect(() => {
     if (!selectedCountry) return;
     const country = selectedCountry;
+    if (keptUploadFields?.country === country) return;
     const latest = uploadFieldsFetch.current;
     const request = ++latest.request;
     (async () => {
@@ -687,6 +696,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
         return;
       }
       if (request !== uploadFieldsFetch.current.request) return;
+      keptUploadFields = { country, fields };
       setUploadFieldsResult({ country, fields });
     })();
     return () => {

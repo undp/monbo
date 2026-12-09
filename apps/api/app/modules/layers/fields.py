@@ -214,6 +214,8 @@ def _describe(error: ValidationError) -> str:
 def _build(entry: Any) -> dict:
     """The effective field of one stored entry. Raises `ValidationError`."""
     field_id = entry.get("id") if isinstance(entry, dict) else None
+    if not isinstance(field_id, str):
+        field_id = None
     if field_id in CORE_FIELD_IDS:
         return _core_field(_StoredCore.model_validate(entry).id)
     if field_id in BUILTIN_FIELD_IDS:

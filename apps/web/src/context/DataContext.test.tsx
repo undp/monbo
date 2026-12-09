@@ -658,6 +658,30 @@ describe("DataProvider upload fields", () => {
     expect(result.current.availableMaps).toEqual([gfw]);
   });
 
+  it("does not fetch the fields again on a language change", async () => {
+    const provider = await withCountry("CR");
+
+    await provider.remount("en");
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(provider.result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("fetches again for another country after a language change", async () => {
+    const provider = await withCountry("CR");
+    await provider.remount("en");
+    await flush();
+
+    act(() => provider.result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(2);
+    expect(getUploadFields).toHaveBeenLastCalledWith("PE");
+  });
+
   it("does not poll", async () => {
     await withCountry("CR");
 

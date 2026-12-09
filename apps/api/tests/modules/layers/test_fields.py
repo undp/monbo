@@ -223,6 +223,9 @@ def invalid_files():
     yield "string-flag", [{"id": "region", "enabled": "true"}]
     yield "eleven-custom", [custom(f"f{n}", enabled=n > 2) for n in range(11)]
     yield "not-an-object", ["region"]
+    yield "unhashable-id", [{"id": ["region"]}]
+    yield "object-id", [{"id": {"region": 1}}]
+    yield "numeric-id", [{"id": 7}]
 
 
 class TestAllOrNothing:
