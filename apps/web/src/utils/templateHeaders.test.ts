@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { getHeaderKey } from "./templateHeaders";
+import readerHeaderNames from "@/test/fixtures/readerHeaderNames.json";
+import { getHeaderKey, headerKeywordsMappings } from "./templateHeaders";
 
 const SRC = resolve(__dirname, "..");
 const IMPORT_RE =
@@ -69,5 +70,10 @@ describe("templateHeaders", () => {
 
   it("returns undefined for an unknown header", () => {
     expect(getHeaderKey("nothing")).toBeUndefined();
+  });
+
+  // The field admin (API) refuses labels equal to these names.
+  it("matches the fixed headers the API refuses as labels", () => {
+    expect(headerKeywordsMappings).toEqual(readerHeaderNames);
   });
 });
