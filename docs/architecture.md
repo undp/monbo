@@ -436,8 +436,10 @@ sequenceDiagram
 The registry and each index are parsed once and **cached while the file's
 modification time and size don't change**, so most requests don't open them. An
 unreadable registry keeps the last valid copy, so a bad edit doesn't take the app
-down. Each country's `categories.json` is cached the same way. The metadata files are
-not: `GET /maps` reads the attributes and considerations of each layer it lists.
+down. Each country's `categories.json` and `fields.json` are cached the same way,
+except that a broken `fields.json` gives the default upload fields rather than the last
+valid copy (`docs/maps.md`, "Upload fields"). The metadata files are not cached:
+`GET /maps` reads the attributes and considerations of each layer it lists.
 
 **Whether each layer's raster exists is not cached.** Both listings decide what to
 offer with `LayersRoot.is_public`: a layer must be enabled, its category must resolve

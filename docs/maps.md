@@ -34,6 +34,7 @@ What the admin needs. Inside `MAPS_ROOT`:
 countries.json                                   # the country registry
 CO/index.json                                    # Colombia's layers
 CO/categories.json                               # Colombia's layer categories (optional)
+CO/fields.json                                   # Colombia's upload fields (optional, see "Upload fields")
 CO/layers/rasters/<stem>-v<version>.tif          # one Cloud Optimized GeoTIFF per raster version
 CO/metadata/attributes/<en|es>/<name>.json       # name, alias, source... per language
 CO/metadata/considerations/<en|es>/<name>.md     # Markdown notes per language (optional)
@@ -536,6 +537,163 @@ rolling back**:
   first**.
 - It answers 500 on `GET /maps` for a layer without a `baseline` or
   `compared_against` key, so the keys are always written (as `null` when empty).
+
+## Upload fields
+
+A country's upload fields are the columns its upload template, its report and its
+exports carry, in order. They live next to the layers because they are per-country
+configuration on the same share, read and written by the same storage module.
+
+**Nothing uses them yet.** The API serves them (`GET /fields`) and the web loads them
+for the selected country, but the template, the parser, the report and the exports
+still use their fixed columns. Until a later change wires them in, a `fields.json`
+changes no screen, file or report.
+
+### Kinds of field
+
+Every field has an `id` and one of three kinds:
+
+- **core**: `id`, `producer`, `productionDate`, `productionDateEnd`, `production`
+  (quantity and unit), `coordinates` (format, geometry type and coordinates),
+  `area` and `cropType`. The app needs them, so they are fixed in code: always
+  enabled, always in the report, with their default labels, required for `producer`,
+  `productionDate`, `production`, `coordinates` and `cropType` and optional for the
+  others. A country only chooses their position.
+- **builtin**: `region`, `association` and `documents` (three document name/link
+  pairs). Each can be enabled, required and in the report. `region` and
+  `association` can also be relabelled.
+- **custom**: up to 10 fields a country adds, each with its own key, type and labels.
+
+### The fields file
+
+A country's fields live in `<CC>/fields.json`, a JSON list whose order is the order
+of the template, the report and the exports. Its keys are snake_case, like the rest
+of the share:
+
+```json
+[
+  {"id": "producer"},
+  {"id": "id"},
+  {"id": "region", "enabled": true, "required": true, "in_report": true,
+   "label": {"es": "Departamento", "en": "Department"}},
+  {"id": "lote", "type": "text",
+   "label": {"es": "N° de lote", "en": "Lot number"},
+   "example": {"es": "L-204", "en": "L-204"},
+   "enabled": true, "required": false, "in_report": true}
+]
+```
+
+- **A core entry** (`{"id": "producer"}`) only places the field. Any other key on it
+  (flags, `label`) is ignored, so a core field can't be disabled, made optional,
+  relabelled or left out of the report.
+- **A builtin entry** may set `enabled`, `required` and `in_report`. A missing flag
+  takes the default (enabled, not required, in the report). `label` (`es` and `en`, 1
+  to 60 characters each) is accepted only on `region` and `association`: on
+  `documents` it is an error.
+- **Any other entry is a custom field:**
+  - `id`, its key: lowercase letters, digits and `_`, starting with a letter, at most
+    10 characters, and none of `id`, `area`, `country`, `croptype`, `documents`,
+    `producer`, `production` or `region` (the web matches template headers
+    case-insensitively, so a key can't collide with a core or builtin column);
+  - `type`: `text`, `number`, `date` or `link`;
+  - `label`: `es` and `en`, 1 to 60 characters each;
+  - `example` (optional): `es` and `en`, 1 to 100 characters each;
+  - `enabled`, `required` and `in_report`, defaulting to `true`, `false` and `true`.
+- **Values are strict:** `"true"` or `1` is not a flag. Unknown keys are ignored, so a
+  file written by a later release still loads.
+- **Core and builtin fields the file doesn't list** are appended after the listed
+  ones, in default order, with their default flags. That is not an error: a release
+  that adds a builtin field doesn't invalidate any country's file.
+- **A disabled field keeps its stored flags**, but its effective `required` and
+  `in_report` are `false`: `GET /fields` returns them that way.
+
+### The default configuration
+
+The default is the template as it was before per-country fields: `id`, `producer`,
+`productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`,
+`cropType`, `association` and `documents`, every field enabled and in the report, only
+the core required fields required, and the template's row-2 headers as labels
+(`DEFAULT_FIELDS` in `apps/api/app/modules/layers/fields.py`). A country gets it when:
+
+- it has no `fields.json` (no problem is reported);
+- its file is invalid or can't be read (see below);
+- the root uses the flat layout;
+- the country isn't registered or is disabled, even with a valid file.
+
+The web keeps no copy of it. Two parity tests pin it instead: the API's checks the
+default against `apps/web/src/test/fixtures/defaultUploadFields.json`, and the web's
+(`src/utils/uploadFields.test.ts`) checks that fixture against the template constants
+(`TEMPLATE_COLUMNS` and `EXCEL_MANDATORY_HEADERS` in `src/utils/excel.ts`). A column
+added to the template without changing the default, or the other way round, fails one
+of them. After an intended change to the default, regenerate the fixture from
+`apps/api` with `uv run python -m tests.modules.layers.fields_fixture` and commit it
+with the change.
+
+### When the file is broken
+
+**Validation is all-or-nothing.** The file is invalid, and the country gets the whole
+default configuration, when any of these holds:
+
+- it is not valid JSON (or not UTF-8), or not a list;
+- an entry breaks a rule above;
+- an `id` appears more than once;
+- it has more than 10 custom entries, disabled ones included.
+
+Dropping only the bad entry would silently change the country's template, so one typo
+resets the whole country, core fields included (they look the same either way). The
+API logs one error per problem, naming the file and the entry (`Invalid fields at
+'<path>': entry 3 ('lote'): type: …`), and keeps the problems, without the share's
+path, for the admin to show later. Fix the file on the share: it is in the share's
+snapshots.
+
+The file is cached while its modification time and size don't change, like
+`categories.json`, and each problem is logged once per version of the file. An I/O
+error while reading is not cached: that request gets the default and the next one
+retries. A persistent one is logged once.
+
+### `GET /fields`
+
+`GET /fields?country=CC` is public and returns the country's whole effective list in
+order, core, builtin and custom fields alike, disabled ones included:
+
+```json
+[
+  {"kind": "core", "id": "producer",
+   "label": {"es": "Nombre productor", "en": "Producer name"},
+   "enabled": true, "required": true, "inReport": true},
+  {"kind": "builtin", "id": "region",
+   "label": {"es": "Departamento", "en": "Department"},
+   "enabled": true, "required": true, "inReport": true},
+  {"kind": "custom", "id": "lote", "type": "text",
+   "label": {"es": "N° de lote", "en": "Lot number"},
+   "example": {"es": "L-204", "en": "L-204"},
+   "enabled": true, "required": false, "inReport": true}
+]
+```
+
+- The list is discriminated by `kind` (`CoreUploadField | BuiltinUploadField |
+  CustomUploadField` in `apps/api/app/models/fields.py`). A custom field also carries
+  `type` and `example` (`null` when it has none).
+- `required` and `inReport` are the effective flags: `false` whenever the field is
+  disabled.
+- Labels come in both languages, so the response doesn't depend on the UI language.
+- A malformed country code (`co`, `COL`) answers 422. A country's file never makes it
+  answer 500: a broken file gives the default.
+
+The web loads it into `DataContext` (`uploadFields`, `uploadFieldsError`) whenever a
+country is selected, including one restored on page load, and reads it through
+`hooks/useUploadFields.ts`. It is fetched once per country: not polled, not again on a
+language change, and not cleared by starting a new analysis. Changing the country
+clears the previous country's fields at once and ignores a late response for it. A
+failed request leaves the fields `null` with the error flag set, and the layers and
+categories still load; changing the country or reloading retries. The URL is
+`GET_FIELDS_URL` (`config/env.ts`), `${NEXT_PUBLIC_API_URL}/fields` unless the
+build-time `NEXT_PUBLIC_GET_FIELDS_URL` overrides it.
+
+**Rolling back** to a release without upload fields needs nothing: older releases
+never read `fields.json`. An API older than the file it reads ignores keys it doesn't
+know, but a `type` value it doesn't know makes the file invalid, so that country gets
+the default until the file is fixed or the newer release is back.
 
 ## Managing layers in the admin
 

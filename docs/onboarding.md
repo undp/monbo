@@ -230,7 +230,7 @@ modules/                   # One package per module, each with router.py + helpe
 ├── farms/                 #   POST /farms/parse — parses and normalizes uploaded farms (locale-aware); POST /farms/import — reads a geo file (GeoJSON, KML, KMZ, zipped Shapefile) into features with WKT geometries
 ├── polygons_validation/   #   POST /polygons_validation/validate — overlaps, invalid geometries and country alerts (Shapely)
 ├── layer_analysis/        #   POST /layer_analysis/analyze, GET /tiles/..., POST /generate-image (rasterio + Pillow)  ← core
-├── maps/                  #   GET /maps (?country=) and GET /countries — the published layers and their countries
+├── maps/                  #   GET /maps (?country=), GET /countries, GET /categories and GET /fields — the published layers, their countries, categories and upload fields
 ├── layers/                #   LayersRoot/LayerStore (read/write MAPS_ROOT), raster checks + COG conversion, seed and migration commands
 ├── usage/                 #   POST /events (report events from the browser), the middleware that records uploads, validations and analyses, the USAGE_DIR writer and the monthly rollups
 └── admin/                 #   /admin/* — per-country passkey login, layer and category CRUD, raster uploads (only when configured); GET /admin/usage and GET /admin/usage/events (CSV), every country's usage; countries CLI
