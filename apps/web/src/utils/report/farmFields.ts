@@ -1,7 +1,7 @@
 import type { FarmData } from "@/interfaces/Farm";
 import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import { formatReportDate } from "../dates";
-import { getHeaderKey } from "../excel";
+import { getHeaderKey } from "../templateHeaders";
 import { localizedText } from "../localizedText";
 import { formatDeclaredNumber } from "../numbers";
 

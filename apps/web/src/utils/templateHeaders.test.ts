@@ -48,6 +48,12 @@ describe("templateHeaders", () => {
     expect(heavyImports(resolve(__dirname, "templateHeaders.ts"))).toEqual([]);
   });
 
+  // The PDF report's worker reads the farms' fields through it: the Excel libraries
+  // (~1 MB) must stay out of that bundle.
+  it("keeps the report's field rows free of xlsx and exceljs", () => {
+    expect(heavyImports(resolve(__dirname, "report/farmFields.ts"))).toEqual([]);
+  });
+
   it("detects a heavy import in a module graph", () => {
     expect(heavyImports(resolve(__dirname, "excel.ts")).length).toBeGreaterThan(0);
   });
