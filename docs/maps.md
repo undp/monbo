@@ -544,12 +544,14 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Only the API enforces them so far.** The API serves them (`GET /fields`), the web
-loads them for the selected country, and `POST /farms/parse` validates each farm
-against them (see [Validating uploaded farms](#validating-uploaded-farms)). The
-template, the browser's file readers, the report and the exports still use their
-fixed columns. Until a later change wires them in, a `fields.json` changes no screen,
-file or report: it only decides which uploads the API accepts.
+**Only the API enforces them so far.** Each country's admin edits them on the
+**Fields** page (see [Managing fields in the admin](#managing-fields-in-the-admin)),
+the API serves them (`GET /fields`), the web loads them for the selected country, and
+`POST /farms/parse` validates each farm against them (see
+[Validating uploaded farms](#validating-uploaded-farms)). The template, the browser's
+file readers, the report and the exports still use their fixed columns. Until a later
+change wires them in, a `fields.json` changes no public screen, file or report: it
+only decides which uploads the API accepts.
 
 ### Kinds of field
 
@@ -645,8 +647,9 @@ Dropping only the bad entry would silently change the country's template, so one
 resets the whole country, core fields included (they look the same either way). The
 API logs one error per problem, naming the file and the entry (`Invalid fields at
 '<path>': entry 3 ('lote'): type: …`), and keeps the problems, without the share's
-path, for the admin to show later. Fix the file on the share: it is in the share's
-snapshots.
+path, for the admin's Fields page to show. Fix the file on the share: it is in the
+share's snapshots. The admin never overwrites a broken file (every write answers
+409) and offers no way to repair or reset it.
 
 The file is cached while its modification time and size don't change, like
 `categories.json`, and each problem is logged once per version of the file. An I/O
@@ -751,6 +754,100 @@ The core fields don't change: `producerName`, `productionQuantity`,
 missing one is still a 422). Nothing about the fields is stored or reaches the usage
 events. The web sends no `attributes` yet and shows its generic error for any 400 of
 `/farms/parse`.
+
+### Managing fields in the admin
+
+The admin API manages the session's country's fields (`/admin/fields`), and the
+admin's **Fields** page (`/[locale]/admin/fields`, «Campos») uses it. No route takes a
+country: an admin only reaches its own country's `fields.json`, and a key that is not
+a field of that country answers 404.
+
+- `GET /admin/fields` lists every field in order, enabled or not, in the same shape
+  and with the same effective flags as `GET /fields`. It also says whether the default
+  applies (`isDefault`: no file, or an invalid or unreadable one), whether the file can
+  be read (`readable`), its problems (`errors`, without the share's path) and the
+  custom-field limit (`customFieldsMax`, 10).
+- `POST /admin/fields` creates a custom field from its `label` (`es` and `en`), `type`
+  and an optional `example`: enabled, not required, in the report, and last. The
+  request takes no key. The API makes the permanent key from the Spanish label
+  ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
+  `field` when the label has no letter to start one with. A key that is reserved, is a
+  core or builtin id in any case, or is already in the file (disabled fields included)
+  gets `_2`, `_3`..., with the base shortened to stay within 10 characters. The
+  response (201) returns the field with its key.
+- `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
+  `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
+  stored value, and `required` or `inReport` sent as `null` is a 422. A custom field
+  keeps a label (`label: null` is 400), and `example: null` removes its example.
+  `region` and `association` take only a label, and `label: null` restores the default
+  one. `documents` takes neither. `type` is accepted only to refuse a different one.
+- `PATCH /admin/fields/{key}` with `{"enabled": <bool>}` enables or disables a builtin
+  or custom field. Its stored `required` and `in_report` stay, so enabling it again
+  brings them back.
+- `PUT /admin/fields` with `{"order": [...]}` stores the fields in that order. The list
+  names every field of the country, core, builtin and custom, enabled or not, each
+  exactly once. The order lives on the collection, not on `/admin/fields/order`,
+  because `order` is a valid custom key.
+
+**A field never changes identity.** Its key and type are fixed at creation, there is
+no delete (disable it instead), and a core field only moves: saved templates and
+reports refer to the keys. The API answers 400, with a message that names what is
+wrong, when:
+
+| Action | Refused when |
+|---|---|
+| Edit, enable or disable | the field is core ("only its position can change") |
+| Create | the country already has 10 custom fields, disabled ones included |
+| Create, or set or restore a label | the label equals, ignoring case and surrounding spaces, the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
+| Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
+| Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
+
+A body that breaks a shape rule (an empty label, a label over 60 or an example over
+100 characters, an unknown type or property) answers 422. Nothing is written on any
+refusal.
+
+**How a write touches the file.** Every write is one read-modify-write under the
+store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.py`):
+
+- The entries the write doesn't touch, and the unknown keys of the one it does, stay
+  exactly as stored.
+- Core and builtin fields the file doesn't list are written explicitly, in default
+  order, where readers already put them. The first write to a country without a file
+  therefore stores all eleven, and a new custom field lands after them.
+- A file that can't be read, isn't a JSON list or is invalid is never overwritten:
+  the write answers 409 with the file's problems and says it must be fixed on the
+  share.
+- The store never writes a file its own validation would reject, and `GET /fields`
+  returns the new configuration on the next call.
+- The log line (`Admin created field <key> in <CC>`) names only the key and the
+  country, never a label or an example.
+
+**The Fields page** sits after Categories in the admin sidebar:
+
+- One row per field, in order: its label in the admin's language, its kind (Core,
+  Built-in or New, and a new field's type and key), up and down arrows, and switches
+  for enabled, required and in the report. An arrow moves the field one place and
+  sends the whole order.
+- A control that can't be used says why, as text under it: a core field's switches
+  and edit button ("The app needs this field: you can only change its position."),
+  the required and report switches of a disabled field ("Enable the field to change
+  this."), and editing `documents` (its column names are fixed).
+- "New field" opens a dialog with the Spanish and English names, the type (each one
+  explained) and an optional example, in both languages or neither. It says the key
+  is made from the Spanish name and that the key and the type are permanent. At the
+  limit it is off and says that the 10 count disabled fields.
+- "Edit" offers a new field's names and example, and shows its type and key as
+  fixed. On `region` and `association` it offers only the names.
+- Each switch sends only its own flag, and the dialog sends only the names and the
+  example, a builtin's names only when they changed. Saving untouched therefore never
+  stores a default label as an override, nor a disabled field's effective `false`
+  flags.
+- When the file is unreadable or invalid, the page lists its problems, says to have
+  it fixed on the share, and locks every control.
+- A refused move shows the API's reason and reloads the list.
+- A fixed note says that changes apply to whoever opens or reloads Monbo: a public
+  tab already open keeps the previous fields until it is reloaded, because the web
+  fetches a country's fields once per tab (see [`GET /fields`](#get-fields)).
 
 ## Managing layers in the admin
 

@@ -175,6 +175,7 @@ describe("MainNavigation", () => {
     expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Capas",
       "Categorías",
+      "Campos",
       "Uso",
       "Metodología",
       "Cerrar sesión",

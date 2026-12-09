@@ -37,7 +37,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.config import env
 from app.config.logger import get_logger
@@ -54,6 +54,7 @@ from app.modules.layers.categories import (
     years_fit,
 )
 from app.modules.layers.fields import (
+    DEFAULT_ORDER,
     FIELDS_FILENAME,
     FieldsFile,
     default_fields_file,
@@ -87,6 +88,20 @@ def is_country_folder_name(code: str) -> bool:
 class CategoriesUnreadable(Exception):
     """A country's `categories.json` can't be read or parsed, so it can't be safely
     rewritten. The message names the cause, never the share's path."""
+
+
+class FieldsUnreadable(Exception):
+    """A country's `fields.json` can't be read, isn't JSON or isn't a list, so it
+    can't be safely rewritten. The message names the cause, never the share's path."""
+
+
+class FieldsInvalid(Exception):
+    """A country's `fields.json` is readable but invalid: readers use the default
+    configuration, so editing on top of it would be blind."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = errors
 
 
 class ReadBackMismatch(OSError):
@@ -461,6 +476,64 @@ class LayerStore:
             ) from e
         if not isinstance(content, list):
             raise CategoriesUnreadable(f"{CATEGORIES_FILENAME} is not a JSON list")
+        return content
+
+    def update_fields(self, mutate: Callable[[list[dict]], list[dict]]) -> FieldsFile:
+        """One locked read-modify-write of `fields.json`. `mutate` gets the raw
+        entries, with the core and builtin ones the file doesn't list appended in
+        default order (what readers do, so the effective order doesn't change and a
+        field added afterwards lands after them), and returns the entries to store.
+        Every entry it doesn't touch is written back as stored, unknown keys
+        included. Returns the effective fields as stored.
+
+        Raises `FieldsUnreadable` or `FieldsInvalid` (the file is never overwritten)
+        and `ValueError` when `mutate` produces what readers would reject."""
+        with self._lock:
+            raw = self._read_fields_entries()
+            current = parse_fields(raw)
+            if current.errors:
+                raise FieldsInvalid(current.errors)
+            listed = {entry["id"] for entry in raw}
+            raw = [
+                *raw,
+                *(
+                    {"id": field_id}
+                    for field_id in DEFAULT_ORDER
+                    if field_id not in listed
+                ),
+            ]
+            entries = mutate(raw)
+            parsed = parse_fields(entries)
+            if parsed.errors:
+                raise ValueError("Invalid fields: " + "; ".join(parsed.errors))
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.fields_path, data.encode("utf-8"))
+            stat = self.fields_path.stat()
+            # Like `put_category`: never read back a stale cached version.
+            self._fields_cache = (
+                (stat.st_mtime_ns, stat.st_size),
+                parsed,
+            )
+            self._fields_read_error = None
+            return copy.deepcopy(parsed)
+
+    def _read_fields_entries(self) -> list:
+        """The raw entries of `fields.json`, unvalidated ([] when missing)."""
+        path = self.fields_path
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                content = json.load(file)
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            logger.error("Cannot read fields at '%s': %s", path, e)
+            raise FieldsUnreadable(
+                f"{FIELDS_FILENAME} can't be read: {e.strerror or e}"
+            ) from e
+        except ValueError as e:
+            raise FieldsUnreadable(f"{FIELDS_FILENAME} is not valid JSON") from e
+        if not isinstance(content, list):
+            raise FieldsUnreadable(f"{FIELDS_FILENAME} is not a JSON list")
         return content
 
     def _atomic_write(self, target: Path, data: bytes) -> None:
