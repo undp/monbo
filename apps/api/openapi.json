@@ -1419,6 +1419,20 @@
             ],
             "title": "Association"
           },
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
           "country": {
             "title": "Country",
             "type": "string"
@@ -1510,7 +1524,8 @@
           "association",
           "documents",
           "polygon",
-          "origin"
+          "origin",
+          "attributes"
         ],
         "title": "FarmData",
         "type": "object"
@@ -2095,6 +2110,33 @@
               }
             ],
             "title": "Association"
+          },
+          "attributes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes"
           },
           "coordinatesFormat": {
             "enum": [

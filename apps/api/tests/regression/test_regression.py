@@ -116,6 +116,7 @@ def test_parse_response_keeps_the_full_farm_shape():
                 "areaEstimated": False,
             },
             "origin": None,
+            "attributes": {},
         }
     ]
 
