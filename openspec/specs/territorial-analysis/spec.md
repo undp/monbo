@@ -732,7 +732,9 @@ The user SHALL be able to add one comment per polygon to justify or give context
 from the results table's Comentario column. A polygon without a comment SHALL show a "+ Agregar"
 button there. A polygon with a comment SHALL show a message icon instead of the text; hovering the
 icon or focusing it with the keyboard SHALL show the whole comment in a tooltip, keeping its line
-breaks. The icon SHALL be a button named "Editar comentario".
+breaks. The icon SHALL be a button named "Editar comentario del polígono <ID>", and the "+ Agregar"
+button SHALL be named "Agregar comentario al polígono <ID>", so each row's button is told apart by
+its polygon.
 
 Pressing "+ Agregar" or the icon SHALL open a modal titled "Comentario · Polígono n°<ID>" with the
 producer, the note that the comment goes in the polygon's sheet of the report, the polygon's class

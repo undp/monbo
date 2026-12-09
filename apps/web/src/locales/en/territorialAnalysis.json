@@ -88,7 +88,8 @@
     "comment": {
       "column": "Comment",
       "add": "+ Add",
-      "edit": "Edit comment",
+      "addLabel": "Add a comment to polygon {{id}}",
+      "editLabel": "Edit the comment of polygon {{id}}",
       "withComment": "With comment",
       "withoutComment": "Without comment",
       "modalTitle": "Comment · Polygon no. {{id}}",

@@ -390,6 +390,19 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
     );
   });
 
+  it("adds no comment to a farm whose ID is an inherited property name", async () => {
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [makeFarm({ id: "constructor" })],
+      [makeMapResults(1, { constructor: 0.5 })],
+      [makeMap({ id: 1, alias: "GFW" })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      await tFor("en"),
+      "en",
+      {}
+    );
+    expect(data.features[0].properties).not.toHaveProperty("Comment");
+  });
+
   it("says No data for a layer whose category is unknown", async () => {
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" })],

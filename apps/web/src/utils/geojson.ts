@@ -10,7 +10,7 @@ import {
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { TFunction } from "i18next";
 import { layerResultColumns } from "./layerCategories";
-import type { ResultComments } from "./resultComments";
+import { commentOf, type ResultComments } from "./resultComments";
 
 const toPositions = (ring: Coordinates[]) => ring.map(({ lng, lat }) => [lng, lat]);
 
@@ -149,8 +149,10 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
         properties: {
           ...feature.properties,
           ...results,
-          ...(comments[farm.id]
-            ? { [t("common:layerResults:commentHeader")]: comments[farm.id] }
+          ...(commentOf(comments, farm.id)
+            ? {
+                [t("common:layerResults:commentHeader")]: commentOf(comments, farm.id),
+              }
             : {}),
         },
       };

@@ -34,7 +34,7 @@ import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { hasActiveFilters, type ColumnFilters } from "@/utils/dataTable";
 import { farmCategoryResults } from "@/utils/farmCategoryResults";
-import { withComment, withoutComment } from "@/utils/resultComments";
+import { commentOf, withComment, withoutComment } from "@/utils/resultComments";
 import { ResultCommentCell } from "@/components/page/territorialAnalysis/ResultCommentCell";
 import { ResultCommentModal } from "@/components/page/territorialAnalysis/ResultCommentModal";
 
@@ -167,12 +167,13 @@ export const LayerResultsTable: React.FC = () => {
         headerText: t("territorialAnalysis:results.comment.column"),
         render: (farm) => (
           <ResultCommentCell
-            comment={resultComments[farm.id]}
+            farmId={farm.id}
+            comment={commentOf(resultComments, farm.id)}
             onEdit={() => setEditing({ farm, open: true })}
           />
         ),
         filter: {
-          value: (farm) => (resultComments[farm.id] ? "with" : "without"),
+          value: (farm) => (commentOf(resultComments, farm.id) ? "with" : "without"),
           label: (key) =>
             t(
               key === "with"
@@ -375,7 +376,7 @@ export const LayerResultsTable: React.FC = () => {
         <ResultCommentModal
           open={editing.open}
           farm={editing.farm}
-          initial={resultComments[editing.farm.id] ?? ""}
+          initial={commentOf(resultComments, editing.farm.id) ?? ""}
           categoryResults={editingResults}
           onSave={(text) => {
             setResultComments((prev) => withComment(prev, editing.farm.id, text));

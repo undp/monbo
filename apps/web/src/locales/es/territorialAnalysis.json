@@ -88,7 +88,8 @@
     "comment": {
       "column": "Comentario",
       "add": "+ Agregar",
-      "edit": "Editar comentario",
+      "addLabel": "Agregar comentario al polígono {{id}}",
+      "editLabel": "Editar comentario del polígono {{id}}",
       "withComment": "Con comentario",
       "withoutComment": "Sin comentario",
       "modalTitle": "Comentario · Polígono n°{{id}}",

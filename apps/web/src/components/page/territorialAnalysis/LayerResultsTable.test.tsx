@@ -339,24 +339,58 @@ describe("LayerResultsTable", () => {
 
     it("adds a comment through the modal and shows an icon, not the text", async () => {
       await renderWithComments();
-      expect(screen.getAllByRole("button", { name: "+ Agregar" })).toHaveLength(3);
+      expect(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })).toHaveLength(3);
 
-      fireEvent.click(screen.getAllByRole("button", { name: "+ Agregar" })[1]);
+      fireEvent.click(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })[1]);
       expect(screen.getByText("Comentario · Polígono n°F02")).toBeTruthy();
       expect(screen.getByText("Deforestación: Libre de deforestación")).toBeTruthy();
       fireEvent.change(field(), { target: { value: `  ${COMMENT}  ` } });
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
       await waitFor(() => expect(screen.queryByText("Guardar")).toBeNull());
-      expect(screen.getAllByRole("button", { name: "+ Agregar" })).toHaveLength(2);
-      expect(screen.getByRole("button", { name: "Editar comentario" })).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "Editar comentario del polígono F02" })).toBeTruthy();
       expect(screen.queryByText(COMMENT)).toBeNull();
+    });
+
+    it("names each row's buttons after its polygon", async () => {
+      await renderWithComments({ F02: COMMENT });
+
+      const named = (name: string) => screen.queryByRole("button", { name });
+      expect(named("Agregar comentario al polígono F01")).toBeTruthy();
+      expect(named("Agregar comentario al polígono F03")).toBeTruthy();
+      expect(named("Editar comentario del polígono F02")).toBeTruthy();
+      expect(named("Agregar comentario al polígono F02")).toBeNull();
+    });
+
+    it("shows no comment for a polygon whose ID is an inherited property name", async () => {
+      const farmsData = ["constructor", "toString"].map((id) => makeFarm({ id }));
+      const i18n = await createTestI18n("es");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <WithComments
+            context={{
+              ...context,
+              farmsData,
+              territorialAnalysisResults: [
+                makeMapResults(1, { constructor: 0, toString: 0 }),
+              ],
+            }}
+            initial={{}}
+          />
+        </I18nextProvider>
+      );
+
+      expect(
+        screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })
+      ).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: /^Editar comentario/ })).toBeNull();
     });
 
     it("reads the comment in a tooltip on hover and on focus", async () => {
       await renderWithComments({ F02: COMMENT });
 
-      const icon = screen.getByRole("button", { name: "Editar comentario" });
+      const icon = screen.getByRole("button", { name: "Editar comentario del polígono F02" });
       fireEvent.mouseOver(icon);
       expect((await screen.findByRole("tooltip")).textContent).toBe(COMMENT);
       fireEvent.mouseLeave(icon);
@@ -371,14 +405,14 @@ describe("LayerResultsTable", () => {
     it("edits a comment from its icon and deletes it", async () => {
       await renderWithComments({ F02: COMMENT });
 
-      fireEvent.click(screen.getByRole("button", { name: "Editar comentario" }));
+      fireEvent.click(screen.getByRole("button", { name: "Editar comentario del polígono F02" }));
       expect((field() as HTMLTextAreaElement).value).toBe(COMMENT);
       expect(screen.getByText("31 / 500")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Eliminar comentario" }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(screen.getAllByRole("button", { name: "+ Agregar" })).toHaveLength(3);
-      expect(screen.queryByRole("button", { name: "Editar comentario" })).toBeNull();
+      expect(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })).toHaveLength(3);
+      expect(screen.queryByRole("button", { name: "Editar comentario del polígono F02" })).toBeNull();
     });
 
     it("filters by comment, counting each side, and hides the footer", async () => {

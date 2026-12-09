@@ -22,8 +22,8 @@ export const DownloadPageData = () => {
   const {
     territorialAnalysisParams: { selectedMaps },
     availableCategories,
+    resultComments,
   } = useContext(DataContext);
-  const { resultComments } = useContext(DataContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const downloadAsExcel = useExcelDownload();
   const downloadAsGeoJson = useGeoJsonDownload();

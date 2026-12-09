@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RESULT_COMMENT_MAX_LENGTH } from "@/config/constants";
-import { withComment, withoutComment } from "./resultComments";
+import { commentOf, withComment, withoutComment } from "./resultComments";
 
 describe("withComment", () => {
   it("stores the text under the farm's ID without touching the others", () => {
@@ -40,5 +40,29 @@ describe("withoutComment", () => {
     const comments = { F02: "Otra" };
 
     expect(withoutComment(comments, "F01")).toBe(comments);
+  });
+});
+
+describe("commentOf", () => {
+  it("reads the farm's own comment", () => {
+    expect(commentOf({ F01: "Acta" }, "F01")).toBe("Acta");
+    expect(commentOf({ F01: "Acta" }, "F02")).toBeUndefined();
+  });
+
+  it.each(["constructor", "toString", "valueOf", "__proto__"])(
+    "ignores the inherited %s",
+    (id) => {
+      expect(commentOf({}, id)).toBeUndefined();
+      expect(commentOf({ F01: "Acta" }, id)).toBeUndefined();
+    }
+  );
+
+  it("reads a comment stored under such an ID", () => {
+    expect(commentOf({ constructor: "Acta" }, "constructor")).toBe("Acta");
+  });
+
+  it("does not drop or copy the comments for an inherited ID", () => {
+    const comments = { F01: "Acta" };
+    expect(withoutComment(comments, "constructor")).toBe(comments);
   });
 });

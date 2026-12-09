@@ -13,7 +13,7 @@ import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { areaHectares } from "./download";
 import { formatOverlapPercentage } from "./numbers";
 import { findingPercentCell, layerResultColumns } from "./layerCategories";
-import type { ResultComments } from "./resultComments";
+import { commentOf, type ResultComments } from "./resultComments";
 import {
   SheetData,
   TEMPLATE_COLUMNS,
@@ -197,7 +197,7 @@ export const buildLayerSheets = async (
     language
   );
 
-  const withComments = farmsData.some(({ id }) => !!comments[id]);
+  const withComments = farmsData.some(({ id }) => !!commentOf(comments, id));
 
   const polygonsParsedData = farmsData.map((farm) => [
     ...farmToTemplateRow(farm),
@@ -205,7 +205,7 @@ export const buildLayerSheets = async (
       const farmResult = result(farm);
       return [findingPercentCell(farmResult), farmResult.label];
     }),
-    ...(withComments ? [comments[farm.id] ?? ""] : []),
+    ...(withComments ? [commentOf(comments, farm.id) ?? ""] : []),
   ]);
 
   const templateHeadersRows = await loadTemplateHeaderRows(language);

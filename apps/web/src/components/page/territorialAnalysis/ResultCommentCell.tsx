@@ -7,6 +7,7 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
 
 interface Props {
+  farmId: string;
   comment: string | undefined;
   onEdit: () => void;
 }
@@ -16,7 +17,7 @@ interface Props {
  * icon with one, whose tooltip (on hover and on focus) reads the whole comment. It
  * stays one line high whatever the comment says: the table measures its rows.
  */
-export const ResultCommentCell: React.FC<Props> = ({ comment, onEdit }) => {
+export const ResultCommentCell: React.FC<Props> = ({ farmId, comment, onEdit }) => {
   const { t } = useTranslation();
 
   if (!comment) {
@@ -24,6 +25,7 @@ export const ResultCommentCell: React.FC<Props> = ({ comment, onEdit }) => {
       <Button
         size="small"
         onClick={onEdit}
+        aria-label={t("territorialAnalysis:results.comment.addLabel", { id: farmId })}
         sx={{ textTransform: "none", fontSize: FONT_SIZE.sm, whiteSpace: "nowrap" }}
       >
         {t("territorialAnalysis:results.comment.add")}
@@ -45,7 +47,7 @@ export const ResultCommentCell: React.FC<Props> = ({ comment, onEdit }) => {
       <IconButton
         size="small"
         onClick={onEdit}
-        aria-label={t("territorialAnalysis:results.comment.edit")}
+        aria-label={t("territorialAnalysis:results.comment.editLabel", { id: farmId })}
         sx={{ color: FLOW_COLORS.blue }}
       >
         <ChatBubbleRoundedIcon fontSize="small" />

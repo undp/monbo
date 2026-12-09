@@ -26,7 +26,7 @@ import {
   mapsWithResults,
 } from "@/utils/layerImages";
 import type { AnalysisRun } from "@/utils/analysisRun";
-import type { ResultComments } from "@/utils/resultComments";
+import { commentOf, type ResultComments } from "@/utils/resultComments";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
 import {
@@ -63,8 +63,8 @@ const commentsOf = (
   Object.fromEntries(
     [...farmIds]
       .sort()
-      .filter((id) => id in comments)
-      .map((id) => [id, comments[id]])
+      .map((id) => [id, commentOf(comments, id)] as const)
+      .filter((entry): entry is [string, string] => entry[1] !== undefined)
   );
 
 interface Selection {

@@ -92,8 +92,8 @@ export const DownloadFormatModal: React.FC<Props> = ({
     reportGenerationParams: { selectedFarms, selectedMaps, downloadType },
     setReportGenerationParams,
     availableCategories,
+    resultComments,
   } = useContext(DataContext);
-  const { resultComments } = useContext(DataContext);
   const { isLarge, farmCount } = useContext(ReportContext);
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { openSnackbar } = useContext(SnackbarContext);

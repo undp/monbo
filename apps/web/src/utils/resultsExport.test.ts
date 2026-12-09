@@ -421,6 +421,24 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(plain[1]).toHaveLength(TEMPLATE_COLUMNS.length + 4);
   });
 
+  it("adds no Comment column for a farm whose ID is an inherited property name", async () => {
+    const { t } = await createTestI18n(locale);
+    const farm = { ...FARMS[0], id: "constructor" };
+    const farmResults = [{ farmId: "constructor", value: 0.1 }];
+    const [, headers] = Object.values(
+      await buildLayerSheets(
+        [farm],
+        [{ mapId: LAYER.id, version: 1, farmResults }],
+        [LAYER],
+        [makeCategory({ thresholdPercentage: 2 })],
+        t,
+        locale,
+        {}
+      )
+    )[0].rows;
+    expect(headers).not.toContain({ es: "Comentario", en: "Comment" }[locale]);
+  });
+
   it("uploads the export with comments again with every farm", async () => {
     const sheets = await layerSheets(locale, { [FARMS[0].id]: "Acta reservada" });
     expect(await upload(sheets, locale)).toEqual({

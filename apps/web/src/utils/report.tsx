@@ -16,7 +16,7 @@ import {
   type ReportLayer,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
-import type { ResultComments } from "./resultComments";
+import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { getRuntimeConfig } from "@/config/runtime";
@@ -154,7 +154,7 @@ export const ReportDocument = ({
           runId={run.id}
           showLinks={showLinks}
           countryAlert={countryAlertOf(countryAlerts, farm.id)}
-          comment={comments[farm.id] ?? null}
+          comment={commentOf(comments, farm.id) ?? null}
         />,
         ...layers
           .filter(

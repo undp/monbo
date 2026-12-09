@@ -242,6 +242,17 @@ describe("ReportProvider with country alerts on the analysed farms", () => {
     expect(requests()[0].countryAlerts).toEqual([alert]);
   });
 
+  it("sends no inherited function for a farm called constructor", async () => {
+    const { result } = await renderReport(
+      reportContext([makeFarm({ id: "constructor" })], { resultComments: {} })
+    );
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].comments).toEqual({});
+    expect(Object.keys(requests()[0].comments)).toEqual([]);
+  });
+
   it("sends them to the worker with the ZIP's start", async () => {
     vi.mocked(isLargeReport).mockReturnValue(true);
     vi.mocked(fetchFarmImages).mockResolvedValue([]);

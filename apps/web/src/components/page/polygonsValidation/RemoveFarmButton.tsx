@@ -8,6 +8,7 @@ import { ActionModal } from "@/components/reusable/Modals/ActionModal";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { useRemoveFarm } from "@/hooks/useRemoveFarm";
+import { commentOf } from "@/utils/resultComments";
 
 interface Props {
   farmId: string;
@@ -47,7 +48,7 @@ export const RemoveFarmButton: React.FC<Props> = ({ farmId, onRemoved }) => {
         handleClose={() => setAsking(false)}
         title={t("polygonValidation:removeFarm:title", id)}
         description={
-          resultComments[farmId]
+          commentOf(resultComments, farmId)
             ? `${t("polygonValidation:removeFarm:description")} ${t(
                 "polygonValidation:removeFarm:commentDiscarded"
               )}`
