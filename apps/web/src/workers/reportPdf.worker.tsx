@@ -17,6 +17,7 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { AnalysisRun } from "@/utils/analysisRun";
+import type { ResultComments } from "@/utils/resultComments";
 import type { LayerImageBlob } from "@/utils/layerImages";
 import type {
   ReportPdfMessage,
@@ -82,6 +83,7 @@ const renderDocument = (params: {
   locale: Locale;
   showLinks: boolean;
   countryAlerts: CountryAlert[];
+  comments: ResultComments;
   run: AnalysisRun;
 }) =>
   pdf(
@@ -96,6 +98,7 @@ const renderDocument = (params: {
       language={params.locale}
       showLinks={params.showLinks}
       countryAlerts={params.countryAlerts}
+      comments={params.comments}
       run={params.run}
     />
   ).toBlob();
@@ -122,6 +125,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         locale,
         showLinks: request.showLinks,
         countryAlerts: request.countryAlerts,
+        comments: request.comments,
         run: request.run,
       });
     if (request.kind === "complete") return document(request.farms);
@@ -145,6 +149,7 @@ interface ZipJob {
   categories: LayerCategory[];
   satelliteBackground: boolean;
   countryAlerts: CountryAlert[];
+  comments: ResultComments;
   run: AnalysisRun;
   added: number;
 }
@@ -166,6 +171,7 @@ const runZipCommand = async (
       categories: command.categories,
       satelliteBackground: command.satelliteBackground,
       countryAlerts: command.countryAlerts,
+      comments: command.comments,
       run: command.run,
       added: 0,
     });
@@ -201,6 +207,7 @@ const runZipCommand = async (
       locale: state.locale,
       showLinks: true,
       countryAlerts: state.countryAlerts,
+      comments: state.comments,
       run: state.run,
     })
   );

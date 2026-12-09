@@ -392,6 +392,7 @@ export const FarmSheetPage = ({
   runId,
   showLinks = true,
   countryAlert = null,
+  comment = null,
 }: {
   farm: FarmData;
   groups: LayerGroup<ReportLayer>[];
@@ -402,6 +403,7 @@ export const FarmSheetPage = ({
   showLinks?: boolean;
   /** The farm's country alert from the analysis's validation, when it had one. */
   countryAlert?: CountryAlert | null;
+  comment?: string | null;
 }) => {
   const results = groups.map(({ category, layers }) => ({
     category,
@@ -589,6 +591,15 @@ export const FarmSheetPage = ({
           </View>
         );
       })}
+
+      {!!comment && (
+        <View style={styles.card} wrap={false}>
+          <Text style={styles.sectionTitleText}>
+            {t("reportGeneration:farmSheet:comment")}
+          </Text>
+          <Text style={styles.bodyText}>{comment}</Text>
+        </View>
+      )}
 
       <Footer t={t} runId={runId} />
     </Page>

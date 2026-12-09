@@ -109,6 +109,7 @@ const renderProps = async ({
   categories = CATEGORIES,
   satelliteBackground = false,
   countryAlerts = [],
+  comments = {},
   run = RUN,
 }: {
   locale?: TestLocale;
@@ -118,6 +119,7 @@ const renderProps = async ({
   categories?: LayerCategory[];
   satelliteBackground?: boolean;
   countryAlerts?: CountryAlert[];
+  comments?: Record<string, string>;
   run?: ReturnType<typeof makeAnalysisRun>;
 } = {}) => ({
     farmsData: farms,
@@ -135,6 +137,7 @@ const renderProps = async ({
     t: await tFor(locale),
     language: locale,
     countryAlerts,
+    comments,
     run,
   });
 
@@ -405,6 +408,77 @@ describe("a farm sheet's country alert", () => {
     const clean = pagesText(await renderReport());
     expect(clean.some((page) => page.includes("Límite aproximado"))).toBe(false);
   });
+});
+
+describe("a farm's result comment", () => {
+  const sheetOf = (pages: string[], farmId: string) =>
+    pages.find(
+      (page) =>
+        /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) &&
+        page.includes(`n°${farmId}`)
+    )!;
+  const comment = "Renovación del cafetal en 2022.\nActa adjunta.";
+
+  it("prints after the categories, with its two lines, in Spanish", async () => {
+    const pages = pagesText(await renderReport({ comments: { F02: comment } }));
+    const sheet = sheetOf(pages, "F02");
+
+    expect(sheet).toContain("Comentario");
+    expect(sheet).toContain("Renovación del cafetal en 2022.");
+    expect(sheet).toContain("Acta adjunta.");
+    expect(sheet.indexOf("Comentario")).toBeGreaterThan(
+      sheet.indexOf("categorías sin observaciones")
+    );
+    expect(sheet.indexOf("Acta adjunta.")).toBeGreaterThan(
+      sheet.indexOf("Comentario")
+    );
+  });
+
+  it("is titled Comment in English and the text stays as written", async () => {
+    const pages = pagesText(
+      await renderReport({ locale: "en", comments: { F02: comment } })
+    );
+    const sheet = sheetOf(pages, "F02");
+
+    expect(sheet).toContain("Comment");
+    expect(sheet).not.toContain("Comentario");
+    expect(sheet).toContain("Renovación del cafetal en 2022.");
+  });
+
+  it("prints only on its own farm's sheet, and nothing for a farm without one", async () => {
+    const pages = pagesText(await renderReport({ comments: { F02: comment } }));
+
+    expect(sheetOf(pages, "F01")).not.toContain("Comentario");
+    expect(sheetOf(pages, "F03")).not.toContain("Comentario");
+    expect(pages.filter((page) => page.includes("Acta adjunta."))).toHaveLength(1);
+    const clean = pagesText(await renderReport());
+    expect(clean.some((page) => page.includes("Comentario"))).toBe(false);
+  });
+
+  it("prints a 500-character comment whole", async () => {
+    const long = `${Array.from({ length: 50 }, (_, i) => `palabra${i}`).join(" ")} FINAL`;
+    const t = await tFor("es");
+    const groups = reportLayerGroups(RESULTS, MAPS, CATEGORIES);
+    const lines = printedLines(
+      await layoutPages(
+        FarmSheetPage({
+          farm: F01,
+          groups,
+          categories: CATEGORIES,
+          t,
+          language: "es",
+          runId: RUN.id,
+          comment: long,
+        })
+      )
+    );
+    const printed = lines.map((line) => line.text.trim()).join(" ");
+
+    expect(long.length).toBeGreaterThanOrEqual(490);
+    expect(long.length).toBeLessThanOrEqual(500);
+    expect(printed).toContain("palabra0 palabra1");
+    expect(printed).toContain("palabra49 FINAL");
+  }, 30_000);
 });
 
 describe("the excluded farms section", () => {

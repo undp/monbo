@@ -26,6 +26,7 @@ import {
   mapsWithResults,
 } from "@/utils/layerImages";
 import type { AnalysisRun } from "@/utils/analysisRun";
+import type { ResultComments } from "@/utils/resultComments";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
 import {
@@ -54,6 +55,18 @@ import type {
 //   complete PDF, which would run the tab out of memory: its preview is the first
 //   farm's PDF, and its download is a ZIP built farm by farm (`buildLargeReportZip`).
 
+/** The comments of `farmIds` only, in sorted key order so the selection key is stable. */
+const commentsOf = (
+  comments: ResultComments,
+  farmIds: string[]
+): ResultComments =>
+  Object.fromEntries(
+    [...farmIds]
+      .sort()
+      .filter((id) => id in comments)
+      .map((id) => [id, comments[id]])
+  );
+
 interface Selection {
   /** Identifies the selection: what's rendered for it is reused. */
   key: string;
@@ -67,6 +80,8 @@ interface Selection {
   results: LayerAnalysisMapResults[];
   /** The analysed farms' country alerts, shown on their sheets in every PDF. */
   countryAlerts: CountryAlert[];
+  /** The ticked farms' result comments: each prints on its sheet in every PDF. */
+  comments: ResultComments;
   /** The analysis run the report shows: every PDF of it carries the run. */
   run: AnalysisRun;
   locale: string;
@@ -225,6 +240,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     availableCategories,
     invalidateAnalysis,
     territorialAnalysisParams: { countryAlerts },
+    resultComments,
     analysisRun,
   } = useContext(DataContext);
 
@@ -240,6 +256,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       !results.length
     )
       return null;
+    const comments = commentsOf(
+      resultComments,
+      selectedFarms.map((f) => f.id)
+    );
     const imagesKey = JSON.stringify([
       selectedCountry,
       locale,
@@ -257,6 +277,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         datasetReleaseDate,
       ]),
       countryAlerts,
+      comments, // a comment prints on its farm's sheet
       analysisRun.id, // a PDF prints its run
     ]);
     const farmPages = countFarmPages(selectedFarms, results);
@@ -269,6 +290,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       categories: availableCategories,
       results,
       countryAlerts,
+      comments,
       run: analysisRun,
       locale,
       farmPages,
@@ -281,6 +303,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     countryAlerts,
+    resultComments,
     analysisRun,
     locale,
   ]);
@@ -324,6 +347,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         countryAlerts: s.countryAlerts,
+        comments: s.comments,
         run: s.run,
       });
     },
@@ -356,6 +380,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         countryAlerts: s.countryAlerts,
+        comments: s.comments,
         run: s.run,
       });
     },
@@ -404,6 +429,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
         countryAlerts: s.countryAlerts,
+        comments: s.comments,
         run: s.run,
       });
       const limit = pLimit(20);
