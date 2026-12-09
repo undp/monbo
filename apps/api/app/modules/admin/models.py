@@ -9,7 +9,7 @@ names of the public `LayerCategory` (`GET /categories`), so the admin and the pu
 app read one shape.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -19,6 +19,7 @@ from app.models.categories import (
     LocalizedText,
     ResultLabels,
 )
+from app.models.fields import CustomFieldType, UploadField
 from app.models.maps import CATEGORY_ID_DESCRIPTION
 from app.modules.layers.categories import (
     CATEGORY_ID_PATTERN,
@@ -39,6 +40,7 @@ from app.modules.layers.categories import (
     stored_date,
     years_problem,
 )
+from app.modules.layers.fields import CUSTOM_FIELDS_MAX, EXAMPLE_MAX_LENGTH
 
 YEAR = Field(default=None, ge=YEAR_MIN, le=YEAR_MAX)
 SHORT_TEXT = Field(default=None, max_length=500)
@@ -379,3 +381,60 @@ class JobAccepted(BaseModel):
 class JobCancelled(BaseModel):
     jobId: str
     cancelled: Literal[True]
+
+
+class FieldLabelInput(_Strict):
+    es: str = Field(min_length=1, max_length=LABEL_MAX_LENGTH)
+    en: str = Field(min_length=1, max_length=LABEL_MAX_LENGTH)
+
+
+class FieldExampleInput(_Strict):
+    es: str = Field(min_length=1, max_length=EXAMPLE_MAX_LENGTH)
+    en: str = Field(min_length=1, max_length=EXAMPLE_MAX_LENGTH)
+
+
+class FieldCreate(_Strict):
+    """Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
+    unique in the country and never reused, and returns it."""
+
+    label: FieldLabelInput
+    type: CustomFieldType
+    example: FieldExampleInput | None = None
+
+
+class FieldUpdate(_Strict):
+    """Body of `PUT /admin/fields/{key}`. `enabled` changes only through `PATCH`.
+    `type` is accepted only to refuse a change with 400: it is fixed at creation."""
+
+    label: FieldLabelInput | None = Field(
+        default=None,
+        description="Required for a custom field; null restores a builtin's default.",
+    )
+    example: FieldExampleInput | None = Field(
+        default=None, description="Custom fields only; null removes it."
+    )
+    required: bool
+    inReport: bool
+    type: CustomFieldType | None = None
+
+
+class FieldsOrderInput(_Strict):
+    """Body of `PUT /admin/fields`: the key of every field, each exactly once."""
+
+    order: list[Annotated[str, Field(max_length=30)]] = Field(max_length=64)
+
+
+class AdminUploadFields(BaseModel):
+    """A country's upload fields as the admin sees them: every field in order,
+    enabled or not, and the problems of its `fields.json`."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    fields: list[UploadField]
+    isDefault: bool = Field(
+        description="No file, or an invalid or unreadable one: the default applies"
+    )
+    readable: bool
+    errors: list[str]
+    customFieldsMax: int = CUSTOM_FIELDS_MAX

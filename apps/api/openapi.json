@@ -365,6 +365,66 @@
         "title": "AdminLayer",
         "type": "object"
       },
+      "AdminUploadFields": {
+        "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
+        "properties": {
+          "customFieldsMax": {
+            "default": 10,
+            "title": "Customfieldsmax",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "isDefault": {
+            "description": "No file, or an invalid or unreadable one: the default applies",
+            "title": "Isdefault",
+            "type": "boolean"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fields",
+          "isDefault",
+          "readable",
+          "errors",
+          "customFieldsMax"
+        ],
+        "title": "AdminUploadFields",
+        "type": "object"
+      },
       "AnalysisUsage": {
         "properties": {
           "errors": {
@@ -1712,6 +1772,166 @@
           "details"
         ],
         "title": "FarmToValidate",
+        "type": "object"
+      },
+      "FieldCreate": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,\nunique in the country and never reused, and returns it.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "$ref": "#/components/schemas/FieldLabelInput"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "type"
+        ],
+        "title": "FieldCreate",
+        "type": "object"
+      },
+      "FieldExampleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldExampleInput",
+        "type": "object"
+      },
+      "FieldLabelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldLabelInput",
+        "type": "object"
+      },
+      "FieldUpdate": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields/{key}`. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom fields only; null removes it."
+          },
+          "inReport": {
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldLabelInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a custom field; null restores a builtin's default."
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "required",
+          "inReport"
+        ],
+        "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FieldsOrderInput": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields`: the key of every field, each exactly once.",
+        "properties": {
+          "order": {
+            "items": {
+              "maxLength": 30,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Order",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "FieldsOrderInput",
         "type": "object"
       },
       "GenerateImageBody": {
@@ -3909,6 +4129,277 @@
           }
         ],
         "summary": "Update Category",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields": {
+      "get": {
+        "description": "Every field of the session's country in order, enabled or not, like\n`GET /fields`. `isDefault` is true when the country has no file or its file is\ninvalid or unreadable; `readable` and `errors` report the file's problems.",
+        "operationId": "list_fields_admin_fields_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved or the country already uses it, disabled\nfields included. 400 at the 10th custom field plus one or a repeated label.",
+        "operationId": "create_field_admin_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once. 400 naming the keys that are\nmissing, unknown or repeated.",
+        "operationId": "reorder_fields_admin_fields_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldsOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reorder Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields/{key}": {
+      "patch": {
+        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field can't be disabled (400).",
+        "operationId": "set_field_enabled_admin_fields__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Set Field Enabled Admin Fields  Key  Patch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Field Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Replace a builtin or custom field's `required` and `inReport`, and its `label`\nand `example` where it has them: a custom field has a label (required) and may\nhave an example; `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400), `enabled`\nchanges only through `PATCH`, and a core field only changes position (400).",
+        "operationId": "update_field_admin_fields__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Update Field Admin Fields  Key  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Field",
         "tags": [
           "Admin Module"
         ]

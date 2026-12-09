@@ -307,3 +307,69 @@ class TestFixture:
     def test_the_web_fixture_equals_the_default(self):
         assert WEB_FIELDS_FIXTURE_PATH is not None
         assert WEB_FIELDS_FIXTURE_PATH.read_text(encoding="utf-8") == render()
+
+
+class TestUpdateFields:
+    def test_never_writes_what_readers_reject(self, country_root):
+        country_root.register("CO")
+        store = country_root.store("CO")
+        write_fields(country_root, [custom()])
+        before = (country_root.root / "CO" / "fields.json").read_bytes()
+        with pytest.raises(ValueError):
+            store.update_fields(lambda raw: [*raw, custom()])
+        assert (country_root.root / "CO" / "fields.json").read_bytes() == before
+
+    def test_materialises_the_missing_core_and_builtin_entries(self, country_root):
+        country_root.register("CO")
+        store = country_root.store("CO")
+        seen: list[list[dict]] = []
+
+        def mutate(raw):
+            seen.append(raw)
+            return [*raw, custom()]
+
+        file = store.update_fields(mutate)
+        assert [entry["id"] for entry in seen[0]] == DEFAULT_IDS
+        stored = json.loads((country_root.root / "CO" / "fields.json").read_text())
+        assert [entry["id"] for entry in stored] == [*DEFAULT_IDS, "lote"]
+        assert ids(file.fields) == [*DEFAULT_IDS, "lote"]
+        assert not file.is_default
+
+    def test_mutator_sees_unlisted_entries_after_the_listed_ones(self, country_root):
+        country_root.register("CO")
+        store = country_root.store("CO")
+        write_fields(country_root, [custom(), {"id": "producer"}])
+        seen: list[list[dict]] = []
+        store.update_fields(lambda raw: seen.append(raw) or raw)
+        assert [e["id"] for e in seen[0]][:2] == ["lote", "producer"]
+        assert len(seen[0]) == len(DEFAULT_IDS) + 1
+
+    def test_refuses_an_invalid_file(self, country_root):
+        from app.modules.layers.store import FieldsInvalid
+
+        country_root.register("CO")
+        write_fields(country_root, [custom(), custom()])
+        with pytest.raises(FieldsInvalid) as raised:
+            country_root.store("CO").update_fields(lambda raw: raw)
+        assert "repeated" in raised.value.errors[0]
+
+    def test_refuses_an_unreadable_file(self, country_root):
+        from app.modules.layers.store import FieldsUnreadable
+
+        country_root.register("CO")
+        write_fields(country_root, "{")
+        with pytest.raises(FieldsUnreadable):
+            country_root.store("CO").update_fields(lambda raw: raw)
+
+    def test_the_next_read_comes_from_the_written_version(
+        self, country_root, monkeypatch
+    ):
+        country_root.register("CO")
+        store = country_root.store("CO")
+        store.update_fields(lambda raw: [*raw, custom()])
+
+        def fail(*args, **kwargs):
+            raise AssertionError("the file was read again")
+
+        monkeypatch.setattr(builtins, "open", fail)
+        assert ids(store.read_fields().fields)[-1] == "lote"

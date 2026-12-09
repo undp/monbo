@@ -1,0 +1,306 @@
+"""Upload field administration: list, create, edit, enable/disable and reorder a
+country's fields (`fields.json`).
+
+Every route acts on the country of the admin session. Fields are never deleted and
+keys are never reused or changed, because saved templates and reports refer to them.
+Core fields only change position. Writes go through `LayerStore.update_fields`, which
+keeps every other entry of the file as stored and never overwrites a file that can't
+be read or is invalid.
+"""
+
+import re
+import unicodedata
+from collections import Counter
+from typing import Annotated, Callable
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+
+from app.models.fields import CustomUploadField, UploadField
+from app.modules.layers.fields import (
+    BUILTIN_FIELD_IDS,
+    CORE_FIELD_IDS,
+    CUSTOM_FIELDS_MAX,
+    RESERVED_CUSTOM_KEYS,
+    SINGLE_COLUMN_BUILTINS,
+    FieldsFile,
+    parse_fields,
+)
+from app.modules.layers.store import FieldsInvalid, FieldsUnreadable, LayerStore
+from app.modules.maps.helpers import to_public_field
+
+from .auth import Session, logger, require_admin
+from .helpers import country_store
+from .models import (
+    AdminUploadFields,
+    EnabledInput,
+    FieldCreate,
+    FieldLabelInput,
+    FieldsOrderInput,
+    FieldUpdate,
+)
+
+router = APIRouter()
+
+# Wider than the custom key pattern, so a core id (`productionDate`) reaches the
+# handler and gets the readable 400 instead of a 422.
+FieldKey = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,29}$")]
+
+CUSTOM_KEY_MAX_LENGTH = 10
+# The key of a field whose Spanish label has no letter to start one with.
+FALLBACK_FIELD_KEY = "field"
+_FIXED_IDS = frozenset(id.lower() for id in CORE_FIELD_IDS | BUILTIN_FIELD_IDS)
+
+Mutator = Callable[[list[dict]], list[dict]]
+
+
+def _slug(label: str) -> str:
+    text = unicodedata.normalize("NFD", label)
+    text = "".join(char for char in text if not unicodedata.combining(char)).lower()
+    text = re.sub(r"[^a-z0-9]+", "_", text)
+    text = re.sub(r"^[^a-z]+", "", text)
+    return text[:CUSTOM_KEY_MAX_LENGTH].rstrip("_") or FALLBACK_FIELD_KEY
+
+
+def new_field_key(label_es: str, taken: set[str]) -> str:
+    """The key of a new field, from its Spanish label ("Certificación RFA" →
+    `certificac`): lowercase ASCII, at most 10 characters, with `_2`, `_3`... when
+    reserved or in `taken` (compared in lowercase)."""
+    base = _slug(label_es)
+    unavailable = {key.lower() for key in taken} | RESERVED_CUSTOM_KEYS | _FIXED_IDS
+    candidate, number = base, 1
+    while candidate in unavailable:
+        number += 1
+        suffix = f"_{number}"
+        candidate = base[: CUSTOM_KEY_MAX_LENGTH - len(suffix)].rstrip("_") + suffix
+    return candidate
+
+
+def _bad_request(detail: str) -> HTTPException:
+    return HTTPException(status_code=400, detail=detail)
+
+
+def _normalized(label: str) -> str:
+    return label.strip().casefold()
+
+
+def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -> None:
+    """A label can't repeat another field's, in either language: the template's
+    headers are matched by label."""
+    wanted = {_normalized(label.es), _normalized(label.en)}
+    for other in effective:
+        if other["id"] == key:
+            continue
+        used = {_normalized(other["label"]["es"]), _normalized(other["label"]["en"])}
+        if wanted & used:
+            raise _bad_request(f"The label is already used by field '{other['id']}'")
+
+
+def _find(effective: list[dict], key: str) -> dict:
+    for field in effective:
+        if field["id"] == key:
+            return field
+    raise HTTPException(status_code=404, detail="Field not found")
+
+
+def _refuse_core(field: dict) -> None:
+    if field["kind"] == "core":
+        raise _bad_request(
+            f"'{field['id']}' is a core field: only its position can change"
+        )
+
+
+def _replace(raw: list[dict], key: str, changes: dict, drop: tuple = ()) -> list[dict]:
+    """`raw` with the entry `key` merged with `changes` (minus `drop`): the other
+    entries, and the unknown keys of this one, stay as stored."""
+    return [
+        (
+            {k: v for k, v in {**entry, **changes}.items() if k not in drop}
+            if entry["id"] == key
+            else entry
+        )
+        for entry in raw
+    ]
+
+
+def _write(store: LayerStore, mutate: Mutator) -> FieldsFile:
+    try:
+        return store.update_fields(mutate)
+    except (FieldsUnreadable, FieldsInvalid) as error:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{error}: it must be fixed on the share before fields can be "
+            "edited",
+        ) from error
+    except ValueError as error:
+        raise _bad_request(str(error)) from error
+
+
+def _public(file: FieldsFile, key: str) -> UploadField:
+    return to_public_field(_find(file.fields, key))
+
+
+def _admin_fields(file: FieldsFile) -> AdminUploadFields:
+    return AdminUploadFields(
+        fields=[to_public_field(field) for field in file.fields],
+        isDefault=file.is_default,
+        readable=file.readable,
+        errors=file.errors,
+    )
+
+
+@router.get("", response_model=AdminUploadFields)
+def list_fields(session: Session = Depends(require_admin)):
+    """
+    Every field of the session's country in order, enabled or not, like
+    `GET /fields`. `isDefault` is true when the country has no file or its file is
+    invalid or unreadable; `readable` and `errors` report the file's problems.
+    """
+    return _admin_fields(country_store(session).read_fields())
+
+
+@router.post("", response_model=CustomUploadField, status_code=201)
+def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
+    """
+    Create a custom field in the session's country, enabled, not required, in the
+    report and at the end of the list. The API makes its permanent key from the
+    Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
+    `_2`, `_3`... when it is reserved or the country already uses it, disabled
+    fields included. 400 at the 10th custom field plus one or a repeated label.
+    """
+    store = country_store(session)
+    created: dict = {}
+
+    def mutate(raw: list[dict]) -> list[dict]:
+        effective = parse_fields(raw).fields
+        if sum(1 for field in effective if field["kind"] == "custom") >= (
+            CUSTOM_FIELDS_MAX
+        ):
+            raise _bad_request(
+                f"A country can have at most {CUSTOM_FIELDS_MAX} custom fields"
+            )
+        _check_label_free(effective, "", body.label)
+        used = {entry["id"].lower() for entry in raw}
+        entry = {
+            "id": new_field_key(body.label.es, used),
+            "type": body.type,
+            "label": body.label.model_dump(),
+            "enabled": True,
+            "required": False,
+            "in_report": True,
+        }
+        if body.example is not None:
+            entry["example"] = body.example.model_dump()
+        created.update(entry)
+        return [*raw, entry]
+
+    file = _write(store, mutate)
+    logger.info("Admin created field %s in %s", created["id"], session.country)
+    return _public(file, created["id"])
+
+
+@router.put("", response_model=AdminUploadFields)
+def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_admin)):
+    """
+    Store the fields in `order`: the key of every field of the country, core and
+    builtin included, enabled or not, each exactly once. 400 naming the keys that are
+    missing, unknown or repeated.
+    """
+    store = country_store(session)
+
+    def mutate(raw: list[dict]) -> list[dict]:
+        current = [entry["id"] for entry in raw]
+        repeated = sorted(key for key, n in Counter(body.order).items() if n > 1)
+        missing = [key for key in current if key not in body.order]
+        unknown = sorted(set(body.order) - set(current))
+        if repeated or missing or unknown:
+            problems = [
+                f"{name}: {', '.join(keys)}"
+                for name, keys in (
+                    ("missing", missing),
+                    ("unknown", unknown),
+                    ("repeated", repeated),
+                )
+                if keys
+            ]
+            raise _bad_request(
+                "The order must list every field exactly once ("
+                + "; ".join(problems)
+                + ")"
+            )
+        position = {key: index for index, key in enumerate(body.order)}
+        return sorted(raw, key=lambda entry: position[entry["id"]])
+
+    file = _write(store, mutate)
+    logger.info("Admin reordered fields in %s", session.country)
+    return _admin_fields(file)
+
+
+@router.put("/{key}", response_model=UploadField)
+def update_field(
+    key: FieldKey, body: FieldUpdate, session: Session = Depends(require_admin)
+):
+    """
+    Replace a builtin or custom field's `required` and `inReport`, and its `label`
+    and `example` where it has them: a custom field has a label (required) and may
+    have an example; `region` and `association` may have a label (null restores the
+    default); `documents` has neither. The type is fixed at creation (400), `enabled`
+    changes only through `PATCH`, and a core field only changes position (400).
+    """
+    store = country_store(session)
+
+    def mutate(raw: list[dict]) -> list[dict]:
+        effective = parse_fields(raw).fields
+        field = _find(effective, key)
+        _refuse_core(field)
+        if body.label is not None:
+            _check_label_free(effective, key, body.label)
+        changes: dict = {"required": body.required, "in_report": body.inReport}
+        drop: tuple = ()
+        if field["kind"] == "custom":
+            if body.type is not None and body.type != field["type"]:
+                raise _bad_request(f"The type of '{key}' can't change")
+            if body.label is None:
+                raise _bad_request(f"'{key}' is a custom field: it needs a label")
+            changes["label"] = body.label.model_dump()
+            if body.example is None:
+                drop = ("example",)
+            else:
+                changes["example"] = body.example.model_dump()
+        else:
+            if body.type is not None:
+                raise _bad_request(f"'{key}' is a builtin field: it has no type")
+            if body.example is not None:
+                raise _bad_request(f"'{key}' is a builtin field: it has no example")
+            if key not in SINGLE_COLUMN_BUILTINS:
+                if body.label is not None:
+                    raise _bad_request(f"'{key}' has no label to change")
+            elif body.label is None:
+                drop = ("label",)
+            else:
+                changes["label"] = body.label.model_dump()
+        return _replace(raw, key, changes, drop)
+
+    file = _write(store, mutate)
+    logger.info("Admin updated field %s in %s", key, session.country)
+    return _public(file, key)
+
+
+@router.patch("/{key}", response_model=UploadField)
+def set_field_enabled(
+    key: FieldKey, body: EnabledInput, session: Session = Depends(require_admin)
+):
+    """
+    Enable or disable a builtin or custom field. A disabled field stays in the list
+    with `required` and `inReport` false. A core field can't be disabled (400).
+    """
+    store = country_store(session)
+
+    def mutate(raw: list[dict]) -> list[dict]:
+        _refuse_core(_find(parse_fields(raw).fields, key))
+        return _replace(raw, key, {"enabled": body.enabled})
+
+    file = _write(store, mutate)
+    logger.info(
+        "Admin set field %s enabled=%s in %s", key, body.enabled, session.country
+    )
+    return _public(file, key)
