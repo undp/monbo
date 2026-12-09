@@ -76,7 +76,7 @@ describe("configurableFieldRows", () => {
     });
   });
 
-  it.each([{}, { rfa: "  " }, { rfa: "" }])(
+  it.each<Record<string, string>>([{}, { rfa: "  " }, { rfa: "" }])(
     "skips a custom field without a value (%j)",
     (attributes) => {
       expect(rowsOf({ ...bare, attributes }, withField(custom()))).toEqual([]);
