@@ -93,6 +93,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
     setReportGenerationParams,
     availableCategories,
   } = useContext(DataContext);
+  const { resultComments } = useContext(DataContext);
   const { isLarge, farmCount } = useContext(ReportContext);
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { openSnackbar } = useContext(SnackbarContext);
@@ -140,7 +141,8 @@ export const DownloadFormatModal: React.FC<Props> = ({
           selectedMaps,
           availableCategories,
           t,
-          i18n.language
+          i18n.language,
+          resultComments
         ),
         "report.geojson"
       );
@@ -156,6 +158,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
     selectedMaps,
     territorialAnalysisResults,
     availableCategories,
+    resultComments,
     downloadGeoJson,
     openSnackbar,
     t,

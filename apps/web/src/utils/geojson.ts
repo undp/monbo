@@ -10,6 +10,7 @@ import {
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { TFunction } from "i18next";
 import { layerResultColumns } from "./layerCategories";
+import type { ResultComments } from "./resultComments";
 
 const toPositions = (ring: Coordinates[]) => ring.map(({ lng, lat }) => [lng, lat]);
 
@@ -111,7 +112,7 @@ export const generateGeoJsonFarmsDataWithPolygonsValidation = (
 /**
  * The farms as GeoJSON, each with two properties per analysed layer (its finding and
  * its result, read with the layer's category), named in the user's language after
- * the category and the layer.
+ * the category and the layer. A farm with a comment gets it as one more property.
  */
 export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   farmsData: FarmData[],
@@ -122,7 +123,8 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   availableMaps: MapData[],
   categories: LayerCategory[],
   t: TFunction,
-  language?: string
+  language?: string,
+  comments: ResultComments = {}
 ) => {
   const columns = layerResultColumns(
     territorialAnalysisResults,
@@ -144,7 +146,13 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
       return {
         ...feature,
         geometry: toTracesGeometry(feature.geometry),
-        properties: { ...feature.properties, ...results },
+        properties: {
+          ...feature.properties,
+          ...results,
+          ...(comments[farm.id]
+            ? { [t("common:layerResults:commentHeader")]: comments[farm.id] }
+            : {}),
+        },
       };
     }),
   };

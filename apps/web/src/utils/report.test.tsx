@@ -1145,6 +1145,27 @@ describe("a layer's references", () => {
     expect(printed(gfwUrl)).toBe(gfwUrl);
     expect(links.length).toBeGreaterThan(2);
   });
+
+  it("never carry a farm's comment in the GeoJSON link", async () => {
+    const t = await tFor("es");
+    const tree = pdfTree(
+      FarmSheetPage({
+        farm: F01,
+        groups: reportLayerGroups(RESULTS, MAPS, CATEGORIES),
+        categories: CATEGORIES,
+        t,
+        language: "es",
+        runId: RUN.id,
+        comment: "Acta reservada",
+      })
+    );
+    const geojson = findAll(tree, "LINK").filter(({ props }) =>
+      String(props.src).includes("content=")
+    );
+    expect(geojson).toHaveLength(1);
+    const content = String(geojson[0].props.src).split("content=")[1];
+    expect(decodeURIComponent(content)).not.toContain("Acta reservada");
+  });
 });
 
 describe("a sublist or a heading in the considerations", () => {

@@ -228,7 +228,10 @@ const validationSheets = async (locale: TestLocale) => {
   );
 };
 
-const layerSheets = async (locale: TestLocale) => {
+const layerSheets = async (
+  locale: TestLocale,
+  comments: Record<string, string> = {}
+) => {
   const { t } = await createTestI18n(locale);
   return buildLayerSheets(
     FARMS,
@@ -251,7 +254,8 @@ const layerSheets = async (locale: TestLocale) => {
     [LAYER, FRONTIER_LAYER],
     [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()],
     t,
-    locale
+    locale,
+    comments
   );
 };
 
@@ -399,6 +403,32 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(results(secondFarm).slice(2)).toEqual(
       { es: ["Sin dato", "Sin dato"], en: ["No data", "No data"] }[locale]
     );
+  });
+
+  it("ends the headers with Comment and each farm's row with its comment", async () => {
+    const sheets = await layerSheets(locale, { [FARMS[0].id]: "Acta reservada" });
+    const [, headers, , first, second] = Object.values(sheets)[0].rows;
+    expect(headers[headers.length - 1]).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(first[first.length - 1]).toBe("Acta reservada");
+    expect(second[second.length - 1]).toBe("");
+    expect(first).toHaveLength(headers.length);
+  });
+
+  it("writes the same columns and rows as before when no farm has a comment", async () => {
+    const plain = Object.values(await layerSheets(locale))[0].rows;
+    const blank = Object.values(await layerSheets(locale, { OTHER: "x" }))[0].rows;
+    expect(blank).toEqual(plain);
+    expect(plain[1]).toHaveLength(TEMPLATE_COLUMNS.length + 4);
+  });
+
+  it("uploads the export with comments again with every farm", async () => {
+    const sheets = await layerSheets(locale, { [FARMS[0].id]: "Acta reservada" });
+    expect(await upload(sheets, locale)).toEqual({
+      data: UPLOADED,
+      errorMessages: [],
+      rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
+      rowsWithCoordinates: UPLOADED.length,
+    });
   });
 
   it("writes a farm smaller than the layer's pixel as not assessable, in both cells", async () => {
