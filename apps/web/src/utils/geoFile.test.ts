@@ -60,8 +60,11 @@ const toRows = async (
 };
 
 /** A farm exported by Monbo's GeoJSON download, as /farms/import reads it back. */
-const exported = (farm: Parameters<typeof generateGeoJsonFeature>[0]) => {
-  const { properties, geometry } = generateGeoJsonFeature(farm);
+const exported = (
+  farm: Parameters<typeof generateGeoJsonFeature>[0],
+  fields: UploadField[] | null = null
+) => {
+  const { properties, geometry } = generateGeoJsonFeature(farm, fields);
   return feature(properties as ImportedFeature["properties"], {
     geometryType: geometry.type,
   });
@@ -101,6 +104,45 @@ describe("geoFeaturesToFarmRows", () => {
         farmCoordinates: POLYGON_WKT,
       },
     ]);
+  });
+
+  it("reads back the custom fields a GeoJSON exported with the country's fields carries", async () => {
+    const fields: UploadField[] = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "cert_rfa", required: true }),
+      makeCustomField({
+        id: "arboles",
+        type: "number",
+        label: { es: "Árboles", en: "Trees" },
+      }),
+      makeCustomField({
+        id: "certdate",
+        type: "date",
+        label: { es: "Fecha certificación", en: "Certification date" },
+      }),
+    ];
+    const farm = makePolygonFarm({
+      id: "F07",
+      attributes: { cert_rfa: "RFA-123", arboles: 1250.5, certdate: "2024-05-02" },
+    });
+    // The export writes an optional field the farm doesn't have as "".
+    const without = makePolygonFarm({
+      id: "F08",
+      attributes: { cert_rfa: "RFA-9" },
+    });
+
+    const { data, errorMessages } = await toRows(
+      [exported(farm, fields), exported(without, fields)],
+      { fields }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({
+      cert_rfa: "RFA-123",
+      arboles: 1250.5,
+      certdate: "2024-05-02",
+    });
+    expect(data[1].attributes).toEqual({ cert_rfa: "RFA-9" });
   });
 
   it.each(["0", 0])("reads an Area of %j, as old exports wrote it, as missing", async (Area) => {

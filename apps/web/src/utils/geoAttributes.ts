@@ -53,7 +53,9 @@ const documentNames = (geoFile: string, shapefile: string): GeoAttributeNames =>
  * for the Excel template's columns. Names are matched ignoring case and surrounding
  * spaces; when several are present, the first one with a value wins, in this order.
  * A GeoJSON exported by Monbo (download.ts::getRowCommonDataAsObject) uses these
- * names, so it can be uploaded again as is.
+ * names and writes each custom field in the report under its key, which
+ * geoAttributeColumns accepts, so it can be uploaded again as is. It carries no
+ * documents and no custom field kept out of the report: the Excel export does.
  */
 export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = {
   id: { geoFile: "id", shapefile: "ID", aliases: [], mandatory: false },
