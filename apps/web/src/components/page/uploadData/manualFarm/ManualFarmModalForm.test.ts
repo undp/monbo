@@ -297,6 +297,10 @@ describe("a custom field in the form", () => {
       });
     });
 
+    it("reads an ambiguous number in the page's locale instead of rejecting it", async () => {
+      expect((await check("number", "1.200")).row!.attributes).toEqual({ x: 1200 });
+    });
+
     it.each([
       ["number", "abc", "number"],
       ["link", "javascript:alert(1)", "url"],

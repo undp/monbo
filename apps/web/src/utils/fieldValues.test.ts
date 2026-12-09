@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   echoFieldValue,
   formatFieldValue,
+  isAmbiguousNumber,
   isHttpUrl,
   readCustomValue,
 } from "./fieldValues";
@@ -81,7 +82,43 @@ describe("formatFieldValue", () => {
   });
 });
 
+describe("isAmbiguousNumber", () => {
+  it.each(["1.200", "12,500", "-3.400", " 1.200 ", "123.456", "1 .200"])(
+    "is true for %j",
+    (text) => {
+      expect(isAmbiguousNumber(text)).toBe(true);
+    }
+  );
+
+  it.each([
+    "1200.5",
+    "1.5",
+    "0.500",
+    "1200.500",
+    "1.200,5",
+    "1,200.5",
+    "1200",
+    "1.2000",
+    "",
+    1200,
+    null,
+    undefined,
+  ])("is false for %j", (value) => {
+    expect(isAmbiguousNumber(value)).toBe(false);
+  });
+});
+
 describe("readCustomValue", () => {
+  it("flags a number text with one separator and three digits as ambiguous", () => {
+    expect(readCustomValue("1.200", "number", "es")).toEqual({ kind: "ambiguous" });
+    expect(readCustomValue("1,200", "number", "en")).toEqual({ kind: "ambiguous" });
+    expect(readCustomValue("1.234,5", "number", "es")).toEqual({
+      kind: "value",
+      value: "1.234,5",
+    });
+    expect(readCustomValue(1200, "number", "es")).toEqual({ kind: "value", value: 1200 });
+  });
+
   it("reads a number as the page language writes it", () => {
     expect(readCustomValue("1.234,5", "number", "es")).toEqual({
       kind: "value",

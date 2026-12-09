@@ -88,6 +88,7 @@
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
     "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país.",
     "missingColumn": "Falta la columna obligatoria «{{column}}». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en la fila {{row}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
@@ -113,6 +114,7 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en el {{feature}}",
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en el {{feature}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en el {{feature}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en el {{feature}}",
     "issues": {

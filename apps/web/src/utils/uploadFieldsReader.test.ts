@@ -434,3 +434,58 @@ describe("mandatoryColumns", () => {
     expect(mandatoryColumns(fields, "coordinates")).not.toContain("association");
   });
 });
+
+describe("ambiguous text numbers", () => {
+  const withCell = (locale: TestLocale, header: string, value: unknown) => {
+    const headers = [...HEADERS[locale]];
+    const row = farm("F1");
+    row[headers.indexOf(header)] = value;
+    return read(sheetFile(headers, [row]), null, locale);
+  };
+
+  it("rejects a production quantity written as the text 1.200, naming column, value and row", async () => {
+    const { errorMessages, rowProblems } = await withCell(
+      "en",
+      "Production quantity",
+      "1.200"
+    );
+
+    expect(errorMessages).toEqual([
+      '"Production Quantity" (1.200) in row 4 can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).',
+    ]);
+    expect(rowProblems[0].errors).toHaveLength(1);
+  });
+
+  it("rejects an area written as the text 2,500 in a Spanish page", async () => {
+    const { errorMessages } = await withCell("es", "Superficie [hectáreas]", "2,500");
+
+    expect(errorMessages).toEqual([
+      "«Superficie [hectáreas]» (2,500) en la fila 4 puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    ]);
+  });
+
+  it("rejects a custom number text of 1.200 as ambiguous, not invalid", async () => {
+    const field = custom("campo", "number", "Mi campo");
+    const headers = [...HEADERS.es, "Mi campo"];
+
+    const { errorMessages, data } = await read(
+      sheetFile(headers, [farm("F1", ["1.200"])]),
+      fieldsWith([field])
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("Mi campo");
+    expect(errorMessages[0]).toContain("separador de miles");
+    expect(errorMessages[0]).not.toContain("Valor inválido");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("accepts a number cell and a plain decimal text", async () => {
+    const cell = await withCell("es", "Cantidad producción", 1200);
+    const text = await withCell("en", "Production quantity", "1200.5");
+
+    expect(cell.errorMessages).toEqual([]);
+    expect(cell.data[0].productionQuantity).toBe(1200);
+    expect(text.errorMessages).toEqual([]);
+  });
+});

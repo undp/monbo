@@ -2,7 +2,12 @@ import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
 import { getCountryName } from "@/utils/countries";
-import { echoFieldValue, readCustomValue } from "@/utils/fieldValues";
+import {
+  AMBIGUOUS_CORE_COLUMNS,
+  echoFieldValue,
+  isAmbiguousNumber,
+  readCustomValue,
+} from "@/utils/fieldValues";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -977,7 +982,17 @@ export const loadExcelFileFarmsData = async (
 
     const rowNumber = index + 4;
     const customValues: Record<string, string | number> = {};
-    const problems: string[] = [];
+    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
+      isAmbiguousNumber(newRow[key])
+    );
+    const problems: string[] = ambiguousCore.map((key) =>
+      t("common:parseFileError:ambiguousNumber", {
+        field: columnHeader(key),
+        value: echoFieldValue(newRow[key]),
+        row: rowNumber,
+        ...AS_TEXT,
+      })
+    );
     customFields.forEach((field, column) => {
       const cell = customCells[column];
       const read = readCustomValue(cell, field.type, language);
@@ -992,6 +1007,15 @@ export const loadExcelFileFarmsData = async (
           t("common:parseFileError:fieldTooLong", {
             field: label,
             max: read.max,
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      } else if (read.kind === "ambiguous") {
+        problems.push(
+          t("common:parseFileError:ambiguousNumber", {
+            field: label,
+            value: echoFieldValue(cell),
             row: rowNumber,
             ...AS_TEXT,
           })
