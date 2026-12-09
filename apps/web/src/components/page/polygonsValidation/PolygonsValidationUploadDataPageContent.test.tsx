@@ -77,6 +77,7 @@ const AFTER: ValidateFarmsResponse = {
 
 const setFarmsSourcesRevision = vi.fn();
 const setReportGenerationParams = vi.fn();
+const setResultComments = vi.fn();
 const openSnackbar = vi.fn();
 
 /** The page over real farms and results state, as the flow keeps them. */
@@ -102,6 +103,7 @@ const Harness = () => {
           uploadSourcesRevision: 7,
           setFarmsSourcesRevision,
           setReportGenerationParams,
+          setResultComments,
         })}
       >
         <PolygonsValidationUploadDataPageContent />
@@ -208,6 +210,8 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     // The new farms are set, without the results of the earlier ones
     expect(flowState().farms).toEqual(["A", "B", "N"]);
     expect(flowState().results).toBeNull();
+    // ...nor their comments
+    expect(setResultComments).toHaveBeenCalledWith({});
 
     vi.mocked(validatePolygons).mockResolvedValueOnce(AFTER);
     await upload();
@@ -235,7 +239,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     expect(openSnackbar).toHaveBeenCalledWith({
       message: "Validación lista: 1 listo, 3 por revisar",
-      type: "warning",
+      type: "info",
     });
     const messages = openSnackbar.mock.calls.map(([{ message }]) => message);
     expect(messages.filter((message) => /^Validación lista/.test(message))).toHaveLength(1);

@@ -20,6 +20,7 @@ import { FarmData } from "@/interfaces/Farm";
 import type { ExcludedFarm } from "@/utils/analysisExclusions";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { UploadSource } from "@/utils/uploadSources";
+import type { ResultComments } from "@/utils/resultComments";
 import {
   LayerAnalysisMapResults,
   MapData,
@@ -138,6 +139,9 @@ export interface DataContextValue {
   /** The last flow page opened, without its locale ("/report-generation"); null before any. */
   lastFlowPath: string | null;
   setLastFlowPath: Dispatch<SetStateAction<string | null>>;
+  /** The user's comment on each polygon's results, by farm ID. */
+  resultComments: ResultComments;
+  setResultComments: Dispatch<SetStateAction<ResultComments>>;
   // Drops the loaded farms, every result and the analysis and report params.
   resetAnalysis: () => void;
 }
@@ -240,6 +244,8 @@ export const DataContext = createContext<DataContextValue>({
   setFarmsSourcesRevision: () => {},
   lastFlowPath: null,
   setLastFlowPath: () => {},
+  resultComments: {},
+  setResultComments: () => {},
   resetAnalysis: () => {},
 });
 
@@ -260,7 +266,8 @@ type KeptKey =
   | "uploadSources"
   | "uploadSourcesRevision"
   | "farmsSourcesRevision"
-  | "lastFlowPath";
+  | "lastFlowPath"
+  | "resultComments";
 const keptState: Partial<Pick<DataContextValue, KeptKey>> = {};
 
 // The texts of each layer seen in each UI language, so an analysed layer that is
@@ -323,6 +330,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     );
 
   const [analysisDraft, setAnalysisDraft] = useKeptState("analysisDraft", null);
+
+  const [resultComments, setResultComments] = useKeptState("resultComments", {});
 
   const [territorialAnalysisResults, setTerritorialAnalysisResults] =
     useKeptState("territorialAnalysisResults", null);
@@ -443,7 +452,9 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setUploadSources([]);
     setFarmsSourcesRevision(null);
     setLastFlowPath(null);
+    setResultComments({});
   }, [
+    setResultComments,
     setLastFlowPath,
     setUploadSources,
     setFarmsSourcesRevision,
@@ -815,6 +826,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       setFarmsSourcesRevision,
       lastFlowPath,
       setLastFlowPath,
+      resultComments,
+      setResultComments,
       resetAnalysis,
     };
   }, [
@@ -856,6 +869,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setFarmsSourcesRevision,
     lastFlowPath,
     setLastFlowPath,
+    resultComments,
+    setResultComments,
     resetAnalysis,
   ]);
 

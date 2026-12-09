@@ -12,6 +12,13 @@
     "chooseLayers": "Choose layers",
     "analyze": "Analyze",
     "noLayerReason": "Choose at least one layer.",
+    "discardComments": {
+      "title": "Comments will be discarded",
+      "description_one": "{{count}} polygon has a comment. A new analysis changes the results they justify, so they will be deleted.",
+      "description_other": "{{count}} polygons have a comment. A new analysis changes the results they justify, so they will be deleted.",
+      "cancel": "Cancel",
+      "confirm": "Analyze and discard"
+    },
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",
@@ -64,15 +71,8 @@
   },
   "results": {
     "totalNoObservations": "Total with no findings",
-    "summaryLabel": "Summary by category",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
-    "okOfTotal": "{{ok}} of {{total}}",
-    "flaggedCount": "{{count}} with findings",
-    "noDataCount": "{{count}} no data",
-    "noDataRule": "A farm has no data in this category when none of its layers flags it and at least one has no result for it.",
-    "noDataFarms": "Farms: {{ids}}",
-    "noDataMore": "and {{count}} more",
     "title": "Territorial analysis results",
     "subtitle": "{{polygons}} crossed with {{layers}} of {{country}}.",
     "polygonCount_one": "{{count}} polygon",
@@ -84,7 +84,25 @@
     "byPolygonTitle": "Result by polygon and layer",
     "byPolygonSubtitle": "Share of the polygon that falls in each layer.",
     "seeOnMap": "See on the map",
-    "seeTable": "See table"
+    "seeTable": "See table",
+    "comment": {
+      "column": "Comment",
+      "add": "+ Add",
+      "addLabel": "Add a comment to polygon {{id}}",
+      "editLabel": "Edit the comment of polygon {{id}}",
+      "withComment": "With comment",
+      "withoutComment": "Without comment",
+      "modalTitle": "Comment · Polygon no. {{id}}",
+      "modalSubtitle": "{{producer}} — it goes in this polygon's sheet of the report",
+      "resultsTitle": "Results for this polygon",
+      "fieldLabel": "Comment",
+      "placeholder": "Write your comment here",
+      "helper": "Justify or give context to the result.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Delete comment",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",
@@ -105,9 +123,6 @@
   },
   "mapFilters": "Filter by result",
   "footer": {
-    "ok": "with no findings",
-    "flagged": "with findings",
-    "unknown": "no data",
     "toReport": "Go to the report"
   }
 }

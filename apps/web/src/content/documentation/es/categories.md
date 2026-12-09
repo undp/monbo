@@ -13,7 +13,7 @@ Cada categoría tiene nombre, ícono, color, umbral y los textos de sus dos resu
 
 ### ¿Cuándo una finca tiene observaciones?
 
-Cuando su observación supera el umbral de la categoría. Si no, queda **sin observaciones**, con el texto de la categoría, como "Sin pérdida detectada". Es un hallazgo técnico sobre lo que las capas detectaron en su período: concluir que el riesgo es despreciable corresponde al operador, no a Monbo. Sin umbral propio, se usa el general, {{deforestationThreshold}}. Una finca **sin dato** (N/D) no queda ni con ni sin observaciones (ver [Cómo calculamos](#calculation)).
+Cuando su observación supera el umbral de la categoría. Si no, queda **sin observaciones**, con el texto de la categoría, como "Sin pérdida detectada". Es un hallazgo técnico sobre lo que las capas detectaron en su período: concluir que el riesgo es despreciable corresponde al operador, no a Monbo. Sin umbral propio, se usa el general, {{deforestationThreshold}}. Una capa **sin dato** (N/D) no es sin observaciones por sí sola (ver [Cómo calculamos](#calculation)).
 
 Categorías y umbrales por país: [Capas por país](#layers).
 
@@ -37,4 +37,6 @@ lo permitido:           observación = parte de la finca sobre píxeles 0
 ```
 
 Los píxeles sin dato, y la parte de la finca fuera de la zona que cubre la capa, cuentan como 0: en lo que se debe evitar nunca suman a la observación, y en lo permitido sí suman. Una finca completamente fuera de la capa sigue quedando sin dato (N/D).
+
+Con varias capas en una categoría, el resultado sale de las que tienen dato: con observaciones si alguna las tiene; si no, sin observaciones si al menos una capa no las tiene; sin dato solo si ninguna capa tiene resultado.
 :::

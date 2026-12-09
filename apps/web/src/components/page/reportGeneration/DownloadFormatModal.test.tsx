@@ -42,10 +42,11 @@ const onDownloadLargeReport = vi.fn();
 const handleClose = vi.fn();
 
 /** The modal over a real `downloadType`, as the flow keeps it. */
-const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
-  selectedFarms,
-  isLarge,
-}) => {
+const Harness: React.FC<{
+  selectedFarms: FarmData[];
+  isLarge: boolean;
+  comments: Record<string, string>;
+}> = ({ selectedFarms, isLarge, comments }) => {
   const [params, setParams] = useState<DataContextValue["reportGenerationParams"]>({
     seeded: true,
     selectedFarms,
@@ -60,6 +61,7 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
         territorialAnalysisResults: results,
         availableCategories: [makeCategory()],
         uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
+        resultComments: comments,
         reportGenerationParams: params,
         setReportGenerationParams: setParams,
       })}
@@ -91,11 +93,15 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
   );
 };
 
-const renderModal = async (selectedFarms: FarmData[] = farms, isLarge = false) => {
+const renderModal = async (
+  selectedFarms: FarmData[] = farms,
+  isLarge = false,
+  comments: Record<string, string> = {}
+) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness selectedFarms={selectedFarms} isLarge={isLarge} />
+      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} />
     </I18nextProvider>
   );
 };
@@ -198,5 +204,15 @@ describe("DownloadFormatModal", () => {
       geoJson.features.map((f: { properties: { cert_rfa: string } }) => f.properties.cert_rfa)
     ).toEqual(selected.map(({ id }) => `RA-${id}`));
     expect(within(screen.getByRole("dialog")).getByText("Formato")).toBeTruthy();
+  });
+
+  it("adds a ticked polygon's comment to the GeoJSON, and none to a polygon without one", async () => {
+    await renderModal(farms, false, { F01: "Acta reservada" });
+
+    fireEvent.click(button("Descargar GeoJSON"));
+
+    const [geoJson] = saveGeoJson.mock.calls[0];
+    expect(geoJson.features[0].properties.Comentario).toBe("Acta reservada");
+    expect(geoJson.features[1].properties).not.toHaveProperty("Comentario");
   });
 });

@@ -37,6 +37,7 @@ export function PolygonsValidationUploadDataPageContent() {
     polygonsValidationResults,
     setPolygonsValidationResults,
     setTerritorialAnalysisResults,
+    setResultComments,
     setAnalysisOutdated,
     setReportGenerationParams,
     uploadSourcesRevision,
@@ -109,7 +110,7 @@ export function PolygonsValidationUploadDataPageContent() {
                     count: counts.inconsistent,
                   }),
                 }),
-                type: "warning",
+                type: "info",
               }
         );
         if (dropped > 0)
@@ -176,6 +177,7 @@ export function PolygonsValidationUploadDataPageContent() {
         setPolygonsValidationResults(null);
         // An analysis of the earlier farms doesn't describe these
         setTerritorialAnalysisResults(null);
+        setResultComments({});
         setAnalysisOutdated(false);
         setReportGenerationParams(initialReportGenerationParams);
         pendingValidations.current = { generation, validations: validatedBefore };
@@ -198,6 +200,7 @@ export function PolygonsValidationUploadDataPageContent() {
       uploadSourcesRevision,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,
+      setResultComments,
       setAnalysisOutdated,
       setReportGenerationParams,
       performValidationAnalysis,

@@ -21,15 +21,15 @@ export interface FarmLayerResult {
 
 export interface FarmCategoryResult {
   category: LayerCategory;
-  /** The farm's worst class among `layers` (see classifyFarmInCategory). */
+  /** The farm's class among `layers` (see classifyFarmInCategory). */
   resultClass: ResultClass;
   layers: FarmLayerResult[];
 }
 
 /**
- * Per farm, its result in each category of `layers`: the worst class among the
- * category's layers, and each layer's own. Layers whose category is missing have no
- * rule and are left out. Computed once for every farm, so a row only reads it.
+ * Per farm, its result in each category of `layers`: the category's class (see
+ * classifyFarmInCategory), and each layer's own. Layers whose category is missing have
+ * no rule and are left out. Computed once for every farm, so a row only reads it.
  */
 export const farmCategoryResults = (
   farms: { id: string; polygon: { area: number | null } }[],

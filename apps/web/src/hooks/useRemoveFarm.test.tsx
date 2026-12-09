@@ -71,6 +71,14 @@ describe("useRemoveFarm", () => {
     expect(context.invalidateAnalysis).toHaveBeenCalledTimes(1);
   });
 
+  it("drops the removed farm's comment and keeps the others", async () => {
+    const context = loaded({ resultComments: { F1: "a", F2: "b" } });
+
+    await remove(context, "F2");
+
+    expect(applied(context.setResultComments, context.resultComments)).toEqual({ F1: "a" });
+  });
+
   it("leaves a list that changed since the farms were loaded as it is", async () => {
     const context = loaded({ farmsSourcesRevision: 6 });
 

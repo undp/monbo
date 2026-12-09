@@ -59,8 +59,8 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
 
 - **What an event holds:** the time, the step (upload, validation, analysis, report
   requested or downloaded), its outcome, an anonymous browser-tab session ID, the
-  country and counts. Never farm data: no IDs, producers, coordinates, file names or
-  IP addresses.
+  country and counts. Never farm data: no IDs, producers, coordinates, result
+  comments, file names or IP addresses.
 - **Backup:** it is on the share, so it is in the share's snapshots (and in the daily
   backup, where `share_backup_enabled` is on). The API also writes every event to
   stdout, so Log Analytics keeps a copy for its retention (30 days by default).

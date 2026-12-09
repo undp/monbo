@@ -777,6 +777,18 @@ describe("DataProvider analysis flow", () => {
     expect(getMaps).toHaveBeenLastCalledWith("en", "CR");
   });
 
+  it("keeps the result comments across a language change and drops them on resetAnalysis", async () => {
+    const provider = await withCountry("CR");
+    act(() => provider.result.current.setResultComments({ F01: "Renovación del cafetal." }));
+
+    await provider.remount("en");
+    await flush();
+    expect(provider.result.current.resultComments).toEqual({ F01: "Renovación del cafetal." });
+
+    act(() => provider.result.current.resetAnalysis());
+    expect(provider.result.current.resultComments).toEqual({});
+  });
+
   it("keeps the analysis run across a language change", async () => {
     const provider = await withCountry("CR");
     const run = makeAnalysisRun();

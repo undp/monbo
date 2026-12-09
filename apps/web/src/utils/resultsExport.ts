@@ -14,6 +14,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import { areaHectares } from "./download";
 import { formatOverlapPercentage } from "./numbers";
 import { findingPercentCell, layerResultColumns } from "./layerCategories";
+import { commentOf, type ResultComments } from "./resultComments";
 import {
   SheetData,
   TEMPLATE_COLUMNS,
@@ -224,7 +225,8 @@ export const buildPolygonValidationSheets = async (
  * The layer analysis as one sheet: the template's columns, then two per analysed
  * layer, headed in the user's language after the category and the layer: the
  * finding, as a number in percent ("No data" as text), and the result label.
- * `availableMaps` are the analysed layers (see layerResultColumns).
+ * `availableMaps` are the analysed layers (see layerResultColumns). When a farm has a
+ * comment, a last column carries it, after the columns an upload reads.
  */
 export const buildLayerSheets = async (
   farmsData: FarmData[],
@@ -233,7 +235,8 @@ export const buildLayerSheets = async (
   categories: LayerCategory[],
   t: TFunction,
   language: string,
-  fields: readonly UploadField[] | null
+  fields: readonly UploadField[] | null,
+  comments: ResultComments = {}
 ): Promise<Record<string, SheetData>> => {
   const templateColumnSpecs = exportColumns(fields, t, language);
   const columns = layerResultColumns(
@@ -244,12 +247,15 @@ export const buildLayerSheets = async (
     language
   );
 
+  const withComments = farmsData.some(({ id }) => !!commentOf(comments, id));
+
   const polygonsParsedData = farmsData.map((farm) => [
     ...farmToTemplateRow(farm, templateColumnSpecs),
     ...columns.flatMap(({ result }) => {
       const farmResult = result(farm);
       return [findingPercentCell(farmResult), farmResult.label];
     }),
+    ...(withComments ? [commentOf(comments, farm.id) ?? ""] : []),
   ]);
 
   const templateHeadersRows = exportTemplateRows(
@@ -266,7 +272,8 @@ export const buildLayerSheets = async (
     ...columns.flatMap(({ findingHeader, resultHeader }) => [
       findingHeader,
       resultHeader,
-    ])
+    ]),
+    ...(withComments ? [t("common:layerResults:commentHeader")] : [])
   );
   resultsHeaders[2].push(...templateHeadersRows[2]);
 

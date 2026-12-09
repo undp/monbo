@@ -34,7 +34,8 @@ const VIRTUALIZE_FROM = 100;
 const SEARCH_OPTIONS = { keys: ["id", "producer"] };
 
 /**
- * A category's icon in its worst result's colours. Its tooltip lists each layer's
+ * A category's icon in the colours of the category's class (see
+ * classifyFarmInCategory). Its tooltip lists each layer's
  * finding as a row (short label, result); its name keeps them in one sentence.
  */
 const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }) => {
@@ -173,7 +174,7 @@ const FarmRow = memo<RowProps>(function FarmRow({ farm, checked, results, onTogg
 /**
  * The report's polygons: a search, "Select all" over the listed ones, and a row per
  * polygon with its checkbox and an icon per category of the ticked layers, coloured
- * with its worst result. Only the rows in view are in the page.
+ * with the category's class (see classifyFarmInCategory). Only the rows in view are in the page.
  */
 export const ReportFarmList: React.FC = () => {
   const { t } = useTranslation();

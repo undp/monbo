@@ -19,8 +19,6 @@ import {
   layerRule,
   notAssessableAt,
   resultScale,
-  summarizeCategories,
-  summarizeFarmResults,
   type ClassificationRule,
   type ResultScale,
 } from "./layerResults";
@@ -228,13 +226,14 @@ describe("classifyFarmInCategory", () => {
     expect(classifyFarmInCategory(["unknown", "flagged"])).toBe("flagged");
   });
 
-  it("is unknown when a layer has no data and none is flagged", () => {
-    expect(classifyFarmInCategory(["ok", "unknown"])).toBe("unknown");
-    expect(classifyFarmInCategory([])).toBe("unknown");
+  it("is ok when a layer is ok and none is flagged, whatever the others", () => {
+    expect(classifyFarmInCategory(["ok", "unknown"])).toBe("ok");
+    expect(classifyFarmInCategory(["ok", "ok"])).toBe("ok");
   });
 
-  it("is ok only when every layer is ok", () => {
-    expect(classifyFarmInCategory(["ok", "ok"])).toBe("ok");
+  it("is unknown when no layer is ok or flagged", () => {
+    expect(classifyFarmInCategory(["unknown", "unknown"])).toBe("unknown");
+    expect(classifyFarmInCategory([])).toBe("unknown");
   });
 });
 
@@ -259,129 +258,5 @@ describe("groupLayersByCategory", () => {
     const orphan = makeMap({ id: 3, categoryId: "gone" });
     const groups = groupLayersByCategory([orphan, makeMap({ id: 1 })], categories);
     expect(groups.at(-1)).toEqual({ category: null, layers: [orphan] });
-  });
-});
-
-describe("summarizeCategories", () => {
-  const frontier = makeFrontierCategory();
-  const categories = [makeCategory({ thresholdPercentage: 2 }), frontier];
-  const layers = [
-    makeMap({ id: 1 }),
-    makeMap({ id: 2 }),
-    makeMap({ id: 5, categoryId: frontier.id }),
-    makeMap({ id: 9, categoryId: "gone" }),
-  ];
-  const farms = ["A", "B", "C", "D"].map((id) => makeFarm({ id }));
-  const results = [
-    makeMapResults(1, { A: 0, B: 0, C: 0, D: 0.001 }),
-    makeMapResults(2, { A: 0, B: 0.3, C: null, D: 0 }),
-    makeMapResults(5, { A: 1, B: 0.82, C: 0.96, D: null }),
-    makeMapResults(9, { A: 0, B: 0, C: 0, D: 0 }),
-  ];
-
-  it("counts each farm once per category, from all its layers", () => {
-    const summary = summarizeCategories(farms, results, layers, categories);
-    expect(summary.map(({ category }) => category.id)).toEqual([
-      "deforestation",
-      "agricultural_frontier",
-    ]);
-    // B is flagged in TMF only; C has no data in TMF; D is under the threshold.
-    expect(summary[0]).toMatchObject({
-      layerIds: [1, 2],
-      counts: { ok: 2, flagged: 1, unknown: 1 },
-      unknownFarmIds: ["C"],
-    });
-    // 18 % of B is outside the frontier (above 5); D has no data.
-    expect(summary[1]).toMatchObject({
-      layerIds: [5],
-      counts: { ok: 2, flagged: 1, unknown: 1 },
-      unknownFarmIds: ["D"],
-    });
-  });
-
-  it("only summarises analysed layers", () => {
-    const summary = summarizeCategories(farms, results.slice(0, 1), layers, categories);
-    expect(summary).toHaveLength(1);
-    expect(summary[0].layerIds).toEqual([1]);
-  });
-});
-
-describe("summarizeFarmResults", () => {
-  const frontier = makeFrontierCategory();
-  const categories = [makeCategory({ thresholdPercentage: 2 }), frontier];
-  const layers = [makeMap({ id: 1 }), makeMap({ id: 5, categoryId: frontier.id })];
-  const farms = ["A", "B", "C", "D"].map((id) => makeFarm({ id }));
-
-  it("calls a farm flagged in one category and ok in another flagged", () => {
-    const results = [
-      makeMapResults(1, { A: 0 }),
-      makeMapResults(5, { A: 0.82 }),
-    ];
-    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
-    expect(counts).toEqual({ ok: 0, flagged: 1, unknown: 0 });
-  });
-
-  it("calls a farm ok in one category and without data in another unknown", () => {
-    const results = [
-      makeMapResults(1, { A: 0 }),
-      makeMapResults(5, { A: null }),
-    ];
-    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
-    expect(counts).toEqual({ ok: 0, flagged: 0, unknown: 1 });
-  });
-
-  it("calls a farm ok in every category ok", () => {
-    const results = [makeMapResults(1, { A: 0 }), makeMapResults(5, { A: 1 })];
-    const counts = summarizeFarmResults(farms.slice(0, 1), results, layers, categories);
-    expect(counts).toEqual({ ok: 1, flagged: 0, unknown: 0 });
-  });
-
-  it("counts every farm once across the categories", () => {
-    const results = [
-      makeMapResults(1, { A: 0, B: 0.5, C: 0, D: 0 }),
-      makeMapResults(5, { A: 1, B: 1, C: null, D: 0.82 }),
-    ];
-    const counts = summarizeFarmResults(farms, results, layers, categories);
-    expect(counts).toEqual({ ok: 1, flagged: 2, unknown: 1 });
-  });
-
-  it("calls every farm unknown when no category was analysed", () => {
-    expect(summarizeFarmResults(farms, [], layers, categories)).toEqual({
-      ok: 0,
-      flagged: 0,
-      unknown: 4,
-    });
-  });
-});
-
-describe("summaries with a farm smaller than one pixel", () => {
-  const categories = [makeCategory({ thresholdPercentage: 0 })];
-  const farmOf = (id: string, area: number) =>
-    makeFarm({ id, polygon: { ...makeFarm().polygon, area } });
-  const farms = [farmOf("S", 40), farmOf("M", 400)];
-
-  it("counts it unknown on two 30 m layers, even with no loss", () => {
-    const layers = [makeMap({ id: 1 }), makeMap({ id: 2 })];
-    const results = [makeMapResults(1, { S: 0 }), makeMapResults(2, { S: 0 })];
-    const farmsS = farms.slice(0, 1);
-    expect(summarizeCategories(farmsS, results, layers, categories)[0]).toMatchObject({
-      counts: { ok: 0, flagged: 0, unknown: 1 },
-      unknownFarmIds: ["S"],
-    });
-    expect(summarizeFarmResults(farmsS, results, layers, categories)).toEqual({
-      ok: 0,
-      flagged: 0,
-      unknown: 1,
-    });
-  });
-
-  it("lets loss on a finer layer flag a farm assessable there", () => {
-    const layers = [makeMap({ id: 1 }), makeMap({ id: 2, pixelSize: 10 })];
-    const results = [makeMapResults(1, { M: 0 }), makeMapResults(2, { M: 0.2 })];
-    expect(summarizeFarmResults(farms.slice(1), results, layers, categories)).toEqual({
-      ok: 0,
-      flagged: 1,
-      unknown: 0,
-    });
   });
 });

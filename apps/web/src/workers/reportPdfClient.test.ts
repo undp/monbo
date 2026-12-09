@@ -17,6 +17,7 @@ const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest 
   images: [],
   countryAlerts: [],
   uploadFields: null,
+  comments: {},
   run: makeAnalysisRun(),
 });
 
@@ -29,6 +30,7 @@ const START = {
   satelliteBackground: true,
   countryAlerts: [],
   uploadFields: null,
+  comments: {},
   run: makeAnalysisRun(),
 };
 
