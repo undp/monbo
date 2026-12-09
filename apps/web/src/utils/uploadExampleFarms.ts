@@ -87,3 +87,30 @@ export const OPTION_3_FARMS: readonly ExampleFarm[] = PEOPLE.map((_, index) => (
   ...farm("E3", index),
   geometryType: geometryOf(index),
 }));
+
+export type ExampleGeometry =
+  | { type: "Point"; coordinates: [number, number] }
+  | { type: "Polygon"; coordinates: [number, number][][] };
+
+export const GEOJSON_REGION = "Alajuela";
+
+// Copied from the static GeoJSON example: the farms the generated one must keep.
+const GEOJSON_COORDINATES = [
+  [[[-84.39, 10.095], [-84.3902, 10.0939], [-84.3891, 10.0931], [-84.3879, 10.094], [-84.3883, 10.0953], [-84.39, 10.095]]],
+  [[[-84.386, 10.095], [-84.3863, 10.0943], [-84.3857, 10.0934], [-84.3845, 10.0933], [-84.3841, 10.0943], [-84.3847, 10.0952], [-84.386, 10.095]]],
+  [[[-84.382, 10.095], [-84.3819, 10.094], [-84.3808, 10.0937], [-84.3797, 10.0941], [-84.3796, 10.0951], [-84.382, 10.095]]],
+  [[[-84.378, 10.095], [-84.3781, 10.0944], [-84.3774, 10.0936], [-84.3762, 10.0938], [-84.376, 10.0952], [-84.3771, 10.0955], [-84.378, 10.095]]],
+  [-84.373, 10.094],
+] as const;
+
+/** Method 2's example farms: the geometries travel in the file, with the data. */
+export const GEOJSON_FARMS: readonly (ExampleFarm & {
+  geometry: ExampleGeometry;
+})[] = GEOJSON_COORDINATES.map((coordinates, index) => ({
+  ...farm("E2", index),
+  region: GEOJSON_REGION,
+  geometryType: geometryOf(index),
+  geometry: (index === 4
+    ? { type: "Point", coordinates }
+    : { type: "Polygon", coordinates }) as ExampleGeometry,
+}));

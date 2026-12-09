@@ -211,6 +211,7 @@
         "drop": "Upload your geo file",
         "extensions": ".geojson, .kml, .kmz or .zip (Shapefile)",
         "fieldsHelp": "Accepted fields",
+        "shapefileExampleHidden": "The Shapefile example doesn't have the required fields of {{country}}. Use the GeoJSON example.",
         "wrongType": "This is for a geo file. The Excel template goes in “Excel template”, or in “Geo file + Excel” with its geo file."
       },
       "geoExcel": {

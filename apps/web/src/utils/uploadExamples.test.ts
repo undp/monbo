@@ -13,7 +13,12 @@ import {
 } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { defaultUploadFields } from "@/test/uploadFields";
-import { buildCountryFile } from "./countryFiles";
+import { geoAttributeAcceptedNames, type GeoAttributeKey } from "./geoAttributes";
+import { normalizeHeader } from "./templateHeaders";
+import {
+  SHAPEFILE_EXAMPLE_ATTRIBUTES,
+  buildCountryFile,
+} from "./countryFiles";
 import {
   COORDINATE_COLUMNS,
   GEO_FILE_EXCEL_MANDATORY_HEADERS,
@@ -457,5 +462,120 @@ describe.each(LOCALES)("the %s option 3 template", (locale) => {
       rowsWithCoordinates: 0,
       fileErrors: [],
     });
+  });
+});
+
+const generatedGeojsonImport = async (
+  locale: TestLocale,
+  fields: UploadField[]
+): Promise<{ file: File; imported: ImportedFile }> => {
+  const { t } = await createTestI18n(locale);
+  const { blob, name } = await buildCountryFile("exampleGeojson", {
+    fields,
+    country: COUNTRY,
+    t,
+    language: locale,
+  });
+  const collection = JSON.parse(await blob.text()) as {
+    features: {
+      properties: ImportedFeature["properties"];
+      geometry: GeoJsonGeometry;
+    }[];
+  };
+  return {
+    file: toFile(await blob.arrayBuffer(), name),
+    imported: {
+      format: "geojson",
+      features: collection.features.map(({ properties, geometry }, index) =>
+        feature(index + 1, properties, geometry.type, wkt(geometry))
+      ),
+    },
+  };
+};
+
+describe.each(LOCALES)("the %s generated GeoJSON example", (locale) => {
+  it("is read as the static example is", async () => {
+    const { file, imported } = await generatedGeojsonImport(
+      locale,
+      defaultUploadFields
+    );
+    mockImport(imported);
+    const generated = await readGeoSource(file, await context(locale));
+    mockImport(geoJsonImport(locale));
+    const reference = await readGeoSource(
+      exampleFile(locale, "geojson"),
+      await context(locale)
+    );
+
+    expect(sourceRows(generated)).toHaveLength(5);
+    expect(valuesOf(generated)).toEqual(valuesOf(reference));
+  });
+
+  it("uploads without errors under required custom fields of the four types", async () => {
+    const fields: UploadField[] = [
+      ...defaultUploadFields.map((field) =>
+        ["association", "documents"].includes(field.id)
+          ? ({ ...field, required: true } as UploadField)
+          : field
+      ),
+      ...(["text", "number", "date", "link"] as const).map(
+        (type) =>
+          ({
+            kind: "custom",
+            id: `c_${type}`,
+            type,
+            label: { es: `Campo ${type}`, en: `Field ${type}` },
+            example: null,
+            enabled: true,
+            required: true,
+            inReport: true,
+          }) as UploadField
+      ),
+    ];
+    const { file, imported } = await generatedGeojsonImport(locale, fields);
+    mockImport(imported);
+    const source = await readGeoSource(file, {
+      ...(await context(locale)),
+      fields,
+    });
+
+    expect(sourceErrors(source)).toEqual([]);
+    const rows = sourceRows(source);
+    expect(rows).toHaveLength(5);
+    rows.forEach((row) =>
+      expect(Object.keys((row.attributes ?? {}) as object).sort()).toEqual([
+        "c_date",
+        "c_link",
+        "c_number",
+        "c_text",
+      ])
+    );
+  });
+});
+
+describe("SHAPEFILE_EXAMPLE_ATTRIBUTES", () => {
+  it.each(LOCALES)("%s: the static file fills each one on every record", async (locale) => {
+    const zip = await JSZip.loadAsync(readPublicFile(examplePath(locale, "shapefile")));
+    const tables = Object.keys(zip.files).filter((name) => name.endsWith(".dbf"));
+    const records = (
+      await Promise.all(
+        tables.map(async (table) => readDbf(await zip.file(table)!.async("uint8array")))
+      )
+    ).flat();
+    const fieldNames = Object.keys(records[0]);
+    const valueOf = (record: Record<string, string | null>, attribute: GeoAttributeKey) => {
+      const names = geoAttributeAcceptedNames(attribute);
+      const found = fieldNames.find((name) => names.includes(normalizeHeader(name)));
+      return found ? record[found] : null;
+    };
+
+    expect(records).toHaveLength(5);
+    for (const attribute of SHAPEFILE_EXAMPLE_ATTRIBUTES) {
+      expect(records.every((record) => valueOf(record, attribute as GeoAttributeKey) !== null), attribute).toBe(
+        true
+      );
+    }
+    expect(records.some((record) => valueOf(record, "association") === null)).toBe(true);
+    expect(records.every((record) => valueOf(record, "documentUrl1") === null)).toBe(true);
   });
 });

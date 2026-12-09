@@ -4,10 +4,12 @@ import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import {
   EXAMPLE_ASSOCIATION,
   EXAMPLE_PRODUCTION_UNIT,
+  GEOJSON_FARMS,
   OPTION_1_FARMS,
   OPTION_3_FARMS,
   type ExampleFarm,
 } from "./uploadExampleFarms";
+import { geoAttributeColumns } from "./geoAttributes";
 import {
   buildUploadTemplate,
   templateColumns,
@@ -19,9 +21,16 @@ import {
 } from "./uploadTemplate";
 
 /** The files generated for the selected country; the `Geo` ones are method 3's. */
-export type CountryFile = "template" | "templateGeo" | "example" | "exampleGeo";
+export type CountryFile =
+  | "template"
+  | "templateGeo"
+  | "example"
+  | "exampleGeo"
+  | "exampleGeojson";
 
-const VARIANT: Record<CountryFile, TemplateVariant> = {
+type ExcelFile = Exclude<CountryFile, "exampleGeojson">;
+
+const VARIANT: Record<ExcelFile, TemplateVariant> = {
   template: "coordinates",
   templateGeo: "geo",
   example: "coordinates",
@@ -40,6 +49,8 @@ const dayAsText = (day: string): string => {
   const [year, month, date] = day.split("-");
   return `${date}/${month}/${year}`;
 };
+
+const dayAsIso = (day: string): string => day;
 
 const documentUrl = (farm: ExampleFarm) =>
   `https://www.example.org/${farm.id}.pdf`;
@@ -61,13 +72,14 @@ const customValue = (
   field: CustomUploadField,
   farm: ExampleFarm,
   t: TFunction,
-  language: TemplateLanguage
+  language: TemplateLanguage,
+  formatDay: (day: string) => string = dayAsText
 ): TemplateCell => {
   switch (field.type) {
     case "number":
       return CUSTOM_NUMBER;
     case "date":
-      return dayAsText(farm.productionDate);
+      return formatDay(farm.productionDate);
     case "link":
       return `https://www.example.org/${farm.id}`;
     case "text": {
@@ -142,6 +154,73 @@ export const exampleRows = (
   return farms.map((farm) => columns.map((column) => cell(column.key, farm)));
 };
 
+const customFieldsOf = (fields: readonly UploadField[]): CustomUploadField[] =>
+  fields.filter(
+    (field): field is CustomUploadField => field.kind === "custom" && field.enabled
+  );
+
+const builtinEnabled = (
+  fields: readonly UploadField[],
+  id: "region" | "association" | "documents"
+): boolean => {
+  const field = fields.find(
+    (candidate) => candidate.kind === "builtin" && candidate.id === id
+  );
+  return field === undefined || field.enabled;
+};
+
+const geojsonFeature = (
+  farm: (typeof GEOJSON_FARMS)[number],
+  fields: readonly UploadField[],
+  t: TFunction,
+  language: TemplateLanguage
+) => {
+  const associationEveryFarm = mustFillEveryFarm(fields, "association");
+  const withDocument = mustFillEveryFarm(fields, "documents");
+  const properties: Record<string, TemplateCell> = {
+    id: farm.id,
+    ProducerName: farm.producerName,
+    productionDate: farm.productionDate,
+    productionQuantity: farm.productionQuantity,
+    productionQuantityUnit: EXAMPLE_PRODUCTION_UNIT,
+    cropType: t("common:uploadExamples:crop", { lng: language }),
+    Area: farm.area,
+  };
+  if (builtinEnabled(fields, "region")) properties.region = farm.region;
+  if (builtinEnabled(fields, "association")) {
+    properties.association =
+      farm.association ?? (associationEveryFarm ? EXAMPLE_ASSOCIATION : null);
+  }
+  if (withDocument) {
+    properties.documentName1 = t("common:uploadExamples:documentName", {
+      lng: language,
+    });
+    properties.documentUrl1 = documentUrl(farm);
+  }
+  for (const field of customFieldsOf(fields)) {
+    properties[field.id] = customValue(field, farm, t, language, dayAsIso);
+  }
+  return { type: "Feature", properties, geometry: farm.geometry };
+};
+
+/** The attributes the static Shapefile example fills on every feature. */
+export const SHAPEFILE_EXAMPLE_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "producerName",
+  "productionDate",
+  "productionQuantity",
+  "productionQuantityUnit",
+  "cropType",
+  "region",
+]);
+
+/** Whether the static Shapefile example uploads: it fills every required attribute. */
+export const shapefileExampleUploads = (
+  fields: readonly UploadField[]
+): boolean =>
+  geoAttributeColumns(fields)
+    .filter((column) => column.required)
+    .every((column) => SHAPEFILE_EXAMPLE_ATTRIBUTES.has(column.column));
+
 interface BuildContext {
   fields: readonly UploadField[];
   country: string;
@@ -154,6 +233,18 @@ export const buildCountryFile = async (
   file: CountryFile,
   { fields, country, t, language }: BuildContext
 ): Promise<{ blob: Blob; name: string }> => {
+  if (file === "exampleGeojson") {
+    const collection = {
+      type: "FeatureCollection",
+      features: GEOJSON_FARMS.map((farm) => geojsonFeature(farm, fields, t, language)),
+    };
+    return {
+      blob: new Blob([`${JSON.stringify(collection, null, 2)}\n`], {
+        type: "application/geo+json",
+      }),
+      name: exampleFileName(file, country, language),
+    };
+  }
   const variant = VARIANT[file];
   const columns = templateColumns(fields, variant, t, language);
 

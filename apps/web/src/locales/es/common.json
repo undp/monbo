@@ -211,6 +211,7 @@
         "drop": "Sube tu archivo geográfico",
         "extensions": ".geojson, .kml, .kmz o .zip (Shapefile)",
         "fieldsHelp": "Campos aceptados",
+        "shapefileExampleHidden": "El ejemplo Shapefile no trae los campos obligatorios de {{country}}. Usa el ejemplo GeoJSON.",
         "wrongType": "Aquí va un archivo geográfico. La plantilla Excel va en «Plantilla Excel», o en «Archivo geográfico + Excel» junto a su archivo geográfico."
       },
       "geoExcel": {

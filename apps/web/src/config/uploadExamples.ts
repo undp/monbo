@@ -1,6 +1,7 @@
-// Example files for each way to upload farms. The geo files are static, in
+// Example files for each way to upload farms. The static ones are in
 // public/files/examples/{es,en}/ (generate-upload-examples.py makes them,
-// uploadExamples.test.ts uploads them); the Excel examples are generated in the browser.
+// uploadExamples.test.ts uploads them). The Excel and GeoJSON examples are generated
+// in the browser; the static GeoJSON stays as the reference they must match.
 
 interface UploadExamples {
   /** Option 2: geo files whose attributes carry the farms' data */
@@ -37,8 +38,8 @@ export const getUploadExamples = (locale: string): UploadExamples => {
   ) as unknown as UploadExamples;
 };
 
-const EXCEL_EXAMPLE_NAMES: Record<
-  "example" | "exampleGeo",
+const EXAMPLE_NAMES: Record<
+  "example" | "exampleGeo" | "exampleGeojson",
   Record<Language, string>
 > = {
   example: {
@@ -49,11 +50,22 @@ const EXCEL_EXAMPLE_NAMES: Record<
     es: "ejemplo-datos-produccion-por-id",
     en: "example-production-data-by-id",
   },
+  exampleGeojson: {
+    es: "ejemplo-fincas-con-datos",
+    en: "example-farms-with-data",
+  },
 };
 
-/** An Excel example's file name for the country, in lower case: `<name>-<cc>.xlsx`. */
+const EXAMPLE_EXTENSIONS = {
+  example: "xlsx",
+  exampleGeo: "xlsx",
+  exampleGeojson: "geojson",
+} as const;
+
+/** A generated example's file name for the country, in lower case: `<name>-<cc>.<ext>`. */
 export const exampleFileName = (
-  file: "example" | "exampleGeo",
+  file: keyof typeof EXAMPLE_NAMES,
   country: string,
   language: Language
-): string => `${EXCEL_EXAMPLE_NAMES[file][language]}-${country.toLowerCase()}.xlsx`;
+): string =>
+  `${EXAMPLE_NAMES[file][language]}-${country.toLowerCase()}.${EXAMPLE_EXTENSIONS[file]}`;

@@ -18,12 +18,14 @@ interface Props {
   steps: string[];
   /** Its template and example. */
   links: HowToLink[];
+  /** A line under the links, e.g. why a file is not offered. */
+  note?: string;
   /** The geo file's "which fields" help, for that method only. */
   onFieldsHelp?: () => void;
 }
 
 /** The "how to" panel of the chosen upload method: its steps and its links. */
-export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
+export const HowToSteps: React.FC<Props> = ({ steps, links, note, onFieldsHelp }) => {
   const { t, i18n } = useTranslation();
   const { selectedCountry } = useContext(DataContext);
   const { error: fieldsFailed } = useUploadFields();
@@ -81,7 +83,7 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
           </Box>
         ))}
       </Box>
-      {(links.length > 0 || onFieldsHelp) && (
+      {(links.length > 0 || onFieldsHelp || note) && (
         <Box
           sx={{
             display: "flex",
@@ -120,6 +122,14 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
               sx={{ flexBasis: "100%", fontSize: FONT_SIZE.xs }}
             >
               {t("common:farmsUpload:filesUnavailable", { country: countryName })}
+            </Box>
+          )}
+          {note && (
+            <Box
+              component="span"
+              sx={{ flexBasis: "100%", fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}
+            >
+              {note}
             </Box>
           )}
           {onFieldsHelp && (
