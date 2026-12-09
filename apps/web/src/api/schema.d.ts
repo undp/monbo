@@ -482,6 +482,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fields
+         * @description A country's upload fields in the order of the template, the report and the
+         *     exports: core fields (fixed in code, only their position is the country's),
+         *     builtin ones (`region`, `association`, `documents`) and the custom ones its
+         *     admin created. Disabled fields are included, with `enabled: false`; their
+         *     `required` and `inReport` are already false. A country without a stored
+         *     configuration, or with an invalid one (and an unknown or disabled country) gets
+         *     the default configuration, which is the template as it was before per-country
+         *     fields.
+         */
+        get: operations["get_fields_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -938,6 +965,32 @@ export interface components {
              */
             type: "report_requested" | "report_downloaded";
         };
+        /** BuiltinUploadField */
+        BuiltinUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "region" | "association" | "documents";
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "builtin";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
+        };
         /**
          * CategoryCreate
          * @description Body of `POST /admin/categories`: no `id`. The API makes it from the Spanish
@@ -1063,6 +1116,32 @@ export interface components {
             /** Lng */
             lng: number;
         };
+        /** CoreUploadField */
+        CoreUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "id" | "producer" | "productionDate" | "productionDateEnd" | "production" | "coordinates" | "area" | "cropType";
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "core";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
+        };
         /** CountryData */
         CountryData: {
             /** Code */
@@ -1098,6 +1177,38 @@ export interface components {
              * @enum {string}
              */
             type: "crosses_border";
+        };
+        /** CustomUploadField */
+        CustomUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            example: components["schemas"]["LocalizedText"] | null;
+            /**
+             * Id
+             * @description The field's key, unique in its country
+             */
+            id: string;
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "custom";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "link";
         };
         /** Document */
         Document: {
@@ -2663,6 +2774,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FarmData"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fields_fields_get: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
                 };
             };
             /** @description Validation Error */

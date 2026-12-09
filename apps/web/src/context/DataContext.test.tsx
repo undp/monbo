@@ -3,11 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCountries } from "@/api/countries";
 import { getMaps } from "@/api/layerAnalysis";
 import { getLayerCategories } from "@/api/layerCategories";
+import { getUploadFields } from "@/api/uploadFields";
 import {
   AVAILABLE_MAPS_POLLING_INTERVAL,
   ON_DEMAND_REFRESH_MIN_GAP,
 } from "@/config/constants";
 import type { MapData } from "@/interfaces/LayerAnalysis";
+import type { UploadField } from "@/interfaces/UploadField";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { deferred } from "@/test/deferred";
 import { createTestI18n } from "@/test/i18n";
 import {
@@ -23,6 +26,7 @@ import { readFlowGeneration } from "./DataContext";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
 vi.mock("@/api/layerCategories", () => ({ getLayerCategories: vi.fn() }));
+vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
 vi.mock("@/api/layerAnalysis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/layerAnalysis")>()),
   getMaps: vi.fn(),
@@ -51,6 +55,11 @@ const changeVisibility = (state: DocumentVisibilityState = "visible") => {
 const mapsByCountry = (lists: Record<string, MapData[]> = { CR: [gfw], PE: [tmf] }) =>
   vi.mocked(getMaps).mockImplementation(async (_language, country) => lists[country ?? ""] ?? []);
 
+/** A country's upload fields: the default's, told apart by the first one's label. */
+const fieldsOf = (country: string): UploadField[] => [
+  { ...(defaultFields[0] as UploadField), label: { es: country, en: country } },
+];
+
 beforeEach(async () => {
   // Translations load with real timers (see createTestI18n).
   await createTestI18n("es");
@@ -61,6 +70,7 @@ beforeEach(async () => {
   });
   vi.mocked(getCountries).mockResolvedValue([{ code: "CR" }, { code: "PE" }]);
   mapsByCountry();
+  vi.mocked(getUploadFields).mockReset().mockResolvedValue(fieldsOf("CR"));
   vi.mocked(getLayerCategories).mockImplementation(async (country) =>
     country === "PE" ? [makeCategory(), makeFrontierCategory()] : [makeCategory()]
   );
@@ -577,6 +587,116 @@ describe("DataProvider layer texts across a language change", () => {
     );
     expect(hidden).toMatchObject({ alias: "Áreas test", source: "Fuente ES" });
     expect(provider.result.current.territorialAnalysisResults).toHaveLength(2);
+  });
+});
+
+describe("DataProvider upload fields", () => {
+  it("requests nothing without a country", async () => {
+    const { result } = await renderWithDataProvider();
+    await flush();
+
+    expect(getUploadFields).not.toHaveBeenCalled();
+    expect(result.current.uploadFields).toBeNull();
+    expect(result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("loads the selected country's fields once", async () => {
+    const { result } = await withCountry("CR");
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(getUploadFields).toHaveBeenCalledWith("CR");
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("loads the country restored from the session storage", async () => {
+    sessionStorage.setItem(COUNTRY_KEY, "PE");
+    vi.mocked(getUploadFields).mockResolvedValue(fieldsOf("PE"));
+    const { result } = await renderWithDataProvider();
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledWith("PE");
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+  });
+
+  it("clears the fields at once on a country change and ignores the previous country's late response", async () => {
+    const cr = deferred<UploadField[]>();
+    vi.mocked(getUploadFields).mockImplementation((country) =>
+      country === "CR" ? cr.promise : Promise.resolve(fieldsOf(country))
+    );
+    const { result } = await withCountry("CR");
+    expect(result.current.uploadFields).toBeNull();
+
+    act(() => result.current.setSelectedCountry("PE"));
+    expect(result.current.uploadFields).toBeNull();
+    await flush();
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+
+    cr.resolve(fieldsOf("CR"));
+    await flush();
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+  });
+
+  it("drops the previous country's fields while the new country's are pending", async () => {
+    const { result } = await withCountry("CR");
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    vi.mocked(getUploadFields).mockReturnValue(deferred<UploadField[]>().promise);
+
+    act(() => result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(result.current.uploadFields).toBeNull();
+  });
+
+  it("flags a failed fetch, keeps the fields null and still loads the layers", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getUploadFields).mockRejectedValue(new Error("boom"));
+    const { result } = await withCountry("CR");
+
+    expect(result.current.uploadFields).toBeNull();
+    expect(result.current.uploadFieldsError).toBe(true);
+    expect(result.current.availableMaps).toEqual([gfw]);
+  });
+
+  it("does not fetch the fields again on a language change", async () => {
+    const provider = await withCountry("CR");
+
+    await provider.remount("en");
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(provider.result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("fetches again for another country after a language change", async () => {
+    const provider = await withCountry("CR");
+    await provider.remount("en");
+    await flush();
+
+    act(() => provider.result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(2);
+    expect(getUploadFields).toHaveBeenLastCalledWith("PE");
+  });
+
+  it("does not poll", async () => {
+    await withCountry("CR");
+
+    await poll();
+    await poll();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the fields when the analysis starts over", async () => {
+    const { result } = await withCountry("CR");
+
+    act(() => result.current.resetAnalysis());
+
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
   });
 });
 

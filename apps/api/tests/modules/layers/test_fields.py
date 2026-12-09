@@ -1,0 +1,309 @@
+"""Per-country upload fields: `fields.json`, the default configuration, all-or-nothing
+validation, and the public `GET /fields`."""
+
+import builtins
+import json
+import logging
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.modules.layers.fields import DEFAULT_FIELDS
+from tests.modules.layers.fields_fixture import WEB_FIELDS_FIXTURE_PATH, render
+
+DEFAULT_IDS = [
+    "id",
+    "producer",
+    "productionDate",
+    "productionDateEnd",
+    "production",
+    "region",
+    "coordinates",
+    "area",
+    "cropType",
+    "association",
+    "documents",
+]
+CORE_IDS = {
+    "id",
+    "producer",
+    "productionDate",
+    "productionDateEnd",
+    "production",
+    "coordinates",
+    "area",
+    "cropType",
+}
+REQUIRED_IDS = {"producer", "productionDate", "production", "coordinates", "cropType"}
+
+
+def client() -> TestClient:
+    return TestClient(create_app())
+
+
+def get_fields(country: str = "CO") -> list[dict]:
+    response = client().get("/fields", params={"country": country})
+    assert response.status_code == 200
+    return response.json()
+
+
+def ids(fields: list[dict]) -> list[str]:
+    return [item["id"] for item in fields]
+
+
+def custom(key: str = "lote", **overrides) -> dict:
+    return {
+        "id": key,
+        "type": "text",
+        "label": {"es": "N° de lote", "en": "Lot number"},
+        "example": {"es": "L-204", "en": "L-204"},
+        **overrides,
+    }
+
+
+def write_fields(root, content, code: str = "CO") -> None:
+    path = root.root / code / "fields.json"
+    path.write_text(content if isinstance(content, str) else json.dumps(content))
+    # The cache key is (mtime, size): make sure a rewrite in the same tick is seen.
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+
+
+def assert_default(fields: list[dict]) -> None:
+    assert ids(fields) == DEFAULT_IDS
+    by_id = {item["id"]: item for item in fields}
+    assert {i for i, item in by_id.items() if item["required"]} == REQUIRED_IDS
+    assert all(item["enabled"] and item["inReport"] for item in fields)
+    assert {i for i, item in by_id.items() if item["kind"] == "core"} == CORE_IDS
+    assert {i for i, item in by_id.items() if item["kind"] == "builtin"} == {
+        "region",
+        "association",
+        "documents",
+    }
+    assert all("visibleInTable" not in item for item in fields)
+
+
+class TestDefault:
+    def test_no_file(self, country_root):
+        country_root.register("CO")
+        assert_default(get_fields("CO"))
+
+    def test_labels_are_the_templates_row_2(self, country_root):
+        country_root.register("CO")
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        assert by_id["area"]["label"] == {
+            "es": "Superficie [hectáreas]",
+            "en": "Area [hectares]",
+        }
+        assert by_id["association"]["label"] == {
+            "es": "Asociación",
+            "en": "Cooperative",
+        }
+
+    def test_flat_layout(self, maps_root):
+        assert_default(get_fields("CO"))
+
+    def test_unregistered_country(self, country_root):
+        country_root.register("CO")
+        assert_default(get_fields("ZZ"))
+
+    def test_disabled_country_with_a_valid_file(self, country_root):
+        country_root.register("CO", enabled=False)
+        write_fields(country_root, [{"id": "region"}])
+        assert_default(get_fields("CO"))
+
+    def test_malformed_country(self, country_root):
+        country_root.register("CO")
+        assert client().get("/fields", params={"country": "co"}).status_code == 422
+
+
+class TestFileRespected:
+    def test_order_custom_field_and_disabled_builtin(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "region"},
+                custom(),
+                {"id": "association", "enabled": False, "required": True},
+            ],
+        )
+        fields = get_fields("CO")
+        assert ids(fields)[:3] == ["region", "lote", "association"]
+        lote = fields[1]
+        assert lote["kind"] == "custom"
+        assert lote["type"] == "text"
+        assert lote["label"] == {"es": "N° de lote", "en": "Lot number"}
+        assert lote["example"] == {"es": "L-204", "en": "L-204"}
+        assert (lote["enabled"], lote["required"], lote["inReport"]) == (
+            True,
+            False,
+            True,
+        )
+        association = fields[2]
+        assert association["enabled"] is False
+        assert association["required"] is False
+        assert association["inReport"] is False
+
+    def test_custom_without_example(self, country_root):
+        country_root.register("CO")
+        entry = custom()
+        del entry["example"]
+        write_fields(country_root, [entry])
+        assert get_fields("CO")[0]["example"] is None
+
+    def test_partial_file_appends_the_rest_in_default_order(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "association", "required": True}, {"id": "cropType"}],
+        )
+        fields = get_fields("CO")
+        assert ids(fields) == ["association", "cropType"] + [
+            i for i in DEFAULT_IDS if i not in ("association", "cropType")
+        ]
+        assert fields[0]["required"] is True
+        assert fields[1]["required"] is True
+        assert fields[2]["id"] == "id" and fields[2]["required"] is False
+        assert all(item["inReport"] for item in fields)
+
+    def test_core_entry_only_sets_the_position(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "region"},
+                {
+                    "id": "producer",
+                    "enabled": False,
+                    "required": False,
+                    "in_report": False,
+                    "label": {"es": "Socio", "en": "Member"},
+                },
+            ],
+        )
+        fields = get_fields("CO")
+        assert ids(fields)[:2] == ["region", "producer"]
+        producer = fields[1]
+        assert producer["enabled"] is True
+        assert producer["required"] is True
+        assert producer["inReport"] is True
+        assert producer["label"] == {"es": "Nombre productor", "en": "Producer name"}
+
+    def test_label_override_on_a_single_column_builtin(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "region", "label": {"es": "Departamento", "en": "Department"}}],
+        )
+        region = get_fields("CO")[0]
+        assert region["label"] == {"es": "Departamento", "en": "Department"}
+
+    def test_ten_custom_fields_are_allowed(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom(f"f{n}") for n in range(10)])
+        assert len(get_fields("CO")) == 10 + len(DEFAULT_IDS)
+
+
+def invalid_files():
+    yield "not-json", "{not json"
+    yield "not-a-list", {"id": "region"}
+    yield "unknown-type", [{"id": "region"}, custom(type="list")]
+    yield "long-key", [custom("abcdefghijk")]
+    yield "reserved-country", [custom("country")]
+    yield "reserved-croptype", [custom("croptype")]
+    yield "repeated-id", [custom("lote"), custom("lote")]
+    yield "repeated-core", [{"id": "producer"}, {"id": "producer"}]
+    yield "label-on-documents", [
+        {"id": "documents", "label": {"es": "Docs", "en": "Docs"}}
+    ]
+    yield "long-label", [custom(label={"es": "x" * 61, "en": "x"})]
+    yield "string-flag", [{"id": "region", "enabled": "true"}]
+    yield "eleven-custom", [custom(f"f{n}", enabled=n > 2) for n in range(11)]
+    yield "not-an-object", ["region"]
+    yield "unhashable-id", [{"id": ["region"]}]
+    yield "object-id", [{"id": {"region": 1}}]
+    yield "numeric-id", [{"id": 7}]
+
+
+class TestAllOrNothing:
+    @pytest.mark.parametrize(
+        "content", [c for _, c in invalid_files()], ids=[n for n, _ in invalid_files()]
+    )
+    def test_invalid_file_gives_the_default(self, country_root, content, caplog):
+        country_root.register("CO")
+        write_fields(country_root, content)
+        with caplog.at_level(logging.ERROR):
+            assert_default(get_fields("CO"))
+        read = country_root.store("CO").read_fields()
+        assert read.is_default and read.readable
+        assert read.errors
+        assert caplog.records
+        assert not any(str(country_root.root) in error for error in read.errors)
+
+    def test_valid_file_is_not_default(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region"}])
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
+
+    def test_all_problems_are_collected(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom(type="list"), custom("country")])
+        errors = country_root.store("CO").read_fields().errors
+        assert len(errors) == 2
+        assert "type" in errors[0] and "lote" in errors[0]
+
+    def test_eleven_custom_fields_name_the_limit(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom(f"f{n}", enabled=n > 2) for n in range(11)])
+        errors = country_root.store("CO").read_fields().errors
+        assert any("10" in error for error in errors)
+
+    def test_each_problem_is_logged_once_per_version(self, country_root, caplog):
+        country_root.register("CO")
+        write_fields(country_root, [custom("country")])
+        with caplog.at_level(logging.ERROR):
+            country_root.store("CO").read_fields()
+            country_root.store("CO").read_fields()
+        assert len(caplog.records) == 1
+
+
+class TestCacheAndIo:
+    def test_a_rewrite_is_picked_up(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region"}])
+        assert ids(get_fields("CO"))[0] == "region"
+        write_fields(country_root, [{"id": "association"}, {"id": "region"}])
+        assert ids(get_fields("CO"))[:2] == ["association", "region"]
+
+    def test_io_error_is_not_cached(self, country_root, monkeypatch):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region"}])
+        real_open = builtins.open
+        failures = []
+
+        def flaky_open(file, *args, **kwargs):
+            if str(file).endswith("fields.json") and not failures:
+                failures.append(file)
+                raise OSError(5, "Input/output error", str(file))
+            return real_open(file, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "open", flaky_open)
+        store = country_root.store("CO")
+        first = store.read_fields()
+        assert not first.readable and first.is_default
+        assert first.fields == DEFAULT_FIELDS
+        assert not any(str(country_root.root) in error for error in first.errors)
+        second = store.read_fields()
+        assert second.readable and not second.is_default
+        assert second.fields[0]["id"] == "region"
+
+
+class TestFixture:
+    @pytest.mark.skipif(WEB_FIELDS_FIXTURE_PATH is None, reason="apps/web is absent")
+    def test_the_web_fixture_equals_the_default(self):
+        assert WEB_FIELDS_FIXTURE_PATH is not None
+        assert WEB_FIELDS_FIXTURE_PATH.read_text(encoding="utf-8") == render()
