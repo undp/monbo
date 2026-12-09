@@ -77,7 +77,24 @@
     "byPolygonTitle": "Result by polygon and layer",
     "byPolygonSubtitle": "Share of the polygon that falls in each layer.",
     "seeOnMap": "See on the map",
-    "seeTable": "See table"
+    "seeTable": "See table",
+    "comment": {
+      "column": "Comment",
+      "add": "+ Add",
+      "edit": "Edit comment",
+      "withComment": "With comment",
+      "withoutComment": "Without comment",
+      "modalTitle": "Comment · Polygon no. {{id}}",
+      "modalSubtitle": "{{producer}} — it goes in this polygon's sheet of the report",
+      "resultsTitle": "Results for this polygon",
+      "fieldLabel": "Comment",
+      "placeholder": "Write your comment here",
+      "helper": "Justify or give context to the result.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Delete comment",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",

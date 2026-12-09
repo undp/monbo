@@ -36,6 +36,7 @@ export function useCountryChange() {
     setTerritorialAnalysisParams,
     setAnalysisDraft,
     setReportGenerationParams,
+    setResultComments,
   } = useContext(DataContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const { t, i18n } = useTranslation();
@@ -60,6 +61,7 @@ export function useCountryChange() {
       setFarmsData(
         (prev) => prev?.map((farm) => ({ ...farm, country: code })) ?? null
       );
+      setResultComments({});
       setPolygonsValidationResults(null);
       setReportGenerationParams((prev) => ({
         ...prev,
@@ -96,6 +98,7 @@ export function useCountryChange() {
       setTerritorialAnalysisParams,
       setAnalysisDraft,
       setReportGenerationParams,
+      setResultComments,
       openSnackbar,
       t,
       i18n.language,

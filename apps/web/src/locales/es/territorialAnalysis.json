@@ -77,7 +77,24 @@
     "byPolygonTitle": "Resultado por polígono y capa",
     "byPolygonSubtitle": "Porcentaje del polígono que coincide con cada capa.",
     "seeOnMap": "Ver en el mapa",
-    "seeTable": "Ver tabla"
+    "seeTable": "Ver tabla",
+    "comment": {
+      "column": "Comentario",
+      "add": "+ Agregar",
+      "edit": "Editar comentario",
+      "withComment": "Con comentario",
+      "withoutComment": "Sin comentario",
+      "modalTitle": "Comentario · Polígono n°{{id}}",
+      "modalSubtitle": "{{producer}} — saldrá en la ficha de este polígono del informe",
+      "resultsTitle": "Resultados de este polígono",
+      "fieldLabel": "Comentario",
+      "placeholder": "Escribe aquí tu comentario",
+      "helper": "Justifica o da contexto al resultado.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Eliminar comentario",
+      "cancel": "Cancelar",
+      "save": "Guardar"
+    }
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} de {{count}} capa",
