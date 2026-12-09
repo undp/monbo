@@ -58,6 +58,7 @@ const POLYGON_FARM: FarmData = {
     { name: "Declaración Jurada", url: "https://example.org/declaracion" },
   ],
   origin: null,
+  attributes: {},
   polygon: {
     type: "polygon",
     details: {
@@ -81,6 +82,7 @@ const POINT_FARM: FarmData = {
   association: null,
   documents: [],
   origin: null,
+  attributes: {},
   polygon: {
     type: "point",
     areaEstimated: false,
@@ -104,6 +106,7 @@ const SMALL_POINT_FARM: FarmData = {
   association: null,
   documents: [],
   origin: null,
+  attributes: {},
   polygon: {
     type: "point",
     areaEstimated: false,
