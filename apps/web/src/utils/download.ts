@@ -1,4 +1,6 @@
 import { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
+import { reportFieldPlan } from "./report/farmFields";
 
 /**
  * The farm's area in hectares, not rounded; null when the API couldn't compute it
@@ -17,9 +19,11 @@ Information System (IS) and for parties interested in producing compatible geolo
 the central EUDR information system.
 */
 export const getRowCommonDataAsObject = (
-  farm: FarmData
+  farm: FarmData,
+  fields: UploadField[] | null = null
 ): Record<string, string | number> => {
   const area = areaHectares(farm);
+  const plan = reportFieldPlan(fields, "es");
   return {
     id: farm.id,
     /* EUDR GeoJson File Description Additional Properties */
@@ -36,9 +40,14 @@ export const getRowCommonDataAsObject = (
       : {}),
     production: farm.production.toString(),
     productionQuantityUnit: farm.productionQuantityUnit || "",
-    region: farm.region || "",
+    ...(plan.region.inReport ? { region: farm.region || "" } : {}),
     cropType: farm.cropType,
-    association: farm.association || "",
+    ...(plan.association.inReport
+      ? { association: farm.association || "" }
+      : {}),
+    ...Object.fromEntries(
+      plan.custom.map((field) => [field.id, farm.attributes[field.id] ?? ""])
+    ),
     // document1: "",
     // document2: "",
     // document3: "",
