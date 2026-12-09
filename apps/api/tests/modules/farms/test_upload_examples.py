@@ -21,28 +21,17 @@ from tests.regression.pipeline import read_farm_rows
 client = TestClient(app)
 
 # Found from the repository root; missing when only apps/api is available (the API
-# dev container), as in tests/regression/test_regression.py.
-_EXAMPLES = Path("apps/web/public/files/examples")
-_FIXTURES = Path("apps/web/src/test/fixtures/upload-examples")
-
-
-def _find(relative: Path) -> Path | None:
-    return next(
-        (
-            root / relative
-            for root in Path(__file__).resolve().parents
-            if (root / relative).is_dir()
-        ),
-        None,
-    )
-
-
-EXAMPLES_DIR = _find(_EXAMPLES)
-FIXTURES_DIR = _find(_FIXTURES)
-pytestmark = pytest.mark.skipif(
-    EXAMPLES_DIR is None or FIXTURES_DIR is None,
-    reason="apps/web is not available",
+# dev container), as in tests/regression/test_regression.py. Only a missing apps/web
+# skips: a renamed examples folder inside it fails instead of silently skipping.
+_WEB = next(
+    (
+        root / "apps/web"
+        for root in Path(__file__).resolve().parents
+        if (root / "apps/web").is_dir()
+    ),
+    None,
 )
+pytestmark = pytest.mark.skipif(_WEB is None, reason="apps/web is not available")
 
 FILES = {
     "es": {
@@ -83,8 +72,12 @@ COUNTRY_ATTRIBUTES = {"producercountry", "pais", "país", "country"}
 
 
 def _path(language: str, example: str) -> Path:
-    folder = FIXTURES_DIR if example in FIXTURE_EXAMPLES else EXAMPLES_DIR
-    assert folder is not None
+    assert _WEB is not None
+    folder = (
+        _WEB / "src/test/fixtures/upload-examples"
+        if example in FIXTURE_EXAMPLES
+        else _WEB / "public/files/examples"
+    )
     return folder / language / FILES[language][example]
 
 

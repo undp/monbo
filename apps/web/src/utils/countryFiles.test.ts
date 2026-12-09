@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import type { UploadField } from "@/interfaces/UploadField";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { defaultUploadFields } from "@/test/uploadFields";
+import { TEXT_MAX_LENGTH } from "./fieldValues";
 import {
   buildCountryFile,
   shapefileExampleUploads,
@@ -135,8 +136,8 @@ describe("buildCountryFile examples", () => {
       expect(en.farms[0]["Field text"]).toBe("Example text");
     });
 
-    it("falls back to the fixed text for an example over 500 characters", async () => {
-      const long = "x".repeat(600);
+    it("falls back to the fixed text for an example over the text limit", async () => {
+      const long = "x".repeat(TEXT_MAX_LENGTH + 1);
       const { farms } = await generate(
         "example",
         withCustom(custom("text", { example: { es: long, en: long } } as Partial<UploadField>))

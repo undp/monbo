@@ -9,6 +9,7 @@ import {
   OPTION_3_FARMS,
   type ExampleFarm,
 } from "./uploadExampleFarms";
+import { TEXT_MAX_LENGTH } from "./fieldValues";
 import { geoAttributeColumns } from "./geoAttributes";
 import {
   buildUploadTemplate,
@@ -42,7 +43,6 @@ const EXAMPLE_FARMS = {
   exampleGeo: OPTION_3_FARMS,
 } as const;
 
-const CUSTOM_TEXT_MAX_LENGTH = 500;
 const CUSTOM_NUMBER = 100;
 
 const dayAsText = (day: string): string => {
@@ -84,7 +84,7 @@ const customValue = (
       return `https://www.example.org/${farm.id}`;
     case "text": {
       const example = field.example?.[language].trim() ?? "";
-      return example.length >= 1 && example.length <= CUSTOM_TEXT_MAX_LENGTH
+      return example.length >= 1 && example.length <= TEXT_MAX_LENGTH
         ? example
         : t("common:uploadExamples:customText", { lng: language });
     }
