@@ -12,6 +12,7 @@ import { ReportContext } from "@/context/ReportContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { useReportDownload } from "@/hooks/useReportDownload";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "@/utils/geojson";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -95,6 +96,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
   } = useContext(DataContext);
   const { isLarge, farmCount } = useContext(ReportContext);
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
+  const { fields } = useUploadFields();
   const { openSnackbar } = useContext(SnackbarContext);
   const { downloadCompleteReport, downloadSeparatedReports } = useReportDownload();
   const downloadGeoJson = useGeoJsonDownload();
@@ -140,7 +142,8 @@ export const DownloadFormatModal: React.FC<Props> = ({
           selectedMaps,
           availableCategories,
           t,
-          i18n.language
+          i18n.language,
+          fields
         ),
         "report.geojson"
       );
@@ -160,6 +163,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
     openSnackbar,
     t,
     i18n.language,
+    fields,
   ]);
 
   // Arrow keys move the choice, and the focus with it (one Tab stop).

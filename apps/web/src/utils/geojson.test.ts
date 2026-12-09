@@ -6,6 +6,7 @@ import type { TFunction } from "i18next";
 import { createTestI18n } from "@/test/i18n";
 import {
   makeCategory,
+  makeCustomField,
   makeFarm,
   makeFrontierCategory,
   makeMap,
@@ -16,6 +17,8 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import type { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
+import { defaultUploadFields } from "@/test/uploadFields";
 import type { GeoJsonFeature } from "@/hooks/useGeoJsonDownload";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
@@ -392,5 +395,117 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
         key.includes(" — ")
       )
     ).toBe(false);
+  });
+});
+
+describe("the GeoJSON exports by the country's fields", () => {
+  const withField = (...extra: UploadField[]) => [
+    ...defaultUploadFields,
+    ...extra,
+  ];
+  const certified = makeFarm({
+    id: "F01",
+    region: "Alajuela",
+    association: "Cooperativa del Sur",
+    attributes: { cert_rfa: "RA-123", lote: "L-9", status: "from the farm" },
+  });
+  const plain = makeFarm({ id: "F02" });
+  const FARMS = [certified, plain];
+
+  // Every generator, over the same farms, as the properties of each feature
+  const exportsWith = async (fields?: UploadField[] | null) => {
+    const { t } = await createTestI18n("es");
+    const properties = (data: { features: { properties: unknown }[] }) =>
+      data.features.map((feature) => feature.properties);
+    return {
+      feature: FARMS.map((farm) => generateGeoJsonFeature(farm, fields).properties),
+      validation: properties(
+        generateGeoJsonFarmsDataWithPolygonsValidation(
+          FARMS,
+          makeValidationResults({ F01: FarmValidationStatus.VALID }),
+          fields
+        )
+      ),
+      layers: properties(
+        generateGeoJsonFarmsDataWithLayerAnalysis(
+          FARMS,
+          [makeMapResults(1, { F01: 0.5, F02: 0.5 })],
+          [makeMap({ id: 1, alias: "GFW" })],
+          [makeCategory({ thresholdPercentage: 1 })],
+          t,
+          "es",
+          fields
+        )
+      ),
+    };
+  };
+
+  it("writes an enabled custom field in the report, empty for a farm without it", async () => {
+    const all = await exportsWith(withField(makeCustomField({ id: "cert_rfa" })));
+    for (const [first, second] of Object.values(all)) {
+      expect(first).toMatchObject({ cert_rfa: "RA-123", ProducerName: "Ana Pérez" });
+      expect(second).toMatchObject({ cert_rfa: "" });
+    }
+  });
+
+  it("leaves out a custom field that is not in the report and keeps the TRACES properties", async () => {
+    const all = await exportsWith(
+      withField(makeCustomField({ id: "lote", inReport: false }))
+    );
+    for (const [first] of Object.values(all)) {
+      expect(first).not.toHaveProperty("lote");
+      expect(first).toHaveProperty("ProducerName");
+      expect(first).toHaveProperty("ProducerCountry");
+      expect(first).toHaveProperty("ProductionPlace", "F01");
+      expect(first).toHaveProperty("Area");
+    }
+  });
+
+  it("leaves out a custom field that is disabled", async () => {
+    const [first] = (
+      await exportsWith(withField(makeCustomField({ id: "lote", enabled: false })))
+    ).feature;
+    expect(first).not.toHaveProperty("lote");
+  });
+
+  it("leaves out the association outside the report and the disabled region", async () => {
+    const fields = defaultUploadFields.map((field) =>
+      field.id === "association"
+        ? ({ ...field, inReport: false } as UploadField)
+        : field.id === "region"
+          ? ({ ...field, enabled: false } as UploadField)
+          : field
+    );
+    for (const [first, second] of Object.values(await exportsWith(fields))) {
+      for (const properties of [first, second]) {
+        expect(properties).not.toHaveProperty("association");
+        expect(properties).not.toHaveProperty("region");
+      }
+    }
+  });
+
+  it("writes the region and the association when they are in the report", async () => {
+    const [first] = (await exportsWith(defaultUploadFields)).feature;
+    expect(first).toMatchObject({
+      region: "Alajuela",
+      association: "Cooperativa del Sur",
+    });
+  });
+
+  it("writes what it writes without fields for the default configuration", async () => {
+    const withDefaults = await exportsWith(defaultUploadFields);
+    const withNull = await exportsWith(null);
+    const without = await exportsWith(undefined);
+    expect(withDefaults).toEqual(without);
+    expect(withNull).toEqual(without);
+    expect(without.feature[0]).not.toHaveProperty("cert_rfa");
+  });
+
+  it("lets the export's own properties win over a custom field of the same name", async () => {
+    const fields = withField(makeCustomField({ id: "status" }));
+    const all = await exportsWith(fields);
+    expect(all.validation[0]).toHaveProperty("status", "VALID");
+    expect(all.validation[1]).toHaveProperty("status", "");
+    expect(all.feature[0]).toHaveProperty("status", "from the farm");
   });
 });

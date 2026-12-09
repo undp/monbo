@@ -468,7 +468,8 @@ export const FarmSheetPage = ({
     groups.flatMap(({ layers }) => layers.map(({ map }) => map)),
     categories,
     t,
-    language
+    language,
+    uploadFields
   );
   const geojsonString = encodeURIComponent(JSON.stringify(geojsonData));
   const producer =
