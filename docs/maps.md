@@ -544,16 +544,18 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API and the farm details.** Each country's admin edits them on
-the **Fields** page (see [Managing fields in the admin](#managing-fields-in-the-admin)),
-the API serves them (`GET /fields`), the web loads them for the selected country, and
-`POST /farms/parse` validates each farm against them (see
+**Wired in so far: the API, the farm details and the PDF report.** Each country's
+admin edits them on the **Fields** page (see
+[Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
+(`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
+validates each farm against them (see
 [Validating uploaded farms](#validating-uploaded-farms)). The farm details on the
 results map show a farm's enabled region, association, documents and custom values
-(see [In the farm details](#in-the-farm-details)). The template, the browser's file
-readers, the tables, the report and the exports still use their fixed columns. Until a
-later change wires them in, a `fields.json` changes no other public screen, file or
-report.
+(see [In the farm details](#in-the-farm-details)), and the PDF report prints the ones
+in the report (see [In the report](#in-the-report)). The template, the browser's file
+readers, the tables and the Excel and GeoJSON exports still use their fixed columns.
+Until a later change wires them in, a `fields.json` changes no other public screen or
+file.
 
 ### Kinds of field
 
@@ -773,8 +775,8 @@ readers send no `attributes` yet, so until a later change wires them in, only `r
   when the list isn't empty, a custom field when `attributes` has its key with a
   non-blank value. The rows come from the configuration, not from `attributes`, so a
   key no enabled custom field names is never shown.
-- **Formatting, by type** (`utils/fieldValues.ts`, meant to be shared with the
-  report):
+- **Formatting, by type** (`utils/fieldValues.ts`; the report formats with its own
+  module, see [In the report](#in-the-report)):
   - `number`: the UI language's separators and every decimal it was uploaded with,
     never rounded (`formatDeclaredNumber`);
   - `date`: `d MMM yyyy` in the UI language (`formatReportDate`, which reads
@@ -794,6 +796,74 @@ The values are user-uploaded, so a link is never rendered from a value that fail
 manual farm form uses the same `isHttpUrl` to accept a document link. `inReport` does
 not apply here: it governs only the report and the exports. The tables (upload list,
 validation, analysis) and the lists' secondary text keep their fixed columns.
+
+### In the report
+
+The PDF report (built in the browser, see `docs/onboarding.md` §2.2, module 3) prints
+the farm data the selected country's fields put in the report: a field is in the
+report when it is enabled and its `inReport` is true. What each page prints is decided
+by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan` and
+`customFieldValues`); `utils/report/sections.tsx` only places the cells.
+
+- **Farm sheet, core data:** ID, producer with its ID, crop, production, production
+  date, country and area keep today's cells, order, labels and formats, whatever the
+  configuration says. Reordering core fields in the admin doesn't move them on the
+  sheet.
+- **Region:** when `region` is in the report, the place cell reads "País / <region
+  label>" / "Country / <region label>" with the country and the region (or the
+  country alone when the farm has none). Otherwise it reads "País" / "Country" with
+  the country alone. The country alert note stays under it either way.
+- **Documents:** the Documentation block shows only when `documents` is in the report.
+  When it shows, a farm without documents still reads "No disponible" / "Not
+  available", as before.
+- **Custom fields:** each custom field in the report for which the farm has a value is
+  one more cell of the sheet's data, after "Superficie total" / "Total area", in the
+  country's order and under its label in the report's language. A field the farm left
+  empty is not printed. A value prints by its type:
+  - `number` like the declared production (`formatDeclaredNumber`), every decimal
+    kept;
+  - `date` like every date of the report, "d MMM yyyy" (`formatReportDate`);
+  - `link` as its URL, exactly as uploaded, printed in lines of 20 characters (the
+    sheet's cell is a third of its width; `referenceLines` in
+    `utils/report/wordBreaks.ts` cuts at the URL's separators and never adds a
+    hyphen). Each line links to the URL when the PDF shows links, and is plain text
+    in the preview, which shows none;
+  - `text` as uploaded.
+- **Cover:** the association shows in the cover's data row only when `association` is
+  in the report and a farm has one. Association never goes on the farm sheet, and no
+  custom field goes on the cover.
+- **Labels:** `region` and `association` print the country's label in the report's
+  language, unless that label is the upload template's own header for the field (as
+  in the default configuration). Then the report prints its own name: "Región" /
+  "Region" and "Asociación" / "Association". The check is `getHeaderKey(label)`
+  returning the field's own column, because `GET /fields` sends a label for every
+  field and the web can't tell a stored one from the default. Without it, the default
+  English cover would read "COOPERATIVE" (the template's header) instead of
+  "ASSOCIATION". A country label equal to *another* template header prints as written.
+  `documents` can't be relabelled and always prints "Documentación" /
+  "Documentation".
+
+**Without fields, the report is the one before per-country fields.** While
+`GET /fields` hasn't answered, or after it failed (`uploadFields` is `null`), the report
+stays available and prints the region, the Documentation block and the association as
+always, and no custom field. The default configuration prints the same pages too. The
+ten EUDR cases (`src/utils/reportAcceptance.test.tsx`) render without fields and are
+unchanged.
+
+**Every PDF of a report uses the same fields.** `ReportProvider` takes `uploadFields`
+from `DataContext` into the selection it sends to the PDF worker, for the preview, the
+complete report, a large report's one-farm preview and the `start` command of the
+per-farm ZIP, so each ZIP PDF equals the complete report for its farm. The fields are
+part of the selection's key: a complete report pre-rendered for other fields is
+rendered again before it is downloaded. They are not part of the images' key, so a
+change of fields never fetches the layer images again.
+
+The web's file readers send no `attributes` yet (see
+[In the farm details](#in-the-farm-details)), so until a later change wires them in,
+only `region`, `association` and `documents` reach the report from a real upload.
+`farmFields.ts` imports `getHeaderKey` from `utils/excel.ts`, which pulls `xlsx` and
+`exceljs` into the PDF worker's bundle; the header table is due to move to a module
+without them (`utils/templateHeaders.ts`).
 
 ### Managing fields in the admin
 

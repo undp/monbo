@@ -343,7 +343,8 @@ A farm without a country, with an empty or invalid polygon (it already has a geo
 error) or whose country isn't in the boundaries gets no alert. An alert is a warning
 only: it is not a `PolygonInconsistency`, never makes a farm `NOT_VALID` and never
 keeps it out of the analysis. The web shows it under the farm's status in module 1
-and as a note under "País / Región" on the PDF's farm sheet (see
+and as a note under the place cell ("País / Región", or "País" when the country keeps
+region out of the report) on the PDF's farm sheet (see
 [onboarding.md](onboarding.md), §2.2).
 
 The boundaries are every country's admin-0 border from Natural Earth at 1:50m, in
