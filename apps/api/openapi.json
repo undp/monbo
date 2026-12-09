@@ -4215,7 +4215,7 @@
         ]
       },
       "post": {
-        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved or the country already uses it, disabled\nfields included. 400 at the 10th custom field plus one or a repeated label.",
+        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled\nfields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.",
         "operationId": "create_field_admin_fields_post",
         "requestBody": {
           "content": {
