@@ -369,6 +369,20 @@ describe("custom values", () => {
     ]);
   });
 
+  it("accepts the http links the API accepts", async () => {
+    for (const link of ["http://example.org", "HTTPS://example.org/x?y=1#z"]) {
+      expect((await readValue("link", link)).errorMessages).toEqual([]);
+    }
+  });
+
+  it.each(["https:example.org", "http:/example.org", "https:\\\\example.org", "https:///x"])(
+    "rejects %s, which the API rejects",
+    async (link) => {
+      const { errorMessages } = await readValue("link", link);
+      expect(errorMessages).toEqual([`Valor inválido en «Mi campo» (${link}) en la fila 4`]);
+    },
+  );
+
   it("sends a number cell of a text field as its text", async () => {
     const { data } = await readValue("text", 4500);
     expect(data[0].attributes).toEqual({ campo: "4500" });

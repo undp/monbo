@@ -969,7 +969,12 @@ const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
   es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
 };
 
+// `new URL` repairs `https:x`, `http:/x` and backslashes, while the API's `urlparse`
+// (apps/api/app/utils/url.py) leaves the host empty, so require `//` and a host first.
+const HTTP_AUTHORITY = /^https?:\/\/[^/?#]/i;
+
 const isHttpLink = (text: string): boolean => {
+  if (!HTTP_AUTHORITY.test(text)) return false;
   try {
     const url = new URL(text);
     return (url.protocol === "http:" || url.protocol === "https:") && !!url.host;
