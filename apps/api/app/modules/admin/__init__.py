@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.modules.admin.auth import check_origin
 from app.modules.admin.categories import router as categories_router
+from app.modules.admin.fields import router as fields_router
 from app.modules.admin.layers import router as layers_router
 from app.modules.admin.rasters import router as rasters_router
 from app.modules.admin.router import router
@@ -16,6 +17,9 @@ module_router.include_router(
 )
 module_router.include_router(
     categories_router, prefix="/admin/categories", tags=["Admin Module"]
+)
+module_router.include_router(
+    fields_router, prefix="/admin/fields", tags=["Admin Module"]
 )
 module_router.include_router(rasters_router, prefix="/admin", tags=["Admin Module"])
 module_router.include_router(usage_router, prefix="/admin", tags=["Admin Module"])

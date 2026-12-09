@@ -234,7 +234,7 @@ modules/                   # One package per module, each with router.py + helpe
 ├── maps/                  #   GET /maps (?country=), GET /countries, GET /categories and GET /fields — the published layers, their countries, categories and upload fields
 ├── layers/                #   LayersRoot/LayerStore (read/write MAPS_ROOT), raster checks + COG conversion, seed and migration commands
 ├── usage/                 #   POST /events (report events from the browser), the middleware that records uploads, validations and analyses, the USAGE_DIR writer and the monthly rollups
-└── admin/                 #   /admin/* — per-country passkey login, layer and category CRUD, raster uploads (only when configured); GET /admin/usage and GET /admin/usage/events (CSV), every country's usage; countries CLI
+└── admin/                 #   /admin/* — per-country passkey login, layer, category and upload field CRUD, raster uploads (only when configured); GET /admin/usage and GET /admin/usage/events (CSV), every country's usage; countries CLI
 maps/                      # Git-tracked layers: index.json, .tif rasters (Git LFS), bilingual metadata per layer
 models/                    # Shared Pydantic schemas (farms, maps, polygons)
 data/country_boundaries.geojson  # Every country's border (Natural Earth 1:50m) for the country alerts; a plain Git file, not LFS
@@ -252,7 +252,7 @@ app/[locale]/              # App Router; the language is a route segment (en/es)
 ├── polygons-validation/   #   Module 1 (+ its own upload-data)
 ├── territorial-analysis/  #   Module 2: upload-data/, layers/ and the results; /deforestation-analysis redirects here, in proxy.tsx
 ├── report-generation/     #   Module 3: one page with the choices and the preview
-└── admin/                 #   Admin: layers (login, layer list, create/edit, raster upload) and usage/ (every country's usage figures, a country filter, the events CSV and the PDF report); not linked from the public pages
+└── admin/                 #   Admin: layers (login, layer list, create/edit, raster upload), fields/ (the country's upload fields) and usage/ (every country's usage figures, a country filter, the events CSV and the PDF report); not linked from the public pages
 api/                       # fetch clients to the backend (farms.ts, polygonValidation.ts, layerAnalysis.ts)
 context/DataContext.tsx    # Shared state for the ENTIRE flow (in memory)
 components/
