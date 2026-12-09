@@ -37,6 +37,7 @@ import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { UploadField } from "@/interfaces/UploadField";
 import type {
   LayerAnalysisMapResults,
   MapData,
@@ -67,6 +68,8 @@ interface Selection {
   results: LayerAnalysisMapResults[];
   /** The analysed farms' country alerts, shown on their sheets in every PDF. */
   countryAlerts: CountryAlert[];
+  /** The selected country's upload fields (null: not loaded): what the sheets print. */
+  uploadFields: UploadField[] | null;
   /** The analysis run the report shows: every PDF of it carries the run. */
   run: AnalysisRun;
   locale: string;
@@ -225,6 +228,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     availableCategories,
     invalidateAnalysis,
     territorialAnalysisParams: { countryAlerts },
+    uploadFields,
     analysisRun,
   } = useContext(DataContext);
 
@@ -257,6 +261,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         datasetReleaseDate,
       ]),
       countryAlerts,
+      uploadFields,
       analysisRun.id, // a PDF prints its run
     ]);
     const farmPages = countFarmPages(selectedFarms, results);
@@ -269,6 +274,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       categories: availableCategories,
       results,
       countryAlerts,
+      uploadFields,
       run: analysisRun,
       locale,
       farmPages,
@@ -281,6 +287,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     countryAlerts,
+    uploadFields,
     analysisRun,
     locale,
   ]);
@@ -324,6 +331,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
         run: s.run,
       });
     },
@@ -356,6 +364,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: satelliteFor(s),
         images,
         countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
         run: s.run,
       });
     },
@@ -404,6 +413,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
         countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
         run: s.run,
       });
       const limit = pLimit(20);

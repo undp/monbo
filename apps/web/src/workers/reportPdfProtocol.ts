@@ -6,6 +6,7 @@ import type {
 import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { LayerImageBlob } from "@/utils/layerImages";
 
@@ -29,6 +30,8 @@ export interface ReportPdfRequest {
   images: LayerImageBlob[];
   /** The analysed farms' country alerts: each prints on its sheet. */
   countryAlerts: CountryAlert[];
+  /** The selected country's upload fields (null: not loaded), as the sheets print them. */
+  uploadFields: UploadField[] | null;
   /** The analysis run every PDF prints. */
   run: AnalysisRun;
 }
@@ -47,6 +50,8 @@ export type ZipCommand =
       categories: LayerCategory[];
       satelliteBackground: boolean;
       countryAlerts: CountryAlert[];
+      /** The selected country's upload fields (null: not loaded), for every PDF. */
+      uploadFields: UploadField[] | null;
       /** The analysis run every PDF prints. */
       run: AnalysisRun;
     }
