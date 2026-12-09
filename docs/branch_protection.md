@@ -182,8 +182,9 @@ so on a draft they are all skipped. The package jobs repeat it on purpose: on a 
 "detection failed, run everything". A draft can't be merged anyway. Marking it
 **ready for review** triggers a run (`ready_for_review` is one of the workflow's
 event types), and the checks then report for real. If someone reports a PR whose
-checks never ran, that is the first thing to look at. The second is its base branch:
-only PRs into `dev` and `main` run CI.
+checks never ran, that is the first thing to look at. Its base branch is not: every
+pull request runs CI, including PRs into a feature branch and stacked PRs, although
+only `dev` and `main` require the checks to merge.
 
 A new push to a pull request cancels its run in progress, so the checks always
 describe the latest commit.
