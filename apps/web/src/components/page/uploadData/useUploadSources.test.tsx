@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { importGeoFile } from "@/api/farms";
 import { getCountries } from "@/api/countries";
+import { getUploadFields } from "@/api/uploadFields";
 import DataProvider, {
   DataContext,
   resetDataStoreForTests,
@@ -25,6 +26,7 @@ import {
 import { useUploadSources } from "./useUploadSources";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
+vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
 vi.mock("@/api/farms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/farms")>()),
   importGeoFile: vi.fn(),
@@ -144,6 +146,7 @@ const renderUpload = (country: string | null) =>
   );
 
 beforeEach(() => {
+  vi.mocked(getUploadFields).mockResolvedValue([]);
   vi.mocked(importGeoFile).mockReset();
 });
 

@@ -28,6 +28,8 @@ import { getMaps } from "@/api/layerAnalysis";
 import { getLayerCategories } from "@/api/layerCategories";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { getCountries } from "@/api/countries";
+import { getUploadFields } from "@/api/uploadFields";
+import type { UploadField } from "@/interfaces/UploadField";
 import i18nConfig from "@/i18nConfig";
 import {
   layerTextsOf,
@@ -104,6 +106,10 @@ export interface DataContextValue {
   availableCategories: LayerCategory[];
   // The selected country's layers could not be fetched (and none arrived yet)
   availableMapsError: boolean;
+  // The selected country's upload fields (`GET /fields`), fetched once per country:
+  // null until they arrive and after a failed fetch.
+  uploadFields: UploadField[] | null;
+  uploadFieldsError: boolean;
   setAvailableMaps: Dispatch<SetStateAction<MapData[]>>;
   // Refetches the selected country's layers unless they were fetched less than
   // ON_DEMAND_REFRESH_MIN_GAP ago (or are being fetched). For layer selectors.
@@ -217,6 +223,8 @@ export const DataContext = createContext<DataContextValue>({
   availableMaps: [],
   availableCategories: [],
   availableMapsError: false,
+  uploadFields: null,
+  uploadFieldsError: false,
   setAvailableMaps: () => {},
   refreshAvailableMaps: () => {},
   availableCountries: [],
@@ -390,6 +398,16 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     readSelectedCountry,
     () => null
   );
+  // The country a result belongs to: another country's fields (or failure) are
+  // never shown, so a country change clears them without waiting for an effect.
+  const [uploadFieldsResult, setUploadFieldsResult] = useState<{
+    country: string;
+    fields: UploadField[] | null;
+  } | null>(null);
+  const uploadFieldsOfCountry =
+    uploadFieldsResult?.country === selectedCountry ? uploadFieldsResult : null;
+  const uploadFields = uploadFieldsOfCountry?.fields ?? null;
+  const uploadFieldsError = uploadFieldsOfCountry !== null && uploadFields === null;
   const countryHydrated = useSyncExternalStore(
     subscribeToSelectedCountry,
     () => true,
@@ -558,6 +576,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     startedAt: -Infinity,
     inFlight: false,
   });
+  const uploadFieldsFetch = useRef({ request: 0 });
 
   const fetchAvailableCountries = useEffectEvent(async () => {
     const latest = countriesFetch.current;
@@ -649,6 +668,33 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       clearInterval(interval);
     };
   }, [locale, selectedCountry]);
+
+  // Once per country: the labels come in every language and the configuration does
+  // not change mid-flow, so no poll and no refetch on a language change.
+  useEffect(() => {
+    if (!selectedCountry) return;
+    const country = selectedCountry;
+    const latest = uploadFieldsFetch.current;
+    const request = ++latest.request;
+    (async () => {
+      let fields: UploadField[];
+      try {
+        fields = await getUploadFields(country);
+      } catch (error) {
+        console.error(error);
+        if (request === latest.request)
+          setUploadFieldsResult({ country, fields: null });
+        return;
+      }
+      if (request !== uploadFieldsFetch.current.request) return;
+      setUploadFieldsResult({ country, fields });
+    })();
+    return () => {
+      // Drops the pending response: it is for the previous country.
+      latest.request += 1;
+      setUploadFieldsResult(null);
+    };
+  }, [selectedCountry]);
 
   // A layer enabled while the user was on another tab or app shows up when they
   // come back, instead of on the next poll.
@@ -742,6 +788,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       availableMapsError:
         availableMapsErrorCountry === selectedCountry &&
         availableMapsCountry !== selectedCountry,
+      uploadFields,
+      uploadFieldsError,
       setAvailableMaps,
       refreshAvailableMaps,
       availableCountries,
@@ -782,6 +830,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     currentCountryCategories,
     availableMapsCountry,
     availableMapsErrorCountry,
+    uploadFields,
+    uploadFieldsError,
     setAvailableMaps,
     refreshAvailableMaps,
     availableCountries,
