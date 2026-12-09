@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { FarmData } from "@/interfaces/Farm";
+import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import {
   makeCategory,
   makeFarm,
@@ -11,6 +12,7 @@ import {
   makeMapResults,
   makeRuntimeConfig,
 } from "@/test/factories";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
@@ -19,7 +21,8 @@ import { FarmDetails } from "./FarmDetails";
 const renderDetails = async (
   farm: FarmData,
   onClose = () => {},
-  value: number | null = null
+  value: number | null = null,
+  uploadFields: UploadField[] | null = null
 ) => {
   const i18n = await createTestI18n("es");
   const context = makeDataContext({
@@ -27,6 +30,7 @@ const renderDetails = async (
     territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })], excludedFarms: [], countryAlerts: [] },
     territorialAnalysisResults: [makeMapResults(1, { [farm.id]: value })],
     availableCategories: [makeCategory()],
+    uploadFields,
   });
   render(
     <I18nextProvider i18n={i18n}>
@@ -36,6 +40,37 @@ const renderDetails = async (
     </I18nextProvider>
   );
 };
+
+const DEFAULT_FIELDS = defaultFields as UploadField[];
+
+const custom = (overrides: Partial<CustomUploadField> = {}): CustomUploadField => ({
+  kind: "custom",
+  id: "rfa",
+  type: "text",
+  label: { es: "Certificación RFA", en: "RFA certification" },
+  example: null,
+  enabled: true,
+  required: false,
+  inReport: true,
+  ...overrides,
+});
+
+const withCustom = (field: CustomUploadField): UploadField[] => [...DEFAULT_FIELDS, field];
+
+/** A farm with no region, association, documents or attributes. */
+const bareFarm = (overrides: Partial<FarmData> = {}) =>
+  makeFarm({ region: null, association: null, documents: [], attributes: {}, ...overrides });
+
+const TODAY_LABELS = [
+  "Productor:",
+  "Polígono:",
+  "Área:",
+  "Tipo de cultivo:",
+  "Resultado (GFW):",
+];
+
+/** The labels of the detail's rows, in order. */
+const labels = () => screen.getAllByText(/:$/).map((element) => element.textContent);
 
 /** The value next to the "Área:" label. */
 const surface = () => screen.getByText(/^Área/).nextElementSibling?.textContent;
@@ -82,6 +117,74 @@ describe("FarmDetails", () => {
     await renderDetails(makeFarm(), () => {}, 0);
 
     expect(screen.getByText("Libre de deforestación")).toBeTruthy();
+  });
+
+  it("shows today's rows with the default fields and a farm without configurable values", async () => {
+    await renderDetails(bareFarm(), () => {}, 0, DEFAULT_FIELDS);
+
+    expect(labels()).toEqual(TODAY_LABELS);
+  });
+
+  it("shows today's rows while the country's fields have not arrived", async () => {
+    await renderDetails(bareFarm({ region: "Alajuela" }), () => {}, 0, null);
+
+    expect(labels()).toEqual(TODAY_LABELS);
+  });
+
+  it("shows a custom field with a value between the crop and the result", async () => {
+    await renderDetails(
+      bareFarm({ attributes: { rfa: "RA-123" } }),
+      () => {},
+      0,
+      withCustom(custom())
+    );
+
+    expect(labels()).toEqual([...TODAY_LABELS.slice(0, 4), "Certificación RFA:", TODAY_LABELS[4]]);
+    expect(screen.getByText("Certificación RFA:").nextElementSibling?.textContent).toBe("RA-123");
+  });
+
+  it("hides a custom field without a value", async () => {
+    await renderDetails(bareFarm(), () => {}, 0, withCustom(custom()));
+
+    expect(screen.queryByText("Certificación RFA:")).toBeNull();
+  });
+
+  it("hides a disabled custom field that has a value", async () => {
+    await renderDetails(
+      bareFarm({ attributes: { rfa: "RA-123" } }),
+      () => {},
+      0,
+      withCustom(custom({ enabled: false }))
+    );
+
+    expect(screen.queryByText("Certificación RFA:")).toBeNull();
+    expect(screen.queryByText("RA-123")).toBeNull();
+  });
+
+  it("links an http(s) value in a new tab", async () => {
+    await renderDetails(
+      bareFarm({ attributes: { rfa: "https://example.org/cert.pdf" } }),
+      () => {},
+      0,
+      withCustom(custom({ type: "link" }))
+    );
+
+    const link = screen.getByRole("link", { name: "https://example.org/cert.pdf" });
+    expect(link.getAttribute("href")).toBe("https://example.org/cert.pdf");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("shows a value that is not an http(s) link as text", async () => {
+    await renderDetails(
+      bareFarm({ attributes: { rfa: "javascript:alert(1)" } }),
+      () => {},
+      0,
+      withCustom(custom({ type: "link" }))
+    );
+
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("javascript:alert(1)")).toBeTruthy();
   });
 
   it("closes from its button", async () => {

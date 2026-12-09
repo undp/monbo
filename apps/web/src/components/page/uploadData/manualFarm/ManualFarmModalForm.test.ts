@@ -128,3 +128,43 @@ describe("unitChoiceOf", () => {
     expect(unitChoiceOf("toneladas")).toBe("other");
   });
 });
+
+describe("a manual farm's document links", () => {
+  const validate = async (url: string) => {
+    const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
+    return validateManualFarm({
+      values: {
+        ...emptyValues(),
+        producerName: "Ana Pérez",
+        productionDate: "2025-01-15",
+        productionQuantity: "100",
+        productionQuantityUnit: "kg",
+        cropType: "Café",
+        area: "1",
+        documents: [{ name: "Certificado", url }],
+      },
+      drawing: { type: "point", center: { lat: 10.1, lng: -84.3 } },
+      t,
+      language: "es",
+    });
+  };
+
+  it("keeps an https link", async () => {
+    const { row, fieldErrors } = await validate("https://example.org/cert.pdf");
+
+    expect(fieldErrors).toEqual({});
+    expect(row!.documents).toEqual([
+      { name: "Certificado", url: "https://example.org/cert.pdf" },
+    ]);
+  });
+
+  it.each(["javascript:alert(1)", "ftp://example.org/cert.pdf", "example.org"])(
+    "rejects %s and makes no row",
+    async (url) => {
+      const { row, fieldErrors } = await validate(url);
+
+      expect(fieldErrors["documentUrl.0"]).toBe("url");
+      expect(row).toBeNull();
+    }
+  );
+});

@@ -1,14 +1,17 @@
 "use client";
 
-import { Box, IconButton } from "@mui/material";
+import { Box, IconButton, Link } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
 import { useLayerReading } from "@/hooks/useLayerRules";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { FarmData } from "@/interfaces/Farm";
+import { configurableFieldRows } from "@/utils/farmFieldRows";
+import type { FieldValue } from "@/utils/fieldValues";
 import { resultScale } from "@/utils/layerResults";
 import { formatArea } from "@/utils/polygons";
 import { layerResultText } from "@/utils/resultLabels";
@@ -19,12 +22,26 @@ interface FarmDetailsProps {
   onClose: () => void;
 }
 
-/** The farm chosen on the map: who it belongs to and its result for the selected layer. */
+interface DetailRow {
+  key: string;
+  label: string;
+  values: FieldValue[];
+  color?: string;
+  bold?: boolean;
+}
+
+const textValue = (text: string): FieldValue[] => [{ text, href: null }];
+
+/**
+ * The farm chosen on the map: who it belongs to, its configurable fields and its
+ * result for the selected layer.
+ */
 export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
   const { t, i18n } = useTranslation();
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { id: selectedMapId, alias: selectedMapAlias } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);
+  const { fields } = useUploadFields();
   const scale = layer ? resultScale(farm, layer) : null;
 
   const layerValue =
@@ -32,17 +49,35 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
       ?.find((result) => result.mapId === selectedMapId)
       ?.farmResults.find((result) => result.farmId === farm.id)?.value ?? null;
 
-  const rows: { label: string; value: string; color?: string; bold?: boolean }[] = [
-    { label: `${t("common:tableColumns:producer")}:`, value: farm.producer },
-    { label: `${t("common:polygon")}:`, value: farm.id },
+  const fieldRows: DetailRow[] = configurableFieldRows(
+    farm,
+    fields ?? [],
+    i18n.language,
+    (number) => t("territorialAnalysis:farmDetails.document", { number })
+  ).map(({ id, label, values }) => ({ key: `field:${id}`, label: `${label}:`, values }));
+
+  const rows: DetailRow[] = [
     {
-      label: `${t("common:surface")}:`,
-      value: formatArea(farm.polygon.area, i18n.language),
+      key: "producer",
+      label: `${t("common:tableColumns:producer")}:`,
+      values: textValue(farm.producer),
     },
-    { label: `${t("common:tableColumns:cropType")}:`, value: farm.cropType },
+    { key: "id", label: `${t("common:polygon")}:`, values: textValue(farm.id) },
     {
+      key: "area",
+      label: `${t("common:surface")}:`,
+      values: textValue(formatArea(farm.polygon.area, i18n.language)),
+    },
+    {
+      key: "cropType",
+      label: `${t("common:tableColumns:cropType")}:`,
+      values: textValue(farm.cropType),
+    },
+    ...fieldRows,
+    {
+      key: "result",
       label: `${t("territorialAnalysis:results.layerResult")} (${selectedMapAlias}):`,
-      value: layerResultText(layerValue, category, t, i18n.language, scale),
+      values: textValue(layerResultText(layerValue, category, t, i18n.language, scale)),
       color: getResultChipColor(layerValue, rule, scale),
       bold: true,
     },
@@ -53,6 +88,12 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
       component="section"
       aria-label={t("territorialAnalysis:farmDetails.title")}
       sx={{
+        // Shares the sidebar with the farm list: it scrolls rather than push the
+        // layer result, or the list, out of view.
+        flex: "0 1 auto",
+        minHeight: 0,
+        maxHeight: "60%",
+        overflowY: "auto",
         padding: "10px 14px",
         borderTop: `1px solid ${FLOW_COLORS.line}`,
         fontSize: FONT_SIZE.sm,
@@ -71,17 +112,33 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
-      {rows.map(({ label, value, color, bold }) => (
+      {rows.map(({ key, label, values, color, bold }) => (
         <Box
-          key={label}
+          key={key}
           sx={{ display: "flex", justifyContent: "space-between", gap: 1, marginTop: 0.5 }}
         >
           <Box component="span">{label}</Box>
           <Box
             component="span"
-            sx={{ textAlign: "right", fontWeight: bold ? 700 : 400, color }}
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-end",
+              textAlign: "right",
+              overflowWrap: "anywhere",
+              fontWeight: bold ? 700 : 400,
+              color,
+            }}
           >
-            {value}
+            {values.map(({ text, href }, index) =>
+              href ? (
+                <Link key={index} href={href} target="_blank" rel="noopener noreferrer">
+                  {text}
+                </Link>
+              ) : (
+                <span key={index}>{text}</span>
+              )
+            )}
           </Box>
         </Box>
       ))}
