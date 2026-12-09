@@ -120,10 +120,16 @@ export const FieldFormDialog: React.FC<Props> = ({ field, onClose, onSaved }) =>
         const created = await withToken((token) => createAdminField(token, body));
         onSaved(created, true);
       } else {
+        const labelChanged = label.es !== field.label.es || label.en !== field.label.en;
+        const sendLabel = parts.label && (field.kind === "custom" || labelChanged);
         const body: FieldUpdate = {
-          ...(parts.label && { label }),
+          ...(sendLabel && { label }),
           ...(parts.example && { example: example ?? null }),
         };
+        if (Object.keys(body).length === 0) {
+          onClose();
+          return;
+        }
         const updated = await withToken((token) => updateAdminField(token, field.id, body));
         onSaved(updated, false);
       }

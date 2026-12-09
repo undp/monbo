@@ -144,14 +144,26 @@ describe("FieldFormDialog", () => {
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
-  it("sends only the label when editing region", async () => {
+  it("sends only the changed label when editing region", async () => {
     const region = makeAdminUploadFields().fields.find((f) => f.id === "region") as UploadField;
     vi.mocked(updateAdminField).mockResolvedValue(region);
     await renderDialog(region);
+    type("Name in English", "Department");
     save();
     await waitFor(() =>
-      expect(updateAdminField).toHaveBeenCalledWith("token", "region", { label: region.label })
+      expect(updateAdminField).toHaveBeenCalledWith("token", "region", {
+        label: { es: region.label.es, en: "Department" },
+      })
     );
+  });
+
+  it("saving region without changes sends nothing and closes", async () => {
+    const region = makeAdminUploadFields().fields.find((f) => f.id === "region") as UploadField;
+    await renderDialog(region);
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateAdminField).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("removes a custom field's example by sending null", async () => {
