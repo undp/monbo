@@ -619,7 +619,7 @@ In the frontend:
   again with `GET /admin/session` when the page loads;
 - any 401 goes back to the login;
 - a sidebar on every signed-in page shows the administered country, the sections
-  (Layers, Categories, Usage) and "Log out"; below 900 px they move into the
+  (Layers, Categories, Fields, Usage) and "Log out"; below 900 px they move into the
   header's menu. The header itself shows only "Methodology" and the language.
 
 ### What an admin can touch
@@ -634,6 +634,10 @@ Every admin route works on **the session's country only**:
   meaning in place: its category can't be disabled nor change polarity, and the layer
   can't change category, until it is hidden (`docs/maps.md`, "Managing categories in
   the admin").
+- **Upload fields:** listing, creating, editing, enabling or disabling and reordering
+  (`/admin/fields`), in `<CC>/fields.json`. A field's key and type never change, a
+  core field only moves, and a file that is broken is never overwritten
+  (`docs/maps.md`, "Managing fields in the admin").
 - **Rasters:** uploads go to that country's folder.
 - **Other countries:** an id or a job of another country answers 404, as if it
   didn't exist.

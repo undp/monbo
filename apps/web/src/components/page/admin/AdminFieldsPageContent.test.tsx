@@ -1,0 +1,252 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { I18nextProvider } from "react-i18next";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createAdminField,
+  listAdminFields,
+  reorderAdminFields,
+  setAdminFieldEnabled,
+  updateAdminField,
+} from "@/api/adminFields";
+import { AdminApiError } from "@/api/adminLayers";
+import theme from "@/config/theme";
+import { AdminSessionContext } from "@/context/AdminSessionContext";
+import { SnackbarContext } from "@/context/SnackbarContext";
+import type { AdminUploadFields, UploadField } from "@/interfaces/UploadField";
+import { makeAdminUploadFields, makeCustomField } from "@/test/factories";
+import { createTestI18n } from "@/test/i18n";
+import { AdminFieldsPageContent } from "./AdminFieldsPageContent";
+
+vi.mock("@/api/adminFields", () => ({
+  listAdminFields: vi.fn(),
+  createAdminField: vi.fn(),
+  updateAdminField: vi.fn(),
+  setAdminFieldEnabled: vi.fn(),
+  reorderAdminFields: vi.fn(),
+}));
+
+const session = { token: "t", expiresAt: "2099-01-01T00:00:00Z", country: "CO" };
+const openSnackbar = vi.fn();
+
+const renderPage = async (data: AdminUploadFields = makeAdminUploadFields()) => {
+  vi.mocked(listAdminFields).mockResolvedValue(data);
+  const i18n = await createTestI18n("en");
+  render(
+    <ThemeProvider theme={theme}>
+      <I18nextProvider i18n={i18n}>
+        <AdminSessionContext.Provider
+          value={{
+            session,
+            ready: true,
+            login: vi.fn(),
+            logout: vi.fn(),
+            withToken: (call) => call("token"),
+          }}
+        >
+          <SnackbarContext.Provider value={{ openSnackbar }}>
+            <AdminFieldsPageContent />
+          </SnackbarContext.Provider>
+        </AdminSessionContext.Provider>
+      </I18nextProvider>
+    </ThemeProvider>
+  );
+};
+
+const row = (name: string) => within(screen.getByRole("article", { name }));
+const order = () =>
+  screen.getAllByRole("article").map((article) => article.getAttribute("aria-label"));
+const isDisabled = (element: HTMLElement) => (element as HTMLInputElement).disabled;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("AdminFieldsPageContent", () => {
+  it("lists the default fields in order", async () => {
+    await renderPage();
+    await screen.findByRole("article", { name: "Producer name" });
+    expect(order()).toEqual([
+      "ID",
+      "Producer name",
+      "Production date",
+      "Production end date",
+      "Production",
+      "Region",
+      "Coordinates",
+      "Area [hectares]",
+      "Crop type",
+      "Cooperative",
+      "Documents",
+    ]);
+    expect(screen.getByRole("heading", { level: 1, name: "Fields" })).toBeTruthy();
+  });
+
+  it("says that an open page keeps the previous fields until it is reloaded", async () => {
+    await renderPage();
+    expect(
+      await screen.findByText(
+        "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded."
+      )
+    ).toBeTruthy();
+  });
+
+  it("locks producer, crop type and production with the core reason", async () => {
+    await renderPage();
+    await screen.findByRole("article", { name: "Producer name" });
+    for (const name of ["Producer name", "Crop type", "Production"]) {
+      const card = row(name);
+      expect(card.getByText("The app needs this field: you can only change its position.")).toBeTruthy();
+      for (const sw of card.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
+      expect(isDisabled(card.getByRole("button", { name: "Edit" }))).toBe(true);
+      expect(isDisabled(card.getByRole("button", { name: `Move ${name} down` }))).toBe(false);
+    }
+  });
+
+  it("disables a field and then asks to enable it before changing required or report", async () => {
+    vi.mocked(setAdminFieldEnabled).mockImplementation(async () => ({
+      ...(makeAdminUploadFields().fields.find((f) => f.id === "association") as UploadField),
+      enabled: false,
+      required: false,
+      inReport: false,
+    }));
+    await renderPage();
+    fireEvent.click(await screen.findByRole("switch", { name: "Enable the field Cooperative" }));
+    await waitFor(() =>
+      expect(setAdminFieldEnabled).toHaveBeenCalledWith("token", "association", false)
+    );
+    const card = row("Cooperative");
+    expect(await card.findByText("Enable the field to change this.")).toBeTruthy();
+    expect(isDisabled(card.getByRole("switch", { name: "Make the field Cooperative required" }))).toBe(true);
+    expect(isDisabled(card.getByRole("switch", { name: "Include the field Cooperative in the report" }))).toBe(true);
+  });
+
+  it("sends the whole order when a field moves up and renders the returned one", async () => {
+    const fields = makeAdminUploadFields().fields;
+    const ids = fields.map(({ id }) => id);
+    const returned = [...fields];
+    [returned[7], returned[8]] = [returned[8], returned[7]];
+    vi.mocked(reorderAdminFields).mockResolvedValue(makeAdminUploadFields({ fields: returned }));
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Move Crop type up" }));
+    const expected = [...ids];
+    [expected[7], expected[8]] = [expected[8], expected[7]];
+    await waitFor(() => expect(reorderAdminFields).toHaveBeenCalledWith("token", expected));
+    await waitFor(() => expect(order().indexOf("Crop type")).toBe(7));
+  });
+
+  it("offers no 'up' on the first row and no 'down' on the last", async () => {
+    await renderPage();
+    await screen.findByRole("article", { name: "ID" });
+    expect(row("ID").queryByRole("button", { name: "Move ID up" })).toBeNull();
+    expect(row("ID").getByRole("button", { name: "Move ID down" })).toBeTruthy();
+    expect(row("Documents").queryByRole("button", { name: "Move Documents down" })).toBeNull();
+    expect(row("Documents").getByRole("button", { name: "Move Documents up" })).toBeTruthy();
+  });
+
+  it("shows the file's errors and offers no way to write", async () => {
+    await renderPage(
+      makeAdminUploadFields({ errors: ["entry 3 ('lote'): type: invalid"], isDefault: true })
+    );
+    expect(await screen.findByText("entry 3 ('lote'): type: invalid")).toBeTruthy();
+    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
+    for (const sw of screen.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
+    for (const button of screen.getAllByRole("button", { name: /^(Edit|Move .*)$/ })) {
+      expect(isDisabled(button)).toBe(true);
+    }
+  });
+
+  it("treats an unreadable file the same way", async () => {
+    await renderPage(makeAdminUploadFields({ readable: false, errors: [] }));
+    await screen.findByRole("article", { name: "ID" });
+    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
+    expect(screen.getByText(/can't be read or has errors/)).toBeTruthy();
+    for (const sw of screen.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
+  });
+
+  it("turns off 'New field' at the cap, counting disabled fields, with its reason", async () => {
+    const custom: UploadField[] = Array.from({ length: 10 }, (_, i) =>
+      makeCustomField({
+        id: `campo_${i}`,
+        label: { es: `Campo ${i}`, en: `Field ${i}` },
+        enabled: i >= 2,
+      })
+    );
+    await renderPage(
+      makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, ...custom] })
+    );
+    await screen.findByRole("article", { name: "Field 0" });
+    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
+    expect(
+      screen.getByText("You've reached the limit of 10 new fields, counting disabled ones.")
+    ).toBeTruthy();
+  });
+
+  it("shows the API's reason when a switch is refused", async () => {
+    vi.mocked(setAdminFieldEnabled).mockRejectedValue(
+      new AdminApiError(400, "'association' can't be disabled right now")
+    );
+    await renderPage();
+    fireEvent.click(await screen.findByRole("switch", { name: "Enable the field Cooperative" }));
+    await waitFor(() =>
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message:
+          "The field couldn't be changed. The server refused the change: 'association' can't be disabled right now",
+        type: "error",
+      })
+    );
+  });
+
+  it("reloads the list after a refused reorder", async () => {
+    vi.mocked(reorderAdminFields).mockRejectedValue(
+      new AdminApiError(400, "The order must list every field exactly once")
+    );
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Move Crop type up" }));
+    await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
+    expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
+  });
+
+  it("changes required through the update route, sending only that flag", async () => {
+    const custom = makeCustomField();
+    vi.mocked(updateAdminField).mockResolvedValue({ ...custom, required: true });
+    await renderPage(
+      makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, custom] })
+    );
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Make the field RFA certification required" })
+    );
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
+        required: true,
+      })
+    );
+  });
+
+  it("sends only the report flag for region, so its default label is not stored", async () => {
+    const data = makeAdminUploadFields();
+    const region = data.fields.find((f) => f.id === "region") as UploadField;
+    vi.mocked(updateAdminField).mockResolvedValue({ ...region, inReport: false });
+    await renderPage(data);
+    fireEvent.click(await screen.findByRole("switch", { name: "Include the field Region in the report" }));
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "region", { inReport: false })
+    );
+  });
+
+  it("adds a created field at the end of the list", async () => {
+    vi.mocked(createAdminField).mockResolvedValue(makeCustomField());
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New field" }));
+    fireEvent.change(await screen.findByLabelText("Name in Spanish"), {
+      target: { value: "Certificación RFA" },
+    });
+    fireEvent.change(screen.getByLabelText("Name in English"), {
+      target: { value: "RFA certification" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /^Text/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(order().at(-1)).toBe("RFA certification"));
+    expect(row("RFA certification").getByText("Key: certificac")).toBeTruthy();
+  });
+});

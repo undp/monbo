@@ -92,6 +92,73 @@ export interface paths {
         patch: operations["set_category_enabled_admin_categories__category_id__patch"];
         trace?: never;
     };
+    "/admin/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Fields
+         * @description Every field of the session's country in order, enabled or not, like
+         *     `GET /fields`. `isDefault` is true when the country has no file or its file is
+         *     invalid or unreadable; `readable` and `errors` report the file's problems.
+         */
+        get: operations["list_fields_admin_fields_get"];
+        /**
+         * Reorder Fields
+         * @description Store the fields in `order`: the key of every field of the country, core and
+         *     builtin included, enabled or not, each exactly once. 400 naming the keys that are
+         *     missing, unknown or repeated.
+         */
+        put: operations["reorder_fields_admin_fields_put"];
+        /**
+         * Create Field
+         * @description Create a custom field in the session's country, enabled, not required, in the
+         *     report and at the end of the list. The API makes its permanent key from the
+         *     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
+         *     `_2`, `_3`... when it is reserved or the country already uses it, disabled
+         *     fields included. 400 at the 10th custom field plus one or a repeated label.
+         */
+        post: operations["create_field_admin_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/fields/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Field
+         * @description Update a builtin or custom field's `required` and `inReport`, and its `label` and
+         *     `example` where it has them. A property the body omits keeps its stored value.
+         *     A custom field has a label (required, null is 400) and may have an example (null
+         *     removes it); `region` and `association` may have a label (null restores the
+         *     default); `documents` has neither. The type is fixed at creation (400),
+         *     `enabled` changes only through `PATCH`, and a core field only changes position
+         *     (400).
+         */
+        put: operations["update_field_admin_fields__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Field Enabled
+         * @description Enable or disable a builtin or custom field. A disabled field stays in the list
+         *     with `required` and `inReport` false. A core field can't be disabled (400).
+         */
+        patch: operations["set_field_enabled_admin_fields__key__patch"];
+        trace?: never;
+    };
     "/admin/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -852,6 +919,29 @@ export interface components {
              */
             version: number | null;
         };
+        /**
+         * AdminUploadFields
+         * @description A country's upload fields as the admin sees them: every field in order,
+         *     enabled or not, and the problems of its `fields.json`.
+         */
+        AdminUploadFields: {
+            /**
+             * Customfieldsmax
+             * @default 10
+             */
+            customFieldsMax: number;
+            /** Errors */
+            errors: string[];
+            /** Fields */
+            fields: (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
+            /**
+             * Isdefault
+             * @description No file, or an invalid or unreadable one: the default applies
+             */
+            isDefault: boolean;
+            /** Readable */
+            readable: boolean;
+        };
         /** AnalysisUsage */
         AnalysisUsage: {
             errors: components["schemas"]["ErrorCounts"];
@@ -1358,6 +1448,66 @@ export interface components {
              * @enum {string}
              */
             type: "polygon" | "point";
+        };
+        /**
+         * FieldCreate
+         * @description Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
+         *     unique in the country and never reused, and returns it.
+         */
+        FieldCreate: {
+            example?: components["schemas"]["FieldExampleInput"] | null;
+            label: components["schemas"]["FieldLabelInput"];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "link";
+        };
+        /** FieldExampleInput */
+        FieldExampleInput: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /** FieldLabelInput */
+        FieldLabelInput: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /**
+         * FieldUpdate
+         * @description Body of `PUT /admin/fields/{key}`, a partial update: a property the body
+         *     leaves out keeps its stored value. `enabled` changes only through `PATCH`.
+         *     `type` is accepted only to refuse a change with 400: it is fixed at creation.
+         */
+        FieldUpdate: {
+            /** @description Custom fields only. Omitted keeps it; null removes it. */
+            example?: components["schemas"]["FieldExampleInput"] | null;
+            /**
+             * Inreport
+             * @description Omitted keeps it.
+             */
+            inReport?: boolean | null;
+            /** @description Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`. */
+            label?: components["schemas"]["FieldLabelInput"] | null;
+            /**
+             * Required
+             * @description Omitted keeps it.
+             */
+            required?: boolean | null;
+            /** Type */
+            type?: ("text" | "number" | "date" | "link") | null;
+        };
+        /**
+         * FieldsOrderInput
+         * @description Body of `PUT /admin/fields`: the key of every field, each exactly once.
+         */
+        FieldsOrderInput: {
+            /** Order */
+            order: string[];
         };
         /** GenerateImageBody */
         GenerateImageBody: {
@@ -2200,6 +2350,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fields_admin_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
+                };
+            };
+        };
+    };
+    reorder_fields_admin_fields_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldsOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_field_admin_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_field_admin_fields__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_field_enabled_admin_fields__key__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
                 };
             };
             /** @description Validation Error */
