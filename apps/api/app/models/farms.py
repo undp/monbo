@@ -1,7 +1,14 @@
 from datetime import date
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+)
 from shapely.geometry import MultiPolygon, Point, Polygon
 
 from .polygons import PointDetails, PolygonDetails
@@ -78,6 +85,8 @@ class FarmData(BaseModel):
     polygon: PolygonSummary
     # As sent to /farms/parse; null when the client sent none
     origin: Optional[FarmOrigin] = None
+    # Custom fields by key: only the non-empty values of the country's enabled ones
+    attributes: dict[str, str | float] = Field(default_factory=dict)
 
 
 class InputFarmData(BaseModel):
@@ -98,6 +107,9 @@ class InputFarmData(BaseModel):
     area: Optional[int | float | str] = None
     documents: list[Document]
     origin: Optional[FarmOrigin] = None
+    # Custom fields by key, as the country's `GET /fields` names them. Strict members
+    # so a JSON `true` is not read as 1.
+    attributes: Optional[dict[str, StrictStr | StrictInt | StrictFloat | None]] = None
 
 
 class PreProcessedFarmData(BaseModel):
@@ -119,6 +131,7 @@ class PreProcessedFarmData(BaseModel):
     areaEstimated: bool
     documents: list[Document]
     origin: Optional[FarmOrigin] = None
+    attributes: dict[str, str | float]
 
     model_config = {"arbitrary_types_allowed": True}
 

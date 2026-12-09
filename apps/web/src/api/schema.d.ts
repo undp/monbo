@@ -1261,6 +1261,10 @@ export interface components {
         FarmData: {
             /** Association */
             association: string | null;
+            /** Attributes */
+            attributes: {
+                [key: string]: string | number;
+            };
             /** Country */
             country: string;
             /** Croptype */
@@ -1479,6 +1483,10 @@ export interface components {
             area?: number | string | null;
             /** Association */
             association?: string | null;
+            /** Attributes */
+            attributes?: {
+                [key: string]: string | number | null;
+            } | null;
             /**
              * Coordinatesformat
              * @enum {string}

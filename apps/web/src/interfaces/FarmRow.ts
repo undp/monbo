@@ -27,4 +27,6 @@ export type FarmRow = Record<string, unknown> & {
   documents: { name: string; url: string }[];
   // Set by the upload from the row's source; /farms/parse returns it as is
   origin?: FarmOrigin | null;
+  // Custom fields by key, as `GET /fields` names them; the upload fills it
+  attributes?: Record<string, string | number | null> | null;
 };

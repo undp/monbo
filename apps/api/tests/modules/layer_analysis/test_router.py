@@ -201,6 +201,7 @@ def test_parse_farms():
                 "areaEstimated": True,
             },
             "origin": None,
+            "attributes": {},
         }
     ]
 
