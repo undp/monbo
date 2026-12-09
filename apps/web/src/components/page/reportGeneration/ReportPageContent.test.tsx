@@ -172,16 +172,16 @@ describe("ReportPageContent", () => {
     ).toBeNull();
   });
 
-  it("colours each polygon's category with its worst result, and lists each layer's finding", async () => {
+  it("colours each polygon's category with its class, and lists each layer's finding", async () => {
     await renderPage();
     await waitFor(() => expect(selectAll().checked).toBe(true));
 
     expect(
       screen.getByRole("img", { name: /^Deforestación: Con deforestación\. GFW 5\s?%, TMF Libre/ })
     ).toBeTruthy();
-    // F02: ok on GFW and no result on TMF
+    // F02: ok on GFW and no result on TMF: the category is ok
     expect(
-      screen.getByRole("img", { name: /^Deforestación: Sin dato\. GFW Libre de deforestación, TMF Sin dato/ })
+      screen.getByRole("img", { name: /^Deforestación: Libre de deforestación\. GFW Libre de deforestación, TMF Sin dato/ })
     ).toBeTruthy();
 
     // The open tooltip describes the icon, and keeps its name

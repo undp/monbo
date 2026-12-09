@@ -37,6 +37,7 @@
     "title": "Remove {{id}}?",
     "description": "It leaves the list and the results. Its overlaps with other polygons no longer count.",
     "confirm": "Remove",
+    "commentDiscarded": "Its comment is discarded too.",
     "done": "{{id}} was removed from the list"
   },
   "uploadDataPage": {

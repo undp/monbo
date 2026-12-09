@@ -366,6 +366,48 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
     });
   });
 
+  it("adds the comment, under its localized name, only to the farm that has one", async () => {
+    const build = async (locale: "es" | "en", comments?: Record<string, string>) =>
+      generateGeoJsonFarmsDataWithLayerAnalysis(
+        [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+        [makeMapResults(1, { F01: 0.5, F02: 0.5 })],
+        [makeMap({ id: 1, alias: "GFW" })],
+        [makeCategory({ thresholdPercentage: 1 })],
+        await tFor(locale),
+        locale,
+        null,
+        comments
+      );
+    const commented = await build("en", { F01: "Acta reservada" });
+    expect(commented.features[0].properties).toMatchObject({
+      Comment: "Acta reservada",
+    });
+    expect(commented.features[1].properties).not.toHaveProperty("Comment");
+    const spanish = await build("es", { F02: "Acta reservada" });
+    expect(spanish.features[1].properties).toMatchObject({
+      Comentario: "Acta reservada",
+    });
+    expect(spanish.features[0].properties).not.toHaveProperty("Comentario");
+    const plain = await build("en");
+    plain.features.forEach(({ properties }) =>
+      expect(properties).not.toHaveProperty("Comment")
+    );
+  });
+
+  it("adds no comment to a farm whose ID is an inherited property name", async () => {
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [makeFarm({ id: "constructor" })],
+      [makeMapResults(1, { constructor: 0.5 })],
+      [makeMap({ id: 1, alias: "GFW" })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      await tFor("en"),
+      "en",
+      null,
+      {}
+    );
+    expect(data.features[0].properties).not.toHaveProperty("Comment");
+  });
+
   it("says No data for a layer whose category is unknown", async () => {
     const data = generateGeoJsonFarmsDataWithLayerAnalysis(
       [makeFarm({ id: "F01" })],

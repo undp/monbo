@@ -17,6 +17,7 @@ import {
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
 import type { UploadField } from "@/interfaces/UploadField";
+import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { getRuntimeConfig } from "@/config/runtime";
@@ -94,6 +95,7 @@ export const ReportDocument = ({
   onRender,
   showLinks = true,
   countryAlerts = [],
+  comments = {},
   run,
   uploadFields,
 }: {
@@ -111,6 +113,8 @@ export const ReportDocument = ({
   showLinks?: boolean;
   /** The country alerts of the analysed farms: each shows on its own sheet. */
   countryAlerts?: CountryAlert[];
+  /** The result comments by farm ID: each prints on its own sheet. */
+  comments?: ResultComments;
   /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
   run: AnalysisRun;
   /** The selected country's upload fields: what the cover and the sheets print. `null` prints the default report. */
@@ -156,6 +160,7 @@ export const ReportDocument = ({
           showLinks={showLinks}
           countryAlert={countryAlertOf(countryAlerts, farm.id)}
           uploadFields={uploadFields}
+          comment={commentOf(comments, farm.id) ?? null}
         />,
         ...layers
           .filter(

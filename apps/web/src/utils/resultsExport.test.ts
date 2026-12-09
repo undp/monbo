@@ -265,8 +265,15 @@ const validationSheets = async (
 
 const layerSheets = async (
   locale: TestLocale,
-  fields: UploadField[] | null = defaultUploadFields,
-  farms: FarmData[] = FARMS
+  {
+    fields = defaultUploadFields,
+    farms = FARMS,
+    comments = {},
+  }: {
+    fields?: UploadField[] | null;
+    farms?: FarmData[];
+    comments?: Record<string, string>;
+  } = {}
 ) => {
   const { t } = await createTestI18n(locale);
   return buildLayerSheets(
@@ -291,7 +298,8 @@ const layerSheets = async (
     [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()],
     t,
     locale,
-    fields
+    fields,
+    comments
   );
 };
 
@@ -495,6 +503,52 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     );
   });
 
+  it("ends the headers with Comment and each farm's row with its comment", async () => {
+    const sheets = await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta reservada" } });
+    const [, headers, , first, second] = Object.values(sheets)[0].rows;
+    expect(headers[headers.length - 1]).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(first[first.length - 1]).toBe("Acta reservada");
+    expect(second[second.length - 1]).toBe("");
+    expect(first).toHaveLength(headers.length);
+  });
+
+  it("writes the same columns and rows as before when no farm has a comment", async () => {
+    const plain = Object.values(await layerSheets(locale))[0].rows;
+    const blank = Object.values(await layerSheets(locale, { comments: { OTHER: "x" } }))[0].rows;
+    expect(blank).toEqual(plain);
+    expect(plain[1]).toHaveLength(TEMPLATE_COLUMNS.length + 4);
+  });
+
+  it("adds no Comment column for a farm whose ID is an inherited property name", async () => {
+    const { t } = await createTestI18n(locale);
+    const farm = { ...FARMS[0], id: "constructor" };
+    const farmResults = [{ farmId: "constructor", value: 0.1 }];
+    const [, headers] = Object.values(
+      await buildLayerSheets(
+        [farm],
+        [{ mapId: LAYER.id, version: 1, farmResults }],
+        [LAYER],
+        [makeCategory({ thresholdPercentage: 2 })],
+        t,
+        locale,
+        defaultUploadFields,
+        {}
+      )
+    )[0].rows;
+    expect(headers).not.toContain({ es: "Comentario", en: "Comment" }[locale]);
+  });
+
+  it("uploads the export with comments again with every farm", async () => {
+    const sheets = await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta reservada" } });
+    expect(await upload(sheets, locale)).toEqual({
+      data: UPLOADED,
+      errorMessages: [],
+      rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
+      rowsWithCoordinates: UPLOADED.length,
+      fileErrors: [],
+    });
+  });
+
   it("writes a farm smaller than the layer's pixel as not assessable, in both cells", async () => {
     const { t } = await createTestI18n(locale);
     const small = makeFarm({
@@ -656,7 +710,7 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
     const farms = FARMS.map(withCert);
     for (const sheets of [
       await validationSheets(locale, fields, farms),
-      await layerSheets(locale, fields, farms),
+      await layerSheets(locale, { fields, farms }),
     ]) {
       const result = await upload(sheets, locale, fields);
       expect(result.errorMessages).toEqual([]);
@@ -723,11 +777,37 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
   it("exports the country's custom columns on the layer sheet too", async () => {
     const fields = insertAfter("producer", CERT_RFA);
     const [, headers, , firstFarm] = await rowsOf(
-      await layerSheets(locale, fields, FARMS.map(withCert)),
+      await layerSheets(locale, { fields, farms: FARMS.map(withCert) }),
       sheetName.layers
     );
     expect(headers[2]).toBe(CERT_RFA.label[locale]);
     expect(firstFarm[2]).toBe("RA-123");
+  });
+
+  it("puts the comment after the country's columns and uploads the file again", async () => {
+    const fields = insertAfter("producer", CERT_RFA);
+    const farms = FARMS.map(withCert);
+    const sheets = await layerSheets(locale, {
+      fields,
+      farms,
+      comments: { [FARMS[0].id]: "Acta reservada" },
+    });
+    const [, headers, , firstFarm, secondFarm] = await rowsOf(sheets, sheetName.layers);
+    // The country's columns (one more, the custom one), the 4 layer columns, the comment
+    const templateWidth = TEMPLATE_COLUMNS.length + 1;
+    expect(headers).toHaveLength(templateWidth + 4 + 1);
+    expect(headers[2]).toBe(CERT_RFA.label[locale]);
+    expect(headers.at(-1)).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(firstFarm.at(-1)).toBe("Acta reservada");
+    expect(secondFarm.at(-1)).toBe("");
+
+    const result = await upload(sheets, locale, fields);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.fileErrors).toEqual([]);
+    // The comment is not read back as a field
+    expect(result.data.map(({ attributes }) => attributes)).toEqual(
+      farms.map(() => ({ cert_rfa: "RA-123" }))
+    );
   });
 
   it("merges the overlap percentage after the template's columns with a custom field", async () => {

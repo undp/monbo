@@ -28,7 +28,9 @@ Invariants that decide what counts as a bug:
   flow by design. The server writes only the layers (through the admin) and anonymous usage
   events: `modules/usage/` appends one JSON line per step under `USAGE_DIR`. An event carries a
   per-tab session ID, the country and counts, **never farm data, file names or IPs**. See
-  `docs/maps.md`, "Usage events".
+  `docs/maps.md`, "Usage events". The user's result comments (`resultComments`, free text per
+  farm) never leave the browser except in the PDF and the Excel and GeoJSON downloads: never
+  in an API request (not even the PDF's per-farm `GET /download-geojson` link) or an event.
 - **Per-farm and per-map failures are swallowed on purpose.** `value: null` (area `-1`) means
   "could not be computed". The sentinel must never reach arithmetic or a report as a real value.
 - **The analysis contract is `POST /layer_analysis/analyze`** (`AnalyzeBody` → `LayerResults`).

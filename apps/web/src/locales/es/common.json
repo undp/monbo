@@ -298,7 +298,8 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
     "notAssessable": "No evaluable a {{size}} m",
-    "sheetName": "Análisis territorial"
+    "sheetName": "Análisis territorial",
+    "commentHeader": "Comentario"
   },
   "dataTable": {
     "search": "Buscar",

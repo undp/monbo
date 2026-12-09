@@ -412,10 +412,11 @@ over SHALL drop the choice, and the page SHALL set the defaults again on its nex
 ### Requirement: Polygon rows summarise their results by category
 
 Each polygon row SHALL show one icon per category that has a ticked report layer. The icon SHALL
-take the colour of the category's worst result for that polygon among its ticked layers:
+take the colour of the category's result for that polygon among its ticked layers (see
+`result-classification`, "A farm's class in a category"):
 - flagged when any layer is flagged;
-- no data when none is flagged and any layer has no result;
-- ok otherwise.
+- ok when none is flagged and any layer is ok;
+- no data otherwise.
 
 The icon's tooltip SHALL show the category's name as its heading and then one row per ticked layer
 of the category, in two columns: the layer's short label and its finding, written as on the stage
@@ -433,7 +434,12 @@ its result and each layer's finding.
 #### Scenario: A layer without a result
 
 - **WHEN** a polygon is ok on GFW and has no result on TMF
-- **THEN** its deforestation icon has the no-data colour, and the tooltip's TMF row says "Sin dato"
+- **THEN** its deforestation icon has the ok colour, and the tooltip's TMF row says "Sin dato"
+
+#### Scenario: No layer with a result
+
+- **WHEN** a polygon has no result on GFW nor on TMF
+- **THEN** its deforestation icon has the no-data colour
 
 #### Scenario: An unticked layer
 
@@ -777,4 +783,34 @@ Every PDF of a report SHALL be rendered with the selected country's upload field
 
 - **WHEN** the complete report was pre-rendered and the selected country's fields then change
 - **THEN** the download renders the report again with the new fields, and the layer images are not fetched again
+
+### Requirement: A rendered report depends on the ticked polygons' comments
+
+The comments of the ticked polygons SHALL be part of what identifies a rendered PDF: every render
+request (the preview, the complete report, the separated reports and a large report's ZIP) SHALL
+carry them, and a PDF rendered before one of them was added, edited or deleted SHALL NOT be reused.
+After a preview was shown, such a change SHALL leave it stale, as "A changed choice leaves the
+preview stale" states for the choice. A comment on a polygon that is not ticked SHALL NOT be sent
+to the worker and SHALL NOT make the preview stale. Changing a comment SHALL NOT fetch the images
+again.
+
+#### Scenario: Sent with the report
+
+- **WHEN** F01 is ticked and has the comment "Acta adjunta." and the complete report is rendered
+- **THEN** the render request carries `{ F01: "Acta adjunta." }`
+
+#### Scenario: Sent with the ZIP's start
+
+- **WHEN** the report is large and its ZIP is built
+- **THEN** the ZIP's start carries the ticked polygons' comments
+
+#### Scenario: Comment changed after the preview
+
+- **WHEN** the preview is shown and the user adds a comment to a ticked polygon
+- **THEN** the preview is stale, and the images are not fetched again
+
+#### Scenario: Comment on an unticked polygon
+
+- **WHEN** the preview is shown and the user adds a comment to a polygon that is not ticked
+- **THEN** the preview is not stale and the render requests carry no comment for it
 

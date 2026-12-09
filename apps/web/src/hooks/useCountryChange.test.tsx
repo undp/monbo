@@ -68,6 +68,8 @@ describe("useCountryChange", () => {
     expect(context.setAnalysisDraft).toHaveBeenCalledWith(null);
     // Its country alerts were computed for the previous country.
     expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
+    // The comments were written for the farms of the previous country.
+    expect(context.setResultComments).toHaveBeenCalledWith({});
     expect(
       nextState(context.setFarmsData, [makeFarm({ country: "CR" })])?.map((f) => f.country)
     ).toEqual(["PE"]);

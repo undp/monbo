@@ -83,12 +83,12 @@ The map view SHALL put each farm whose result for the selected layer is `unknown
 
 ### Requirement: Each layer's rule comes from its category
 
-In the stage 2 views (results table, per-layer counter, summary per category, map groups, map
-popup, farm list), in the PDF report and in the exports, the web SHALL classify a layer's
-results with the rule of the layer's category: its polarity and its `thresholdPercentage` from
-`GET /categories`. When the layer's `categoryId` is not among the country's categories, every
-result of that layer SHALL be `unknown`; the web SHALL NOT fall back to another rule. How the
-report and the exports write each class is in `category-report` and `results-export`.
+In the stage 2 views (results table, per-layer counter, map groups, map popup, farm list), in the
+PDF report and in the exports, the web SHALL classify a layer's results with the rule of the
+layer's category: its polarity and its `thresholdPercentage` from `GET /categories`. When the
+layer's `categoryId` is not among the country's categories, every result of that layer SHALL be
+`unknown`; the web SHALL NOT fall back to another rule. How the report and the exports write each
+class is in `category-report` and `results-export`.
 
 #### Scenario: Required category
 
@@ -109,7 +109,7 @@ report and the exports write each class is in `category-report` and `results-exp
 
 ### Requirement: A farm smaller than one pixel is not assessable
 
-The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the summaries and counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
+The classification SHALL take, besides a result's `value` and its rule, the farm's area (m², as the API sends it) and the layer's nominal `pixelSize` (meters). When the farm's area is known (a finite number greater than 0) and strictly smaller than `pixelSize²`, the result SHALL be **not assessable** on that layer: its class SHALL be `unknown`, whatever its `value` and rule, and its reading SHALL be "No evaluable a N m" / "Not assessable at N m", where N is the layer's `pixelSize`. An unknown area (`null`, the `-1` sentinel or `0`) SHALL NOT make a result not assessable: it is classified from its value as before. The ratio the API computes SHALL NOT change. Every aggregate built on the classification (a farm's class in a category, the per-layer counters) SHALL count a not-assessable result as `unknown`, never as `ok` or `flagged`.
 
 #### Scenario: Smaller than a 30 m pixel
 
@@ -148,7 +148,7 @@ The classification SHALL take, besides a result's `value` and its rule, the farm
 
 ### Requirement: Stage 2 shows a not-assessable result
 
-In stage 2, the results table cell, the map popup and the farm list SHALL show a not-assessable result (see "A farm smaller than one pixel is not assessable") as "No evaluable a N m" / "Not assessable at N m", with the colours of a result without data and no finding. The map SHALL list the farm in the "No data" group, and the per-layer counter, the category summaries, the footer counts and the report's farm list SHALL count it as without data, never as without observations.
+In stage 2, the results table cell, the map popup and the farm list SHALL show a not-assessable result (see "A farm smaller than one pixel is not assessable") as "No evaluable a N m" / "Not assessable at N m", with the colours of a result without data and no finding. The map SHALL list the farm in the "No data" group, and the per-layer counter SHALL count it as without data, never as without observations. The report's farm list takes a farm's class in a category from "A farm's class in a category".
 
 #### Scenario: Results table and popup
 
@@ -164,4 +164,38 @@ In stage 2, the results table cell, the map popup and the farm list SHALL show a
 
 - **WHEN** a 400 m² farm has a result of `0` on a 10 m layer
 - **THEN** its cell for that layer shows the category's `ok` label
+
+### Requirement: A farm's class in a category
+
+Where a view gives a farm one class in a category from the classes of the category's layers (the
+PDF report's category card and the report page's farm list), a farm SHALL be `flagged` in the
+category when any of the category's layers classifies it `flagged`; otherwise `ok` when at least
+one of them classifies it `ok`; otherwise `unknown`. A layer without a result for the farm, or
+whose pixel is larger than the farm (not assessable), SHALL NOT turn an `ok` from another layer of
+the category into `unknown`. A category with no layer for the farm SHALL be `unknown`.
+
+#### Scenario: A finding in one of two layers
+
+- **WHEN** a farm is `ok` in GFW and `flagged` in TMF, both in Deforestación
+- **THEN** it is `flagged` in Deforestación
+
+#### Scenario: No data next to an ok layer
+
+- **WHEN** a farm is `ok` in GFW and `unknown` in TMF
+- **THEN** it is `ok` in Deforestación
+
+#### Scenario: A finding next to no data
+
+- **WHEN** a farm is `unknown` in GFW and `flagged` in TMF
+- **THEN** it is `flagged` in Deforestación
+
+#### Scenario: No data does not count as ok
+
+- **WHEN** a farm is `unknown` in GFW and in TMF
+- **THEN** it is `unknown` in Deforestación
+
+#### Scenario: Every layer ok
+
+- **WHEN** a farm is `ok` in GFW and in TMF
+- **THEN** it is `ok` in Deforestación
 

@@ -71,10 +71,9 @@ tooltip, and SHALL open the list of formats. The report page's "Descargar" SHALL
 ### Requirement: Result colors come from the theme
 
 The result-class colors of `utils/styling.ts` (ok, flagged and no data, as text and background),
-the flagged and no-data segments of the summary meter, the no-data chip, the background of the
-neutral chip and the layer's swatch in the map legend SHALL be defined once, in the theme's
-`result` palette, and components SHALL read them from there. The PDF report SHALL use the same
-values.
+the no-data chip, the background of the neutral chip and the layer's swatch in the map legend SHALL
+be defined once, in the theme's `result` palette, and components SHALL read them from there. The
+PDF report SHALL use the same values.
 
 #### Scenario: A no-data chip
 
@@ -83,8 +82,9 @@ values.
 
 #### Scenario: Changing a result color
 
-- **WHEN** the theme's flagged meter color is changed
-- **THEN** the summary cards' meter paints its flagged segment in the new color, with no other file edited
+- **WHEN** the theme's no-data background color is changed
+- **THEN** the no-data counter chip paints its background in the new color, with no other file
+  edited
 
 ### Requirement: The page eyebrow is legible
 
@@ -228,14 +228,15 @@ buttons 14 px, and the small uppercase labels over a group of controls 12 px.
 
 ### Requirement: The results screens are on the type scale
 
-The validation results and the territorial analysis pages (layer selection, results table, summary
-cards and map view) SHALL use only the six sizes of the type scale. A summary card's main number
-SHALL be 28 px. A layer card's resolution and period tags SHALL be 12 px. An illustration larger
-than 42 px, such as the empty results' Monbo icon, SHALL keep its size through its width and height.
+The validation results and the territorial analysis pages (layer selection, results table and map
+view) SHALL use only the six sizes of the type scale. A validation results summary card's main
+number SHALL be 28 px. A layer card's resolution and period tags SHALL be 12 px. An illustration
+larger than 42 px, such as the empty results' Monbo icon, SHALL keep its size through its width and
+height.
 
 #### Scenario: Summary cards
 
-- **WHEN** the user opens the validation results or the territorial results
+- **WHEN** the user opens the validation results
 - **THEN** each summary card's main number is 28 px
 
 #### Scenario: A layer card's tags

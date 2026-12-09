@@ -436,6 +436,7 @@ export const FarmSheetPage = ({
   showLinks = true,
   countryAlert = null,
   uploadFields,
+  comment = null,
 }: {
   farm: FarmData;
   groups: LayerGroup<ReportLayer>[];
@@ -448,6 +449,7 @@ export const FarmSheetPage = ({
   countryAlert?: CountryAlert | null;
   /** The country's upload fields: what the sheet prints of the farm's own data. */
   uploadFields?: UploadField[] | null;
+  comment?: string | null;
 }) => {
   const plan = reportFieldPlan(uploadFields, language);
   const results = groups.map(({ category, layers }) => ({
@@ -660,6 +662,15 @@ export const FarmSheetPage = ({
           </View>
         );
       })}
+
+      {!!comment && (
+        <View style={styles.card} wrap={false}>
+          <Text style={styles.sectionTitleText}>
+            {t("reportGeneration:farmSheet:comment")}
+          </Text>
+          <Text style={styles.bodyText}>{comment}</Text>
+        </View>
+      )}
 
       <Footer t={t} runId={runId} />
     </Page>

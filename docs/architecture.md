@@ -352,6 +352,24 @@ through `GET /download-geojson`:
   enabled field in the country's template columns. See "In the exports" in
   `docs/maps.md`.
 
+**Result comments in the downloads.** The comment a user writes on a polygon's stage 2
+results (`resultComments`, see `docs/onboarding.md` §2.2, step 5) goes with the results
+when they leave Monbo, headed "Comentario" / "Comment" in the user's language
+(`common:layerResults:commentHeader`):
+
+- **Stage 2 Excel** (`step2-results.xlsx`, `buildLayerSheets` in `utils/resultsExport.ts`):
+  one last column, after the template's and the results' columns, empty for a farm
+  without a comment. It is there only when at least one exported farm has a comment, so
+  an export without comments is unchanged. An upload reads only the template's columns,
+  so the file still uploads as a farms file and the comments are not read back.
+- **Stage 2 and report GeoJSON** (`step2-results.geojson`, `report.geojson`,
+  `generateGeoJsonFarmsDataWithLayerAnalysis` in `utils/geojson.ts`): one more property
+  on each feature whose farm has a comment; a feature without one has no such property.
+- **Never in** stage 1's downloads (comments are written after the analysis) nor in the
+  per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`: that
+  link sends the farm to the API inside a URL, and comments never reach the API. The
+  sheet prints the comment itself (`utils/report.test.tsx` guards the link).
+
 ## A farm's declared country
 
 Every farm carries the country selected on the start page as its declared country of
