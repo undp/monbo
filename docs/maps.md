@@ -544,14 +544,16 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Only the API enforces them so far.** Each country's admin edits them on the
-**Fields** page (see [Managing fields in the admin](#managing-fields-in-the-admin)),
+**Wired in so far: the API and the farm details.** Each country's admin edits them on
+the **Fields** page (see [Managing fields in the admin](#managing-fields-in-the-admin)),
 the API serves them (`GET /fields`), the web loads them for the selected country, and
 `POST /farms/parse` validates each farm against them (see
-[Validating uploaded farms](#validating-uploaded-farms)). The template, the browser's
-file readers, the report and the exports still use their fixed columns. Until a later
-change wires them in, a `fields.json` changes no public screen, file or report: it
-only decides which uploads the API accepts.
+[Validating uploaded farms](#validating-uploaded-farms)). The farm details on the
+results map show a farm's enabled region, association, documents and custom values
+(see [In the farm details](#in-the-farm-details)). The template, the browser's file
+readers, the tables, the report and the exports still use their fixed columns. Until a
+later change wires them in, a `fields.json` changes no other public screen, file or
+report.
 
 ### Kinds of field
 
@@ -754,6 +756,44 @@ The core fields don't change: `producerName`, `productionQuantity`,
 missing one is still a 422). Nothing about the fields is stored or reaches the usage
 events. The web sends no `attributes` yet and shows its generic error for any 400 of
 `/farms/parse`.
+
+### In the farm details
+
+The farm details on the results map (`FarmDetails` in
+`components/page/territorialAnalysis/`, the side panel that opens when a farm is
+clicked) are the one public screen that shows the configurable fields. Between the crop
+type and the selected layer's result, they add one row per builtin (`region`,
+`association`, `documents`) or custom field that is enabled in the selected country and
+has a value on that farm, in the country's order and labelled with its label in the UI
+language. Core fields keep their own fixed rows and are never repeated. The web's file
+readers send no `attributes` yet, so until a later change wires them in, only `region`,
+`association` and `documents` reach the panel from a real upload.
+
+- **What counts as a value.** `region` and `association` when not blank, `documents`
+  when the list isn't empty, a custom field when `attributes` has its key with a
+  non-blank value. The rows come from the configuration, not from `attributes`, so a
+  key no enabled custom field names is never shown.
+- **Formatting, by type** (`utils/fieldValues.ts`, meant to be shared with the
+  report):
+  - `number`: the UI language's separators and every decimal it was uploaded with,
+    never rounded (`formatDeclaredNumber`);
+  - `date`: `d MMM yyyy` in the UI language (`formatReportDate`, which reads
+    `yyyy-mm-dd` as a local day), or as written when it isn't a calendar day;
+  - `link`: a link that opens in a new tab (`rel="noopener noreferrer"`) only when it
+    is an `http` or `https` URL with a host (`isHttpUrl`), plain text otherwise;
+  - `text`: as written.
+- **Documents** stack one per line, each by its name or "Documento N" / "Document N"
+  when it has none, linked under the same `http(s)` rule.
+- **Before the fields arrive**, or after `GET /fields` failed, the panel shows only its
+  fixed rows: producer, ID, area, crop type and the layer result.
+- **The panel scrolls on its own** within the sidebar (at most 60% of its height), so
+  a farm with many fields never pushes the layer result or the farm list out of view.
+
+The values are user-uploaded, so a link is never rendered from a value that fails
+`isHttpUrl`: that check is what keeps a `javascript:` value from becoming a link. The
+manual farm form uses the same `isHttpUrl` to accept a document link. `inReport` does
+not apply here: it governs only the report and the exports. The tables (upload list,
+validation, analysis) and the lists' secondary text keep their fixed columns.
 
 ### Managing fields in the admin
 

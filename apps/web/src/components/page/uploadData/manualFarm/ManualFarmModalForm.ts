@@ -2,6 +2,7 @@ import { TFunction } from "i18next";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { Drawing, drawingToGeometryFields } from "@/utils/drawing";
 import { EXCEL_MANDATORY_HEADERS, validateData } from "@/utils/excel";
+import { isHttpUrl } from "@/utils/fieldValues";
 import { readProductionDay } from "@/utils/productionDate";
 
 // The manual farm modal's form: its values, the row they make with the drawing,
@@ -97,17 +98,6 @@ export const parseLocaleNumber = (
 
 const formatLocaleNumber = (value: number, language: string) =>
   language === "es" ? String(value).replace(".", ",") : String(value);
-
-const isHttpUrl = (value: string) => {
-  try {
-    const url = new URL(value);
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") && !!url.host
-    );
-  } catch {
-    return false;
-  }
-};
 
 const text = (value: unknown) =>
   value === null || value === undefined ? "" : String(value);
