@@ -27,6 +27,7 @@ const excel = (removedRows: number[]): ExcelSource => ({
   name: "fincas.xlsx",
   file: new File([""], "fincas.xlsx"),
   readFor: "CO",
+  readWith: null,
   rows: [row("F01"), row("F02"), row("F03")],
   errorMessages: [ERROR],
   rowProblems: [

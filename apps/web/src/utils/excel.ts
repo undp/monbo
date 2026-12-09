@@ -6,6 +6,9 @@ import { getCountryName } from "@/utils/countries";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
+import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
+import { FIELD_COLUMNS } from "@/utils/uploadFields";
+import { mandatoryCoreColumns, type TemplateVariant } from "@/utils/uploadTemplate";
 
 // TODO: refactor to use only the exceljs library
 
@@ -539,14 +542,58 @@ const headerKeywordsMappings: Record<string, string[]> = {
   documentUrl3: ["enlace documento 3", "document link 3"],
 };
 
-/** The internal key a template header maps to, or undefined if none. */
-export const getHeaderKey = (header: string): string | undefined => {
-  // A header may hold both languages, one per line
-  const parts = header.split(/\r?\n/).map((part) => part.toLowerCase().trim());
-  return Object.keys(headerKeywordsMappings).find((key) =>
-    headerKeywordsMappings[key].some((h) => parts.includes(h))
+/** Prefix of the internal key of a custom field's column: `attr:<field key>`. */
+const CUSTOM_PREFIX = "attr:";
+
+const normalizeHeader = (name: string) =>
+  name.toLowerCase().trim().replace(/\s+/g, " ");
+
+/**
+ * Maps a header to the internal key of its column, or undefined. A header is known
+ * by today's fixed es/en names (always, so older templates keep working), by the
+ * current labels of the region and association fields, and by a custom field's key
+ * or labels; the first claim on a name wins. A header may hold both languages, one
+ * per line.
+ */
+export const headerMatcher = (
+  fields: readonly UploadField[] | null
+): ((header: string) => string | undefined) => {
+  const columnOf = new Map<string, string>();
+  const claim = (name: string, column: string) => {
+    const normalized = normalizeHeader(name);
+    if (normalized && !columnOf.has(normalized)) columnOf.set(normalized, column);
+  };
+  Object.entries(headerKeywordsMappings).forEach(([column, names]) =>
+    names.forEach((name) => claim(name, column))
   );
+  fields?.forEach((field) => {
+    if (
+      field.kind === "builtin" &&
+      (field.id === "region" || field.id === "association")
+    ) {
+      claim(field.label.es, field.id);
+      claim(field.label.en, field.id);
+    }
+  });
+  fields?.forEach((field) => {
+    if (field.kind !== "custom") return;
+    const column = CUSTOM_PREFIX + field.id;
+    claim(field.id, column);
+    claim(field.label.es, column);
+    claim(field.label.en, column);
+  });
+  return (header) => {
+    for (const part of String(header).split(/\r?\n/)) {
+      const column = columnOf.get(normalizeHeader(part));
+      if (column) return column;
+    }
+    return undefined;
+  };
 };
+
+/** The internal key a template header maps to, or undefined if none. */
+export const getHeaderKey = (header: string): string | undefined =>
+  headerMatcher(null)(header);
 
 /**
  * The upload templates' columns (row 2), in order, as internal keys. The Excel
@@ -708,6 +755,26 @@ export const GEO_FILE_EXCEL_MANDATORY_HEADERS: string[] = [
   ),
 ];
 
+/**
+ * The columns a file must have for a country's fields: the variant's core columns
+ * plus each enabled builtin or custom field that is required (`documentUrl1` stands
+ * for "some document link"; a custom field is `attr:<key>`). Without the fields,
+ * only the core ones.
+ */
+export const mandatoryColumns = (
+  fields: readonly UploadField[] | null,
+  variant: TemplateVariant
+): string[] => {
+  const columns: string[] = [...mandatoryCoreColumns(variant)];
+  fields?.forEach((field) => {
+    if (!field.enabled || !field.required) return;
+    if (field.kind === "builtin")
+      columns.push(field.id === "documents" ? "documentUrl1" : field.id);
+    if (field.kind === "custom") columns.push(CUSTOM_PREFIX + field.id);
+  });
+  return columns;
+};
+
 interface ValidateDataParams {
   data: Record<string, string | number | null>[];
   mandatoryHeaders: string[];
@@ -856,7 +923,7 @@ export const validateData = (params: ValidateDataParams): string[] =>
  * This function:
  * - Extracts headers from row 2 (index 1) of the worksheet
  * - Removes the first row and returns remaining data as an array of records
- * - Assumes headers are in range A1:AA3 (3 header rows total)
+ * - Reads the 3 header rows over the sheet's whole width
  * - Returns data starting from row 4 (after skipping 3 header rows)
  * - Headers are taken from row 2 specifically, rows 1 and 3 are ignored
  */
@@ -866,8 +933,15 @@ const parseExcelData = (
   data: Record<string, string>[];
   headers: string[];
 } => {
-  // Check mandatory headers
-  const headersData = sheetToJson(worksheet, { range: "A1:AA3", header: 1 });
+  if (!worksheet["!ref"]) throw new Error("Sheet is empty");
+  const { s: start, e: end } = XLSX.utils.decode_range(worksheet["!ref"]);
+  const headersData = sheetToJson(worksheet, {
+    range: XLSX.utils.encode_range({
+      s: { r: 0, c: start.c },
+      e: { r: 2, c: end.c },
+    }),
+    header: 1,
+  });
 
   const headers = headersData[1] as string[];
 
@@ -881,7 +955,88 @@ const parseExcelData = (
 
 type MappedData = Record<string, unknown> & {
   documents: { name: string; url: string }[];
+  attributes?: Record<string, string | number>;
 };
+
+const TEXT_MAX_LENGTH = 500;
+const VALUE_MAX_LENGTH = 2048;
+const MAX_ECHOED = 40;
+
+// The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
+// An invalid one is the API's 400, so keep them the same.
+const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
+  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
+  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
+};
+
+const isHttpLink = (text: string): boolean => {
+  try {
+    const url = new URL(text);
+    return (url.protocol === "http:" || url.protocol === "https:") && !!url.host;
+  } catch {
+    return false;
+  }
+};
+
+type CustomValue =
+  | { kind: "empty" }
+  | { kind: "value"; value: string | number }
+  | { kind: "invalid" }
+  | { kind: "tooLong"; max: number };
+
+/** A custom field's cell as `POST /farms/parse` reads it (apps/api/app/modules/farms/fields.py). */
+const readCustomValue = (
+  raw: unknown,
+  type: CustomUploadField["type"],
+  language: string
+): CustomValue => {
+  if (raw === null || raw === undefined) return { kind: "empty" };
+  if (typeof raw === "string") {
+    if (raw.length > VALUE_MAX_LENGTH)
+      return { kind: "tooLong", max: VALUE_MAX_LENGTH };
+    if (raw.trim() === "") return { kind: "empty" };
+  }
+
+  if (type === "number") {
+    if (typeof raw === "number")
+      return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
+    const text = typeof raw === "string" ? raw.trim() : "";
+    return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
+      text.replace(/ /g, "")
+    )
+      ? { kind: "value", value: text }
+      : { kind: "invalid" };
+  }
+
+  if (type === "date") {
+    const day = readProductionDay(raw);
+    return day ? { kind: "value", value: day } : { kind: "invalid" };
+  }
+
+  const text =
+    typeof raw === "string"
+      ? raw.trim()
+      : raw instanceof Date
+        ? (readProductionDay(raw) ?? "")
+        : String(raw);
+  if (type === "text" && text.length > TEXT_MAX_LENGTH)
+    return { kind: "tooLong", max: TEXT_MAX_LENGTH };
+  if (type === "link" && !isHttpLink(text)) return { kind: "invalid" };
+  return text ? { kind: "value", value: text } : { kind: "invalid" };
+};
+
+const echoed = (raw: unknown): string => {
+  const text = raw instanceof Date ? (readProductionDay(raw) ?? "") : String(raw);
+  return text.length > MAX_ECHOED ? `${text.slice(0, MAX_ECHOED)}…` : text;
+};
+
+/** The columns of a disabled builtin field: its values are dropped from every row. */
+const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
+  new Set(
+    (fields ?? []).flatMap((field) =>
+      field.kind === "builtin" && !field.enabled ? FIELD_COLUMNS[field.id] : []
+    )
+  );
 
 interface LoadExcelFileReturn {
   data: MappedData[];
@@ -890,11 +1045,17 @@ interface LoadExcelFileReturn {
   rowProblems: RowProblems[];
   /** Rows with their coordinates filled in, even when the column is ignored */
   rowsWithCoordinates: number;
+  /** What is wrong with the whole file: a required column it doesn't have */
+  fileErrors: string[];
 }
 
 interface LoadExcelFileOptions {
-  /** The attributes every row must have. */
-  mandatoryHeaders?: string[];
+  /** The selected country's upload fields; null when they couldn't be loaded, and
+   * then only the core columns are required and no custom column is read. */
+  fields?: readonly UploadField[] | null;
+  /** The template the file follows: with coordinates, or with the ID and no
+   * coordinates. */
+  variant?: TemplateVariant;
   /** Attributes dropped from every row before validating it, e.g. the coordinate
    * columns when a polygons file gives the geometry. */
   ignoredColumns?: string[];
@@ -907,11 +1068,12 @@ interface LoadExcelFileOptions {
  * @param {TFunction} t - Translation function for error messages
  * @param {string} language - Current language code for translations
  * @param {string | null} selectedCountry - The analysis country
- * @param {LoadExcelFileOptions} options - The mandatory attributes (the ones with
- *   coordinates by default) and the attributes to ignore
+ * @param {LoadExcelFileOptions} options - The country's fields, the template
+ *   variant and the attributes to ignore
  * @returns {Promise<LoadExcelFileReturn>} Object containing:
  *   - data: Array of processed farm records with consolidated document data
- *   - errorMessages: Array of validation error messages
+ *   - errorMessages: Array of validation error messages, the file's first
+ *   - fileErrors: The required columns the file doesn't have
  *   - rowProblems: The problems of each row, in the order of data
  *   - rowsWithCoordinates: How many rows have their coordinates filled in
  *
@@ -944,7 +1106,8 @@ export const loadExcelFileFarmsData = async (
   // The analysis country: every farm gets it, so a file can't list another one.
   selectedCountry: string | null,
   {
-    mandatoryHeaders = EXCEL_MANDATORY_HEADERS,
+    fields = null,
+    variant = "coordinates",
     ignoredColumns = [],
   }: LoadExcelFileOptions = {}
 ): Promise<LoadExcelFileReturn> => {
@@ -953,24 +1116,79 @@ export const loadExcelFileFarmsData = async (
   const { data, headers } = parseExcelData(worksheet);
 
   // Create a mapping from Excel header to our internal key
+  const matchHeader = headerMatcher(fields);
   const headerToKeyMap: Record<string, string> = {};
+  const presentColumns = new Set<string>();
   headers.forEach((incomingHeader) => {
     if (!incomingHeader) return;
-    const internalKey = getHeaderKey(incomingHeader);
-    if (internalKey) headerToKeyMap[incomingHeader] = internalKey;
+    const internalKey = matchHeader(incomingHeader);
+    if (internalKey) {
+      headerToKeyMap[incomingHeader] = internalKey;
+      presentColumns.add(internalKey);
+    }
   });
+  const dropped = disabledColumns(fields);
+  const customFields = new Map<string, CustomUploadField>(
+    (fields ?? []).flatMap((field) =>
+      field.kind === "custom" && field.enabled
+        ? [[CUSTOM_PREFIX + field.id, field] as const]
+        : []
+    )
+  );
+  const lang = language === "es" ? "es" : "en";
+  const fieldFor = (column: string) =>
+    column.startsWith(CUSTOM_PREFIX)
+      ? customFields.get(column)
+      : fields?.find(
+          (field) =>
+            field.kind !== "custom" &&
+            FIELD_COLUMNS[field.id].length === 1 &&
+            FIELD_COLUMNS[field.id][0] === column
+        );
+  const missingDataMessage = (header: string, row: number) =>
+    t("common:parseFileError:mandatoryDataMissing", { header, row });
+  const columnHeader = (column: string) =>
+    fieldFor(column)?.label[lang] ??
+    t(`common:uploadTemplate:columns:${column}`);
+
+  // A required column the file doesn't have is one error of the file, not one per row
+  const required = mandatoryColumns(fields, variant);
+  const missingColumns = required.filter((column) =>
+    column === "documentUrl1"
+      ? !["documentUrl1", "documentUrl2", "documentUrl3"].some((key) =>
+          presentColumns.has(key)
+        )
+      : !presentColumns.has(column)
+  );
+  const fileErrors = missingColumns.map((column) =>
+    t("common:parseFileError:missingColumn", {
+      column: columnHeader(column),
+      ...AS_TEXT,
+    })
+  );
+  const coreColumns = mandatoryCoreColumns(variant) as ReadonlySet<string>;
+  const mandatoryHeaders = required.filter(
+    (column) => coreColumns.has(column) && !missingColumns.includes(column)
+  );
+  const fieldColumns = required.filter(
+    (column) => !coreColumns.has(column) && !missingColumns.includes(column)
+  );
 
   let rowsWithCoordinates = 0;
+  const customProblems: string[][] = [];
   // Remapping data based on header keywords
-  const mappedData: MappedData[] = data.map((row) => {
+  const mappedData: MappedData[] = data.map((row, index) => {
     const newRow: MappedData = {
       documents: [] as MappedData["documents"],
     };
+    const customCells: Record<string, unknown> = {};
 
     // Apply mapping to current row
     Object.entries(row).forEach(([excelHeader, value]) => {
       const internalKey = headerToKeyMap[excelHeader];
-      if (internalKey) {
+      if (internalKey?.startsWith(CUSTOM_PREFIX)) {
+        customCells[internalKey] = value;
+      } else if (internalKey && !dropped.has(internalKey)) {
         newRow[internalKey] = value as string;
 
         // Trim the value if it's a string
@@ -1001,6 +1219,41 @@ export const loadExcelFileFarmsData = async (
         newRow[key] = readProductionDay(value) ?? String(value);
       }
     });
+
+    const rowNumber = index + 4;
+    const customValues: Record<string, string | number> = {};
+    const problems: string[] = [];
+    customFields.forEach((field, column) => {
+      const cell = customCells[column];
+      const read = readCustomValue(cell, field.type, language);
+      const label = field.label[lang];
+      if (read.kind === "value") {
+        customValues[field.id] = read.value;
+      } else if (read.kind === "empty") {
+        if (fieldColumns.includes(column))
+          problems.push(missingDataMessage(label, rowNumber));
+      } else if (read.kind === "tooLong") {
+        problems.push(
+          t("common:parseFileError:fieldTooLong", {
+            field: label,
+            max: read.max,
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      } else {
+        problems.push(
+          t("common:parseFileError:invalidFieldValue", {
+            field: label,
+            value: echoed(cell),
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      }
+    });
+    if (Object.keys(customValues).length > 0) newRow.attributes = customValues;
+    customProblems.push(problems);
 
     return newRow;
   });
@@ -1050,6 +1303,15 @@ export const loadExcelFileFarmsData = async (
     t,
     language,
   });
+  // The required builtin fields, which the core check above doesn't know
+  const builtinErrors = mappedData.map((row, index) =>
+    fieldColumns.flatMap((column) => {
+      if (column.startsWith(CUSTOM_PREFIX)) return [];
+      const filled =
+        column === "documentUrl1" ? row.documents.length > 0 : !!row[column];
+      return filled ? [] : [missingDataMessage(columnHeader(column), index + 4)];
+    })
+  );
   const rowProblems: RowProblems[] = mappedData.map((_, index) => {
     const code = otherCountries[index];
     return {
@@ -1059,15 +1321,20 @@ export const loadExcelFileFarmsData = async (
             country: selectedCountry ? countryName(selectedCountry) : "",
           })
         : null,
-      errors: validationErrors[index],
+      errors: [
+        ...validationErrors[index],
+        ...builtinErrors[index],
+        ...customProblems[index],
+      ],
       missing: [],
     };
   });
 
   return {
     data: mappedData,
-    errorMessages: problemMessages(rowProblems),
+    errorMessages: [...fileErrors, ...problemMessages(rowProblems)],
     rowProblems,
     rowsWithCoordinates,
+    fileErrors,
   };
 };

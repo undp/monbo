@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmData } from "@/interfaces/Farm";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
 import { MapData } from "@/interfaces/LayerAnalysis";
@@ -218,7 +219,9 @@ const upload = async (sheets: Record<string, SheetData>, locale: TestLocale) => 
   const blob = await generateExcel(sheets);
   const file = toFile(await blob.arrayBuffer(), "export.xlsx");
   const { t } = await createTestI18n(locale);
-  return loadExcelFileFarmsData(file, t, locale, COUNTRY);
+  return loadExcelFileFarmsData(file, t, locale, COUNTRY, {
+    fields: defaultUploadFields,
+  });
 };
 
 const validationSheets = async (locale: TestLocale) => {
@@ -320,6 +323,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
+      fileErrors: [],
     });
   });
 
@@ -349,6 +353,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
+      fileErrors: [],
     });
   });
 

@@ -85,7 +85,10 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en la fila {{row}}",
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
-    "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país."
+    "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país.",
+    "missingColumn": "Falta la columna obligatoria «{{column}}». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
+    "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
   "countrySelection": {
     "menuLabel": "País del análisis",

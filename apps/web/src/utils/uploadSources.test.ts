@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
 import { makeFarm } from "@/test/factories";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { loadExcelFileFarmsData } from "./excel";
 import {
   GeoSource,
@@ -115,13 +117,52 @@ const context = async (selectedCountry = "CR") => ({
   ...(await createTestI18n("es")),
   language: "es",
   selectedCountry,
+  fields: defaultUploadFields,
 });
+
+// CO requires a custom field that the default template doesn't have a column for
+const RFA_FIELDS: UploadField[] = [
+  ...defaultUploadFields,
+  {
+    kind: "custom",
+    id: "rfa",
+    type: "text",
+    label: { es: "Certificación RFA", en: "RFA certification" },
+    enabled: true,
+    required: true,
+    inReport: true,
+    example: null,
+  },
+];
 
 beforeEach(() => {
   vi.mocked(importGeoFile).mockReset();
 });
 
 describe("readFileSource", () => {
+  it("lists an Excel missing a required column with that one error, and can't upload it", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    ]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
+  it("keeps only the without-coordinates message for an Excel without coordinates", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", [null, null, null])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
+    ]);
+  });
+
   it("reads the Excel template with its coordinates, as always", async () => {
     const source = await readFileSource(
       excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
@@ -228,6 +269,23 @@ describe("attachExcel", () => {
     ]);
     // Removing the Excel goes back to the attributes, which lack the data
     expect(isUploadable(detachExcel(joined))).toBe(false);
+  });
+
+  it("rejects an Excel missing a required column of the country's fields", async () => {
+    const ctx = { ...(await context()), fields: RFA_FIELDS };
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    ]);
+    expect(isUploadable(source)).toBe(false);
   });
 
   it("rejects an Excel with coordinates: the geo file places the farms", async () => {
@@ -468,8 +526,8 @@ describe("rereadSources", () => {
 
     const [inCostaRica] = await rereadSources([source], await context("CR"));
     expect(inCostaRica.key).toBe(source.key);
-    expect(isReadForCountry(source, "CR")).toBe(false);
-    expect(isReadForCountry(inCostaRica, "CR")).toBe(true);
+    expect(isReadForCountry(source, "CR", defaultUploadFields)).toBe(false);
+    expect(isReadForCountry(inCostaRica, "CR", defaultUploadFields)).toBe(true);
     expect(isUploadable(inCostaRica)).toBe(false);
     expect(sourceErrors(inCostaRica)).toEqual([OTHER_COUNTRY]);
     // Without calling the API again

@@ -85,7 +85,10 @@
     "invalidProductionDateEnd": "Invalid production end date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
     "productionDateRange": "The production end date is before the start date in row {{row}}",
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
-    "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country."
+    "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country.",
+    "missingColumn": "The mandatory column \"{{column}}\" is missing. Download the updated template from the upload step and copy your data into it.",
+    "invalidFieldValue": "Invalid value in \"{{field}}\" ({{value}}) in row {{row}}",
+    "fieldTooLong": "The value of \"{{field}}\" is longer than {{max}} characters in row {{row}}"
   },
   "countrySelection": {
     "menuLabel": "Analysis country",

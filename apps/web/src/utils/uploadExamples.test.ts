@@ -6,6 +6,7 @@ import { getUploadExamples } from "@/config/uploadExamples";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
 import { readPublicFile, readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
 import {
   COORDINATE_COLUMNS,
   GEO_FILE_EXCEL_MANDATORY_HEADERS,
@@ -58,6 +59,7 @@ const context = async (locale: TestLocale) => ({
   ...(await createTestI18n(locale)),
   language: locale,
   selectedCountry: COUNTRY,
+  fields: defaultUploadFields,
 });
 
 /** What /farms/import answers for the file, mocked for the next read. */
@@ -270,7 +272,8 @@ describe.each(LOCALES)("the %s upload examples", (locale) => {
       locale,
       COUNTRY,
       {
-        mandatoryHeaders: GEO_FILE_EXCEL_MANDATORY_HEADERS,
+        fields: defaultUploadFields,
+        variant: "geo",
         ignoredColumns: COORDINATE_COLUMNS,
       }
     );
@@ -317,7 +320,8 @@ describe.each(LOCALES)("the %s option 3 template", (locale) => {
       locale,
       COUNTRY,
       {
-        mandatoryHeaders: GEO_FILE_EXCEL_MANDATORY_HEADERS,
+        fields: defaultUploadFields,
+        variant: "geo",
         ignoredColumns: COORDINATE_COLUMNS,
       }
     );
@@ -327,6 +331,7 @@ describe.each(LOCALES)("the %s option 3 template", (locale) => {
       errorMessages: [],
       rowProblems: [],
       rowsWithCoordinates: 0,
+      fileErrors: [],
     });
   });
 });

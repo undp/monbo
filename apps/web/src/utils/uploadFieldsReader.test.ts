@@ -1,0 +1,422 @@
+import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
+import { toFile } from "@/test/files";
+import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
+import {
+  EXCEL_MANDATORY_HEADERS,
+  GEO_FILE_EXCEL_MANDATORY_HEADERS,
+  loadExcelFileFarmsData,
+  mandatoryColumns,
+} from "./excel";
+
+const COUNTRY = "CO";
+const POLYGON = "[[[-84.37,10.14],[-84.36,10.14],[-84.36,10.15],[-84.37,10.14]]]";
+
+// The default template's columns (row 2), in order, as the Spanish and English files name them.
+const HEADERS: Record<TestLocale, string[]> = {
+  es: [
+    "ID",
+    "Nombre productor",
+    "Fecha producción",
+    "Fecha fin producción",
+    "Cantidad producción",
+    "Unidad cantidad producción",
+    "Región",
+    "Formato coordenadas",
+    "Tipo geometría",
+    "Coordenadas finca",
+    "Superficie [hectáreas]",
+    "Tipo de cultivo",
+    "Asociación",
+    "Nombre documento 1",
+    "Enlace documento 1",
+    "Nombre documento 2",
+    "Enlace documento 2",
+    "Nombre documento 3",
+    "Enlace documento 3",
+  ],
+  en: [
+    "ID",
+    "Producer name",
+    "Production date",
+    "Production end date",
+    "Production quantity",
+    "Production measurement unit",
+    "Region",
+    "Coordinates format",
+    "Geometry type",
+    "Land coordinates",
+    "Area [hectares]",
+    "Crop type",
+    "Cooperative",
+    "Document name 1",
+    "Document link 1",
+    "Document name 2",
+    "Document link 2",
+    "Document name 3",
+    "Document link 3",
+  ],
+};
+
+/** A farm's cells in the default columns; `extra` follows them. */
+const farm = (id: string, extra: unknown[] = []): unknown[] => [
+  id,
+  "Ana Pérez",
+  new Date(2024, 10, 25),
+  null,
+  48.5,
+  "kg",
+  "Antioquia",
+  "GeoJSON",
+  "Polygon",
+  POLYGON,
+  6.71,
+  "Café",
+  "Cooperativa del Sur",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  ...extra,
+];
+
+const sheetFile = (headers: string[], rows: unknown[][]) => {
+  const sheet = XLSX.utils.aoa_to_sheet(
+    [headers.map(() => "OBLIGATORIO"), headers, headers.map(() => "ejemplo"), ...rows],
+    { cellDates: true }
+  );
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+  const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+  return toFile(bytes, "datos.xlsx");
+};
+
+const custom = (
+  id: string,
+  type: CustomUploadField["type"],
+  label: string,
+  required = false,
+  english = label
+): CustomUploadField => ({
+  kind: "custom",
+  id,
+  type,
+  label: { es: label, en: english },
+  enabled: true,
+  required,
+  inReport: true,
+  example: null,
+});
+
+const RFA = custom("rfa", "text", "Certificación RFA", true, "RFA certification");
+
+/** The default fields with `extra` appended and `change` applied to a field by id. */
+const fieldsWith = (
+  extra: UploadField[] = [],
+  change: Record<string, Partial<UploadField>> = {}
+): UploadField[] => [
+  ...defaultUploadFields.map((field) =>
+    field.id in change ? ({ ...field, ...change[field.id] } as UploadField) : field
+  ),
+  ...extra,
+];
+
+const read = async (
+  file: File,
+  fields: UploadField[] | null,
+  locale: TestLocale = "es",
+  variant: "coordinates" | "geo" = "coordinates"
+) => {
+  const { t } = await createTestI18n(locale);
+  return loadExcelFileFarmsData(file, t, locale, COUNTRY, { fields, variant });
+};
+
+describe("a required custom field", () => {
+  const headers = [...HEADERS.es, "Certificación RFA"];
+
+  it("is a row error naming the field and the row when it is empty", async () => {
+    const file = sheetFile(headers, [farm("F1", ["RFA-123"]), farm("F2", [null])]);
+
+    const { errorMessages, data, fileErrors } = await read(file, fieldsWith([RFA]));
+
+    expect(fileErrors).toEqual([]);
+    expect(errorMessages).toEqual([
+      "Falta dato obligatorio (Certificación RFA) en la fila 5",
+    ]);
+    expect(data[1]).not.toHaveProperty("attributes");
+  });
+
+  it("goes to the row's attributes by key when it is filled", async () => {
+    const file = sheetFile(headers, [farm("F1", ["RFA-123"]), farm("F2", ["RFA-123"])]);
+
+    const { errorMessages, data } = await read(file, fieldsWith([RFA]));
+
+    expect(errorMessages).toEqual([]);
+    expect(data.map((row) => row.attributes)).toEqual([
+      { rfa: "RFA-123" },
+      { rfa: "RFA-123" },
+    ]);
+  });
+
+  it("is ignored without the fields: the rows have no attributes", async () => {
+    const file = sheetFile(headers, [farm("F1", ["RFA-123"])]);
+
+    const { errorMessages, data } = await read(file, null);
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+});
+
+describe("header recognition", () => {
+  const cooperativa = fieldsWith([], {
+    association: { label: { es: "Cooperativa", en: "Cooperative" } },
+  });
+  const withHeader = (header: string) => {
+    const headers = [...HEADERS.es];
+    headers[12] = header;
+    return sheetFile(headers, [farm("F1")]);
+  };
+
+  it.each(["COOPERATIVA ", "Asociación"])(
+    "reads %j as the association when the country labels it Cooperativa",
+    async (header) => {
+      const { data } = await read(withHeader(header), cooperativa);
+
+      expect(data[0].association).toBe("Cooperativa del Sur");
+    }
+  );
+
+  it("ignores repeated inner spaces", async () => {
+    const fields = fieldsWith([], {
+      association: { label: { es: "Cooperativa del sur", en: "Southern co-op" } },
+    });
+
+    const { data } = await read(withHeader("  COOPERATIVA   DEL  SUR "), fields);
+
+    expect(data[0].association).toBe("Cooperativa del Sur");
+  });
+
+  it("recognizes a custom field by its key and by its other-language label", async () => {
+    const fields = fieldsWith([custom("rfa", "text", "Certificación RFA", false, "RFA certification")]);
+    const byKey = sheetFile([...HEADERS.es, "RFA"], [farm("F1", ["A"])]);
+    const byEnglish = sheetFile([...HEADERS.es, "rfa certification"], [farm("F1", ["B"])]);
+
+    expect((await read(byKey, fields)).data[0].attributes).toEqual({ rfa: "A" });
+    expect((await read(byEnglish, fields)).data[0].attributes).toEqual({ rfa: "B" });
+  });
+
+  it("lets a fixed name win over a custom label", async () => {
+    const fields = fieldsWith([custom("tipo", "text", "Tipo de cultivo")]);
+
+    const { data } = await read(sheetFile(HEADERS.es, [farm("F1")]), fields);
+
+    expect(data[0].cropType).toBe("Café");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("ignores a column no field claims and a disabled field's column", async () => {
+    const fields = fieldsWith([], { region: { enabled: false, required: false } });
+    const file = sheetFile([...HEADERS.es, "Observaciones"], [farm("F1", ["algo"])]);
+
+    const { data, errorMessages } = await read(file, fields);
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0]).not.toHaveProperty("region");
+    expect(data[0]).not.toHaveProperty("Observaciones");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+});
+
+describe("a sheet wider than 27 columns", () => {
+  it("reads the value of the 29th column (AC)", async () => {
+    const customs = Array.from({ length: 10 }, (_, index) =>
+      custom(`c${index + 1}`, "text", `Campo ${index + 1}`)
+    );
+    const headers = [...HEADERS.es, ...customs.map((field) => field.label.es)];
+    const values = customs.map((_, index) => `valor ${index + 1}`);
+
+    const { data, errorMessages } = await read(
+      sheetFile(headers, [farm("F1", values)]),
+      fieldsWith(customs)
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toMatchObject({ c10: "valor 10" });
+    expect(Object.keys(data[0].attributes as object)).toHaveLength(10);
+  });
+});
+
+describe.each<[TestLocale, string, string]>([
+  ["es", "Certificación RFA", "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella."],
+  ["en", "RFA certification", 'The mandatory column "RFA certification" is missing. Download the updated template from the upload step and copy your data into it.'],
+])("a missing required column in a %s page", (locale, _label, message) => {
+  it("is one error of the file, not one per row", async () => {
+    const file = sheetFile(HEADERS[locale], [farm("F1"), farm("F2")]);
+
+    const { errorMessages, fileErrors, rowProblems } = await read(
+      file,
+      fieldsWith([RFA]),
+      locale
+    );
+
+    expect(fileErrors).toEqual([message]);
+    expect(errorMessages).toEqual([message]);
+    expect(rowProblems.flatMap(({ errors }) => errors)).toEqual([]);
+  });
+});
+
+describe("a missing core column", () => {
+  it("is one error of the file naming the column", async () => {
+    const headers = [...HEADERS.es];
+    headers[1] = "Productor";
+
+    const { fileErrors, errorMessages, rowProblems } = await read(
+      sheetFile(headers, [farm("F1"), farm("F2")]),
+      fieldsWith()
+    );
+
+    expect(fileErrors).toHaveLength(1);
+    expect(fileErrors[0]).toContain("«Nombre productor»");
+    expect(errorMessages).toEqual(fileErrors);
+    expect(rowProblems.flatMap(({ errors }) => errors)).toEqual([]);
+  });
+});
+
+describe("a required builtin field", () => {
+  const fields = fieldsWith([], { association: { required: true } });
+
+  it("is a row error naming its label when it is empty", async () => {
+    const row = farm("F1");
+    row[12] = null;
+
+    const { errorMessages } = await read(sheetFile(HEADERS.es, [row]), fields);
+
+    expect(errorMessages).toEqual(["Falta dato obligatorio (Asociación) en la fila 4"]);
+  });
+
+  it("needs a document link when documents are required", async () => {
+    const documents = fieldsWith([], { documents: { required: true } });
+
+    const { errorMessages } = await read(sheetFile(HEADERS.es, [farm("F1")]), documents);
+
+    expect(errorMessages).toEqual([
+      "Falta dato obligatorio (Enlace documento 1) en la fila 4",
+    ]);
+  });
+});
+
+describe("custom values", () => {
+  const readValue = async (
+    type: CustomUploadField["type"],
+    value: unknown,
+    locale: TestLocale = "es"
+  ) => {
+    const field = custom("campo", type, "Mi campo");
+    const headers = [...HEADERS[locale], "Mi campo"];
+    return read(sheetFile(headers, [farm("F1", [value])]), fieldsWith([field]), locale);
+  };
+
+  it("sends a date cell as yyyy-mm-dd", async () => {
+    const { data } = await readValue("date", new Date(2024, 2, 15));
+    expect(data[0].attributes).toEqual({ campo: "2024-03-15" });
+  });
+
+  it("rejects a date that doesn't exist, quoting it", async () => {
+    const { errorMessages, data } = await readValue("date", "31/02/2024");
+    expect(errorMessages).toEqual([
+      "Valor inválido en «Mi campo» (31/02/2024) en la fila 4",
+    ]);
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("keeps a number cell", async () => {
+    const { data } = await readValue("number", 12.5);
+    expect(data[0].attributes).toEqual({ campo: 12.5 });
+  });
+
+  it.each<[TestLocale, string, boolean]>([
+    ["es", "1.234,5", true],
+    ["en", "1.234,5", false],
+    ["en", "1,234.5", true],
+    ["es", "1,234.5", false],
+    ["es", "12abc", false],
+  ])("reads the number text in a %s page: %j valid is %s", async (locale, text, valid) => {
+    const { errorMessages, data } = await readValue("number", text, locale);
+
+    if (valid) {
+      expect(errorMessages).toEqual([]);
+      expect(data[0].attributes).toEqual({ campo: text });
+    } else {
+      expect(errorMessages).toHaveLength(1);
+      expect(errorMessages[0]).toContain("Mi campo");
+      expect(errorMessages[0]).toMatch(/(fila|row) 4/);
+    }
+  });
+
+  it("accepts an http link and rejects any other scheme", async () => {
+    expect((await readValue("link", "https://example.org/x")).data[0].attributes).toEqual({
+      campo: "https://example.org/x",
+    });
+
+    const { errorMessages } = await readValue("link", "javascript:alert(1)");
+    expect(errorMessages).toEqual([
+      "Valor inválido en «Mi campo» (javascript:alert(1)) en la fila 4",
+    ]);
+  });
+
+  it("sends a number cell of a text field as its text", async () => {
+    const { data } = await readValue("text", 4500);
+    expect(data[0].attributes).toEqual({ campo: "4500" });
+  });
+
+  it("rejects a text of more than 500 characters once trimmed", async () => {
+    expect((await readValue("text", ` ${"a".repeat(500)} `)).errorMessages).toEqual([]);
+
+    const { errorMessages } = await readValue("text", "a".repeat(501));
+    expect(errorMessages).toEqual([
+      "El valor de «Mi campo» supera los 500 caracteres en la fila 4",
+    ]);
+  });
+
+  it("rejects any value of more than 2048 characters", async () => {
+    const { errorMessages } = await readValue("link", `https://example.org/${"a".repeat(2048)}`);
+    expect(errorMessages).toEqual([
+      "El valor de «Mi campo» supera los 2048 caracteres en la fila 4",
+    ]);
+  });
+});
+
+describe("mandatoryColumns", () => {
+  it("equals the Excel's mandatory headers with the default fields", () => {
+    expect(new Set(mandatoryColumns(defaultUploadFields, "coordinates"))).toEqual(
+      new Set(EXCEL_MANDATORY_HEADERS)
+    );
+    expect(new Set(mandatoryColumns(defaultUploadFields, "geo"))).toEqual(
+      new Set(GEO_FILE_EXCEL_MANDATORY_HEADERS)
+    );
+  });
+
+  it("is the core columns without the fields", () => {
+    expect(new Set(mandatoryColumns(null, "coordinates"))).toEqual(
+      new Set(EXCEL_MANDATORY_HEADERS)
+    );
+  });
+
+  it("adds each enabled required builtin and custom field, and no disabled one", () => {
+    const fields = fieldsWith([RFA], {
+      region: { required: true },
+      association: { required: true, enabled: false },
+      documents: { required: true },
+    });
+
+    expect(mandatoryColumns(fields, "coordinates")).toEqual(
+      expect.arrayContaining(["region", "documentUrl1", "attr:rfa"])
+    );
+    expect(mandatoryColumns(fields, "coordinates")).not.toContain("association");
+  });
+});

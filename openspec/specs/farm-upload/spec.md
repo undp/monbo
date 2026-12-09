@@ -27,7 +27,7 @@ Deleting a row SHALL remove only that farm. Removing a file from its notice SHAL
 
 The processing SHALL start only when the user presses the step's button: all the listed farms are then sent together, in list order, as one upload. The button SHALL be disabled while the list is empty.
 
-A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
+A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
 
 #### Scenario: A file and two drawn farms
 
@@ -78,6 +78,11 @@ A file's farms are checked against the country selected when it is read. If the 
 
 - **WHEN** the user picks Costa Rica with a Colombian geo file and its Excel listed, and removes the Excel while the list is being read again
 - **THEN** the geo file stays without its Excel, checked against Costa Rica, and a manual farm saved meanwhile keeps its new data
+
+#### Scenario: The new country requires another field
+
+- **WHEN** an Excel without a "Certificación RFA" column is listed for EC, and the user picks CO, whose fields require the custom field `rfa` labelled "Certificación RFA"
+- **THEN** the button stays disabled until CO's fields arrive, and then the Excel is listed with an error saying the "Certificación RFA" column is missing
 
 ### Requirement: Each way to upload has its own card
 
@@ -511,4 +516,65 @@ Methods 1 and 3 SHALL download the selected country's generated template (method
 
 - **WHEN** `GET /fields` failed for the selected country
 - **THEN** the template downloads of methods 1 and 3 are disabled, with a message saying to reload the page
+
+### Requirement: The Excel reader follows the country's fields
+
+The Excel reader of methods 1 and 3 SHALL take the selected country's upload fields:
+
+- a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed name SHALL win over a label;
+- the required columns SHALL be producer, crop type, production quantity and unit, and production date; the three coordinate columns in method 1 and the ID in method 3; plus each builtin or custom field whose `required` is true, and for `documents` at least one document link;
+- a custom field's values SHALL go to the row's `attributes` under its `key`, and SHALL be left out when empty; a row without custom values SHALL have no `attributes`;
+- a column of a disabled field, or of no known field, SHALL be ignored;
+- the header row SHALL be read over the whole width of the sheet.
+
+A required column missing from the file SHALL be one error of the file that names the column in the page's language and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL keep its message pointing to method 3 instead.
+
+A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
+
+With the default configuration, a file SHALL be read exactly as before per-country fields.
+
+#### Scenario: Today's Excel with the default configuration
+
+- **WHEN** EC has no `fields.json` and the user drops an Excel filled from the static Spanish template
+- **THEN** its farms are read with the same values and errors as before, and none has `attributes`
+
+#### Scenario: A required custom field left empty
+
+- **WHEN** CO requires the custom field `rfa` labelled "Certificación RFA", and row 5 of an Excel has that column empty
+- **THEN** the source shows an error naming "Certificación RFA" and row 5, and can't be uploaded
+
+#### Scenario: A custom field filled in
+
+- **WHEN** the same Excel has "RFA-123" in that column on every row
+- **THEN** each farm has `attributes` `{"rfa": "RFA-123"}` and the file can be uploaded
+
+#### Scenario: A renamed label
+
+- **WHEN** CO labels `association` "Cooperativa" and the Excel's header is "COOPERATIVA "
+- **THEN** that column is read as the association
+
+#### Scenario: A template downloaded before a rename
+
+- **WHEN** CO labels `association` "Cooperativa" and the Excel's header is still "Asociación"
+- **THEN** that column is read as the association
+
+#### Scenario: More than 27 columns
+
+- **WHEN** the Excel has the 19 default columns and 10 custom fields' columns
+- **THEN** the values of the custom field in column AC reach `attributes`
+
+#### Scenario: A missing required column
+
+- **WHEN** CO requires `rfa` and the Excel has no column for it
+- **THEN** the source has one error saying the "Certificación RFA" column is missing and to download the updated template, and no row repeats it
+
+#### Scenario: A disabled field's column
+
+- **WHEN** CO disables `region` and the Excel has a "Región" column
+- **THEN** its farms have no region
+
+#### Scenario: A custom number in the wrong format
+
+- **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
+- **THEN** that row has an error naming the field and the row
 
