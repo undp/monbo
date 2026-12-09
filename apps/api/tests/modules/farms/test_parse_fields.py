@@ -97,6 +97,22 @@ class TestBuiltinFields:
 
         assert parse([farm(country="EC")]).status_code == 200
 
+    @pytest.mark.parametrize("code", ["co", "Co"])
+    def test_lowercase_country_code_still_gets_its_country_fields(self, co, code):
+        configure(co, {"id": "region", "required": True})
+
+        rejected(parse([farm(country=code)]), "F01", "region")
+
+    def test_each_farm_uses_the_fields_of_its_own_country(self, co):
+        configure(co, {"id": "region", "required": True})
+
+        rejected(parse([farm("F1", country="EC"), farm("F2")]), "F2", "region")
+        rejected(parse([farm("F1"), farm("F2", country="EC")]), "F1", "region")
+        assert (
+            parse([farm("F1", country="EC"), farm("F2", region="Huila")]).status_code
+            == 200
+        )
+
     def test_disabled_documents_are_dropped_without_checking_them(self, co):
         configure(co, {"id": "documents", "enabled": False, "required": True})
         doc = {"name": "a", "url": "ftp://example.org/a"}

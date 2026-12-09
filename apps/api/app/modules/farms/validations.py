@@ -314,9 +314,12 @@ def parse_farms_validation(
         )
         area = validate_area(farm.area, locale)
         country = validate_country_code(farm.country)
-        if country not in fields_by_country:
-            fields_by_country[country] = get_layers_root().country_fields(country)
-        farm_fields = validate_farm_fields(farm, fields_by_country[country], locale)
+        country_key = country.upper()
+        if country_key not in fields_by_country:
+            fields_by_country[country_key] = get_layers_root().country_fields(
+                country_key
+            )
+        farm_fields = validate_farm_fields(farm, fields_by_country[country_key], locale)
         data.append(
             PreProcessedFarmData(
                 id=str(farm.id),
