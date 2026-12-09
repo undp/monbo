@@ -45,10 +45,12 @@ export const reportWordParts = (word: string): string[] =>
 
 /**
  * A reference URL as the lines to print, one under the other: each fits a table
- * cell and is short enough that react-pdf never breaks it, so no "-" is added and
- * the lines, read in order, are exactly the URL.
+ * cell and is short enough (`maxLength`, at most the longest whole word) that
+ * react-pdf never breaks it, so no "-" is added and the lines, read in order, are
+ * exactly the URL.
  */
-export const referenceLines = (url: string): string[] =>
-  url.length <= LONGEST_WHOLE_WORD
-    ? [url]
-    : splitAtSeparators(url, LONGEST_WHOLE_WORD);
+export const referenceLines = (
+  url: string,
+  maxLength: number = LONGEST_WHOLE_WORD
+): string[] =>
+  url.length <= maxLength ? [url] : splitAtSeparators(url, maxLength);

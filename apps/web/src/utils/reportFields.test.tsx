@@ -1,0 +1,261 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { TFunction } from "i18next";
+import { setRuntimeConfig } from "@/config/runtime";
+import { createTestI18n, type TestLocale } from "@/test/i18n";
+import {
+  makeAnalysisRun,
+  makeCategory,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makeRuntimeConfig,
+} from "@/test/factories";
+import { findAll, pagesText, pdfTree, textOf } from "@/test/pdfTree";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import type { FarmData } from "@/interfaces/Farm";
+import type {
+  CustomUploadField,
+  UploadField,
+} from "@/interfaces/UploadField";
+import { ReportDocument } from "./report";
+
+const DEFAULTS = defaultFields as UploadField[];
+const CATEGORIES = [makeCategory({ thresholdPercentage: 2 })];
+const MAPS = [makeMap({ id: 1, name: "Global Forest Watch", alias: "GFW" })];
+const RUN = makeAnalysisRun();
+const URL = "https://example.org/permits/42";
+
+const custom = (
+  id: string,
+  type: CustomUploadField["type"],
+  overrides: Partial<CustomUploadField> = {}
+): CustomUploadField => ({
+  kind: "custom",
+  id,
+  type,
+  label: { es: `Campo ${id}`, en: `Field ${id}` },
+  enabled: true,
+  required: false,
+  inReport: true,
+  example: null,
+  ...overrides,
+});
+
+const withBuiltin = (id: string, changes: Partial<UploadField>) =>
+  DEFAULTS.map((field) =>
+    field.id === id ? ({ ...field, ...changes } as UploadField) : field
+  );
+
+const F01 = makeFarm({
+  id: "F01",
+  association: "Cooperativa del Sur",
+  region: "Alajuela",
+  documents: [{ name: "Permiso", url: "https://example.org/doc" }],
+});
+const F02 = makeFarm({ id: "F02" });
+
+const renderReport = async ({
+  locale = "es",
+  farms = [F01, F02],
+  uploadFields,
+  showLinks = true,
+}: {
+  locale?: TestLocale;
+  farms?: FarmData[];
+  uploadFields?: UploadField[] | null;
+  showLinks?: boolean;
+} = {}) => {
+  const t = (await createTestI18n(locale)).getFixedT(locale) as TFunction;
+  return ReportDocument({
+    farmsData: farms,
+    territorialAnalysisResults: [
+      makeMapResults(
+        1,
+        Object.fromEntries(farms.map(({ id }) => [id, 0.01]))
+      ),
+    ],
+    mapsData: MAPS,
+    categories: CATEGORIES,
+    images: [],
+    satelliteBackground: false,
+    t,
+    language: locale,
+    showLinks,
+    run: RUN,
+    uploadFields,
+  });
+};
+
+const sheetOf = (pages: string[], farmId: string) =>
+  pages.find((page) => page.includes(`n°${farmId}`)) ?? "";
+
+beforeEach(() => {
+  setRuntimeConfig(
+    makeRuntimeConfig({
+      deforestationThresholdPercentage: 2,
+      overlapThresholdPercentage: 1,
+    })
+  );
+});
+
+describe("a report without custom fields", () => {
+  it.each<TestLocale>(["es", "en"])(
+    "is today's report with no fields, null or the default fields in %s",
+    async (locale) => {
+      const today = pagesText(await renderReport({ locale }));
+      expect(pagesText(await renderReport({ locale, uploadFields: null }))).toEqual(
+        today
+      );
+      expect(
+        pagesText(await renderReport({ locale, uploadFields: DEFAULTS }))
+      ).toEqual(today);
+    }
+  );
+
+  it("reads ASSOCIATION on the English cover, never COOPERATIVE", async () => {
+    const [cover] = pagesText(
+      await renderReport({ locale: "en", uploadFields: DEFAULTS })
+    );
+    expect(cover).toContain("ASSOCIATION Cooperativa del Sur");
+    expect(cover).not.toContain("COOPERATIVE");
+  });
+});
+
+describe("the farm sheet's custom fields", () => {
+  const fields = (...extra: CustomUploadField[]) => [...DEFAULTS, ...extra];
+  const sheet = async (
+    attributes: Record<string, string | number>,
+    uploadFields: UploadField[],
+    options: { locale?: TestLocale; showLinks?: boolean } = {}
+  ) =>
+    renderReport({
+      ...options,
+      farms: [makeFarm({ id: "F01", attributes }), F02],
+      uploadFields,
+    });
+
+  it("prints a value after the total area, only on its farm's sheet", async () => {
+    const pages = pagesText(
+      await sheet({ code: "ABC-1" }, fields(custom("code", "text")))
+    );
+    expect(sheetOf(pages, "F01")).toMatch(/Superficie total .*Campo code ABC-1/);
+    expect(sheetOf(pages, "F02")).not.toContain("Campo code");
+  });
+
+  it("hides a field that is not in the report", async () => {
+    const pages = pagesText(
+      await sheet(
+        { code: "ABC-1" },
+        fields(custom("code", "text", { inReport: false }))
+      )
+    );
+    expect(pages.join(" ")).not.toContain("ABC-1");
+  });
+
+  it("prints a number, a date and a text by their type", async () => {
+    const uploadFields = fields(
+      custom("n", "number"),
+      custom("d", "date"),
+      custom("t", "text")
+    );
+    const attributes = { n: 1234.5, d: "2024-03-15", t: "Hola" };
+    const es = sheetOf(pagesText(await sheet(attributes, uploadFields)), "F01");
+    expect(es).toContain("Campo n 1.234,5");
+    expect(es).toContain("Campo d 15 mar 2024");
+    expect(es).toContain("Campo t Hola");
+    const en = sheetOf(
+      pagesText(await sheet(attributes, uploadFields, { locale: "en" })),
+      "F01"
+    );
+    expect(en).toContain("Field n 1,234.5");
+    expect(en).toContain("Field d 15 Mar 2024");
+  });
+
+  it("prints a link as a Link to its URL, or as text without links", async () => {
+    const uploadFields = fields(custom("l", "link"));
+    const linked = findAll(
+      pdfTree(await sheet({ l: URL }, uploadFields)),
+      "LINK"
+    ).filter(({ props }) => props.src === URL);
+    expect(linked.length).toBeGreaterThan(0);
+
+    const plain = await sheet({ l: URL }, uploadFields, { showLinks: false });
+    expect(
+      findAll(pdfTree(plain), "LINK").filter(({ props }) => props.src === URL)
+    ).toHaveLength(0);
+    expect(sheetOf(pagesText(plain), "F01").replace(/ /g, "")).toContain(URL);
+  });
+
+  it("prints a long link in lines of 20 characters or less that give the URL", async () => {
+    const long =
+      "https://drive.google.com/drive/folders/1_4Y_tGth6FSJl32VlAeq8kX5lhP1GUlf";
+    const linked = findAll(
+      pdfTree(await sheet({ l: long }, fields(custom("l", "link")))),
+      "LINK"
+    ).filter(({ props }) => props.src === long);
+    const lines = linked.map(({ children }) => textOf(children));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join("")).toBe(long);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(20);
+  });
+
+  it("never prints a custom field on the cover", async () => {
+    const [cover] = pagesText(
+      await sheet({ code: "ABC-1" }, fields(custom("code", "text")))
+    );
+    expect(cover).not.toContain("ABC-1");
+    expect(cover).not.toContain("Campo code");
+  });
+});
+
+describe("the farm sheet's builtin fields", () => {
+  it("prints only the country when the region is not in the report", async () => {
+    const sheet = sheetOf(
+      pagesText(
+        await renderReport({
+          uploadFields: withBuiltin("region", { inReport: false }),
+        })
+      ),
+      "F01"
+    );
+    expect(sheet).toContain("País Costa Rica");
+    expect(sheet).not.toContain("País / Región");
+    expect(sheet).not.toContain("Alajuela");
+  });
+
+  it("prints the country's own region label", async () => {
+    const uploadFields = withBuiltin("region", {
+      label: { es: "Departamento", en: "Department" },
+    });
+    expect(
+      sheetOf(pagesText(await renderReport({ uploadFields })), "F01")
+    ).toContain("País / Departamento");
+    expect(
+      sheetOf(
+        pagesText(await renderReport({ uploadFields, locale: "en" })),
+        "F01"
+      )
+    ).toContain("Country / Department");
+  });
+
+  it("leaves the documentation card out when documents are not in the report", async () => {
+    const pages = pagesText(
+      await renderReport({
+        uploadFields: withBuiltin("documents", { inReport: false }),
+      })
+    );
+    const sheet = sheetOf(pages, "F02");
+    expect(sheet).not.toMatch(/Documentación/i);
+    expect(sheet).not.toContain("No disponible");
+  });
+
+  it("leaves the association out of the cover when it is not in the report", async () => {
+    const [cover] = pagesText(
+      await renderReport({
+        uploadFields: withBuiltin("association", { inReport: false }),
+      })
+    );
+    expect(cover).not.toContain("Cooperativa del Sur");
+    expect(cover).not.toContain("ASOCIACIÓN");
+  });
+});
