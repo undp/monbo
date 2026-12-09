@@ -128,7 +128,7 @@ class TestCreate:
         write_fields(colombia.root, [lote(enabled=False)])
         response = client.post(
             "/admin/fields",
-            json=create_body(es="Lote", en="Lot"),
+            json=create_body(es="Lóte", en="Lot"),
             headers=admin_headers,
         )
         assert response.status_code == 201
@@ -560,6 +560,75 @@ class TestReaderHeaderLabels:
         )
         assert response.status_code == 400
         assert "'lote'" in response.json()["detail"]
+
+    @pytest.fixture
+    def parcela(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [lote()])
+        response = client.put(
+            "/admin/fields/lote",
+            json=update_body(label={"es": "Parcela", "en": "Plot"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("es", ["Lote", " LOTE "])
+    def test_another_custom_fields_key_is_refused(
+        self, client, admin_headers, colombia, parcela, es
+    ):
+        before = raw_bytes(colombia.root)
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es=es, en="Something"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_another_custom_fields_key_is_refused_on_an_edit(
+        self, client, admin_headers, colombia, parcela
+    ):
+        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        response = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label={"es": "Otro", "en": "LOTE"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+
+    def test_a_field_may_use_its_own_key_as_a_label(
+        self, client, admin_headers, colombia, parcela
+    ):
+        response = client.put(
+            "/admin/fields/lote",
+            json=update_body(label={"es": "lote", "en": "Lote"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["label"] == {"es": "lote", "en": "Lote"}
+
+    @pytest.mark.parametrize("text", ["Lote\nA", "Lote\r\nA", "Lote\rA"])
+    @pytest.mark.parametrize("language", ["es", "en"])
+    def test_a_label_with_a_line_break_is_refused(
+        self, client, admin_headers, colombia, with_field, text, language
+    ):
+        label = {"es": "Uno", "en": "One", language: text}
+        before = raw_bytes(colombia.root)
+        created = client.post(
+            "/admin/fields",
+            json={"label": label, "type": "text"},
+            headers=admin_headers,
+        )
+        edited = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label=label),
+            headers=admin_headers,
+        )
+        assert created.status_code == edited.status_code == 400
+        assert "line break" in created.json()["detail"]
+        assert "line break" in edited.json()["detail"]
+        assert raw_bytes(colombia.root) == before
 
     def test_restoring_a_default_label_still_works(
         self, client, admin_headers, colombia

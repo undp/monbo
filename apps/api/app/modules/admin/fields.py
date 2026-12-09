@@ -145,7 +145,11 @@ _FIELD_OF_COLUMN = {
 def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -> None:
     """A label can't equal a fixed header the Excel reader always recognizes, unless
     it belongs to this field's own column, nor repeat another field's label, in
-    either language: the template's headers are matched by label."""
+    either language: the template's headers are matched by label. The reader also
+    recognizes a custom field by its key, so a label can't equal another custom
+    field's key, and one line break would make it read as two names."""
+    if any(char in text for text in (label.es, label.en) for char in "\r\n"):
+        raise _bad_request("A label can't have a line break")
     wanted = {_normalized(label.es), _normalized(label.en)}
     for column, names in READER_HEADER_NAMES.items():
         owner = _FIELD_OF_COLUMN[column]
@@ -159,6 +163,8 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
         used = {_normalized(other["label"]["es"]), _normalized(other["label"]["en"])}
         if wanted & used:
             raise _bad_request(f"The label is already used by field '{other['id']}'")
+        if other["kind"] == "custom" and _normalized(other["id"]) in wanted:
+            raise _bad_request(f"The label is the key of field '{other['id']}'")
 
 
 def _default_label(key: str) -> FieldLabelInput:
