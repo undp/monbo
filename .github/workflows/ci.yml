@@ -15,10 +15,9 @@ on:
   pull_request:
     # Draft PRs do not run CI; marking a PR "ready for review" triggers it.
     types: [opened, synchronize, ready_for_review]
-    # Both protected branches require the checks: dev for features and back-merges,
-    # main for releases and hotfixes. PRs into other branches (stacked PRs) get CI
-    # when they land on dev.
-    branches: [dev, main]
+    # Every pull request runs CI, whatever its base: dev and main require the checks
+    # (features, back-merges, releases and hotfixes), and PRs into a feature branch
+    # or a stacked PR get the same checks before they land on dev.
 
 permissions: {}
 
