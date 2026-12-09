@@ -79,6 +79,52 @@ READER_HEADER_NAMES: dict[str, tuple[str, str]] = {
     "documentUrl3": ("enlace documento 3", "document link 3"),
 }
 
+# The names only the geo file import reads (`geoAttributeMappings` in the web's
+# `utils/geoAttributes.ts`): column -> (geoFile, shapefile, *aliases). A fixed name
+# always wins there over a custom field.
+GEO_ATTRIBUTE_NAMES: dict[str, tuple[str, ...]] = {
+    "id": ("id", "ID"),
+    "producerName": ("producerName", "PRODUCTOR", "ProducerName"),
+    "productionDate": ("productionDate", "FECHA_PROD"),
+    "productionDateEnd": ("productionDateEnd", "FECHA_FIN"),
+    "productionQuantity": ("productionQuantity", "CANTIDAD", "production"),
+    "productionQuantityUnit": ("productionQuantityUnit", "UNIDAD"),
+    "cropType": ("cropType", "CULTIVO"),
+    "area": ("area", "AREA_HA", "Area"),
+    "region": ("region", "REGION"),
+    "association": ("association", "ASOCIACION"),
+    "country": ("ProducerCountry", "PAIS"),
+    "documentName1": ("documentName1", "DOC1_NOM"),
+    "documentUrl1": ("documentUrl1", "DOC1_URL"),
+    "documentName2": ("documentName2", "DOC2_NOM"),
+    "documentUrl2": ("documentUrl2", "DOC2_URL"),
+    "documentName3": ("documentName3", "DOC3_NOM"),
+    "documentUrl3": ("documentUrl3", "DOC3_URL"),
+}
+# What the stage-1 GeoJSON export writes on its own (`getRowCommonDataAsObject` in
+# `utils/download.ts` and `utils/geojson.ts`), sorted: it wins over a custom field
+# of the same name.
+GEOJSON_EXPORT_PROPERTIES: tuple[str, ...] = (
+    "Area",
+    "ProducerCountry",
+    "ProducerName",
+    "ProductionPlace",
+    "association",
+    "cropType",
+    "id",
+    "production",
+    "productionDate",
+    "productionDateEnd",
+    "productionQuantityUnit",
+    "region",
+    "status",
+)
+# The results comment column of the exports (`common:layerResults:commentHeader`,
+# es and en, written by `utils/resultsExport.ts` and `utils/geojson.ts`).
+RESULT_COMMENT_HEADERS: tuple[str, str] = ("Comentario", "Comment")
+# A test checks the three lists above against `geoReservedNames.json`, which the
+# web's tests check against its own code.
+
 Mutator = Callable[[list[dict]], list[dict]]
 
 
@@ -93,9 +139,15 @@ def _slug(label: str) -> str:
 def new_field_key(label_es: str, taken: set[str]) -> str:
     """The key of a new field, from its Spanish label ("Certificación RFA" →
     `certificac`): lowercase ASCII, at most 10 characters, with `_2`, `_3`... when
-    reserved or in `taken` (compared in lowercase)."""
+    reserved, in `taken` (compared in lowercase), a name the geo file import reads
+    or a property the exports write on their own."""
     base = _slug(label_es)
-    unavailable = {key.lower() for key in taken} | RESERVED_CUSTOM_KEYS | _FIXED_IDS
+    unavailable = (
+        {key.lower() for key in taken}
+        | RESERVED_CUSTOM_KEYS
+        | _FIXED_IDS
+        | set(_GEO_NAME_OWNERS)
+    )
     candidate, number = base, 1
     while candidate in unavailable:
         number += 1
@@ -142,12 +194,43 @@ _FIELD_OF_COLUMN = {
 }
 
 
+def _geo_name_owners() -> dict[str, tuple[str | None, str]]:
+    """Normalized name -> (the field that owns it, its original spelling). Export
+    properties and comment headers that no geo column reads have no owner."""
+    owners: dict[str, tuple[str | None, str]] = {}
+    for column, names in GEO_ATTRIBUTE_NAMES.items():
+        for name in names:
+            owners.setdefault(_normalized(name), (_FIELD_OF_COLUMN[column], name))
+    for name in (*GEOJSON_EXPORT_PROPERTIES, *RESULT_COMMENT_HEADERS):
+        owners.setdefault(_normalized(name), (None, name))
+    return owners
+
+
+_GEO_NAME_OWNERS = _geo_name_owners()
+
+
+def _check_geo_name(key: str, wanted: set[str]) -> None:
+    for name in sorted(wanted & set(_GEO_NAME_OWNERS)):
+        owner, original = _GEO_NAME_OWNERS[name]
+        if owner is None:
+            raise _bad_request(
+                f"The label is a name the exports write on their own ('{original}')"
+            )
+        if owner != key:
+            raise _bad_request(
+                f"The label is a geo file attribute name of field '{owner}'"
+            )
+
+
 def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -> None:
     """A label can't equal a fixed header the Excel reader always recognizes, unless
     it belongs to this field's own column, nor repeat another field's label, in
-    either language: the template's headers are matched by label. The reader also
-    recognizes a custom field by its key, so a label can't equal another custom
-    field's key, and one line break would make it read as two names."""
+    either language: the template's headers are matched by label. Nor can it equal a
+    name the geo file import reads for another field, or a property or the results
+    comment the exports write on their own (a fixed name wins over a custom field).
+    The reader also recognizes a custom field by its key, so a label can't equal
+    another custom field's key, and one line break would make it read as two
+    names."""
     if any(char in text for text in (label.es, label.en) for char in "\r\n"):
         raise _bad_request("A label can't have a line break")
     wanted = {_normalized(label.es), _normalized(label.en)}
@@ -157,6 +240,7 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
             raise _bad_request(
                 f"The label is a fixed template header of field '{owner}'"
             )
+    _check_geo_name(key, wanted)
     for other in effective:
         if other["id"] == key:
             continue

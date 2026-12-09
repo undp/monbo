@@ -1,0 +1,94 @@
+{
+  "geoAttributes": {
+    "id": [
+      "id",
+      "ID"
+    ],
+    "producerName": [
+      "producerName",
+      "PRODUCTOR",
+      "ProducerName"
+    ],
+    "productionDate": [
+      "productionDate",
+      "FECHA_PROD"
+    ],
+    "productionDateEnd": [
+      "productionDateEnd",
+      "FECHA_FIN"
+    ],
+    "productionQuantity": [
+      "productionQuantity",
+      "CANTIDAD",
+      "production"
+    ],
+    "productionQuantityUnit": [
+      "productionQuantityUnit",
+      "UNIDAD"
+    ],
+    "cropType": [
+      "cropType",
+      "CULTIVO"
+    ],
+    "area": [
+      "area",
+      "AREA_HA",
+      "Area"
+    ],
+    "region": [
+      "region",
+      "REGION"
+    ],
+    "association": [
+      "association",
+      "ASOCIACION"
+    ],
+    "country": [
+      "ProducerCountry",
+      "PAIS"
+    ],
+    "documentName1": [
+      "documentName1",
+      "DOC1_NOM"
+    ],
+    "documentUrl1": [
+      "documentUrl1",
+      "DOC1_URL"
+    ],
+    "documentName2": [
+      "documentName2",
+      "DOC2_NOM"
+    ],
+    "documentUrl2": [
+      "documentUrl2",
+      "DOC2_URL"
+    ],
+    "documentName3": [
+      "documentName3",
+      "DOC3_NOM"
+    ],
+    "documentUrl3": [
+      "documentUrl3",
+      "DOC3_URL"
+    ]
+  },
+  "geoJsonExportProperties": [
+    "Area",
+    "ProducerCountry",
+    "ProducerName",
+    "ProductionPlace",
+    "association",
+    "cropType",
+    "id",
+    "production",
+    "productionDate",
+    "productionDateEnd",
+    "productionQuantityUnit",
+    "region",
+    "status"
+  ],
+  "resultCommentHeaders": {
+    "es": "Comentario",
+    "en": "Comment"
+  }
+}

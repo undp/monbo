@@ -55,7 +55,8 @@ const documentNames = (geoFile: string, shapefile: string): GeoAttributeNames =>
  * A GeoJSON exported by Monbo (download.ts::getRowCommonDataAsObject) uses these
  * names and writes each custom field in the report under its key, which
  * geoAttributeColumns accepts, so it can be uploaded again as is. It carries no
- * documents and no custom field kept out of the report: the Excel export does.
+ * documents, no custom field kept out of the report and no region or association
+ * kept out of it: the Excel export does.
  */
 export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = {
   id: { geoFile: "id", shapefile: "ID", aliases: [], mandatory: false },
@@ -96,7 +97,8 @@ export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = 
     aliases: [],
     mandatory: true,
   },
-  // Hectares. Monbo's GeoJSON export writes Area "0": that counts as missing.
+  // Hectares. Monbo's GeoJSON export writes Area only when the area is known; old
+  // exports wrote "0", which counts as missing.
   area: {
     geoFile: "area",
     shapefile: "AREA_HA",

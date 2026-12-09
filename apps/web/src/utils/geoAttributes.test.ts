@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { UploadField } from "@/interfaces/UploadField";
 import { makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import geoReservedNames from "@/test/fixtures/geoReservedNames.json";
 import { defaultUploadFields } from "@/test/uploadFields";
 import {
   geoAttributeAcceptedNames,
   geoAttributeColumns,
+  geoAttributeMappings,
   geoColumnName,
 } from "./geoAttributes";
 
@@ -155,5 +157,18 @@ describe("geoColumnName", () => {
     expect(geoColumnName("attr:cert_rfa", fields, t, "es")).toBe("Certificación RFA");
     expect(geoColumnName("documentUrl1", fields, t, "en")).toBe("Documents (up to 3)");
     expect(geoColumnName("region", null, t, "en")).toBe("Region");
+  });
+});
+
+describe("the names the geo file import reads", () => {
+  // The field admin (API) refuses labels and keys equal to these names.
+  it("match the names the API reserves", () => {
+    const names = Object.fromEntries(
+      Object.entries(geoAttributeMappings).map(([column, mapping]) => [
+        column,
+        [mapping.geoFile, mapping.shapefile, ...mapping.aliases],
+      ])
+    );
+    expect(names).toEqual(geoReservedNames.geoAttributes);
   });
 });

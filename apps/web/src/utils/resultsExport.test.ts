@@ -826,6 +826,38 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
   });
 });
 
+describe("a custom field labelled like the results comment", () => {
+  // The key the field admin makes for «Comentarios»: `comentario` is reserved.
+  const COMENTARIOS = makeCustomField({
+    id: "comentar_2",
+    label: { es: "Comentarios", en: "Comments" },
+  });
+
+  it("uploads the Spanish export again with the field's value, not the comment", async () => {
+    const fields = insertAfter("producer", COMENTARIOS);
+    const farms = FARMS.map((farm) => ({
+      ...farm,
+      attributes: { comentar_2: "Lote norte" },
+    }));
+    const sheets = await layerSheets("es", {
+      fields,
+      farms,
+      comments: { [FARMS[0].id]: "Acta reservada" },
+    });
+    // The export does carry the comment, under the header the field's label equals
+    expect(JSON.stringify(sheets["Análisis territorial"].rows)).toContain(
+      "Acta reservada"
+    );
+
+    const result = await upload(sheets, "es", fields);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.fileErrors).toEqual([]);
+    expect(result.data.map(({ attributes }) => attributes)).toEqual(
+      farms.map(() => ({ comentar_2: "Lote norte" }))
+    );
+  });
+});
+
 describe("number and date custom fields across languages", () => {
   const fields = insertAfter(
     "producer",
