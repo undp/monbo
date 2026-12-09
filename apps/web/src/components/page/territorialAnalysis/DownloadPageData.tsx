@@ -22,6 +22,7 @@ export const DownloadPageData = () => {
   const {
     territorialAnalysisParams: { selectedMaps },
     availableCategories,
+    resultComments,
   } = useContext(DataContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const downloadAsExcel = useExcelDownload();
@@ -40,7 +41,8 @@ export const DownloadPageData = () => {
         selectedMaps,
         availableCategories,
         t,
-        i18n.language
+        i18n.language,
+        resultComments
       );
       downloadAsExcel(parsedData, "step2-results.xlsx");
     } catch (error) {
@@ -60,6 +62,7 @@ export const DownloadPageData = () => {
     territorialAnalysisResults,
     selectedMaps,
     availableCategories,
+    resultComments,
     isDisabled,
     openSnackbar,
     downloadAsExcel,
@@ -78,7 +81,8 @@ export const DownloadPageData = () => {
           selectedMaps,
           availableCategories,
           t,
-          i18n.language
+          i18n.language,
+          resultComments
         );
       downloadAsGeoJson(geoJsonData, "step2-results.geojson");
     } catch (error) {
@@ -94,6 +98,7 @@ export const DownloadPageData = () => {
     openSnackbar,
     selectedMaps,
     availableCategories,
+    resultComments,
     territorialAnalysisResults,
     downloadAsGeoJson,
     t,

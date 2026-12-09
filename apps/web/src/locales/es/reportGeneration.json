@@ -106,6 +106,7 @@
     "eyebrow": "Ficha del polígono",
     "resultsTitle": "Resultados por categoría",
     "finding": "Hallazgo",
+    "comment": "Comentario",
     "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
     "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
     "document": "Documento {{number}}",

@@ -106,6 +106,7 @@
     "eyebrow": "Polygon sheet",
     "resultsTitle": "Results by category",
     "finding": "Finding",
+    "comment": "Comment",
     "categoriesWithoutFindings_one": "{{ok}} of {{count}} category without findings",
     "categoriesWithoutFindings_other": "{{ok}} of {{count}} categories without findings",
     "document": "Document {{number}}",

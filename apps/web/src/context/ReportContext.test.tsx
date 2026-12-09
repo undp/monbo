@@ -242,6 +242,17 @@ describe("ReportProvider with country alerts on the analysed farms", () => {
     expect(requests()[0].countryAlerts).toEqual([alert]);
   });
 
+  it("sends no inherited function for a farm called constructor", async () => {
+    const { result } = await renderReport(
+      reportContext([makeFarm({ id: "constructor" })], { resultComments: {} })
+    );
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].comments).toEqual({});
+    expect(Object.keys(requests()[0].comments)).toEqual([]);
+  });
+
   it("sends them to the worker with the ZIP's start", async () => {
     vi.mocked(isLargeReport).mockReturnValue(true);
     vi.mocked(fetchFarmImages).mockResolvedValue([]);
@@ -267,6 +278,74 @@ describe("ReportProvider with country alerts on the analysed farms", () => {
     rendered.rerender(undefined);
 
     expect(rendered.result.current.isPreviewStale).toBe(true);
+  });
+});
+
+describe("ReportProvider with result comments", () => {
+  const withComments = (resultComments: Record<string, string>) =>
+    reportContext([f1], { resultComments });
+
+  it("sends the ticked farms' comments to the worker with the report", async () => {
+    const { result } = await renderReport(
+      withComments({ F01: "Acta adjunta.", F02: "Not ticked" })
+    );
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].comments).toEqual({ F01: "Acta adjunta." });
+  });
+
+  it("sends them to the worker with the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderReport(withComments({ F01: "Acta adjunta." }));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ comments: { F01: "Acta adjunta." } })
+    );
+  });
+
+  it("leaves the preview stale when a ticked farm's comment is added, without fetching images again", async () => {
+    const rendered = await renderPreviewed(withComments({}));
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+    expect(fetchLayerImages).toHaveBeenCalledOnce();
+
+    rendered.setContext(withComments({ F01: "Acta adjunta." }));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(true);
+    expect(fetchLayerImages).toHaveBeenCalledOnce();
+  });
+
+  it("sends them with a large report's preview of its first farm", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    const { result } = await renderPreviewed(
+      withComments({ F01: "Acta adjunta." })
+    );
+
+    await waitFor(() => expect(result.current.previewUrl).toBe("blob:test/1"));
+
+    expect(requests()[0].comments).toEqual({ F01: "Acta adjunta." });
+  });
+
+  it("neither sends a comment of an unticked farm nor makes the preview stale for it", async () => {
+    const rendered = await renderPreviewed(withComments({}));
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+
+    rendered.setContext(withComments({ F02: "Not ticked" }));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(false);
+    await rendered.result.current.getCompleteReport();
+    for (const request of requests()) expect(request.comments).toEqual({});
   });
 });
 

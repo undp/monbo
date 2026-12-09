@@ -16,6 +16,7 @@ import {
   type ReportLayer,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
+import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
 import { getRuntimeConfig } from "@/config/runtime";
@@ -93,6 +94,7 @@ export const ReportDocument = ({
   onRender,
   showLinks = true,
   countryAlerts = [],
+  comments = {},
   run,
 }: {
   farmsData: FarmData[];
@@ -109,6 +111,8 @@ export const ReportDocument = ({
   showLinks?: boolean;
   /** The country alerts of the analysed farms: each shows on its own sheet. */
   countryAlerts?: CountryAlert[];
+  /** The result comments by farm ID: each prints on its own sheet. */
+  comments?: ResultComments;
   /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
   run: AnalysisRun;
 }) => {
@@ -150,6 +154,7 @@ export const ReportDocument = ({
           runId={run.id}
           showLinks={showLinks}
           countryAlert={countryAlertOf(countryAlerts, farm.id)}
+          comment={commentOf(comments, farm.id) ?? null}
         />,
         ...layers
           .filter(

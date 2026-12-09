@@ -35,6 +35,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
     setFarmsData,
     setPolygonsValidationResults,
     setTerritorialAnalysisResults,
+    setResultComments,
     setAnalysisOutdated,
     setReportGenerationParams,
     uploadSourcesRevision,
@@ -90,6 +91,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
         // as invalid. The layers and subset chosen (the draft) are kept.
         setPolygonsValidationResults(null);
         setTerritorialAnalysisResults(null);
+        setResultComments({});
         setAnalysisOutdated(false);
         setReportGenerationParams(initialReportGenerationParams);
         toLayers();
@@ -111,6 +113,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
       setFarmsSourcesRevision,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,
+      setResultComments,
       setAnalysisOutdated,
       setReportGenerationParams,
       toLayers,

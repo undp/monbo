@@ -28,6 +28,7 @@ const runap = makeMap({ id: 3, alias: "RUNAP", categoryId: "protected_areas" });
 
 const context = makeDataContext({
   farmsData: [makeFarm({ id: "F01" })],
+  resultComments: { F01: "Acta reservada" },
   territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap], excludedFarms: [], countryAlerts: [] },
   territorialAnalysisResults: [
     makeMapResults(1, { F01: 0.05 }),
@@ -69,13 +70,23 @@ describe("DownloadPageData", () => {
 
     const sheets = downloads.excel.mock.calls[0][0] as Record<string, SheetData>;
     const [, headers, , farm] = sheets["Análisis territorial"].rows;
-    expect(headers.slice(-4)).toEqual([
+    expect(headers.slice(-5, -1)).toEqual([
       "Deforestación · GFW — % hallazgo",
       "Deforestación · GFW — Resultado",
       "Sin categoría · RUNAP — % hallazgo",
       "Sin categoría · RUNAP — Resultado",
     ]);
-    expect(farm.slice(-4)).toEqual([5, "Con deforestación", "Sin dato", "Sin dato"]);
+    expect(farm.slice(-5, -1)).toEqual([5, "Con deforestación", "Sin dato", "Sin dato"]);
+  });
+
+  it("ends the Excel with the farm's comment", async () => {
+    await download("Excel");
+    await waitFor(() => expect(downloads.excel).toHaveBeenCalledOnce());
+
+    const sheets = downloads.excel.mock.calls[0][0] as Record<string, SheetData>;
+    const [, headers, , farm] = sheets["Análisis territorial"].rows;
+    expect(headers[headers.length - 1]).toBe("Comentario");
+    expect(farm[farm.length - 1]).toBe("Acta reservada");
   });
 
   it("keeps it in the GeoJSON too", async () => {
@@ -87,5 +98,13 @@ describe("DownloadPageData", () => {
       "Sin categoría · RUNAP — % hallazgo": "Sin dato",
       "Sin categoría · RUNAP — Resultado": "Sin dato",
     });
+  });
+
+  it("carries the farm's comment in the GeoJSON", async () => {
+    await download("GeoJSON");
+    await waitFor(() => expect(downloads.geoJson).toHaveBeenCalledOnce());
+
+    const data = downloads.geoJson.mock.calls[0][0] as GeoJsonData;
+    expect(data.features[0].properties.Comentario).toBe("Acta reservada");
   });
 });

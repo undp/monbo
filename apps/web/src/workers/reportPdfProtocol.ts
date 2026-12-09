@@ -7,6 +7,7 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { AnalysisRun } from "@/utils/analysisRun";
+import type { ResultComments } from "@/utils/resultComments";
 import type { LayerImageBlob } from "@/utils/layerImages";
 
 // Messages between the report page and src/workers/reportPdf.worker.tsx. Everything
@@ -29,6 +30,8 @@ export interface ReportPdfRequest {
   images: LayerImageBlob[];
   /** The analysed farms' country alerts: each prints on its sheet. */
   countryAlerts: CountryAlert[];
+  /** The ticked farms' result comments: each prints on its sheet. */
+  comments: ResultComments;
   /** The analysis run every PDF prints. */
   run: AnalysisRun;
 }
@@ -47,6 +50,7 @@ export type ZipCommand =
       categories: LayerCategory[];
       satelliteBackground: boolean;
       countryAlerts: CountryAlert[];
+      comments: ResultComments;
       /** The analysis run every PDF prints. */
       run: AnalysisRun;
     }

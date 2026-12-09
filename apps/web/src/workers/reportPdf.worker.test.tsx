@@ -37,6 +37,8 @@ const ALERTS: CountryAlert[] = [
   },
 ];
 
+const COMMENTS = { F01: "Acta adjunta." };
+
 // The worker module (which sets `self.onmessage`) and its translations are loaded
 // once, with room for a cold import on a busy machine. Each test then only sends
 // messages, and reads only its own responses.
@@ -86,6 +88,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       images: [],
       countryAlerts: ALERTS,
+      comments: {},
       run: RUN,
     };
 
@@ -97,6 +100,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       language: "es",
       countryAlerts: ALERTS,
+      comments: {},
       run: RUN,
     });
   });
@@ -113,6 +117,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: ALERTS,
+        comments: {},
         run: RUN,
       },
     });
@@ -147,6 +152,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: ALERTS,
+      comments: {},
       run: RUN,
     };
     await send({ id: 70, request: base });
@@ -162,6 +168,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: ALERTS,
+        comments: {},
         run: RUN,
       },
     });
@@ -181,6 +188,55 @@ describe("the report worker", () => {
     for (const n of [0, 1, 2, 3]) expect(documentProps(n).countryAlerts).toEqual(ALERTS);
   });
 
+  it("gives the result comments to the document of every report shape", async () => {
+    const base: ReportPdfRequest = {
+      kind: "complete",
+      locale: "es",
+      showLinks: true,
+      config: CONFIG,
+      farms: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      results: [makeMapResults(1, { F01: 0.5, F02: 0.1 })],
+      maps: [makeMap()],
+      categories: CATEGORIES,
+      satelliteBackground: false,
+      images: [],
+      countryAlerts: [],
+      comments: COMMENTS,
+      run: RUN,
+    };
+    await send({ id: 70, request: base });
+    await send({ id: 71, request: { ...base, kind: "perFarm" } });
+    await send({
+      id: 72,
+      job: 10,
+      zip: {
+        op: "start",
+        locale: "es",
+        config: CONFIG,
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        countryAlerts: [],
+        comments: COMMENTS,
+        run: RUN,
+      },
+    });
+    await send({
+      id: 73,
+      job: 10,
+      zip: {
+        op: "add",
+        farm: makeFarm(),
+        results: [makeMapResults(1, { F01: 0.5 })],
+        images: [],
+      },
+    });
+
+    // One full PDF, one per farm (two) and one ZIP job farm.
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(4);
+    for (const n of [0, 1, 2, 3]) expect(documentProps(n).comments).toEqual(COMMENTS);
+  });
+
   it("gives the request's run to every PDF, complete or per farm", async () => {
     const base: ReportPdfRequest = {
       kind: "complete",
@@ -194,6 +250,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: [],
+      comments: {},
       run: RUN,
     };
 
@@ -219,6 +276,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         images: [],
         countryAlerts: [],
+        comments: {},
         run: RUN,
       },
     });
@@ -238,6 +296,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: [],
+        comments: {},
         run: RUN,
       },
     });
@@ -270,6 +329,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: ALERTS,
+      comments: {},
       run: RUN,
     };
 

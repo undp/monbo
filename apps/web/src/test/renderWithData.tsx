@@ -57,6 +57,8 @@ export const makeDataContext = (
   setFarmsSourcesRevision: vi.fn(),
   lastFlowPath: null,
   setLastFlowPath: vi.fn(),
+  resultComments: {},
+  setResultComments: vi.fn(),
   resetAnalysis: vi.fn(),
   ...overrides,
 });
