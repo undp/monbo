@@ -758,6 +758,52 @@
         "title": "BrowserEventBody",
         "type": "object"
       },
+      "BuiltinUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "region",
+              "association",
+              "documents"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "builtin",
+            "default": "builtin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "BuiltinUploadField",
+        "type": "object"
+      },
       "CategoryCreate": {
         "additionalProperties": false,
         "description": "Body of `POST /admin/categories`: no `id`. The API makes it from the Spanish\nname, unique in the country and never reused, and returns it.",
@@ -1066,6 +1112,57 @@
         "title": "Coordinates",
         "type": "object"
       },
+      "CoreUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "id",
+              "producer",
+              "productionDate",
+              "productionDateEnd",
+              "production",
+              "coordinates",
+              "area",
+              "cropType"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "core",
+            "default": "core",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "CoreUploadField",
+        "type": "object"
+      },
       "CountryData": {
         "properties": {
           "code": {
@@ -1145,6 +1242,70 @@
           "otherCountries"
         ],
         "title": "CrossesBorderAlert",
+        "type": "object"
+      },
+      "CustomUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "The field's key, unique in its country",
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "custom",
+            "default": "custom",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id",
+          "type",
+          "example"
+        ],
+        "title": "CustomUploadField",
         "type": "object"
       },
       "Document": {
@@ -4680,6 +4841,72 @@
         "summary": "Parse Farms",
         "tags": [
           "Farms Module"
+        ]
+      }
+    },
+    "/fields": {
+      "get": {
+        "description": "A country's upload fields in the order of the template, the report and the\nexports: core fields (fixed in code, only their position is the country's),\nbuiltin ones (`region`, `association`, `documents`) and the custom ones its\nadmin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
+        "operationId": "get_fields_fields_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "builtin": "#/components/schemas/BuiltinUploadField",
+                        "core": "#/components/schemas/CoreUploadField",
+                        "custom": "#/components/schemas/CustomUploadField"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/CoreUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/BuiltinUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/CustomUploadField"
+                      }
+                    ]
+                  },
+                  "title": "Response Get Fields Fields Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fields",
+        "tags": [
+          "Maps Module"
         ]
       }
     },

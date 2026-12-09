@@ -53,6 +53,12 @@ from app.modules.layers.categories import (
     resolve_category,
     years_fit,
 )
+from app.modules.layers.fields import (
+    FIELDS_FILENAME,
+    FieldsFile,
+    default_fields_file,
+    parse_fields,
+)
 
 logger = get_logger("modules.layers.store")
 
@@ -123,6 +129,8 @@ class LayerStore:
         # The last I/O error logged for `categories.json`, so a persistent one is
         # logged once instead of on every request (tiles included).
         self._categories_read_error: str | None = None
+        self._fields_cache: tuple[tuple[int, int], FieldsFile] | None = None
+        self._fields_read_error: str | None = None
 
     # --- Paths ---------------------------------------------------------------
 
@@ -133,6 +141,10 @@ class LayerStore:
     @property
     def categories_path(self) -> Path:
         return self.root / CATEGORIES_FILENAME
+
+    @property
+    def fields_path(self) -> Path:
+        return self.root / FIELDS_FILENAME
 
     @property
     def rasters_dir(self) -> Path:
@@ -245,6 +257,55 @@ class LayerStore:
         return CategoriesFile(
             readable=False,
             errors=[f"{CATEGORIES_FILENAME} can't be read: {error.strerror or error}"],
+        )
+
+    def read_fields(self) -> FieldsFile:
+        """The country's effective upload fields (`fields.json`). A missing file, an
+        invalid one (all-or-nothing) or an unreadable one gives the default
+        configuration.
+
+        What the file holds (valid or not) is cached while the file is unchanged, and
+        each problem is logged once per version of the file. An I/O error is not
+        cached: it may be transient (SMB), so the next read retries."""
+        with self._lock:
+            path = self.fields_path
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                self._fields_cache = None
+                self._fields_read_error = None
+                return default_fields_file()
+            except OSError as e:
+                return self._fields_io_error(path, e)
+            key = (stat.st_mtime_ns, stat.st_size)
+            if self._fields_cache is None or self._fields_cache[0] != key:
+                try:
+                    with open(path, "r", encoding="utf-8") as file:
+                        content = json.load(file)
+                except OSError as e:
+                    return self._fields_io_error(path, e)
+                except ValueError as e:  # not JSON, or not UTF-8
+                    fields = default_fields_file(
+                        [f"{FIELDS_FILENAME} is not valid JSON: {e}"]
+                    )
+                else:
+                    fields = parse_fields(content)
+                for error in fields.errors:
+                    logger.error("Invalid fields at '%s': %s", path, error)
+                self._fields_cache = (key, fields)
+            self._fields_read_error = None
+            return copy.deepcopy(self._fields_cache[1])
+
+    def _fields_io_error(self, path: Path, error: OSError) -> FieldsFile:
+        message = str(error)
+        if message != self._fields_read_error:
+            logger.error("Cannot read fields at '%s': %s", path, error)
+            self._fields_read_error = message
+        # `errors` may reach the country's admin: only the cause, never the share's
+        # path (the log above has it).
+        return default_fields_file(
+            [f"{FIELDS_FILENAME} can't be read: {error.strerror or error}"],
+            readable=False,
         )
 
     def read_attributes(self, filename: str, language: str) -> dict | None:
@@ -805,6 +866,13 @@ class LayersRoot:
             )
             if category["enabled"]
         ]
+
+    def country_fields(self, code: str) -> list[dict]:
+        """The upload fields of `code`, in order: the default configuration in the
+        flat layout and for a country that isn't registered or is disabled."""
+        if code not in (self.enabled_countries() or set()):
+            return default_fields_file().fields
+        return self.country_store(code).read_fields().fields
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(
