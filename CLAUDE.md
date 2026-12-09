@@ -109,7 +109,7 @@ CI runs these per app (`.github/workflows/ci.yml`):
 - Product settings owned by the API (the overlap and deforestation thresholds) come from
   `GET /config` through `config/runtime.ts`. Never duplicate them as `NEXT_PUBLIC_*` variables.
 - **All user-facing text goes through i18next**, with every key in both `locales/es/` and
-  `locales/en/` (`es` is the default). The upload templates in `public/files/` exist per locale.
+  `locales/en/` (`es` is the default). The upload templates are generated in the browser from the selected country's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
 - Flow state belongs in `DataContext`. Components go in `components/page/<module>/` when
   screen-specific and in `components/reusable/` when generic. Hooks go one per file in `hooks/`.
 - Component files are PascalCase (`MapComponent.tsx`), and hooks are camelCase with a `use`

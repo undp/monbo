@@ -1,17 +1,13 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
 import { formatReportDate } from "./dates";
-import {
-  getGeoUploadTemplatePath,
-  getUploadFileTemplatePath,
-  loadExcelFileFarmsData,
-} from "./excel";
+import { loadExcelFileFarmsData } from "./excel";
 
-// The upload templates users download (public/files/), read the way the upload page
+// The default upload templates (test fixtures), read the way the upload page
 // reads them. The API's regression suite checks the same files.
 
 const LOCALES: TestLocale[] = ["es", "en"];
@@ -21,7 +17,7 @@ const PRODUCTION_DATE = new Date(2024, 10, 25);
 const PRODUCTION_DATE_END = new Date(2025, 4, 31);
 
 const templateBytes = (locale: TestLocale) =>
-  readPublicFile(getUploadFileTemplatePath(locale).replace(/^\//, ""));
+  readTemplateFixture(locale);
 
 // One farm row, in the templates' column order (row 2), with a distinct value per
 // column so a column the parser doesn't recognize shows up as a missing value.
@@ -115,11 +111,11 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
   });
 
   it.each([
-    ["the farm template", getUploadFileTemplatePath],
-    ["the geo template", getGeoUploadTemplatePath],
-  ])("formats the production date cells of %s as text", (_name, pathOf) => {
+    ["the farm template", "coordinates"],
+    ["the geo template", "geo"],
+  ])("formats the production date cells of %s as text", (_name, variant) => {
     // sheetStubs keeps the empty styled cells, whose number format is the evidence.
-    const workbook = XLSX.read(readPublicFile(pathOf(locale).replace(/^\//, "")), {
+    const workbook = XLSX.read(readTemplateFixture(locale, variant), {
       type: "array",
       cellNF: true,
       sheetStubs: true,
@@ -132,14 +128,14 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
   });
 
   it.each([
-    ["the farm template", getUploadFileTemplatePath],
-    ["the geo template", getGeoUploadTemplatePath],
+    ["the farm template", "coordinates"],
+    ["the geo template", "geo"],
   ])(
     "styles the end-date column of %s like the production date",
-    async (_name, pathOf) => {
+    async (_name, variant) => {
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(
-        readPublicFile(pathOf(locale).replace(/^\//, "")) as unknown as ArrayBuffer
+        readTemplateFixture(locale, variant) as unknown as ArrayBuffer
       );
       const sheet = workbook.worksheets[0];
       const style = (cell: ExcelJS.Cell) => ({

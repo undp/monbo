@@ -13,9 +13,8 @@ import DataProvider, {
 import { createTestI18n } from "@/test/i18n";
 import type { ImportedFile } from "@/interfaces/Farm";
 import { deferred } from "@/test/deferred";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { renderHookWithData } from "@/test/renderWithData";
-import { getUploadFileTemplatePath } from "@/utils/excel";
 import type { FarmRow } from "@/interfaces/FarmRow";
 import {
   canAttachExcel,
@@ -104,7 +103,7 @@ const COLOMBIAN_PLACEMARK: ImportedFile = {
 
 /** The production Excel (option 3's template) with one row, F-1. */
 const productionExcel = () => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(
@@ -117,7 +116,7 @@ const productionExcel = () => {
 
 /** An Excel of two farms: the first has malformed coordinates, the second is valid. */
 const invalidThenValidExcel = () => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const row = (id: string, coordinates: string) => [

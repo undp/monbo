@@ -510,70 +510,6 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
   return blob;
 };
 
-/**
- * Loads and extracts header rows from a predefined Excel template file for the given locale.
- *
- * @param locale - The locale code (e.g. 'en', 'es', 'pt') to get the template headers for
- * @returns A promise that resolves to a 2D array containing the first 3 rows of headers from the template file:
- *          - Row 1: Main headers in both languages
- *          - Row 2: Sub-headers in both languages
- *          - Row 3: Example values
- *
- * @remarks
- * The template files are stored in the public directory with naming pattern:
- * `/files/upload-file-template-{locale}.xlsx`
- *
- * The function:
- * 1. Gets the template path for the locale
- * 2. Fetches and reads the Excel file
- * 3. Extracts just the first 3 header rows
- *
- * @example
- * ```ts
- * const headers = await loadTemplateHeaders('en');
- * // headers = [
- * //   ['ID', 'Producer Name', ...],      // Row 1 - Main headers
- * //   ['ID', 'Name', ...],               // Row 2 - Sub-headers
- * //   ['1', 'John Smith', ...]           // Row 3 - Examples
- * // ]
- * ```
- *
- * @throws {Error} If the template file cannot be fetched or parsed for the given locale
- */
-export const loadTemplateHeaders = async (
-  locale: string
-): Promise<string[][]> => {
-  // Path to your template in the public directory
-  const templatePath = getUploadFileTemplatePath(locale);
-
-  // Fetch the template file
-  const response = await fetch(templatePath);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch template: ${response.statusText}`);
-  }
-
-  const templateArrayBuffer = await response.arrayBuffer();
-
-  // Load the template workbook
-  const templateWorkbook = XLSX.read(templateArrayBuffer, { type: "array" });
-
-  // Get the first sheet name
-  const firstSheetName = templateWorkbook.SheetNames[0];
-
-  // Get the first worksheet
-  const templateSheet = templateWorkbook.Sheets[firstSheetName];
-
-  // Convert to JSON to easily extract header rows
-  const templateData: string[][] = XLSX.utils.sheet_to_json(templateSheet, {
-    header: 1,
-  });
-
-  // Extract the first 3 rows (headers)
-  const headerRows = templateData.slice(0, 3);
-
-  return headerRows;
-};
-
 const headerKeywordsMappings: Record<string, string[]> = {
   // attribute: [es-header, en-header]
   id: ["id", "id"],
@@ -1135,17 +1071,3 @@ export const loadExcelFileFarmsData = async (
     rowsWithCoordinates,
   };
 };
-
-/**
- * Gets the path to the Excel template file for the specified locale
- * @param locale - The locale code (e.g. 'en', 'es', 'pt') to get the template for
- * @returns The file path to the localized Excel template
- */
-export const getUploadFileTemplatePath = (locale: string): string => {
-  return `/files/m1-upload-file-template-${locale}.xlsx`;
-};
-
-/** The option 3 template: the main one without the coordinate columns, since a
- * geo file places the farms, and with a mandatory ID that joins them. */
-export const getGeoUploadTemplatePath = (locale: string): string =>
-  `/files/m1-upload-file-template-geo-${locale}.xlsx`;

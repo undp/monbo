@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { FarmData } from "@/interfaces/Farm";
@@ -12,7 +12,6 @@ import {
   TEMPLATE_COLUMNS,
   generateExcel,
   getHeaderKey,
-  getUploadFileTemplatePath,
   loadExcelFileFarmsData,
 } from "./excel";
 import {
@@ -263,9 +262,7 @@ const layerSheets = async (locale: TestLocale) => {
 
 describe.each(LOCALES)("the %s upload template", (locale) => {
   it("has the columns the exports write, in their order", () => {
-    const bytes = readPublicFile(
-      getUploadFileTemplatePath(locale).replace(/^\//, "")
-    );
+    const bytes = readTemplateFixture(locale);
     const workbook = XLSX.read(bytes, { type: "array" });
     const [, headers] = XLSX.utils.sheet_to_json<string[]>(
       workbook.Sheets[workbook.SheetNames[0]],
@@ -281,7 +278,7 @@ describe.each(LOCALES)("the %s export header rows", (locale) => {
   it("equal the static template's rows 1 to 3 over its columns, without fetching", async () => {
     const { t } = await createTestI18n(locale);
     const workbook = XLSX.read(
-      readPublicFile(getUploadFileTemplatePath(locale).replace(/^\//, "")),
+      readTemplateFixture(locale),
       { type: "array" }
     );
     const normalize = (rows: unknown[][]) =>

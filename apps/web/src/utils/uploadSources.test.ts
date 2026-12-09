@@ -3,9 +3,9 @@ import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
 import { makeFarm } from "@/test/factories";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
-import { getUploadFileTemplatePath, loadExcelFileFarmsData } from "./excel";
+import { loadExcelFileFarmsData } from "./excel";
 import {
   GeoSource,
   ManualSource,
@@ -58,7 +58,7 @@ const templateRow = (id: string | null, coordinates: (string | null)[]) => [
 ];
 
 const excel = (rows: unknown[][], name = "datos.xlsx", countries?: string[]) => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A4", cellDates: true });

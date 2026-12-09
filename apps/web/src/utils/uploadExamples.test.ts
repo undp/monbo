@@ -4,13 +4,12 @@ import * as XLSX from "xlsx";
 import { importGeoFile } from "@/api/farms";
 import { getUploadExamples } from "@/config/uploadExamples";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
-import { readPublicFile, toFile } from "@/test/files";
+import { readPublicFile, readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import {
   COORDINATE_COLUMNS,
   GEO_FILE_EXCEL_MANDATORY_HEADERS,
   TEMPLATE_COLUMNS,
-  getGeoUploadTemplatePath,
   getHeaderKey,
   loadExcelFileFarmsData,
 } from "./excel";
@@ -53,7 +52,7 @@ const exampleText = (locale: TestLocale, example: Example) =>
   new TextDecoder().decode(readPublicFile(examplePath(locale, example)));
 
 const geoTemplateBytes = (locale: TestLocale) =>
-  readPublicFile(getGeoUploadTemplatePath(locale).replace(/^\//, ""));
+  readTemplateFixture(locale, "geo");
 
 const context = async (locale: TestLocale) => ({
   ...(await createTestI18n(locale)),

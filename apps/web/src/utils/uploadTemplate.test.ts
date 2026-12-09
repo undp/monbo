@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
-import { readPublicFile } from "@/test/files";
+import { readTemplateFixture } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import type { UploadField } from "@/interfaces/UploadField";
 import { getHeaderKey, TEMPLATE_COLUMNS } from "./excel";
@@ -69,10 +69,7 @@ const build = async (
 };
 
 const staticRows = (locale: TestLocale, variant: TemplateVariant, width: number) => {
-  const file = `files/m1-upload-file-template${
-    variant === "geo" ? "-geo" : ""
-  }-${locale}.xlsx`;
-  const workbook = XLSX.read(readPublicFile(file), { type: "array" });
+  const workbook = XLSX.read(readTemplateFixture(locale, variant), { type: "array" });
   return XLSX.utils
     .sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], {
       header: 1,
