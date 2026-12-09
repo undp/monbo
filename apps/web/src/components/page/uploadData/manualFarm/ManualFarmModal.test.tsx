@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
+import { DataContext } from "@/context/DataContext";
+import type { UploadField } from "@/interfaces/UploadField";
+import { makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { makeDataContext } from "@/test/renderWithData";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
@@ -34,7 +39,8 @@ const squareCoordinates =
   "[[[-70,-33],[-69.99,-33],[-69.99,-32.99],[-70,-32.99],[-70,-33]]]";
 
 const renderModal = async (
-  props: Partial<React.ComponentProps<typeof ManualFarmModal>> = {}
+  props: Partial<React.ComponentProps<typeof ManualFarmModal>> = {},
+  uploadFields: UploadField[] | null = null
 ) => {
   mapProps = null;
   const i18n = await createTestI18n("es");
@@ -42,13 +48,15 @@ const renderModal = async (
   const onCancel = vi.fn();
   render(
     <I18nextProvider i18n={i18n}>
-      <ManualFarmModal
-        open
-        country="CL"
-        onCancel={onCancel}
-        onSave={onSave}
-        {...props}
-      />
+      <DataContext.Provider value={makeDataContext({ uploadFields })}>
+        <ManualFarmModal
+          open
+          country="CL"
+          onCancel={onCancel}
+          onSave={onSave}
+          {...props}
+        />
+      </DataContext.Provider>
     </I18nextProvider>
   );
   // The map mounts once the Dialog has opened
@@ -867,6 +875,123 @@ describe("ManualFarmModal", () => {
     type(/^Latitud/, "-120");
     fireEvent.click(screen.getByRole("button", { name: "Ir" }));
     expect(screen.getByText(/latitud entre -90 y 90/)).toBeTruthy();
+  });
+});
+
+describe("ManualFarmModal with the country's fields", () => {
+  const cert = makeCustomField({ id: "cert_rfa", required: true });
+  const co = [...defaultUploadFields, cert];
+  const sectionOf = (label: RegExp) =>
+    field(label).closest("section") as HTMLElement;
+
+  it("requires a custom field, lists it and saves it in attributes", async () => {
+    const { onSave } = await renderModal({}, co);
+    drawSquare();
+    fillMandatoryFields();
+
+    const input = field(/^Certificación RFA/);
+    expect(input.required).toBe(true);
+    expect(
+      within(sectionOf(/^Certificación RFA/)).getByText("Datos de producción")
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(
+      "Faltan datos: Certificación RFA."
+    );
+
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(field(/^Certificación RFA/).getAttribute("aria-invalid")).toBe("true");
+
+    type(/^Certificación RFA/, "RFA-123");
+    fireEvent.click(addButton());
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0].attributes).toEqual({ cert_rfa: "RFA-123" });
+  });
+
+  it("gives each custom type its control, and relabels and hides builtins", async () => {
+    const fields = [
+      ...defaultUploadFields
+        .filter((f) => f.id !== "association")
+        .map((f) =>
+          f.id === "region"
+            ? { ...f, label: { es: "Departamento", en: "Department" } }
+            : f
+        ),
+      makeCustomField({ id: "fecha", type: "date", label: { es: "Fecha certificación", en: "Date" } }),
+      makeCustomField({ id: "enlace", type: "link", label: { es: "Enlace sello", en: "Link" } }),
+      makeCustomField({ id: "arboles", type: "number", label: { es: "Árboles", en: "Trees" } }),
+    ] as UploadField[];
+    await renderModal({}, fields);
+
+    expect(field(/^Fecha certificación/).type).toBe("date");
+    expect(field(/^Enlace sello/).getAttribute("inputmode")).toBe("url");
+    expect(field(/^Árboles/).getAttribute("inputmode")).toBe("decimal");
+    expect(field(/^Departamento/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Asociación/)).toBeNull();
+  });
+
+  it("marks an invalid custom number", async () => {
+    const fields = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "arboles", type: "number", label: { es: "Árboles", en: "Trees" } }),
+    ];
+    const { onSave } = await renderModal({}, fields);
+    drawSquare();
+    fillMandatoryFields();
+    type(/^Árboles/, "abc");
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText(/Escribe un número/)).toBeTruthy();
+  });
+
+  it("asks for a document when documents are required", async () => {
+    const fields = defaultUploadFields.map((f) =>
+      f.id === "documents" ? { ...f, required: true } : f
+    ) as UploadField[];
+    const { onSave } = await renderModal({}, fields);
+    drawSquare();
+    fillMandatoryFields();
+    expect(screen.getByRole("status").textContent).toContain("Documentos");
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Agrega al menos un documento con su enlace")
+    ).toBeTruthy();
+  });
+
+  it("keeps a listed farm's custom values when it is saved", async () => {
+    const initialRow: FarmRow = {
+      producerName: "Juana Pérez",
+      productionDate: "2024-05-01",
+      productionQuantity: 10,
+      productionQuantityUnit: "kg",
+      cropType: "Café",
+      coordinatesFormat: "GeoJSON",
+      geometryType: "Polygon",
+      farmCoordinates: squareCoordinates,
+      documents: [],
+      attributes: { cert_rfa: "RFA-123" },
+    };
+    const { onSave } = await renderModal({ initialRow }, co);
+    expect(field(/^Certificación RFA/).value).toBe("RFA-123");
+
+    type(/^Nombre productor/, "Otra Persona");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      producerName: "Otra Persona",
+      attributes: { cert_rfa: "RFA-123" },
+    });
+  });
+
+  it.each([
+    ["the default fields", defaultUploadFields],
+    ["no fields", null],
+  ])("shows today's form with %s", async (_, fields) => {
+    await renderModal({}, fields);
+    expect(field(/^Región/)).toBeTruthy();
+    expect(field(/^Asociación/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Agregar documento" })).toBeTruthy();
   });
 });
 

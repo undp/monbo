@@ -2,7 +2,18 @@ import { TFunction } from "i18next";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { Drawing, drawingToGeometryFields } from "@/utils/drawing";
 import { EXCEL_MANDATORY_HEADERS, validateData } from "@/utils/excel";
-import { isHttpUrl } from "@/utils/fieldValues";
+import type {
+  BuiltinUploadField,
+  CoreUploadField,
+  CustomUploadField,
+  UploadField,
+} from "@/interfaces/UploadField";
+import {
+  isHttpUrl,
+  readCustomValue,
+  TEXT_MAX_LENGTH,
+  VALUE_MAX_LENGTH,
+} from "@/utils/fieldValues";
 import { readProductionDay } from "@/utils/productionDate";
 
 // The manual farm modal's form: its values, the row they make with the drawing,
@@ -26,14 +37,24 @@ export interface ManualFarmValues {
   // Hectares; only a point farm has it
   area: string;
   documents: { name: string; url: string }[];
+  // The custom fields' text, by their key
+  attributes: Record<string, string>;
 }
 
-export type TextField = Exclude<keyof ManualFarmValues, "documents">;
+export type TextField = Exclude<keyof ManualFarmValues, "documents" | "attributes">;
 // A document's fields, by position: `documentUrl.0`
 export type DocumentField = `documentName.${number}` | `documentUrl.${number}`;
-export type FieldName = TextField | DocumentField;
+export type AttributeField = `attr.${string}`;
+export type FieldName = TextField | DocumentField | AttributeField | "documents";
 
-export type FieldError = "required" | "number" | "positive" | "url" | "beforeStart";
+export type FieldError =
+  | "required"
+  | "number"
+  | "positive"
+  | "url"
+  | "date"
+  | "tooLong"
+  | "beforeStart";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
 // The template's mandatory columns, as form fields (the coordinates come from the
@@ -46,14 +67,157 @@ export const MANDATORY_FIELDS = [
   "cropType",
 ] as const satisfies readonly TextField[];
 
-/** The mandatory fields still empty, in the form's order (a point also needs its area). */
+export type CoreFormField = Exclude<TextField, "region" | "association">;
+
+export type FormItem =
+  | { kind: "core"; name: CoreFormField; required: boolean }
+  | { kind: "builtin"; field: BuiltinUploadField; required: boolean }
+  | { kind: "documents"; required: boolean }
+  | { kind: "custom"; field: CustomUploadField; required: boolean };
+
+const core = (id: CoreUploadField["id"], required = false): UploadField => ({
+  kind: "core",
+  id,
+  enabled: true,
+  required,
+  inReport: true,
+  label: { es: "", en: "" },
+});
+const builtin = (id: BuiltinUploadField["id"]): UploadField => ({
+  kind: "builtin",
+  id,
+  enabled: true,
+  required: false,
+  inReport: true,
+  label: { es: "", en: "" },
+});
+
+// The fields the API answers for a country without its own, in their order
+const DEFAULT_FORM_FIELDS: readonly UploadField[] = [
+  core("id"),
+  core("producer", true),
+  core("productionDate", true),
+  core("productionDateEnd"),
+  core("production", true),
+  builtin("region"),
+  core("coordinates", true),
+  core("area"),
+  core("cropType", true),
+  builtin("association"),
+  builtin("documents"),
+];
+
+const formFields = (fields: readonly UploadField[] | null) =>
+  fields ?? DEFAULT_FORM_FIELDS;
+
+const findBuiltin = (
+  fields: readonly UploadField[] | null,
+  id: BuiltinUploadField["id"]
+) =>
+  formFields(fields).find(
+    (field): field is BuiltinUploadField =>
+      field.kind === "builtin" && field.id === id
+  );
+
+const customFields = (fields: readonly UploadField[] | null) =>
+  formFields(fields).filter(
+    (field): field is CustomUploadField =>
+      field.kind === "custom" && field.enabled
+  );
+
+const coreItem = (name: CoreFormField): FormItem => ({
+  kind: "core",
+  name,
+  required: name === "area" || (MANDATORY_FIELDS as readonly string[]).includes(name),
+});
+
+/**
+ * The form's items in the country's order, split into the two sections. The core
+ * fields keep their mandatory flags; the end date stays under the start date, a
+ * point's area closes the mandatory section and documents close their section.
+ */
+export const formLayout = (
+  fields: readonly UploadField[] | null,
+  point: boolean
+): { mandatory: FormItem[]; optional: FormItem[] } => {
+  const mandatory: FormItem[] = [];
+  const optional: FormItem[] = [];
+  let documents: FormItem | null = null;
+  const place = (item: FormItem) =>
+    (item.required ? mandatory : optional).push(item);
+
+  formFields(fields).forEach((field) => {
+    if (field.kind === "core") {
+      if (field.id === "id") place(coreItem("id"));
+      else if (field.id === "producer") place(coreItem("producerName"));
+      else if (field.id === "productionDate") {
+        place(coreItem("productionDate"));
+        mandatory.push(coreItem("productionDateEnd"));
+      } else if (field.id === "production") {
+        place(coreItem("productionQuantity"));
+        place(coreItem("productionQuantityUnit"));
+      } else if (field.id === "cropType") place(coreItem("cropType"));
+    } else if (!field.enabled) return;
+    else if (field.kind === "custom")
+      place({ kind: "custom", field, required: field.required });
+    else if (field.id === "documents")
+      documents = { kind: "documents", required: field.required };
+    else place({ kind: "builtin", field, required: field.required });
+  });
+  if (documents) place(documents);
+  if (point) mandatory.push(coreItem("area"));
+  return { mandatory, optional };
+};
+
+const itemName = (item: FormItem): FieldName =>
+  item.kind === "core"
+    ? item.name
+    : item.kind === "documents"
+      ? "documents"
+      : item.kind === "builtin"
+        ? (item.field.id as "region" | "association")
+        : `attr.${item.field.id}`;
+
+/** The mandatory items still empty, in the form's order. */
 export const missingFields = (
   values: ManualFarmValues,
-  point: boolean
-): TextField[] =>
-  [...MANDATORY_FIELDS, ...(point ? (["area"] as const) : [])].filter(
-    (field) => !values[field].trim()
-  );
+  point: boolean,
+  fields: readonly UploadField[] | null = null
+): FieldName[] =>
+  formLayout(fields, point)
+    .mandatory.filter((item) => {
+      if (!item.required) return false;
+      if (item.kind === "core") return !values[item.name].trim();
+      if (item.kind === "builtin") return !values[item.field.id as "region" | "association"].trim();
+      if (item.kind === "documents")
+        return !values.documents.some(({ url }) => url.trim());
+      return !(values.attributes[item.field.id] ?? "").trim();
+    })
+    .map(itemName);
+
+/** A field's label: the country's for configurable ones, else the form's own. */
+export const fieldLabel = (
+  name: FieldName,
+  fields: readonly UploadField[] | null,
+  t: TFunction<"translation", undefined>,
+  language: string
+): string => {
+  const lang = language === "es" ? "es" : "en";
+  if (name.startsWith("attr.")) {
+    const key = name.slice("attr.".length);
+    const field = customFields(fields).find(({ id }) => id === key);
+    return field ? field.label[lang] : key;
+  }
+  if (name === "region" || name === "association") {
+    const field = fields ? findBuiltin(fields, name) : undefined;
+    if (field?.label[lang]) return field.label[lang];
+  }
+  return t(`manualFarm:fields:${name}`);
+};
+
+/** The longest text a custom field accepts, for its "too long" message. */
+export const customMaxLength = (type: CustomUploadField["type"]) =>
+  type === "text" ? TEXT_MAX_LENGTH : VALUE_MAX_LENGTH;
 
 export const QUANTITY_UNITS = ["kg", "t", "qq"] as const;
 
@@ -77,6 +241,7 @@ export const emptyValues = (): ManualFarmValues => ({
   association: "",
   area: "",
   documents: [],
+  attributes: {},
 });
 
 /**
@@ -125,6 +290,11 @@ export const rowToValues = (
     documents: row.documents
       .slice(0, MAX_DOCUMENTS)
       .map(({ name, url }) => ({ name, url })),
+    attributes: Object.fromEntries(
+      Object.entries(row.attributes ?? {})
+        .filter(([, value]) => value !== null)
+        .map(([key, value]) => [key, number(value)])
+    ),
   };
 };
 
@@ -133,6 +303,8 @@ interface ValidateParams {
   drawing: Drawing | null;
   t: TFunction<"translation", undefined>;
   language: string;
+  // The country's upload fields; null shows and sends the defaults
+  fields?: readonly UploadField[] | null;
 }
 
 export interface ValidationResult {
@@ -156,14 +328,23 @@ export const validateManualFarm = ({
   drawing,
   t,
   language,
+  fields = null,
 }: ValidateParams): ValidationResult => {
   const fieldErrors: FieldErrors = {};
   const trimmed = (field: TextField) => values[field].trim();
   const optional = (field: TextField) => trimmed(field) || null;
+  const region = findBuiltin(fields, "region");
+  const association = findBuiltin(fields, "association");
+  const documentsField = findBuiltin(fields, "documents");
 
   MANDATORY_FIELDS.forEach((field) => {
     if (!trimmed(field)) fieldErrors[field] = "required";
   });
+
+  if (region?.enabled && region.required && !trimmed("region"))
+    fieldErrors.region = "required";
+  if (association?.enabled && association.required && !trimmed("association"))
+    fieldErrors.association = "required";
 
   const start = trimmed("productionDate");
   const end = trimmed("productionDateEnd");
@@ -182,13 +363,47 @@ export const validateManualFarm = ({
   const productionQuantity = positiveNumber("productionQuantity");
   const area = drawing?.type === "point" ? positiveNumber("area") : null;
 
-  const documents = values.documents
-    .slice(0, MAX_DOCUMENTS)
-    .map(({ name, url }) => ({ name: name.trim(), url: url.trim() }));
+  const documentsEnabled = !!documentsField?.enabled;
+  const documents = documentsEnabled
+    ? values.documents
+        .slice(0, MAX_DOCUMENTS)
+        .map(({ name, url }) => ({ name: name.trim(), url: url.trim() }))
+    : [];
   documents.forEach(({ name, url }, index) => {
     if (!url && name) fieldErrors[`documentUrl.${index}`] = "required";
     else if (url && !isHttpUrl(url))
       fieldErrors[`documentUrl.${index}`] = "url";
+  });
+  if (
+    documentsEnabled &&
+    documentsField.required &&
+    !documents.some(({ url }) => url)
+  )
+    fieldErrors.documents = "required";
+
+  const INVALID_BY_TYPE = {
+    text: "required",
+    number: "number",
+    link: "url",
+    date: "date",
+  } as const satisfies Record<CustomUploadField["type"], FieldError>;
+  const attributes: Record<string, string | number> = {};
+  customFields(fields).forEach((field) => {
+    const typed = values.attributes[field.id] ?? "";
+    const result = readCustomValue(typed, field.type, language);
+    const name: AttributeField = `attr.${field.id}`;
+    if (result.kind === "empty") {
+      if (field.required) fieldErrors[name] = "required";
+    } else if (result.kind === "invalid") {
+      fieldErrors[name] = INVALID_BY_TYPE[field.type];
+    } else if (result.kind === "tooLong") {
+      fieldErrors[name] = "tooLong";
+    } else {
+      attributes[field.id] =
+        field.type === "number"
+          ? (parseLocaleNumber(typed, language) ?? result.value)
+          : result.value;
+    }
   });
 
   const geometry = drawing ? drawingToGeometryFields(drawing) : null;
@@ -204,12 +419,13 @@ export const validateManualFarm = ({
     productionDateEnd: optional("productionDateEnd"),
     productionQuantity,
     productionQuantityUnit: trimmed("productionQuantityUnit"),
-    region: optional("region"),
-    association: optional("association"),
+    region: region?.enabled ? optional("region") : null,
+    association: association?.enabled ? optional("association") : null,
     cropType: trimmed("cropType"),
     ...geometry,
     area,
     documents: documents.filter(({ url }) => url),
+    ...(Object.keys(attributes).length > 0 && { attributes }),
   };
 
   const rowErrors = validateData({
