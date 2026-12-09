@@ -162,6 +162,7 @@
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
   "farmsUpload": {
+    "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",
     "dropzoneButton": "Haz clic para cargar",
@@ -322,6 +323,11 @@
     "unreported": "No informado por la fuente",
     "labelled": "Período de cobertura: {{period}}",
     "unreportedLabelled": "Período de cobertura: no informado por la fuente"
+  },
+  "uploadExamples": {
+    "crop": "Café",
+    "documentName": "Título de propiedad",
+    "customText": "Texto de ejemplo"
   },
   "uploadTemplate": {
     "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",

@@ -162,6 +162,7 @@
     "featureWithoutRow": "There is no row in the Excel for {{feature}}"
   },
   "farmsUpload": {
+    "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",
     "intro": "Choose a method. You can combine them: everything adds up in the same list.",
     "dropzoneActive": "Drop the files here",
     "dropzoneButton": "Click to upload",
@@ -322,6 +323,11 @@
     "unreported": "Not reported by the source",
     "labelled": "Coverage period: {{period}}",
     "unreportedLabelled": "Coverage period: not reported by the source"
+  },
+  "uploadExamples": {
+    "crop": "Coffee",
+    "documentName": "Land title",
+    "customText": "Example text"
   },
   "uploadTemplate": {
     "unavailable": "We couldn't load the fields for {{country}}. Reload the page to download the template.",

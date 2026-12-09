@@ -189,17 +189,17 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const links: Record<Method, HowToLink[]> = {
     excel: [
-      { label: t("common:farmsUpload:cards:template"), template: "coordinates" },
-      { label: t("common:farmsUpload:cards:example"), href: examples.excel },
+      { label: t("common:farmsUpload:cards:template"), file: "template" },
+      { label: t("common:farmsUpload:cards:example"), file: "example" },
     ],
     geoData: [
       { label: t("common:farmsUpload:cards:exampleGeojson"), href: examples.geojson },
       { label: t("common:farmsUpload:cards:exampleShapefile"), href: examples.shapefile },
     ],
     geoExcel: [
-      { label: t("common:farmsUpload:cards:template"), template: "geo" },
+      { label: t("common:farmsUpload:cards:template"), file: "templateGeo" },
       { label: t("common:farmsUpload:cards:exampleKml"), href: examples.kml },
-      { label: t("common:farmsUpload:cards:exampleExcel"), href: examples.geoExcel },
+      { label: t("common:farmsUpload:cards:exampleExcel"), file: "exampleGeo" },
     ],
     manual: [],
   };

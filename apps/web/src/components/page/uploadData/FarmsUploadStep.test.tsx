@@ -168,6 +168,55 @@ describe("FarmsUploadStep", () => {
     );
   });
 
+  describe("example downloads", () => {
+    const loaded = {
+      selectedCountry: "CO",
+      uploadFields: defaultFields as UploadField[],
+    };
+    const staticExcel = () => document.querySelector('a[href*="/files/examples/"][href$=".xlsx"]');
+
+    it("saves card 1's generated example, not a static file", async () => {
+      await renderStep(uploadState(), {}, loaded);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver ejemplo" }));
+
+      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+        "ejemplo-fincas-con-coordenadas-co.xlsx"
+      );
+      expect(staticExcel()).toBeNull();
+    });
+
+    it("saves card 3's generated Excel and keeps the KML a static link", async () => {
+      await renderStep(uploadState(), {}, loaded);
+      fireEvent.click(method(/Archivo geográfico \+ Excel/));
+
+      fireEvent.click(screen.getByRole("button", { name: "Ejemplo Excel" }));
+
+      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+        "ejemplo-datos-produccion-por-id-co.xlsx"
+      );
+      expect(
+        screen.getByRole("link", { name: "Ejemplo KML" }).getAttribute("href")
+      ).toBe("/files/examples/es/ejemplo-fincas-por-id.kml");
+      expect(staticExcel()).toBeNull();
+    });
+
+    it("disables card 1's template and example with one message when the fields failed", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadFieldsError: true });
+
+      expect(
+        (screen.getByRole("button", { name: "Plantilla" }) as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(
+        (screen.getByRole("button", { name: "Ver ejemplo" }) as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(screen.getAllByRole("status")).toHaveLength(1);
+      expect(screen.getByRole("status").textContent).toContain("Colombia");
+    });
+  });
+
   it("hands the drawing map the listed farms, but not the one being edited", async () => {
     const drawn = manual({ ...row("M1"), producerName: "José" });
     await renderStep(

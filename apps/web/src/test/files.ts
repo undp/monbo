@@ -8,6 +8,24 @@ const PUBLIC_DIR = path.join(process.cwd(), "public");
 export const readPublicFile = (relativePath: string): Uint8Array =>
   new Uint8Array(readFileSync(path.join(PUBLIC_DIR, relativePath)));
 
+const STATIC_EXAMPLES = {
+  es: {
+    excel: "ejemplo-fincas-con-coordenadas.xlsx",
+    geoExcel: "ejemplo-datos-produccion-por-id.xlsx",
+  },
+  en: {
+    excel: "example-farms-with-coordinates.xlsx",
+    geoExcel: "example-production-data-by-id.xlsx",
+  },
+} as const;
+
+/** A static Excel example, from before they were generated: the reference to match. */
+export const readExampleFixture = (
+  locale: "es" | "en",
+  example: "excel" | "geoExcel"
+): Uint8Array =>
+  readPublicFile(`files/examples/${locale}/${STATIC_EXAMPLES[locale][example]}`);
+
 const TEMPLATE_FIXTURES_DIR = path.join(
   process.cwd(),
   "src",
