@@ -113,6 +113,8 @@
     "invalidProductionDateEnd": "Invalid production end date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
     "productionDateRange": "The production end date is before the start date in {{feature}}",
     "mandatoryAttributeMissing": "Missing mandatory data ({{attribute}}) in {{feature}}",
+    "invalidFieldValue": "Invalid value in “{{field}}” ({{value}}) in {{feature}}",
+    "fieldTooLong": "The value of “{{field}}” is longer than {{max}} characters in {{feature}}",
     "issues": {
       "unsupported_format": "Unsupported file type ({{extension}}). Upload the Excel template, a GeoJSON, KML, KMZ or a zipped Shapefile",
       "empty_file": "The file is empty",
@@ -144,8 +146,10 @@
         "area": "Area in hectares (points)",
         "region": "Region",
         "association": "Cooperative",
-        "country": "Country (ISO code; must be the selected country)"
-      }
+        "country": "Country (ISO code; must be the selected country)",
+        "documents": "Documents (up to 3)"
+      },
+      "customNote": "Custom fields are also recognized by their Spanish or English name."
     }
   },
   "geoFileJoinErrors": {

@@ -36,9 +36,9 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
   onAttachExcel,
   onDetachExcel,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const errors = sourceErrors(source);
-  const problem = sourceProblem(source, t);
+  const problem = sourceProblem(source, t, i18n.language);
   const geoExcel = source.kind === "geo" ? source.excel : null;
   const missingData = isMissingData(source);
   const tone = problem ? (missingData ? "warn" : "bad") : "neutral";

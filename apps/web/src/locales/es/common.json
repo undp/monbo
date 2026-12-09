@@ -113,6 +113,8 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en el {{feature}}",
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
+    "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en el {{feature}}",
+    "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en el {{feature}}",
     "issues": {
       "unsupported_format": "Tipo de archivo no soportado ({{extension}}). Sube la plantilla Excel, un GeoJSON, KML, KMZ o un Shapefile en .zip",
       "empty_file": "El archivo está vacío",
@@ -144,8 +146,10 @@
         "area": "Superficie en hectáreas (puntos)",
         "region": "Región",
         "association": "Asociación",
-        "country": "País (código ISO; debe ser el país seleccionado)"
-      }
+        "country": "País (código ISO; debe ser el país seleccionado)",
+        "documents": "Documentos (hasta 3)"
+      },
+      "customNote": "Los campos personalizados también se reconocen por su nombre en español o en inglés."
     }
   },
   "geoFileJoinErrors": {

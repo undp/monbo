@@ -1,5 +1,4 @@
 import { uniq } from "lodash";
-import type { GeoAttributeKey } from "@/utils/excel";
 
 /** What is wrong with one row of a file, kept by row so that deleting the row
  * drops its problems. */
@@ -9,9 +8,9 @@ export interface RowProblems {
   otherCountry: string | null;
   /** The rest of the row's problems, in the order they were found */
   errors: string[];
-  /** The mandatory attributes a geo file's feature lacks; always empty for an
-   * Excel row */
-  missing: GeoAttributeKey[];
+  /** The mandatory columns a geo file's feature lacks (a GeoAttributeKey, or
+   * `attr:<key>` for a custom field); always empty for an Excel row */
+  missing: string[];
 }
 
 export const NO_ROW_PROBLEMS: RowProblems = {

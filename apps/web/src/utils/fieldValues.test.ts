@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatFieldValue, isHttpUrl } from "./fieldValues";
+import {
+  echoFieldValue,
+  formatFieldValue,
+  isHttpUrl,
+  readCustomValue,
+} from "./fieldValues";
 
 describe("isHttpUrl", () => {
   it.each([
@@ -73,5 +78,58 @@ describe("formatFieldValue", () => {
       text: "https://example.org",
       href: null,
     });
+  });
+});
+
+describe("readCustomValue", () => {
+  it("reads a number as the page language writes it", () => {
+    expect(readCustomValue("1.234,5", "number", "es")).toEqual({
+      kind: "value",
+      value: "1.234,5",
+    });
+    expect(readCustomValue("1,234.5", "number", "en")).toEqual({
+      kind: "value",
+      value: "1,234.5",
+    });
+    expect(readCustomValue("1,234.5", "number", "es")).toEqual({ kind: "invalid" });
+    expect(readCustomValue("1.234,5", "number", "en")).toEqual({ kind: "invalid" });
+    expect(readCustomValue(12.5, "number", "es")).toEqual({ kind: "value", value: 12.5 });
+    expect(readCustomValue(Infinity, "number", "es")).toEqual({ kind: "invalid" });
+  });
+
+  it("reads a date as its day, and a link only when it is http(s)", () => {
+    expect(readCustomValue("31/12/2024", "date", "es")).toEqual({
+      kind: "value",
+      value: "2024-12-31",
+    });
+    expect(readCustomValue("31/02/2024", "date", "es")).toEqual({ kind: "invalid" });
+    expect(readCustomValue("https://example.org/a", "link", "es")).toEqual({
+      kind: "value",
+      value: "https://example.org/a",
+    });
+    expect(readCustomValue("javascript:alert(1)", "link", "es")).toEqual({
+      kind: "invalid",
+    });
+  });
+
+  it("treats blanks as empty and long values as too long", () => {
+    expect(readCustomValue(null, "text", "es")).toEqual({ kind: "empty" });
+    expect(readCustomValue("  ", "text", "es")).toEqual({ kind: "empty" });
+    expect(readCustomValue("x".repeat(501), "text", "es")).toEqual({
+      kind: "tooLong",
+      max: 500,
+    });
+    expect(readCustomValue("x".repeat(500), "text", "es")).toMatchObject({ kind: "value" });
+    expect(readCustomValue("x".repeat(2049), "link", "es")).toEqual({
+      kind: "tooLong",
+      max: 2048,
+    });
+  });
+});
+
+describe("echoFieldValue", () => {
+  it("cuts a long value to 40 characters", () => {
+    expect(echoFieldValue("abc")).toBe("abc");
+    expect(echoFieldValue("x".repeat(50))).toBe(`${"x".repeat(40)}…`);
   });
 });
