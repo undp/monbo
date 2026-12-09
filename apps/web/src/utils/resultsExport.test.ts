@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
 import { MapData } from "@/interfaces/LayerAnalysis";
 import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
@@ -17,6 +18,7 @@ import {
 } from "./excel";
 import {
   makeCategory,
+  makeCustomField,
   makeFarm,
   makeFrontierCategory,
   makeMapResults,
@@ -28,6 +30,7 @@ import {
   FarmTooLargeForExcelError,
   buildLayerSheets,
   buildPolygonValidationSheets,
+  exportColumns,
   exportTemplateRows,
   farmToTemplateRow,
 } from "./resultsExport";
@@ -215,31 +218,59 @@ const writeAndRead = async (sheets: Record<string, SheetData>) => {
 };
 
 /** The export uploaded as a farms file (the upload reads its first sheet). */
-const upload = async (sheets: Record<string, SheetData>, locale: TestLocale) => {
+const upload = async (
+  sheets: Record<string, SheetData>,
+  locale: TestLocale,
+  fields: UploadField[] = defaultUploadFields
+) => {
   const blob = await generateExcel(sheets);
   const file = toFile(await blob.arrayBuffer(), "export.xlsx");
   const { t } = await createTestI18n(locale);
-  return loadExcelFileFarmsData(file, t, locale, COUNTRY, {
-    fields: defaultUploadFields,
-  });
+  return loadExcelFileFarmsData(file, t, locale, COUNTRY, { fields });
 };
 
-const validationSheets = async (locale: TestLocale) => {
+/** The default fields with `edit` applied to a copy. */
+const fieldsWith = (edit: (fields: UploadField[]) => UploadField[]) =>
+  edit([...defaultUploadFields]);
+
+/** The default fields with `extra` inserted after the field `afterId`. */
+const insertAfter = (afterId: string, ...extra: UploadField[]) =>
+  fieldsWith((fields) => {
+    const idx = fields.findIndex((field) => field.id === afterId);
+    return [...fields.slice(0, idx + 1), ...extra, ...fields.slice(idx + 1)];
+  });
+
+const CERT_RFA = makeCustomField({ id: "cert_rfa", required: true });
+const withCert = (farm: FarmData): FarmData => ({
+  ...farm,
+  attributes: { cert_rfa: "RA-123" },
+});
+
+const validationSheets = async (
+  locale: TestLocale,
+  fields: UploadField[] | null = defaultUploadFields,
+  farms: FarmData[] = FARMS
+) => {
   const { t } = await createTestI18n(locale);
   return buildPolygonValidationSheets(
-    FARMS,
-    FARMS,
+    farms,
+    farms,
     [OVERLAP],
-    FARMS.map(({ id }) => ({ farmId: id, status: "VALID" as const })),
+    farms.map(({ id }) => ({ farmId: id, status: "VALID" as const })),
     t,
-    locale
+    locale,
+    fields
   );
 };
 
-const layerSheets = async (locale: TestLocale) => {
+const layerSheets = async (
+  locale: TestLocale,
+  fields: UploadField[] | null = defaultUploadFields,
+  farms: FarmData[] = FARMS
+) => {
   const { t } = await createTestI18n(locale);
   return buildLayerSheets(
-    FARMS,
+    farms,
     [
       {
         mapId: FRONTIER_LAYER.id,
@@ -259,7 +290,8 @@ const layerSheets = async (locale: TestLocale) => {
     [LAYER, FRONTIER_LAYER],
     [makeCategory({ thresholdPercentage: 2 }), makeFrontierCategory()],
     t,
-    locale
+    locale,
+    fields
   );
 };
 
@@ -299,8 +331,32 @@ describe.each(LOCALES)("the %s export header rows", (locale) => {
       })
     );
 
-    expect(normalize(exportTemplateRows(t, locale))).toEqual(expected);
+    expect(
+      normalize(
+        exportTemplateRows(exportColumns(defaultUploadFields, t, locale), t, locale)
+      )
+    ).toEqual(expected);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("write the same farm rows with the default fields as without fields", async () => {
+    const { t } = await createTestI18n(locale);
+    const withDefaults = exportColumns(defaultUploadFields, t, locale);
+    const without = exportColumns(null, t, locale);
+    expect(exportTemplateRows(withDefaults, t, locale)).toEqual(
+      exportTemplateRows(without, t, locale)
+    );
+    for (const farm of [POLYGON_FARM, POINT_FARM]) {
+      expect(farmToTemplateRow(farm, withDefaults)).toEqual(
+        farmToTemplateRow(farm, without)
+      );
+    }
+  });
+
+  it("are today's 19 columns when the fields could not be loaded", async () => {
+    const { t } = await createTestI18n(locale);
+    const columns = exportColumns(null, t, locale);
+    expect(columns.map(({ key }) => key)).toEqual([...TEMPLATE_COLUMNS]);
   });
 });
 
@@ -338,7 +394,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       [],
       [{ farmId: farm.id, status: "VALID" as const }],
       t,
-      locale
+      locale,
+      defaultUploadFields
     );
     const { data } = await upload(sheets, locale);
     expect(data[0]).toMatchObject({
@@ -357,7 +414,9 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     });
   });
 
-  it("leaves the area cell empty for a point whose area was assumed", () => {
+  it("leaves the area cell empty for a point whose area was assumed", async () => {
+    const { t } = await createTestI18n(locale);
+    const columns = exportColumns(defaultUploadFields, t, locale);
     const assumed = makeFarm({
       polygon: {
         type: "point",
@@ -369,8 +428,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     const declared = makeFarm();
     const areaIndex = TEMPLATE_COLUMNS.indexOf("area");
     expect(areaIndex).toBeGreaterThanOrEqual(0);
-    expect(farmToTemplateRow(assumed)[areaIndex]).toBe("");
-    expect(farmToTemplateRow(declared)[areaIndex]).toBe(1);
+    expect(farmToTemplateRow(assumed, columns)[areaIndex]).toBe("");
+    expect(farmToTemplateRow(declared, columns)[areaIndex]).toBe(1);
   });
 
   it("writes each value under its header", async () => {
@@ -448,7 +507,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       [{ ...LAYER, pixelSize: 30 }],
       [makeCategory()],
       t,
-      locale
+      locale,
+      defaultUploadFields
     );
     const [, , , row] = Object.values(sheets)[0].rows;
     const text = { es: "No evaluable a 30 m", en: "Not assessable at 30 m" }[locale];
@@ -472,7 +532,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       [runap],
       [makeCategory()],
       t,
-      locale
+      locale,
+      defaultUploadFields
     );
     const [, headers, , firstFarm] = Object.values(sheets)[0].rows;
     const noData = { es: "Sin dato", en: "No data" }[locale];
@@ -509,7 +570,8 @@ describe.each(LOCALES)("the %s Excel export of holes and parts", (locale) => {
       [],
       [{ farmId: farm.id, status: "VALID" }],
       t,
-      locale
+      locale,
+      defaultUploadFields
     );
   };
 
@@ -548,8 +610,14 @@ describe.each(LOCALES)("the %s Excel export of holes and parts", (locale) => {
 describe.each(TIME_ZONES)("the production period of a template row in %s", (zone) => {
   inTimeZone(zone);
 
+  let columns: ReturnType<typeof exportColumns>;
+  beforeAll(async () => {
+    const { t } = await createTestI18n("es");
+    columns = exportColumns(defaultUploadFields, t, "es");
+  });
+
   const cell = (farm: FarmData, column: (typeof TEMPLATE_COLUMNS)[number]) =>
-    farmToTemplateRow(farm)[TEMPLATE_COLUMNS.indexOf(column)];
+    farmToTemplateRow(farm, columns)[TEMPLATE_COLUMNS.indexOf(column)];
 
   it("is the day in the start cell and an empty end cell for a single day", () => {
     const farm = makeFarm({
@@ -565,5 +633,152 @@ describe.each(TIME_ZONES)("the production period of a template row in %s", (zone
     });
     expect(cell(farm, "productionDate")).toBe("2024-01-01");
     expect(cell(farm, "productionDateEnd")).toBe("2024-06-30");
+  });
+});
+
+describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) => {
+  const sheetName = {
+    validation: VALIDATION_SHEETS[locale].valid,
+    layers: { es: "Análisis territorial", en: "Territorial analysis" }[locale],
+  };
+  const header = (key: string) => (row: unknown[]) =>
+    row.findIndex((h) => getHeaderKey(String(h)) === key);
+  const rowsOf = async (sheets: Record<string, SheetData>, name: string) => {
+    const workbook = await writeAndRead(sheets);
+    return XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[name], {
+      header: 1,
+      defval: "",
+    });
+  };
+
+  it("uploads a required custom field again from both exports", async () => {
+    const fields = insertAfter("producer", CERT_RFA);
+    const farms = FARMS.map(withCert);
+    for (const sheets of [
+      await validationSheets(locale, fields, farms),
+      await layerSheets(locale, fields, farms),
+    ]) {
+      const result = await upload(sheets, locale, fields);
+      expect(result.errorMessages).toEqual([]);
+      expect(result.fileErrors).toEqual([]);
+      expect(result.data.map(({ attributes }) => attributes)).toEqual(
+        farms.map(() => ({ cert_rfa: "RA-123" }))
+      );
+    }
+  });
+
+  it("writes an enabled custom field outside the report at its position", async () => {
+    const lote = makeCustomField({
+      id: "cert_rfa",
+      inReport: false,
+      label: { es: "Certificación RFA", en: "RFA certification" },
+    });
+    const fields = insertAfter("producer", lote);
+    const [, headers, , firstFarm] = await rowsOf(
+      await validationSheets(locale, fields, FARMS.map(withCert)),
+      sheetName.validation
+    );
+    expect(headers[2]).toBe(lote.label[locale]);
+    expect(firstFarm[2]).toBe("RA-123");
+  });
+
+  it("leaves a disabled builtin without a column", async () => {
+    const fields = fieldsWith((all) =>
+      all.map((field) =>
+        field.id === "region" ? { ...field, enabled: false } : field
+      )
+    );
+    const [, headers, , firstFarm] = await rowsOf(
+      await validationSheets(locale, fields),
+      sheetName.validation
+    );
+    expect(header("region")(headers)).toBe(-1);
+    expect(firstFarm).toHaveLength(TEMPLATE_COLUMNS.length);
+  });
+
+  it("follows the country's order and labels", async () => {
+    const fields = fieldsWith((all) => {
+      const crop = all.find((field) => field.id === "cropType")!;
+      const rest = all
+        .filter((field) => field.id !== "cropType")
+        .map((field) =>
+          field.id === "association"
+            ? { ...field, label: { es: "Cooperativa", en: "Cooperativa" } }
+            : field
+        );
+      const idx = rest.findIndex((field) => field.id === "producer");
+      return [...rest.slice(0, idx), crop, ...rest.slice(idx)];
+    });
+    const [, headers, , firstFarm] = await rowsOf(
+      await validationSheets(locale, fields),
+      sheetName.validation
+    );
+    const keys = headers.slice(0, 4).map((h) => getHeaderKey(String(h)));
+    expect(keys).toEqual(["id", "cropType", "producerName", "productionDate"]);
+    const association = headers.indexOf("Cooperativa");
+    expect(association).toBeGreaterThanOrEqual(0);
+    expect(firstFarm[association]).toBe("Cooperativa Tierra de Sabores");
+  });
+
+  it("exports the country's custom columns on the layer sheet too", async () => {
+    const fields = insertAfter("producer", CERT_RFA);
+    const [, headers, , firstFarm] = await rowsOf(
+      await layerSheets(locale, fields, FARMS.map(withCert)),
+      sheetName.layers
+    );
+    expect(headers[2]).toBe(CERT_RFA.label[locale]);
+    expect(firstFarm[2]).toBe("RA-123");
+  });
+
+  it("merges the overlap percentage after the template's columns with a custom field", async () => {
+    const fields = insertAfter("producer", CERT_RFA);
+    const sheets = await validationSheets(locale, fields, FARMS.map(withCert));
+    const columns = TEMPLATE_COLUMNS.length + 1;
+    const valid = sheets[VALIDATION_SHEETS[locale].valid];
+    expect(valid.rows[1][columns]).toBe("Resultado Validación\nValidation Result");
+    const inconsistent = sheets[VALIDATION_SHEETS[locale].inconsistent];
+    expect(inconsistent.rows[1][columns + 1]).toBe(
+      "Porcentaje de Traslape\nOverlap Percentage"
+    );
+    expect(inconsistent.merges).toEqual([
+      { s: { r: 3, c: columns + 1 }, e: { r: 4, c: columns + 1 } },
+    ]);
+  });
+});
+
+describe("number and date custom fields across languages", () => {
+  const fields = insertAfter(
+    "producer",
+    makeCustomField({
+      id: "peso",
+      type: "number",
+      label: { es: "Peso", en: "Weight" },
+    }),
+    makeCustomField({
+      id: "fecha",
+      type: "date",
+      label: { es: "Fecha cert", en: "Cert date" },
+    })
+  );
+  const farm = {
+    ...POLYGON_FARM,
+    attributes: { peso: 1234.5, fecha: "2024-03-15" },
+  };
+
+  it.each([
+    ["es", "en"],
+    ["en", "es"],
+  ] as const)("round trip from %s to %s", async (from, to) => {
+    const sheets = await validationSheets(from, fields, [farm, POINT_FARM]);
+    const row = sheets[VALIDATION_SHEETS[from].valid].rows[3];
+    expect(row[2]).toBe(1234.5);
+    expect(row[3]).toBe("2024-03-15");
+    const result = await upload(sheets, to, fields);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.fileErrors).toEqual([]);
+    expect(result.data[0].attributes).toEqual({
+      peso: 1234.5,
+      fecha: "2024-03-15",
+    });
   });
 });

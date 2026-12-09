@@ -259,3 +259,37 @@ describe("the farm sheet's builtin fields", () => {
     expect(cover).not.toContain("ASOCIACIÓN");
   });
 });
+
+describe("the farm sheet's GeoJSON link", () => {
+  // The GeoJSON of the farm's link, decoded from its URL
+  const linkedProperties = async (uploadFields?: UploadField[] | null) => {
+    const links = findAll(
+      pdfTree(
+        await renderReport({
+          farms: [
+            makeFarm({ id: "F01", attributes: { cert_rfa: "RA-123" } }),
+            F02,
+          ],
+          uploadFields,
+        })
+      ),
+      "LINK"
+    ).filter(({ props }) => String(props.src).includes("?content="));
+    const content = String(links[0].props.src).split("?content=")[1];
+    return JSON.parse(decodeURIComponent(content)).features[0].properties;
+  };
+
+  it("carries the custom fields in the report", async () => {
+    const properties = await linkedProperties([
+      ...DEFAULTS,
+      custom("cert_rfa", "text"),
+    ]);
+    expect(properties).toMatchObject({ id: "F01", cert_rfa: "RA-123" });
+  });
+
+  it("is today's feature with the default fields", async () => {
+    expect(await linkedProperties(DEFAULTS)).toEqual(
+      await linkedProperties(undefined)
+    );
+  });
+});

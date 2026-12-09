@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { GeoJsonData } from "@/hooks/useGeoJsonDownload";
-import { makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
+import { makeCategory, makeCustomField, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { readPublicFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
@@ -27,7 +28,7 @@ const gfw = makeMap({ id: 1, alias: "GFW" });
 const runap = makeMap({ id: 3, alias: "RUNAP", categoryId: "protected_areas" });
 
 const context = makeDataContext({
-  farmsData: [makeFarm({ id: "F01" })],
+  farmsData: [makeFarm({ id: "F01", attributes: { cert_rfa: "RA-123" } })],
   territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, runap], excludedFarms: [], countryAlerts: [] },
   territorialAnalysisResults: [
     makeMapResults(1, { F01: 0.05 }),
@@ -35,6 +36,7 @@ const context = makeDataContext({
   ],
   availableMaps: [gfw],
   availableCategories: [makeCategory()],
+  uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
 });
 
 const download = async (format: "Excel" | "GeoJSON") => {
@@ -76,6 +78,20 @@ describe("DownloadPageData", () => {
       "Sin categoría · RUNAP — Resultado",
     ]);
     expect(farm.slice(-4)).toEqual([5, "Con deforestación", "Sin dato", "Sin dato"]);
+  });
+
+  it("writes the country's custom field in the Excel and in the GeoJSON", async () => {
+    await download("Excel");
+    await waitFor(() => expect(downloads.excel).toHaveBeenCalledOnce());
+    const sheets = downloads.excel.mock.calls[0][0] as Record<string, SheetData>;
+    const [, headers, , farm] = sheets["Análisis territorial"].rows;
+    expect(farm[headers.indexOf("Certificación RFA")]).toBe("RA-123");
+
+    cleanup();
+    await download("GeoJSON");
+    await waitFor(() => expect(downloads.geoJson).toHaveBeenCalledOnce());
+    const data = downloads.geoJson.mock.calls[0][0] as GeoJsonData;
+    expect(data.features[0].properties).toMatchObject({ cert_rfa: "RA-123" });
   });
 
   it("keeps it in the GeoJSON too", async () => {

@@ -346,6 +346,11 @@ through `GET /download-geojson`:
   shows a warning with its size, telling the user to split the farms across several
   statements. The check is per file: several smaller files attached to one DDS don't
   trigger it.
+- **The country's upload fields add properties, never change these.** `region` and
+  `association` are written only when the field is in the report, and each custom field
+  in the report is one more property under its key; the Excel downloads carry every
+  enabled field in the country's template columns. See "In the exports" in
+  `docs/maps.md`.
 
 ## A farm's declared country
 

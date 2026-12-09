@@ -9,6 +9,7 @@ import {
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { useExcelDownload } from "@/hooks/useExcelDownload";
 import { GeoJsonData, useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { useTranslation } from "react-i18next";
@@ -27,6 +28,7 @@ export const DownloadPageData = () => {
   const downloadAsExcel = useExcelDownload();
   const downloadAsGeoJson = useGeoJsonDownload();
   const { t, i18n } = useTranslation(["common"]);
+  const { fields } = useUploadFields();
 
   const isDisabled = !farmsData || !territorialAnalysisResults;
 
@@ -40,7 +42,8 @@ export const DownloadPageData = () => {
         selectedMaps,
         availableCategories,
         t,
-        i18n.language
+        i18n.language,
+        fields
       );
       downloadAsExcel(parsedData, "step2-results.xlsx");
     } catch (error) {
@@ -65,6 +68,7 @@ export const DownloadPageData = () => {
     downloadAsExcel,
     t,
     i18n.language,
+    fields,
   ]);
 
   const onDownloadAsGeoJsonClick = useCallback(async () => {
@@ -78,7 +82,8 @@ export const DownloadPageData = () => {
           selectedMaps,
           availableCategories,
           t,
-          i18n.language
+          i18n.language,
+          fields
         );
       downloadAsGeoJson(geoJsonData, "step2-results.geojson");
     } catch (error) {
@@ -98,6 +103,7 @@ export const DownloadPageData = () => {
     downloadAsGeoJson,
     t,
     i18n.language,
+    fields,
   ]);
 
   return (
