@@ -544,8 +544,8 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API, the upload template, the Excel reader, the farm details
-and the PDF report.** Each country's admin edits them on the **Fields** page (see
+**Wired in so far: the API, the upload template, the Excel reader, the farm details,
+the PDF report and the Excel and GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
 (`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
 validates each farm against them (see
@@ -554,10 +554,11 @@ generated from them and the Excel of methods 1 and 3 is read by them (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)). The
 farm details on the results map show a farm's enabled region, association, documents
 and custom values (see [In the farm details](#in-the-farm-details)), and the PDF report
-prints the ones in the report (see [In the report](#in-the-report)). The geo file
-reader, the manual form, the tables and the Excel and GeoJSON exports still use their
-fixed columns. Until a later change wires them in, a `fields.json` changes no other
-public screen or file.
+prints the ones in the report (see [In the report](#in-the-report)). The results Excel
+exports write the country's template columns and the GeoJSON exports its fields in the
+report (see [In the exports](#in-the-exports)). The geo file reader, the manual form
+and the tables still use their fixed columns. Until a later change wires them in, a
+`fields.json` changes no other public screen or file.
 
 ### Kinds of field
 
@@ -802,9 +803,8 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
 With the default configuration the generated templates have, cell for cell, rows 1 to
 3 of the four templates Monbo served before, now test fixtures in
 `apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`). The
-results Excel export takes its three header rows from the same i18n keys
-(`exportTemplateRows` in `utils/resultsExport.ts`), so it no longer reads a template
-file either.
+results Excel exports build their farm columns with the same function, so they read no
+template file either (see [In the exports](#in-the-exports)).
 
 **The download** (`hooks/useUploadTemplateDownload.ts` and
 `components/reusable/TemplateDownloadButton.tsx`) is offered in methods 1 and 3 and on
@@ -899,7 +899,7 @@ send no `attributes` yet.
 The values are user-uploaded, so a link is never rendered from a value that fails
 `isHttpUrl`: that check is what keeps a `javascript:` value from becoming a link. The
 manual farm form uses the same `isHttpUrl` to accept a document link. `inReport` does
-not apply here: it governs only the report and the exports. The tables (upload list,
+not apply here: it governs only the report and the GeoJSON exports. The tables (upload list,
 validation, analysis) and the lists' secondary text keep their fixed columns.
 
 ### In the report
@@ -969,6 +969,69 @@ files and the manual form send no `attributes` yet. `farmFields.ts` imports
 `getHeaderKey` from `utils/templateHeaders.ts`, which imports neither `xlsx` nor
 `exceljs`, so neither reaches the PDF worker's bundle
 (`utils/templateHeaders.test.ts` walks its import graph).
+
+### In the exports
+
+The results downloads follow the selected country's fields, which their buttons read
+from `DataContext` through `useUploadFields()`. The Excel is the format
+that uploads again, so it carries every enabled field. The GeoJSON is the file handed
+to TRACES, so it follows `inReport`, like the report.
+
+**The Excel exports** of "Polygon validation" (`step1-results.xlsx`, its valid and
+inconsistent sheets) and "Deforestation analysis" (`step2-results.xlsx`) start with the
+farm columns of the country's generated method 1 template: `exportColumns` in
+`utils/resultsExport.ts` calls `templateColumns(fields, "coordinates", …)` (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
+
+- **Columns, order, headers, required marks and examples** are the template's, in the
+  UI language. Every enabled field has its column, in the report or not; a disabled
+  field has none.
+- **A custom field's cell** is the farm's value from `attributes` under its key: a
+  `number` as a number cell, a `date` as its `yyyy-mm-dd` day, `text` and `link` as
+  uploaded, empty when the farm has none. The core and builtin cells are the ones
+  written before per-country fields.
+- **The columns only the export has** come after the template's, as before: the
+  validation result, the inconsistency type and the overlap percentage (merged per
+  inconsistency, its column counted from the template's width), and two columns per
+  analysed layer.
+- **It uploads again** as method 1 with the same farms and the same custom values:
+  the reader matches the country's labels, and the export writes every column the
+  template marks as required. A file exported before an admin added a required field
+  doesn't have that column, so it gets the reader's missing-column problem.
+
+**The GeoJSON exports** (stage 1's `step1-results.geojson`, stage 2's
+`step2-results.geojson`, the report's `report.geojson` and the per-farm GeoJSON each
+PDF farm sheet links) are built by `getRowCommonDataAsObject` in `utils/download.ts`,
+through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own rule
+(`reportFieldPlan`, see [In the report](#in-the-report)):
+
+- **The TRACES and core properties don't change** (see "A farm's geometry" in
+  `docs/architecture.md`).
+- **`region` and `association`** are written only when the field is enabled and in the
+  report (`""` when the farm has none). Before per-country fields they were always
+  written.
+- **Each enabled custom field in the report** is one property under its key, with the
+  farm's value or `""`, in the country's order. A custom field kept out of the report
+  is not written, even when it is required, so such a GeoJSON can't carry it back;
+  the Excel can.
+- **Documents never go in the GeoJSON**, as before.
+- **The export's own properties win.** Stage 1's `status` and stage 2's layer results
+  are spread after the farm's, so a custom key equal to one of them is overwritten.
+
+The geo file reader reads `region` and `association` back, but not the custom
+properties yet: geo files send no `attributes` (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
+
+The GeoJSON that `utils/layerImages.ts` sends to `POST /layer_analysis/generate-image`
+is built without fields, so custom values never reach the image endpoint and the image
+requests don't change. The per-farm link is the GeoJSON URL-encoded into the PDF, so
+each custom value lengthens it (at most 10 fields, each capped by the API).
+
+**Without fields, the exports are the ones before per-country fields.** When
+`GET /fields` hasn't answered or failed (`uploadFields` is `null`), the Excel writes the
+fixed 19 template columns with their i18n headers and examples, and the GeoJSON writes
+`region` and `association` and no custom property. The default configuration gives
+the same files.
 
 ### Managing fields in the admin
 
