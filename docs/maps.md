@@ -544,10 +544,12 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Nothing uses them yet.** The API serves them (`GET /fields`) and the web loads them
-for the selected country, but the template, the parser, the report and the exports
-still use their fixed columns. Until a later change wires them in, a `fields.json`
-changes no screen, file or report.
+**Only the API enforces them so far.** The API serves them (`GET /fields`), the web
+loads them for the selected country, and `POST /farms/parse` validates each farm
+against them (see [Validating uploaded farms](#validating-uploaded-farms)). The
+template, the browser's file readers, the report and the exports still use their
+fixed columns. Until a later change wires them in, a `fields.json` changes no screen,
+file or report: it only decides which uploads the API accepts.
 
 ### Kinds of field
 
@@ -694,6 +696,61 @@ build-time `NEXT_PUBLIC_GET_FIELDS_URL` overrides it.
 never read `fields.json`. An API older than the file it reads ignores keys it doesn't
 know, but a `type` value it doesn't know makes the file invalid, so that country gets
 the default until the file is fixed or the newer release is back.
+
+### Validating uploaded farms
+
+`POST /farms/parse` checks each farm against the effective fields of its `country`,
+the same list `GET /fields` returns, so a country without `fields.json` (or with a
+broken one, or in the flat layout) gets the default configuration and the same
+answers as before per-country fields. The code is looked up in upper case: a farm
+sent with `co` gets CO's fields. The fields are read once per country per request,
+so one request can mix farms of several countries, each checked against its own.
+The logic is `validate_farm_fields` in `apps/api/app/modules/farms/fields.py`.
+
+**Custom values travel in `attributes`.** `InputFarmData.attributes` is an optional
+object from a custom field's `id` to a string, a number or `null`; a boolean, a list
+or an object is a contract error (422). Every `FarmData` carries `attributes`
+(required in the OpenAPI) with only the non-empty values of the country's enabled
+custom fields, in the country's order, normalized:
+
+| `type` | Accepted | Returned as |
+|---|---|---|
+| `number` | a JSON number, or a string read with the request's `locale`, like the production quantity; it must be finite | a float |
+| `date` | a string as `yyyy-mm-dd` or `dd/mm/yyyy` (day first) naming a day that exists, like the production date | a `yyyy-mm-dd` string |
+| `link` | a string that is an `http` or `https` URL with a host | the trimmed string |
+| `text` | a string of at most 500 characters once trimmed | the trimmed string |
+
+A missing key, `null` and a blank string are empty and left out, so a farm with no
+custom value has `attributes: {}`. Any string value longer than 2048 characters is
+rejected before it is read.
+
+**The route answers 400**, naming the farm and the field (or the key), at the first of
+these:
+
+- `attributes` has more than 10 entries (the custom-field limit), or a key that is
+  not one of the country's custom fields;
+- a builtin field the country made required is empty: `region` or `association`
+  missing or blank, or `documents` an empty list;
+- a required custom field is empty;
+- a custom value doesn't match its type or is longer than its cap.
+
+Unknown and oversized entries are checked first, then each field in the country's
+order. A message names the field by its label in the request's locale and its key
+(`Farm F01: the field 'Departamento' (region) is required.`); an unknown key is
+repeated truncated to 40 characters (`Farm F03: unknown attribute 'color'.`), never
+the whole value.
+
+**A disabled field is dropped, never an error**, whatever its value: a disabled
+`region` or `association` comes back `null`, disabled `documents` come back `[]`
+without checking their links, and a disabled custom key is left out of `attributes`.
+A template downloaded before an admin disabled a field therefore still uploads, and
+the field can't reach the report.
+
+The core fields don't change: `producerName`, `productionQuantity`,
+`productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
+missing one is still a 422). Nothing about the fields is stored or reaches the usage
+events. The web sends no `attributes` yet and shows its generic error for any 400 of
+`/farms/parse`.
 
 ## Managing layers in the admin
 
