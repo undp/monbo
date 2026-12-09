@@ -313,6 +313,7 @@
     "unreportedLabelled": "Coverage period: not reported by the source"
   },
   "uploadTemplate": {
+    "unavailable": "We couldn't load the fields for {{country}}. Reload the page to download the template.",
     "sheet": "Template",
     "mandatory": "MANDATORY",
     "columns": {

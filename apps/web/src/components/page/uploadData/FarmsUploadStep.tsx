@@ -30,10 +30,6 @@ import { getUploadExamples } from "@/config/uploadExamples";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
-import {
-  getGeoUploadTemplatePath,
-  getUploadFileTemplatePath,
-} from "@/utils/excel";
 import { EXCEL_ACCEPT, UPLOAD_FILE_ACCEPT } from "@/utils/geoFile";
 import {
   ManualSource,
@@ -193,7 +189,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const links: Record<Method, HowToLink[]> = {
     excel: [
-      { label: t("common:farmsUpload:cards:template"), href: getUploadFileTemplatePath(i18n.language), template: true },
+      { label: t("common:farmsUpload:cards:template"), template: "coordinates" },
       { label: t("common:farmsUpload:cards:example"), href: examples.excel },
     ],
     geoData: [
@@ -201,7 +197,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
       { label: t("common:farmsUpload:cards:exampleShapefile"), href: examples.shapefile },
     ],
     geoExcel: [
-      { label: t("common:farmsUpload:cards:template"), href: getGeoUploadTemplatePath(i18n.language), template: true },
+      { label: t("common:farmsUpload:cards:template"), template: "geo" },
       { label: t("common:farmsUpload:cards:exampleKml"), href: examples.kml },
       { label: t("common:farmsUpload:cards:exampleExcel"), href: examples.geoExcel },
     ],

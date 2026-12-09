@@ -313,6 +313,7 @@
     "unreportedLabelled": "Período de cobertura: no informado por la fuente"
   },
   "uploadTemplate": {
+    "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",
     "sheet": "Plantilla",
     "mandatory": "OBLIGATORIO",
     "columns": {

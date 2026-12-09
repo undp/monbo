@@ -5,6 +5,7 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { TemplateDownloadButton } from "@/components/reusable/TemplateDownloadButton";
 import { HOW_TO_LINK, HowToLink } from "./uploadStepStyles";
 
 interface Props {
@@ -78,20 +79,27 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
             marginTop: 1.75,
           }}
         >
-          {links.map((link) => (
-            <Box
-              component="a"
-              key={link.href}
-              href={link.href}
-              download
-              sx={HOW_TO_LINK}
-            >
-              {link.template && (
-                <FileDownloadOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />
-              )}
-              {link.label}
-            </Box>
-          ))}
+          {links.map((link) =>
+            link.template ? (
+              <TemplateDownloadButton
+                key={`template-${link.template}`}
+                variant={link.template}
+                label={link.label}
+                icon={<FileDownloadOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />}
+                sx={HOW_TO_LINK}
+              />
+            ) : (
+              <Box
+                component="a"
+                key={link.href}
+                href={link.href}
+                download
+                sx={HOW_TO_LINK}
+              >
+                {link.label}
+              </Box>
+            )
+          )}
           {onFieldsHelp && (
             <Box
               component="button"
