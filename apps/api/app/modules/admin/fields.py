@@ -122,7 +122,15 @@ GEOJSON_EXPORT_PROPERTIES: tuple[str, ...] = (
 # The results comment column of the exports (`common:layerResults:commentHeader`,
 # es and en, written by `utils/resultsExport.ts` and `utils/geojson.ts`).
 RESULT_COMMENT_HEADERS: tuple[str, str] = ("Comentario", "Comment")
-# A test checks the three lists above against `geoReservedNames.json`, which the
+# The columns the stage-1 validation Excel export adds after the template's
+# (`buildPolygonValidationSheets` in the web's `utils/resultsExport.ts`): column ->
+# (es, en). Each one is written as one header of two lines.
+VALIDATION_EXPORT_HEADERS: dict[str, tuple[str, str]] = {
+    "result": ("Resultado Validación", "Validation Result"),
+    "inconsistencyType": ("Tipo de Inconsistencia", "Type of Inconsistency"),
+    "overlapPercentage": ("Porcentaje de Traslape", "Overlap Percentage"),
+}
+# A test checks the lists above against `geoReservedNames.json`, which the
 # web's tests check against its own code.
 
 Mutator = Callable[[list[dict]], list[dict]]
@@ -201,7 +209,11 @@ def _geo_name_owners() -> dict[str, tuple[str | None, str]]:
     for column, names in GEO_ATTRIBUTE_NAMES.items():
         for name in names:
             owners.setdefault(_normalized(name), (_FIELD_OF_COLUMN[column], name))
-    for name in (*GEOJSON_EXPORT_PROPERTIES, *RESULT_COMMENT_HEADERS):
+    for name in (
+        *GEOJSON_EXPORT_PROPERTIES,
+        *RESULT_COMMENT_HEADERS,
+        *(name for names in VALIDATION_EXPORT_HEADERS.values() for name in names),
+    ):
         owners.setdefault(_normalized(name), (None, name))
     return owners
 
@@ -227,7 +239,8 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
     it belongs to this field's own column, nor repeat another field's label, in
     either language: the template's headers are matched by label. Nor can it equal a
     name the geo file import reads for another field, or a property or the results
-    comment the exports write on their own (a fixed name wins over a custom field).
+    comment and the validation columns the exports write on their own (a fixed name
+    wins over a custom field).
     The reader also recognizes a custom field by its key, so a label can't equal
     another custom field's key, and one line break would make it read as two
     names."""
@@ -249,6 +262,16 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
             raise _bad_request(f"The label is already used by field '{other['id']}'")
         if other["kind"] == "custom" and _normalized(other["id"]) in wanted:
             raise _bad_request(f"The label is the key of field '{other['id']}'")
+
+
+def _is_stored_label(field: dict, label: FieldLabelInput) -> bool:
+    """The label as a whole, in both languages, is the one the field already has: it
+    isn't validated again, so a saved field that now conflicts can still be edited."""
+    stored = field["label"]
+    return (_normalized(label.es), _normalized(label.en)) == (
+        _normalized(stored["es"]),
+        _normalized(stored["en"]),
+    )
 
 
 def _default_label(key: str) -> FieldLabelInput:
@@ -427,7 +450,7 @@ def update_field(
         if body.inReport is not None:
             changes["in_report"] = body.inReport
         drop: tuple = ()
-        if body.label is not None:
+        if body.label is not None and not _is_stored_label(field, body.label):
             _check_label_free(effective, key, body.label)
         if field["kind"] == "custom":
             if body.type is not None and body.type != field["type"]:

@@ -11,11 +11,13 @@ from app.modules.admin.fields import (
     GEOJSON_EXPORT_PROPERTIES,
     READER_HEADER_NAMES,
     RESULT_COMMENT_HEADERS,
+    VALIDATION_EXPORT_HEADERS,
 )
 from app.modules.layers.fields import DEFAULT_ORDER
 from tests.modules.admin.support import COUNTRY_PASSKEYS, bearer, login
 
 LABEL = {"es": "Certificación RFA", "en": "RFA certification"}
+EXAMPLE = {"es": "Ejemplo nuevo", "en": "New example"}
 
 
 def lote(key="lote", **overrides):
@@ -684,6 +686,11 @@ GEO_NAME_CASES = [
     ("Comentario", "Comentario"),
     ("comment", "Comment"),
     ("  cultivo ", "cropType"),
+    *(
+        case
+        for es, en in VALIDATION_EXPORT_HEADERS.values()
+        for case in ((es, es), (en.upper(), en))
+    ),
 ]
 
 
@@ -778,6 +785,36 @@ class TestGeoAttributeNames:
         assert entry["required"] is True
         assert "cultivo" in ids(public_fields(client))
 
+    def test_a_saved_conflicting_field_can_have_only_its_example_edited(
+        self, client, admin_headers, colombia
+    ):
+        label = {"es": "Cultivo", "en": "Crop"}
+        write_fields(colombia.root, [lote("cultivo", label=label)])
+        response = client.put(
+            "/admin/fields/cultivo",
+            json={"label": label, "example": EXAMPLE},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "cultivo")
+        assert (entry["label"], entry["example"]) == (label, EXAMPLE)
+
+    def test_a_changed_label_of_a_saved_conflicting_field_is_validated(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root, [lote("cultivo", label={"es": "Cultivo", "en": "Crop"})]
+        )
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/cultivo",
+            json={"label": {"es": "Cultivo", "en": "Crop variety"}},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'cropType'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
     @pytest.mark.skipif(GEO_NAMES_PATH is None, reason="apps/web is absent")
     def test_the_lists_equal_the_web_names(self):
         assert GEO_NAMES_PATH is not None
@@ -790,6 +827,9 @@ class TestGeoAttributeNames:
             dict(zip(("es", "en"), RESULT_COMMENT_HEADERS))
             == web["resultCommentHeaders"]
         )
+        assert {c: list(n) for c, n in VALIDATION_EXPORT_HEADERS.items()} == web[
+            "validationExportHeaders"
+        ]
 
 
 class TestEnabled:

@@ -90,5 +90,19 @@
   "resultCommentHeaders": {
     "es": "Comentario",
     "en": "Comment"
+  },
+  "validationExportHeaders": {
+    "result": [
+      "Resultado Validación",
+      "Validation Result"
+    ],
+    "inconsistencyType": [
+      "Tipo de Inconsistencia",
+      "Type of Inconsistency"
+    ],
+    "overlapPercentage": [
+      "Porcentaje de Traslape",
+      "Overlap Percentage"
+    ]
   }
 }
