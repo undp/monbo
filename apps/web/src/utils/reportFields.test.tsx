@@ -10,7 +10,7 @@ import {
   makeMapResults,
   makeRuntimeConfig,
 } from "@/test/factories";
-import { findAll, pagesText, pdfTree } from "@/test/pdfTree";
+import { findAll, pagesText, pdfTree, textOf } from "@/test/pdfTree";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
@@ -177,13 +177,26 @@ describe("the farm sheet's custom fields", () => {
       pdfTree(await sheet({ l: URL }, uploadFields)),
       "LINK"
     ).filter(({ props }) => props.src === URL);
-    expect(linked).toHaveLength(1);
+    expect(linked.length).toBeGreaterThan(0);
 
     const plain = await sheet({ l: URL }, uploadFields, { showLinks: false });
     expect(
       findAll(pdfTree(plain), "LINK").filter(({ props }) => props.src === URL)
     ).toHaveLength(0);
-    expect(sheetOf(pagesText(plain), "F01")).toContain(URL);
+    expect(sheetOf(pagesText(plain), "F01").replace(/ /g, "")).toContain(URL);
+  });
+
+  it("prints a long link in lines of 20 characters or less that give the URL", async () => {
+    const long =
+      "https://drive.google.com/drive/folders/1_4Y_tGth6FSJl32VlAeq8kX5lhP1GUlf";
+    const linked = findAll(
+      pdfTree(await sheet({ l: long }, fields(custom("l", "link")))),
+      "LINK"
+    ).filter(({ props }) => props.src === long);
+    const lines = linked.map(({ children }) => textOf(children));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join("")).toBe(long);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(20);
   });
 
   it("never prints a custom field on the cover", async () => {

@@ -73,6 +73,17 @@ describe("reportFieldPlan", () => {
     expect(reportFieldPlan(fields, "en").region.label).toBe("Department");
   });
 
+  it.each(["region", "association", "documents"] as const)(
+    "counts a %s missing from the list as in the report",
+    (id) => {
+      const plan = reportFieldPlan(
+        DEFAULTS.filter((field) => field.id !== id),
+        "es"
+      );
+      expect(plan[id].inReport).toBe(true);
+    }
+  );
+
   it("keeps the configuration's order and drops the fields out of the report", () => {
     const plan = reportFieldPlan(
       [
@@ -133,6 +144,14 @@ describe("customFieldValues", () => {
     expect(values({ n: 1234.5 }, fields, "en")[0].value).toEqual({
       kind: "text",
       text: "1,234.5",
+    });
+  });
+
+  it("prints a number that arrives as text as it is", () => {
+    const fields = [custom("n", "number")];
+    expect(values({ n: "1234,5 ha" }, fields, "es")[0].value).toEqual({
+      kind: "text",
+      text: "1234,5 ha",
     });
   });
 

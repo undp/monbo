@@ -329,6 +329,9 @@ const DataItem = ({
   </View>
 );
 
+// A farm sheet's cell is narrower than the annex's table, so its lines are shorter.
+const CUSTOM_LINK_LINE_LENGTH = 20;
+
 const CustomLink = ({
   url,
   showLinks,
@@ -337,7 +340,7 @@ const CustomLink = ({
   showLinks: boolean;
 }) => (
   <>
-    {referenceLines(url).map((line, index) =>
+    {referenceLines(url, CUSTOM_LINK_LINE_LENGTH).map((line, index) =>
       showLinks ? (
         <Link key={index} src={url} style={styles.blueLink}>
           {line}
