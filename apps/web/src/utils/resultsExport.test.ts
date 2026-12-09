@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmData } from "@/interfaces/Farm";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
 import { MapData } from "@/interfaces/LayerAnalysis";
@@ -12,7 +13,6 @@ import {
   TEMPLATE_COLUMNS,
   generateExcel,
   getHeaderKey,
-  getUploadFileTemplatePath,
   loadExcelFileFarmsData,
 } from "./excel";
 import {
@@ -28,6 +28,7 @@ import {
   FarmTooLargeForExcelError,
   buildLayerSheets,
   buildPolygonValidationSheets,
+  exportTemplateRows,
   farmToTemplateRow,
 } from "./resultsExport";
 
@@ -191,18 +192,20 @@ const FRONTIER_LAYER = {
   categoryId: "agricultural_frontier",
 } as MapData;
 
-// The exports fetch the template from public/files/, as the browser does. The
-// percentages they write are labelled with the API's thresholds. The global setup
-// resets both after each test.
+// The percentages the exports write are labelled with the API's thresholds. The
+// exports take their header rows from the translations, so a fetch is a failure.
+// The global setup resets both after each test.
+const fetchMock = vi.fn(async () => {
+  throw new Error("The exports must not fetch the template");
+});
+
 beforeEach(() => {
+  fetchMock.mockClear();
   setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: 2,
     overlapThresholdPercentage: 1,
   }));
-  vi.stubGlobal("fetch", async (url: string) => {
-    const bytes = readPublicFile(url.replace(/^\//, ""));
-    return { ok: true, arrayBuffer: async () => bytes.buffer };
-  });
+  vi.stubGlobal("fetch", fetchMock);
 });
 
 /** The export's sheet, written and read back as an .xlsx file. */
@@ -216,7 +219,9 @@ const upload = async (sheets: Record<string, SheetData>, locale: TestLocale) => 
   const blob = await generateExcel(sheets);
   const file = toFile(await blob.arrayBuffer(), "export.xlsx");
   const { t } = await createTestI18n(locale);
-  return loadExcelFileFarmsData(file, t, locale, COUNTRY);
+  return loadExcelFileFarmsData(file, t, locale, COUNTRY, {
+    fields: defaultUploadFields,
+  });
 };
 
 const validationSheets = async (locale: TestLocale) => {
@@ -260,9 +265,7 @@ const layerSheets = async (locale: TestLocale) => {
 
 describe.each(LOCALES)("the %s upload template", (locale) => {
   it("has the columns the exports write, in their order", () => {
-    const bytes = readPublicFile(
-      getUploadFileTemplatePath(locale).replace(/^\//, "")
-    );
+    const bytes = readTemplateFixture(locale);
     const workbook = XLSX.read(bytes, { type: "array" });
     const [, headers] = XLSX.utils.sheet_to_json<string[]>(
       workbook.Sheets[workbook.SheetNames[0]],
@@ -271,6 +274,33 @@ describe.each(LOCALES)("the %s upload template", (locale) => {
     expect(headers.filter(Boolean).map(getHeaderKey)).toEqual([
       ...TEMPLATE_COLUMNS,
     ]);
+  });
+});
+
+describe.each(LOCALES)("the %s export header rows", (locale) => {
+  it("equal the static template's rows 1 to 3 over its columns, without fetching", async () => {
+    const { t } = await createTestI18n(locale);
+    const workbook = XLSX.read(
+      readTemplateFixture(locale),
+      { type: "array" }
+    );
+    const normalize = (rows: unknown[][]) =>
+      rows
+        .slice(0, 3)
+        .map((row) =>
+          TEMPLATE_COLUMNS.map((_, idx) =>
+            row[idx] == null ? "" : String(row[idx])
+          )
+        );
+    const expected = normalize(
+      XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], {
+        header: 1,
+        blankrows: true,
+      })
+    );
+
+    expect(normalize(exportTemplateRows(t, locale))).toEqual(expected);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -293,6 +323,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
+      fileErrors: [],
     });
   });
 
@@ -322,6 +353,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
+      fileErrors: [],
     });
   });
 

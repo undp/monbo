@@ -2,9 +2,11 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
+from app.modules.admin.fields import READER_HEADER_NAMES
 from app.modules.layers.fields import DEFAULT_ORDER
 from tests.modules.admin.support import COUNTRY_PASSKEYS, bearer, login
 
@@ -126,7 +128,7 @@ class TestCreate:
         write_fields(colombia.root, [lote(enabled=False)])
         response = client.post(
             "/admin/fields",
-            json=create_body(es="Lote", en="Lot"),
+            json=create_body(es="Lóte", en="Lot"),
             headers=admin_headers,
         )
         assert response.status_code == 201
@@ -137,7 +139,7 @@ class TestCreate:
     @pytest.mark.parametrize(
         ("es", "key"),
         [
-            ("Country", "country_2"),
+            ("Country!", "country_2"),
             ("Documents list", "document_2"),
             ("123", "field"),
             ("Año de cosecha", "ano_de_cos"),
@@ -480,6 +482,190 @@ class TestUpdate:
             headers=admin_headers,
         )
         assert response.status_code == 422
+
+
+_READER_NAMES_FIXTURE = Path("apps/web/src/test/fixtures/readerHeaderNames.json")
+READER_NAMES_PATH = next(
+    (
+        root / _READER_NAMES_FIXTURE
+        for root in Path(__file__).parents
+        if (root / "apps" / "web").is_dir()
+    ),
+    None,
+)
+
+
+class TestReaderHeaderLabels:
+    @pytest.fixture
+    def with_field(self, client, admin_headers, colombia):
+        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+
+    def rename_association(self, client, admin_headers):
+        response = client.put(
+            "/admin/fields/association",
+            json={"label": {"es": "Cooperativa", "en": "Co-op"}},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("es", ["Asociación", "  país ", "NOMBRE  PRODUCTOR"])
+    def test_another_fields_fixed_header_is_refused(
+        self, client, admin_headers, colombia, es
+    ):
+        self.rename_association(client, admin_headers)
+        before = raw_bytes(colombia.root)
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es=es, en="Something"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        owner = {"Asociación": "association", "  país ": "country"}.get(es, "producer")
+        assert f"'{owner}'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_the_english_fixed_header_is_refused_on_an_edit(
+        self, client, admin_headers, colombia, with_field
+    ):
+        response = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label={"es": "Otro", "en": " Land  Coordinates"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'coordinates'" in response.json()["detail"]
+
+    @pytest.mark.parametrize(
+        "label", [{"es": "Región", "en": "Region"}, {"es": "  REGIÓN", "en": "x"}]
+    )
+    def test_a_builtin_keeps_its_own_fixed_header(
+        self, client, admin_headers, colombia, label
+    ):
+        response = client.put(
+            "/admin/fields/region", json={"label": label}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        assert response.json()["label"] == {
+            language: " ".join(text.split()) for language, text in label.items()
+        }
+
+    def test_inner_spaces_do_not_make_a_label_different(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote(label={"es": "Lote A", "en": "Lot A"})])
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="Lote  A", en="Other"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+
+    @pytest.fixture
+    def parcela(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [lote()])
+        response = client.put(
+            "/admin/fields/lote",
+            json=update_body(label={"es": "Parcela", "en": "Plot"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("es", ["Lote", " LOTE "])
+    def test_another_custom_fields_key_is_refused(
+        self, client, admin_headers, colombia, parcela, es
+    ):
+        before = raw_bytes(colombia.root)
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es=es, en="Something"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_another_custom_fields_key_is_refused_on_an_edit(
+        self, client, admin_headers, colombia, parcela
+    ):
+        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        response = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label={"es": "Otro", "en": "LOTE"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+
+    def test_a_field_may_use_its_own_key_as_a_label(
+        self, client, admin_headers, colombia, parcela
+    ):
+        response = client.put(
+            "/admin/fields/lote",
+            json=update_body(label={"es": "lote", "en": "Lote"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["label"] == {"es": "lote", "en": "Lote"}
+
+    def test_a_new_key_is_never_another_fields_label(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote("variedad")])
+        client.put(
+            "/admin/fields/variedad",
+            json=update_body(label={"es": "Variedades", "en": "Varieties"}),
+            headers=admin_headers,
+        )
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="Variedades de café", en="Coffee varieties"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+        assert response.json()["id"] == "variedad_2"
+
+    @pytest.mark.parametrize("text", ["Lote\nA", "Lote\r\nA", "Lote\rA"])
+    @pytest.mark.parametrize("language", ["es", "en"])
+    def test_a_label_with_a_line_break_is_refused(
+        self, client, admin_headers, colombia, with_field, text, language
+    ):
+        label = {"es": "Uno", "en": "One", language: text}
+        before = raw_bytes(colombia.root)
+        created = client.post(
+            "/admin/fields",
+            json={"label": label, "type": "text"},
+            headers=admin_headers,
+        )
+        edited = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label=label),
+            headers=admin_headers,
+        )
+        assert created.status_code == edited.status_code == 400
+        assert "line break" in created.json()["detail"]
+        assert "line break" in edited.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_restoring_a_default_label_still_works(
+        self, client, admin_headers, colombia
+    ):
+        client.put(
+            "/admin/fields/region",
+            json={"label": {"es": "Departamento", "en": "Department"}},
+            headers=admin_headers,
+        )
+        response = client.put(
+            "/admin/fields/region", json={"label": None}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        assert response.json()["label"] == {"es": "Región", "en": "Region"}
+
+    @pytest.mark.skipif(READER_NAMES_PATH is None, reason="apps/web is absent")
+    def test_the_list_equals_the_web_readers(self):
+        assert READER_NAMES_PATH is not None
+        web = json.loads(READER_NAMES_PATH.read_text(encoding="utf-8"))
+        assert {c: list(n) for c, n in READER_HEADER_NAMES.items()} == web
 
 
 class TestEnabled:

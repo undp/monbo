@@ -8,6 +8,28 @@ const PUBLIC_DIR = path.join(process.cwd(), "public");
 export const readPublicFile = (relativePath: string): Uint8Array =>
   new Uint8Array(readFileSync(path.join(PUBLIC_DIR, relativePath)));
 
+const TEMPLATE_FIXTURES_DIR = path.join(
+  process.cwd(),
+  "src",
+  "test",
+  "fixtures",
+  "upload-templates"
+);
+
+/** The default upload template as it was before per-country fields: a test fixture. */
+export const readTemplateFixture = (
+  locale: string,
+  variant: "coordinates" | "geo" = "coordinates"
+): Uint8Array =>
+  new Uint8Array(
+    readFileSync(
+      path.join(
+        TEMPLATE_FIXTURES_DIR,
+        `m1-upload-file-template${variant === "geo" ? "-geo" : ""}-${locale}.xlsx`
+      )
+    )
+  );
+
 /**
  * Bytes as the browser's File, as an <input type="file"> would give them. Built in
  * the test environment so jsdom's FileReader can read it.

@@ -85,7 +85,7 @@ Formatting assertions SHALL state the expected text for each language, not repro
 
 ### Requirement: The upload templates parse
 
-The suite SHALL read the upload templates served to users (`public/files/m1-upload-file-template-en.xlsx` and `-es.xlsx`) through `loadExcelFileFarmsData`, the same function the upload page uses. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
+The suite SHALL read the default upload templates, kept as test fixtures in `src/test/fixtures/upload-templates/` (`m1-upload-file-template-en.xlsx` and `-es.xlsx`, and option 3's `-geo-` ones), through `loadExcelFileFarmsData`, the same function the upload page uses. The templates generated from the default configuration SHALL equal these fixtures in rows 1 to 3. No upload template SHALL be served from `public/files/`. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
 
 #### Scenario: Empty template
 
@@ -101,6 +101,11 @@ The suite SHALL read the upload templates served to users (`public/files/m1-uplo
 
 - **WHEN** a header in a template is renamed so that no attribute recognizes it
 - **THEN** the template test fails
+
+#### Scenario: No template is served
+
+- **WHEN** the suite lists `public/files/`
+- **THEN** it holds no `m1-upload-file-template` file
 
 ### Requirement: Translation namespaces stay in parity
 

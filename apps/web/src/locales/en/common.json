@@ -86,7 +86,10 @@
     "invalidProductionDateEnd": "Invalid production end date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
     "productionDateRange": "The production end date is before the start date in row {{row}}",
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
-    "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country."
+    "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country.",
+    "missingColumn": "The mandatory column \"{{column}}\" is missing. Download the updated template from the upload step and copy your data into it.",
+    "invalidFieldValue": "Invalid value in \"{{field}}\" ({{value}}) in row {{row}}",
+    "fieldTooLong": "The value of \"{{field}}\" is longer than {{max}} characters in row {{row}}"
   },
   "countrySelection": {
     "menuLabel": "Analysis country",
@@ -312,5 +315,59 @@
     "unreported": "Not reported by the source",
     "labelled": "Coverage period: {{period}}",
     "unreportedLabelled": "Coverage period: not reported by the source"
+  },
+  "uploadTemplate": {
+    "unavailable": "We couldn't load the fields for {{country}}. Reload the page to download the template.",
+    "sheet": "Template",
+    "mandatory": "MANDATORY",
+    "columns": {
+      "id": "ID",
+      "producerName": "Producer name",
+      "productionDate": "Production date",
+      "productionDateEnd": "Production end date",
+      "productionQuantity": "Production Quantity",
+      "productionQuantityUnit": "Production measurement unit",
+      "region": "Region",
+      "coordinatesFormat": "Coordinates format",
+      "geometryType": "Geometry Type",
+      "farmCoordinates": "Land coordinates",
+      "area": "Area [hectares]",
+      "cropType": "Crop type",
+      "association": "Cooperative",
+      "documentName1": "Document name 1",
+      "documentUrl1": "Document link 1",
+      "documentName2": "Document name 2",
+      "documentUrl2": "Document link 2",
+      "documentName3": "Document name 3",
+      "documentUrl3": "Document link 3"
+    },
+    "examples": {
+      "id": "Example \n(do not delete this row)",
+      "producerName": "Santiago Ramírez",
+      "productionDate": "dd/mm/yyyy\n25/11/2024",
+      "productionDateEnd": "dd/mm/yyyy\n(only for a range)",
+      "productionQuantity": "48.5",
+      "productionQuantityUnit": "kg",
+      "region": "Forest",
+      "coordinatesFormat": "WKT or GeoJSON",
+      "geometryType": "Point or Polygon",
+      "farmCoordinates": "Example of GeoJSON Polygon\n[[[-84.3752215666988, 10.14538073039277],[-84.37413039878913, 10.146085611928038],[-84.3704136080969, 10.145867434475802],[-84.37147067700938, 10.143182161350728],[-84.37155592450235, 10.140731829977492],[-84.37631273460845, 10.142913632799782],[-84.3752215666988, 10.14538073039277]]]",
+      "area": "5.57",
+      "cropType": "Arabica coffee",
+      "association": "Cooperativa Cafetalera Tierra de Sabores",
+      "documentName1": "Sworn Statement",
+      "documentUrl1": "https://www.drive.google.com",
+      "documentName2": "Land Use Permit",
+      "documentUrl2": "https://www.drive.google.com",
+      "documentName3": "Single Taxpayer Registry Certificate",
+      "documentUrl3": "https://www.drive.google.com",
+      "idGeo": "F-001\n(example: do not delete this row)"
+    },
+    "hints": {
+      "text": "Text",
+      "number": "Number",
+      "date": "dd/mm/yyyy",
+      "link": "https://…"
+    }
   }
 }

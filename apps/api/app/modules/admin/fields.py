@@ -51,6 +51,34 @@ CUSTOM_KEY_MAX_LENGTH = 10
 FALLBACK_FIELD_KEY = "field"
 _FIXED_IDS = frozenset(id.lower() for id in CORE_FIELD_IDS | BUILTIN_FIELD_IDS)
 
+# The reader's fixed headers (`headerKeywordsMappings` in the web's
+# `utils/templateHeaders.ts`): column -> (es, en). A test checks both are equal.
+READER_HEADER_NAMES: dict[str, tuple[str, str]] = {
+    "id": ("id", "id"),
+    "producerName": ("nombre productor", "producer name"),
+    "productionDate": ("fecha producción", "production date"),
+    "productionDateEnd": ("fecha fin producción", "production end date"),
+    "productionQuantity": ("cantidad producción", "production quantity"),
+    "productionQuantityUnit": (
+        "unidad cantidad producción",
+        "production measurement unit",
+    ),
+    "region": ("región", "region"),
+    "country": ("país", "country"),
+    "coordinatesFormat": ("formato coordenadas", "coordinates format"),
+    "geometryType": ("tipo geometría", "geometry type"),
+    "farmCoordinates": ("coordenadas finca", "land coordinates"),
+    "area": ("superficie [hectáreas]", "area [hectares]"),
+    "cropType": ("tipo de cultivo", "crop type"),
+    "association": ("asociación", "cooperative"),
+    "documentName1": ("nombre documento 1", "document name 1"),
+    "documentUrl1": ("enlace documento 1", "document link 1"),
+    "documentName2": ("nombre documento 2", "document name 2"),
+    "documentUrl2": ("enlace documento 2", "document link 2"),
+    "documentName3": ("nombre documento 3", "document name 3"),
+    "documentUrl3": ("enlace documento 3", "document link 3"),
+}
+
 Mutator = Callable[[list[dict]], list[dict]]
 
 
@@ -81,19 +109,62 @@ def _bad_request(detail: str) -> HTTPException:
 
 
 def _normalized(label: str) -> str:
-    return label.strip().casefold()
+    """A label as the Excel reader compares headers: case, surrounding spaces and
+    repeated inner spaces don't matter."""
+    return " ".join(label.split()).lower()
+
+
+_FIXED_HEADER_OWNERS: dict[str, tuple[str, ...]] = {
+    "id": ("id",),
+    "producer": ("producerName",),
+    "productionDate": ("productionDate",),
+    "productionDateEnd": ("productionDateEnd",),
+    "production": ("productionQuantity", "productionQuantityUnit"),
+    "region": ("region",),
+    "country": ("country",),
+    "coordinates": ("coordinatesFormat", "geometryType", "farmCoordinates"),
+    "area": ("area",),
+    "cropType": ("cropType",),
+    "association": ("association",),
+    "documents": (
+        "documentName1",
+        "documentUrl1",
+        "documentName2",
+        "documentUrl2",
+        "documentName3",
+        "documentUrl3",
+    ),
+}
+_FIELD_OF_COLUMN = {
+    column: field
+    for field, columns in _FIXED_HEADER_OWNERS.items()
+    for column in columns
+}
 
 
 def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -> None:
-    """A label can't repeat another field's, in either language: the template's
-    headers are matched by label."""
+    """A label can't equal a fixed header the Excel reader always recognizes, unless
+    it belongs to this field's own column, nor repeat another field's label, in
+    either language: the template's headers are matched by label. The reader also
+    recognizes a custom field by its key, so a label can't equal another custom
+    field's key, and one line break would make it read as two names."""
+    if any(char in text for text in (label.es, label.en) for char in "\r\n"):
+        raise _bad_request("A label can't have a line break")
     wanted = {_normalized(label.es), _normalized(label.en)}
+    for column, names in READER_HEADER_NAMES.items():
+        owner = _FIELD_OF_COLUMN[column]
+        if owner != key and wanted & {_normalized(name) for name in names}:
+            raise _bad_request(
+                f"The label is a fixed template header of field '{owner}'"
+            )
     for other in effective:
         if other["id"] == key:
             continue
         used = {_normalized(other["label"]["es"]), _normalized(other["label"]["en"])}
         if wanted & used:
             raise _bad_request(f"The label is already used by field '{other['id']}'")
+        if other["kind"] == "custom" and _normalized(other["id"]) in wanted:
+            raise _bad_request(f"The label is the key of field '{other['id']}'")
 
 
 def _default_label(key: str) -> FieldLabelInput:
@@ -170,8 +241,8 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     Create a custom field in the session's country, enabled, not required, in the
     report and at the end of the list. The API makes its permanent key from the
     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-    `_2`, `_3`... when it is reserved or the country already uses it, disabled
-    fields included. 400 at the 10th custom field plus one or a repeated label.
+    `_2`, `_3`... when it is reserved, the country already uses it (disabled
+    fields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.
     """
     store = country_store(session)
     created: dict = {}
@@ -186,6 +257,11 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
             )
         _check_label_free(effective, "", body.label)
         used = {entry["id"].lower() for entry in raw}
+        for field in effective:
+            used |= {
+                _normalized(field["label"]["es"]),
+                _normalized(field["label"]["en"]),
+            }
         entry = {
             "id": new_field_key(body.label.es, used),
             "type": body.type,

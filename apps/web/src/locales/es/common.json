@@ -86,7 +86,10 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en la fila {{row}}",
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
-    "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país."
+    "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país.",
+    "missingColumn": "Falta la columna obligatoria «{{column}}». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
+    "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
   "countrySelection": {
     "menuLabel": "País del análisis",
@@ -312,5 +315,59 @@
     "unreported": "No informado por la fuente",
     "labelled": "Período de cobertura: {{period}}",
     "unreportedLabelled": "Período de cobertura: no informado por la fuente"
+  },
+  "uploadTemplate": {
+    "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",
+    "sheet": "Plantilla",
+    "mandatory": "OBLIGATORIO",
+    "columns": {
+      "id": "ID",
+      "producerName": "Nombre productor",
+      "productionDate": "Fecha producción",
+      "productionDateEnd": "Fecha fin producción",
+      "productionQuantity": "Cantidad producción",
+      "productionQuantityUnit": "Unidad cantidad producción",
+      "region": "Región",
+      "coordinatesFormat": "Formato coordenadas",
+      "geometryType": "Tipo Geometría",
+      "farmCoordinates": "Coordenadas finca",
+      "area": "Superficie [hectáreas]",
+      "cropType": "Tipo de cultivo",
+      "association": "Asociación",
+      "documentName1": "Nombre documento 1",
+      "documentUrl1": "Enlace documento 1",
+      "documentName2": "Nombre documento 2",
+      "documentUrl2": "Enlace documento 2",
+      "documentName3": "Nombre documento 3",
+      "documentUrl3": "Enlace documento 3"
+    },
+    "examples": {
+      "id": "Ejemplo \n(no borrar esta fila)",
+      "producerName": "Santiago Ramírez",
+      "productionDate": "dd/mm/aaaa\n25/11/2024",
+      "productionDateEnd": "dd/mm/aaaa\n(solo si es un rango)",
+      "productionQuantity": "48.5",
+      "productionQuantityUnit": "kg",
+      "region": "Bosque",
+      "coordinatesFormat": "WKT o GeoJSON",
+      "geometryType": "Point o Polygon",
+      "farmCoordinates": "Ejemplo de GeoJSON Polygon:\n[[[-84.3752215666988, 10.14538073039277],[-84.37413039878913, 10.146085611928038],[-84.3704136080969, 10.145867434475802],[-84.37147067700938, 10.143182161350728],[-84.37155592450235, 10.140731829977492],[-84.37631273460845, 10.142913632799782],[-84.3752215666988, 10.14538073039277]]]",
+      "area": "5.57",
+      "cropType": "Café Arábica",
+      "association": "Cooperativa Cafetalera Tierra de Sabores",
+      "documentName1": "Declaración Jurada",
+      "documentUrl1": "https://www.drive.google.com",
+      "documentName2": "Permiso de uso de tierras",
+      "documentUrl2": "https://www.drive.google.com",
+      "documentName3": "Certificado Registro Único Contribuyente (RUC)",
+      "documentUrl3": "https://www.drive.google.com",
+      "idGeo": "F-001\n(ejemplo: no borrar esta fila)"
+    },
+    "hints": {
+      "text": "Texto",
+      "number": "Número",
+      "date": "dd/mm/aaaa",
+      "link": "https://…"
+    }
   }
 }

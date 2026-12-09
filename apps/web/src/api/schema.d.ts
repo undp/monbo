@@ -118,8 +118,8 @@ export interface paths {
          * @description Create a custom field in the session's country, enabled, not required, in the
          *     report and at the end of the list. The API makes its permanent key from the
          *     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-         *     `_2`, `_3`... when it is reserved or the country already uses it, disabled
-         *     fields included. 400 at the 10th custom field plus one or a repeated label.
+         *     `_2`, `_3`... when it is reserved, the country already uses it (disabled
+         *     fields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.
          */
         post: operations["create_field_admin_fields_post"];
         delete?: never;

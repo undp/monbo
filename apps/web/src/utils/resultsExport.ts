@@ -17,8 +17,8 @@ import {
   SheetData,
   TEMPLATE_COLUMNS,
   TemplateColumn,
-  loadTemplateHeaders,
 } from "./excel";
+import { mandatoryCoreColumns } from "./uploadTemplate";
 import { getFarmGeoJsonGeometry } from "./geojson";
 
 type Cell = SheetData["rows"][number][number];
@@ -87,15 +87,21 @@ export const farmToTemplateRow = (farm: FarmData): Cell[] => {
 };
 
 /**
- * The upload template's 3 header rows (headers and example row), cut to its
- * columns: the example row has a stray value past them, which would push the
- * results' headers out of line.
+ * The upload template's 3 header rows (mandatory marks, headers and examples) over
+ * its columns, so an export can be uploaded again.
  */
-const loadTemplateHeaderRows = async (language: string): Promise<Cell[][]> => {
-  const rows = await loadTemplateHeaders(language);
-  return rows.map((row) =>
-    TEMPLATE_COLUMNS.map((_, idx) => row[idx] ?? "")
-  );
+export const exportTemplateRows = (t: TFunction, language: string): Cell[][] => {
+  const mandatory = mandatoryCoreColumns("coordinates");
+  const mark = t("common:uploadTemplate:mandatory", { lng: language });
+  return [
+    TEMPLATE_COLUMNS.map((column) => (mandatory.has(column) ? mark : "")),
+    TEMPLATE_COLUMNS.map((column) =>
+      t(`common:uploadTemplate:columns:${column}`, { lng: language })
+    ),
+    TEMPLATE_COLUMNS.map((column) =>
+      t(`common:uploadTemplate:examples:${column}`, { lng: language })
+    ),
+  ];
 };
 
 export const buildPolygonValidationSheets = async (
@@ -138,7 +144,7 @@ export const buildPolygonValidationSheets = async (
     })
   );
 
-  const templateHeadersRows = await loadTemplateHeaderRows(language);
+  const templateHeadersRows = exportTemplateRows(t, language);
 
   const validPolygonsHeaders: Cell[][] = [[], [], []];
   validPolygonsHeaders[0].push(...templateHeadersRows[0]);
@@ -202,7 +208,7 @@ export const buildLayerSheets = async (
     }),
   ]);
 
-  const templateHeadersRows = await loadTemplateHeaderRows(language);
+  const templateHeadersRows = exportTemplateRows(t, language);
 
   // All 3 rows: an upload skips them, so the first farm must start on row 4
   const resultsHeaders: Cell[][] = [[], [], []];

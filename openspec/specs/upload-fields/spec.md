@@ -197,7 +197,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Create a custom field
 
-`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, or is already used in the country's file, by an enabled or disabled field. The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included.
+`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's file, by an enabled or disabled field, or equals, as the reader compares headers, the Spanish or English label of another field. The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included.
 
 #### Scenario: Create a certification field
 
@@ -208,6 +208,11 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 - **WHEN** CO has a disabled custom field `lote` labelled "Lote de cosecha" and a CO admin creates a field labelled "Lote"
 - **THEN** the new field gets `id: "lote_2"` and `lote` is unchanged
+
+#### Scenario: Key equal to another field's label
+
+- **WHEN** CO has a custom field `variedad` labelled "Variedades" and a CO admin creates a field labelled "Variedades de café"
+- **THEN** the new field gets `id: "variedad_2"`, not `variedades`
 
 #### Scenario: Eleventh custom field
 
@@ -235,7 +240,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 #### Scenario: Restoring a default label another field uses
 
-- **WHEN** CO renamed `region` to "Departamento", created a field labelled "Región", and an admin puts `region` with `label: null`
+- **WHEN** CO's `fields.json`, written on the share by hand, renames `region` to "Departamento" and has a custom field labelled "Región", and an admin puts `region` with `label: null`
 - **THEN** the response is 400 naming that field and the file is unchanged
 
 #### Scenario: Disable association
@@ -274,7 +279,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Rules shared by the field admin routes
 
-Labels SHALL have `es` and `en` of 1 to 60 characters after trimming, and examples 1 to 100. A body that breaks a shape rule (an empty or too long label, an unknown type, an unknown property) SHALL be rejected with 422 and nothing SHALL be written. A label SHALL NOT equal, ignoring case and surrounding spaces, the Spanish or English label of another field of the country: that SHALL be rejected with 400 naming the other field.
+Labels SHALL have `es` and `en` of 1 to 60 characters after trimming, and examples 1 to 100. A body that breaks a shape rule (an empty or too long label, an unknown type, an unknown property) SHALL be rejected with 422 and nothing SHALL be written. Labels SHALL be compared as the Excel reader compares headers: ignoring case, surrounding spaces and repeated inner spaces. A label SHALL NOT equal the Spanish or English label of another field of the country: that SHALL be rejected with 400 naming the other field. A label SHALL NOT equal the key of another custom field of the country, since the reader also recognizes a custom field by its key: that SHALL be rejected with 400 naming that field. A label SHALL NOT contain a line break, since the reader reads each line of a header as a name of its own: that SHALL be rejected with 400. A label SHALL NOT equal a fixed Spanish or English header the Excel reader always recognizes (the headers of the template's 19 columns before per-country fields, and the old template's "País" / "Country") unless it is a header of the field's own column: that SHALL be rejected with 400 naming the field that header belongs to. A test SHALL check that the API's list of fixed headers equals the web reader's.
 
 Every write SHALL go through the storage module under its lock. It SHALL keep every other entry of `fields.json` exactly as stored, unknown properties included. When the country has no file, the first write SHALL store every core and builtin field explicitly in the default order. When the file can't be read, isn't a JSON list or is invalid, a write SHALL be rejected with 409 saying it must be fixed on the share, and the file SHALL NOT be changed. The storage module SHALL NOT write a file that its own validation would reject. After a write, `GET /fields` SHALL return the new configuration on the next call.
 
@@ -292,6 +297,36 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 - **WHEN** a CO admin creates a field labelled "Región"
 - **THEN** the response is 400 naming `region`, and nothing is written
+
+#### Scenario: A label that is another field's fixed header
+
+- **WHEN** CO renamed `association` to "Cooperativa" and a CO admin creates a field labelled "Asociación", or labelled "  país "
+- **THEN** the response is 400 naming `association` (or `country`), and nothing is written
+
+#### Scenario: A builtin keeps its own fixed header
+
+- **WHEN** a CO admin puts `region` with `label: {"es": "Región", "en": "Region"}`
+- **THEN** the label is saved
+
+#### Scenario: Inner spaces
+
+- **WHEN** CO has a custom field labelled "Lote A" and a CO admin creates a field labelled "Lote  A"
+- **THEN** the response is 400 naming the first field
+
+#### Scenario: A label that is another field's key
+
+- **WHEN** CO has the custom field `lote` relabelled "Parcela", and a CO admin creates a field labelled "Lote"
+- **THEN** the response is 400 naming `lote`, and nothing is written
+
+#### Scenario: A field keeps its own key as a label
+
+- **WHEN** a CO admin puts the custom field `lote` with the label "lote"
+- **THEN** the label is saved
+
+#### Scenario: A label with a line break
+
+- **WHEN** a CO admin creates a field labelled "Lote\nA"
+- **THEN** the response is 400, and nothing is written
 
 ### Requirement: Fields administration UI
 

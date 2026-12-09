@@ -4,8 +4,13 @@ import { formatDeclaredNumber } from "@/utils/numbers";
 
 export type FieldValue = { text: string; href: string | null };
 
+// `new URL` repairs `https:x`, `http:/x` and backslashes, while the API's `urlparse`
+// (apps/api/app/utils/url.py) leaves the host empty, so require `//` and a host first.
+const HTTP_AUTHORITY = /^https?:\/\/[^/?#]/i;
+
 /** True only for an absolute `http` or `https` URL: the values are user-uploaded. */
 export const isHttpUrl = (text: string): boolean => {
+  if (!HTTP_AUTHORITY.test(text)) return false;
   try {
     const url = new URL(text);
     return (url.protocol === "http:" || url.protocol === "https:") && url.host !== "";

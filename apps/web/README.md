@@ -234,7 +234,7 @@ pnpm test:watch   # re-runs the affected tests on save
   - the upload-file helpers (`files.ts`).
 - **What they cover:**
   - the formatting and domain helpers in `src/utils/`;
-  - upload validation and the real upload templates in `public/files/`;
+  - upload validation and the default upload templates, kept as fixtures in `src/test/fixtures/upload-templates/` (the downloadable ones are generated in the browser);
   - en/es translation parity, and that every literal translation key in the code
     (`"namespace:key"`) names a text of that namespace (`src/locales/usedKeys.test.ts`);
   - the hooks that read `DataContext`;

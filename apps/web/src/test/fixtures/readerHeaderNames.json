@@ -1,0 +1,82 @@
+{
+  "id": [
+    "id",
+    "id"
+  ],
+  "producerName": [
+    "nombre productor",
+    "producer name"
+  ],
+  "productionDate": [
+    "fecha producción",
+    "production date"
+  ],
+  "productionDateEnd": [
+    "fecha fin producción",
+    "production end date"
+  ],
+  "productionQuantity": [
+    "cantidad producción",
+    "production quantity"
+  ],
+  "productionQuantityUnit": [
+    "unidad cantidad producción",
+    "production measurement unit"
+  ],
+  "region": [
+    "región",
+    "region"
+  ],
+  "country": [
+    "país",
+    "country"
+  ],
+  "coordinatesFormat": [
+    "formato coordenadas",
+    "coordinates format"
+  ],
+  "geometryType": [
+    "tipo geometría",
+    "geometry type"
+  ],
+  "farmCoordinates": [
+    "coordenadas finca",
+    "land coordinates"
+  ],
+  "area": [
+    "superficie [hectáreas]",
+    "area [hectares]"
+  ],
+  "cropType": [
+    "tipo de cultivo",
+    "crop type"
+  ],
+  "association": [
+    "asociación",
+    "cooperative"
+  ],
+  "documentName1": [
+    "nombre documento 1",
+    "document name 1"
+  ],
+  "documentUrl1": [
+    "enlace documento 1",
+    "document link 1"
+  ],
+  "documentName2": [
+    "nombre documento 2",
+    "document name 2"
+  ],
+  "documentUrl2": [
+    "enlace documento 2",
+    "document link 2"
+  ],
+  "documentName3": [
+    "nombre documento 3",
+    "document name 3"
+  ],
+  "documentUrl3": [
+    "enlace documento 3",
+    "document link 3"
+  ]
+}

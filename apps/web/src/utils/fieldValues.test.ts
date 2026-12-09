@@ -2,11 +2,25 @@ import { describe, expect, it } from "vitest";
 import { formatFieldValue, isHttpUrl } from "./fieldValues";
 
 describe("isHttpUrl", () => {
-  it.each(["https://example.org/a", "http://example.org"])("accepts %s", (url) => {
+  it.each([
+    "https://example.org/a",
+    "http://example.org",
+    "HTTPS://example.org/x?y=1#z",
+  ])("accepts %s", (url) => {
     expect(isHttpUrl(url)).toBe(true);
   });
 
-  it.each(["javascript:alert(1)", "ftp://example.org", "example.org", "https://", ""])(
+  it.each([
+    "javascript:alert(1)",
+    "ftp://example.org",
+    "example.org",
+    "https://",
+    "",
+    "https:example.org",
+    "http:/example.org",
+    "https:\\\\example.org",
+    "https:///x",
+  ])(
     "rejects %j",
     (text) => {
       expect(isHttpUrl(text)).toBe(false);
@@ -47,7 +61,7 @@ describe("formatFieldValue", () => {
     });
   });
 
-  it.each(["javascript:alert(1)", "ftp://example.org", "example.org"])(
+  it.each(["javascript:alert(1)", "ftp://example.org", "example.org", "https:x"])(
     "does not link %s",
     (text) => {
       expect(formatFieldValue(text, "link", "es")).toEqual({ text, href: null });

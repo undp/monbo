@@ -6,6 +6,8 @@ import * as XLSX from "xlsx";
 import { importGeoFile } from "@/api/farms";
 import { getCountries } from "@/api/countries";
 import { getUploadFields } from "@/api/uploadFields";
+import { getLayerCategories } from "@/api/layerCategories";
+import { getMaps } from "@/api/layerAnalysis";
 import DataProvider, {
   DataContext,
   resetDataStoreForTests,
@@ -13,20 +15,27 @@ import DataProvider, {
 import { createTestI18n } from "@/test/i18n";
 import type { ImportedFile } from "@/interfaces/Farm";
 import { deferred } from "@/test/deferred";
-import { readPublicFile, toFile } from "@/test/files";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { renderHookWithData } from "@/test/renderWithData";
-import { getUploadFileTemplatePath } from "@/utils/excel";
 import type { FarmRow } from "@/interfaces/FarmRow";
+import type { UploadField } from "@/interfaces/UploadField";
+import { defaultUploadFields } from "@/test/uploadFields";
 import {
   canAttachExcel,
   isUploadable,
   rereadSources,
   sourceErrors,
+  sourceListedRows,
 } from "@/utils/uploadSources";
 import { useUploadSources } from "./useUploadSources";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
 vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
+vi.mock("@/api/layerCategories", () => ({ getLayerCategories: vi.fn() }));
+vi.mock("@/api/layerAnalysis", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/layerAnalysis")>()),
+  getMaps: vi.fn(),
+}));
 vi.mock("@/api/farms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/farms")>()),
   importGeoFile: vi.fn(),
@@ -104,7 +113,7 @@ const COLOMBIAN_PLACEMARK: ImportedFile = {
 
 /** The production Excel (option 3's template) with one row, F-1. */
 const productionExcel = () => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(
@@ -117,7 +126,7 @@ const productionExcel = () => {
 
 /** An Excel of two farms: the first has malformed coordinates, the second is valid. */
 const invalidThenValidExcel = () => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const row = (id: string, coordinates: string) => [
@@ -409,5 +418,122 @@ describe("useUploadSources, kept for the flow", () => {
 
     const local = await renderUpload("CR");
     expect(local.result.current.sources).toEqual([]);
+  });
+});
+
+describe("useUploadSources and the country's upload fields", () => {
+  const MISSING_RFA =
+    "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.";
+  const COLOMBIA_FIELDS: UploadField[] = [
+    ...defaultUploadFields,
+    {
+      kind: "custom",
+      id: "rfa",
+      type: "text",
+      label: { es: "Certificación RFA", en: "RFA certification" },
+      enabled: true,
+      required: true,
+      inReport: true,
+      example: null,
+    },
+  ];
+
+  // Two valid farms in the default template, which has no "Certificación RFA" column
+  const defaultTemplateExcel = () => {
+    const workbook = invalidThenValidExcel();
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    XLSX.utils.sheet_add_aoa(
+      sheet,
+      [
+        [
+          "F-1", "Ana Pérez", new Date(2024, 10, 25), null, 48.5, "kg", "Alajuela",
+          "GeoJSON", "Polygon", "[[[-84.37,10.14],[-84.36,10.14],[-84.36,10.15],[-84.37,10.14]]]", 6.71, "Café",
+        ],
+      ],
+      { origin: "A4", cellDates: true }
+    );
+    return toFile(
+      XLSX.write(workbook, { type: "array", bookType: "xlsx" }),
+      "datos.xlsx"
+    );
+  };
+
+  let colombia: ReturnType<typeof deferred<UploadField[]>>;
+
+  const mount = async () => {
+    const i18n = await createTestI18n("es");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <I18nextProvider i18n={i18n}>
+        <DataProvider locale="es">{children}</DataProvider>
+      </I18nextProvider>
+    );
+    return renderHook(
+      () => {
+        const context = useContext(DataContext);
+        return { context, upload: useUploadSources(context.selectedCountry) };
+      },
+      { wrapper }
+    );
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    resetDataStoreForTests();
+    vi.mocked(getCountries).mockResolvedValue([{ code: "EC" }, { code: "CO" }]);
+    vi.mocked(getMaps).mockResolvedValue([]);
+    vi.mocked(getLayerCategories).mockResolvedValue([]);
+    colombia = deferred<UploadField[]>();
+    vi.mocked(getUploadFields).mockImplementation((country) =>
+      country === "CO" ? colombia.promise : Promise.resolve(defaultUploadFields)
+    );
+  });
+
+  it("waits for the new country's fields, then reads the file with them and keeps the deleted rows", async () => {
+    const { result } = await mount();
+    act(() => result.current.context.setSelectedCountry("EC"));
+    await waitFor(() => expect(result.current.context.uploadFields).not.toBeNull());
+    await act(() => result.current.upload.addExcelFiles([defaultTemplateExcel()]));
+    act(() => result.current.upload.removeRow(result.current.upload.sources[0], 0));
+    const [listed] = result.current.upload.sources;
+    expect(isUploadable(listed)).toBe(true);
+    expect(sourceListedRows(listed)).toHaveLength(1);
+    expect(result.current.upload.reading).toBe(false);
+    vi.mocked(rereadSources).mockClear();
+
+    act(() => result.current.context.setSelectedCountry("CO"));
+
+    // Colombia's fields haven't arrived: nothing is read again and the list can't be sent
+    expect(result.current.upload.reading).toBe(true);
+    expect(rereadSources).not.toHaveBeenCalled();
+
+    await act(async () => colombia.resolve(COLOMBIA_FIELDS));
+    await waitFor(() => expect(result.current.upload.reading).toBe(false));
+
+    const [reread] = result.current.upload.sources;
+    expect(sourceErrors(reread)).toEqual([MISSING_RFA]);
+    expect(isUploadable(reread)).toBe(false);
+    expect(sourceListedRows(reread)).toHaveLength(1);
+  });
+
+  it("reads a file added while the fields load again once they arrive", async () => {
+    const { result } = await mount();
+    act(() => result.current.context.setSelectedCountry("CO"));
+    expect(result.current.context.uploadFields).toBeNull();
+
+    await act(() => result.current.upload.addExcelFiles([defaultTemplateExcel()]));
+    expect(result.current.upload.reading).toBe(true);
+    expect(sourceErrors(result.current.upload.sources[0])).toEqual([]);
+
+    await act(async () => colombia.resolve(COLOMBIA_FIELDS));
+    await waitFor(() => expect(result.current.upload.reading).toBe(false));
+
+    expect(sourceErrors(result.current.upload.sources[0])).toEqual([MISSING_RFA]);
+  });
+
+  it("is not reading while the fields load if the list is empty", async () => {
+    const { result } = await mount();
+    act(() => result.current.context.setSelectedCountry("CO"));
+
+    expect(result.current.upload.reading).toBe(false);
   });
 });

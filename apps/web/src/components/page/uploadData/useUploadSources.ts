@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { DataContext, readFlowGeneration } from "@/context/DataContext";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
 import {
   GeoSource,
@@ -41,7 +42,9 @@ export const useUploadSources = (
   const { openSnackbar } = useContext(SnackbarContext);
   const { t, i18n } = useTranslation();
 
-  const context = { t, language: i18n.language, selectedCountry };
+  const { fields, loading: fieldsLoading } = useUploadFields();
+
+  const context = { t, language: i18n.language, selectedCountry, fields };
   // The context as it is now, for a read that ends after a render changed it
   const contextRef = useRef(context);
   useEffect(() => {
@@ -141,17 +144,20 @@ export const useUploadSources = (
   const detach = (source: GeoSource) => replace(detachExcel(source));
 
   // A file's farms are checked against the country selected when it is read
-  // (`readFor`). When the user changes the country in the header, every listed
-  // file read for another one is read again, so a file with farms in another
-  // country stops being uploadable. A source the user edits meanwhile (an Excel
+  // (`readFor`) and read with that country's upload fields (`readWith`). When the
+  // user changes the country in the header, every listed file read for another
+  // one is read again, so a file with farms in another country stops being
+  // uploadable. The new country's fields arrive later: until then nothing is read
+  // again, and `reading` keeps the list from being sent. A source the user edits meanwhile (an Excel
   // detached, a manual farm saved) keeps its edit: a result only replaces the
   // very version that was read, and an edited file still read for another
   // country is read again on the next run.
   const rereading = useRef(new Set<string>());
   useEffect(() => {
+    if (fieldsLoading) return;
     const stale = sources.filter(
       (source) =>
-        !isReadForCountry(source, selectedCountry) &&
+        !isReadForCountry(source, selectedCountry, fields) &&
         !rereading.current.has(source.key)
     );
     if (stale.length === 0) return;
@@ -161,7 +167,7 @@ export const useUploadSources = (
       stale.forEach((source) => rereading.current.delete(source.key));
       setReading((count) => count - 1);
     };
-    rereadSources(stale, { t, language: i18n.language, selectedCountry })
+    rereadSources(stale, { t, language: i18n.language, selectedCountry, fields })
       .then((reread) => {
         done();
         setSources((current) =>
@@ -178,7 +184,16 @@ export const useUploadSources = (
         console.error(error);
         done();
       });
-  }, [sources, setSources, selectedCountry, t, i18n.language, notifyErrors]);
+  }, [
+    sources,
+    setSources,
+    selectedCountry,
+    fields,
+    fieldsLoading,
+    t,
+    i18n.language,
+    notifyErrors,
+  ]);
 
   const remove = (source: UploadSource) =>
     setSources((current) => current.filter((item) => item.key !== source.key));
@@ -207,10 +222,15 @@ export const useUploadSources = (
 
   return {
     sources,
-    // Also while a file is still to be read again for the selected country
+    // Also while a file is still to be read again for the selected country, and
+    // while that country's fields load
     reading:
       reading > 0 ||
-      sources.some((source) => !isReadForCountry(source, selectedCountry)),
+      sources.some(
+        (source) =>
+          !isReadForCountry(source, selectedCountry, fields, fieldsLoading) ||
+          (fieldsLoading && source.kind !== "manual")
+      ),
     addExcelFiles,
     addGeoFiles,
     addGeoFileWithExcel,
