@@ -40,6 +40,8 @@ import { AnalysisScopeStats } from "./AnalysisScopeStats";
 import { groupLayersByCategory } from "@/utils/layerResults";
 import { analysisExclusions } from "@/utils/analysisExclusions";
 import { newAnalysisRun } from "@/utils/analysisRun";
+import { ActionModal } from "@/components/reusable/Modals/ActionModal";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -85,6 +87,8 @@ export function TerritorialAnalysisLayersPageContent() {
     setAnalysisOutdated,
     setReportGenerationParams,
     refreshAvailableMaps,
+    resultComments,
+    setResultComments,
   } = useContext(DataContext);
   const { t, i18n } = useTranslation();
 
@@ -325,7 +329,12 @@ export function TerritorialAnalysisLayersPageContent() {
         setReportGenerationParams(initialReportGenerationParams);
         // The draft was analysed: the page now starts from the results. A
         // recalculation re-ran the analysed choices, so a pending draft stays.
-        if (mode === "draft") setAnalysisDraft(null);
+        // The comments justified the results that were just replaced; a
+        // recalculation keeps them: the choices are the same.
+        if (mode === "draft") {
+          setAnalysisDraft(null);
+          setResultComments({});
+        }
         setAnalysisOutdated(false);
         router.push(localizedPath("/territorial-analysis", i18n.language));
         openSnackbar({
@@ -354,6 +363,7 @@ export function TerritorialAnalysisLayersPageContent() {
       setTerritorialAnalysisParams,
       setReportGenerationParams,
       setAnalysisDraft,
+      setResultComments,
       setAnalysisOutdated,
       analysisOutdated,
       openSnackbar,
@@ -413,7 +423,17 @@ export function TerritorialAnalysisLayersPageContent() {
     performAnalysis,
   ]);
 
-  const onAnalyze = useCallback(() => setAnalysisMode("draft"), []);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const commentCount = Object.keys(resultComments).length;
+  const onAnalyze = useCallback(
+    () => (commentCount > 0 ? setConfirmingDiscard(true) : setAnalysisMode("draft")),
+    [commentCount]
+  );
+  const onConfirmDiscard = useCallback(() => {
+    setConfirmingDiscard(false);
+    setAnalysisMode("draft");
+  }, []);
+  const onCancelDiscard = useCallback(() => setConfirmingDiscard(false), []);
 
   // After a validation the polygons are seen with their status; uploaded here,
   // in the list they came from.
@@ -541,6 +561,31 @@ export function TerritorialAnalysisLayersPageContent() {
           disabled: !canAnalyze,
           icon: "forward",
         }}
+      />
+
+      <ActionModal
+        isOpen={confirmingDiscard}
+        handleClose={onCancelDiscard}
+        maxWidth="sm"
+        icon={<WarningAmberRoundedIcon />}
+        tone="warn"
+        title={t("territorialAnalysis:uploadDataPage:discardComments:title")}
+        description={t("territorialAnalysis:uploadDataPage:discardComments:description", {
+          count: commentCount,
+        })}
+        actions={[
+          {
+            title: t("territorialAnalysis:uploadDataPage:discardComments:cancel"),
+            handler: onCancelDiscard,
+            variant: "outlined",
+          },
+          {
+            title: t("territorialAnalysis:uploadDataPage:discardComments:confirm"),
+            handler: onConfirmDiscard,
+            variant: "contained",
+            color: "error",
+          },
+        ]}
       />
     </FlowPage>
   );

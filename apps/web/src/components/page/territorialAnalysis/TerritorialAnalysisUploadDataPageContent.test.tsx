@@ -94,6 +94,7 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     await waitFor(() => expect(context.setFarmsData).toHaveBeenCalled());
     expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
     expect(context.setTerritorialAnalysisResults).toHaveBeenCalledWith(null);
+    expect(context.setResultComments).toHaveBeenCalledWith({});
     expect(context.setAnalysisOutdated).toHaveBeenCalledWith(false);
     expect(context.setReportGenerationParams).toHaveBeenCalledWith(
       expect.objectContaining({ seeded: false, selectedFarms: [] })
@@ -117,6 +118,7 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     expect(context.setFarmsData).not.toHaveBeenCalled();
     expect(context.setPolygonsValidationResults).not.toHaveBeenCalled();
     expect(context.setTerritorialAnalysisResults).not.toHaveBeenCalled();
+    expect(context.setResultComments).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith("/territorial-analysis/layers");
   });
 

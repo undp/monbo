@@ -12,6 +12,13 @@
     "chooseLayers": "Choose layers",
     "analyze": "Analyze",
     "noLayerReason": "Choose at least one layer.",
+    "discardComments": {
+      "title": "Comments will be discarded",
+      "description_one": "{{count}} polygon has a comment. A new analysis changes the results they justify, so they will be deleted.",
+      "description_other": "{{count}} polygons have a comment. A new analysis changes the results they justify, so they will be deleted.",
+      "cancel": "Cancel",
+      "confirm": "Analyze and discard"
+    },
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",

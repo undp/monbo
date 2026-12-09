@@ -37,6 +37,7 @@
     "title": "¿Quitar {{id}}?",
     "description": "Se quita de la lista y de los resultados. Sus superposiciones con otros polígonos dejan de contar.",
     "confirm": "Quitar",
+    "commentDiscarded": "También se descarta su comentario.",
     "done": "{{id}} se quitó de la lista"
   },
   "uploadDataPage": {

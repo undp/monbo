@@ -340,16 +340,90 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     expect(context.setTerritorialAnalysisParams).not.toHaveBeenCalled();
   });
 
-  it("recalculates an outdated analysis on opening", async () => {
+  it("recalculates an outdated analysis on opening, keeping the comments", async () => {
     vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
     sessionStorage.setItem("monbo.selectedCountry", "CO");
-    await renderPage({
+    const context = await renderPage({
       farmsData: farms,
       analysisOutdated: true,
+      resultComments: { F01: "a" },
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
     });
 
     await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(context.setTerritorialAnalysisResults).toHaveBeenCalled()
+    );
+    expect(context.setResultComments).not.toHaveBeenCalled();
+  });
+
+  describe("comments on a new analysis", () => {
+    const withComments = (comments: Record<string, string>) => {
+      vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
+      sessionStorage.setItem("monbo.selectedCountry", "CO");
+      return renderPage({
+        resultComments: comments,
+        territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
+      });
+    };
+    const analyzeButton = () => screen.getByRole("button", { name: "Analizar" });
+
+    it("warns before analysing and sends no request until the user confirms", async () => {
+      const context = await withComments({ F01: "a", F02: "b", F03: "c" });
+
+      fireEvent.click(analyzeButton());
+      await settle();
+
+      const dialog = screen.getByRole("dialog", { name: "Se descartarán los comentarios" });
+      expect(within(dialog).getByText(/Hay 3 polígonos con comentario/)).toBeTruthy();
+      expect(analyzeLayers).not.toHaveBeenCalled();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Analizar y descartar" }));
+
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(context.setResultComments).toHaveBeenCalledWith({}));
+    });
+
+    it("says it in the singular for one comment", async () => {
+      await withComments({ F01: "a" });
+
+      fireEvent.click(analyzeButton());
+
+      expect(await screen.findByText(/Hay 1 polígono con comentario/)).toBeTruthy();
+    });
+
+    it("changes nothing when the user cancels", async () => {
+      const context = await withComments({ F01: "a" });
+
+      fireEvent.click(analyzeButton());
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+      await settle();
+
+      expect(analyzeLayers).not.toHaveBeenCalled();
+      expect(context.setResultComments).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("keeps the comments when the analysis fails", async () => {
+      const context = await withComments({ F01: "a" });
+      vi.mocked(analyzeLayers).mockRejectedValue(new Error("down"));
+
+      fireEvent.click(analyzeButton());
+      fireEvent.click(await screen.findByRole("button", { name: "Analizar y descartar" }));
+
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(context.setResultComments).not.toHaveBeenCalled();
+    });
+
+    it("analyses at once, with no dialog, when there are no comments", async () => {
+      await withComments({});
+
+      fireEvent.click(analyzeButton());
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
+    });
   });
 
   it("keeps a pending draft through a recalculation", async () => {

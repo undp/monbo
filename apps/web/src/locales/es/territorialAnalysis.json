@@ -12,6 +12,13 @@
     "chooseLayers": "Elegir capas",
     "analyze": "Analizar",
     "noLayerReason": "Elige al menos una capa.",
+    "discardComments": {
+      "title": "Se descartarán los comentarios",
+      "description_one": "Hay {{count}} polígono con comentario. Un análisis nuevo cambia los resultados que justifican, así que se borrarán.",
+      "description_other": "Hay {{count}} polígonos con comentario. Un análisis nuevo cambia los resultados que justifican, así que se borrarán.",
+      "cancel": "Cancelar",
+      "confirm": "Analizar y descartar"
+    },
     "mapSelectionStep": {
       "stepTitle": "Capas para el análisis",
       "subtitle": "Agrupadas por categoría. Las definió el equipo de {{country}}.",
