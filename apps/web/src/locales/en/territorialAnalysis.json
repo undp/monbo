@@ -100,7 +100,8 @@
   "layerOpacity": "Layer opacity",
   "farmDetails": {
     "title": "Polygon details",
-    "close": "Close details"
+    "close": "Close details",
+    "document": "Document {{number}}"
   },
   "mapFilters": "Filter by result",
   "footer": {

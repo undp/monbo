@@ -100,7 +100,8 @@
   "layerOpacity": "Opacidad de la capa",
   "farmDetails": {
     "title": "Detalle del polígono",
-    "close": "Cerrar detalle"
+    "close": "Cerrar detalle",
+    "document": "Documento {{number}}"
   },
   "mapFilters": "Filtrar por resultado",
   "footer": {
