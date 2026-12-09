@@ -16,9 +16,16 @@ interface Props {
 /**
  * A polygon's comment in the results table: "+ Agregar" without one, and a message
  * icon with one, whose tooltip (on hover and on focus) reads the whole comment. It
- * stays one line high whatever the comment says: the table measures its rows.
+ * stays one line high whatever the comment says: the table measures its rows. The
+ * control is centred in its cell.
  */
-export const ResultCommentCell: React.FC<Props> = ({ farmId, comment, onEdit }) => {
+export const ResultCommentCell: React.FC<Props> = ({ farmId, comment, onEdit }) => (
+  <Box sx={{ display: "flex", justifyContent: "center" }}>
+    <CommentControl farmId={farmId} comment={comment} onEdit={onEdit} />
+  </Box>
+);
+
+const CommentControl: React.FC<Props> = ({ farmId, comment, onEdit }) => {
   const { t } = useTranslation();
 
   if (!comment) {

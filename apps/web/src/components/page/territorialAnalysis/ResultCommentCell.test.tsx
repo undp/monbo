@@ -6,7 +6,7 @@ import { ResultCommentCell } from "./ResultCommentCell";
 
 const renderCell = async (comment: string | undefined) => {
   const i18n = await createTestI18n("es");
-  render(
+  return render(
     <I18nextProvider i18n={i18n}>
       <ResultCommentCell farmId="A&B" comment={comment} onEdit={vi.fn()} />
     </I18nextProvider>
@@ -24,5 +24,16 @@ describe("ResultCommentCell", () => {
     await renderCell("Nota");
 
     expect(screen.getByRole("button", { name: "Editar comentario del polígono A&B" })).toBeTruthy();
+  });
+
+  it.each([
+    ["add", undefined],
+    ["edit", "Nota"],
+  ])("centres the %s button in its cell", async (_, comment) => {
+    const { container } = await renderCell(comment);
+
+    expect(getComputedStyle(container.firstElementChild as Element).justifyContent).toBe(
+      "center"
+    );
   });
 });
