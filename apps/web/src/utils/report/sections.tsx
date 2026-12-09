@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   LayerAnalysisMapResults,
   MapData,
@@ -52,6 +53,8 @@ import {
 } from "./assets";
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
+import { customFieldValues, reportFieldPlan } from "./farmFields";
+import type { UploadField } from "@/interfaces/UploadField";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
 import { getCountryName } from "@/utils/countries";
 import { countryAlertNote, countryAlertText } from "@/utils/countryAlerts";
@@ -187,13 +190,17 @@ export const CoverPage = ({
   t,
   language,
   run,
+  uploadFields,
 }: {
   farmsData: FarmData[];
   groups: LayerGroup<ReportLayer>[];
   t: TFunction;
   language: string;
   run: AnalysisRun;
+  /** The country's upload fields: whether the association is in the report. */
+  uploadFields?: UploadField[] | null;
 }) => {
+  const plan = reportFieldPlan(uploadFields, language);
   const associationText = getCommaSeparatedUniqueTexts(
     pluck(farmsData, "association")
   );
@@ -203,7 +210,14 @@ export const CoverPage = ({
     )
   );
   const details = [
-    [t("reportGeneration:words:association"), associationText],
+    ...(plan.association.inReport
+      ? [
+          [
+            plan.association.label ?? t("reportGeneration:words:association"),
+            associationText,
+          ],
+        ]
+      : []),
     [t("reportGeneration:phrases:originCountry"), countryText],
     [
       t("reportGeneration:traceability:analysisDate"),
@@ -301,14 +315,40 @@ const DataItem = ({
   note,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   note?: string;
 }) => (
   <View style={styles.dataItem}>
     <Text style={styles.lightText}>{label}</Text>
-    <Text style={styles.boldText}>{value}</Text>
+    {typeof value === "string" ? (
+      <Text style={styles.boldText}>{value}</Text>
+    ) : (
+      value
+    )}
     {note && <Text style={styles.smallLightText}>{note}</Text>}
   </View>
+);
+
+const CustomLink = ({
+  url,
+  showLinks,
+}: {
+  url: string;
+  showLinks: boolean;
+}) => (
+  <>
+    {referenceLines(url).map((line, index) =>
+      showLinks ? (
+        <Link key={index} src={url} style={styles.blueLink}>
+          {line}
+        </Link>
+      ) : (
+        <Text key={index} style={styles.boldText}>
+          {line}
+        </Text>
+      )
+    )}
+  </>
 );
 
 const countryAlertLine = (alert: CountryAlert, t: TFunction) =>
@@ -392,6 +432,7 @@ export const FarmSheetPage = ({
   runId,
   showLinks = true,
   countryAlert = null,
+  uploadFields,
 }: {
   farm: FarmData;
   groups: LayerGroup<ReportLayer>[];
@@ -402,7 +443,10 @@ export const FarmSheetPage = ({
   showLinks?: boolean;
   /** The farm's country alert from the analysis's validation, when it had one. */
   countryAlert?: CountryAlert | null;
+  /** The country's upload fields: what the sheet prints of the farm's own data. */
+  uploadFields?: UploadField[] | null;
 }) => {
+  const plan = reportFieldPlan(uploadFields, language);
   const results = groups.map(({ category, layers }) => ({
     category,
     layers: layers.map((layer) => ({
@@ -428,8 +472,9 @@ export const FarmSheetPage = ({
     !!farm.producerId && !!farm.producer
       ? `${farm.producerId} / ${farm.producer}`
       : farm.producerId || farm.producer || t("common:na");
-  const place =
-    !!farm.country && !!farm.region
+  const place = !plan.region.inReport
+    ? (farm.country && countryName(farm.country, language)) || t("common:na")
+    : !!farm.country && !!farm.region
       ? `${countryName(farm.country, language)} / ${farm.region}`
       : (farm.country && countryName(farm.country, language)) ||
         farm.region ||
@@ -466,9 +511,14 @@ export const FarmSheetPage = ({
             value={formatProductionPeriod(farm.productionPeriod, language, t)}
           />
           <DataItem
-            label={`${t("reportGeneration:attributes:country")} / ${t(
-              "reportGeneration:attributes:region"
-            )}`}
+            label={
+              plan.region.inReport
+                ? `${t("reportGeneration:attributes:country")} / ${
+                    plan.region.label ??
+                    t("reportGeneration:attributes:region")
+                  }`
+                : t("reportGeneration:attributes:country")
+            }
             value={place}
             note={
               countryAlert ? countryAlertLine(countryAlert, t) : undefined
@@ -485,6 +535,21 @@ export const FarmSheetPage = ({
                 : undefined
             }
           />
+          {customFieldValues(farm, plan, language).map(
+            ({ field, label, value }) => (
+              <DataItem
+                key={field.id}
+                label={label}
+                value={
+                  value.kind === "link" ? (
+                    <CustomLink url={value.url} showLinks={showLinks} />
+                  ) : (
+                    value.text
+                  )
+                }
+              />
+            )
+          )}
         </View>
       </View>
 
@@ -500,39 +565,41 @@ export const FarmSheetPage = ({
         </Link>
       </View>
 
-      <View style={[styles.card, styles.cardRow]}>
-        <Text style={styles.sectionTitleText}>
-          {t("reportGeneration:words:documentation")}
-        </Text>
-        <View style={styles.documents}>
-          {farm.documents.map((document, index) =>
-            showLinks ? (
-              <Link
-                key={`${farm.id}-document-${index}-link`}
-                src={document.url}
-                style={styles.blueLink}
-              >
-                {document.name ??
-                  t("reportGeneration:farmSheet:document", {
-                    number: index + 1,
-                  })}
-              </Link>
-            ) : (
-              <Text key={`${farm.id}-document-${index}-text`}>
-                {document.name ??
-                  t("reportGeneration:farmSheet:document", {
-                    number: index + 1,
-                  })}
+      {plan.documents.inReport && (
+        <View style={[styles.card, styles.cardRow]}>
+          <Text style={styles.sectionTitleText}>
+            {t("reportGeneration:words:documentation")}
+          </Text>
+          <View style={styles.documents}>
+            {farm.documents.map((document, index) =>
+              showLinks ? (
+                <Link
+                  key={`${farm.id}-document-${index}-link`}
+                  src={document.url}
+                  style={styles.blueLink}
+                >
+                  {document.name ??
+                    t("reportGeneration:farmSheet:document", {
+                      number: index + 1,
+                    })}
+                </Link>
+              ) : (
+                <Text key={`${farm.id}-document-${index}-text`}>
+                  {document.name ??
+                    t("reportGeneration:farmSheet:document", {
+                      number: index + 1,
+                    })}
+                </Text>
+              )
+            )}
+            {!farm.documents.length && (
+              <Text style={styles.lightText}>
+                {t("reportGeneration:phrases:noDocumentation")}
               </Text>
-            )
-          )}
-          {!farm.documents.length && (
-            <Text style={styles.lightText}>
-              {t("reportGeneration:phrases:noDocumentation")}
-            </Text>
-          )}
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       <View style={styles.resultsHeader}>
         <Text style={styles.sectionHeadingText}>
