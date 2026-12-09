@@ -88,6 +88,12 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
       component="section"
       aria-label={t("territorialAnalysis:farmDetails.title")}
       sx={{
+        // Shares the sidebar with the farm list: it scrolls rather than push the
+        // layer result, or the list, out of view.
+        flex: "0 1 auto",
+        minHeight: 0,
+        maxHeight: "60%",
+        overflowY: "auto",
         padding: "10px 14px",
         borderTop: `1px solid ${FLOW_COLORS.line}`,
         fontSize: FONT_SIZE.sm,
