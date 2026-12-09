@@ -116,7 +116,7 @@ describe("FieldFormDialog", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("edits a custom field: type and key shown, not editable, and its switches kept", async () => {
+  it("edits a custom field: type and key shown, not editable, and no switches sent", async () => {
     const field = makeCustomField({ required: true, inReport: false });
     vi.mocked(updateAdminField).mockResolvedValue(field);
     await renderDialog(field);
@@ -130,8 +130,6 @@ describe("FieldFormDialog", () => {
       expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
         label: { es: "Certificación RFA", en: "RFA seal" },
         example: { es: "Sí", en: "Yes" },
-        required: true,
-        inReport: false,
       })
     );
     expect(onSaved).toHaveBeenCalledWith(field, false);
@@ -144,5 +142,30 @@ describe("FieldFormDialog", () => {
     expect(screen.getByLabelText("Name in English")).toBeTruthy();
     expect(screen.queryByLabelText("Example in Spanish")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("sends only the label when editing region", async () => {
+    const region = makeAdminUploadFields().fields.find((f) => f.id === "region") as UploadField;
+    vi.mocked(updateAdminField).mockResolvedValue(region);
+    await renderDialog(region);
+    save();
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "region", { label: region.label })
+    );
+  });
+
+  it("removes a custom field's example by sending null", async () => {
+    const field = makeCustomField({ example: { es: "Sí", en: "Yes" } });
+    vi.mocked(updateAdminField).mockResolvedValue(field);
+    await renderDialog(field);
+    type("Example in Spanish", "");
+    type("Example in English", "");
+    save();
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
+        label: field.label,
+        example: null,
+      })
+    );
   });
 });

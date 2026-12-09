@@ -403,19 +403,29 @@ class FieldCreate(_Strict):
 
 
 class FieldUpdate(_Strict):
-    """Body of `PUT /admin/fields/{key}`. `enabled` changes only through `PATCH`.
+    """Body of `PUT /admin/fields/{key}`, a partial update: a property the body
+    leaves out keeps its stored value. `enabled` changes only through `PATCH`.
     `type` is accepted only to refuse a change with 400: it is fixed at creation."""
 
     label: FieldLabelInput | None = Field(
         default=None,
-        description="Required for a custom field; null restores a builtin's default.",
+        description="Omitted keeps it. Required for a custom field (null is 400); "
+        "null restores the default label of `region` and `association`.",
     )
     example: FieldExampleInput | None = Field(
-        default=None, description="Custom fields only; null removes it."
+        default=None,
+        description="Custom fields only. Omitted keeps it; null removes it.",
     )
-    required: bool
-    inReport: bool
+    required: bool | None = Field(default=None, description="Omitted keeps it.")
+    inReport: bool | None = Field(default=None, description="Omitted keeps it.")
     type: CustomFieldType | None = None
+
+    @model_validator(mode="after")
+    def _flags_are_not_null(self) -> "FieldUpdate":
+        for name in ("required", "inReport"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} can be omitted but not null")
+        return self
 
 
 class FieldsOrderInput(_Strict):

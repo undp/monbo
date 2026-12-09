@@ -20,6 +20,7 @@ from app.modules.layers.fields import (
     BUILTIN_FIELD_IDS,
     CORE_FIELD_IDS,
     CUSTOM_FIELDS_MAX,
+    DEFAULT_FIELDS,
     RESERVED_CUSTOM_KEYS,
     SINGLE_COLUMN_BUILTINS,
     FieldsFile,
@@ -93,6 +94,11 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
         used = {_normalized(other["label"]["es"]), _normalized(other["label"]["en"])}
         if wanted & used:
             raise _bad_request(f"The label is already used by field '{other['id']}'")
+
+
+def _default_label(key: str) -> FieldLabelInput:
+    default = next(field for field in DEFAULT_FIELDS if field["id"] == key)
+    return FieldLabelInput.model_validate(default["label"])
 
 
 def _find(effective: list[dict], key: str) -> dict:
@@ -240,11 +246,13 @@ def update_field(
     key: FieldKey, body: FieldUpdate, session: Session = Depends(require_admin)
 ):
     """
-    Replace a builtin or custom field's `required` and `inReport`, and its `label`
-    and `example` where it has them: a custom field has a label (required) and may
-    have an example; `region` and `association` may have a label (null restores the
-    default); `documents` has neither. The type is fixed at creation (400), `enabled`
-    changes only through `PATCH`, and a core field only changes position (400).
+    Update a builtin or custom field's `required` and `inReport`, and its `label` and
+    `example` where it has them. A property the body omits keeps its stored value.
+    A custom field has a label (required, null is 400) and may have an example (null
+    removes it); `region` and `association` may have a label (null restores the
+    default); `documents` has neither. The type is fixed at creation (400),
+    `enabled` changes only through `PATCH`, and a core field only changes position
+    (400).
     """
     store = country_store(session)
 
@@ -252,32 +260,40 @@ def update_field(
         effective = parse_fields(raw).fields
         field = _find(effective, key)
         _refuse_core(field)
+        sent = body.model_fields_set
+        changes: dict = {}
+        if body.required is not None:
+            changes["required"] = body.required
+        if body.inReport is not None:
+            changes["in_report"] = body.inReport
+        drop: tuple = ()
         if body.label is not None:
             _check_label_free(effective, key, body.label)
-        changes: dict = {"required": body.required, "in_report": body.inReport}
-        drop: tuple = ()
         if field["kind"] == "custom":
             if body.type is not None and body.type != field["type"]:
                 raise _bad_request(f"The type of '{key}' can't change")
-            if body.label is None:
-                raise _bad_request(f"'{key}' is a custom field: it needs a label")
-            changes["label"] = body.label.model_dump()
-            if body.example is None:
-                drop = ("example",)
-            else:
-                changes["example"] = body.example.model_dump()
+            if "label" in sent:
+                if body.label is None:
+                    raise _bad_request(f"'{key}' is a custom field: it needs a label")
+                changes["label"] = body.label.model_dump()
+            if "example" in sent:
+                if body.example is None:
+                    drop = ("example",)
+                else:
+                    changes["example"] = body.example.model_dump()
         else:
             if body.type is not None:
                 raise _bad_request(f"'{key}' is a builtin field: it has no type")
             if body.example is not None:
                 raise _bad_request(f"'{key}' is a builtin field: it has no example")
-            if key not in SINGLE_COLUMN_BUILTINS:
-                if body.label is not None:
-                    raise _bad_request(f"'{key}' has no label to change")
-            elif body.label is None:
-                drop = ("label",)
-            else:
-                changes["label"] = body.label.model_dump()
+            if body.label is not None and key not in SINGLE_COLUMN_BUILTINS:
+                raise _bad_request(f"'{key}' has no label to change")
+            if "label" in sent and key in SINGLE_COLUMN_BUILTINS:
+                if body.label is None:
+                    _check_label_free(effective, key, _default_label(key))
+                    drop = ("label",)
+                else:
+                    changes["label"] = body.label.model_dump()
         return _replace(raw, key, changes, drop)
 
     file = _write(store, mutate)

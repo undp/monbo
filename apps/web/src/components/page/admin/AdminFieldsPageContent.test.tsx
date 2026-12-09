@@ -207,7 +207,7 @@ describe("AdminFieldsPageContent", () => {
     expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
   });
 
-  it("changes required through the update route, keeping the rest of the field", async () => {
+  it("changes required through the update route, sending only that flag", async () => {
     const custom = makeCustomField();
     vi.mocked(updateAdminField).mockResolvedValue({ ...custom, required: true });
     await renderPage(
@@ -219,10 +219,18 @@ describe("AdminFieldsPageContent", () => {
     await waitFor(() =>
       expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
         required: true,
-        inReport: true,
-        label: custom.label,
-        example: undefined,
       })
+    );
+  });
+
+  it("sends only the report flag for region, so its default label is not stored", async () => {
+    const data = makeAdminUploadFields();
+    const region = data.fields.find((f) => f.id === "region") as UploadField;
+    vi.mocked(updateAdminField).mockResolvedValue({ ...region, inReport: false });
+    await renderPage(data);
+    fireEvent.click(await screen.findByRole("switch", { name: "Include the field Region in the report" }));
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "region", { inReport: false })
     );
   });
 

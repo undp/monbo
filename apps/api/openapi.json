@@ -1857,7 +1857,7 @@
       },
       "FieldUpdate": {
         "additionalProperties": false,
-        "description": "Body of `PUT /admin/fields/{key}`. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
+        "description": "Body of `PUT /admin/fields/{key}`, a partial update: a property the body\nleaves out keeps its stored value. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
         "properties": {
           "example": {
             "anyOf": [
@@ -1868,11 +1868,19 @@
                 "type": "null"
               }
             ],
-            "description": "Custom fields only; null removes it."
+            "description": "Custom fields only. Omitted keeps it; null removes it."
           },
           "inReport": {
-            "title": "Inreport",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Inreport"
           },
           "label": {
             "anyOf": [
@@ -1883,11 +1891,19 @@
                 "type": "null"
               }
             ],
-            "description": "Required for a custom field; null restores a builtin's default."
+            "description": "Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`."
           },
           "required": {
-            "title": "Required",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Required"
           },
           "type": {
             "anyOf": [
@@ -1907,10 +1923,6 @@
             "title": "Type"
           }
         },
-        "required": [
-          "required",
-          "inReport"
-        ],
         "title": "FieldUpdate",
         "type": "object"
       },
@@ -4329,7 +4341,7 @@
         ]
       },
       "put": {
-        "description": "Replace a builtin or custom field's `required` and `inReport`, and its `label`\nand `example` where it has them: a custom field has a label (required) and may\nhave an example; `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400), `enabled`\nchanges only through `PATCH`, and a core field only changes position (400).",
+        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
         "operationId": "update_field_admin_fields__key__put",
         "parameters": [
           {

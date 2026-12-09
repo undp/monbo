@@ -216,12 +216,27 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Edit a field
 
-`PUT /admin/fields/{key}` SHALL replace a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them: a custom field SHALL have a label and MAY have an example; `region` and `association` MAY have a label (null restores the default label); `documents` SHALL have neither. A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`. Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
+`PUT /admin/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `documents` SHALL have neither. A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`. Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
 
 #### Scenario: Make a custom field required
 
 - **WHEN** CO has the custom field `certificac` and a CO admin puts its labels with `required: true`
 - **THEN** `GET /fields?country=CO` returns `certificac` required, and `GET /fields?country=EC` is unchanged
+
+#### Scenario: Edit a disabled field's label
+
+- **WHEN** CO's `lote` is disabled with stored `required: true` and a CO admin puts only a new `label`
+- **THEN** the file keeps `required: true` and `in_report` as stored, and enabling `lote` again returns it required
+
+#### Scenario: Flag on region stores no label
+
+- **WHEN** a CO admin puts `region` with only `required: true` and the file had no `label` for it
+- **THEN** the entry stored for `region` has `required: true` and no `label`
+
+#### Scenario: Restoring a default label another field uses
+
+- **WHEN** CO renamed `region` to "Departamento", created a field labelled "Región", and an admin puts `region` with `label: null`
+- **THEN** the response is 400 naming that field and the file is unchanged
 
 #### Scenario: Disable association
 
@@ -280,7 +295,7 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 ### Requirement: Fields administration UI
 
-The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key), and controls to move it up or down, to enable it, to make it required and to put it in the report.
+The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key), and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
 
 Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
 
@@ -296,6 +311,11 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 - **WHEN** a CO admin opens the fields page, chooses "New field", types "Certificación RFA" / "RFA certification", chooses text and saves
 - **THEN** `createAdminField` receives the labels and `type: "text"` without a key, and the page lists `certificac` last, enabled
+
+#### Scenario: Switch sends only its flag
+
+- **WHEN** a CO admin turns on the report switch of `region`
+- **THEN** `updateAdminField` receives `{ inReport: true }` and nothing else
 
 #### Scenario: Core fields locked
 

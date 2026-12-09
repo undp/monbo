@@ -259,10 +259,72 @@ class TestUpdate:
             False,
         )
         response = client.put(
-            "/admin/fields/certificac", json=update_body(), headers=admin_headers
+            "/admin/fields/certificac",
+            json=update_body(example=None),
+            headers=admin_headers,
         )
         assert response.json()["example"] is None
         assert "example" not in stored(colombia.root)[-1]
+
+    def test_omitted_properties_keep_what_is_stored(
+        self, client, admin_headers, colombia
+    ):
+        example = {"es": "A", "en": "B"}
+        write_fields(
+            colombia.root,
+            [lote(required=True, in_report=False, example=example, extra="kept")],
+        )
+        response = client.put(
+            "/admin/fields/lote",
+            json={"label": {"es": "Lote", "en": "Lot"}},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "lote")
+        assert entry["label"] == {"es": "Lote", "en": "Lot"}
+        assert (entry["required"], entry["in_report"]) == (True, False)
+        assert (entry["example"], entry["extra"]) == (example, "kept")
+        response = client.put(
+            "/admin/fields/lote", json={"inReport": True}, headers=admin_headers
+        )
+        entry = next(e for e in stored(colombia.root) if e["id"] == "lote")
+        assert (entry["required"], entry["in_report"]) == (True, True)
+        assert entry["label"] == {"es": "Lote", "en": "Lot"}
+
+    def test_editing_a_disabled_field_keeps_its_stored_flags(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote(required=True, enabled=False)])
+        response = client.put(
+            "/admin/fields/lote",
+            json={"label": {"es": "Lote nuevo", "en": "New lot"}},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        client.patch(
+            "/admin/fields/lote", json={"enabled": True}, headers=admin_headers
+        )
+        by_id = {field["id"]: field for field in public_fields(client)}
+        assert by_id["lote"]["label"]["es"] == "Lote nuevo"
+        assert by_id["lote"]["required"] is True
+        assert by_id["lote"]["inReport"] is True
+
+    def test_a_flag_on_a_builtin_does_not_store_its_label(
+        self, client, admin_headers, colombia
+    ):
+        response = client.put(
+            "/admin/fields/region", json={"required": True}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "region")
+        assert entry["required"] is True
+        assert "label" not in entry
+
+    def test_null_flag_is_422(self, client, admin_headers, colombia):
+        response = client.put(
+            "/admin/fields/region", json={"required": None}, headers=admin_headers
+        )
+        assert response.status_code == 422
 
     def test_own_label_can_be_saved_again(
         self, client, admin_headers, colombia, with_field
@@ -340,6 +402,24 @@ class TestUpdate:
         assert "label" not in next(
             e for e in stored(colombia.root) if e["id"] == "region"
         )
+
+    def test_restoring_a_default_label_another_field_uses_is_refused(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root,
+            [
+                {"id": "region", "label": {"es": "Departamento", "en": "Department"}},
+                lote(label={"es": "Región", "en": "Area"}),
+            ],
+        )
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/region", json={"label": None}, headers=admin_headers
+        )
+        assert response.status_code == 400
+        assert "'lote'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
 
     def test_repeated_label_on_an_edit(
         self, client, admin_headers, colombia, with_field

@@ -138,11 +138,13 @@ export interface paths {
         get?: never;
         /**
          * Update Field
-         * @description Replace a builtin or custom field's `required` and `inReport`, and its `label`
-         *     and `example` where it has them: a custom field has a label (required) and may
-         *     have an example; `region` and `association` may have a label (null restores the
-         *     default); `documents` has neither. The type is fixed at creation (400), `enabled`
-         *     changes only through `PATCH`, and a core field only changes position (400).
+         * @description Update a builtin or custom field's `required` and `inReport`, and its `label` and
+         *     `example` where it has them. A property the body omits keeps its stored value.
+         *     A custom field has a label (required, null is 400) and may have an example (null
+         *     removes it); `region` and `association` may have a label (null restores the
+         *     default); `documents` has neither. The type is fixed at creation (400),
+         *     `enabled` changes only through `PATCH`, and a core field only changes position
+         *     (400).
          */
         put: operations["update_field_admin_fields__key__put"];
         post?: never;
@@ -1473,18 +1475,25 @@ export interface components {
         };
         /**
          * FieldUpdate
-         * @description Body of `PUT /admin/fields/{key}`. `enabled` changes only through `PATCH`.
+         * @description Body of `PUT /admin/fields/{key}`, a partial update: a property the body
+         *     leaves out keeps its stored value. `enabled` changes only through `PATCH`.
          *     `type` is accepted only to refuse a change with 400: it is fixed at creation.
          */
         FieldUpdate: {
-            /** @description Custom fields only; null removes it. */
+            /** @description Custom fields only. Omitted keeps it; null removes it. */
             example?: components["schemas"]["FieldExampleInput"] | null;
-            /** Inreport */
-            inReport: boolean;
-            /** @description Required for a custom field; null restores a builtin's default. */
+            /**
+             * Inreport
+             * @description Omitted keeps it.
+             */
+            inReport?: boolean | null;
+            /** @description Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`. */
             label?: components["schemas"]["FieldLabelInput"] | null;
-            /** Required */
-            required: boolean;
+            /**
+             * Required
+             * @description Omitted keeps it.
+             */
+            required?: boolean | null;
             /** Type */
             type?: ("text" | "number" | "date" | "link") | null;
         };

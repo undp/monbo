@@ -19,7 +19,7 @@ import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
 import { adminLanguage } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
-import { editableParts, fieldLocks, moveField } from "./fieldRules";
+import { fieldLocks, moveField } from "./fieldRules";
 import { FieldFormDialog } from "./FieldFormDialog";
 import { FieldRow } from "./FieldRow";
 
@@ -114,14 +114,8 @@ export const AdminFieldsPageContent: React.FC = () => {
 
   const toggleFlag = (field: UploadField, flag: "required" | "inReport", value: boolean) =>
     run(async () => {
-      const parts = editableParts(field);
       const updated = await withToken((token) =>
-        updateAdminField(token, field.id, {
-          required: flag === "required" ? value : field.required,
-          inReport: flag === "inReport" ? value : field.inReport,
-          label: parts.label ? field.label : undefined,
-          example: field.kind === "custom" ? (field.example ?? undefined) : undefined,
-        })
+        updateAdminField(token, field.id, { [flag]: value })
       );
       replace(updated);
       openSnackbar({

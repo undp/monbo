@@ -121,10 +121,8 @@ export const FieldFormDialog: React.FC<Props> = ({ field, onClose, onSaved }) =>
         onSaved(created, true);
       } else {
         const body: FieldUpdate = {
-          label: parts.label ? label : undefined,
-          example,
-          required: field.required,
-          inReport: field.inReport,
+          ...(parts.label && { label }),
+          ...(parts.example && { example: example ?? null }),
         };
         const updated = await withToken((token) => updateAdminField(token, field.id, body));
         onSaved(updated, false);
