@@ -1,5 +1,6 @@
 import type { CustomUploadField } from "@/interfaces/UploadField";
 import { formatReportDate } from "@/utils/dates";
+import { readProductionDay } from "@/utils/productionDate";
 import { formatDeclaredNumber } from "@/utils/numbers";
 
 export type FieldValue = { text: string; href: string | null };
@@ -39,4 +40,67 @@ export const formatFieldValue = (
     return { text, href: isHttpUrl(text) ? text : null };
   }
   return { text: String(value), href: null };
+};
+
+export const TEXT_MAX_LENGTH = 500;
+export const VALUE_MAX_LENGTH = 2048;
+export const MAX_ECHOED = 40;
+
+// The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
+// An invalid one is the API's 400, so keep them the same.
+export const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
+  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
+  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
+};
+
+export type CustomValue =
+  | { kind: "empty" }
+  | { kind: "value"; value: string | number }
+  | { kind: "invalid" }
+  | { kind: "tooLong"; max: number };
+
+/** A custom field's cell as `POST /farms/parse` reads it (apps/api/app/modules/farms/fields.py). */
+export const readCustomValue = (
+  raw: unknown,
+  type: CustomUploadField["type"],
+  language: string
+): CustomValue => {
+  if (raw === null || raw === undefined) return { kind: "empty" };
+  if (typeof raw === "string") {
+    if (raw.length > VALUE_MAX_LENGTH)
+      return { kind: "tooLong", max: VALUE_MAX_LENGTH };
+    if (raw.trim() === "") return { kind: "empty" };
+  }
+
+  if (type === "number") {
+    if (typeof raw === "number")
+      return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
+    const text = typeof raw === "string" ? raw.trim() : "";
+    return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
+      text.replace(/ /g, "")
+    )
+      ? { kind: "value", value: text }
+      : { kind: "invalid" };
+  }
+
+  if (type === "date") {
+    const day = readProductionDay(raw);
+    return day ? { kind: "value", value: day } : { kind: "invalid" };
+  }
+
+  const text =
+    typeof raw === "string"
+      ? raw.trim()
+      : raw instanceof Date
+        ? (readProductionDay(raw) ?? "")
+        : String(raw);
+  if (type === "text" && text.length > TEXT_MAX_LENGTH)
+    return { kind: "tooLong", max: TEXT_MAX_LENGTH };
+  if (type === "link" && !isHttpUrl(text)) return { kind: "invalid" };
+  return text ? { kind: "value", value: text } : { kind: "invalid" };
+};
+
+export const echoFieldValue = (raw: unknown): string => {
+  const text = raw instanceof Date ? (readProductionDay(raw) ?? "") : String(raw);
+  return text.length > MAX_ECHOED ? `${text.slice(0, MAX_ECHOED)}…` : text;
 };

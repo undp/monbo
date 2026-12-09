@@ -544,21 +544,25 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API, the upload template, the Excel reader, the farm details,
-the PDF report and the Excel and GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
+**Wired in so far: the API, the upload template, the Excel reader, the geo file
+reader, the manual farm form, the farm details, the PDF report and the Excel and
+GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
 (`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
 validates each farm against them (see
 [Validating uploaded farms](#validating-uploaded-farms)). The upload template is
 generated from them and the Excel of methods 1 and 3 is read by them (see
-[In the template and the Excel reader](#in-the-template-and-the-excel-reader)). The
-farm details on the results map show a farm's enabled region, association, documents
-and custom values (see [In the farm details](#in-the-farm-details)), and the PDF report
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)), and so
+are the geo files of method 2 (see [In the geo file reader](#in-the-geo-file-reader))
+and the farms drawn on the map (see
+[In the manual farm form](#in-the-manual-farm-form)). The farm details on the
+results map show a farm's enabled region, association, documents and custom values
+(see [In the farm details](#in-the-farm-details)), and the PDF report
 prints the ones in the report (see [In the report](#in-the-report)). The results Excel
 exports write the country's template columns and the GeoJSON exports its fields in the
-report (see [In the exports](#in-the-exports)). The geo file reader, the manual form
-and the tables still use their fixed columns. Until a later change wires them in, a
-`fields.json` changes no other public screen or file.
+report (see [In the exports](#in-the-exports)). The tables (upload list, validation,
+analysis) keep their fixed columns: a `fields.json` changes no other public screen or
+file.
 
 ### Kinds of field
 
@@ -759,11 +763,12 @@ the field can't reach the report.
 The core fields don't change: `producerName`, `productionQuantity`,
 `productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
 missing one is still a 422). Nothing about the fields is stored or reaches the usage
-events. Of the web's sources, only an Excel sends `attributes`, and it checks them
-first with the same rules (see
-[In the template and the Excel reader](#in-the-template-and-the-excel-reader)); geo
-files and the manual form send none yet. The web shows its generic error for any 400
-of `/farms/parse`.
+events. Every source of the web sends `attributes`: an Excel, a geo file and the
+manual form. Each checks them first with the same rules (`readCustomValue` in
+`utils/fieldValues.ts`, see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)), so a
+bad value is a problem of its row or field before anything is sent. The web shows its
+generic error for any 400 of `/farms/parse`.
 
 ### In the template and the Excel reader
 
@@ -864,6 +869,75 @@ and the column of a disabled field, are ignored.
   as being read and can't be sent; once they arrive, or fail, every listed file not
   read with them is read again, its deleted rows kept out. Drawn farms aren't re-read.
 
+### In the geo file reader
+
+A geo file of method 2 (GeoJSON, KML, KMZ or zipped Shapefile, read by
+`POST /farms/import`) gives each feature's attributes, and the browser reads them by
+the selected country's fields, as the Excel reader reads columns.
+`geoAttributeColumns(fields)` in `apps/web/src/utils/geoAttributes.ts` (no `xlsx` or
+`exceljs`) builds the columns a feature is read into, with their accepted names in
+priority order and whether each is required; `geoFeaturesToFarmRows` in
+`utils/geoFile.ts` applies them. Names are matched ignoring case, surrounding spaces and
+repeated inner spaces, Shapefiles included; when a feature has several accepted names,
+the first one with a value wins.
+
+- **Core attributes** keep their fixed names and mandatory flags (`geoAttributeMappings`):
+  the geo name (`producerName`), the Shapefile name of at most 10 characters
+  (`PRODUCTOR`), the EUDR and Monbo export names (`ProducerName`, `Area`) and the Excel
+  template's es/en headers. The ID and `ProducerCountry` / `PAIS` are read as before.
+- **`region` and `association`** are also read by the country's current es/en labels.
+  A disabled one is not read, and a required one must have a value.
+- **Documents**: up to three, from `documentName1` / `documentUrl1` …
+  `documentName3` / `documentUrl3`, the Shapefile names `DOC1_NOM` / `DOC1_URL` …
+  `DOC3_URL`, or the template's headers. A pair counts only with its link. Disabled
+  documents are not read; required ones need at least one link.
+- **Each enabled custom field** is read by its key (the help panel shows it, and in
+  upper case for a Shapefile: keys have at most 10 characters) or by its es/en labels.
+  Its value goes through `readCustomValue` (`utils/fieldValues.ts`), the Excel
+  reader's check, and goes to the row's `attributes` by key. A plain machine decimal
+  (`"1200.5"`) is read as a number, whatever the page language.
+- **A fixed name always wins.** The ID, the country and the core, region, association
+  and document names are claimed first, disabled ones included, so a custom key or
+  label equal to one of them (`cultivo`, `cantidad`) never takes that attribute.
+
+A required attribute a feature lacks, custom fields included, is missing data: the
+row's warning icon and the file's "missing data" summary, which names the field by its
+label in the page language. An invalid or too long custom value is an error of its
+feature, naming the field's label and the value cut to 40 characters. Without fields
+(`GET /fields` failed), the reader keeps the fixed names: region,
+association and documents are optional and custom attributes are ignored. The API
+still checks every farm against the country's fields.
+
+The method 2 help panel ("Nombres de atributos aceptados", `GeoFileFieldsHelp`) lists
+the selected country's columns in the same order: disabled builtins are hidden,
+required columns are starred, custom fields show their label, key and Shapefile name,
+and a note says they are also recognized by their Spanish or English name.
+
+### In the manual farm form
+
+The form of a farm drawn on the map (`components/page/uploadData/manualFarm/`,
+`formLayout` and `validateManualFarm` in `ManualFarmModalForm.ts`) shows the selected
+country's fields, in two sections: "Datos de producción" with the mandatory fields and
+"Opcionales" with the rest, each in the country's order.
+
+- **Core fields** keep their inputs, labels and mandatory flags (unit list, crop
+  suggestions). The end date stays under the start date, and a point's area closes
+  the mandatory section.
+- **`region` and `association`** use the country's label, are hidden when disabled and
+  are mandatory when required. **Documents** close their section, are hidden when
+  disabled and, when required, need at least one document with its link.
+- **Each enabled custom field** gets a control for its type, labelled in the page
+  language: text, number (decimal keyboard), date (date input) or link (URL keyboard).
+
+Values are checked with the Excel reader's rules (`readCustomValue`; a `number` in the
+page language's format, sent as a number), and each error shows under its field. The
+footer's "missing data" line lists the empty mandatory fields, configurable ones
+included. Custom values go to the row's `attributes`. Editing a drawn farm loads its
+custom values, so saving keeps them. Without fields, the form shows the fields it had
+before per-country fields, with region, association and documents optional. A drawn
+farm is not checked again when the country or its fields change: `POST /farms/parse`
+checks it on upload.
+
 ### In the farm details
 
 The farm details on the results map (`FarmDetails` in
@@ -873,8 +947,7 @@ type and the selected layer's result, they add one row per builtin (`region`,
 `association`, `documents`) or custom field that is enabled in the selected country and
 has a value on that farm, in the country's order and labelled with its label in the UI
 language. Core fields keep their own fixed rows and are never repeated. Custom values
-reach the panel only from an Excel (methods 1 and 3): geo files and the manual form
-send no `attributes` yet.
+reach the panel from every source: an Excel, a geo file or the manual form.
 
 - **What counts as a value.** `region` and `association` when not blank, `documents`
   when the list isn't empty, a custom field when `attributes` has its key with a
@@ -963,9 +1036,8 @@ part of the selection's key: a complete report pre-rendered for other fields is
 rendered again before it is downloaded. They are not part of the images' key, so a
 change of fields never fetches the layer images again.
 
-Custom values reach the report only from an Excel (see
-[In the template and the Excel reader](#in-the-template-and-the-excel-reader)): geo
-files and the manual form send no `attributes` yet. `farmFields.ts` imports
+Custom values reach the report from every source: an Excel, a geo file or the manual
+form. `farmFields.ts` imports
 `getHeaderKey` from `utils/templateHeaders.ts`, which imports neither `xlsx` nor
 `exceljs`, so neither reaches the PDF worker's bundle
 (`utils/templateHeaders.test.ts` walks its import graph).
@@ -1018,9 +1090,13 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **The export's own properties win.** Stage 1's `status` and stage 2's layer results
   are spread after the farm's, so a custom key equal to one of them is overwritten.
 
-The geo file reader reads `region` and `association` back, but not the custom
-properties yet: geo files send no `attributes` (see
-[In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
+**A GeoJSON export uploads again** as method 2, with the custom values it carries:
+the geo file reader reads a custom field by its key (see
+[In the geo file reader](#in-the-geo-file-reader)), and `region` and `association` by
+their names. It brings back only what it holds: no documents, no custom field kept out
+of the report, and no `region` or `association` when they are out of the report. A
+country that requires one of those gets the reader's missing-data warning for every
+farm; the Excel export carries them all.
 
 The GeoJSON that `utils/layerImages.ts` sends to `POST /layer_analysis/generate-image`
 is built without fields, so custom values never reach the image endpoint and the image

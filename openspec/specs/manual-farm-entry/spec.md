@@ -5,19 +5,23 @@ How a user adds a farm without a file, on the upload step: drawing its polygon (
 ## Requirements
 ### Requirement: A farm can be added manually
 
-The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields are those of the template:
-- **mandatory:** producer name, production date (start), production quantity, its unit and crop type;
-- **optional:** production end date, right under the start date, filled in only for a range; ID, region, association, and up to 3 documents.
+The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields SHALL follow the selected country's upload fields, in their order:
+- **mandatory ("Datos de producción"):** producer name, production date (start), production quantity, its unit and crop type, always; the production end date, right under the start date, filled in only for a range; a point's area, last; and each enabled builtin or custom field whose `required` is true;
+- **optional ("Opcionales"):** ID, and each enabled builtin or custom field that isn't required; documents, up to 3, last.
 
-Both dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
+A disabled field SHALL not be shown nor sent. `region` and `association` SHALL be labelled with the country's label in the page's language. A custom field SHALL be labelled with its label in the page's language and SHALL use the control of its type: a text input for `text`, a decimal input for `number`, a date input for `date`, and a URL input for `link`. Without the country's fields (still loading or failed), the modal SHALL show the default configuration's fields.
+
+Both production dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
 
 The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
 
-The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty. "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
+The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty, by their labels; a required `documents` with no document link SHALL be listed as "Documentos". "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
 
-Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. The modal SHALL keep the entered values only until it is closed.
+Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` not in the page locale's number format, a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. A required `documents` with no document link SHALL mark the documents and SHALL not add the farm. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
 
 The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
+
+With the default configuration, the modal SHALL show and send exactly what it did before per-country fields.
 
 #### Scenario: Opening the map from anywhere in the area
 
@@ -73,6 +77,31 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 
 - **WHEN** the user edits, in `America/Bogota`, a manual farm saved with the range 2024-01-01 to 2024-06-30
 - **THEN** the form shows 2024-01-01 and 2024-06-30
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom text field `cert_rfa` labelled "Certificación RFA", and the user draws a farm in CO, fills the core fields and leaves it empty
+- **THEN** the field is in "Datos de producción" marked mandatory, the footer lists "Certificación RFA", and "Add" marks it and doesn't add the farm
+
+#### Scenario: A custom field filled in
+
+- **WHEN** the user then types "RFA-123" and presses "Add"
+- **THEN** the farm is added with `attributes` `{"cert_rfa": "RFA-123"}`
+
+#### Scenario: A custom field's type
+
+- **WHEN** CO has an optional `number` field "Árboles" and a `date` field "Fecha certificación", and the user types "abc" in "Árboles" in Spanish
+- **THEN** "Fecha certificación" is a date input, and "Add" marks "Árboles" asking for a number
+
+#### Scenario: A disabled association
+
+- **WHEN** CO has disabled `association`
+- **THEN** the modal doesn't show it, and the farm is sent without an association
+
+#### Scenario: Required documents
+
+- **WHEN** CO requires `documents` and the user presses "Add" with no document
+- **THEN** the farm is not added, the documents say at least one document link is needed, and the footer lists "Documentos"
 
 ### Requirement: The farm is drawn on the map
 
@@ -138,7 +167,7 @@ The modal's drawing toolbar SHALL have a "How to draw?" button, with an informat
 
 ### Requirement: Manual farms can be edited before the upload
 
-A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data. Saving SHALL replace it in the list. It SHALL also be removable.
+A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data, its custom fields' values included. Saving SHALL replace it in the list, keeping its custom values. It SHALL also be removable.
 
 #### Scenario: Fixing a drawn farm
 
@@ -149,6 +178,11 @@ A manual farm in the upload list SHALL be editable: opening it SHALL show the mo
 
 - **WHEN** the user opens a manual farm of two parts, one with a hole
 - **THEN** the map shows both parts and the hole, and the user can edit any of their vertices
+
+#### Scenario: Editing keeps the custom values
+
+- **WHEN** the user opens a manual farm saved in CO with `attributes` `{"cert_rfa": "RFA-123"}`, changes its producer's name and saves
+- **THEN** the form showed "RFA-123" in "Certificación RFA", and the saved farm keeps `attributes` `{"cert_rfa": "RFA-123"}`
 
 ### Requirement: A point's circle previews 4 ha until it has an area
 

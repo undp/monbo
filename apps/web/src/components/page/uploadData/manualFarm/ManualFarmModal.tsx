@@ -18,6 +18,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import TipsAndUpdatesOutlinedIcon from "@mui/icons-material/TipsAndUpdatesOutlined";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import {
   areaToRadius,
   drawingBounds,
@@ -37,6 +38,7 @@ import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 import { PRIMARY_BUTTON, TEXT_BUTTON } from "./manualFarmStyles";
 import {
   emptyValues,
+  fieldLabel,
   missingFields,
   parseLocaleNumber,
   rowToValues,
@@ -139,7 +141,8 @@ const ManualFarmModalContent: React.FC<
     };
   });
   const farm = useFarmDrawing(initial.drawing);
-  const form = useManualFarmForm(initial.values);
+  const { fields } = useUploadFields();
+  const form = useManualFarmForm(initial.values, fields);
   // "How to draw?" opens a larger animation on demand
   const [howToOpen, setHowToOpen] = useState(false);
   const [focus, setFocus] = useState<DrawingMapProps["focus"]>(null);
@@ -181,7 +184,7 @@ const ManualFarmModalContent: React.FC<
   const hasGeometry = !!drawing && !!drawingToGeometryFields(drawing);
   const missing = {
     geometry: !hasGeometry,
-    fields: missingFields(form.values, farm.mode === "point"),
+    fields: missingFields(form.values, farm.mode === "point", fields),
   };
   const footerId = useId();
 
@@ -313,7 +316,11 @@ const ManualFarmModalContent: React.FC<
               },
             }}
           >
-            <ManualFarmFields form={form} showArea={farm.mode === "point"} />
+            <ManualFarmFields
+              form={form}
+              showArea={farm.mode === "point"}
+              fields={fields}
+            />
           </Box>
         </Box>
       </DialogContent>
@@ -351,7 +358,7 @@ const ManualFarmModalContent: React.FC<
             <MissingLine>
               {t("manualFarm:missingFields", {
                 fields: missing.fields
-                  .map((field) => t(`manualFarm:fields:${field}`))
+                  .map((field) => fieldLabel(field, fields, t, language))
                   .join(", "),
               })}
             </MissingLine>

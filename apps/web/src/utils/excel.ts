@@ -1,9 +1,8 @@
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
-import { uniq } from "lodash";
 import { getCountryName } from "@/utils/countries";
-import { isHttpUrl } from "@/utils/fieldValues";
+import { echoFieldValue, readCustomValue } from "@/utils/fieldValues";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -18,6 +17,12 @@ import { FIELD_COLUMNS } from "@/utils/uploadFields";
 import { mandatoryCoreColumns, type TemplateVariant } from "@/utils/uploadTemplate";
 
 export { getHeaderKey, headerMatcher };
+export {
+  geoAttributeAcceptedNames,
+  geoAttributeMappings,
+  type GeoAttributeKey,
+  type GeoAttributeNames,
+} from "@/utils/geoAttributes";
 
 // TODO: refactor to use only the exceljs library
 
@@ -551,111 +556,6 @@ export const TEMPLATE_COLUMNS = [
 
 export type TemplateColumn = (typeof TEMPLATE_COLUMNS)[number];
 
-export type GeoAttributeKey =
-  | "id"
-  | "producerName"
-  | "productionDate"
-  | "productionDateEnd"
-  | "productionQuantity"
-  | "productionQuantityUnit"
-  | "cropType"
-  | "area"
-  | "region"
-  | "association"
-  | "country";
-
-export interface GeoAttributeNames {
-  // The names shown to users: for GeoJSON/KML/KMZ, and for Shapefiles, whose
-  // field names are at most 10 characters.
-  geoFile: string;
-  shapefile: string;
-  // Other accepted names, e.g. the EUDR GeoJSON's and Monbo's own GeoJSON export's.
-  // The template's es/en headers are accepted too.
-  aliases: string[];
-  mandatory: boolean;
-}
-
-/**
- * The attributes a geo file's features are read from, like headerKeywordsMappings
- * for the Excel template's columns. Names are matched ignoring case and surrounding
- * spaces; when several are present, the first one with a value wins, in this order.
- * A GeoJSON exported by Monbo (download.ts::getRowCommonDataAsObject) uses these
- * names, so it can be uploaded again as is.
- */
-export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = {
-  id: { geoFile: "id", shapefile: "ID", aliases: [], mandatory: false },
-  producerName: {
-    geoFile: "producerName",
-    shapefile: "PRODUCTOR",
-    aliases: ["ProducerName"],
-    mandatory: true,
-  },
-  productionDate: {
-    geoFile: "productionDate",
-    shapefile: "FECHA_PROD",
-    aliases: [],
-    mandatory: true,
-  },
-  // Optional: without it the farm has a single date.
-  productionDateEnd: {
-    geoFile: "productionDateEnd",
-    shapefile: "FECHA_FIN",
-    aliases: [],
-    mandatory: false,
-  },
-  productionQuantity: {
-    geoFile: "productionQuantity",
-    shapefile: "CANTIDAD",
-    aliases: ["production"],
-    mandatory: true,
-  },
-  productionQuantityUnit: {
-    geoFile: "productionQuantityUnit",
-    shapefile: "UNIDAD",
-    aliases: [],
-    mandatory: true,
-  },
-  cropType: {
-    geoFile: "cropType",
-    shapefile: "CULTIVO",
-    aliases: [],
-    mandatory: true,
-  },
-  // Hectares. Monbo's GeoJSON export writes Area "0": that counts as missing.
-  area: {
-    geoFile: "area",
-    shapefile: "AREA_HA",
-    aliases: ["Area"],
-    mandatory: false,
-  },
-  region: { geoFile: "region", shapefile: "REGION", aliases: [], mandatory: false },
-  association: {
-    geoFile: "association",
-    shapefile: "ASOCIACION",
-    aliases: [],
-    mandatory: false,
-  },
-  // ISO 3166-1 alpha-2, as the EUDR GeoJSON's ProducerCountry. Only checked against
-  // the selected country, never used as the farm's country.
-  country: {
-    geoFile: "ProducerCountry",
-    shapefile: "PAIS",
-    aliases: [],
-    mandatory: false,
-  },
-};
-
-/** Every accepted name of a geo file attribute, lowercased, in priority order. */
-export const geoAttributeAcceptedNames = (key: GeoAttributeKey): string[] =>
-  uniq(
-    [
-      geoAttributeMappings[key].geoFile,
-      geoAttributeMappings[key].shapefile,
-      ...geoAttributeMappings[key].aliases,
-      ...headerKeywordsMappings[key],
-    ].map((name) => name.trim().toLowerCase())
-  );
-
 // The columns that place a farm. A geo file's geometry replaces them.
 export const COORDINATE_COLUMNS = [
   "coordinatesFormat",
@@ -885,69 +785,6 @@ type MappedData = Record<string, unknown> & {
   attributes?: Record<string, string | number>;
 };
 
-const TEXT_MAX_LENGTH = 500;
-const VALUE_MAX_LENGTH = 2048;
-const MAX_ECHOED = 40;
-
-// The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
-// An invalid one is the API's 400, so keep them the same.
-const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
-  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
-  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
-};
-
-type CustomValue =
-  | { kind: "empty" }
-  | { kind: "value"; value: string | number }
-  | { kind: "invalid" }
-  | { kind: "tooLong"; max: number };
-
-/** A custom field's cell as `POST /farms/parse` reads it (apps/api/app/modules/farms/fields.py). */
-const readCustomValue = (
-  raw: unknown,
-  type: CustomUploadField["type"],
-  language: string
-): CustomValue => {
-  if (raw === null || raw === undefined) return { kind: "empty" };
-  if (typeof raw === "string") {
-    if (raw.length > VALUE_MAX_LENGTH)
-      return { kind: "tooLong", max: VALUE_MAX_LENGTH };
-    if (raw.trim() === "") return { kind: "empty" };
-  }
-
-  if (type === "number") {
-    if (typeof raw === "number")
-      return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
-    const text = typeof raw === "string" ? raw.trim() : "";
-    return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
-      text.replace(/ /g, "")
-    )
-      ? { kind: "value", value: text }
-      : { kind: "invalid" };
-  }
-
-  if (type === "date") {
-    const day = readProductionDay(raw);
-    return day ? { kind: "value", value: day } : { kind: "invalid" };
-  }
-
-  const text =
-    typeof raw === "string"
-      ? raw.trim()
-      : raw instanceof Date
-        ? (readProductionDay(raw) ?? "")
-        : String(raw);
-  if (type === "text" && text.length > TEXT_MAX_LENGTH)
-    return { kind: "tooLong", max: TEXT_MAX_LENGTH };
-  if (type === "link" && !isHttpUrl(text)) return { kind: "invalid" };
-  return text ? { kind: "value", value: text } : { kind: "invalid" };
-};
-
-const echoed = (raw: unknown): string => {
-  const text = raw instanceof Date ? (readProductionDay(raw) ?? "") : String(raw);
-  return text.length > MAX_ECHOED ? `${text.slice(0, MAX_ECHOED)}…` : text;
-};
-
 /** The columns of a disabled builtin field: its values are dropped from every row. */
 const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
   new Set(
@@ -1163,7 +1000,7 @@ export const loadExcelFileFarmsData = async (
         problems.push(
           t("common:parseFileError:invalidFieldValue", {
             field: label,
-            value: echoed(cell),
+            value: echoFieldValue(cell),
             row: rowNumber,
             ...AS_TEXT,
           })

@@ -6,13 +6,13 @@ import { COORDINATE_COLUMNS, loadExcelFileFarmsData } from "@/utils/excel";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
   AS_TEXT,
-  DATA_KEYS,
   MissingAttributes,
   geoFeaturesToFarmRows,
   geoIssueText,
   isGeoFile,
   normalizeFarmId,
 } from "@/utils/geoFile";
+import { geoAttributeColumns, geoColumnName } from "@/utils/geoAttributes";
 import { joinRowsWithGeoFeatures } from "@/utils/geoFileJoin";
 import {
   NO_ROW_PROBLEMS,
@@ -178,7 +178,8 @@ const withAttributeRows = (
     source.geoFile,
     t,
     language,
-    selectedCountry
+    selectedCountry,
+    fields
   );
   return {
     ...source,
@@ -433,9 +434,9 @@ const listedProblems = (removedRows: number[], problems: RowProblems[]) =>
 export const sourceMissing = (source: GeoSource): MissingAttributes => {
   const listed = listedProblems(source.removedRows, source.attributeProblems);
   return {
-    attributes: DATA_KEYS.filter((key) =>
-      listed.some(({ missing }) => missing.includes(key))
-    ),
+    attributes: geoAttributeColumns(source.readWith)
+      .map(({ column }) => column)
+      .filter((column) => listed.some(({ missing }) => missing.includes(column))),
     features: listed.filter(({ missing }) => missing.length > 0).length,
   };
 };
@@ -509,7 +510,8 @@ export const isMissingData = (source: UploadSource): boolean =>
  */
 export const sourceProblem = (
   source: UploadSource,
-  t: TFunction<"translation", undefined>
+  t: TFunction<"translation", undefined>,
+  language: string
 ): string | null => {
   const errors = sourceErrors(source);
   if (errors.length === 0) return null;
@@ -517,7 +519,9 @@ export const sourceProblem = (
     const { attributes, features } = sourceMissing(source);
     return t("common:farmsUpload:problems:missingData", {
       fields: attributes
-        .map((key) => t(`common:geoFile:help:fields:${key}`).toLowerCase())
+        .map((column) =>
+          geoColumnName(column, source.readWith, t, language).toLowerCase()
+        )
         .join(", "),
       count: features,
       ...AS_TEXT,

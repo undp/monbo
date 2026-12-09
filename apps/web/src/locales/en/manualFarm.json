@@ -103,7 +103,10 @@
     "number": "Enter a number, e.g. 1,200.5",
     "positive": "Must be greater than 0",
     "url": "Enter a link starting with http:// or https://",
-    "beforeStart": "Can't be before the start date"
+    "beforeStart": "Can't be before the start date",
+    "date": "Enter a valid date",
+    "tooLong": "At most {{max}} characters",
+    "documentsRequired": "Add at least one document with its link"
   },
   "crops": {
     "cocoa": "Cocoa",
