@@ -16,14 +16,14 @@ const categoryResults = [
 ];
 const COMMENT = "Renovación del cafetal en 2022.";
 
-const renderModal = async (initial = "", open = true) => {
+const renderModal = async (initial = "", open = true, modalFarm = farm) => {
   const i18n = await createTestI18n("es");
   const handlers = { onSave: vi.fn(), onDelete: vi.fn(), onClose: vi.fn() };
   const element = (isOpen: boolean) => (
     <I18nextProvider i18n={i18n}>
       <ResultCommentModal
         open={isOpen}
-        farm={farm}
+        farm={modalFarm}
         initial={initial}
         categoryResults={categoryResults}
         {...handlers}
@@ -37,6 +37,13 @@ const renderModal = async (initial = "", open = true) => {
 const field = () => screen.getByRole("textbox", { name: "Comentario" }) as HTMLTextAreaElement;
 
 describe("ResultCommentModal", () => {
+  it("shows an id and a producer with markup characters as they are", async () => {
+    await renderModal("", true, makeFarm({ id: "A&B", producer: "D'Ávila & Hijos" }));
+
+    expect(screen.getByText("Comentario · Polígono n°A&B")).toBeTruthy();
+    expect(screen.getByText(/D'Ávila & Hijos/)).toBeTruthy();
+  });
+
   it("names the polygon and its producer and reads its result in each category", async () => {
     await renderModal();
 

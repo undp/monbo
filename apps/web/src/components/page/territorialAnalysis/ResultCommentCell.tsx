@@ -5,6 +5,7 @@ import ChatBubbleRoundedIcon from "@mui/icons-material/ChatBubbleRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
+import { AS_TEXT } from "@/utils/asText";
 
 interface Props {
   farmId: string;
@@ -25,7 +26,7 @@ export const ResultCommentCell: React.FC<Props> = ({ farmId, comment, onEdit }) 
       <Button
         size="small"
         onClick={onEdit}
-        aria-label={t("territorialAnalysis:results.comment.addLabel", { id: farmId })}
+        aria-label={t("territorialAnalysis:results.comment.addLabel", { id: farmId, ...AS_TEXT })}
         sx={{ textTransform: "none", fontSize: FONT_SIZE.sm, whiteSpace: "nowrap" }}
       >
         {t("territorialAnalysis:results.comment.add")}
@@ -47,7 +48,7 @@ export const ResultCommentCell: React.FC<Props> = ({ farmId, comment, onEdit }) 
       <IconButton
         size="small"
         onClick={onEdit}
-        aria-label={t("territorialAnalysis:results.comment.editLabel", { id: farmId })}
+        aria-label={t("territorialAnalysis:results.comment.editLabel", { id: farmId, ...AS_TEXT })}
         sx={{ color: FLOW_COLORS.blue }}
       >
         <ChatBubbleRoundedIcon fontSize="small" />

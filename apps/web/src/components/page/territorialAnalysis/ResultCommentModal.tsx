@@ -11,6 +11,7 @@ import { RESULT_COMMENT_MAX_LENGTH } from "@/config/constants";
 import { FONT_SIZE } from "@/config/typeScale";
 import type { FarmData } from "@/interfaces/Farm";
 import type { FarmCategoryResult } from "@/utils/farmCategoryResults";
+import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
 
 interface Props {
@@ -53,8 +54,8 @@ export const ResultCommentModal: React.FC<Props> = ({
     <BaseModal
       isOpen={open}
       handleClose={onClose}
-      title={text("modalTitle", { id: farm.id })}
-      subtitle={text("modalSubtitle", { producer: farm.producer })}
+      title={text("modalTitle", { id: farm.id, ...AS_TEXT })}
+      subtitle={text("modalSubtitle", { producer: farm.producer, ...AS_TEXT })}
       icon={<ChatBubbleRoundedIcon />}
       maxWidth="sm"
       actions={
