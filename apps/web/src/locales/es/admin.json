@@ -246,6 +246,84 @@
       "notFound": "Esta categoría no existe en tu país."
     }
   },
+  "fields": {
+    "title": "Campos",
+    "subtitle": "Elige qué columnas pide la carga de fincas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
+    "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
+    "new": "Nuevo campo",
+    "edit": "Editar",
+    "loadError": "No se pudieron cargar los campos.",
+    "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover ni activar campos. Pide al equipo de operaciones que lo corrija en el share:",
+    "capReached": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados.",
+    "row": {
+      "kind": {
+        "core": "Núcleo",
+        "builtin": "Incluido",
+        "custom": "Nuevo"
+      },
+      "key": "Clave: {{key}}",
+      "enabled": "Activo",
+      "required": "Obligatorio",
+      "inReport": "En el reporte",
+      "enabledLabel": "Activar el campo {{name}}",
+      "requiredLabel": "Hacer obligatorio el campo {{name}}",
+      "inReportLabel": "Incluir el campo {{name}} en el reporte",
+      "moveUp": "Subir {{name}}",
+      "moveDown": "Bajar {{name}}"
+    },
+    "locks": {
+      "core": "La app necesita este campo: sólo puedes cambiar su posición.",
+      "enableFirst": "Activa el campo para cambiar esto.",
+      "documents": "Los nombres de sus columnas son fijos: no se puede editar.",
+      "file": "El archivo de campos no se puede escribir."
+    },
+    "types": {
+      "text": {
+        "name": "Texto",
+        "description": "Cualquier texto libre."
+      },
+      "number": {
+        "name": "Número",
+        "description": "Un número, con o sin decimales."
+      },
+      "date": {
+        "name": "Fecha",
+        "description": "Una fecha, por ejemplo 2024-05-31."
+      },
+      "link": {
+        "name": "Enlace",
+        "description": "Una dirección web que empieza con http:// o https://."
+      }
+    },
+    "form": {
+      "createTitle": "Nuevo campo",
+      "editTitle": "Editar campo",
+      "labelEs": "Nombre en español",
+      "labelEn": "Nombre en inglés",
+      "type": "Tipo",
+      "exampleHint": "Ejemplo opcional que aparece en la plantilla. Si lo pones, escríbelo en español y en inglés.",
+      "exampleEs": "Ejemplo en español",
+      "exampleEn": "Ejemplo en inglés",
+      "permanent": "La clave del campo la crea el sistema a partir del nombre en español. La clave y el tipo son permanentes: no se pueden cambiar después.",
+      "fixed": "Tipo: {{type}} · Clave: {{key}}. No se pueden cambiar.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saveError": "No se pudo guardar el campo.",
+      "errors": {
+        "labelRequired": "Escribe el nombre.",
+        "labelLength": "El nombre puede tener hasta {{max}} caracteres.",
+        "typeRequired": "Elige un tipo.",
+        "exampleBoth": "Escribe el ejemplo en los dos idiomas o deja ambos vacíos.",
+        "exampleLength": "El ejemplo puede tener hasta {{max}} caracteres."
+      }
+    },
+    "createdDone": "Campo {{name}} creado.",
+    "updatedDone": "Campo {{name}} actualizado.",
+    "enabledDone": "Campo {{name}} activado.",
+    "disabledDone": "Campo {{name}} desactivado.",
+    "toggleError": "No se pudo cambiar el campo.",
+    "moveError": "No se pudo mover el campo."
+  },
   "form": {
     "createTitle": "Nueva capa",
     "editTitle": "Editar capa {{id}}",

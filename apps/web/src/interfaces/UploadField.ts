@@ -9,3 +9,10 @@ export type UploadField =
   | CoreUploadField
   | BuiltinUploadField
   | CustomUploadField;
+
+// The admin's view of the fields and the bodies of `/admin/fields`.
+export type AdminUploadFields = components["schemas"]["AdminUploadFields"];
+export type FieldCreate = components["schemas"]["FieldCreate"];
+export type FieldUpdate = components["schemas"]["FieldUpdate"];
+export type FieldsOrderInput = components["schemas"]["FieldsOrderInput"];
+export type CustomFieldType = CustomUploadField["type"];
