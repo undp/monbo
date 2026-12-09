@@ -241,8 +241,8 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     Create a custom field in the session's country, enabled, not required, in the
     report and at the end of the list. The API makes its permanent key from the
     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-    `_2`, `_3`... when it is reserved or the country already uses it, disabled
-    fields included. 400 at the 10th custom field plus one or a repeated label.
+    `_2`, `_3`... when it is reserved, the country already uses it (disabled
+    fields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.
     """
     store = country_store(session)
     created: dict = {}
@@ -257,6 +257,11 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
             )
         _check_label_free(effective, "", body.label)
         used = {entry["id"].lower() for entry in raw}
+        for field in effective:
+            used |= {
+                _normalized(field["label"]["es"]),
+                _normalized(field["label"]["en"]),
+            }
         entry = {
             "id": new_field_key(body.label.es, used),
             "type": body.type,

@@ -608,6 +608,23 @@ class TestReaderHeaderLabels:
         assert response.status_code == 200
         assert response.json()["label"] == {"es": "lote", "en": "Lote"}
 
+    def test_a_new_key_is_never_another_fields_label(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote("variedad")])
+        client.put(
+            "/admin/fields/variedad",
+            json=update_body(label={"es": "Variedades", "en": "Varieties"}),
+            headers=admin_headers,
+        )
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="Variedades de café", en="Coffee varieties"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+        assert response.json()["id"] == "variedad_2"
+
     @pytest.mark.parametrize("text", ["Lote\nA", "Lote\r\nA", "Lote\rA"])
     @pytest.mark.parametrize("language", ["es", "en"])
     def test_a_label_with_a_line_break_is_refused(
