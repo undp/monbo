@@ -361,10 +361,13 @@ when they leave Monbo, headed "Comentario" / "Comment" in the user's language
   one last column, after the template's and the results' columns, empty for a farm
   without a comment. It is there only when at least one exported farm has a comment, so
   an export without comments is unchanged. An upload reads only the template's columns,
-  so the file still uploads as a farms file and the comments are not read back.
+  so the file still uploads as a farms file and the comments are not read back: the
+  field admin never gives a custom field a key or label equal to the comment header
+  (see "Managing fields in the admin" in `docs/maps.md`).
 - **Stage 2 and report GeoJSON** (`step2-results.geojson`, `report.geojson`,
   `generateGeoJsonFarmsDataWithLayerAnalysis` in `utils/geojson.ts`): one more property
-  on each feature whose farm has a comment; a feature without one has no such property.
+  on each feature whose farm has a comment, after the layer results; a feature without
+  one has no such property. For the same reason, a re-upload doesn't read it back.
 - **Never in** stage 1's downloads (comments are written after the analysis) nor in the
   per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`: that
   link sends the farm to the API inside a URL, and comments never reach the API. The
