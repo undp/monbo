@@ -326,7 +326,7 @@
       "exampleEs": "Ejemplo en español",
       "exampleEn": "Ejemplo en inglés",
       "permanent": "La clave del campo la crea el sistema a partir del nombre en español. La clave y el tipo son permanentes: no se pueden cambiar después.",
-      "fixed": "Tipo: {{type}} · Clave: {{key}}. No se pueden cambiar.",
+      "fixed": "Tipo: {{type}} · Clave: {{key}}",
       "cancel": "Cancelar",
       "save": "Guardar",
       "saveError": "No se pudo guardar el campo.",

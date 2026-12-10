@@ -176,7 +176,7 @@ describe("FieldFormDialog", () => {
     const field = makeCustomField({ required: true, inReport: false });
     vi.mocked(updateAdminField).mockResolvedValue(field);
     await renderDialog(field);
-    expect(screen.getByText("Type: Text · Key: certificac. They can't be changed.")).toBeTruthy();
+    expect(screen.getByText("Type: Text · Key: certificac")).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
     type("Name in English", "RFA seal");
     type("Example in Spanish", "Sí");

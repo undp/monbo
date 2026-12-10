@@ -326,7 +326,7 @@
       "exampleEs": "Example in Spanish",
       "exampleEn": "Example in English",
       "permanent": "The system makes the field's key from the Spanish name. The key and the type are permanent: they can't be changed later.",
-      "fixed": "Type: {{type}} · Key: {{key}}. They can't be changed.",
+      "fixed": "Type: {{type}} · Key: {{key}}",
       "cancel": "Cancel",
       "save": "Save",
       "saveError": "The field couldn't be saved.",
