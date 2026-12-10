@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
+import geoReservedNames from "@/test/fixtures/geoReservedNames.json";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
@@ -823,6 +824,77 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
     expect(inconsistent.merges).toEqual([
       { s: { r: 3, c: columns + 1 }, e: { r: 4, c: columns + 1 } },
     ]);
+  });
+});
+
+describe("the validation export's own headers", () => {
+  it("are the ones the field admin reserves", async () => {
+    const { t } = await createTestI18n("es");
+    const templateWidth = exportTemplateRows(
+      exportColumns(defaultUploadFields, t, "es"),
+      t,
+      "es"
+    )[1].length;
+    const sheets = await validationSheets("es");
+    const written = Object.values(sheets).flatMap(({ rows }) =>
+      rows[1].slice(templateWidth).map((cell) => String(cell).split("\n"))
+    );
+    expect(written).toEqual(
+      Object.values(geoReservedNames.validationExportHeaders)
+    );
+  });
+
+  it("uploads again a field labelled almost like them with its value", async () => {
+    const RESULTADO = makeCustomField({
+      id: "resultado",
+      label: { es: "Resultado", en: "Result" },
+    });
+    const fields = insertAfter("producer", RESULTADO);
+    const farms = FARMS.map((farm) => ({
+      ...farm,
+      attributes: { resultado: "Aprobado" },
+    }));
+    const result = await upload(
+      await validationSheets("es", fields, farms),
+      "es",
+      fields
+    );
+    expect(result.errorMessages).toEqual([]);
+    expect(result.data.map(({ attributes }) => attributes)).toEqual(
+      farms.map(() => ({ resultado: "Aprobado" }))
+    );
+  });
+});
+
+describe("a custom field labelled like the results comment", () => {
+  // The key the field admin makes for «Comentarios»: `comentario` is reserved.
+  const COMENTARIOS = makeCustomField({
+    id: "comentar_2",
+    label: { es: "Comentarios", en: "Comments" },
+  });
+
+  it("uploads the Spanish export again with the field's value, not the comment", async () => {
+    const fields = insertAfter("producer", COMENTARIOS);
+    const farms = FARMS.map((farm) => ({
+      ...farm,
+      attributes: { comentar_2: "Lote norte" },
+    }));
+    const sheets = await layerSheets("es", {
+      fields,
+      farms,
+      comments: { [FARMS[0].id]: "Acta reservada" },
+    });
+    // The export does carry the comment, under the header the field's label equals
+    expect(JSON.stringify(sheets["Análisis territorial"].rows)).toContain(
+      "Acta reservada"
+    );
+
+    const result = await upload(sheets, "es", fields);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.fileErrors).toEqual([]);
+    expect(result.data.map(({ attributes }) => attributes)).toEqual(
+      farms.map(() => ({ comentar_2: "Lote norte" }))
+    );
   });
 });
 

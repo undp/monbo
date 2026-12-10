@@ -2,9 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { ImportedFeature } from "@/interfaces/Farm";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import type { UploadField } from "@/interfaces/UploadField";
-import { makeCustomField, makeFarm, makePolygonFarm } from "@/test/factories";
+import {
+  makeCategory,
+  makeCustomField,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makePolygonFarm,
+} from "@/test/factories";
 import { defaultUploadFields } from "@/test/uploadFields";
-import { generateGeoJsonFeature } from "./geojson";
+import {
+  generateGeoJsonFarmsDataWithLayerAnalysis,
+  generateGeoJsonFeature,
+} from "./geojson";
 import {
   geoFeatureId,
   geoFeaturesToFarmRows,
@@ -143,6 +153,45 @@ describe("geoFeaturesToFarmRows", () => {
       certdate: "2024-05-02",
     });
     expect(data[1].attributes).toEqual({ cert_rfa: "RFA-9" });
+  });
+
+  it("reads the field's value, not the results comment, from a Spanish analysis GeoJSON", async () => {
+    // The key the field admin makes for «Comentarios»: `comentario` is reserved.
+    const fields: UploadField[] = [
+      ...defaultUploadFields,
+      makeCustomField({
+        id: "comentar_2",
+        label: { es: "Comentarios", en: "Comments" },
+      }),
+    ];
+    const farm = makePolygonFarm({
+      id: "F07",
+      attributes: { comentar_2: "Lote norte" },
+    });
+    const { t } = await createTestI18n("es");
+    const [analysed] = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [farm],
+      [makeMapResults(1, { F07: 0.5 })],
+      [makeMap({ id: 1, alias: "GFW" })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      t,
+      "es",
+      fields,
+      { F07: "Acta reservada" }
+    ).features;
+    expect(analysed.properties).toMatchObject({ Comentario: "Acta reservada" });
+
+    const { data, errorMessages } = await toRows(
+      [
+        feature(analysed.properties as ImportedFeature["properties"], {
+          geometryType: analysed.geometry.type,
+        }),
+      ],
+      { fields }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ comentar_2: "Lote norte" });
   });
 
   it.each(["0", 0])("reads an Area of %j, as old exports wrote it, as missing", async (Area) => {

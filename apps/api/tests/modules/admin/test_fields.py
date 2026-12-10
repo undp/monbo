@@ -6,11 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.admin.fields import READER_HEADER_NAMES
+from app.modules.admin.fields import (
+    GEO_ATTRIBUTE_NAMES,
+    GEOJSON_EXPORT_PROPERTIES,
+    READER_HEADER_NAMES,
+    RESULT_COMMENT_HEADERS,
+    VALIDATION_EXPORT_HEADERS,
+)
 from app.modules.layers.fields import DEFAULT_ORDER
 from tests.modules.admin.support import COUNTRY_PASSKEYS, bearer, login
 
 LABEL = {"es": "Certificación RFA", "en": "RFA certification"}
+EXAMPLE = {"es": "Ejemplo nuevo", "en": "New example"}
 
 
 def lote(key="lote", **overrides):
@@ -485,14 +492,13 @@ class TestUpdate:
 
 
 _READER_NAMES_FIXTURE = Path("apps/web/src/test/fixtures/readerHeaderNames.json")
-READER_NAMES_PATH = next(
-    (
-        root / _READER_NAMES_FIXTURE
-        for root in Path(__file__).parents
-        if (root / "apps" / "web").is_dir()
-    ),
+_GEO_NAMES_FIXTURE = Path("apps/web/src/test/fixtures/geoReservedNames.json")
+_WEB_ROOT = next(
+    (root for root in Path(__file__).parents if (root / "apps" / "web").is_dir()),
     None,
 )
+READER_NAMES_PATH = _WEB_ROOT / _READER_NAMES_FIXTURE if _WEB_ROOT else None
+GEO_NAMES_PATH = _WEB_ROOT / _GEO_NAMES_FIXTURE if _WEB_ROOT else None
 
 
 class TestReaderHeaderLabels:
@@ -666,6 +672,164 @@ class TestReaderHeaderLabels:
         assert READER_NAMES_PATH is not None
         web = json.loads(READER_NAMES_PATH.read_text(encoding="utf-8"))
         assert {c: list(n) for c, n in READER_HEADER_NAMES.items()} == web
+
+
+# name -> what the 400 names: the field the name belongs to, or the property
+GEO_NAME_CASES = [
+    ("CANTIDAD", "production"),
+    ("ProducerName", "producer"),
+    ("productionDate", "productionDate"),
+    ("PAIS", "country"),
+    ("DOC1_URL", "documents"),
+    ("Status", "status"),
+    ("ProductionPlace", "ProductionPlace"),
+    ("Comentario", "Comentario"),
+    ("comment", "Comment"),
+    ("  cultivo ", "cropType"),
+    *(
+        case
+        for es, en in VALIDATION_EXPORT_HEADERS.values()
+        for case in ((es, es), (en.upper(), en))
+    ),
+]
+
+
+class TestGeoAttributeNames:
+    @pytest.fixture
+    def with_field(self, client, admin_headers, colombia):
+        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+
+    @pytest.mark.parametrize("language", ["es", "en"])
+    @pytest.mark.parametrize(("name", "named"), GEO_NAME_CASES)
+    def test_a_label_equal_to_a_reserved_name_is_refused_on_create(
+        self, client, admin_headers, colombia, name, named, language
+    ):
+        write_fields(colombia.root, [lote()])
+        before = raw_bytes(colombia.root)
+        label = {"es": "Libre", "en": "Free", language: name}
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es=label["es"], en=label["en"]),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert f"'{named}'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    @pytest.mark.parametrize("language", ["es", "en"])
+    @pytest.mark.parametrize(("name", "named"), GEO_NAME_CASES)
+    def test_a_label_equal_to_a_reserved_name_is_refused_on_an_edit(
+        self, client, admin_headers, colombia, with_field, name, named, language
+    ):
+        before = raw_bytes(colombia.root)
+        label = {"es": "Libre", "en": "Free", language: name}
+        response = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label=label),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert f"'{named}'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    @pytest.mark.parametrize(
+        ("es", "key"),
+        [
+            ("Cultivo.", "cultivo_2"),
+            ("Área (ha)", "area_ha_2"),
+            ("Status:", "status_2"),
+            ("Comentarios", "comentar_2"),
+        ],
+    )
+    def test_a_key_is_never_a_reserved_name(
+        self, client, admin_headers, colombia, es, key
+    ):
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es=es, en=f"English {es}"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+        assert response.json()["id"] == key
+
+    @pytest.mark.parametrize(
+        ("key", "label"),
+        [
+            ("association", {"es": "ASOCIACION", "en": "Cooperative"}),
+            ("region", {"es": "REGION", "en": "Region"}),
+        ],
+    )
+    def test_a_builtin_keeps_its_own_geo_file_name(
+        self, client, admin_headers, colombia, key, label
+    ):
+        response = client.put(
+            f"/admin/fields/{key}", json={"label": label}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        assert response.json()["label"] == label
+
+    def test_a_saved_conflicting_field_stays_valid(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root, [lote("cultivo", label={"es": "Cultivo", "en": "Crop"})]
+        )
+        assert "cultivo" in ids(public_fields(client))
+        response = client.put(
+            "/admin/fields/cultivo",
+            json={"required": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "cultivo")
+        assert entry["required"] is True
+        assert "cultivo" in ids(public_fields(client))
+
+    def test_a_saved_conflicting_field_can_have_only_its_example_edited(
+        self, client, admin_headers, colombia
+    ):
+        label = {"es": "Cultivo", "en": "Crop"}
+        write_fields(colombia.root, [lote("cultivo", label=label)])
+        response = client.put(
+            "/admin/fields/cultivo",
+            json={"label": label, "example": EXAMPLE},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "cultivo")
+        assert (entry["label"], entry["example"]) == (label, EXAMPLE)
+
+    def test_a_changed_label_of_a_saved_conflicting_field_is_validated(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root, [lote("cultivo", label={"es": "Cultivo", "en": "Crop"})]
+        )
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/cultivo",
+            json={"label": {"es": "Cultivo", "en": "Crop variety"}},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'cropType'" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    @pytest.mark.skipif(GEO_NAMES_PATH is None, reason="apps/web is absent")
+    def test_the_lists_equal_the_web_names(self):
+        assert GEO_NAMES_PATH is not None
+        web = json.loads(GEO_NAMES_PATH.read_text(encoding="utf-8"))
+        assert {c: list(n) for c, n in GEO_ATTRIBUTE_NAMES.items()} == web[
+            "geoAttributes"
+        ]
+        assert list(GEOJSON_EXPORT_PROPERTIES) == web["geoJsonExportProperties"]
+        assert (
+            dict(zip(("es", "en"), RESULT_COMMENT_HEADERS))
+            == web["resultCommentHeaders"]
+        )
+        assert {c: list(n) for c, n in VALIDATION_EXPORT_HEADERS.items()} == web[
+            "validationExportHeaders"
+        ]
 
 
 class TestEnabled:
