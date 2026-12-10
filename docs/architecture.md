@@ -151,15 +151,22 @@ The upload step of "Polygon validation" and "Deforestation analysis" shows one c
 per way to add farms (`FarmsUploadStep`). The cards build one list of farms, and the
 user sends it with the step's button. The upload templates are generated in the
 browser from the selected country's upload fields (`utils/uploadTemplate.ts`, see
-"In the template and the Excel reader" in `docs/maps.md`); none is served. The
-example files are in `public/files/examples/`. The default templates (the ones
-before per-country fields) are test fixtures in `src/test/fixtures/upload-templates/`:
-the generated default must equal them in rows 1 to 3, and the API's regression suite
-reads the Spanish one. `scripts/generate-upload-examples.py` reads the main fixture,
-writes the option 3 fixture next to it and makes the examples, and the tests upload
-every example. A test (`utils/publicFiles.test.ts`) fails if an upload template is
-put back in `public/files/`. The list lives in the page
-(`useUploadSources`), so it survives the loading screen. Each source yields the rows
+"In the template and the Excel reader" in `docs/maps.md`); none is served. So are
+the Excel examples (methods 1 and 3) and the GeoJSON example (method 2)
+(`utils/countryFiles.ts`, see "In the upload examples" in `docs/maps.md`). Only the KML and the
+zipped Shapefile are static, in `public/files/examples/` with the sample reports, and
+card 2 offers the Shapefile only when it uploads under the country's fields. The
+default templates (the ones before per-country fields) are test fixtures in
+`src/test/fixtures/upload-templates/`: the generated default must equal them in rows 1
+to 3, and the API's regression suite reads the Spanish one. The examples made with
+the default fields are test fixtures too, in `src/test/fixtures/upload-examples/`.
+`scripts/generate-upload-examples.py` reads the main template fixture, writes the
+option 3 template next to it, the Excel and GeoJSON examples to the examples fixtures,
+and the KML and Shapefile to `public/files/examples/`; the tests upload every example.
+A test (`utils/publicFiles.test.ts`) fails if an upload template is put back in
+`public/files/`, or an `.xlsx` or `.geojson` in `public/files/examples/`. The list
+lives in the page (`useUploadSources`), so it survives the loading screen. Each source
+yields the rows
 `/farms/parse` takes (`FarmRow`, the Excel template's keys):
 
 | Source | How its rows are made |
