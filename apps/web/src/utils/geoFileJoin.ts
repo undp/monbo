@@ -16,7 +16,8 @@ import {
 // each Excel row is joined to the feature with the same farm ID. The geo file needs
 // nothing else than that ID.
 
-// The template has 3 header rows: its first farm is in row 4 (as in validateData).
+// The template has 3 header rows: its first farm is in row 4 unless the Excel says
+// otherwise.
 const FIRST_DATA_ROW = 4;
 
 /** The countries the features declare, under any accepted name, as option 2 reads
@@ -38,6 +39,8 @@ const duplicates = (ids: (string | null)[]) => {
 interface JoinParams {
   /** The Excel rows, without coordinates: the geo file places the farms. */
   rows: FarmRow[];
+  /** The file row of each of `rows`; without it they follow each other from row 4. */
+  rowNumbers?: number[];
   geoFile: ImportedFile;
   t: TFunction;
   language: string;
@@ -60,6 +63,7 @@ interface JoinResult {
  */
 export const joinRowsWithGeoFeatures = ({
   rows,
+  rowNumbers,
   geoFile,
   t,
   language,
@@ -94,13 +98,15 @@ export const joinRowsWithGeoFeatures = ({
     )
   );
 
+  const fileRow = (index: number) =>
+    rowNumbers?.[index] ?? index + FIRST_DATA_ROW;
   const rowIds = rows.map((row) => normalizeFarmId(row.id));
   rowIds.forEach((id, index) => {
     if (!id)
       errorMessages.push(
         t("common:parseFileError:mandatoryDataMissing", {
           header: "ID",
-          row: index + FIRST_DATA_ROW,
+          row: fileRow(index),
         })
       );
   });
@@ -108,7 +114,7 @@ export const joinRowsWithGeoFeatures = ({
     errorMessages.push(
       t("common:geoFileJoinErrors:duplicateExcelId", {
         id,
-        rows: at.map((index) => index + FIRST_DATA_ROW).join(", "),
+        rows: at.map(fileRow).join(", "),
         ...AS_TEXT,
       })
     )
@@ -127,7 +133,7 @@ export const joinRowsWithGeoFeatures = ({
     errorMessages.push(
       t("common:geoFileJoinErrors:rowWithoutFeature", {
         id,
-        row: index + FIRST_DATA_ROW,
+        row: fileRow(index),
         ...AS_TEXT,
       })
     );

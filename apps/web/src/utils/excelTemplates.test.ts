@@ -80,6 +80,8 @@ describe.each(READS)("the %s upload template read with %s", (locale, _with, fiel
       rowProblems: [],
       rowsWithCoordinates: 0,
       fileErrors: [],
+      rowNumbers: [],
+      notices: [],
     });
   });
 

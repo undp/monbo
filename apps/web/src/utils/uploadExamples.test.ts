@@ -471,6 +471,8 @@ describe.each(LOCALES)("the %s option 3 template", (locale) => {
       rowProblems: [],
       rowsWithCoordinates: 0,
       fileErrors: [],
+      rowNumbers: [],
+      notices: [],
     });
   });
 });

@@ -609,6 +609,9 @@ export const mandatoryColumns = (
 
 interface ValidateDataParams {
   data: Record<string, string | number | null>[];
+  /** The file row of each of `data`; without it, the rows follow each other from
+   * row 4. */
+  rowNumbers?: number[];
   mandatoryHeaders: string[];
   t: TFunction<"translation", undefined>;
   language: string;
@@ -633,13 +636,14 @@ interface ValidateDataParams {
  */
 export const validateRows = ({
   data,
+  rowNumbers,
   mandatoryHeaders,
   t,
   language,
 }: ValidateDataParams): string[][] =>
   data.map((row, idx) => {
     const errorMessages: string[] = [];
-    const rowIdx = idx + 4; // The template has 3 rows of headers, so we need to add 3 to the index for proper row numbering
+    const rowIdx = rowNumbers?.[idx] ?? idx + 4; // The template has 3 rows of headers, so we need to add 3 to the index for proper row numbering
     // Check if all mandatory headers are present in each row
     mandatoryHeaders.forEach((header) => {
       if (!row[header]) {
@@ -759,11 +763,18 @@ export const validateData = (params: ValidateDataParams): string[] =>
  * - Returns data starting from row 4 (after skipping 3 header rows)
  * - Headers are taken from row 2 specifically, rows 1 and 3 are ignored
  */
+// SheetJS numbers rows from 0 and the template's example is its row 3.
+const EXAMPLE_ROW_NUM = 2;
+
 const parseExcelData = (
   worksheet: XLSX.WorkSheet
 ): {
   data: Record<string, string>[];
   headers: string[];
+  /** The file row of each of `data` */
+  rowNumbers: number[];
+  /** Row 3, which is never read as a farm */
+  exampleRow: Record<string, string> | null;
 } => {
   if (!worksheet["!ref"]) throw new Error("Sheet is empty");
   const { s: start, e: end } = XLSX.utils.decode_range(worksheet["!ref"]);
@@ -779,9 +790,15 @@ const parseExcelData = (
 
   // Get all data
   const dataSheet = removeFirstNRow(worksheet, 1);
+  const rows = sheetToJson(dataSheet) as (Record<string, string> & {
+    __rowNum__: number;
+  })[];
+  const farms = rows.filter((row) => row.__rowNum__ !== EXAMPLE_ROW_NUM);
   return {
-    data: sheetToJson(dataSheet).slice(1) as Record<string, string>[],
+    data: farms,
     headers,
+    rowNumbers: farms.map((row) => row.__rowNum__ + 1),
+    exampleRow: rows.find((row) => row.__rowNum__ === EXAMPLE_ROW_NUM) ?? null,
   };
 };
 
@@ -807,6 +824,10 @@ interface LoadExcelFileReturn {
   rowsWithCoordinates: number;
   /** What is wrong with the whole file: a required column it doesn't have */
   fileErrors: string[];
+  /** The file row of each of `data` */
+  rowNumbers: number[];
+  /** What to tell the user about the file without blocking it */
+  notices: string[];
 }
 
 interface LoadExcelFileOptions {
@@ -836,6 +857,8 @@ interface LoadExcelFileOptions {
  *   - fileErrors: The required columns the file doesn't have
  *   - rowProblems: The problems of each row, in the order of data
  *   - rowsWithCoordinates: How many rows have their coordinates filled in
+ *   - rowNumbers: The file row of each of data
+ *   - notices: What to tell the user without blocking the file
  *
  * @remarks
  * This function:
@@ -873,7 +896,7 @@ export const loadExcelFileFarmsData = async (
 ): Promise<LoadExcelFileReturn> => {
   const excel = await readExcel(file);
   const worksheet = getSheetDataById(excel, 0);
-  const { data, headers } = parseExcelData(worksheet);
+  const { data, headers, rowNumbers, exampleRow } = parseExcelData(worksheet);
 
   // Create a mapping from Excel header to our internal key
   const matchHeader = headerMatcher(fields);
@@ -980,7 +1003,7 @@ export const loadExcelFileFarmsData = async (
       }
     });
 
-    const rowNumber = index + 4;
+    const rowNumber = rowNumbers[index];
     const customValues: Record<string, string | number> = {};
     const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
       isAmbiguousNumber(newRow[key])
@@ -1078,6 +1101,7 @@ export const loadExcelFileFarmsData = async (
 
   const validationErrors = validateRows({
     data: mappedData as Record<string, string | number | null>[],
+    rowNumbers,
     mandatoryHeaders,
     t,
     language,
@@ -1088,7 +1112,7 @@ export const loadExcelFileFarmsData = async (
       if (column.startsWith(CUSTOM_PREFIX)) return [];
       const filled =
         column === "documentUrl1" ? row.documents.length > 0 : !!row[column];
-      return filled ? [] : [missingDataMessage(columnHeader(column), index + 4)];
+      return filled ? [] : [missingDataMessage(columnHeader(column), rowNumbers[index])];
     })
   );
   const rowProblems: RowProblems[] = mappedData.map((_, index) => {
@@ -1109,11 +1133,21 @@ export const loadExcelFileFarmsData = async (
     };
   });
 
+  // A farm on row 3 isn't read: a date the template's example never has gives it away
+  const dateHeader = Object.keys(headerToKeyMap).find(
+    (header) => headerToKeyMap[header] === "productionDate"
+  );
+  const exampleIsFarm =
+    exampleRow && dateHeader && readProductionDay(exampleRow[dateHeader]);
+  const notices = exampleIsFarm ? [t("common:farmsUpload:exampleRowFarm")] : [];
+
   return {
     data: mappedData,
     errorMessages: [...fileErrors, ...problemMessages(rowProblems)],
     rowProblems,
     rowsWithCoordinates,
     fileErrors,
+    rowNumbers,
+    notices,
   };
 };

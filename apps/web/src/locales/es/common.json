@@ -186,6 +186,9 @@
     "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "geoFileRequestFailed": "No se pudo leer el archivo geográfico",
+    "exampleRowFarm": "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.",
+    "repeatedIdInExcel": "El ID {{id}} se repite en el Excel (filas {{rows}})",
+    "repeatedIdInGeoFile": "El ID {{id}} se repite en el archivo geográfico (elementos {{features}})",
     "duplicateIdAcrossSources": "El ID {{id}} está en más de una fuente ({{sources}}): quita o corrige una de ellas.",
     "submitCount": "{{label}} ({{count}})",
     "cards": {

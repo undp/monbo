@@ -52,6 +52,10 @@ export interface ExcelSource extends SourceBase {
   rowProblems: RowProblems[];
   /** No row has coordinates: it belongs with a geo file (option 3) */
   withoutCoordinates: boolean;
+  /** The message for an ID repeated in `rows`, given the positions of the rows */
+  repeatedIdText: (id: string, indexes: number[]) => string;
+  /** What the user is told when the file is added, without blocking it */
+  notices: string[];
 }
 
 export interface GeoSource extends SourceBase {
@@ -73,6 +77,8 @@ export interface GeoSource extends SourceBase {
   attributeErrors: string[];
   /** What is wrong with each of `attributeRows`, in the same order */
   attributeProblems: RowProblems[];
+  /** The message for an ID repeated in `attributeRows`, given the positions */
+  repeatedIdText: (id: string, indexes: number[]) => string;
   /** An Excel joined by ID: then the farms' data comes from it */
   excel: {
     name: string;
@@ -80,6 +86,7 @@ export interface GeoSource extends SourceBase {
     rows: FarmRow[];
     errorMessages: string[];
     unmatchedIds: number;
+    notices: string[];
   } | null;
 }
 
@@ -108,7 +115,8 @@ export const readExcelSource = async (
   file: File,
   { t, language, selectedCountry, fields }: ReadContext
 ): Promise<ExcelSource> => {
-  const { data, rowProblems, fileErrors } = await loadExcelFileFarmsData(
+  const { data, rowProblems, fileErrors, rowNumbers, notices } =
+    await loadExcelFileFarmsData(
     file,
     t,
     language,
@@ -131,8 +139,23 @@ export const readExcelSource = async (
       : fileErrors,
     rowProblems: hasNoCoordinates ? data.map(() => NO_ROW_PROBLEMS) : rowProblems,
     withoutCoordinates: hasNoCoordinates,
+    repeatedIdText: (id, indexes) =>
+      t("common:farmsUpload:repeatedIdInExcel", {
+        id,
+        rows: indexes.map((index) => rowNumbers[index]).join(", "),
+        ...AS_TEXT,
+      }),
+    notices,
   };
 };
+
+const repeatedGeoIdText =
+  (t: TFunction<"translation", undefined>) => (id: string, indexes: number[]) =>
+    t("common:farmsUpload:repeatedIdInGeoFile", {
+      id,
+      features: indexes.map((index) => index + 1).join(", "),
+      ...AS_TEXT,
+    });
 
 /** A geo file's farms, from its features' attributes. */
 export const readGeoSource = async (
@@ -151,6 +174,7 @@ export const readGeoSource = async (
     attributeRows: [],
     attributeErrors: [],
     attributeProblems: [],
+    repeatedIdText: repeatedGeoIdText(t),
     excel: null,
   };
   try {
@@ -185,6 +209,7 @@ const withAttributeRows = (
     ...source,
     readFor: selectedCountry,
     readWith: fields,
+    repeatedIdText: repeatedGeoIdText(t),
     attributeRows: rows,
     attributeErrors: [],
     attributeProblems: rowProblems,
@@ -204,7 +229,8 @@ export const attachExcel = async (
   { t, language, selectedCountry, fields }: ReadContext
 ): Promise<GeoSource> => {
   if (!source.geoFile) return source;
-  const { data, errorMessages, rowsWithCoordinates } = await loadExcelFileFarmsData(
+  const { data, errorMessages, rowsWithCoordinates, rowNumbers, notices } =
+    await loadExcelFileFarmsData(
     file,
     t,
     language,
@@ -231,11 +257,13 @@ export const attachExcel = async (
         rows: [],
         errorMessages: rejection,
         unmatchedIds: 0,
+        notices,
       },
     };
   }
   const joined = joinRowsWithGeoFeatures({
     rows: data,
+    rowNumbers,
     geoFile: source.geoFile,
     t,
     language,
@@ -252,6 +280,7 @@ export const attachExcel = async (
       rows: joined.rows,
       errorMessages: joined.errorMessages,
       unmatchedIds: joined.unmatchedIds,
+      notices,
     },
   };
 };
@@ -341,6 +370,30 @@ export const sourceListedRows = (source: UploadSource): ListedRow[] => {
     .filter(({ index }) => !removed.includes(index));
 };
 
+interface RepeatedId {
+  message: string;
+  /** Positions among the rows the source read */
+  indexes: number[];
+}
+
+/** The IDs that more than one listed row of an Excel, or of a geo file without
+ * Excel, has. Over the listed rows, so removing one recomputes them. */
+const repeatedIds = (source: UploadSource): RepeatedId[] => {
+  if (source.kind === "manual" || (source.kind === "geo" && source.excel))
+    return [];
+  const byId = new Map<string, number[]>();
+  sourceListedRows(source).forEach(({ row, index }) => {
+    const id = normalizeFarmId(row.id);
+    if (id) byId.set(id, [...(byId.get(id) ?? []), index]);
+  });
+  return [...byId]
+    .filter(([, indexes]) => indexes.length > 1)
+    .map(([id, indexes]) => ({
+      indexes,
+      message: source.repeatedIdText(id, indexes),
+    }));
+};
+
 /** How the table marks a listed row: its problems and the notice's tone for them. */
 export interface RowMark {
   messages: string[];
@@ -351,17 +404,22 @@ export interface RowMark {
  * read); null when it has no problems of its own. A drawn farm and the rows of an Excel
  * joined to a geo file have none: the joined Excel's problems are the file's. */
 export const rowMark = (source: UploadSource, index: number): RowMark | null => {
+  const repeated = repeatedIds(source)
+    .filter(({ indexes }) => indexes.includes(index))
+    .map(({ message }) => message);
   const problems =
     source.kind === "excel"
       ? source.rowProblems[index]
       : source.kind === "geo" && !source.excel
         ? source.attributeProblems[index]
         : undefined;
-  if (!problems) return null;
-  const messages = problemMessages([problems]);
+  const messages = [...(problems ? problemMessages([problems]) : []), ...repeated];
   if (messages.length === 0) return null;
   const missingOnly =
-    !problems.otherCountry && problems.errors.length === problems.missing.length;
+    problems !== undefined &&
+    repeated.length === 0 &&
+    !problems.otherCountry &&
+    problems.errors.length === problems.missing.length;
   return { messages, tone: missingOnly ? "warn" : "bad" };
 };
 
@@ -443,11 +501,13 @@ export const sourceMissing = (source: GeoSource): MissingAttributes => {
 
 /** Why the source can't be uploaded, if it can't. */
 export const sourceErrors = (source: UploadSource): string[] => {
+  const repeated = repeatedIds(source).map(({ message }) => message);
   switch (source.kind) {
     case "excel":
       return [
         ...source.errorMessages,
         ...problemMessages(listedProblems(source.removedRows, source.rowProblems)),
+        ...repeated,
       ];
     case "geo":
       return source.excel
@@ -457,7 +517,20 @@ export const sourceErrors = (source: UploadSource): string[] => {
             ...problemMessages(
               listedProblems(source.removedRows, source.attributeProblems)
             ),
+            ...repeated,
           ];
+    case "manual":
+      return [];
+  }
+};
+
+/** What the user is told, without blocking it, when the source's file is added. */
+export const sourceNotices = (source: UploadSource): string[] => {
+  switch (source.kind) {
+    case "excel":
+      return source.notices;
+    case "geo":
+      return source.excel?.notices ?? [];
     case "manual":
       return [];
   }
@@ -589,7 +662,8 @@ interface UploadResult {
 /**
  * Every uploadable source's rows, in list order, as one upload. A source that
  * can't be uploaded, or an ID in more than one source, is an error naming the
- * sources; /farms/parse still checks the IDs within a source.
+ * sources. An ID repeated inside a file is already an error of that file;
+ * /farms/parse keeps its own check of it as a backstop.
  */
 export const collectUpload = (
   sources: UploadSource[],

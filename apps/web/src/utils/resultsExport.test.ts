@@ -389,6 +389,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
       fileErrors: [],
+      rowNumbers: [4, 5, 6],
+      notices: [],
     });
   });
 
@@ -420,6 +422,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
       fileErrors: [],
+      rowNumbers: [4, 5, 6],
+      notices: [],
     });
   });
 
@@ -547,6 +551,8 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
       rowsWithCoordinates: UPLOADED.length,
       fileErrors: [],
+      rowNumbers: [4, 5, 6],
+      notices: [],
     });
   });
 

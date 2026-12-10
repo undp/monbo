@@ -186,6 +186,9 @@
     "excelWithCoordinates_one": "This Excel has coordinates in 1 row. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "excelWithCoordinates_other": "This Excel has coordinates in {{count}} rows. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "geoFileRequestFailed": "An error occurred while reading the geo file",
+    "exampleRowFarm": "Row 3 is the example row and isn't read. If it's a farm, move it to row 4 or below.",
+    "repeatedIdInExcel": "The ID {{id}} is repeated in the Excel (rows {{rows}})",
+    "repeatedIdInGeoFile": "The ID {{id}} is repeated in the geo file (features {{features}})",
     "duplicateIdAcrossSources": "The ID {{id}} is in more than one source ({{sources}}): remove or fix one of them.",
     "submitCount": "{{label}} ({{count}})",
     "cards": {

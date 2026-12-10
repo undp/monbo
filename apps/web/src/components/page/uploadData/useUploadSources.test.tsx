@@ -8,6 +8,7 @@ import { getCountries } from "@/api/countries";
 import { getUploadFields } from "@/api/uploadFields";
 import { getLayerCategories } from "@/api/layerCategories";
 import { getMaps } from "@/api/layerAnalysis";
+import { SnackbarContext, type SnackbarType } from "@/context/SnackbarContext";
 import DataProvider, {
   DataContext,
   resetDataStoreForTests,
@@ -147,6 +148,23 @@ const invalidThenValidExcel = () => {
 const OTHER_COUNTRY =
   "Este archivo tiene fincas en Colombia. Monbo analiza un país a la vez: sube solo las fincas de Costa Rica, o elige otro país.";
 
+/** The Excel template with a farm (not the example) on its row 3 and F-2 on row 4. */
+const farmOnRowThreeExcel = () => {
+  const bytes = readTemplateFixture("es");
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const row = (id: string) => [
+    id, "Ana Pérez", new Date(2025, 1, 10), null, 48.5, "kg", "Alajuela",
+    "GeoJSON", "Polygon", "[[[-84.37,10.14],[-84.36,10.14],[-84.36,10.15],[-84.37,10.14]]]",
+    6.71, "Café",
+  ];
+  XLSX.utils.sheet_add_aoa(sheet, [row("F-1"), row("F-2")], {
+    origin: "A3",
+    cellDates: true,
+  });
+  return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+};
+
 const renderUpload = (country: string | null) =>
   renderHookWithData(
     ({ selectedCountry }: { selectedCountry: string | null }) =>
@@ -157,6 +175,52 @@ const renderUpload = (country: string | null) =>
 beforeEach(() => {
   vi.mocked(getUploadFields).mockResolvedValue([]);
   vi.mocked(importGeoFile).mockReset();
+});
+
+describe("useUploadSources notices", () => {
+  const renderWithSnackbar = (openSnackbar: (params: { message: string; type: SnackbarType }) => void) =>
+    renderHookWithData(
+      ({ selectedCountry }: { selectedCountry: string | null }) =>
+        useUploadSources(selectedCountry),
+      {
+        initialProps: { selectedCountry: "CR" },
+        wrapper: ({ children }) => (
+          <SnackbarContext.Provider value={{ openSnackbar }}>
+            {children}
+          </SnackbarContext.Provider>
+        ),
+      }
+    );
+
+  it("warns once, when the file is added, that its row 3 isn't read", async () => {
+    const openSnackbar = vi.fn<(params: { message: string; type: SnackbarType }) => void>();
+    const { result, rerender } = await renderWithSnackbar(openSnackbar);
+
+    await act(() => result.current.addExcelFiles([farmOnRowThreeExcel()]));
+
+    const warnings = openSnackbar.mock.calls.filter(
+      ([params]) => params.type === "warning"
+    );
+    expect(warnings).toEqual([
+      [
+        {
+          message:
+            "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.",
+          type: "warning",
+        },
+      ],
+    ]);
+    expect(sourceListedRows(result.current.sources[0]).map(({ row }) => row.id)).toEqual(
+      ["F-2"]
+    );
+
+    // A country change reads the file again without warning again
+    rerender({ selectedCountry: "CO" });
+    await waitFor(() => expect(result.current.reading).toBe(false));
+    expect(
+      openSnackbar.mock.calls.filter(([params]) => params.type === "warning")
+    ).toHaveLength(1);
+  });
 });
 
 describe("useUploadSources", () => {
