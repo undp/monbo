@@ -110,7 +110,7 @@ A single workflow (`.github/workflows/ci.yml`) SHALL hold the API job, the front
 - a path under `apps/api/` SHALL select the API job;
 - a path under `apps/web/` SHALL select the frontend job;
 - `apps/api/openapi.json` SHALL select both jobs, because the frontend's generated types derive from it;
-- a path under `apps/web/public/files/` or `apps/web/src/test/fixtures/upload-templates/` SHALL select both jobs, because the API's test suites read the web's upload examples and default upload template;
+- a path under `apps/web/public/files/` or `apps/web/src/test/fixtures/` SHALL select both jobs, because the API's test suites read the web's upload examples and the web's copies of API data kept in its test fixtures (the default upload template and examples, the default and acceptance upload fields, the reserved names and the regression results);
 - a change to the CI workflow file SHALL select both.
 
 The package jobs SHALL be skipped through their job-level condition when they are not selected. The workflow SHALL NOT use a workflow-level `paths` filter. Detection SHALL fail open:
@@ -164,6 +164,11 @@ Detection SHALL NOT depend on third-party actions and SHALL run with read-only p
 #### Scenario: Default template fixture change runs the API too
 
 - **WHEN** a pull request changes only a file under `apps/web/src/test/fixtures/upload-templates/`
+- **THEN** both package jobs run
+
+#### Scenario: A web fixture the API reads
+
+- **WHEN** a pull request changes only `apps/web/src/test/fixtures/defaultUploadFields.json`
 - **THEN** both package jobs run
 
 ### Requirement: Terraform job in the CI workflow

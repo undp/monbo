@@ -70,8 +70,10 @@ jobs:
                 apps/api/*) api=true ;;
                 # The API regression suite validates the web upload templates.
                 apps/web/public/files/*) api=true; web=true ;;
-                apps/web/src/test/fixtures/upload-templates/*) api=true; web=true ;;
-                apps/web/src/test/fixtures/upload-examples/*) api=true; web=true ;;
+                # The API tests read the default upload templates and examples,
+                # defaultUploadFields.json, acceptanceUploadFields.json, the
+                # reserved-name fixtures and regressionResults.json from here.
+                apps/web/src/test/fixtures/*) api=true; web=true ;;
                 apps/web/*) web=true ;;
                 infra/*) infra=true ;;
                 .github/workflows/ci.yml) api=true; web=true; infra=true ;;

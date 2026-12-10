@@ -38,7 +38,7 @@ export const getRowCommonDataAsObject = (
     ...(farm.productionPeriod.end !== farm.productionPeriod.start
       ? { productionDateEnd: farm.productionPeriod.end }
       : {}),
-    production: farm.production.toString(),
+    production: farm.production,
     productionQuantityUnit: farm.productionQuantityUnit || "",
     ...(plan.region.inReport ? { region: farm.region || "" } : {}),
     cropType: farm.cropType,

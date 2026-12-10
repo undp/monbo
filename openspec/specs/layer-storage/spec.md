@@ -9,7 +9,7 @@ writes.
 ## Requirements
 ### Requirement: Configurable layer storage root
 
-The API SHALL resolve the country registry, the layer indexes, the category files, the per-language metadata, and the rasters under a single root directory configured by the `MAPS_ROOT` environment variable. When `MAPS_ROOT` is unset it defaults to `app/maps`. In the per-country layout, the root SHALL contain `countries.json` and one folder per country named after its ISO 3166-1 alpha-2 code. Each country folder SHALL contain `index.json`, `metadata/attributes/<lang>/`, `metadata/considerations/<lang>/`, and `layers/rasters/`, and MAY contain `categories.json`. All reads and writes of layer data SHALL go through a single storage module. No other module SHALL build layer paths itself.
+The API SHALL resolve the country registry, the layer indexes, the category files, the per-language metadata, and the rasters under a single root directory configured by the `MAPS_ROOT` environment variable. When `MAPS_ROOT` is unset it defaults to `app/maps`. In the per-country layout, the root SHALL contain `countries.json` and one folder per country named after its ISO 3166-1 alpha-2 code. Each country folder SHALL contain `index.json`, `metadata/attributes/<lang>/`, `metadata/considerations/<lang>/`, and `layers/rasters/`, and MAY contain `categories.json` and `fields.json`. All reads and writes of layer data SHALL go through a single storage module. No other module SHALL build layer paths itself.
 
 #### Scenario: Default root preserves current behavior
 
@@ -47,7 +47,7 @@ Each index entry SHALL support the optional fields `enabled` (boolean), `version
 
 ### Requirement: Atomic index and metadata writes
 
-Every write to `index.json`, to `categories.json`, or to a metadata file SHALL be atomic: the content is written to a temporary file in the same directory, flushed, and then renamed over the target. All reads and writes of the index, the category files, and the metadata files SHALL be serialized within the API process by a single lock, so no read handle is open while a rename replaces the file. If the rename fails with a permission error, the writer SHALL retry and SHALL keep the temporary file until the target's contents match it. A reader SHALL never observe a partially written file, and a failed or retried write SHALL never leave the index or the category file missing. The storage code SHALL NOT change file permissions on the maps root, and SHALL copy files without copying permission bits.
+Every write to `index.json`, to `categories.json`, to `fields.json`, or to a metadata file SHALL be atomic: the content is written to a temporary file in the same directory, flushed, and then renamed over the target. All reads and writes of the index, the category files, the fields files, and the metadata files SHALL be serialized within the API process by a single lock, so no read handle is open while a rename replaces the file. If the rename fails with a permission error, the writer SHALL retry and SHALL keep the temporary file until the target's contents match it. A reader SHALL never observe a partially written file, and a failed or retried write SHALL never leave the index or the category file missing. The storage code SHALL NOT change file permissions on the maps root, and SHALL copy files without copying permission bits.
 
 #### Scenario: Concurrent read during write
 

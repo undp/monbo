@@ -544,9 +544,9 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API, the upload template, the Excel reader, the geo file
-reader, the manual farm form, the farm details, the PDF report and the Excel and
-GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
+**Wired into: the API, the upload template, the upload examples, the Excel reader,
+the geo file reader, the manual farm form, the farm details, the PDF report and the
+Excel and GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
 (`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
 validates each farm against them (see
@@ -555,7 +555,9 @@ generated from them and the Excel of methods 1 and 3 is read by them (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), and so
 are the geo files of method 2 (see [In the geo file reader](#in-the-geo-file-reader))
 and the farms drawn on the map (see
-[In the manual farm form](#in-the-manual-farm-form)). The farm details on the
+[In the manual farm form](#in-the-manual-farm-form)). The Excel and GeoJSON examples
+of each upload card are generated from them too, so they upload without errors (see
+[In the upload examples](#in-the-upload-examples)). The farm details on the
 results map show a farm's enabled region, association, documents and custom values
 (see [In the farm details](#in-the-farm-details)), and the PDF report
 prints the ones in the report (see [In the report](#in-the-report)). The results Excel
@@ -638,10 +640,16 @@ the core required fields required, and the template's row-2 headers as labels
 - the root uses the flat layout;
 - the country isn't registered or is disabled, even with a valid file.
 
-The web keeps no copy of it. Two parity tests pin it instead: the API's checks the
-default against `apps/web/src/test/fixtures/defaultUploadFields.json`, and the web's
-(`src/utils/uploadFields.test.ts`) checks that fixture against the template constants
-(`TEMPLATE_COLUMNS` and `EXCEL_MANDATORY_HEADERS` in `src/utils/excel.ts`). A column
+The web gets a country's configuration only from `GET /fields`, never from anywhere
+else. While a country's fields are `null` (not loaded yet, or the request failed),
+each part that reads them falls back on its behaviour from before per-country fields,
+which equals the default configuration: the Excel and geo file readers, the manual
+farm form (its own `DEFAULT_FORM_FIELDS`), the report and the exports (see each one's
+"Without fields" below). The generated template and examples have no fallback: their
+downloads stay off. Two parity tests pin the default instead of a shared copy: the
+API's checks it against `apps/web/src/test/fixtures/defaultUploadFields.json`, and the
+web's (`src/utils/uploadFields.test.ts`) checks that fixture against the template
+constants (`TEMPLATE_COLUMNS` and `EXCEL_MANDATORY_HEADERS` in `src/utils/excel.ts`). A column
 added to the template without changing the default, or the other way round, fails one
 of them. After an intended change to the default, regenerate the fixture from
 `apps/api` with `uv run python -m tests.modules.layers.fields_fixture` and commit it
@@ -1178,6 +1186,9 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
   is not written, even when it is required, so such a GeoJSON can't carry it back;
   the Excel can.
 - **Documents never go in the GeoJSON**, as before.
+- **`production` is a JSON number**, never text: a quantity written as `"12.345"`
+  would read back as an ambiguous text number (one separator and three digits), so
+  the export writes `12.345` and the file uploads again.
 - **The results comment** of a farm that has one is one more property of the stage 2
   and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
   results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A

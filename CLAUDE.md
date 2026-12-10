@@ -25,7 +25,8 @@ Invariants that decide what counts as a bug:
 
 - **No farm data is kept on the server, and there is no database.** The session state lives in
   the browser's `DataContext` (`apps/web/src/context/DataContext.tsx`), so a refresh drops the
-  flow by design. The server writes only the layers (through the admin) and anonymous usage
+  flow by design. The server writes only each country's layers, layer categories and upload
+  fields (`index.json`, `categories.json`, `fields.json`, through the admin) and anonymous usage
   events: `modules/usage/` appends one JSON line per step under `USAGE_DIR`. An event carries a
   per-tab session ID, the country and counts, **never farm data, file names or IPs**. See
   `docs/maps.md`, "Usage events". The user's result comments (`resultComments`, free text per
@@ -110,8 +111,17 @@ CI runs these per app (`.github/workflows/ci.yml`):
   so they need none of this.
 - Product settings owned by the API (the overlap and deforestation thresholds) come from
   `GET /config` through `config/runtime.ts`. Never duplicate them as `NEXT_PUBLIC_*` variables.
+- A country's upload fields come from `GET /fields?country=` into `DataContext`
+  (`hooks/useUploadFields.ts`): the template, the readers, the manual form, the farm details, the
+  report and the exports read them. The web reads a country's configuration only from
+  `GET /fields`; the default is defined in the API (`DEFAULT_FIELDS`, `modules/layers/fields.py`)
+  and `src/test/fixtures/defaultUploadFields.json` is its generated copy. While the fields are
+  `null`, each reader falls back to the default behaviour (`upload-fields`).
 - **All user-facing text goes through i18next**, with every key in both `locales/es/` and
   `locales/en/` (`es` is the default). The upload templates are generated in the browser from the selected country's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
+  The Excel and GeoJSON upload examples are generated the same way, with the defaults as fixtures
+  in `src/test/fixtures/upload-examples/`; only the KML and Shapefile examples stay static in
+  `public/files/examples/`.
 - Flow state belongs in `DataContext`. Components go in `components/page/<module>/` when
   screen-specific and in `components/reusable/` when generic. Hooks go one per file in `hooks/`.
 - Component files are PascalCase (`MapComponent.tsx`), and hooks are camelCase with a `use`
@@ -142,6 +152,11 @@ A new or changed layer touches these together:
 See `docs/maps.md`. A layer `id` is part of the contract with the web and appears in results:
 never renumber or reuse one.
 
+An upload field's key and type never change, and a field is never deleted, only turned off. A
+fixed header or GeoJSON export property is reserved in `modules/admin/fields.py`
+(`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`), mirrored by
+`readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
+
 ### Repo-wide
 
 - Code, comments, commits, PR titles and bodies, and OpenSpec artifacts are written in English.
@@ -157,9 +172,9 @@ never renumber or reuse one.
 
 - **Public routes have no authentication.** CORS is open, without credentials. Treat every
   public request body as hostile: path traversal from `map_id` or filenames, oversized uploads
-  or polygons, URLs in documents. `POST /events` is public and has no rate limit: it accepts a
-  closed list of events with a size cap, and its figures are labeled browser-reported because
-  anyone can fake them.
+  or polygons, URLs in documents and in `link` fields, and `attributes` (at most 10 keys).
+  `POST /events` is public and has no rate limit: it accepts a closed list of events with a size
+  cap, and its figures are labeled browser-reported because anyone can fake them.
 - **`/admin` requires a per-country session token.**
   - Login is by passkey: only its SHA-256 hash is stored, compared in constant time, and failed
     logins are rate-limited.

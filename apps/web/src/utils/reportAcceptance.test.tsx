@@ -13,8 +13,10 @@ import {
 } from "@/test/factories";
 import { pagesText } from "@/test/pdfTree";
 import regression from "@/test/fixtures/regressionResults.json";
+import acceptanceFields from "@/test/fixtures/acceptanceUploadFields.json";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
 import { ReportDocument } from "./report";
 
 // The ten regression farms (apps/api/tests/regression/regression_farms.xlsx),
@@ -84,12 +86,22 @@ const SELECTIONS = {
   B: [GFW, TMF],
 };
 
-const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) => {
+const render = async (
+  selection: keyof typeof SELECTIONS,
+  locale: TestLocale,
+  config: {
+    uploadFields?: UploadField[];
+    attributes?: (id: string) => FarmData["attributes"];
+  } = {}
+) => {
   const maps = SELECTIONS[selection];
   const t = (await createTestI18n(locale)).getFixedT(locale) as TFunction;
   return pagesText(
     ReportDocument({
-      farmsData: analysedIds.map(farmOf),
+      farmsData: analysedIds.map((id) => ({
+        ...farmOf(id),
+        ...(config.attributes && { attributes: config.attributes(id) }),
+      })),
       territorialAnalysisResults: maps.map((map) =>
         makeMapResults(map.id, valuesOf(map.id))
       ),
@@ -101,6 +113,7 @@ const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) =>
       language: locale,
       countryAlerts,
       run: makeAnalysisRun(),
+      uploadFields: config.uploadFields,
     })
   );
 };
@@ -205,6 +218,17 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
   });
 });
 
+const COUNTRY_ALERTS: [string, string][] = [
+  ["F01", "Fuera del país declarado (detectado: EC)"],
+  ["F02", "Fuera del país declarado (detectado: EC)"],
+  ["F03", "Fuera del país declarado (detectado: EC)"],
+  ["F05", "Fuera del país declarado (detectado: CR)"],
+  ["F06", "Fuera del país declarado (detectado: CR)"],
+  ["F07", "Fuera del país declarado (detectado: CR)"],
+  ["F08", "Cruza la frontera (CO, EC)"],
+  ["F09", "Fuera del país declarado (detectado: PE)"],
+];
+
 describe.each(["A", "B"] as const)(
   "what every sheet says besides the Deforestación chip (layers %s)",
   (selection) => {
@@ -213,16 +237,7 @@ describe.each(["A", "B"] as const)(
       pages = await render(selection, "es");
     });
 
-    it.each([
-      ["F01", "Fuera del país declarado (detectado: EC)"],
-      ["F02", "Fuera del país declarado (detectado: EC)"],
-      ["F03", "Fuera del país declarado (detectado: EC)"],
-      ["F05", "Fuera del país declarado (detectado: CR)"],
-      ["F06", "Fuera del país declarado (detectado: CR)"],
-      ["F07", "Fuera del país declarado (detectado: CR)"],
-      ["F08", "Cruza la frontera (CO, EC)"],
-      ["F09", "Fuera del país declarado (detectado: PE)"],
-    ])("%s carries the alert: %s", (farmId, alert) => {
+    it.each(COUNTRY_ALERTS)("%s carries the alert: %s", (farmId, alert) => {
       expect(sheetOf(pages, farmId)).toContain(alert);
     });
 
@@ -287,5 +302,70 @@ describe("the report in English", () => {
     expect(sheetOf(pages, "F09")).toContain(
       "Outside the declared country (detected: PE)"
     );
+  });
+});
+
+describe("the report of the ten regression farms, under Colombia's acceptance upload fields", () => {
+  const uploadFields = acceptanceFields as UploadField[];
+  const attributes = (id: string) => ({ cert_rfa: `RFA-${id}` });
+  let pages: string[];
+  let defaultPages: string[];
+  beforeEach(async () => {
+    pages = await render("A", "es", { uploadFields, attributes });
+    defaultPages = await render("A", "es");
+  });
+
+  it("is a configuration with a required RFA field in the report and no region", () => {
+    const field = (id: string) => uploadFields.find((f) => f.id === id)!;
+    expect(field("cert_rfa")).toMatchObject({
+      kind: "custom",
+      enabled: true,
+      required: true,
+      inReport: true,
+    });
+    expect(field("region").enabled).toBe(false);
+  });
+
+  it("keeps every farm's Deforestación card", () => {
+    for (const farmId of analysedIds)
+      expect(deforestationCardOf(pages, farmId), farmId).toBe(
+        deforestationCardOf(defaultPages, farmId)
+      );
+  });
+
+  it.each(COUNTRY_ALERTS)("%s keeps its alert: %s", (farmId, alert) => {
+    expect(sheetOf(pages, farmId)).toContain(alert);
+  });
+
+  it("keeps F04 without a country alert", () => {
+    const sheet = sheetOf(pages, "F04");
+    expect(sheet).not.toContain("Fuera del país declarado");
+    expect(sheet).not.toContain("Cruza la frontera");
+  });
+
+  it("keeps F04's declared and F05's assumed 4 ha", () => {
+    expect(sheetOf(pages, "F04")).toContain("Superficie total 4 ha");
+    expect(sheetOf(pages, "F04")).not.toContain("Área supuesta");
+    expect(sheetOf(pages, "F05")).toContain("Superficie total 4 ha");
+    expect(sheetOf(pages, "F05")).toContain("Área supuesta: 4 ha, no declarada");
+  });
+
+  it("prints Certificación RFA with its value on every sheet", () => {
+    for (const farmId of analysedIds)
+      expect(sheetOf(pages, farmId), farmId).toContain(
+        `Certificación RFA RFA-${farmId}`
+      );
+  });
+
+  it("prints no region, although the farms carry one", () => {
+    const text = pages.join("\n");
+    expect(text).not.toContain("Alajuela");
+    expect(text).not.toContain("País / Región");
+    expect(defaultPages.join("\n")).toContain("Alajuela");
+    expect(defaultPages.join("\n")).toContain("País / Región");
+  });
+
+  it("leaves F10 out of every page", () => {
+    expect(pages.some((page) => page.includes("F10"))).toBe(false);
   });
 });

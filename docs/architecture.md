@@ -1,7 +1,8 @@
 # Architecture and infrastructure
 
 How Monbo is deployed, how its pieces talk to each other, how the API reads the
-deforestation rasters, and how each country administers its own layers. Step-by-step
+deforestation rasters, and how each country administers its own layers, categories and
+upload fields. Step-by-step
 procedures live elsewhere and are linked from each section:
 [suggested_deployment.md](suggested_deployment.md) (deploying),
 [maps.md](maps.md) (managing layers) and [onboarding.md](onboarding.md) (running it
@@ -16,9 +17,15 @@ Monbo has two applications and no database:
 - **monbo-api** (FastAPI) parses the farm files, validates polygons, runs the
   deforestation analysis, serves the map tiles and draws the report images.
 
-The only server-side state is the **deforestation layers**: rasters, their metadata
-and the country registry, all files under `MAPS_ROOT`. In Azure that is an Azure
-Files share; locally it is a folder.
+The server-side state is two sets of files, and neither holds farm data:
+
+- **The per-country configuration**, under `MAPS_ROOT`: the country registry and, for
+  each country, its deforestation layers (rasters and metadata), its layer categories
+  (`<CC>/categories.json`) and its upload fields (`<CC>/fields.json`). In Azure that is
+  an Azure Files share; locally it is a folder.
+- **The anonymous usage events**, one JSON line per step under `USAGE_DIR` (in Azure,
+  `usage/` on the same share). An event carries a per-tab session ID, the country and
+  counts, never farm data, file names or IPs (`docs/maps.md`, "Usage events").
 
 ```mermaid
 flowchart LR
@@ -59,7 +66,10 @@ such as the overlap and deforestation thresholds, are set on the API too, and th
 frontend reads them at startup from `GET /config`. That response also carries
 `monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
 and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
-report prints it on its cover and as the PDF's creator.
+report prints it on its cover and as the PDF's creator. Settings that depend on the
+country are read when a country is selected: its upload fields come from
+`GET /fields?country=CC`, which drives the upload template, the readers, the examples,
+the report and the exports (`docs/maps.md`, "Upload fields").
 
 ## Azure resources
 
@@ -609,9 +619,9 @@ published until its first raster (v1) is uploaded.
 
 ## How the per-country admin works
 
-Each country administers its own layers at `https://<frontend>/admin`, with its own
-passkey. There are no user accounts: one passkey per country, shared by that
-country's admins.
+Each country administers its own layers, layer categories and upload fields at
+`https://<frontend>/admin`, with its own passkey. There are no user accounts: one
+passkey per country, shared by that country's admins.
 
 ### The country registry
 
@@ -749,7 +759,9 @@ The rules and what each check means are in [maps.md](maps.md#raster-requirements
    GFW and TMF rasters only cover Ecuador, Colombia and Costa Rica).
 3. Once a layer is published, Peru appears on the landing page.
 
-No code change or redeploy is needed.
+Until Peru's admin saves its upload fields (the **Fields** page), Peru has no
+`fields.json` and uses the default configuration: the same template, required data and
+report fields as before per-country fields. No code change or redeploy is needed.
 
 ## Local development
 
