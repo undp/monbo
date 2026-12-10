@@ -640,10 +640,16 @@ the core required fields required, and the template's row-2 headers as labels
 - the root uses the flat layout;
 - the country isn't registered or is disabled, even with a valid file.
 
-The web keeps no copy of it. Two parity tests pin it instead: the API's checks the
-default against `apps/web/src/test/fixtures/defaultUploadFields.json`, and the web's
-(`src/utils/uploadFields.test.ts`) checks that fixture against the template constants
-(`TEMPLATE_COLUMNS` and `EXCEL_MANDATORY_HEADERS` in `src/utils/excel.ts`). A column
+The web gets a country's configuration only from `GET /fields`, never from anywhere
+else. While a country's fields are `null` (not loaded yet, or the request failed),
+each part that reads them falls back on its behaviour from before per-country fields,
+which equals the default configuration: the Excel and geo file readers, the manual
+farm form (its own `DEFAULT_FORM_FIELDS`), the report and the exports (see each one's
+"Without fields" below). The generated template and examples have no fallback: their
+downloads stay off. Two parity tests pin the default instead of a shared copy: the
+API's checks it against `apps/web/src/test/fixtures/defaultUploadFields.json`, and the
+web's (`src/utils/uploadFields.test.ts`) checks that fixture against the template
+constants (`TEMPLATE_COLUMNS` and `EXCEL_MANDATORY_HEADERS` in `src/utils/excel.ts`). A column
 added to the template without changing the default, or the other way round, fails one
 of them. After an intended change to the default, regenerate the fixture from
 `apps/api` with `uv run python -m tests.modules.layers.fields_fixture` and commit it
