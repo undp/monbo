@@ -321,16 +321,16 @@ export const AdminLayersPageContent: React.FC = () => {
                             name={layerText(layer, "alias", language)}
                             onClick={() => setToDelete(layer)}
                             disabled={layer.enabled || updating === layer.id || deleting}
+                            disabledReason={
+                              layer.enabled
+                                ? t("admin:layers:delete:publishedReason", {
+                                    name: layerText(layer, "alias", language),
+                                    ...AS_TEXT,
+                                  })
+                                : undefined
+                            }
                           />
                         </Box>
-                        {layer.enabled && (
-                          <Box
-                            component="span"
-                            sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
-                          >
-                            {t("admin:layers:delete:publishedReason")}
-                          </Box>
-                        )}
                       </TableCell>
                     </TableRow>
                     {visibility.status === "blocked" && (

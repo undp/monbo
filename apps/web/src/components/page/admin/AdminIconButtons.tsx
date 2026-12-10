@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import { IconButton, Tooltip } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -12,24 +12,41 @@ interface Props {
   name: string;
   onClick: () => void;
   disabled?: boolean;
+  /** Why the button is off: it replaces the tooltip and is the button's accessible description. */
+  disabledReason?: string;
 }
 
 const ActionIconButton: React.FC<Props & { labelKey: string; icon: React.ReactNode }> = ({
   name,
   onClick,
   disabled,
+  disabledReason,
   labelKey,
   icon,
 }) => {
   const { t } = useTranslation();
   const label = t(labelKey, { name, ...AS_TEXT });
+  const reasonId = useId();
+  const reason = disabled && disabledReason ? disabledReason : undefined;
+  const title = reason ?? label;
   return (
-    <Tooltip title={label}>
+    <Tooltip title={title}>
       {/* The span keeps the tooltip working on a disabled button. */}
       <span>
-        <IconButton size="small" onClick={onClick} disabled={disabled} aria-label={label}>
+        <IconButton
+          size="small"
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={label}
+          aria-describedby={reason ? reasonId : undefined}
+        >
           {icon}
         </IconButton>
+        {reason && (
+          <span id={reasonId} hidden>
+            {reason}
+          </span>
+        )}
       </span>
     </Tooltip>
   );

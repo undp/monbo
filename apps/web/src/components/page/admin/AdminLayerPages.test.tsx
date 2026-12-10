@@ -222,7 +222,34 @@ describe("layers list", () => {
       await withProviders(<AdminLayersPageContent />);
       const trash = await screen.findByRole("button", { name: "Delete IDEAM 2020-2023" });
       expect((trash as HTMLButtonElement).disabled).toBe(true);
-      expect(screen.getByText("Hide it to be able to delete it.")).toBeTruthy();
+      const reason = "Hide IDEAM 2020-2023 to be able to delete it.";
+      expect(
+        screen.getByRole("button", { name: "Delete IDEAM 2020-2023", description: reason })
+      ).toBe(trash);
+      expect(screen.queryByText(reason, { ignore: "script, style, [hidden]" })).toBeNull();
+      expect(screen.queryByText("Hide it to be able to delete it.")).toBeNull();
+    });
+
+    it("gives a hidden layer's trash no reason", async () => {
+      mockApi([hidden()], [makeAdminCategory()]);
+      await withProviders(<AdminLayersPageContent />);
+      const trash = await screen.findByRole("button", {
+        name: "Delete Test areas",
+        description: "",
+      });
+      expect((trash as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("gives a hidden layer's trash no reason while its switch is pending", async () => {
+      mockApi([hidden()], [makeAdminCategory()]);
+      vi.mocked(setAdminLayerEnabled).mockReturnValue(new Promise(() => {}));
+      await withProviders(<AdminLayersPageContent />);
+      fireEvent.click(await screen.findByRole("switch", { name: /Published Test areas/ }));
+      const trash = await screen.findByRole("button", {
+        name: "Delete Test areas",
+        description: "",
+      });
+      expect((trash as HTMLButtonElement).disabled).toBe(true);
     });
 
     it("closes the modal on Cancel without calling the API", async () => {
