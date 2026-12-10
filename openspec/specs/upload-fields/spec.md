@@ -1,0 +1,606 @@
+# upload-fields Specification
+
+## Purpose
+TBD - created by archiving change add-upload-fields-registry. Update Purpose after archive.
+## Requirements
+### Requirement: Field kinds
+
+A country's upload fields SHALL be an ordered list in which every field has an `id` and one of three kinds:
+
+- **core**: `id`, `producer`, `productionDate`, `productionDateEnd`, `production` (quantity and unit), `coordinates` (the coordinates format, geometry type and coordinates columns), `area` and `cropType`. Core fields SHALL always be enabled and always in the report, SHALL keep their default labels, and SHALL have fixed required flags: required for `producer`, `productionDate`, `production`, `coordinates` and `cropType`, not required for `id`, `productionDateEnd` and `area`.
+- **builtin**: `region`, `association` and `documents` (three document name/link pairs). Each SHALL have `enabled`, `required` and `in_report`.
+- **custom**: a field created by a country's admin, identified by its `key`.
+
+The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the core data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
+
+#### Scenario: Kinds in a response
+
+- **WHEN** `GET /fields?country=CO` answers
+- **THEN** every field carries `kind` `core`, `builtin` or `custom`, the eight core fields and three builtin fields are each present exactly once, and no field has a `visibleInTable` property
+
+### Requirement: Per-country fields file
+
+In the per-country layout, each country folder MAY contain `fields.json`, a JSON list, read only through the storage module and under the same lock as `index.json`.
+
+An entry with a `deleted` key SHALL be the tombstone of a deleted custom field: its `deleted` SHALL be `true` and its `id` SHALL follow the custom key rules below; a core or builtin id SHALL NOT be a tombstone. A tombstone SHALL NOT be a field of the country: it reserves its key (see the `admin-deletion` capability).
+
+An entry whose `id` is a core id SHALL only set that field's position: any other key SHALL be ignored. An entry whose `id` is a builtin id MAY set:
+
+- `enabled`, `required` and `in_report` as booleans; a missing one takes the builtin's default;
+- `label`, with `es` and `en` of 1 to 60 characters, only for `region` and `association`.
+
+Any other entry SHALL be a custom field with:
+
+- `id` (its key) matching `^[a-z][a-z0-9_]{0,9}$` and not one of `id`, `area`, `country`, `croptype`, `documents`, `producer`, `production`, `region`;
+- `type`: `text`, `number`, `date` or `link`;
+- `label`, with `es` and `en` of 1 to 60 characters;
+- an optional `example`, with `es` and `en` of 1 to 100 characters;
+- optional boolean flags defaulting to `enabled: true`, `required: false` and `in_report: true`.
+
+Values SHALL be validated strictly: a string or a number SHALL NOT count as a boolean. Unknown keys SHALL be ignored. Core and builtin fields missing from the file SHALL be appended after the listed ones, in default order, with their default flags, and SHALL NOT count as a problem.
+
+#### Scenario: Reordering and a custom field
+
+- **WHEN** CO's `fields.json` lists `region` first, then a custom `lote` of type `text`, then the remaining fields
+- **THEN** `GET /fields?country=CO` returns `region` first, then `lote` with `kind: "custom"`, `type: "text"` and its labels, then the remaining fields in file order
+
+#### Scenario: Partial file
+
+- **WHEN** CO's `fields.json` only lists `{"id": "association", "required": true}` and `{"id": "cropType"}`
+- **THEN** the response starts with `association` (required) and `cropType`, and continues with the other core and builtin fields in default order with default flags
+
+#### Scenario: Core fields can't be changed
+
+- **WHEN** CO's `fields.json` contains `{"id": "producer", "enabled": false, "required": false, "in_report": false, "label": {"es": "Socio", "en": "Member"}}`
+- **THEN** `producer` is returned enabled, required, in the report and with its default labels, at the position of that entry
+
+#### Scenario: A tombstone is not a field
+
+- **WHEN** CO's `fields.json` lists `region`, `{"id": "certificac", "deleted": true}` and a custom `lote`
+- **THEN** `GET /fields?country=CO` returns `region`, then `lote`, and no `certificac`
+
+#### Scenario: A builtin can't be a tombstone
+
+- **WHEN** CO's `fields.json` contains `{"id": "region", "deleted": true}`
+- **THEN** the file is invalid and an error names the entry
+
+### Requirement: All-or-nothing validation
+
+The fields file SHALL be invalid when any of these holds:
+
+- it is not valid JSON or not a list;
+- an entry breaks a rule of the per-country fields file;
+- a `documents` entry has a `label`;
+- an `id` appears more than once, a tombstone's included;
+- it holds more than 10 custom entries, disabled ones included and tombstones not.
+
+An invalid file SHALL make the country use the whole default configuration. For every problem, the storage module SHALL log an error naming the file and the reason, and SHALL keep the list of problems readable for the admin, without the storage path. An I/O error while reading SHALL make that read use the default configuration. It SHALL NOT be cached, and the next read SHALL retry. A missing file SHALL mean the default configuration, with no problem.
+
+#### Scenario: One invalid entry
+
+- **WHEN** CO's `fields.json` disables `region` and contains a custom field with `type: "list"`
+- **THEN** `GET /fields?country=CO` returns the default configuration, with `region` enabled, and an error names the entry and its type
+
+#### Scenario: Too many custom fields
+
+- **WHEN** CO's `fields.json` contains 11 valid custom fields, 3 of them disabled
+- **THEN** the default configuration is returned and an error says the limit is 10
+
+#### Scenario: Tombstones don't count
+
+- **WHEN** CO's `fields.json` contains 10 valid custom fields and 2 tombstones
+- **THEN** `GET /fields?country=CO` returns CO's configuration with its 10 custom fields
+
+#### Scenario: A tombstone and a field with the same key
+
+- **WHEN** CO's `fields.json` contains `{"id": "lote", "deleted": true}` and a custom field `lote`
+- **THEN** the default configuration is returned and an error says the id is repeated
+
+#### Scenario: Not JSON
+
+- **WHEN** CO's `fields.json` is not valid JSON
+- **THEN** `GET /fields?country=CO` answers 200 with the default configuration
+
+#### Scenario: Transient read error
+
+- **WHEN** reading CO's `fields.json` raises an I/O error once and then succeeds
+- **THEN** the first read returns the default configuration, and the next read returns the file's configuration
+
+### Requirement: Effective flags of a disabled field
+
+A disabled builtin or custom field SHALL keep its stored flags in the file, but its effective `required` and `in_report` SHALL be false.
+
+#### Scenario: Disabled required field
+
+- **WHEN** CO's `fields.json` has `region` with `enabled: false` and `required: true`
+- **THEN** `GET /fields?country=CO` returns `region` with `enabled: false`, `required: false` and `inReport: false`
+
+### Requirement: Default configuration
+
+The API SHALL define a default configuration equal to the upload template as it was before per-country fields:
+
+- **order:** `id`, `producer`, `productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`, `cropType`, `association`, `documents`;
+- **required:** only the core required fields;
+- every field enabled and in the report;
+- **labels:** the labels of `id`, `producer`, `productionDate`, `productionDateEnd`, `region`, `area`, `cropType` and `association` are the template's Spanish and English row-2 headers.
+
+The default SHALL be used when the country has no `fields.json`, when its file is invalid or can't be read, in the flat layout, and for a country that is not registered or is disabled.
+
+#### Scenario: No file
+
+- **WHEN** CO is enabled and has no `fields.json`
+- **THEN** `GET /fields?country=CO` returns the default configuration
+
+#### Scenario: Flat layout
+
+- **WHEN** the layers root uses the flat layout
+- **THEN** `GET /fields?country=CO` returns the default configuration
+
+#### Scenario: Unknown or disabled country
+
+- **WHEN** `GET /fields?country=ZZ` is called and ZZ is not registered, or is registered but disabled with a valid `fields.json`
+- **THEN** the default configuration is returned
+
+#### Scenario: Default matches the web's template constants
+
+- **WHEN** the default configuration is serialized as `GET /fields` returns it
+- **THEN** it equals `apps/web/src/test/fixtures/defaultUploadFields.json`
+
+### Requirement: Public fields route
+
+`GET /fields?country=CC` SHALL return a country's full effective field list in order, core, builtin and custom alike, disabled ones included. Each field SHALL carry:
+
+- `id` and `kind`;
+- `label`, with `es` and `en`: the stored label, or the default one when none is stored or the field is core;
+- `enabled`, `required` and `inReport`.
+
+A custom field SHALL also carry `type` and `example` (`null` when it has none). The response SHALL be a list discriminated by `kind`, and every field the response always sends SHALL be required in the OpenAPI schema. A malformed country code SHALL answer 422. The route SHALL NOT answer 500 because of a country's fields file.
+
+#### Scenario: Malformed country
+
+- **WHEN** `GET /fields?country=co` is called
+- **THEN** the API answers 422
+
+#### Scenario: Contract
+
+- **WHEN** the OpenAPI document is generated
+- **THEN** `/fields` declares a response of a list of `CoreUploadField | BuiltinUploadField | CustomUploadField` discriminated by `kind`, with every property required
+
+### Requirement: Web loads the selected country's fields
+
+The web SHALL load the selected country's upload fields from `GET /fields` into the flow state whenever a country is selected, including a country restored on page load. Until the response arrives, and after a failure, the fields SHALL be `null`. A failure SHALL be flagged as an error and SHALL NOT affect the layers or the categories. When the country changes, the previous country's fields SHALL be cleared at once, and a response for a previous country SHALL be ignored. The fields SHALL NOT be fetched again on a language change, SHALL NOT be polled, and SHALL NOT be fetched without a selected country. Starting a new analysis SHALL NOT clear them. The web SHALL NOT get a country's configuration from anywhere else. While the fields are `null`, each capability that reads them states its own fallback: the manual form, the exports and the report fall back to the default configuration's behaviour.
+
+#### Scenario: Country selected
+
+- **WHEN** the user selects CR
+- **THEN** the web requests `GET /fields?country=CR` once, and the flow state holds CR's fields
+
+#### Scenario: Country changed while a request is pending
+
+- **WHEN** CR is selected, its fields request is still pending, and the user selects PE
+- **THEN** the fields are `null` until PE's response arrives, and CR's late response is ignored
+
+#### Scenario: Request fails
+
+- **WHEN** `GET /fields` fails for the selected country
+- **THEN** the fields stay `null`, the error flag is set, and the layers still load
+
+#### Scenario: No polling and no refetch on language change
+
+- **WHEN** a polling interval passes, or the user switches the language
+- **THEN** no new fields request is made
+
+### Requirement: Default configuration matches the web's template constants
+
+A web test SHALL check the API's default configuration fixture (`src/test/fixtures/defaultUploadFields.json`) against the template constants in `src/utils/excel.ts`:
+
+- the core and builtin fields, expanded to their template columns in order, SHALL equal `TEMPLATE_COLUMNS`;
+- the expanded required fields SHALL equal `EXCEL_MANDATORY_HEADERS`;
+- each single-column field's labels SHALL map back to its own column through the template's header matching.
+
+#### Scenario: Template constants drift
+
+- **WHEN** a column is added to `TEMPLATE_COLUMNS` or a mandatory header changes without the API's default changing
+- **THEN** the web parity test fails
+
+### Requirement: List a country's fields for administration
+
+`GET /admin/fields` SHALL return, for the country of the admin's session only, the same effective field list in order as `GET /fields` for that country, disabled fields included, together with `isDefault` (true when the country has no file or its file is invalid or unreadable), `readable` (false when the file can't be read or parsed as a JSON list), `errors` (the file's problems, without the storage path) and `customFieldsMax` (10). The request SHALL NOT accept a country.
+
+#### Scenario: No file
+
+- **WHEN** CO has no `fields.json` and a CO admin calls `GET /admin/fields`
+- **THEN** the response is 200 with the default configuration, `isDefault: true`, `readable: true` and no errors
+
+#### Scenario: Invalid file reported
+
+- **WHEN** CO's `fields.json` has a custom field with `type: "list"`
+- **THEN** the response has the default configuration, `isDefault: true`, `readable: true`, and an error that names the entry and its type
+
+### Requirement: Create a custom field
+
+`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's file, by an enabled, disabled or deleted field, equals, as the reader compares headers, the Spanish or English label of another field, or equals, compared the same way, a name the geo file import reads or a property the GeoJSON export writes on its own (see "Rules shared by the field admin routes"). The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included and deleted ones not.
+
+#### Scenario: Create a certification field
+
+- **WHEN** a CO admin posts `label: {"es": "Certificación RFA", "en": "RFA certification"}` and `type: "text"`
+- **THEN** the response is 201 with `id: "certificac"`, `kind: "custom"`, `enabled: true`, `required: false`, `inReport: true`, and `GET /fields?country=CO` lists it last
+
+#### Scenario: Key taken by a disabled field
+
+- **WHEN** CO has a disabled custom field `lote` labelled "Lote de cosecha" and a CO admin creates a field labelled "Lote"
+- **THEN** the new field gets `id: "lote_2"` and `lote` is unchanged
+
+#### Scenario: Key taken by a deleted field
+
+- **WHEN** CO deleted the custom field `certificac` and a CO admin creates a field labelled "Certificación RFA"
+- **THEN** the new field gets `id: "certific_2"` and the tombstone of `certificac` is unchanged
+
+#### Scenario: Key equal to another field's label
+
+- **WHEN** CO has a custom field `variedad` labelled "Variedades" and a CO admin creates a field labelled "Variedades de café"
+- **THEN** the new field gets `id: "variedad_2"`, not `variedades`
+
+#### Scenario: Key equal to a geo file name
+
+- **WHEN** a CO admin creates a field labelled "Cultivo." (Shapefile name `CULTIVO`), "Área (ha)" (`AREA_HA`) or "Status:" (the export's `status`)
+- **THEN** the new field gets `id: "cultivo_2"`, `"area_ha_2"` or `"status_2"`
+
+#### Scenario: Key equal to the results comment
+
+- **WHEN** a CO admin creates a field labelled "Comentarios" and a farm's results comment is exported to Excel or GeoJSON in Spanish and uploaded again
+- **THEN** the new field gets `id: "comentar_2"`, and the upload gives back the field's value, not the comment
+
+#### Scenario: Eleventh custom field
+
+- **WHEN** CO has 10 custom fields, 2 of them disabled, and a CO admin posts a new one
+- **THEN** the response is 400 saying the limit is 10, and the file is unchanged
+
+#### Scenario: A deletion frees a place
+
+- **WHEN** CO has 10 custom fields, deletes one, and a CO admin posts a new one
+- **THEN** the response is 201
+
+### Requirement: Edit a field
+
+`PUT /admin/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `documents` SHALL have neither. A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`. Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
+
+#### Scenario: Make a custom field required
+
+- **WHEN** CO has the custom field `certificac` and a CO admin puts its labels with `required: true`
+- **THEN** `GET /fields?country=CO` returns `certificac` required, and `GET /fields?country=EC` is unchanged
+
+#### Scenario: Edit a disabled field's label
+
+- **WHEN** CO's `lote` is disabled with stored `required: true` and a CO admin puts only a new `label`
+- **THEN** the file keeps `required: true` and `in_report` as stored, and enabling `lote` again returns it required
+
+#### Scenario: Flag on region stores no label
+
+- **WHEN** a CO admin puts `region` with only `required: true` and the file had no `label` for it
+- **THEN** the entry stored for `region` has `required: true` and no `label`
+
+#### Scenario: Restoring a default label another field uses
+
+- **WHEN** CO's `fields.json`, written on the share by hand, renames `region` to "Departamento" and has a custom field labelled "Región", and an admin puts `region` with `label: null`
+- **THEN** the response is 400 naming that field and the file is unchanged
+
+#### Scenario: Disable association
+
+- **WHEN** a CO admin patches `association` with `enabled: false`
+- **THEN** `GET /fields?country=CO` returns `association` with `enabled: false`, `required: false` and `inReport: false`
+
+#### Scenario: Core field locked
+
+- **WHEN** a CO admin puts `producer`, `cropType` or `production`, or patches one of them with `enabled: false`
+- **THEN** the response is 400 saying that a core field can only change its position, and the file is unchanged
+
+#### Scenario: Type change refused
+
+- **WHEN** CO's custom field `lote` has `type: "text"` and a CO admin puts it with `type: "number"`
+- **THEN** the response is 400 and `lote` keeps `type: "text"`
+
+#### Scenario: Another country's field
+
+- **WHEN** EC has a custom field `lote`, CO has none, and a CO admin puts or patches `lote`
+- **THEN** the response is 404 and neither country's file changes
+
+### Requirement: Reorder a country's fields
+
+`PUT /admin/fields` SHALL take `order`, the ids of every field of the session's country, core, builtin and custom, enabled or not, each exactly once, and SHALL store the fields in that order. A deleted field is not a field: its key SHALL NOT be part of `order`, and its tombstone SHALL be kept in the file after the fields. An `order` that misses a field, names an unknown or deleted one or repeats one SHALL be rejected with 400 naming the ids involved. The response SHALL be the same body as `GET /admin/fields`.
+
+#### Scenario: Move a core field
+
+- **WHEN** a CO admin puts an order with `cropType` right after `producer`
+- **THEN** `GET /fields?country=CO` returns `cropType` right after `producer` and every other field in the order sent
+
+#### Scenario: Stale order
+
+- **WHEN** CO gained a custom field after the admin's page loaded and the admin puts an order without it
+- **THEN** the response is 400 naming the missing field, and the order is unchanged
+
+#### Scenario: Reorder after a deletion
+
+- **WHEN** CO deleted `certificac` and a CO admin puts an order of every remaining field
+- **THEN** the response is 200, and CO's `fields.json` keeps `{"id": "certificac", "deleted": true}`
+
+#### Scenario: Order naming a deleted field
+
+- **WHEN** CO deleted `certificac` (in another tab) and a CO admin puts an order that still includes it
+- **THEN** the response is 400 naming `certificac` as unknown, and the order is unchanged
+
+### Requirement: Rules shared by the field admin routes
+
+Labels SHALL have `es` and `en` of 1 to 60 characters after trimming, and examples 1 to 100. A body that breaks a shape rule (an empty or too long label, an unknown type, an unknown property) SHALL be rejected with 422 and nothing SHALL be written. Labels SHALL be compared as the Excel reader compares headers: ignoring case, surrounding spaces and repeated inner spaces. A label SHALL NOT equal the Spanish or English label of another field of the country: that SHALL be rejected with 400 naming the other field. A label SHALL NOT equal the key of another custom field of the country, since the reader also recognizes a custom field by its key: that SHALL be rejected with 400 naming that field. A label SHALL NOT contain a line break, since the reader reads each line of a header as a name of its own: that SHALL be rejected with 400. A label SHALL NOT equal a fixed Spanish or English header the Excel reader always recognizes (the headers of the template's 19 columns before per-country fields, and the old template's "País" / "Country") unless it is a header of the field's own column: that SHALL be rejected with 400 naming the field that header belongs to. A test SHALL check that the API's list of fixed headers equals the web reader's. A label SHALL NOT equal a name the geo file import reads for a fixed column (its GeoJSON name, its Shapefile name or an alias, such as `productionDate`, `CANTIDAD` or `ProducerName`), since a fixed name always wins there over a custom field, unless it is a name of the field's own column: that SHALL be rejected with 400 naming the field that name belongs to. A label SHALL NOT equal a property the GeoJSON export writes on its own (the validation `status`, `ProductionPlace`) nor the results comment header of the exports («Comentario», «Comment») nor the three columns the validation Excel export adds after the template's («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names, each compared as one name), since the export writes it over a custom field of the same name and an upload of the export would read it as that field: that SHALL be rejected with 400 naming the property. These rules SHALL apply only to the admin routes: a saved `fields.json` SHALL NOT be revalidated against them, and an edit whose label, in both languages and as the reader compares, equals the field's stored label SHALL NOT validate it again, so a saved field that now conflicts can still have its other properties edited; a label that differs in either language SHALL be validated in full. A test SHALL check that the API's lists equal the geo file import's names, the export's own properties, the comment header and the validation export's headers in both languages, and a web test SHALL check the fixture against the headers the validation export writes.
+
+Every write SHALL go through the storage module under its lock. It SHALL keep every other entry of `fields.json` exactly as stored, unknown properties included. When the country has no file, the first write SHALL store every core and builtin field explicitly in the default order. When the file can't be read, isn't a JSON list or is invalid, a write SHALL be rejected with 409 saying it must be fixed on the share, and the file SHALL NOT be changed. The storage module SHALL NOT write a file that its own validation would reject. After a write, `GET /fields` SHALL return the new configuration on the next call.
+
+#### Scenario: Unknown properties survive an edit
+
+- **WHEN** CO's `fields.json` has `{"id": "region", "enabled": true, "hint": "x"}` and a CO admin disables `association`
+- **THEN** the stored `region` entry still has `"hint": "x"`
+
+#### Scenario: Invalid file not overwritten
+
+- **WHEN** CO's `fields.json` has a repeated id and a CO admin creates a field
+- **THEN** the response is 409, the file is byte-for-byte unchanged, and `GET /fields?country=CO` still returns the default configuration
+
+#### Scenario: Repeated label
+
+- **WHEN** a CO admin creates a field labelled "Región"
+- **THEN** the response is 400 naming `region`, and nothing is written
+
+#### Scenario: A label that is another field's fixed header
+
+- **WHEN** CO renamed `association` to "Cooperativa" and a CO admin creates a field labelled "Asociación", or labelled "  país "
+- **THEN** the response is 400 naming `association` (or `country`), and nothing is written
+
+#### Scenario: A builtin keeps its own fixed header
+
+- **WHEN** a CO admin puts `region` with `label: {"es": "Región", "en": "Region"}`
+- **THEN** the label is saved
+
+#### Scenario: A label that is a geo file name
+
+- **WHEN** a CO admin creates a field labelled "CANTIDAD", or relabels a custom field "producerName" in English
+- **THEN** the response is 400 naming `production` (or `producer`), and nothing is written
+
+#### Scenario: A label that is an export property
+
+- **WHEN** a CO admin creates a field labelled "Status", or labelled "Comment" in English
+- **THEN** the response is 400 naming the property `status` (or `Comment`), and nothing is written
+
+#### Scenario: A builtin keeps its own geo file name
+
+- **WHEN** a CO admin puts `association` with `label: {"es": "ASOCIACION", "en": "Cooperative"}`
+- **THEN** the label is saved
+
+#### Scenario: A saved conflicting field stays valid
+
+- **WHEN** CO's `fields.json` has a custom field `cultivo` labelled "Cultivo", and a CO admin makes it required
+- **THEN** `GET /fields?country=CO` still returns CO's configuration with `cultivo`, and the flag is saved
+
+#### Scenario: A saved conflicting field's example is edited
+
+- **WHEN** CO's `fields.json` has a custom field `cultivo` labelled "Cultivo" / "Crop", and a CO admin puts the same label with a new `example`
+- **THEN** the response is 200 and the example is saved; with the label "Cultivo" / "Crop variety" the response is 400 naming `cropType`
+
+#### Scenario: A label that is a validation export header
+
+- **WHEN** a CO admin creates a field labelled "Validation Result", or relabels a custom field "Tipo de Inconsistencia"
+- **THEN** the response is 400 naming the header, and nothing is written
+
+#### Scenario: Inner spaces
+
+- **WHEN** CO has a custom field labelled "Lote A" and a CO admin creates a field labelled "Lote  A"
+- **THEN** the response is 400 naming the first field
+
+#### Scenario: A label that is another field's key
+
+- **WHEN** CO has the custom field `lote` relabelled "Parcela", and a CO admin creates a field labelled "Lote"
+- **THEN** the response is 400 naming `lote`, and nothing is written
+
+#### Scenario: A field keeps its own key as a label
+
+- **WHEN** a CO admin puts the custom field `lote` with the label "lote"
+- **THEN** the label is saved
+
+#### Scenario: A label with a line break
+
+- **WHEN** a CO admin creates a field labelled "Lote\nA"
+- **THEN** the response is 400, and nothing is written
+
+### Requirement: Fields administration UI
+
+The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key), and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
+
+Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
+
+A core field SHALL show as locked and SHALL say that the app needs it and only its position can change; its enable, required and report controls SHALL be off-limits. For a disabled field, the required and report controls SHALL be off-limits and SHALL say to enable the field first. Every control that is off-limits SHALL show its reason as visible text, not only as a tooltip.
+
+"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a new field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `documents` and core fields SHALL NOT offer to be edited. When the country already has 10 new fields, disabled ones included, "New field" SHALL be off-limits with that reason.
+
+Each new field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that the template, the upload, the report and the exports stop asking for and showing it, that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
+
+When `GET /admin/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
+
+Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason.
+
+#### Scenario: Create a certification field
+
+- **WHEN** a CO admin opens the fields page, chooses "New field", types "Certificación RFA" / "RFA certification", chooses text and saves
+- **THEN** `createAdminField` receives the labels and `type: "text"` without a key, and the page lists `certificac` last, enabled
+
+#### Scenario: Switch sends only its flag
+
+- **WHEN** a CO admin turns on the report switch of `region`
+- **THEN** `updateAdminField` receives `{ inReport: true }` and nothing else
+
+#### Scenario: Core fields locked
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** producer, crop type and production show as locked, with the reason, their enable, required and report controls can't be used, and they offer to move up and down
+
+#### Scenario: Disabled field
+
+- **WHEN** CO's `association` is disabled
+- **THEN** its required and report switches are off and off-limits, and the row says to enable the field first
+
+#### Scenario: Move a field
+
+- **WHEN** a CO admin moves `cropType` up
+- **THEN** `reorderAdminFields` receives every field id with `cropType` one place earlier, and the page shows the returned order
+
+#### Scenario: Invalid file
+
+- **WHEN** `GET /admin/fields` answers with `errors: ["entry 3 ('lote'): type: ..."]`
+- **THEN** the page shows the error and offers no way to create, edit, move, enable, disable or delete fields
+
+#### Scenario: Cap reached
+
+- **WHEN** CO has 10 new fields, 2 of them disabled
+- **THEN** "New field" can't be used and says the limit of 10 is reached, counting disabled fields
+
+#### Scenario: Delete a new field
+
+- **WHEN** a CO admin chooses the trash icon of `certificac` and confirms
+- **THEN** `deleteAdminField` receives `certificac`, the page shows the list the API returns without it, and a message says it was deleted
+
+#### Scenario: Only new fields can be deleted
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** only the rows of new fields have a trash icon
+
+#### Scenario: Deleted in another tab
+
+- **WHEN** `deleteAdminField` answers 404
+- **THEN** the page shows the refusal and reloads the list
+
+### Requirement: Custom values travel in attributes
+
+`InputFarmData` SHALL accept an optional `attributes` object that maps a custom field's `key` to a string, a number or null. Any other value (a boolean, a list, an object) SHALL be rejected by the contract.
+
+Every `FarmData` SHALL carry `attributes`, required in the OpenAPI, with only the farm's non-empty values of its country's enabled custom fields, in the order of the country's fields:
+
+- a `number` field SHALL be a float;
+- a `date` field SHALL be a `yyyy-mm-dd` string;
+- a `text` or `link` field SHALL be the string without surrounding whitespace.
+
+A missing key, a null value and a blank string SHALL be empty. With no custom value, `attributes` SHALL be `{}`.
+
+#### Scenario: Normalized values
+
+- **WHEN** CO has the custom fields `lote` (text), `peso` (number), `cosecha` (date) and `cert` (link), and a farm of CO is sent with `locale=es` and `attributes` `{"lote": " L-204 ", "peso": "1.234,5", "cosecha": "15/03/2024", "cert": "https://example.org/c.pdf"}`
+- **THEN** its `FarmData` has `attributes` `{"lote": "L-204", "peso": 1234.5, "cosecha": "2024-03-15", "cert": "https://example.org/c.pdf"}`
+
+#### Scenario: No custom values
+
+- **WHEN** a farm is sent without `attributes`
+- **THEN** its `FarmData` has `attributes` `{}`
+
+#### Scenario: Empty values are left out
+
+- **WHEN** a farm of CO is sent with `attributes` `{"lote": "  ", "peso": null}` and neither field is required
+- **THEN** its `FarmData` has `attributes` `{}`
+
+### Requirement: The parse route validates each farm against its country's fields
+
+`POST /farms/parse` SHALL validate each farm against the effective fields of the farm's `country`, as `GET /fields` returns them (the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`). It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
+
+- a builtin field whose effective `required` is true is empty: `region` or `association` null, missing or blank, or `documents` an empty list;
+- a custom field whose effective `required` is true is empty;
+- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
+- a custom value doesn't match its field's type:
+  - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read); it SHALL be finite;
+  - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
+  - `link`: a string that is an `http` or `https` URL with a host;
+  - `text`: a string;
+- a custom string value is longer than its cap: 500 characters for `text` once trimmed, and 2048 characters for any other value as sent.
+
+The value of a deleted key SHALL be dropped from the farm, as a disabled field's, so a page loaded before the deletion still uploads. The core fields SHALL be validated as before this requirement. Invalid user input SHALL never make the route answer 500.
+
+#### Scenario: A builtin made required
+
+- **WHEN** CO's `fields.json` has `region` with `required: true`, and a farm `F01` of CO is sent without `region`
+- **THEN** the API answers 400 and the message names `F01` and `region`
+
+#### Scenario: A country without fields.json
+
+- **WHEN** the same farm is sent with country EC, registered without a `fields.json`
+- **THEN** the API answers 200, as before per-country fields
+
+#### Scenario: A required custom field is missing
+
+- **WHEN** CO has the custom field `lote` with `required: true`, and a farm `F02` of CO is sent with `attributes` `{"lote": ""}`
+- **THEN** the API answers 400 and the message names `F02` and `lote`
+
+#### Scenario: An unknown key
+
+- **WHEN** a farm `F03` of CO is sent with `attributes` `{"color": "rojo"}` and CO has no custom field `color`
+- **THEN** the API answers 400 and the message names `F03` and `color`
+
+#### Scenario: A deleted key
+
+- **WHEN** CO deleted the custom field `certificac` and a farm of CO is sent with `attributes` `{"certificac": "RFA-1"}`
+- **THEN** the API answers 200 and the farm's `attributes` doesn't have `certificac`
+
+#### Scenario: A number in the wrong locale
+
+- **WHEN** CO has the number field `peso`, and a farm `F04` of CO is sent with `locale=en` and `attributes` `{"peso": "1.234,5"}`
+- **THEN** the API answers 400 and the message names `F04` and `peso`
+
+#### Scenario: A link that is not http
+
+- **WHEN** CO has the link field `cert`, and a farm `F05` of CO is sent with `attributes` `{"cert": "javascript:alert(1)"}`
+- **THEN** the API answers 400 and the message names `F05` and `cert`
+
+#### Scenario: A date that doesn't exist
+
+- **WHEN** CO has the date field `cosecha`, and a farm `F06` of CO is sent with `attributes` `{"cosecha": "31/02/2024"}`
+- **THEN** the API answers 400 and the message names `F06` and `cosecha`
+
+#### Scenario: A number too large
+
+- **WHEN** CO has the number field `peso`, and a farm of CO is sent with `peso` a JSON integer of 400 digits, or a string of 400 digits
+- **THEN** the API answers 400, not 500
+
+### Requirement: Disabled fields are dropped from the farm
+
+A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 400, whatever its value. Its value SHALL be dropped: a disabled `region` or `association` SHALL come back null, disabled `documents` SHALL come back `[]` without their links being checked, and a disabled custom key SHALL be left out of `attributes`.
+
+#### Scenario: A disabled builtin
+
+- **WHEN** CO's `fields.json` has `documents` with `enabled: false`, and a farm of CO is sent with a document whose URL is `ftp://example.org/a`
+- **THEN** the API answers 200 and the farm's `documents` is `[]`
+
+#### Scenario: A disabled custom key
+
+- **WHEN** CO has the custom field `lote` with `enabled: false`, and a farm of CO is sent with `attributes` `{"lote": "L-1"}`
+- **THEN** the API answers 200 and the farm's `attributes` is `{}`
+
+### Requirement: Delete a custom field
+
+`DELETE /admin/fields/{key}` SHALL delete a custom field of the session's country, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability). The response SHALL be 200 with the same body as `GET /admin/fields`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`region`, `association`, `documents`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
+
+A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and therefore from the template, the reader, the manual form, the farm details, the report and the exports. `PUT` and `PATCH /admin/fields/{key}` SHALL answer 404 for it.
+
+#### Scenario: Delete a certification field
+
+- **WHEN** CO has the custom field `certificac` and a CO admin calls `DELETE /admin/fields/certificac`
+- **THEN** the response is 200 without `certificac` in `fields`, and `GET /fields?country=CO` doesn't list it
+
+#### Scenario: A builtin or core field
+
+- **WHEN** a CO admin calls `DELETE /admin/fields/region` or `DELETE /admin/fields/producer`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged
+
+#### Scenario: Another country's field
+
+- **WHEN** EC has the custom field `lote`, CO has none, and a CO admin calls `DELETE /admin/fields/lote`
+- **THEN** the response is 404 and EC's `fields.json` is unchanged
+
+#### Scenario: Deleted twice, or edited after deletion
+
+- **WHEN** CO deleted `certificac` and a CO admin calls `DELETE`, `PUT` or `PATCH /admin/fields/certificac`
+- **THEN** the response is 404
+

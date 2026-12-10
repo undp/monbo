@@ -27,13 +27,12 @@ import {
   FLOW_COLORS,
 } from "@/components/page/flow/flowStyles";
 import { getUploadExamples } from "@/config/uploadExamples";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { getCountryName } from "@/utils/countries";
+import { shapefileExampleUploads } from "@/utils/countryFiles";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
-import {
-  getGeoUploadTemplatePath,
-  getUploadFileTemplatePath,
-} from "@/utils/excel";
 import { EXCEL_ACCEPT, UPLOAD_FILE_ACCEPT } from "@/utils/geoFile";
 import {
   ManualSource,
@@ -118,6 +117,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { openSnackbar } = useContext(SnackbarContext);
+  const { fields } = useUploadFields();
   const [method, setMethod] = useState<Method>("excel");
   const [manualFarm, setManualFarm] = useState<{
     open: boolean;
@@ -143,6 +143,16 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           })
         : null;
   const examples = getUploadExamples(i18n.language);
+  const shapefileUploads = fields !== null && shapefileExampleUploads(fields);
+  const shapefileNote =
+    fields !== null && !shapefileUploads
+      ? t("common:farmsUpload:cards:geoData:shapefileExampleHidden", {
+          country: country
+            ? (getCountryName(country, i18n.language === "en" ? "en" : "es") ??
+              country)
+            : "",
+        })
+      : undefined;
   const loadedByMethod = (key: Method) =>
     sum(
       sources
@@ -193,17 +203,24 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const links: Record<Method, HowToLink[]> = {
     excel: [
-      { label: t("common:farmsUpload:cards:template"), href: getUploadFileTemplatePath(i18n.language), template: true },
-      { label: t("common:farmsUpload:cards:example"), href: examples.excel },
+      { label: t("common:farmsUpload:cards:template"), file: "template" },
+      { label: t("common:farmsUpload:cards:example"), file: "example" },
     ],
     geoData: [
-      { label: t("common:farmsUpload:cards:exampleGeojson"), href: examples.geojson },
-      { label: t("common:farmsUpload:cards:exampleShapefile"), href: examples.shapefile },
+      { label: t("common:farmsUpload:cards:exampleGeojson"), file: "exampleGeojson" },
+      ...(shapefileUploads
+        ? [
+            {
+              label: t("common:farmsUpload:cards:exampleShapefile"),
+              href: examples.shapefile,
+            },
+          ]
+        : []),
     ],
     geoExcel: [
-      { label: t("common:farmsUpload:cards:template"), href: getGeoUploadTemplatePath(i18n.language), template: true },
+      { label: t("common:farmsUpload:cards:template"), file: "templateGeo" },
       { label: t("common:farmsUpload:cards:exampleKml"), href: examples.kml },
-      { label: t("common:farmsUpload:cards:exampleExcel"), href: examples.geoExcel },
+      { label: t("common:farmsUpload:cards:exampleExcel"), file: "exampleGeo" },
     ],
     manual: [],
   };
@@ -332,6 +349,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             t(`${methodKey}:steps:${index + 1}`)
           )}
           links={links[method]}
+          note={method === "geoData" ? shapefileNote : undefined}
           onFieldsHelp={method === "geoData" ? () => setFieldsHelpOpen(true) : undefined}
         />
         <Box sx={{ display: "flex", minWidth: 0 }}>{controls[method]}</Box>

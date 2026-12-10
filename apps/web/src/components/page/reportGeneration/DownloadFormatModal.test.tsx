@@ -8,7 +8,14 @@ import { useReportDownload } from "@/hooks/useReportDownload";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import {
+  makeCategory,
+  makeCustomField,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+} from "@/test/factories";
+import { defaultUploadFields } from "@/test/uploadFields";
 import type { FarmData } from "@/interfaces/Farm";
 import { DownloadFormatModal } from "./DownloadFormatModal";
 
@@ -17,7 +24,9 @@ vi.mock("@/hooks/useGeoJsonDownload", () => ({ useGeoJsonDownload: vi.fn() }));
 
 const gfw = makeMap({ id: 1, alias: "GFW" });
 const tmf = makeMap({ id: 2, alias: "TMF" });
-const farms = ["F01", "F02", "F03"].map((id) => makeFarm({ id }));
+const farms = ["F01", "F02", "F03"].map((id) =>
+  makeFarm({ id, attributes: { cert_rfa: `RA-${id}` } })
+);
 const results = [
   makeMapResults(1, { F01: 0.05, F02: 0, F03: 0 }),
   makeMapResults(2, { F01: 0, F02: 0, F03: 0 }),
@@ -51,6 +60,7 @@ const Harness: React.FC<{
         territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, tmf], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: results,
         availableCategories: [makeCategory()],
+        uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
         resultComments: comments,
         reportGenerationParams: params,
         setReportGenerationParams: setParams,
@@ -189,6 +199,10 @@ describe("DownloadFormatModal", () => {
     const keys = Object.keys(geoJson.features[0].properties).join(" ");
     expect(keys).toContain("GFW");
     expect(keys).not.toContain("TMF");
+    // The country's custom field in the report
+    expect(
+      geoJson.features.map((f: { properties: { cert_rfa: string } }) => f.properties.cert_rfa)
+    ).toEqual(selected.map(({ id }) => `RA-${id}`));
     expect(within(screen.getByRole("dialog")).getByText("Formato")).toBeTruthy();
   });
 

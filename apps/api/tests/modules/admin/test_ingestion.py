@@ -485,7 +485,7 @@ def test_oversized_upload_is_413(
 
 
 def test_only_one_ingestion_at_a_time(layers, client, admin_headers, tmp_path):
-    assert ingestion_slot.acquire("a" * 32)
+    assert ingestion_slot.acquire("a" * 32, "CO", 1)
     try:
         response = upload(
             client, admin_headers, write_tif(tmp_path / "in.tif", binary())
@@ -498,7 +498,7 @@ def test_only_one_ingestion_at_a_time(layers, client, admin_headers, tmp_path):
 
 def test_a_busy_slot_does_not_name_the_other_country(layers, client, tmp_path):
     """A CO job holds the slot; an EC admin is told to retry, nothing more."""
-    assert ingestion_slot.acquire("a" * 32)
+    assert ingestion_slot.acquire("a" * 32, "CO", 1)
     try:
         response = upload(
             client,
@@ -716,7 +716,7 @@ def test_cancelling_once_activation_began_is_too_late(
 def running_job(layers, job_id, country="CO"):
     """A job holding the slot, as while the background task runs."""
     layers.jobs.write_job({**new_job(job_id, country, 6, None), "status": "running"})
-    assert ingestion_slot.acquire(job_id)
+    assert ingestion_slot.acquire(job_id, country, 6)
 
 
 def test_cancel_endpoint(layers, client, admin_headers):
@@ -982,7 +982,7 @@ def test_upload_to_a_layer_with_an_invalid_field_is_refused(
     assert layers.jobs.list_jobs() == []
     assert_no_staging_left(layers, staging)
     assert layers.store.index_path.read_bytes() == index_before
-    assert ingestion_slot.acquire("probe")
+    assert ingestion_slot.acquire("probe", "CO", 1)
     ingestion_slot.release("probe")
 
 
@@ -1040,3 +1040,93 @@ def test_the_job_fails_with_invalid_fields_when_the_layer_changed_meanwhile(
     assert job["error"]["code"] == "invalid_fields"
     assert job["error"]["params"] == {"field": "pixel_size"}
     assert_no_staging_left(layers, staging)
+
+
+# --- Tombstones and uploads in progress ----------------------------------------------
+
+TOMBSTONE = {"id": 9, "deleted": True}
+
+
+def test_an_activation_keeps_a_tombstone_in_place_and_verbatim(
+    layers, staging, tmp_path
+):
+    layers.write_index([GFW, TOMBSTONE, NEW])
+    cog = tmp_path / "cog.tif"
+    write_tif(cog, binary())
+    root = ingestion.get_layers_root()
+
+    ingestion.activate(root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0))
+
+    stored = json.loads(layers.store.index_path.read_text())
+    assert [e["id"] for e in stored] == [0, 9, 6]
+    assert stored[1] == {"id": 9, "deleted": True}
+    assert stored[2]["raster_filename"] == "layer-6-v1.tif"
+
+
+def test_an_activation_for_a_layer_deleted_meanwhile_fails_without_a_raster(
+    layers, staging, tmp_path
+):
+    layers.write_index([GFW, {"id": 6, "deleted": True}])
+    index_before = layers.store.index_path.read_bytes()
+    cog = tmp_path / "cog.tif"
+    write_tif(cog, binary())
+    root = ingestion.get_layers_root()
+
+    with pytest.raises(ingestion.IngestionError) as refused:
+        ingestion.activate(
+            root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0)
+        )
+
+    assert refused.value.code == "layer_not_found"
+    assert layers.store.index_path.read_bytes() == index_before
+    assert sorted(p.name for p in layers.store.rasters_dir.iterdir()) == ["gfw.tif"]
+    assert_no_staging_left(layers, staging)
+
+
+def test_the_slot_target_counts_as_an_upload_in_progress(layers):
+    assert ingestion_slot.acquire("a" * 32, "CO", 6)
+    try:
+        assert ingestion.layer_upload_in_progress("CO", 6)
+        assert not ingestion.layer_upload_in_progress("CO", 0)
+        assert not ingestion.layer_upload_in_progress("EC", 6)
+    finally:
+        ingestion_slot.release("a" * 32)
+    assert not ingestion.layer_upload_in_progress("CO", 6)
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_a_fresh_job_file_counts_as_an_upload_in_progress(layers, status):
+    layers.jobs.write_job({**new_job("b" * 32, "CO", 6, None), "status": status})
+
+    assert ingestion.layer_upload_in_progress("CO", 6)
+    assert not ingestion.layer_upload_in_progress("CO", 0)
+    assert not ingestion.layer_upload_in_progress("EC", 6)
+
+
+def test_a_stale_or_ended_job_file_is_not_an_upload_in_progress(layers):
+    stale = {**new_job("c" * 32, "CO", 6, None), "status": "running"}
+    stale["updatedAt"] = "2020-01-01T00:00:00Z"
+    ended = {**new_job("d" * 32, "CO", 6, None), "status": "succeeded"}
+    layers.jobs.write_job(stale)
+    layers.jobs.write_job(ended)
+
+    assert not ingestion.layer_upload_in_progress("CO", 6)
+
+
+def test_an_upload_records_its_layer_in_the_slot(
+    layers, staging, client, admin_headers, tmp_path, monkeypatch
+):
+    seen = {}
+    real_validate = ingestion.validate_raster
+
+    def validate_and_look(*args, **kwargs):
+        seen["target"] = ingestion_slot.target
+        return real_validate(*args, **kwargs)
+
+    monkeypatch.setattr(ingestion, "validate_raster", validate_and_look)
+    content = write_tif(tmp_path / "in.tif", binary(), tiled=False)
+
+    job_for(client, admin_headers, upload(client, admin_headers, content))
+
+    assert seen["target"] == ("CO", 6)
+    assert ingestion_slot.target is None

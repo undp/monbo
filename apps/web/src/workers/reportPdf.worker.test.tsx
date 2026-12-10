@@ -15,6 +15,8 @@ import { createTestI18n } from "@/test/i18n";
 import { countryAlertText } from "@/utils/countryAlerts";
 import type { TFunction } from "i18next";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
+import type { UploadField } from "@/interfaces/UploadField";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
 
 // The worker hands the categories and the satellite flag to the document. pdf() is
@@ -27,6 +29,7 @@ vi.mock("@react-pdf/renderer", async (importOriginal) => ({
 const CONFIG = makeRuntimeConfig({ deforestationThresholdPercentage: 2, overlapThresholdPercentage: 1 });
 const CATEGORIES = [makeCategory(), makeCategory({ id: "agricultural_frontier" })];
 const RUN = makeAnalysisRun();
+const FIELDS = defaultFields as UploadField[];
 
 const ALERTS: CountryAlert[] = [
   {
@@ -88,6 +91,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       images: [],
       countryAlerts: ALERTS,
+      uploadFields: null,
       comments: {},
       run: RUN,
     };
@@ -100,6 +104,7 @@ describe("the report worker", () => {
       satelliteBackground: true,
       language: "es",
       countryAlerts: ALERTS,
+      uploadFields: null,
       comments: {},
       run: RUN,
     });
@@ -117,6 +122,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: ALERTS,
+        uploadFields: null,
         comments: {},
         run: RUN,
       },
@@ -152,6 +158,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: ALERTS,
+      uploadFields: null,
       comments: {},
       run: RUN,
     };
@@ -168,6 +175,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: ALERTS,
+        uploadFields: null,
         comments: {},
         run: RUN,
       },
@@ -201,6 +209,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: [],
+      uploadFields: null,
       comments: COMMENTS,
       run: RUN,
     };
@@ -217,6 +226,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: [],
+        uploadFields: null,
         comments: COMMENTS,
         run: RUN,
       },
@@ -250,6 +260,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: [],
+      uploadFields: null,
       comments: {},
       run: RUN,
     };
@@ -276,6 +287,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         images: [],
         countryAlerts: [],
+        uploadFields: null,
         comments: {},
         run: RUN,
       },
@@ -296,6 +308,7 @@ describe("the report worker", () => {
         categories: CATEGORIES,
         satelliteBackground: false,
         countryAlerts: [],
+        uploadFields: null,
         comments: {},
         run: RUN,
       },
@@ -316,6 +329,64 @@ describe("the report worker", () => {
     expect(await zipComment(finished)).toBe(`Monbo analysis ${RUN.id}`);
   });
 
+  it("hands the request's upload fields to the document", async () => {
+    await send({
+      id: 80,
+      request: {
+        kind: "complete",
+        locale: "es",
+        showLinks: true,
+        config: CONFIG,
+        farms: [makeFarm()],
+        results: [makeMapResults(1, { F01: 0.5 })],
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        images: [],
+        countryAlerts: [],
+        uploadFields: FIELDS,
+        comments: {},
+        run: RUN,
+      },
+    });
+
+    expect(documentProps().uploadFields).toEqual(FIELDS);
+  });
+
+  it("keeps a ZIP job's upload fields for every farm it adds", async () => {
+    await send({
+      id: 90,
+      job: 11,
+      zip: {
+        op: "start",
+        locale: "es",
+        config: CONFIG,
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        countryAlerts: [],
+        uploadFields: FIELDS,
+        comments: {},
+        run: RUN,
+      },
+    });
+    for (const id of [91, 92]) {
+      await send({
+        id,
+        job: 11,
+        zip: {
+          op: "add",
+          farm: makeFarm({ id: `F${id}` }),
+          results: [makeMapResults(1, { [`F${id}`]: 0.5 })],
+          images: [],
+        },
+      });
+    }
+
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(2);
+    for (const n of [0, 1]) expect(documentProps(n).uploadFields).toEqual(FIELDS);
+  });
+
   it("translates a country alert with the worker's own namespaces", async () => {
     const request: ReportPdfRequest = {
       kind: "complete",
@@ -329,6 +400,7 @@ describe("the report worker", () => {
       satelliteBackground: false,
       images: [],
       countryAlerts: ALERTS,
+      uploadFields: null,
       comments: {},
       run: RUN,
     };

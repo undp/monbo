@@ -23,6 +23,7 @@ const EXCEL: ExcelSource = {
   name: "fincas.xlsx",
   file: new File([""], "fincas.xlsx"),
   readFor: "CO",
+  readWith: null,
   rows: ["F1", "F2", "F3"].map(row),
   errorMessages: [],
   rowProblems: [],

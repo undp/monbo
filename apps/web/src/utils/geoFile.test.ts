@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ImportedFeature } from "@/interfaces/Farm";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { makeFarm, makePolygonFarm } from "@/test/factories";
-import { generateGeoJsonFeature } from "./geojson";
+import type { UploadField } from "@/interfaces/UploadField";
+import {
+  makeCategory,
+  makeCustomField,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makePolygonFarm,
+} from "@/test/factories";
+import { defaultUploadFields } from "@/test/uploadFields";
+import {
+  generateGeoJsonFarmsDataWithLayerAnalysis,
+  generateGeoJsonFeature,
+} from "./geojson";
 import {
   geoFeatureId,
   geoFeaturesToFarmRows,
@@ -38,27 +50,53 @@ const toRows = async (
     language = "es",
     country = "CR",
     useNameAsId = false,
-  }: { language?: TestLocale; country?: string | null; useNameAsId?: boolean } = {}
+    fields = null,
+  }: {
+    language?: TestLocale;
+    country?: string | null;
+    useNameAsId?: boolean;
+    fields?: UploadField[] | null;
+  } = {}
 ) => {
   const { t } = await createTestI18n(language);
   const { rows, errorMessages, rowProblems } = geoFeaturesToFarmRows(
     { format: useNameAsId ? "kml" : "geojson", features },
     t,
     language,
-    country
+    country,
+    fields
   );
   return { data: rows, errorMessages, rowProblems };
 };
 
 /** A farm exported by Monbo's GeoJSON download, as /farms/import reads it back. */
-const exported = (farm: Parameters<typeof generateGeoJsonFeature>[0]) => {
-  const { properties, geometry } = generateGeoJsonFeature(farm);
+const exported = (
+  farm: Parameters<typeof generateGeoJsonFeature>[0],
+  fields: UploadField[] | null = null
+) => {
+  const { properties, geometry } = generateGeoJsonFeature(farm, fields);
   return feature(properties as ImportedFeature["properties"], {
     geometryType: geometry.type,
   });
 };
 
 describe("geoFeaturesToFarmRows", () => {
+  it.each(["es", "en"] as const)(
+    "uploads a quantity with three decimals again in %s",
+    async (language) => {
+      const { data, errorMessages, rowProblems } = await toRows(
+        [exported(makePolygonFarm({ production: 12.345 }))],
+        { language }
+      );
+
+      expect(errorMessages).toEqual([]);
+      expect(rowProblems).toEqual([
+        { errors: [], missing: [], otherCountry: null },
+      ]);
+      expect(data[0].productionQuantity).toBe(12.345);
+    }
+  );
+
   it("uploads a GeoJSON exported by Monbo again with no edits", async () => {
     const farm = makePolygonFarm({
       id: "F07",
@@ -92,6 +130,84 @@ describe("geoFeaturesToFarmRows", () => {
         farmCoordinates: POLYGON_WKT,
       },
     ]);
+  });
+
+  it("reads back the custom fields a GeoJSON exported with the country's fields carries", async () => {
+    const fields: UploadField[] = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "cert_rfa", required: true }),
+      makeCustomField({
+        id: "arboles",
+        type: "number",
+        label: { es: "Árboles", en: "Trees" },
+      }),
+      makeCustomField({
+        id: "certdate",
+        type: "date",
+        label: { es: "Fecha certificación", en: "Certification date" },
+      }),
+    ];
+    const farm = makePolygonFarm({
+      id: "F07",
+      attributes: { cert_rfa: "RFA-123", arboles: 1250.5, certdate: "2024-05-02" },
+    });
+    // The export writes an optional field the farm doesn't have as "".
+    const without = makePolygonFarm({
+      id: "F08",
+      attributes: { cert_rfa: "RFA-9" },
+    });
+
+    const { data, errorMessages } = await toRows(
+      [exported(farm, fields), exported(without, fields)],
+      { fields }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({
+      cert_rfa: "RFA-123",
+      arboles: 1250.5,
+      certdate: "2024-05-02",
+    });
+    expect(data[1].attributes).toEqual({ cert_rfa: "RFA-9" });
+  });
+
+  it("reads the field's value, not the results comment, from a Spanish analysis GeoJSON", async () => {
+    // The key the field admin makes for «Comentarios»: `comentario` is reserved.
+    const fields: UploadField[] = [
+      ...defaultUploadFields,
+      makeCustomField({
+        id: "comentar_2",
+        label: { es: "Comentarios", en: "Comments" },
+      }),
+    ];
+    const farm = makePolygonFarm({
+      id: "F07",
+      attributes: { comentar_2: "Lote norte" },
+    });
+    const { t } = await createTestI18n("es");
+    const [analysed] = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [farm],
+      [makeMapResults(1, { F07: 0.5 })],
+      [makeMap({ id: 1, alias: "GFW" })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      t,
+      "es",
+      fields,
+      { F07: "Acta reservada" }
+    ).features;
+    expect(analysed.properties).toMatchObject({ Comentario: "Acta reservada" });
+
+    const { data, errorMessages } = await toRows(
+      [
+        feature(analysed.properties as ImportedFeature["properties"], {
+          geometryType: analysed.geometry.type,
+        }),
+      ],
+      { fields }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ comentar_2: "Lote norte" });
   });
 
   it.each(["0", 0])("reads an Area of %j, as old exports wrote it, as missing", async (Area) => {
@@ -355,5 +471,312 @@ describe("isGeoFile", () => {
     expect(Object.values(UPLOAD_FILE_ACCEPT).flat().sort()).toEqual(
       [".geojson", ".json", ".kml", ".kmz", ".xls", ".xlsx", ".zip"].sort()
     );
+  });
+});
+
+const CERT_RFA = makeCustomField({ id: "cert_rfa" });
+const CO_FIELDS: UploadField[] = [...defaultUploadFields, CERT_RFA];
+const withField = (id: string, patch: Record<string, unknown>): UploadField[] =>
+  CO_FIELDS.map((field) =>
+    field.id === id ? ({ ...field, ...patch } as UploadField) : field
+  );
+
+describe("geoFeaturesToFarmRows with the country's fields", () => {
+  it("reads the default fields and no fields exactly alike, without attributes", async () => {
+    const features = [
+      feature({ id: "F-1", ...COMPLETE, region: "Cauca", cert_rfa: "RFA-1" }),
+      feature({ ...COMPLETE, producerName: null }, { position: 2 }),
+    ];
+
+    const none = await toRows(features);
+    const defaults = await toRows(features, { fields: defaultUploadFields });
+
+    expect(defaults).toEqual(none);
+    expect(none.data.every((row) => !("attributes" in row))).toBe(true);
+    expect(none.data[0]).toMatchObject({ region: "Cauca", documents: [] });
+  });
+
+  it("reads a custom field from a GeoJSON property named as its key", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, cert_rfa: "RFA-123" })],
+      { fields: CO_FIELDS }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ cert_rfa: "RFA-123" });
+  });
+
+  it("reads it from a Shapefile name and from the label, ignoring case and spaces", async () => {
+    const { data } = await toRows(
+      [
+        feature({ ...COMPLETE, CERT_RFA: "RFA-1" }),
+        feature({ ...COMPLETE, "  certificación   RFA ": "RFA-2" }, { position: 2 }),
+        feature({ ...COMPLETE, "RFA certification": "RFA-3" }, { position: 3 }),
+      ],
+      { fields: CO_FIELDS }
+    );
+
+    expect(data.map((row) => row.attributes)).toEqual([
+      { cert_rfa: "RFA-1" },
+      { cert_rfa: "RFA-2" },
+      { cert_rfa: "RFA-3" },
+    ]);
+  });
+
+  it("flags a required custom field that a feature lacks, as missing data", async () => {
+    const fields = withField("cert_rfa", { required: true });
+    const features = [
+      feature({ ...COMPLETE, cert_rfa: "RFA-1" }),
+      feature({ ...COMPLETE, cert_rfa: "  " }, { position: 2 }),
+    ];
+
+    const es = await toRows(features, { fields });
+    const en = await toRows(features, { fields, language: "en" });
+
+    expect(es.rowProblems[0]).toMatchObject({ errors: [], missing: [] });
+    expect(es.rowProblems[1].missing).toEqual(["attr:cert_rfa"]);
+    expect(es.rowProblems[1].errors).toEqual([
+      "Falta dato obligatorio (cert_rfa / CERT_RFA) en el elemento 2",
+    ]);
+    expect(en.rowProblems[1].errors).toEqual([
+      "Missing mandatory data (cert_rfa / CERT_RFA) in feature 2",
+    ]);
+  });
+
+  it("does not require a custom field that is optional", async () => {
+    const { data, rowProblems } = await toRows([feature(COMPLETE)], { fields: CO_FIELDS });
+
+    expect(rowProblems[0]).toMatchObject({ errors: [], missing: [] });
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("checks custom values as the Excel reader does", async () => {
+    const fields = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "volumen", type: "number", label: { es: "Volumen", en: "Volume" } }),
+      makeCustomField({ id: "informe", type: "link", label: { es: "Informe", en: "Report" } }),
+      makeCustomField({ id: "auditoria", type: "date", label: { es: "Auditoría", en: "Audit" } }),
+    ];
+
+    const ok = await toRows([feature({ ...COMPLETE, volumen: "1200.5" })], { fields });
+    const bad = await toRows(
+      [
+        feature({ ...COMPLETE, volumen: "abc" }),
+        feature({ ...COMPLETE, informe: "javascript:alert(1)" }, { position: 2 }),
+        feature({ ...COMPLETE, auditoria: "31/02/2024" }, { position: 3 }),
+      ],
+      { fields }
+    );
+
+    expect(ok.data[0].attributes).toEqual({ volumen: 1200.5 });
+    expect(bad.rowProblems.map(({ errors }) => errors)).toEqual([
+      ["Valor inválido en «Volumen» (abc) en el elemento 1"],
+      ["Valor inválido en «Informe» (javascript:alert(1)) en el elemento 2"],
+      ["Valor inválido en «Auditoría» (31/02/2024) en el elemento 3"],
+    ]);
+    expect(bad.rowProblems.every(({ missing }) => missing.length === 0)).toBe(true);
+  });
+
+  it("names the field in the page language and cuts a text that is too long", async () => {
+    const { rowProblems } = await toRows(
+      [feature({ ...COMPLETE, cert_rfa: "x".repeat(501) })],
+      { fields: CO_FIELDS, language: "en" }
+    );
+
+    expect(rowProblems[0].errors).toEqual([
+      "The value of “RFA certification” is longer than 500 characters in feature 1",
+    ]);
+  });
+
+  it("drops a disabled region, and flags a required one that is missing", async () => {
+    const disabled = await toRows([feature({ ...COMPLETE, region: "Cauca" })], {
+      fields: withField("region", { enabled: false }),
+    });
+    const required = await toRows([feature(COMPLETE)], {
+      fields: withField("region", { required: true }),
+    });
+
+    expect(disabled.data[0]).not.toHaveProperty("region");
+    expect(required.rowProblems[0].missing).toEqual(["region"]);
+    expect(required.rowProblems[0].errors).toEqual([
+      "Falta dato obligatorio (region / REGION) en el elemento 1",
+    ]);
+  });
+
+  it("reads documents from the document names and the Shapefile names", async () => {
+    const { data, errorMessages } = await toRows(
+      [
+        feature({
+          ...COMPLETE,
+          documentUrl1: "https://example.org/a.pdf",
+          DOC2_NOM: "Mapa",
+          DOC2_URL: "https://example.org/b.pdf",
+        }),
+      ],
+      { fields: CO_FIELDS }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].documents).toEqual([
+      { name: "", url: "https://example.org/a.pdf" },
+      { name: "Mapa", url: "https://example.org/b.pdf" },
+    ]);
+    expect(data[0]).not.toHaveProperty("documentUrl1");
+    expect(data[0]).not.toHaveProperty("documentName2");
+  });
+
+  it("flags required documents when a feature has no link", async () => {
+    const { data, rowProblems } = await toRows(
+      [
+        feature({ ...COMPLETE, documentUrl1: "https://example.org/a.pdf" }),
+        feature({ ...COMPLETE, documentName1: "Sin enlace" }, { position: 2 }),
+      ],
+      { fields: withField("documents", { required: true }) }
+    );
+
+    expect(data[0].documents).toHaveLength(1);
+    expect(rowProblems[0].missing).toEqual([]);
+    expect(rowProblems[1].missing).toEqual(["documentUrl1"]);
+    expect(rowProblems[1].errors).toEqual([
+      "Falta dato obligatorio (documentUrl1 / DOC1_URL) en el elemento 2",
+    ]);
+  });
+
+  it("reads a fixed name as the fixed attribute, never as a custom field", async () => {
+    const fields = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "cultivo", label: { es: "Producer name", en: "Cultivo en" } }),
+    ];
+
+    const { data, rowProblems } = await toRows(
+      [feature({ ...COMPLETE, cropType: null, CULTIVO: "Café", "Producer name": "Ana" })],
+      { fields }
+    );
+
+    expect(data[0]).toMatchObject({ cropType: "Café", producerName: "María Muñoz" });
+    expect(data[0]).not.toHaveProperty("attributes");
+    expect(rowProblems[0].errors).toEqual([]);
+  });
+
+  it("reads a GeoJSON exported with the custom fields under their key, no documents", async () => {
+    const { data, errorMessages } = await toRows(
+      [
+        feature({
+          ProducerName: "Luis Mora",
+          ProducerCountry: "CR",
+          ProductionPlace: "Finca Sol",
+          Area: 3.5,
+          productionDate: "2024-11-25",
+          production: 1250.5,
+          productionQuantityUnit: "kg",
+          cropType: "Café",
+          cert_rfa: "RFA-9",
+        }),
+      ],
+      { fields: CO_FIELDS }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0]).toMatchObject({
+      producerName: "Luis Mora",
+      area: 3.5,
+      productionQuantity: 1250.5,
+      documents: [],
+      attributes: { cert_rfa: "RFA-9" },
+    });
+  });
+});
+
+describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
+  const PESO = makeCustomField({
+    id: "peso",
+    type: "number",
+    label: { es: "Peso", en: "Weight" },
+  });
+  const WITH_PESO: UploadField[] = [...defaultUploadFields, PESO];
+
+  it.each<[TestLocale, string]>([
+    [
+      "es",
+      "«productionQuantity / CANTIDAD» (1.200) en el elemento 1 puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    ],
+    [
+      "en",
+      "“productionQuantity / CANTIDAD” (1.200) in feature 1 can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
+    ],
+  ])("rejects a production quantity of 1.200 in %s", async (language, message) => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: "1.200" })],
+      { language }
+    );
+
+    expect(errorMessages).toEqual([message]);
+    expect(data[0].productionQuantity).toBe("1.200");
+  });
+
+  it("rejects an area of 2.500", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, area: "2.500" }),
+    ]);
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("area / AREA_HA");
+    expect(errorMessages[0]).toContain("2.500");
+    expect(data[0].area).toBe("2.500");
+  });
+
+  it.each<TestLocale>(["es", "en"])(
+    "rejects a Shapefile's CANTIDAD of 1,200 in %s",
+    async (language) => {
+      const { data, errorMessages } = await toRows(
+        [feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "1,200" })],
+        { language }
+      );
+
+      expect(errorMessages).toHaveLength(1);
+      expect(errorMessages[0]).toContain("1,200");
+      expect(data[0].productionQuantity).toBe("1,200");
+    }
+  );
+
+  it.each<[TestLocale, string]>([
+    ["es", "Peso"],
+    ["en", "Weight"],
+  ])("rejects a custom number of 2.500 naming its label in %s", async (language, label) => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2.500" })],
+      { fields: WITH_PESO, language }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain(label);
+    expect(errorMessages[0]).toContain("2.500");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it.each<TestLocale>(["es", "en"])(
+    "still reads a plain decimal as a number in %s",
+    async (language) => {
+      const { data, errorMessages } = await toRows(
+        [
+          feature({ ...COMPLETE, productionQuantity: "1200.5", area: "0.500" }),
+          feature({ ...COMPLETE, productionQuantity: 1200, area: 2500 }, { position: 2 }),
+        ],
+        { language }
+      );
+
+      expect(errorMessages).toEqual([]);
+      expect(data[0]).toMatchObject({ productionQuantity: 1200.5, area: 0.5 });
+      expect(data[1]).toMatchObject({ productionQuantity: 1200, area: 2500 });
+    }
+  );
+
+  it("keeps a number with two kinds of separator for the API", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionQuantity: "1.234,5" }),
+    ]);
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionQuantity).toBe("1.234,5");
   });
 });

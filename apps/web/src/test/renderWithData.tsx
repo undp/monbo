@@ -42,6 +42,8 @@ export const makeDataContext = (
   availableMaps: [],
   availableCategories: [],
   availableMapsError: false,
+  uploadFields: null,
+  uploadFieldsError: false,
   setAvailableMaps: vi.fn(),
   refreshAvailableMaps: vi.fn(),
   availableCountries: [],

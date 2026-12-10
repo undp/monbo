@@ -16,6 +16,7 @@ import type {
 import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { ResultComments } from "@/utils/resultComments";
 import type { LayerImageBlob } from "@/utils/layerImages";
@@ -83,6 +84,7 @@ const renderDocument = (params: {
   locale: Locale;
   showLinks: boolean;
   countryAlerts: CountryAlert[];
+  uploadFields: UploadField[] | null;
   comments: ResultComments;
   run: AnalysisRun;
 }) =>
@@ -98,6 +100,7 @@ const renderDocument = (params: {
       language={params.locale}
       showLinks={params.showLinks}
       countryAlerts={params.countryAlerts}
+      uploadFields={params.uploadFields}
       comments={params.comments}
       run={params.run}
     />
@@ -125,6 +128,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         locale,
         showLinks: request.showLinks,
         countryAlerts: request.countryAlerts,
+        uploadFields: request.uploadFields,
         comments: request.comments,
         run: request.run,
       });
@@ -149,6 +153,7 @@ interface ZipJob {
   categories: LayerCategory[];
   satelliteBackground: boolean;
   countryAlerts: CountryAlert[];
+  uploadFields: UploadField[] | null;
   comments: ResultComments;
   run: AnalysisRun;
   added: number;
@@ -171,6 +176,7 @@ const runZipCommand = async (
       categories: command.categories,
       satelliteBackground: command.satelliteBackground,
       countryAlerts: command.countryAlerts,
+      uploadFields: command.uploadFields,
       comments: command.comments,
       run: command.run,
       added: 0,
@@ -207,6 +213,7 @@ const runZipCommand = async (
       locale: state.locale,
       showLinks: true,
       countryAlerts: state.countryAlerts,
+      uploadFields: state.uploadFields,
       comments: state.comments,
       run: state.run,
     })

@@ -27,6 +27,11 @@ this module (measured in the add-layers-admin spike):
 
 Rasters are never replaced in place (each version gets a new filename), so raster
 reads don't take the lock.
+
+A deleted layer stays in `index.json` as a tombstone (`{"id": 4, "deleted": true}`)
+that reserves its id. `read_index` leaves tombstones out, so no reader sees a deleted
+layer; every writer starts from `read_index_entries`, which keeps them, and
+`write_index` refuses a list that would drop one.
 """
 
 import copy
@@ -37,7 +42,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.config import env
 from app.config.logger import get_logger
@@ -48,10 +53,19 @@ from app.modules.layers.categories import (
     StoredCategory,
     effective_categories,
     index_fields_problem,
+    is_tombstone,
     layer_id_of,
     parse_categories,
     resolve_category,
+    tombstone_problem,
     years_fit,
+)
+from app.modules.layers.fields import (
+    DEFAULT_ORDER,
+    FIELDS_FILENAME,
+    FieldsFile,
+    default_fields_file,
+    parse_fields,
 )
 
 logger = get_logger("modules.layers.store")
@@ -83,11 +97,30 @@ class CategoriesUnreadable(Exception):
     rewritten. The message names the cause, never the share's path."""
 
 
+class FieldsUnreadable(Exception):
+    """A country's `fields.json` can't be read, isn't JSON or isn't a list, so it
+    can't be safely rewritten. The message names the cause, never the share's path."""
+
+
+class FieldsInvalid(Exception):
+    """A country's `fields.json` is readable but invalid: readers use the default
+    configuration, so editing on top of it would be blind."""
+
+    def __init__(self, errors: list[str]):
+        super().__init__("; ".join(errors))
+        self.errors = errors
+
+
+class TombstoneDropped(RuntimeError):
+    """A write of `index.json` would drop a stored tombstone, freeing its id. It is a
+    bug in the writer (it started from `read_index`), never user input."""
+
+
 class ReadBackMismatch(OSError):
     """The target, right after the rename, doesn't contain what was written."""
 
 
-def _is_safe_filename(name: str) -> bool:
+def is_safe_filename(name: str) -> bool:
     """A bare file name: no directories, no parent references."""
     return bool(name) and name not in (".", "..") and Path(name).name == name
 
@@ -118,11 +151,15 @@ class LayerStore:
         self.root = Path(root)
         # Shared by every store under one layers root: one lock per process.
         self._lock = lock or threading.RLock()
+        # The entries as stored: tombstones verbatim, no defaults applied.
         self._index_cache: tuple[tuple[int, int], list[dict]] | None = None
+        self._logged_index_issues: set[tuple[int, str]] = set()
         self._categories_cache: tuple[tuple[int, int], CategoriesFile] | None = None
         # The last I/O error logged for `categories.json`, so a persistent one is
         # logged once instead of on every request (tiles included).
         self._categories_read_error: str | None = None
+        self._fields_cache: tuple[tuple[int, int], FieldsFile] | None = None
+        self._fields_read_error: str | None = None
 
     # --- Paths ---------------------------------------------------------------
 
@@ -133,6 +170,10 @@ class LayerStore:
     @property
     def categories_path(self) -> Path:
         return self.root / CATEGORIES_FILENAME
+
+    @property
+    def fields_path(self) -> Path:
+        return self.root / FIELDS_FILENAME
 
     @property
     def rasters_dir(self) -> Path:
@@ -153,49 +194,101 @@ class LayerStore:
         return self._metadata_path("considerations", filename, language)
 
     def raster_path(self, filename: str) -> Path:
-        if not _is_safe_filename(filename):
+        if not is_safe_filename(filename):
             raise FileNotFoundError(f"Invalid raster filename '{filename}'")
         return self.rasters_dir / filename
 
     def has_raster(self, filename: str | None) -> bool:
         """Whether a layer's raster file exists (new layers have none yet)."""
-        if not filename or not _is_safe_filename(filename):
+        if not filename or not is_safe_filename(filename):
             return False
         return self.raster_path(filename).is_file()
 
     def _metadata_path(self, kind: str, filename: str, language: str) -> Path | None:
         # `language` comes straight from the query string: never let it (or a
         # filename) walk out of the metadata directory.
-        if not _LANGUAGE_PATTERN.match(language) or not _is_safe_filename(filename):
+        if not _LANGUAGE_PATTERN.match(language) or not is_safe_filename(filename):
             return None
         return self.root / "metadata" / kind / language / filename
 
     # --- Reads ---------------------------------------------------------------
 
     def read_index(self) -> list[dict] | None:
-        """All index entries (enabled or not), with defaults applied.
+        """The live index entries (enabled or not), with defaults applied. Tombstones
+        are left out, and so is a live entry whose id is a tombstone's: a deleted id
+        never comes back. Every reader uses this one; writers use
+        `read_index_entries`.
 
         The parsed index is cached and reused while the file's mtime and size are
         unchanged, so most requests don't open `index.json` at all.
         """
         with self._lock:
-            try:
-                stat = self.index_path.stat()
-            except OSError as e:
+            stored = self._stored_index()
+            if stored is None:
+                return None
+            deleted_ids = {
+                layer_id_of(entry) for entry in stored if is_tombstone(entry)
+            }
+            live = []
+            for position, entry in enumerate(stored):
+                if is_tombstone(entry):
+                    problem = tombstone_problem(entry)
+                    if problem is not None:
+                        self._log_index_issue(
+                            position, f"is an invalid tombstone: {problem}"
+                        )
+                elif layer_id_of(entry) in deleted_ids:
+                    self._log_index_issue(
+                        position, "has the id of a deleted layer and is left out"
+                    )
+                else:
+                    live.append(_with_defaults(entry))
+            return live
+
+    def read_index_entries(self) -> list[dict] | None:
+        """Every stored index entry, in order, for the writers of `index.json`: live
+        entries with defaults applied (what writers persist), tombstones exactly as
+        stored. None when the index can't be read."""
+        with self._lock:
+            stored = self._stored_index()
+            if stored is None:
+                return None
+            return [
+                entry if is_tombstone(entry) else _with_defaults(entry)
+                for entry in stored
+            ]
+
+    def _stored_index(self, quiet: bool = False) -> list[dict] | None:
+        """A copy of the entries as stored; None when the file can't be read (logged
+        unless `quiet`). Caller holds the lock."""
+        try:
+            stat = self.index_path.stat()
+        except OSError as e:
+            if not quiet:
                 logger.warning(
                     "Cannot read layers index at '%s': %s", self.index_path, e
                 )
-                return None
-            key = (stat.st_mtime_ns, stat.st_size)
-            if self._index_cache is None or self._index_cache[0] != key:
-                content = self._read_json(self.index_path)
-                if not isinstance(content, list) or not all(
-                    isinstance(entry, dict) for entry in content
-                ):
+            return None
+        key = (stat.st_mtime_ns, stat.st_size)
+        if self._index_cache is None or self._index_cache[0] != key:
+            content = self._read_json(self.index_path)
+            if not isinstance(content, list) or not all(
+                isinstance(entry, dict) for entry in content
+            ):
+                if not quiet:
                     logger.warning("Invalid layers index at '%s'", self.index_path)
-                    return None
-                self._index_cache = (key, [_with_defaults(entry) for entry in content])
-            return copy.deepcopy(self._index_cache[1])
+                return None
+            self._index_cache = (key, content)
+            self._logged_index_issues.clear()
+        return copy.deepcopy(self._index_cache[1])
+
+    def _log_index_issue(self, position: int, reason: str) -> None:
+        if (position, reason) in self._logged_index_issues:
+            return
+        self._logged_index_issues.add((position, reason))
+        logger.error(
+            "Index entry at position %s of '%s' %s", position, self.index_path, reason
+        )
 
     def read_categories(self) -> CategoriesFile:
         """The stored categories (`categories.json`), validated one by one. A missing
@@ -245,6 +338,55 @@ class LayerStore:
         return CategoriesFile(
             readable=False,
             errors=[f"{CATEGORIES_FILENAME} can't be read: {error.strerror or error}"],
+        )
+
+    def read_fields(self) -> FieldsFile:
+        """The country's effective upload fields (`fields.json`). A missing file, an
+        invalid one (all-or-nothing) or an unreadable one gives the default
+        configuration.
+
+        What the file holds (valid or not) is cached while the file is unchanged, and
+        each problem is logged once per version of the file. An I/O error is not
+        cached: it may be transient (SMB), so the next read retries."""
+        with self._lock:
+            path = self.fields_path
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                self._fields_cache = None
+                self._fields_read_error = None
+                return default_fields_file()
+            except OSError as e:
+                return self._fields_io_error(path, e)
+            key = (stat.st_mtime_ns, stat.st_size)
+            if self._fields_cache is None or self._fields_cache[0] != key:
+                try:
+                    with open(path, "r", encoding="utf-8") as file:
+                        content = json.load(file)
+                except OSError as e:
+                    return self._fields_io_error(path, e)
+                except ValueError as e:  # not JSON, or not UTF-8
+                    fields = default_fields_file(
+                        [f"{FIELDS_FILENAME} is not valid JSON: {e}"]
+                    )
+                else:
+                    fields = parse_fields(content)
+                for error in fields.errors:
+                    logger.error("Invalid fields at '%s': %s", path, error)
+                self._fields_cache = (key, fields)
+            self._fields_read_error = None
+            return copy.deepcopy(self._fields_cache[1])
+
+    def _fields_io_error(self, path: Path, error: OSError) -> FieldsFile:
+        message = str(error)
+        if message != self._fields_read_error:
+            logger.error("Cannot read fields at '%s': %s", path, error)
+            self._fields_read_error = message
+        # `errors` may reach the country's admin: only the cause, never the share's
+        # path (the log above has it).
+        return default_fields_file(
+            [f"{FIELDS_FILENAME} can't be read: {error.strerror or error}"],
+            readable=False,
         )
 
     def read_attributes(self, filename: str, language: str) -> dict | None:
@@ -308,24 +450,48 @@ class LayerStore:
         return path
 
     def write_index(self, entries: list[dict]) -> None:
+        """Replace `index.json`. Raises `TombstoneDropped`, writing nothing, when
+        `entries` leaves out a tombstone currently stored."""
         data = (json.dumps(entries, indent=2, ensure_ascii=False) + "\n").encode(
             "utf-8"
         )
         with self._lock:
+            stored = self._stored_index(quiet=True) or []
+            dropped = [
+                entry
+                for entry in stored
+                if is_tombstone(entry) and entry not in entries
+            ]
+            if dropped:
+                raise TombstoneDropped(
+                    f"Refusing to write {self.index_path}: it would drop "
+                    f"{len(dropped)} tombstone(s)"
+                )
             self._atomic_write(self.index_path, data)
             stat = self.index_path.stat()
             self._index_cache = (
                 (stat.st_mtime_ns, stat.st_size),
-                [_with_defaults(entry) for entry in copy.deepcopy(entries)],
+                copy.deepcopy(entries),
             )
+            self._logged_index_issues.clear()
 
     def write_categories(self, categories: list[dict]) -> None:
         """Replace `categories.json`. Refuses a list with any invalid or repeated
-        category: readers would drop it, and its layers with it."""
+        category: readers would drop it, and its layers with it. A tombstone
+        (`{"id": ..., "deleted": True}`) is kept, in its position."""
         parsed = parse_categories(categories)
         if parsed.errors:
             raise ValueError("Invalid categories: " + "; ".join(parsed.errors))
-        data = json.dumps(parsed.categories, indent=2, ensure_ascii=False) + "\n"
+        valid = {category["id"]: category for category in parsed.categories}
+        entries = [
+            (
+                {"id": entry["id"], "deleted": True}
+                if "deleted" in entry
+                else valid[entry["id"]]
+            )
+            for entry in categories
+        ]
+        data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
         with self._lock:
             self._atomic_write(self.categories_path, data.encode("utf-8"))
             stat = self.categories_path.stat()
@@ -333,7 +499,7 @@ class LayerStore:
             # would otherwise be read back from the stale cache.
             self._categories_cache = (
                 (stat.st_mtime_ns, stat.st_size),
-                CategoriesFile(categories=copy.deepcopy(parsed.categories)),
+                parse_categories(json.loads(data)),
             )
 
     def put_category(
@@ -381,6 +547,37 @@ class LayerStore:
             self._categories_read_error = None
             return stored
 
+    def delete_category(self, category_id: str) -> None:
+        """Turn a category into a tombstone, `{"id": ..., "deleted": True}`, in its
+        position (any other copy of the id is dropped), so the id stays reserved.
+        Every other entry is written back as stored.
+
+        Raises `ValueError` for the built-in category or an id with no entry, and
+        `CategoriesUnreadable` when the file can't be read: it is never
+        overwritten."""
+        if category_id == DEFAULT_CATEGORY_ID:
+            raise ValueError("The deforestation category can't be deleted")
+        with self._lock:
+            entries = self._read_category_entries()
+            matches = [
+                position
+                for position, entry in enumerate(entries)
+                if isinstance(entry, dict) and entry.get("id") == category_id
+            ]
+            if not matches:
+                raise ValueError(f"Category '{category_id}' has no entry")
+            entries[matches[0]] = {"id": category_id, "deleted": True}
+            for position in reversed(matches[1:]):
+                del entries[position]
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.categories_path, data.encode("utf-8"))
+            stat = self.categories_path.stat()
+            self._categories_cache = (
+                (stat.st_mtime_ns, stat.st_size),
+                parse_categories(json.loads(data)),
+            )
+            self._categories_read_error = None
+
     def _read_category_entries(self) -> list:
         """The raw entries of `categories.json`, unvalidated ([] when missing)."""
         path = self.categories_path
@@ -400,6 +597,64 @@ class LayerStore:
             ) from e
         if not isinstance(content, list):
             raise CategoriesUnreadable(f"{CATEGORIES_FILENAME} is not a JSON list")
+        return content
+
+    def update_fields(self, mutate: Callable[[list[dict]], list[dict]]) -> FieldsFile:
+        """One locked read-modify-write of `fields.json`. `mutate` gets the raw
+        entries, with the core and builtin ones the file doesn't list appended in
+        default order (what readers do, so the effective order doesn't change and a
+        field added afterwards lands after them), and returns the entries to store.
+        Every entry it doesn't touch is written back as stored, unknown keys
+        included. Returns the effective fields as stored.
+
+        Raises `FieldsUnreadable` or `FieldsInvalid` (the file is never overwritten)
+        and `ValueError` when `mutate` produces what readers would reject."""
+        with self._lock:
+            raw = self._read_fields_entries()
+            current = parse_fields(raw)
+            if current.errors:
+                raise FieldsInvalid(current.errors)
+            listed = {entry["id"] for entry in raw}
+            raw = [
+                *raw,
+                *(
+                    {"id": field_id}
+                    for field_id in DEFAULT_ORDER
+                    if field_id not in listed
+                ),
+            ]
+            entries = mutate(raw)
+            parsed = parse_fields(entries)
+            if parsed.errors:
+                raise ValueError("Invalid fields: " + "; ".join(parsed.errors))
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.fields_path, data.encode("utf-8"))
+            stat = self.fields_path.stat()
+            # Like `put_category`: never read back a stale cached version.
+            self._fields_cache = (
+                (stat.st_mtime_ns, stat.st_size),
+                parsed,
+            )
+            self._fields_read_error = None
+            return copy.deepcopy(parsed)
+
+    def _read_fields_entries(self) -> list:
+        """The raw entries of `fields.json`, unvalidated ([] when missing)."""
+        path = self.fields_path
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                content = json.load(file)
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            logger.error("Cannot read fields at '%s': %s", path, e)
+            raise FieldsUnreadable(
+                f"{FIELDS_FILENAME} can't be read: {e.strerror or e}"
+            ) from e
+        except ValueError as e:
+            raise FieldsUnreadable(f"{FIELDS_FILENAME} is not valid JSON") from e
+        if not isinstance(content, list):
+            raise FieldsUnreadable(f"{FIELDS_FILENAME} is not a JSON list")
         return content
 
     def _atomic_write(self, target: Path, data: bytes) -> None:
@@ -805,6 +1060,17 @@ class LayersRoot:
             )
             if category["enabled"]
         ]
+
+    def country_fields_file(self, code: str) -> FieldsFile:
+        """The upload fields file of `code`: the default configuration in the flat
+        layout and for a country that isn't registered or is disabled."""
+        if code not in (self.enabled_countries() or set()):
+            return default_fields_file()
+        return self.country_store(code).read_fields()
+
+    def country_fields(self, code: str) -> list[dict]:
+        """The upload fields of `code`, in order."""
+        return self.country_fields_file(code).fields
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(

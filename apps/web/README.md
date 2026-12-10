@@ -234,7 +234,7 @@ pnpm test:watch   # re-runs the affected tests on save
   - the upload-file helpers (`files.ts`).
 - **What they cover:**
   - the formatting and domain helpers in `src/utils/`;
-  - upload validation and the real upload templates in `public/files/`;
+  - upload validation and the default upload templates, kept as fixtures in `src/test/fixtures/upload-templates/` (the downloadable ones are generated in the browser);
   - en/es translation parity, and that every literal translation key in the code
     (`"namespace:key"`) names a text of that namespace (`src/locales/usedKeys.test.ts`);
   - the hooks that read `DataContext`;
@@ -346,6 +346,7 @@ pnpm generate:api-types  # Regenerate src/api/schema.d.ts from apps/api/openapi.
 NEXT_PUBLIC_GET_MAPS_URL=                       # URL to get available maps for deforestation analysis
 NEXT_PUBLIC_GET_CONFIG_URL=                     # URL of the API's product settings (GET /config); defaults to NEXT_PUBLIC_API_URL/config
 NEXT_PUBLIC_GET_CATEGORIES_URL=                 # URL of a country's layer categories (GET /categories); defaults to NEXT_PUBLIC_API_URL/categories
+NEXT_PUBLIC_GET_FIELDS_URL=                     # URL of a country's upload fields (GET /fields); defaults to NEXT_PUBLIC_API_URL/fields
 
 NEXT_PUBLIC_POLYGON_VALIDATION_PARSER_URL=      # URL to parse excel file data into valid Farm objects for polygon validation module
 NEXT_PUBLIC_POLYGON_VALIDATION_URL=             # URL to execute polygons validation and find inconsistencies

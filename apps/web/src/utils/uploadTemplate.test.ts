@@ -1,0 +1,235 @@
+import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import { readTemplateFixture } from "@/test/files";
+import { createTestI18n, type TestLocale } from "@/test/i18n";
+import type { UploadField } from "@/interfaces/UploadField";
+import { getHeaderKey, TEMPLATE_COLUMNS } from "./excel";
+import {
+  buildUploadTemplate,
+  templateColumns,
+  TEMPLATE_LAST_ROW,
+  uploadTemplateFileName,
+  type TemplateVariant,
+} from "./uploadTemplate";
+
+const LOCALES: TestLocale[] = ["es", "en"];
+const VARIANTS: TemplateVariant[] = ["coordinates", "geo"];
+const fields = defaultFields as UploadField[];
+
+const MARK = { es: "OBLIGATORIO", en: "MANDATORY" };
+
+const rfa = (overrides: Partial<UploadField> = {}): UploadField =>
+  ({
+    kind: "custom",
+    id: "rfa",
+    type: "text",
+    label: { es: "Certificación RFA", en: "RFA certification" },
+    example: null,
+    enabled: true,
+    required: true,
+    inReport: true,
+    ...overrides,
+  }) as UploadField;
+
+const withCustom = (custom: UploadField): UploadField[] => {
+  const at = fields.findIndex((field) => field.id === "association");
+  return [...fields.slice(0, at + 1), custom, ...fields.slice(at + 1)];
+};
+
+const build = async (
+  list: UploadField[],
+  variant: TemplateVariant,
+  locale: TestLocale
+) => {
+  const { t } = await createTestI18n(locale);
+  const columns = templateColumns(list, variant, t, locale);
+  const blob = await buildUploadTemplate(columns, t, locale);
+  const workbook = XLSX.read(await blob.arrayBuffer(), {
+    type: "array",
+    cellNF: true,
+    sheetStubs: true,
+  });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils
+    .sheet_to_json<unknown[]>(sheet, { header: 1, blankrows: true })
+    .slice(0, 3);
+  const cells = (row: number) =>
+    columns.map((_, idx) => {
+      const value = rows[row]?.[idx];
+      return value == null ? "" : String(value);
+    });
+  return {
+    columns,
+    sheet,
+    mandatory: cells(0),
+    headers: cells(1),
+    examples: cells(2),
+  };
+};
+
+const staticRows = (locale: TestLocale, variant: TemplateVariant, width: number) => {
+  const workbook = XLSX.read(readTemplateFixture(locale, variant), { type: "array" });
+  return XLSX.utils
+    .sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], {
+      header: 1,
+      blankrows: true,
+    })
+    .slice(0, 3)
+    .map((row) =>
+      Array.from({ length: width }, (_, idx) =>
+        row[idx] == null ? "" : String(row[idx])
+      )
+    );
+};
+
+describe.each(LOCALES)("the %s generated upload template", (locale) => {
+  it.each(VARIANTS)(
+    "has the static %s template's rows 1 to 3 with the default fields",
+    async (variant) => {
+      const { columns, mandatory, headers, examples } = await build(
+        fields,
+        variant,
+        locale
+      );
+      const [row1, row2, row3] = staticRows(locale, variant, columns.length);
+
+      expect(mandatory).toEqual(row1);
+      expect(headers).toEqual(row2);
+      expect(examples).toEqual(row3);
+    }
+  );
+
+  it("has fixed headers that the reader maps back to their own column", async () => {
+    const { t } = await createTestI18n(locale);
+    for (const column of TEMPLATE_COLUMNS) {
+      const header = t(`common:uploadTemplate:columns:${column}`);
+      expect(getHeaderKey(header), `${locale} ${column}`).toBe(column);
+    }
+  });
+
+  it("adds a required custom field after its predecessor, with a hint", async () => {
+    const { columns, headers, mandatory, examples } = await build(
+      withCustom(rfa()),
+      "coordinates",
+      locale
+    );
+    const at = columns.findIndex((column) => column.key === "association");
+    expect(columns[at + 1].key).toBe("rfa");
+    expect(headers[at + 1]).toBe(
+      locale === "es" ? "Certificación RFA" : "RFA certification"
+    );
+    expect(mandatory[at + 1]).toBe(MARK[locale]);
+    expect(examples[at + 1]).toBe(locale === "es" ? "Texto" : "Text");
+  });
+
+  it("uses a custom field's example when it has one", async () => {
+    const { columns, examples } = await build(
+      withCustom(rfa({ example: { es: "Sí", en: "Yes" } } as Partial<UploadField>)),
+      "coordinates",
+      locale
+    );
+    const at = columns.findIndex((column) => column.key === "rfa");
+    expect(examples[at]).toBe(locale === "es" ? "Sí" : "Yes");
+  });
+
+  it("leaves an optional custom field unmarked", async () => {
+    const { columns, mandatory } = await build(
+      withCustom(rfa({ required: false })),
+      "coordinates",
+      locale
+    );
+    const at = columns.findIndex((column) => column.key === "rfa");
+    expect(mandatory[at]).toBe("");
+  });
+
+  it.each(VARIANTS)("leaves no region column when it is disabled (%s)", async (variant) => {
+    const disabled = fields.map((field) =>
+      field.id === "region" ? { ...field, enabled: false, required: false } : field
+    ) as UploadField[];
+    const { columns } = await build(disabled, variant, locale);
+    expect(columns.map((column) => column.key)).not.toContain("region");
+  });
+
+  it("takes a builtin's header from its label", async () => {
+    const renamed = fields.map((field) =>
+      field.id === "association"
+        ? { ...field, label: { es: "Cooperativa", en: "Co-op" } }
+        : field
+    ) as UploadField[];
+    const { columns, headers } = await build(renamed, "coordinates", locale);
+    const at = columns.findIndex((column) => column.key === "association");
+    expect(headers[at]).toBe(locale === "es" ? "Cooperativa" : "Co-op");
+  });
+
+  it("marks only the first document link of a required documents field", async () => {
+    const required = fields.map((field) =>
+      field.id === "documents" ? { ...field, required: true } : field
+    ) as UploadField[];
+    const { columns, mandatory } = await build(required, "coordinates", locale);
+    const marked = columns
+      .filter((_, idx) => mandatory[idx] === MARK[locale])
+      .map((column) => column.key);
+    expect(marked).toContain("documentUrl1");
+    expect(marked).not.toContain("documentName1");
+    expect(marked).not.toContain("documentUrl2");
+  });
+
+  it("drops the coordinate columns and marks the ID in the geo variant", async () => {
+    const geo = await build(fields, "geo", locale);
+    const keys = geo.columns.map((column) => column.key);
+    for (const key of ["coordinatesFormat", "geometryType", "farmCoordinates"]) {
+      expect(keys).not.toContain(key);
+    }
+    expect(geo.mandatory[keys.indexOf("id")]).toBe(MARK[locale]);
+
+    const main = await build(fields, "coordinates", locale);
+    expect(main.mandatory[0]).toBe("");
+  });
+
+  it("formats every date column as text from row 3 down, and no other", async () => {
+    const { columns, sheet } = await build(
+      withCustom(rfa({ id: "harvest", type: "date", required: false } as Partial<UploadField>)),
+      "coordinates",
+      locale
+    );
+    const letter = (key: string) =>
+      XLSX.utils.encode_col(columns.findIndex((column) => column.key === key));
+    for (const key of ["productionDate", "productionDateEnd", "harvest"]) {
+      for (const row of [3, 4, TEMPLATE_LAST_ROW]) {
+        expect(sheet[`${letter(key)}${row}`]?.z, `${key} ${row}`).toBe("@");
+      }
+    }
+    expect(sheet[`${letter("producerName")}4`]?.z).not.toBe("@");
+    expect(columns.find((column) => column.key === "harvest")?.example).toBe(
+      locale === "es" ? "dd/mm/aaaa" : "dd/mm/yyyy"
+    );
+  });
+});
+
+describe("buildUploadTemplate rows", () => {
+  it("writes the rows from row 4", async () => {
+    const { t } = await createTestI18n("es");
+    const columns = templateColumns(fields, "geo", t, "es");
+    const row = columns.map((_, idx) => `celda ${idx}`);
+
+    const blob = await buildUploadTemplate(columns, t, "es", [row]);
+
+    const workbook = XLSX.read(await blob.arrayBuffer(), { type: "array" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+    expect(rows[3]).toEqual(row);
+    expect(rows[2]?.[0]).toBe(columns[0].example);
+  });
+});
+
+describe("uploadTemplateFileName", () => {
+  it("lowercases the country and marks the geo variant", () => {
+    expect(uploadTemplateFileName("CO", "es", "geo")).toBe(
+      "m1-upload-file-template-geo-co-es.xlsx"
+    );
+    expect(uploadTemplateFileName("CR", "en", "coordinates")).toBe(
+      "m1-upload-file-template-cr-en.xlsx"
+    );
+  });
+});

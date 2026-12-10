@@ -1,4 +1,10 @@
 import type { AdminCategory, AdminLayer } from "@/interfaces/AdminLayer";
+import type {
+  AdminUploadFields,
+  CustomUploadField,
+  UploadField,
+} from "@/interfaces/UploadField";
+import defaultUploadFields from "./fixtures/defaultUploadFields.json";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
   LayerAnalysisMapResults,
@@ -36,6 +42,7 @@ export const makeFarm = (overrides: Partial<FarmData> = {}): FarmData => ({
   association: null,
   documents: [],
   origin: null,
+  attributes: {},
   polygon: {
     type: "point",
     areaEstimated: false,
@@ -270,5 +277,32 @@ export const makeRuntimeConfig = (
   overlapThresholdPercentage: 0,
   deforestationThresholdPercentage: 0,
   monboVersion: "0.0.0-test",
+  ...overrides,
+});
+
+/** A custom field as `GET /admin/fields` lists it: text, enabled, in the report. */
+export const makeCustomField = (
+  overrides: Partial<CustomUploadField> = {}
+): CustomUploadField => ({
+  kind: "custom",
+  id: "certificac",
+  type: "text",
+  label: { es: "Certificación RFA", en: "RFA certification" },
+  example: null,
+  enabled: true,
+  required: false,
+  inReport: true,
+  ...overrides,
+});
+
+/** `GET /admin/fields` for a country with the default fields and a readable file. */
+export const makeAdminUploadFields = (
+  overrides: Partial<AdminUploadFields> = {}
+): AdminUploadFields => ({
+  fields: structuredClone(defaultUploadFields) as unknown as UploadField[],
+  isDefault: true,
+  readable: true,
+  errors: [],
+  customFieldsMax: 10,
   ...overrides,
 });

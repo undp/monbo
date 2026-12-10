@@ -6,23 +6,28 @@ import builtins
 import json
 import logging
 import os
+from collections import Counter
 from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.config import env
 from app.main import create_app
 from app.modules.layers.categories import (
     DEFAULT_CATEGORY,
     CategoriesFile,
+    StoredCategory,
     effective_categories,
     index_fields_problem,
     invalid_index_fields,
     is_temporal,
+    is_tombstone,
     parse_categories,
     period_problem,
     stored_date,
+    tombstone_problem,
     years_fit,
 )
 from app.modules.layers.store import CategoriesUnreadable, LayerStore
@@ -400,6 +405,180 @@ def test_write_categories_refuses_invalid_lists(co):
 
     store.write_categories([category("frontier", polarity="required")])
     assert [c["id"] for c in store.read_categories().categories] == ["frontier"]
+
+
+# --- Tombstones: a deleted category stays in the file, its id reserved ------------
+
+TOMBSTONE = {"id": "frontier", "deleted": True}
+
+
+def test_a_tombstone_is_not_listed_but_its_id_is_kept(co):
+    write_categories(co, "CO", [category("wetlands"), TOMBSTONE])
+
+    file = co.store("CO").read_categories()
+
+    assert [c["id"] for c in file.categories] == ["wetlands"]
+    assert file.deleted_ids == {"frontier"}
+    assert file.invalid_ids == frozenset() and file.errors == []
+    assert category_ids("CO") == ["deforestation", "wetlands"]
+
+
+def test_a_tombstone_ignores_extra_keys():
+    file = parse_categories([{**TOMBSTONE, "note": "x"}])
+
+    assert file.deleted_ids == {"frontier"} and file.errors == []
+
+
+def test_a_layer_of_a_deleted_category_is_unknown(co):
+    write_categories(co, "CO", [TOMBSTONE])
+    co.country("CO").write_index(
+        [layer(0, "gfw.tif"), layer(3, "x.tif", category_id="frontier")]
+    )
+
+    assert tags(co, "CO") == {0: None, 3: "unknown_category"}
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"id": "frontier", "deleted": "true"},
+        {"id": "frontier", "deleted": False},
+        category("frontier", deleted=False),
+        {"id": "Bad Id", "deleted": True},
+    ],
+)
+def test_an_invalid_tombstone_is_rejected_alone(entry):
+    wetlands = category("wetlands")
+
+    file = parse_categories([wetlands, entry])
+
+    assert file.categories == [StoredCategory.model_validate(wetlands).model_dump()]
+    assert file.deleted_ids == frozenset()
+    [error] = file.errors
+    assert error.startswith("entry 1 (")
+    assert file.invalid_ids == {entry["id"]}
+
+
+def test_a_tombstone_and_a_live_entry_with_the_same_id_are_both_rejected():
+    file = parse_categories([TOMBSTONE, category("frontier")])
+
+    assert file.categories == [] and file.deleted_ids == frozenset()
+    assert file.invalid_ids == {"frontier"}
+    assert len(file.errors) == 2 and all("repeated" in e for e in file.errors)
+
+
+def test_a_deforestation_tombstone_is_rejected_and_not_replaced_by_the_built_in():
+    file = parse_categories([{"id": "deforestation", "deleted": True}])
+
+    [error] = file.errors
+    assert "can't be deleted" in error and "'deforestation'" in error
+    assert file.invalid_ids == {"deforestation"}
+    assert file.deleted_ids == frozenset()
+    assert effective_categories(file) == []
+
+
+def _release_before_tombstones_parse(content):
+    """A frozen copy of `parse_categories` as `dev` had it at e028e668, before
+    tombstones: it validates every entry as a `StoredCategory`. It stands for the
+    release a rollback goes back to."""
+    ids = Counter(
+        entry["id"]
+        for entry in content
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    )
+    categories, invalid_ids, errors = [], set(), []
+    for position, entry in enumerate(content):
+        raw_id = entry.get("id") if isinstance(entry, dict) else None
+        where = f"entry {position}" + (
+            f" ('{raw_id}')" if isinstance(raw_id, str) else ""
+        )
+        try:
+            valid = StoredCategory.model_validate(entry)
+        except ValidationError as error:
+            errors.append(f"{where}: {error}")
+            if isinstance(raw_id, str):
+                invalid_ids.add(raw_id)
+            continue
+        if ids[valid.id] > 1:
+            errors.append(f"{where}: the id is repeated")
+            invalid_ids.add(valid.id)
+            continue
+        categories.append(valid.model_dump())
+    return categories, invalid_ids, errors
+
+
+def test_the_release_before_tombstones_rejects_one_and_keeps_the_rest():
+    categories, invalid_ids, errors = _release_before_tombstones_parse(
+        [category("wetlands"), TOMBSTONE]
+    )
+
+    assert [c["id"] for c in categories] == ["wetlands"]
+    assert invalid_ids == {"frontier"}
+    [error] = errors
+    assert error.startswith("entry 1 ('frontier')")
+    with pytest.raises(ValidationError):
+        StoredCategory.model_validate(TOMBSTONE)
+
+
+def test_write_categories_keeps_tombstones_in_place(co):
+    store = co.store("CO")
+
+    store.write_categories([category("wetlands"), TOMBSTONE, category("rivers")])
+
+    assert [c["id"] for c in raw_categories(co, "CO")] == [
+        "wetlands",
+        "frontier",
+        "rivers",
+    ]
+    assert raw_categories(co, "CO")[1] == TOMBSTONE
+    assert store.read_categories().deleted_ids == {"frontier"}
+
+
+def test_delete_category_leaves_a_tombstone_and_every_other_entry_as_stored(co):
+    rejected = category("frontier", polarity="inside")
+    write_categories(co, "CO", [rejected, category("protected_areas")])
+    store = co.store("CO")
+
+    store.delete_category("protected_areas")
+
+    assert raw_categories(co, "CO") == [
+        rejected,
+        {"id": "protected_areas", "deleted": True},
+    ]
+    file = store.read_categories()
+    assert file.deleted_ids == {"protected_areas"} and file.categories == []
+
+
+@pytest.mark.parametrize("category_id", ["deforestation", "nothing"])
+def test_delete_category_refuses_the_built_in_and_unknown_ids(co, category_id):
+    path = co.root / "CO" / "categories.json"
+    before = path.read_text()
+
+    with pytest.raises(ValueError):
+        co.store("CO").delete_category(category_id)
+
+    assert path.read_text() == before
+
+
+def test_delete_category_never_overwrites_an_unreadable_file(co):
+    write_categories(co, "CO", "{ not json")
+
+    with pytest.raises(CategoriesUnreadable):
+        co.store("CO").delete_category("protected_areas")
+
+    assert (co.root / "CO" / "categories.json").read_text() == "{ not json"
+
+
+def test_put_category_after_a_deletion_keeps_the_tombstone(co):
+    store = co.store("CO")
+    store.delete_category("protected_areas")
+
+    store.put_category(category("rivers"))
+
+    assert raw_categories(co, "CO") == [
+        {"id": "protected_areas", "deleted": True},
+        category("rivers"),
+    ]
 
 
 def test_the_flat_layout_has_only_the_built_in_category(maps_root):
@@ -878,3 +1057,30 @@ def test_a_missing_file_name_is_named(field):
     del entry[field]
 
     assert index_fields_problem(entry) == field
+
+
+# --- Tombstones ----------------------------------------------------------------
+
+
+def test_an_entry_is_a_tombstone_when_it_has_the_key_deleted():
+    assert is_tombstone({"id": 4, "deleted": True})
+    assert is_tombstone({"id": 4, "deleted": "true"})
+    assert is_tombstone({"id": 4, "deleted": False})
+    assert not is_tombstone({"id": 4, "enabled": False})
+
+
+@pytest.mark.parametrize(
+    "entry, problem",
+    [
+        ({"id": 4, "deleted": True}, None),
+        ({"id": 0, "deleted": True, "other": 1}, None),
+        ({"id": 4, "deleted": "true"}, "'deleted' is not true"),
+        ({"id": 4, "deleted": 1}, "'deleted' is not true"),
+        ({"id": "4", "deleted": True}, "'id' is not a non-negative integer"),
+        ({"id": -1, "deleted": True}, "'id' is not a non-negative integer"),
+        ({"id": True, "deleted": True}, "'id' is not a non-negative integer"),
+        ({"deleted": True}, "'id' is not a non-negative integer"),
+    ],
+)
+def test_tombstone_problem(entry, problem):
+    assert tombstone_problem(entry) == problem

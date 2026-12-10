@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
-import { makeFarm } from "@/test/factories";
-import { readPublicFile, toFile } from "@/test/files";
+import type { UploadField } from "@/interfaces/UploadField";
+import { makeCustomField, makeFarm } from "@/test/factories";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
-import { getUploadFileTemplatePath, loadExcelFileFarmsData } from "./excel";
+import { defaultUploadFields } from "@/test/uploadFields";
+import { loadExcelFileFarmsData } from "./excel";
 import {
   GeoSource,
   ManualSource,
@@ -58,7 +60,7 @@ const templateRow = (id: string | null, coordinates: (string | null)[]) => [
 ];
 
 const excel = (rows: unknown[][], name = "datos.xlsx", countries?: string[]) => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A4", cellDates: true });
@@ -115,13 +117,52 @@ const context = async (selectedCountry = "CR") => ({
   ...(await createTestI18n("es")),
   language: "es",
   selectedCountry,
+  fields: defaultUploadFields,
 });
+
+// CO requires a custom field that the default template doesn't have a column for
+const RFA_FIELDS: UploadField[] = [
+  ...defaultUploadFields,
+  {
+    kind: "custom",
+    id: "rfa",
+    type: "text",
+    label: { es: "Certificación RFA", en: "RFA certification" },
+    enabled: true,
+    required: true,
+    inReport: true,
+    example: null,
+  },
+];
 
 beforeEach(() => {
   vi.mocked(importGeoFile).mockReset();
 });
 
 describe("readFileSource", () => {
+  it("lists an Excel missing a required column with that one error, and can't upload it", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    ]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
+  it("keeps only the without-coordinates message for an Excel without coordinates", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", [null, null, null])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
+    ]);
+  });
+
   it("reads the Excel template with its coordinates, as always", async () => {
     const source = await readFileSource(
       excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
@@ -228,6 +269,23 @@ describe("attachExcel", () => {
     ]);
     // Removing the Excel goes back to the attributes, which lack the data
     expect(isUploadable(detachExcel(joined))).toBe(false);
+  });
+
+  it("rejects an Excel missing a required column of the country's fields", async () => {
+    const ctx = { ...(await context()), fields: RFA_FIELDS };
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+    ]);
+    expect(isUploadable(source)).toBe(false);
   });
 
   it("rejects an Excel with coordinates: the geo file places the farms", async () => {
@@ -396,7 +454,7 @@ describe("sourceProblem", () => {
       ctx
     );
 
-    expect(sourceProblem(source, ctx.t)).toBe(
+    expect(sourceProblem(source, ctx.t, "es")).toBe(
       "Faltan datos en 2 elementos (nombre productor, fecha producción, cantidad producción, unidad cantidad producción, tipo de cultivo). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
     );
   });
@@ -412,14 +470,14 @@ describe("sourceProblem", () => {
       ctx
     );
 
-    expect(sourceProblem(source, ctx.t)).toBe(
+    expect(sourceProblem(source, ctx.t, "es")).toBe(
       "2 IDs no coinciden entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila."
     );
   });
 
   it("is the first error otherwise, and nothing for a source that uploads", async () => {
     const ctx = await context();
-    expect(sourceProblem(manual("M-1"), ctx.t)).toBeNull();
+    expect(sourceProblem(manual("M-1"), ctx.t, "es")).toBeNull();
   });
 });
 
@@ -468,8 +526,8 @@ describe("rereadSources", () => {
 
     const [inCostaRica] = await rereadSources([source], await context("CR"));
     expect(inCostaRica.key).toBe(source.key);
-    expect(isReadForCountry(source, "CR")).toBe(false);
-    expect(isReadForCountry(inCostaRica, "CR")).toBe(true);
+    expect(isReadForCountry(source, "CR", defaultUploadFields)).toBe(false);
+    expect(isReadForCountry(inCostaRica, "CR", defaultUploadFields)).toBe(true);
     expect(isUploadable(inCostaRica)).toBe(false);
     expect(sourceErrors(inCostaRica)).toEqual([OTHER_COUNTRY]);
     // Without calling the API again
@@ -675,7 +733,7 @@ describe("a deleted row's problems", () => {
 
     expect(sourceErrors(left)).toEqual([]);
     expect(isUploadable(left)).toBe(true);
-    expect(sourceProblem(left, (await context()).t)).toBeNull();
+    expect(sourceProblem(left, (await context()).t, "es")).toBeNull();
     expect(uploadSummary([left])).toMatchObject({ farms: 2, sourcesWithProblems: 0 });
   });
 
@@ -714,12 +772,12 @@ describe("a deleted row's problems", () => {
     );
     const { t } = await context();
     expect(isMissingData(source)).toBe(true);
-    expect(sourceProblem(source, t)).toContain("1");
+    expect(sourceProblem(source, t, "es")).toContain("1");
 
     const left = withoutRow(source, 1)!;
 
     expect(isMissingData(left)).toBe(false);
-    expect(sourceProblem(left, t)).toBeNull();
+    expect(sourceProblem(left, t, "es")).toBeNull();
     expect(sourceErrors(left)).toEqual([]);
     expect(isUploadable(left)).toBe(true);
     expect(sourceMissing(left as GeoSource)).toEqual({ attributes: [], features: 0 });
@@ -855,5 +913,51 @@ describe("rowMark", () => {
 
     expect(rowMark(joined, 0)).toBeNull();
     expect(rowMark(manual("M-1"), 0)).toBeNull();
+  });
+});
+
+describe("a geo file read with the country's custom fields", () => {
+  const CO_FIELDS: UploadField[] = [
+    ...defaultUploadFields,
+    makeCustomField({ id: "cert_rfa", required: true }),
+  ];
+
+  const readCo = async () => {
+    const ctx = { ...(await context("CO")), fields: CO_FIELDS };
+    const source = (await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [
+          feature(1, { id: "G-1", ...COMPLETE, cert_rfa: "RFA-1" }),
+          feature(2, { id: "G-2", ...COMPLETE }),
+          feature(3, { id: "G-3", ...COMPLETE }),
+        ],
+      }),
+      ctx
+    )) as GeoSource;
+    return { source, t: ctx.t };
+  };
+
+  it("lists the missing custom field with the features that miss it, warning each row", async () => {
+    const { source, t } = await readCo();
+
+    expect(isMissingData(source)).toBe(true);
+    expect(sourceMissing(source)).toEqual({ attributes: ["attr:cert_rfa"], features: 2 });
+    expect(sourceProblem(source, t, "es")).toContain("certificación rfa");
+    expect(sourceProblem(source, t, "es")).toContain("2 elementos");
+    expect(rowMark(source, 0)).toBeNull();
+    expect(rowMark(source, 1)).toMatchObject({ tone: "warn" });
+    expect(source.attributeRows[0].attributes).toEqual({ cert_rfa: "RFA-1" });
+  });
+
+  it("names the field in the page language and uploads once the features are deleted", async () => {
+    const { source } = await readCo();
+    const { t } = await createTestI18n("en");
+
+    expect(sourceProblem(source, t, "en")).toContain("rfa certification");
+
+    const left = withoutRow(withoutRow(source, 2)!, 1)!;
+    expect(isMissingData(left)).toBe(false);
+    expect(isUploadable(left)).toBe(true);
   });
 });

@@ -1,5 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useContext, useState, type ReactNode } from "react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { saveAs } from "file-saver";
+import type { UploadField } from "@/interfaces/UploadField";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import { DataContext } from "@/context/DataContext";
 import { makeFarm } from "@/test/factories";
 import { router } from "@/test/navigation";
 import { renderLanding } from "@/test/renderLanding";
@@ -19,9 +24,28 @@ vi.mock("./LandingSteps", async (importOriginal) => {
   };
 });
 
+// Counts the renders of the cards: they follow their parent, not the context.
+const cardRenders = vi.hoisted(() => vi.fn());
+vi.mock("./StepCard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./StepCard")>();
+  const { createElement } = await import("react");
+  type Props = Parameters<typeof actual.StepCard>[0];
+  return {
+    ...actual,
+    StepCard: (props: Props) => {
+      cardRenders();
+      return createElement(actual.StepCard, props);
+    },
+  };
+});
+
+vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
+
 const stepButton = (name: string) => screen.getByRole("button", { name });
 
 describe("LandingPageContent", () => {
+  beforeEach(() => vi.clearAllMocks());
+
   it("shows the hero, the three steps and the start bar", async () => {
     await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
 
@@ -132,14 +156,65 @@ describe("LandingPageContent", () => {
   });
 
   it.each([
-    ["es", "Descargar plantilla", "/files/m1-upload-file-template-es.xlsx"],
-    ["en", "Download template", "/files/m1-upload-file-template-en.xlsx"],
-  ] as const)("downloads the %s template", async (locale, name, href) => {
-    await renderLanding(<LandingPageContent />, { locale, selectedCountry: "CO" });
+    ["es", "Descargar plantilla", "m1-upload-file-template-co-es.xlsx"],
+    ["en", "Download template", "m1-upload-file-template-co-en.xlsx"],
+  ] as const)("downloads the %s template", async (locale, name, file) => {
+    await renderLanding(<LandingPageContent />, {
+      locale,
+      selectedCountry: "CO",
+      context: { uploadFields: defaultFields as UploadField[] },
+    });
 
-    const link = screen.getByRole("link", { name });
-    expect(link.getAttribute("href")).toBe(href);
-    expect(link.hasAttribute("download")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(file);
+  });
+
+  it("disables the template download with a message when the fields failed", async () => {
+    await renderLanding(<LandingPageContent />, {
+      selectedCountry: "CO",
+      context: { uploadFieldsError: true },
+    });
+
+    const download = screen.getByRole("button", { name: /^Descargar plantilla/ });
+    expect((download as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain("Colombia");
+  });
+
+  it("keeps the steps still when the fields arrive and the country changes", async () => {
+    let deliverFields: () => void = () => {};
+    const FieldsArrive = ({ children }: { children: ReactNode }) => {
+      const outer = useContext(DataContext);
+      const [uploadFields, setUploadFields] = useState<UploadField[] | null>(null);
+      deliverFields = () => setUploadFields(defaultFields as UploadField[]);
+      return (
+        <DataContext.Provider value={{ ...outer, uploadFields }}>
+          {children}
+        </DataContext.Provider>
+      );
+    };
+    await renderLanding(
+      <FieldsArrive>
+        <LandingPageContent />
+      </FieldsArrive>,
+      { selectedCountry: "CO" }
+    );
+    const rendersBefore = stepRenders.mock.calls.length;
+    const cardsBefore = cardRenders.mock.calls.length;
+    expect(cardsBefore).toBeGreaterThan(0);
+    const download = screen.getByRole("button", { name: /^Descargar plantilla/ });
+    expect((download as HTMLButtonElement).disabled).toBe(true);
+
+    act(() => deliverFields());
+    fireEvent.click(stepButton("Costa Rica"));
+
+    expect(
+      (screen.getByRole("button", { name: /^Descargar plantilla/ }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+    expect(stepRenders.mock.calls.length).toBe(rendersBefore);
+    expect(cardRenders.mock.calls.length).toBe(cardsBefore);
   });
 
   it.each([

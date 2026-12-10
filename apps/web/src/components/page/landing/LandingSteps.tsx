@@ -10,7 +10,6 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import SpaOutlinedIcon from "@mui/icons-material/SpaOutlined";
 import { useTranslation } from "react-i18next";
 import type { EntryStage } from "@/hooks/useStageEntry";
-import { getUploadFileTemplatePath } from "@/utils/excel";
 import { localizedPath } from "@/utils/languageChange";
 import { FONT_SIZE } from "@/config/typeScale";
 import { StepArrow } from "./StepArrow";
@@ -133,8 +132,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           description={t("home:landing:steps:validation:description")}
           link={{
             label: t("home:landing:steps:validation:link"),
-            href: getUploadFileTemplatePath(locale),
-            kind: "download",
+            kind: "template",
           }}
           onOpen={() => onOpenStage(1)}
         >

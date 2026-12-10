@@ -7,6 +7,7 @@ import {
   LayerAnalysisMapResults,
   MapData,
 } from "@/interfaces/LayerAnalysis";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { TFunction } from "i18next";
 import { layerResultColumns } from "./layerCategories";
@@ -75,11 +76,14 @@ export const toTracesGeometry = (
   }
 };
 
-export const generateGeoJsonFeature = (farm: FarmData): GeoJsonFeature => {
+export const generateGeoJsonFeature = (
+  farm: FarmData,
+  fields: UploadField[] | null = null
+): GeoJsonFeature => {
   return {
     type: "Feature",
     properties: {
-      ...getRowCommonDataAsObject(farm),
+      ...getRowCommonDataAsObject(farm, fields),
     },
     geometry: getFarmGeoJsonGeometry(farm),
   };
@@ -87,12 +91,13 @@ export const generateGeoJsonFeature = (farm: FarmData): GeoJsonFeature => {
 
 export const generateGeoJsonFarmsDataWithPolygonsValidation = (
   farmsData: FarmData[],
-  polygonsValidationResults: ValidateFarmsResponse
+  polygonsValidationResults: ValidateFarmsResponse,
+  fields: UploadField[] | null = null
 ) => {
   const geoJsonData: GeoJsonData = {
     type: "FeatureCollection",
     features: farmsData.map((farm) => {
-      const feature = generateGeoJsonFeature(farm);
+      const feature = generateGeoJsonFeature(farm, fields);
       return {
         ...feature,
         geometry: toTracesGeometry(feature.geometry),
@@ -124,6 +129,7 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   categories: LayerCategory[],
   t: TFunction,
   language?: string,
+  fields: UploadField[] | null = null,
   comments: ResultComments = {}
 ) => {
   const columns = layerResultColumns(
@@ -136,7 +142,7 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   const geoJsonData: GeoJsonData = {
     type: "FeatureCollection",
     features: farmsData.map((farm) => {
-      const feature = generateGeoJsonFeature(farm);
+      const feature = generateGeoJsonFeature(farm, fields);
       const results: Record<string, string> = {};
       columns.forEach(({ findingHeader, resultHeader, result }) => {
         const { findingText, label } = result(farm);

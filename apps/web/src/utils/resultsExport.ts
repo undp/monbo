@@ -10,6 +10,7 @@ import {
   MapData,
 } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { UploadField } from "@/interfaces/UploadField";
 import { areaHectares } from "./download";
 import { formatOverlapPercentage } from "./numbers";
 import { findingPercentCell, layerResultColumns } from "./layerCategories";
@@ -18,8 +19,12 @@ import {
   SheetData,
   TEMPLATE_COLUMNS,
   TemplateColumn,
-  loadTemplateHeaders,
 } from "./excel";
+import {
+  TemplateColumnSpec,
+  mandatoryCoreColumns,
+  templateColumns,
+} from "./uploadTemplate";
 import { getFarmGeoJsonGeometry } from "./geojson";
 
 type Cell = SheetData["rows"][number][number];
@@ -51,11 +56,39 @@ const getGeoJsonGeometryCells = (
   return { geometryType: geometry.type, coordinates };
 };
 
+const isTemplateColumn = (key: string): key is TemplateColumn =>
+  (TEMPLATE_COLUMNS as readonly string[]).includes(key);
+
 /**
- * A farm in the upload template's columns, so an export can be uploaded again.
- * Quantity and area are numbers, so they read the same in any language.
+ * The farm columns of an export: the country's generated upload template with
+ * coordinates, or today's fixed one when its fields could not be loaded.
  */
-export const farmToTemplateRow = (farm: FarmData): Cell[] => {
+export const exportColumns = (
+  fields: readonly UploadField[] | null,
+  t: TFunction,
+  language: string
+): TemplateColumnSpec[] => {
+  const lang = language === "en" ? "en" : "es";
+  if (fields) return templateColumns(fields, "coordinates", t, lang);
+  const mandatory = mandatoryCoreColumns("coordinates");
+  return TEMPLATE_COLUMNS.map((column) => ({
+    key: column,
+    header: t(`common:uploadTemplate:columns:${column}`, { lng: lang }),
+    example: t(`common:uploadTemplate:examples:${column}`, { lng: lang }),
+    mandatory: mandatory.has(column),
+    textFormat: false,
+  }));
+};
+
+/**
+ * A farm in the export's columns, so an export can be uploaded again. Quantity,
+ * area and the values of number custom fields are numbers, so they read the same
+ * in any language.
+ */
+export const farmToTemplateRow = (
+  farm: FarmData,
+  columns: readonly TemplateColumnSpec[]
+): Cell[] => {
   const { geometryType, coordinates } = getGeoJsonGeometryCells(farm);
   const values: Record<TemplateColumn, Cell> = {
     id: farm.id,
@@ -84,19 +117,28 @@ export const farmToTemplateRow = (farm: FarmData): Cell[] => {
     documentName3: farm.documents[2]?.name || "",
     documentUrl3: farm.documents[2]?.url || "",
   };
-  return TEMPLATE_COLUMNS.map((column) => values[column]);
+  return columns.map((column) =>
+    isTemplateColumn(column.key)
+      ? values[column.key]
+      : (farm.attributes[column.key] ?? "")
+  );
 };
 
 /**
- * The upload template's 3 header rows (headers and example row), cut to its
- * columns: the example row has a stray value past them, which would push the
- * results' headers out of line.
+ * The upload template's 3 header rows (mandatory marks, headers and examples) over
+ * the export's columns, so an export can be uploaded again.
  */
-const loadTemplateHeaderRows = async (language: string): Promise<Cell[][]> => {
-  const rows = await loadTemplateHeaders(language);
-  return rows.map((row) =>
-    TEMPLATE_COLUMNS.map((_, idx) => row[idx] ?? "")
-  );
+export const exportTemplateRows = (
+  columns: readonly TemplateColumnSpec[],
+  t: TFunction,
+  language: string
+): Cell[][] => {
+  const mark = t("common:uploadTemplate:mandatory", { lng: language });
+  return [
+    columns.map((column) => (column.mandatory ? mark : "")),
+    columns.map((column) => column.header),
+    columns.map((column) => column.example),
+  ];
 };
 
 export const buildPolygonValidationSheets = async (
@@ -105,15 +147,17 @@ export const buildPolygonValidationSheets = async (
   inconsistencies: InconsistentPolygonData[],
   farmsStatus: ValidateFarmsResponse["farmResults"],
   t: TFunction<"translation", undefined>,
-  language: string
+  language: string,
+  fields: readonly UploadField[] | null
 ): Promise<Record<string, SheetData>> => {
+  const templateColumnSpecs = exportColumns(fields, t, language);
   const validatedPolygonsParsedData = validFarmsData.map((farm) => {
     const farmStatus =
       farmsStatus.find((f) => f.farmId === farm.id)?.status || "";
-    return [...farmToTemplateRow(farm), farmStatus];
+    return [...farmToTemplateRow(farm, templateColumnSpecs), farmStatus];
   });
   // After the template's columns and the inconsistency type
-  const percentageColumn = TEMPLATE_COLUMNS.length + 1;
+  const percentageColumn = templateColumnSpecs.length + 1;
   const percentagesMerges: SheetData["merges"] = [];
   const inconsistenciesParsedData = flatten(
     inconsistencies.map((item, idx) => {
@@ -129,7 +173,7 @@ export const buildPolygonValidationSheets = async (
       return item.farmIds.map((farmId) => {
         const farm = farmsData.find((farm) => farm.id === farmId)!;
         return [
-          ...farmToTemplateRow(farm),
+          ...farmToTemplateRow(farm, templateColumnSpecs),
           t(`polygonValidation:inconsistenciesTypes:${item.type}`),
           item.type === "overlap"
             ? formatOverlapPercentage(item.data.percentage, language)
@@ -139,7 +183,11 @@ export const buildPolygonValidationSheets = async (
     })
   );
 
-  const templateHeadersRows = await loadTemplateHeaderRows(language);
+  const templateHeadersRows = exportTemplateRows(
+    templateColumnSpecs,
+    t,
+    language
+  );
 
   const validPolygonsHeaders: Cell[][] = [[], [], []];
   validPolygonsHeaders[0].push(...templateHeadersRows[0]);
@@ -187,8 +235,10 @@ export const buildLayerSheets = async (
   categories: LayerCategory[],
   t: TFunction,
   language: string,
+  fields: readonly UploadField[] | null,
   comments: ResultComments = {}
 ): Promise<Record<string, SheetData>> => {
+  const templateColumnSpecs = exportColumns(fields, t, language);
   const columns = layerResultColumns(
     territorialAnalysisResults,
     availableMaps,
@@ -200,7 +250,7 @@ export const buildLayerSheets = async (
   const withComments = farmsData.some(({ id }) => !!commentOf(comments, id));
 
   const polygonsParsedData = farmsData.map((farm) => [
-    ...farmToTemplateRow(farm),
+    ...farmToTemplateRow(farm, templateColumnSpecs),
     ...columns.flatMap(({ result }) => {
       const farmResult = result(farm);
       return [findingPercentCell(farmResult), farmResult.label];
@@ -208,7 +258,11 @@ export const buildLayerSheets = async (
     ...(withComments ? [commentOf(comments, farm.id) ?? ""] : []),
   ]);
 
-  const templateHeadersRows = await loadTemplateHeaderRows(language);
+  const templateHeadersRows = exportTemplateRows(
+    templateColumnSpecs,
+    t,
+    language
+  );
 
   // All 3 rows: an upload skips them, so the first farm must start on row 4
   const resultsHeaders: Cell[][] = [[], [], []];

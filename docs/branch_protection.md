@@ -52,7 +52,8 @@ releases and hotfixes. Its first job, `Detect changes`, reads the pull request's
 | --- | --- |
 | `apps/api/openapi.json` (the API contract) | `Test and static checks` and `Tests, type-check, lint, build` |
 | `apps/api/**` | `Test and static checks` |
-| `apps/web/public/files/**` (upload templates, which the API's regression suite reads) | `Test and static checks` and `Tests, type-check, lint, build` |
+| `apps/web/public/files/**` (the static example files and sample reports; the upload templates and the Excel and GeoJSON examples used to be here) | `Test and static checks` and `Tests, type-check, lint, build` |
+| `apps/web/src/test/fixtures/**` (the web test fixtures the API's tests also read: the default upload templates and examples, `defaultUploadFields.json`, `acceptanceUploadFields.json`, the reserved-name fixtures and `regressionResults.json`) | `Test and static checks` and `Tests, type-check, lint, build` |
 | `apps/web/**` | `Tests, type-check, lint, build` |
 | `infra/**` | `Terraform` (not a required check) |
 | `.github/workflows/ci.yml` | all three |

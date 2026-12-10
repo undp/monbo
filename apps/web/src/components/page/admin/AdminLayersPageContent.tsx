@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { listAdminCategories } from "@/api/adminCategories";
 import {
   AdminApiError,
+  deleteAdminLayer,
   listAdminLayers,
   setAdminLayerEnabled,
 } from "@/api/adminLayers";
@@ -33,6 +34,8 @@ import { AS_TEXT } from "@/utils/asText";
 import { localizedPath } from "@/utils/languageChange";
 import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
+import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
+import { DeleteIconButton, EditIconButton } from "./AdminIconButtons";
 import { adminLanguage, adminLayerText as layerText, categoryName } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { layerPeriod } from "./layerPeriod";
@@ -118,6 +121,8 @@ export const AdminLayersPageContent: React.FC = () => {
   const [categories, setCategories] = useState<AdminCategories | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [updating, setUpdating] = useState<number | null>(null);
+  const [toDelete, setToDelete] = useState<AdminLayer | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -182,6 +187,34 @@ export const AdminLayersPageContent: React.FC = () => {
     },
     [withToken, openSnackbar, t, language, categories]
   );
+
+  const confirmDelete = async () => {
+    const layer = toDelete;
+    if (!layer) return;
+    setDeleting(true);
+    try {
+      const remaining = await withToken((token) => deleteAdminLayer(token, layer.id));
+      setLayers(remaining);
+      openSnackbar({
+        message: t("admin:layers:deletedDone", {
+          alias: layerText(layer, "alias", language),
+          ...AS_TEXT,
+        }),
+        type: "success",
+      });
+    } catch (e) {
+      const reason = apiRefusalReason(e);
+      openSnackbar({
+        message: reason
+          ? `${t("admin:layers:deleteError")} ${t("admin:layers:refused", { detail: reason, ...AS_TEXT })}`
+          : t("admin:layers:deleteError"),
+        type: "error",
+      });
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  };
 
   return (
     <AdminPageContainer
@@ -275,16 +308,29 @@ export const AdminLayersPageContent: React.FC = () => {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Button
-                          size="small"
-                          onClick={() =>
-                            router.push(
-                              localizedPath(`/admin/layers/${layer.id}`, i18n.language)
-                            )
-                          }
-                        >
-                          {t("admin:layers:edit")}
-                        </Button>
+                        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                          <EditIconButton
+                            name={layerText(layer, "alias", language)}
+                            onClick={() =>
+                              router.push(
+                                localizedPath(`/admin/layers/${layer.id}`, i18n.language)
+                              )
+                            }
+                          />
+                          <DeleteIconButton
+                            name={layerText(layer, "alias", language)}
+                            onClick={() => setToDelete(layer)}
+                            disabled={layer.enabled || updating === layer.id || deleting}
+                          />
+                        </Box>
+                        {layer.enabled && (
+                          <Box
+                            component="span"
+                            sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
+                          >
+                            {t("admin:layers:delete:publishedReason")}
+                          </Box>
+                        )}
                       </TableCell>
                     </TableRow>
                     {visibility.status === "blocked" && (
@@ -328,6 +374,17 @@ export const AdminLayersPageContent: React.FC = () => {
           </Table>
         </Box>
       )}
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        title={t("admin:layers:delete:title", {
+          name: toDelete ? layerText(toDelete, "alias", language) : "",
+          ...AS_TEXT,
+        })}
+        description={t("admin:layers:delete:description", { id: toDelete?.id ?? "", ...AS_TEXT })}
+        pending={deleting}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </AdminPageContainer>
   );
 };

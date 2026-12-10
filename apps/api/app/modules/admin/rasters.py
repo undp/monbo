@@ -77,7 +77,7 @@ async def upload_raster(
     if await run_in_threadpool(ingestion_in_progress, get_layers_root().flat):
         raise busy
     job_id = uuid.uuid4().hex
-    if not ingestion_slot.acquire(job_id):
+    if not ingestion_slot.acquire(job_id, country, layer_id):
         raise busy
 
     staged = Path(env.ADMIN_STAGING_DIR) / f"{job_id}.tif"

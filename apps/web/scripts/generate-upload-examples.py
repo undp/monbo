@@ -1,9 +1,14 @@
-# Regenerates the upload step's downloadable files, in Spanish and English:
+# Regenerates the upload step's example files, in Spanish and English, and the default
+# templates they come from. The templates, the Excel examples and the GeoJSON are test
+# fixtures (src/test/fixtures/upload-templates/ and upload-examples/): users get them
+# generated in the browser. Only the KML and the Shapefile are served from public/.
 #
-# - public/files/m1-upload-file-template-geo-{es,en}.xlsx: option 3's template (an
-#   Excel joined to a geo file by ID). It is the main template without its three
+# - src/test/fixtures/upload-templates/m1-upload-file-template-geo-{es,en}.xlsx:
+#   option 3's template (an Excel joined to a geo file by ID). It is the main template without its three
 #   coordinate columns, with the ID marked mandatory, so the two can't drift.
-# - public/files/examples/{es,en}/: one example per option, which upload without
+# - src/test/fixtures/upload-examples/{es,en}/ (the Excel and GeoJSON examples) and
+#   public/files/examples/{es,en}/ (the KML and the Shapefile): one example per
+#   option, which upload without
 #   errors (src/utils/uploadExamples.test.ts and the API's
 #   tests/modules/farms/test_upload_examples.py check it):
 #   - option 1: the main template filled in, with coordinates as GeoJSON and WKT;
@@ -42,6 +47,12 @@ from shapely.geometry.polygon import orient
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 FILES = PUBLIC / "files"
+TEMPLATES = (
+    Path(__file__).resolve().parent.parent / "src/test/fixtures/upload-templates"
+)
+FIXTURE_EXAMPLES = (
+    Path(__file__).resolve().parent.parent / "src/test/fixtures/upload-examples"
+)
 LANGUAGES = ("es", "en")
 # Every zip member and Excel gets this time, so the files only change with content
 FIXED_TIME = (2026, 11, 1, 0, 0, 0)
@@ -192,7 +203,9 @@ def save_workbook(workbook: openpyxl.Workbook, path: Path) -> None:
 
 
 def main_template(language: str) -> openpyxl.Workbook:
-    return openpyxl.load_workbook(FILES / f"m1-upload-file-template-{language}.xlsx")
+    return openpyxl.load_workbook(
+        TEMPLATES / f"m1-upload-file-template-{language}.xlsx"
+    )
 
 
 def geo_template(language: str) -> openpyxl.Workbook:
@@ -300,7 +313,8 @@ def write_option_1(language: str, folder: Path) -> None:
 
 def write_geo_template(language: str) -> None:
     save_workbook(
-        geo_template(language), FILES / f"m1-upload-file-template-geo-{language}.xlsx"
+        geo_template(language),
+        TEMPLATES / f"m1-upload-file-template-geo-{language}.xlsx",
     )
 
 
@@ -446,14 +460,19 @@ def write_kml(language: str, folder: Path) -> None:
 def main() -> None:
     for language in LANGUAGES:
         folder = FILES / "examples" / language
+        fixtures = FIXTURE_EXAMPLES / language
         folder.mkdir(parents=True, exist_ok=True)
+        fixtures.mkdir(parents=True, exist_ok=True)
         write_geo_template(language)
-        write_option_1(language, folder)
-        write_geojson(language, folder)
+        write_option_1(language, fixtures)
+        write_geojson(language, fixtures)
         write_shapefile(language, folder)
         write_kml(language, folder)
-        write_option_3_excel(language, folder)
-        print(f"Wrote the {language} option 3 template and examples in {folder}")
+        write_option_3_excel(language, fixtures)
+        print(
+            f"Wrote the {language} option 3 template and examples in "
+            f"{fixtures} and {folder}"
+        )
 
 
 if __name__ == "__main__":

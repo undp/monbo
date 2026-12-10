@@ -16,6 +16,7 @@ import {
   type ReportLayer,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
+import type { UploadField } from "@/interfaces/UploadField";
 import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
 import { groupLayersByCategory, layerCategory } from "./layerResults";
@@ -96,6 +97,7 @@ export const ReportDocument = ({
   countryAlerts = [],
   comments = {},
   run,
+  uploadFields,
 }: {
   farmsData: FarmData[];
   territorialAnalysisResults: LayerAnalysisMapResults[];
@@ -115,6 +117,8 @@ export const ReportDocument = ({
   comments?: ResultComments;
   /** The analysis run the report names: on the cover, the footers and the PDF's properties. */
   run: AnalysisRun;
+  /** The selected country's upload fields: what the cover and the sheets print. `null` prints the default report. */
+  uploadFields?: UploadField[] | null;
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
@@ -139,6 +143,7 @@ export const ReportDocument = ({
         t={t}
         language={language}
         run={run}
+        uploadFields={uploadFields}
       />
 
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
@@ -154,6 +159,7 @@ export const ReportDocument = ({
           runId={run.id}
           showLinks={showLinks}
           countryAlert={countryAlertOf(countryAlerts, farm.id)}
+          uploadFields={uploadFields}
           comment={commentOf(comments, farm.id) ?? null}
         />,
         ...layers

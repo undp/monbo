@@ -365,6 +365,66 @@
         "title": "AdminLayer",
         "type": "object"
       },
+      "AdminUploadFields": {
+        "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
+        "properties": {
+          "customFieldsMax": {
+            "default": 10,
+            "title": "Customfieldsmax",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "isDefault": {
+            "description": "No file, or an invalid or unreadable one: the default applies",
+            "title": "Isdefault",
+            "type": "boolean"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fields",
+          "isDefault",
+          "readable",
+          "errors",
+          "customFieldsMax"
+        ],
+        "title": "AdminUploadFields",
+        "type": "object"
+      },
       "AnalysisUsage": {
         "properties": {
           "errors": {
@@ -758,6 +818,52 @@
         "title": "BrowserEventBody",
         "type": "object"
       },
+      "BuiltinUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "region",
+              "association",
+              "documents"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "builtin",
+            "default": "builtin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "BuiltinUploadField",
+        "type": "object"
+      },
       "CategoryCreate": {
         "additionalProperties": false,
         "description": "Body of `POST /admin/categories`: no `id`. The API makes it from the Spanish\nname, unique in the country and never reused, and returns it.",
@@ -1066,6 +1172,57 @@
         "title": "Coordinates",
         "type": "object"
       },
+      "CoreUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "id",
+              "producer",
+              "productionDate",
+              "productionDateEnd",
+              "production",
+              "coordinates",
+              "area",
+              "cropType"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "core",
+            "default": "core",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "CoreUploadField",
+        "type": "object"
+      },
       "CountryData": {
         "properties": {
           "code": {
@@ -1145,6 +1302,70 @@
           "otherCountries"
         ],
         "title": "CrossesBorderAlert",
+        "type": "object"
+      },
+      "CustomUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "The field's key, unique in its country",
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "custom",
+            "default": "custom",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id",
+          "type",
+          "example"
+        ],
+        "title": "CustomUploadField",
         "type": "object"
       },
       "Document": {
@@ -1258,6 +1479,20 @@
             ],
             "title": "Association"
           },
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
           "country": {
             "title": "Country",
             "type": "string"
@@ -1349,7 +1584,8 @@
           "association",
           "documents",
           "polygon",
-          "origin"
+          "origin",
+          "attributes"
         ],
         "title": "FarmData",
         "type": "object"
@@ -1551,6 +1787,178 @@
           "details"
         ],
         "title": "FarmToValidate",
+        "type": "object"
+      },
+      "FieldCreate": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,\nunique in the country and never reused, and returns it.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "$ref": "#/components/schemas/FieldLabelInput"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "type"
+        ],
+        "title": "FieldCreate",
+        "type": "object"
+      },
+      "FieldExampleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldExampleInput",
+        "type": "object"
+      },
+      "FieldLabelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldLabelInput",
+        "type": "object"
+      },
+      "FieldUpdate": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields/{key}`, a partial update: a property the body\nleaves out keeps its stored value. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom fields only. Omitted keeps it; null removes it."
+          },
+          "inReport": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Inreport"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldLabelInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`."
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Required"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FieldsOrderInput": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields`: the key of every field, each exactly once.",
+        "properties": {
+          "order": {
+            "items": {
+              "maxLength": 30,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Order",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "FieldsOrderInput",
         "type": "object"
       },
       "GenerateImageBody": {
@@ -1934,6 +2342,33 @@
               }
             ],
             "title": "Association"
+          },
+          "attributes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes"
           },
           "coordinatesFormat": {
             "enum": [
@@ -3592,7 +4027,7 @@
         ]
       },
       "post": {
-        "description": "Create a category in the session's country, enabled and at the end of the\nlist. The API makes its permanent `id` from the Spanish name (\"Frontera\nagrícola\" → `frontera_agricola`), with `_2`, `_3`... when the country already\nuses (or used, in a rejected entry) that id; `deforestation` and `new` are never\ngiven. Layers that already point at the id must be hidden and have years that\nfit `temporal` (400).",
+        "description": "Create a category in the session's country, enabled and at the end of the\nlist. The API makes its permanent `id` from the Spanish name (\"Frontera\nagrícola\" → `frontera_agricola`), with `_2`, `_3`... when the country already\nuses (or used, in a rejected or deleted entry) that id; `deforestation` and `new` are never\ngiven. Layers that already point at the id must be hidden and have years that\nfit `temporal` (400).",
         "operationId": "create_category_admin_categories_post",
         "requestBody": {
           "content": {
@@ -3638,6 +4073,53 @@
       }
     },
     "/admin/categories/{category_id}": {
+      "delete": {
+        "description": "Delete a category of the session's country and return the country's list. The\ncategory stays in the file as a tombstone: its id is never given again. Refused\n(400) for `deforestation` and for a rejected entry (repair it with `PUT` first),\nand while the category has layers, hidden or not (409, naming them: move or\ndelete them first).",
+        "operationId": "delete_category_admin_categories__category_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCategories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Category",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Enable or disable a category. A disabled category is left out of\n`GET /categories`, and its layers out of `GET /maps`. A category with published\nlayers can't be disabled or enabled (400): hide the layers first, and publish\nthem afterwards with `PATCH /admin/layers/{id}`.",
         "operationId": "set_category_enabled_admin_categories__category_id__patch",
@@ -3748,6 +4230,324 @@
           }
         ],
         "summary": "Update Category",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields": {
+      "get": {
+        "description": "Every field of the session's country in order, enabled or not, like\n`GET /fields`. `isDefault` is true when the country has no file or its file is\ninvalid or unreadable; `readable` and `errors` report the file's problems.",
+        "operationId": "list_fields_admin_fields_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled and\ndeleted fields included) or it equals another field's label, as the reader\ncompares. 400 at the 10th custom field plus one or a repeated label; deleting a\nfield frees a place.",
+        "operationId": "create_field_admin_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once; deleted fields are not part\nof it (their keys are unknown) and keep their place after the others. 400 naming\nthe keys that are missing, unknown or repeated.",
+        "operationId": "reorder_fields_admin_fields_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldsOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reorder Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields/{key}": {
+      "delete": {
+        "description": "Delete a custom field. Its entry becomes a tombstone that keeps the key reserved\nforever, so no later field gets it; its labels are free again and the deletion\nfrees a place under the 10 custom fields. Returns the country's fields, like a\nreorder. A core field is 400, a builtin one is 400 too (disable it instead), and\na key the country doesn't have, or has already deleted, is 404.",
+        "operationId": "delete_field_admin_fields__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "patch": {
+        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field can't be disabled (400).",
+        "operationId": "set_field_enabled_admin_fields__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Set Field Enabled Admin Fields  Key  Patch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Field Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
+        "operationId": "update_field_admin_fields__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Update Field Admin Fields  Key  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Field",
         "tags": [
           "Admin Module"
         ]
@@ -3878,7 +4678,7 @@
         ]
       },
       "post": {
-        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled layers included), so ids are never\nreused.",
+        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled and deleted layers included), so ids\nare never reused.",
         "operationId": "create_layer_admin_layers_post",
         "requestBody": {
           "content": {
@@ -3924,6 +4724,56 @@
       }
     },
     "/admin/layers/{layer_id}": {
+      "delete": {
+        "description": "Delete a hidden layer of the session's country, with its rasters and metadata,\nand answer with the country's layers. Its index entry becomes the tombstone\n`{\"id\": <id>, \"deleted\": true}`, so the id is never reused. 409 while the layer\nis published or a raster is being uploaded for it. A file that can't be removed\nis logged and left behind: the layer is deleted all the same.",
+        "operationId": "delete_layer_admin_layers__layer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer_id",
+            "required": true,
+            "schema": {
+              "title": "Layer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminLayer"
+                  },
+                  "title": "Response Delete Layer Admin Layers  Layer Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Layer",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Publish (enable) or hide (disable) a layer. A hidden layer disappears from the\npublic listing but still resolves by id for analyses and tiles. A layer can\nonly be enabled once it has a raster (409), and while its category resolves, is\nenabled and fits its years, and its index fields have valid types (400).",
         "operationId": "set_layer_enabled_admin_layers__layer_id__patch",
@@ -4680,6 +5530,72 @@
         "summary": "Parse Farms",
         "tags": [
           "Farms Module"
+        ]
+      }
+    },
+    "/fields": {
+      "get": {
+        "description": "A country's upload fields in the order of the template, the report and the\nexports: core fields (fixed in code, only their position is the country's),\nbuiltin ones (`region`, `association`, `documents`) and the custom ones its\nadmin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
+        "operationId": "get_fields_fields_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "builtin": "#/components/schemas/BuiltinUploadField",
+                        "core": "#/components/schemas/CoreUploadField",
+                        "custom": "#/components/schemas/CustomUploadField"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/CoreUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/BuiltinUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/CustomUploadField"
+                      }
+                    ]
+                  },
+                  "title": "Response Get Fields Fields Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fields",
+        "tags": [
+          "Maps Module"
         ]
       }
     },

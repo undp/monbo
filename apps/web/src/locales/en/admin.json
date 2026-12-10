@@ -18,7 +18,6 @@
     "title": "Layers",
     "subtitle": "Published layers appear in the territorial analysis. Hidden layers are not shown, but earlier analyses that use them keep working.",
     "new": "New layer",
-    "edit": "Edit",
     "empty": "There are no layers.",
     "loadError": "The layers could not be loaded.",
     "columns": {
@@ -75,13 +74,19 @@
       }
     },
     "cannotPublish": "It can't be published: {{reason}} {{fix}}",
-    "refused": "The server refused the change: {{detail}}"
+    "refused": "The server refused the change: {{detail}}",
+    "delete": {
+      "title": "Delete the layer {{name}}?",
+      "description": "The layer {{id}}, its raster and its texts are deleted. No new layer will use the id {{id}} again. This can't be undone.",
+      "publishedReason": "Hide it to be able to delete it."
+    },
+    "deletedDone": "You deleted the layer {{alias}}.",
+    "deleteError": "The layer could not be deleted."
   },
   "categories": {
     "title": "Categories",
     "subtitle": "Group your country's layers in categories. Each one decides what counts as a finding, its threshold and how results look. Monbo's users see them when choosing layers, in the results, in the report and in the methodology.",
     "new": "New category",
-    "edit": "Edit",
     "loadError": "The categories couldn't be loaded.",
     "unreadable": "Your country's categories file can't be read, so you can't create or edit categories. Ask operations to fix it:",
     "rejected": "Some categories in the file have errors and aren't shown. Their layers stay hidden until operations fixes the file:",
@@ -108,6 +113,7 @@
       "enabled": "It has published layers ({{layers}}). Hide them to enable or disable the category.",
       "polarity": "It can't change while layers are published ({{layers}}): their results would read the other way round. Hide them first.",
       "temporal": "It can't change because the category has layers ({{layers}}): their years would stop fitting.",
+      "delete": "Layers use it ({{layers}}). Move them to another category or delete them to delete it.",
       "unreadable": "The categories file can't be read.",
       "layerCount_one": "{{count}} layer",
       "layerCount_other": "{{count}} layers"
@@ -115,6 +121,12 @@
     "enabledDone": "Category {{name}} enabled.",
     "disabledDone": "Category {{name}} disabled.",
     "toggleError": "The category's state couldn't be changed.",
+    "delete": {
+      "title": "Delete the category {{name}}?",
+      "description": "It leaves the public app and the admin. Its id {{id}} stays reserved: no new category can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the category {{name}}.",
+    "deleteError": "The category couldn't be deleted.",
     "form": {
       "createTitle": "New category",
       "editTitle": "Edit category",
@@ -245,6 +257,89 @@
       "back": "Back to categories",
       "notFound": "This category doesn't exist in your country."
     }
+  },
+  "fields": {
+    "title": "Fields",
+    "subtitle": "Choose which columns your country's farm upload asks for, in what order, which are required and which appear in the report. You can add fields of your own.",
+    "openTabsNote": "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded.",
+    "new": "New field",
+    "loadError": "The fields couldn't be loaded.",
+    "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
+    "capReached": "You've reached the limit of {{max}} new fields, counting disabled ones.",
+    "row": {
+      "kind": {
+        "core": "Core",
+        "builtin": "Built-in",
+        "custom": "New"
+      },
+      "key": "Key: {{key}}",
+      "enabled": "Enabled",
+      "required": "Required",
+      "inReport": "In report",
+      "enabledLabel": "Enable the field {{name}}",
+      "requiredLabel": "Make the field {{name}} required",
+      "inReportLabel": "Include the field {{name}} in the report",
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down"
+    },
+    "locks": {
+      "core": "The app needs this field: you can only change its position.",
+      "enableFirst": "Enable the field to change this.",
+      "documents": "Its column names are fixed: it can't be edited.",
+      "file": "The fields file can't be written."
+    },
+    "types": {
+      "text": {
+        "name": "Text",
+        "description": "Any free text."
+      },
+      "number": {
+        "name": "Number",
+        "description": "A number, with or without decimals."
+      },
+      "date": {
+        "name": "Date",
+        "description": "A date, for example 2024-05-31."
+      },
+      "link": {
+        "name": "Link",
+        "description": "A web address starting with http:// or https://."
+      }
+    },
+    "form": {
+      "createTitle": "New field",
+      "editTitle": "Edit field",
+      "labelEs": "Name in Spanish",
+      "labelEn": "Name in English",
+      "type": "Type",
+      "exampleHint": "Optional example shown in the template. If you add one, write it in Spanish and in English.",
+      "exampleEs": "Example in Spanish",
+      "exampleEn": "Example in English",
+      "permanent": "The system makes the field's key from the Spanish name. The key and the type are permanent: they can't be changed later.",
+      "fixed": "Type: {{type}} · Key: {{key}}. They can't be changed.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saveError": "The field couldn't be saved.",
+      "errors": {
+        "labelRequired": "Enter the name.",
+        "labelLength": "The name can have up to {{max}} characters.",
+        "typeRequired": "Choose a type.",
+        "exampleBoth": "Write the example in both languages or leave both empty.",
+        "exampleLength": "The example can have up to {{max}} characters."
+      }
+    },
+    "createdDone": "Field {{name}} created.",
+    "updatedDone": "Field {{name}} updated.",
+    "enabledDone": "Field {{name}} enabled.",
+    "disabledDone": "Field {{name}} disabled.",
+    "toggleError": "The field couldn't be changed.",
+    "moveError": "The field couldn't be moved.",
+    "delete": {
+      "title": "Delete the field {{name}}?",
+      "description": "The template, the upload, the report and the exports stop asking for and showing it. Its key {{key}} stays reserved: no new field can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the field {{name}}.",
+    "deleteError": "The field couldn't be deleted."
   },
   "form": {
     "createTitle": "New layer",
@@ -552,5 +647,13 @@
       "noteSessionsAcrossCountries": "A session that used several countries counts in each one.",
       "noteSources": "Uploads, validation and analysis are recorded by the server; downloads are reported by the browser."
     }
+  },
+  "actions": {
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancel",
+    "confirm": "Delete"
   }
 }

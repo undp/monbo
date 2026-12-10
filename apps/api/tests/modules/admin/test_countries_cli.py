@@ -184,3 +184,29 @@ def test_list_counts_only_boolean_true_as_enabled(root, capsys):
 def test_commands_other_than_list_need_a_code(root):
     with pytest.raises(SystemExit):
         run(root, "add")
+
+
+def test_a_folder_whose_index_has_only_a_tombstone_is_not_taken_over(root, capsys):
+    (root.root / "PE").mkdir()
+    (root.root / "PE" / "index.json").write_text(
+        json.dumps([{"id": 0, "deleted": True}])
+    )
+
+    assert run(root, "add", "PE") == 1
+
+    assert "already has an index.json" in capsys.readouterr().err
+    assert json.loads((root.root / "PE" / "index.json").read_text()) == [
+        {"id": 0, "deleted": True}
+    ]
+
+
+def test_list_does_not_count_a_tombstone(root):
+    run(root, "add", "CO")
+    (root.root / "CO" / "index.json").write_text(
+        json.dumps([{"id": 3, "enabled": True}, {"id": 4, "deleted": True}])
+    )
+
+    [colombia] = cli.list_countries(root)
+
+    assert colombia["layers"] == 1
+    assert colombia["enabled_layers"] == 1

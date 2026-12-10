@@ -7,6 +7,7 @@ import {
   Autocomplete,
   Box,
   Button,
+  FormHelperText,
   IconButton,
   MenuItem,
   TextField,
@@ -14,9 +15,14 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import type { UploadField } from "@/interfaces/UploadField";
 import {
+  CoreFormField,
+  customMaxLength,
   FieldName,
-  MANDATORY_FIELDS,
+  fieldLabel,
+  formLayout,
+  FormItem,
   MAX_DOCUMENTS,
   QUANTITY_UNITS,
   TextField as TextFieldName,
@@ -28,13 +34,15 @@ import { ManualFarmForm } from "./useManualFarmForm";
 
 const GROUP = { display: "flex", flexDirection: "column", gap: 1.75 } as const;
 
-/** The farm's data, the template's fields: the mandatory ones, then the optional
- * ones and up to 3 documents. A point farm also asks for its area. */
+/** The farm's data, the country's upload fields: the mandatory ones, then the
+ * optional ones and up to 3 documents. A point farm also asks for its area. */
 export const ManualFarmFields: React.FC<{
   form: ManualFarmForm;
   showArea: boolean;
-}> = ({ form, showArea }) => {
-  const { t } = useTranslation();
+  fields?: readonly UploadField[] | null;
+}> = ({ form, showArea, fields = null }) => {
+  const { t, i18n } = useTranslation();
+  const layout = formLayout(fields, showArea);
   const { values, fieldErrors, rowErrors } = form;
   const mandatoryId = useId();
   const optionalId = useId();
@@ -52,22 +60,23 @@ export const ManualFarmFields: React.FC<{
     "cattle",
   ].map((crop) => t(`manualFarm:crops:${crop}`));
 
-  const errorText = (field: FieldName) => {
+  const errorText = (field: FieldName, max?: number) => {
     const error = fieldErrors[field];
-    return error ? t(`manualFarm:fieldErrors:${error}`) : undefined;
+    return error ? t(`manualFarm:fieldErrors:${error}`, { max }) : undefined;
   };
 
   const textField = (
     field: TextFieldName,
+    required: boolean,
     extra?: Partial<React.ComponentProps<typeof TextField>>
   ) => (
     <TextField
       key={field}
       name={field}
-      label={t(`manualFarm:fields:${field}`)}
+      label={fieldLabel(field, fields, t, i18n.language)}
       value={values[field]}
       onChange={(event) => form.setField(field, event.target.value)}
-      required={(MANDATORY_FIELDS as readonly string[]).includes(field)}
+      required={required}
       error={!!fieldErrors[field]}
       helperText={errorText(field)}
       size="small"
@@ -86,90 +95,8 @@ export const ManualFarmFields: React.FC<{
     form.setField("productionQuantityUnit", choice === "other" ? "" : choice);
   };
 
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-      <Box component="section" aria-labelledby={mandatoryId} sx={GROUP}>
-        <Box component="h3" id={mandatoryId} sx={EYEBROW}>
-          {t("manualFarm:fields:mandatoryTitle")}
-        </Box>
-        {textField("producerName")}
-        {textField("productionDate", { type: "date" })}
-        {textField("productionDateEnd", { type: "date" })}
-        {textField("productionQuantity", {
-          ...decimal,
-          onChange: (event) =>
-            form.setField(
-              "productionQuantity",
-              event.target.value.replace(/[^\d.,\s]/g, "")
-            ),
-        })}
-        {textField("productionQuantityUnit", {
-          select: true,
-          value: unitChoice,
-          onChange: (event) => pickUnit(event.target.value),
-          // The error belongs to the text field once "Otra" is picked
-          error: unitChoice !== "other" && !!fieldErrors.productionQuantityUnit,
-          helperText:
-            unitChoice !== "other"
-              ? errorText("productionQuantityUnit")
-              : undefined,
-          children: [...QUANTITY_UNITS, "other"].map((unit) => (
-            <MenuItem key={unit} value={unit}>
-              {t(`manualFarm:fields:unitOptions:${unit}`)}
-            </MenuItem>
-          )),
-        })}
-        {unitChoice === "other" && (
-          <TextField
-            name="otherUnit"
-            label={t("manualFarm:fields:otherUnit")}
-            value={values.productionQuantityUnit}
-            onChange={(event) =>
-              form.setField("productionQuantityUnit", event.target.value)
-            }
-            required
-            error={!!fieldErrors.productionQuantityUnit}
-            helperText={errorText("productionQuantityUnit")}
-            size="small"
-            fullWidth
-            slotProps={{ inputLabel: { shrink: true } }}
-            sx={FIELD}
-          />
-        )}
-        <Autocomplete
-          freeSolo
-          options={cropOptions}
-          inputValue={values.cropType}
-          onInputChange={(_, value) => form.setField("cropType", value)}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              name="cropType"
-              label={t("manualFarm:fields:cropType")}
-              required
-              error={!!fieldErrors.cropType}
-              helperText={errorText("cropType")}
-              slotProps={{
-                input: params.InputProps,
-                htmlInput: params.inputProps,
-                inputLabel: { ...params.InputLabelProps, shrink: true },
-              }}
-              sx={FIELD}
-            />
-          )}
-          size="small"
-          fullWidth
-        />
-        {showArea && textField("area", { required: true, ...decimal })}
-      </Box>
-
-      <Box component="section" aria-labelledby={optionalId} sx={GROUP}>
-        <Box component="h3" id={optionalId} sx={EYEBROW}>
-          {t("manualFarm:fields:optionalTitle")}
-        </Box>
-        {textField("id")}
-        {textField("region")}
-        {textField("association")}
+  const documentsBlock = (
+    <React.Fragment key="documents">
         {values.documents.map((document, index) => (
           // A document's name and link, as one card with its remove button
           <Box
@@ -234,6 +161,155 @@ export const ManualFarmFields: React.FC<{
             {t("manualFarm:actions:addDocument")}
           </Button>
         )}
+        {fieldErrors.documents && (
+          <FormHelperText error>
+            {t("manualFarm:fieldErrors:documentsRequired")}
+          </FormHelperText>
+        )}
+    </React.Fragment>
+  );
+
+  const renderCore = (name: CoreFormField, required: boolean) => {
+    switch (name) {
+      case "productionDate":
+      case "productionDateEnd":
+        return textField(name, required, { type: "date" });
+      case "productionQuantity":
+        return textField(name, required, {
+          ...decimal,
+          onChange: (event) =>
+            form.setField(
+              "productionQuantity",
+              event.target.value.replace(/[^\d.,\s]/g, "")
+            ),
+        });
+      case "productionQuantityUnit":
+        return (
+          <React.Fragment key={name}>
+            {textField(name, required, {
+              select: true,
+              value: unitChoice,
+              onChange: (event) => pickUnit(event.target.value),
+              // The error belongs to the text field once "Otra" is picked
+              error: unitChoice !== "other" && !!fieldErrors.productionQuantityUnit,
+              helperText:
+                unitChoice !== "other"
+                  ? errorText("productionQuantityUnit")
+                  : undefined,
+              children: [...QUANTITY_UNITS, "other"].map((unit) => (
+                <MenuItem key={unit} value={unit}>
+                  {t(`manualFarm:fields:unitOptions:${unit}`)}
+                </MenuItem>
+              )),
+            })}
+            {unitChoice === "other" && (
+              <TextField
+                name="otherUnit"
+                label={t("manualFarm:fields:otherUnit")}
+                value={values.productionQuantityUnit}
+                onChange={(event) =>
+                  form.setField("productionQuantityUnit", event.target.value)
+                }
+                required
+                error={!!fieldErrors.productionQuantityUnit}
+                helperText={errorText("productionQuantityUnit")}
+                size="small"
+                fullWidth
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={FIELD}
+              />
+            )}
+          </React.Fragment>
+        );
+      case "cropType":
+        return (
+          <Autocomplete
+            key={name}
+            freeSolo
+            options={cropOptions}
+            inputValue={values.cropType}
+            onInputChange={(_, value) => form.setField("cropType", value)}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                name="cropType"
+                label={t("manualFarm:fields:cropType")}
+                required
+                error={!!fieldErrors.cropType}
+                helperText={errorText("cropType")}
+                slotProps={{
+                  input: params.InputProps,
+                  htmlInput: params.inputProps,
+                  inputLabel: { ...params.InputLabelProps, shrink: true },
+                }}
+                sx={FIELD}
+              />
+            )}
+            size="small"
+            fullWidth
+          />
+        );
+      case "area":
+        return textField(name, true, decimal);
+      default:
+        return textField(name, required);
+    }
+  };
+
+  const renderCustom = ({ field, required }: Extract<FormItem, { kind: "custom" }>) => {
+    const name = `attr.${field.id}` as const;
+    const input = {
+      number: { inputMode: "decimal" },
+      link: { inputMode: "url" },
+      text: {},
+      date: {},
+    }[field.type] as React.HTMLAttributes<HTMLInputElement>;
+    return (
+      <TextField
+        key={name}
+        name={name}
+        type={field.type === "date" ? "date" : "text"}
+        label={fieldLabel(name, fields, t, i18n.language)}
+        value={values.attributes[field.id] ?? ""}
+        onChange={(event) => form.setAttribute(field.id, event.target.value)}
+        required={required}
+        error={!!fieldErrors[name]}
+        helperText={errorText(name, customMaxLength(field.type))}
+        size="small"
+        fullWidth
+        slotProps={{ htmlInput: input, inputLabel: { shrink: true } }}
+        sx={FIELD}
+      />
+    );
+  };
+
+  const renderItem = (item: FormItem) => {
+    switch (item.kind) {
+      case "core":
+        return renderCore(item.name, item.required);
+      case "builtin":
+        return textField(item.field.id as "region" | "association", item.required);
+      case "custom":
+        return renderCustom(item);
+      case "documents":
+        return documentsBlock;
+    }
+  };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+      <Box component="section" aria-labelledby={mandatoryId} sx={GROUP}>
+        <Box component="h3" id={mandatoryId} sx={EYEBROW}>
+          {t("manualFarm:fields:mandatoryTitle")}
+        </Box>
+        {layout.mandatory.map(renderItem)}
+      </Box>
+
+      <Box component="section" aria-labelledby={optionalId} sx={GROUP}>
+        <Box component="h3" id={optionalId} sx={EYEBROW}>
+          {t("manualFarm:fields:optionalTitle")}
+        </Box>
+        {layout.optional.map(renderItem)}
       </Box>
       {rowErrors.length > 0 && (
         <Alert severity="error" sx={{ borderRadius: "10px" }}>

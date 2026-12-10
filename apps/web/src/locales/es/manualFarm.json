@@ -103,7 +103,10 @@
     "number": "Escribe un número, por ejemplo 1.200,5",
     "positive": "Debe ser mayor que 0",
     "url": "Escribe un enlace que empiece con http:// o https://",
-    "beforeStart": "No puede ser anterior a la fecha de inicio"
+    "beforeStart": "No puede ser anterior a la fecha de inicio",
+    "date": "Escribe una fecha válida",
+    "tooLong": "Máximo {{max}} caracteres",
+    "documentsRequired": "Agrega al menos un documento con su enlace"
   },
   "crops": {
     "cocoa": "Cacao",

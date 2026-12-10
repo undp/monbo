@@ -6,6 +6,10 @@ doesn't take the others down; an id that appears more than once is rejected in e
 copy, because which one is meant (and so which polarity applies) can't be told. A
 file that is not JSON or not a list resolves nothing.
 
+A deleted category stays in the file as a tombstone, `{"id": ..., "deleted": true}`,
+so its id is never given again (see the `admin-deletion` spec). Readers list nothing
+for it; its id goes to `CategoriesFile.deleted_ids`.
+
 Every country has a `deforestation` category: when the file is missing, or readable
 without an entry with that id, the built-in one below is used. When the stored one is
 rejected, or the file is unreadable, the built-in one is not used either: the
@@ -93,6 +97,11 @@ class StoredCategory(_Stored):
     enabled: bool = True
 
 
+class _StoredDeletedCategory(_Stored):
+    id: str = Field(pattern=CATEGORY_ID_PATTERN)
+    deleted: Literal[True]
+
+
 @dataclass(frozen=True)
 class CategoriesFile:
     """A country's `categories.json`, as read. A missing file is readable and empty."""
@@ -104,6 +113,8 @@ class CategoriesFile:
     invalid_ids: frozenset[str] = frozenset()
     # One message per problem, for the logs and the admin.
     errors: list[str] = field(default_factory=list)
+    # Ids of deleted categories (tombstones): reserved, never listed.
+    deleted_ids: frozenset[str] = frozenset()
 
 
 def parse_categories(content: Any) -> CategoriesFile:
@@ -119,12 +130,33 @@ def parse_categories(content: Any) -> CategoriesFile:
     )
     categories: list[dict] = []
     invalid_ids: set[str] = set()
+    deleted_ids: set[str] = set()
     errors: list[str] = []
     for position, entry in enumerate(content):
         raw_id = entry.get("id") if isinstance(entry, dict) else None
         where = f"entry {position}" + (
             f" ('{raw_id}')" if isinstance(raw_id, str) else ""
         )
+        if isinstance(entry, dict) and "deleted" in entry:
+            if raw_id == DEFAULT_CATEGORY_ID:
+                errors.append(
+                    f"{where}: the {DEFAULT_CATEGORY_ID} category can't be deleted"
+                )
+                invalid_ids.add(DEFAULT_CATEGORY_ID)
+                continue
+            try:
+                tombstone = _StoredDeletedCategory.model_validate(entry)
+            except ValidationError as error:
+                errors.append(f"{where}: {_describe(error)}")
+                if isinstance(raw_id, str):
+                    invalid_ids.add(raw_id)
+                continue
+            if ids[tombstone.id] > 1:
+                errors.append(f"{where}: the id is repeated")
+                invalid_ids.add(tombstone.id)
+                continue
+            deleted_ids.add(tombstone.id)
+            continue
         try:
             category = StoredCategory.model_validate(entry)
         except ValidationError as error:
@@ -138,7 +170,10 @@ def parse_categories(content: Any) -> CategoriesFile:
             continue
         categories.append(category.model_dump())
     return CategoriesFile(
-        categories=categories, invalid_ids=frozenset(invalid_ids), errors=errors
+        categories=categories,
+        invalid_ids=frozenset(invalid_ids),
+        errors=errors,
+        deleted_ids=frozenset(deleted_ids),
     )
 
 
@@ -281,6 +316,23 @@ def layer_id_of(entry: dict) -> int | None:
     that can't name a layer."""
     layer_id = entry.get("id")
     return layer_id if _is_int(layer_id) else None
+
+
+def is_tombstone(entry: dict) -> bool:
+    """Whether the entry stands for a deleted layer: it has the key `deleted`,
+    whatever its value (`admin-deletion`). It is never a layer."""
+    return "deleted" in entry
+
+
+def tombstone_problem(entry: dict) -> str | None:
+    """Why a tombstone is invalid (`deleted` isn't the boolean true, or its id isn't
+    a non-negative integer); None when it is valid."""
+    if entry.get("deleted") is not True:
+        return "'deleted' is not true"
+    layer_id = layer_id_of(entry)
+    if layer_id is None or layer_id < 0:
+        return "'id' is not a non-negative integer"
+    return None
 
 
 def invalid_index_fields(entry: dict) -> list[str]:

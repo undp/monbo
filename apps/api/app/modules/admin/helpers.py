@@ -58,7 +58,12 @@ def read_country_categories(store: LayerStore) -> CountryCategories:
 
 
 def layers_in(index: list[dict], category_id: str) -> list[dict]:
-    return [entry for entry in index if entry["category_id"] == category_id]
+    # `_with_defaults` gives a layer tombstone `deforestation` and `enabled: true`.
+    return [
+        entry
+        for entry in index
+        if "deleted" not in entry and entry["category_id"] == category_id
+    ]
 
 
 def published_ids(layers: list[dict]) -> list[int]:

@@ -1,0 +1,76 @@
+# admin-deletion Specification
+
+## Purpose
+TBD - created by archiving change delete-custom-upload-fields. Update Purpose after archive.
+## Requirements
+### Requirement: Deleted entries are tombstones
+
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the three files, because it has one.
+
+A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
+
+`tools/layers-ops periods` SHALL skip the tombstones of a country's `index.json` (they have no coverage period to fill) and SHALL publish them unchanged, in their positions.
+
+A tombstone in `categories.json` or `index.json` SHALL be safe under the release before tombstones (a rollback): that release's reader SHALL reject it as one invalid entry and hide it, without crashing, without hiding the file's other entries and without listing the deleted entry again. Each unit that brings deletion to one of those files SHALL pin this with a test against that release's reader.
+
+#### Scenario: A deleted field leaves a tombstone
+
+- **WHEN** CO's `fields.json` has the custom field `certificac` and a CO admin deletes it
+- **THEN** the file has `{"id": "certificac", "deleted": true}` at the position the field had, and `GET /fields?country=CO` doesn't list `certificac`
+
+#### Scenario: The key stays reserved
+
+- **WHEN** CO deleted `certificac` and a CO admin creates a field labelled "Certificación RFA"
+- **THEN** the new field's key is `certific_2`
+
+#### Scenario: Later writes keep the tombstone
+
+- **WHEN** CO deleted `certificac` and a CO admin then disables `region`, creates a field and reorders the fields
+- **THEN** `{"id": "certificac", "deleted": true}` is still in CO's `fields.json`
+
+#### Scenario: A half-deleted entry
+
+- **WHEN** CO's `fields.json` has `{"id": "lote", "deleted": "true"}`
+- **THEN** the file is invalid, CO uses the default configuration, and an error names the entry
+
+#### Scenario: Extra keys on a tombstone
+
+- **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true, "note": "removed in March"}`
+- **THEN** the entry is a valid tombstone: `frontier` is not listed, no error names it, and a new category named "Frontier" gets the id `frontier_2`
+
+#### Scenario: A key named deleted makes a tombstone
+
+- **WHEN** CO's `categories.json` has a complete `frontier` category that also has `"deleted": false`
+- **THEN** the entry is rejected as an invalid tombstone and `frontier` is not listed
+
+#### Scenario: Periods keep the tombstones
+
+- **WHEN** CO's `index.json` has a tombstone for layer 4 between two layers without a coverage period and an operator runs `tools/layers-ops periods`
+- **THEN** the two layers get their periods, and the tombstone is published unchanged in its position
+
+#### Scenario: Rolling back over a category tombstone
+
+- **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`, and it is read by the release before tombstones
+- **THEN** `frontier` is rejected as one invalid entry and is not listed, `wetlands` is listed, and nothing raises
+
+### Requirement: Delete and edit actions in the admin
+
+Wherever the admin offers to delete an item (a field, a category or a layer), the row SHALL offer it as a trash icon button, and wherever it offers to edit an item, as a pencil icon button. Each icon button SHALL have an accessible name and a tooltip that say the action and the item's name («Eliminar Certificación RFA», «Editar Certificación RFA»). An off-limits edit or delete SHALL keep showing its reason as visible text.
+
+The trash icon SHALL open a confirmation modal that names the item, says what deleting it does and that it can't be undone, and offers «Cancelar» and «Eliminar». Only «Eliminar» SHALL call the API. «Cancelar», Escape, the backdrop and the close button SHALL close the modal without calling the API. While the deletion is pending, the modal's buttons SHALL be off-limits and the modal SHALL NOT close. The modal and the icon buttons SHALL be shared by the admin's fields, categories and layers pages.
+
+#### Scenario: Cancel doesn't delete
+
+- **WHEN** a CO admin opens the delete modal of `certificac` and chooses «Cancelar»
+- **THEN** the modal closes and the delete API is not called
+
+#### Scenario: Confirm deletes once
+
+- **WHEN** a CO admin opens the delete modal of `certificac` and chooses «Eliminar»
+- **THEN** the delete API is called once with `certificac`, and the buttons are off-limits until it answers
+
+#### Scenario: Named icon buttons
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** the row of `certificac` has buttons named «Editar Certificación RFA» and «Eliminar Certificación RFA», and no button with the text «Editar»
+

@@ -18,7 +18,6 @@
     "title": "Capas",
     "subtitle": "Las capas publicadas aparecen en el análisis territorial. Las capas ocultas no se muestran, pero los análisis anteriores que las usan siguen funcionando.",
     "new": "Nueva capa",
-    "edit": "Editar",
     "empty": "No hay capas.",
     "loadError": "No se pudieron cargar las capas.",
     "columns": {
@@ -75,13 +74,19 @@
       }
     },
     "cannotPublish": "No se puede publicar: {{reason}} {{fix}}",
-    "refused": "El servidor no permitió el cambio: {{detail}}"
+    "refused": "El servidor no permitió el cambio: {{detail}}",
+    "delete": {
+      "title": "¿Eliminar la capa {{name}}?",
+      "description": "Se borran la capa {{id}}, su raster y sus textos. Ninguna capa nueva vuelve a usar el id {{id}}. No se puede deshacer.",
+      "publishedReason": "Ocúltala para poder eliminarla."
+    },
+    "deletedDone": "Eliminaste la capa {{alias}}.",
+    "deleteError": "No se pudo eliminar la capa."
   },
   "categories": {
     "title": "Categorías",
     "subtitle": "Agrupa las capas de tu país en categorías. Cada una define qué cuenta como observación, su umbral y cómo se ven los resultados. Quienes usan Monbo las ven al elegir capas, en los resultados, en el reporte y en la metodología.",
     "new": "Nueva categoría",
-    "edit": "Editar",
     "loadError": "No se pudieron cargar las categorías.",
     "unreadable": "El archivo de categorías de tu país no se puede leer, así que no puedes crear ni editar categorías. Pide al equipo de operaciones que lo corrija:",
     "rejected": "Algunas categorías del archivo tienen errores y no se muestran. Sus capas quedan ocultas hasta que el equipo de operaciones corrija el archivo:",
@@ -108,6 +113,7 @@
       "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
       "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): sus resultados se leerían al revés. Ocúltalas primero.",
       "temporal": "No se puede cambiar porque la categoría tiene capas ({{layers}}): sus años dejarían de coincidir con ella.",
+      "delete": "La usan capas ({{layers}}). Muévelas a otra categoría o elimínalas para poder eliminarla.",
       "unreadable": "El archivo de categorías no se puede leer.",
       "layerCount_one": "{{count}} capa",
       "layerCount_other": "{{count}} capas"
@@ -115,6 +121,12 @@
     "enabledDone": "Categoría {{name}} habilitada.",
     "disabledDone": "Categoría {{name}} deshabilitada.",
     "toggleError": "No se pudo cambiar el estado de la categoría.",
+    "delete": {
+      "title": "¿Eliminar la categoría {{name}}?",
+      "description": "Deja de verse en la app pública y en el admin. Su identificador {{id}} queda reservado: ninguna categoría nueva lo vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste la categoría {{name}}.",
+    "deleteError": "No se pudo eliminar la categoría.",
     "form": {
       "createTitle": "Nueva categoría",
       "editTitle": "Editar categoría",
@@ -245,6 +257,89 @@
       "back": "Volver a categorías",
       "notFound": "Esta categoría no existe en tu país."
     }
+  },
+  "fields": {
+    "title": "Campos",
+    "subtitle": "Elige qué columnas pide la carga de fincas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
+    "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
+    "new": "Nuevo campo",
+    "loadError": "No se pudieron cargar los campos.",
+    "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
+    "capReached": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados.",
+    "row": {
+      "kind": {
+        "core": "Núcleo",
+        "builtin": "Incluido",
+        "custom": "Nuevo"
+      },
+      "key": "Clave: {{key}}",
+      "enabled": "Activo",
+      "required": "Obligatorio",
+      "inReport": "En el reporte",
+      "enabledLabel": "Activar el campo {{name}}",
+      "requiredLabel": "Hacer obligatorio el campo {{name}}",
+      "inReportLabel": "Incluir el campo {{name}} en el reporte",
+      "moveUp": "Subir {{name}}",
+      "moveDown": "Bajar {{name}}"
+    },
+    "locks": {
+      "core": "La app necesita este campo: sólo puedes cambiar su posición.",
+      "enableFirst": "Activa el campo para cambiar esto.",
+      "documents": "Los nombres de sus columnas son fijos: no se puede editar.",
+      "file": "El archivo de campos no se puede escribir."
+    },
+    "types": {
+      "text": {
+        "name": "Texto",
+        "description": "Cualquier texto libre."
+      },
+      "number": {
+        "name": "Número",
+        "description": "Un número, con o sin decimales."
+      },
+      "date": {
+        "name": "Fecha",
+        "description": "Una fecha, por ejemplo 2024-05-31."
+      },
+      "link": {
+        "name": "Enlace",
+        "description": "Una dirección web que empieza con http:// o https://."
+      }
+    },
+    "form": {
+      "createTitle": "Nuevo campo",
+      "editTitle": "Editar campo",
+      "labelEs": "Nombre en español",
+      "labelEn": "Nombre en inglés",
+      "type": "Tipo",
+      "exampleHint": "Ejemplo opcional que aparece en la plantilla. Si lo pones, escríbelo en español y en inglés.",
+      "exampleEs": "Ejemplo en español",
+      "exampleEn": "Ejemplo en inglés",
+      "permanent": "La clave del campo la crea el sistema a partir del nombre en español. La clave y el tipo son permanentes: no se pueden cambiar después.",
+      "fixed": "Tipo: {{type}} · Clave: {{key}}. No se pueden cambiar.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saveError": "No se pudo guardar el campo.",
+      "errors": {
+        "labelRequired": "Escribe el nombre.",
+        "labelLength": "El nombre puede tener hasta {{max}} caracteres.",
+        "typeRequired": "Elige un tipo.",
+        "exampleBoth": "Escribe el ejemplo en los dos idiomas o deja ambos vacíos.",
+        "exampleLength": "El ejemplo puede tener hasta {{max}} caracteres."
+      }
+    },
+    "createdDone": "Campo {{name}} creado.",
+    "updatedDone": "Campo {{name}} actualizado.",
+    "enabledDone": "Campo {{name}} activado.",
+    "disabledDone": "Campo {{name}} desactivado.",
+    "toggleError": "No se pudo cambiar el campo.",
+    "moveError": "No se pudo mover el campo.",
+    "delete": {
+      "title": "¿Eliminar el campo {{name}}?",
+      "description": "La plantilla, la carga, el informe y los exports dejan de pedirlo y mostrarlo. Su clave {{key}} queda reservada: ningún campo nuevo la vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste el campo {{name}}.",
+    "deleteError": "No se pudo eliminar el campo."
   },
   "form": {
     "createTitle": "Nueva capa",
@@ -552,5 +647,13 @@
       "noteSessionsAcrossCountries": "Una sesión que usó varios países cuenta en cada uno.",
       "noteSources": "La carga, la validación y el análisis los registra el servidor; las descargas las reporta el navegador."
     }
+  },
+  "actions": {
+    "edit": "Editar {{name}}",
+    "delete": "Eliminar {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancelar",
+    "confirm": "Eliminar"
   }
 }

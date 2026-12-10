@@ -4,14 +4,18 @@ import { Box, useTheme } from "@mui/material";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
 
-export interface StepLink {
-  label: string;
-  href: string;
-  // `download`: a file saved without leaving the page; `newTab`: opens beside it;
-  // otherwise an in-app page.
-  kind: "download" | "newTab" | "page";
-}
+export type StepLink =
+  | {
+      label: string;
+      href: string;
+      // `download`: a file saved without leaving the page; `newTab`: opens beside
+      // it; otherwise an in-app page.
+      kind: "download" | "newTab" | "page";
+    }
+  // The selected country's generated template: only its button follows the country.
+  | { label: string; kind: "template" };
 
 interface StepCardProps {
   step: number;
@@ -159,7 +163,17 @@ export const StepCard: React.FC<StepCardProps> = ({
         {description}
       </Box>
       {children}
-      {link.kind === "page" ? (
+      {link.kind === "template" ? (
+        <CountryFileDownloadButton
+          file="template"
+          label={
+            <>
+              {link.label} <span aria-hidden>↓</span>
+            </>
+          }
+          sx={linkSx}
+        />
+      ) : link.kind === "page" ? (
         <Box component={Link} href={link.href} sx={linkSx}>
           {link.label} <span aria-hidden>↗</span>
         </Box>

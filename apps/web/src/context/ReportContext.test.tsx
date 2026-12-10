@@ -15,6 +15,8 @@ import {
   type LayerImageBlob,
 } from "@/utils/layerImages";
 import { isLargeReport } from "@/utils/reportSize";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import {
@@ -541,6 +543,64 @@ describe("ReportProvider with an analysis run", () => {
 
     expect(requests()).toHaveLength(3);
     expect(requests()[2]).toMatchObject({ run: otherRun, showLinks: true });
+  });
+});
+
+describe("ReportProvider with the country's upload fields", () => {
+  const FIELDS = defaultFields as UploadField[];
+  const OTHER_FIELDS = FIELDS.map((field) =>
+    field.id === "region" ? { ...field, inReport: false } : field
+  ) as UploadField[];
+  const withFields = (uploadFields: UploadField[] | null) =>
+    reportContext([f1, f2], { uploadFields });
+
+  it("sends them to the worker with the complete report", async () => {
+    const { result } = await renderReport(withFields(FIELDS));
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].uploadFields).toEqual(FIELDS);
+  });
+
+  it("sends them with the large report's preview and the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderPreviewed(withFields(FIELDS));
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(1));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(requests()[0].uploadFields).toEqual(FIELDS);
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ uploadFields: FIELDS })
+    );
+  });
+
+  it("still offers the report when the fields are not loaded", async () => {
+    const { result } = await renderReport(withFields(null));
+
+    const report = await result.current.getCompleteReport();
+
+    expect(await report.text()).toBe("complete:true");
+    expect(requests()[0].uploadFields).toBeNull();
+  });
+
+  it("renders again with the new fields, without fetching the images again", async () => {
+    const rendered = await renderReport(withFields(FIELDS));
+    await rendered.result.current.getCompleteReport();
+
+    rendered.setContext(withFields(OTHER_FIELDS));
+    rendered.rerender(undefined);
+    await rendered.result.current.getCompleteReport();
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1].uploadFields).toEqual(OTHER_FIELDS);
+    expect(fetchLayerImages).toHaveBeenCalledTimes(1);
   });
 });
 

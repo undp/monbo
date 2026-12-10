@@ -1,0 +1,354 @@
+import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import type { UploadField } from "@/interfaces/UploadField";
+import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
+import { TEXT_MAX_LENGTH } from "./fieldValues";
+import {
+  buildCountryFile,
+  shapefileExampleUploads,
+  type CountryFile,
+} from "./countryFiles";
+
+const custom = (
+  type: "text" | "number" | "date" | "link",
+  overrides: Partial<UploadField> = {}
+): UploadField =>
+  ({
+    kind: "custom",
+    id: `c_${type}`,
+    type,
+    label: { es: `Campo ${type}`, en: `Field ${type}` },
+    example: null,
+    enabled: true,
+    required: true,
+    inReport: true,
+    ...overrides,
+  }) as UploadField;
+
+const makeRequired = (id: string, fields: UploadField[]): UploadField[] =>
+  fields.map((field) =>
+    field.id === id ? ({ ...field, required: true } as UploadField) : field
+  );
+
+const generate = async (
+  file: CountryFile,
+  fields: UploadField[] = defaultUploadFields,
+  locale: TestLocale = "es"
+) => {
+  const { t } = await createTestI18n(locale);
+  const { blob, name } = await buildCountryFile(file, {
+    fields,
+    country: "CO",
+    t,
+    language: locale,
+  });
+  const workbook = XLSX.read(await blob.arrayBuffer(), { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const table = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: null,
+  });
+  const headers = table[1] as string[];
+  const farms = table.slice(3, 8).map((row) =>
+    Object.fromEntries(headers.map((header, idx) => [header, row[idx] ?? null]))
+  );
+  return { name, headers, farms, table };
+};
+
+describe("buildCountryFile examples", () => {
+  it("fills the default option 1 example like the static one", async () => {
+    const { farms, headers } = await generate("example");
+
+    expect(farms).toHaveLength(5);
+    expect(farms.map((farm) => farm["ID"])).toEqual([
+      "E1-001",
+      "E1-002",
+      "E1-003",
+      "E1-004",
+      "E1-005",
+    ]);
+    expect(headers).toContain("Formato coordenadas");
+    expect(farms[0]["Fecha producción"]).toBe("14/02/2025");
+    expect(farms[0]["Cantidad producción"]).toBe(1850);
+    expect(farms.map((farm) => farm["Enlace documento 1"])).toEqual([
+      "https://www.example.org/E1-001.pdf",
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(farms.map((farm) => farm["Asociación"] === null)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it("has no coordinate columns in the option 3 example", async () => {
+    const { farms, headers } = await generate("exampleGeo");
+
+    expect(headers).not.toContain("Formato coordenadas");
+    expect(headers).not.toContain("Coordenadas finca");
+    expect(farms.map((farm) => farm["ID"])).toEqual([
+      "E3-001",
+      "E3-002",
+      "E3-003",
+      "E3-004",
+      "E3-005",
+    ]);
+  });
+
+  it("gives every farm an association when the field is required", async () => {
+    const { farms } = await generate(
+      "example",
+      makeRequired("association", defaultUploadFields)
+    );
+    expect(farms.every((farm) => typeof farm["Asociación"] === "string")).toBe(true);
+  });
+
+  it("gives every farm a document when the field is required", async () => {
+    const { farms } = await generate(
+      "example",
+      makeRequired("documents", defaultUploadFields)
+    );
+    expect(
+      farms.every((farm) => String(farm["Enlace documento 1"]).startsWith("https://"))
+    ).toBe(true);
+  });
+
+  describe("custom fields", () => {
+    const withCustom = (...added: UploadField[]) => [
+      ...defaultUploadFields,
+      ...added,
+    ];
+
+    it("uses a text example in its language, else the fixed text", async () => {
+      const fields = withCustom(
+        custom("text", { example: { es: " RFA-1 ", en: "" } } as Partial<UploadField>)
+      );
+      const es = await generate("example", fields, "es");
+      const en = await generate("example", fields, "en");
+
+      expect(es.farms[0]["Campo text"]).toBe("RFA-1");
+      expect(en.farms[0]["Field text"]).toBe("Example text");
+    });
+
+    it("falls back to the fixed text for an example over the text limit", async () => {
+      const long = "x".repeat(TEXT_MAX_LENGTH + 1);
+      const { farms } = await generate(
+        "example",
+        withCustom(custom("text", { example: { es: long, en: long } } as Partial<UploadField>))
+      );
+      expect(farms[0]["Campo text"]).toBe("Texto de ejemplo");
+    });
+
+    it("fills number, date and link fields on every farm", async () => {
+      const { farms } = await generate(
+        "example",
+        withCustom(custom("number"), custom("date"), custom("link"))
+      );
+
+      expect(farms.map((farm) => farm["Campo number"])).toEqual(Array(5).fill(100));
+      expect(farms[0]["Campo date"]).toBe("14/02/2025");
+      expect(farms[1]["Campo date"]).toBe("03/03/2025");
+      expect(farms[0]["Campo link"]).toBe("https://www.example.org/E1-001");
+    });
+
+    it("has no column for a disabled custom field", async () => {
+      const { headers } = await generate(
+        "example",
+        withCustom(custom("number", { enabled: false, required: false }))
+      );
+      expect(headers).not.toContain("Campo number");
+    });
+  });
+
+  it("names the files after the country", async () => {
+    expect((await generate("example")).name).toBe(
+      "ejemplo-fincas-con-coordenadas-co.xlsx"
+    );
+    expect((await generate("exampleGeo", defaultUploadFields, "en")).name).toBe(
+      "example-production-data-by-id-co.xlsx"
+    );
+    expect((await generate("templateGeo")).name).toBe(
+      "m1-upload-file-template-geo-co-es.xlsx"
+    );
+  });
+
+  it("makes a template without example farms", async () => {
+    const { table } = await generate("template");
+    expect(table.slice(3).every((row) => row.every((cell) => cell === null))).toBe(true);
+  });
+});
+
+interface GeoFeature {
+  properties: Record<string, unknown>;
+  geometry: { type: string };
+}
+
+const generateGeojson = async (
+  fields: UploadField[] = defaultUploadFields,
+  locale: TestLocale = "es"
+) => {
+  const { t } = await createTestI18n(locale);
+  const { blob, name } = await buildCountryFile("exampleGeojson", {
+    fields,
+    country: "CO",
+    t,
+    language: locale,
+  });
+  const text = await blob.text();
+  const collection = JSON.parse(text) as {
+    type: string;
+    features: GeoFeature[];
+  };
+  return { name, blob, text, collection, features: collection.features };
+};
+
+describe("buildCountryFile GeoJSON example", () => {
+  it("has the five farms with today's property names and no custom one", async () => {
+    const { features, collection, blob } = await generateGeojson();
+
+    expect(blob.type).toBe("application/geo+json");
+    expect(collection.type).toBe("FeatureCollection");
+    expect(features).toHaveLength(5);
+    expect(features.map((feature) => feature.geometry.type)).toEqual([
+      "Polygon",
+      "Polygon",
+      "Polygon",
+      "Polygon",
+      "Point",
+    ]);
+    expect(Object.keys(features[0].properties)).toEqual([
+      "id",
+      "ProducerName",
+      "productionDate",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+      "Area",
+      "region",
+      "association",
+    ]);
+    expect(features.map((feature) => feature.properties.id)).toEqual([
+      "E2-001",
+      "E2-002",
+      "E2-003",
+      "E2-004",
+      "E2-005",
+    ]);
+    expect(features.map((feature) => feature.properties.Area)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      2.5,
+    ]);
+    expect(features.map((feature) => feature.properties.association === null)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      true,
+    ]);
+    expect(features[0].properties.productionDate).toBe("2025-02-14");
+    expect(features[0].properties.productionQuantity).toBe(1850);
+  });
+
+  it("is serialized with two spaces and a final newline", async () => {
+    const { text, collection } = await generateGeojson();
+    expect(text).toBe(`${JSON.stringify(collection, null, 2)}\n`);
+  });
+
+  it("has no region property when region is disabled", async () => {
+    const fields = defaultUploadFields.map((field) =>
+      field.id === "region"
+        ? ({ ...field, enabled: false, required: false } as UploadField)
+        : field
+    );
+    const { features } = await generateGeojson(fields);
+    expect(features.every((feature) => !("region" in feature.properties))).toBe(true);
+  });
+
+  it("gives every feature an association when it is required", async () => {
+    const { features } = await generateGeojson(
+      makeRequired("association", defaultUploadFields)
+    );
+    expect(
+      features.every((feature) => typeof feature.properties.association === "string")
+    ).toBe(true);
+  });
+
+  it("gives every feature a document when documents are required", async () => {
+    const { features } = await generateGeojson(
+      makeRequired("documents", defaultUploadFields)
+    );
+    expect(
+      features.every((feature) =>
+        String(feature.properties.documentUrl1).startsWith("https://")
+      )
+    ).toBe(true);
+    expect(features.every((feature) => feature.properties.documentName1)).toBe(true);
+  });
+
+  it("has no document property by default", async () => {
+    const { features } = await generateGeojson();
+    expect(features.every((feature) => !("documentUrl1" in feature.properties))).toBe(true);
+  });
+
+  it("writes custom fields under their key, typed", async () => {
+    const { features } = await generateGeojson([
+      ...defaultUploadFields,
+      custom("number"),
+      custom("date"),
+      custom("link"),
+      custom("text", { example: { es: "RFA-1", en: "" } } as Partial<UploadField>),
+      custom("text", { id: "off", enabled: false, required: false }),
+    ]);
+
+    expect(features.map((feature) => feature.properties.c_number)).toEqual(
+      Array(5).fill(100)
+    );
+    expect(features[0].properties.c_date).toBe("2025-02-14");
+    expect(features[1].properties.c_date).toBe("2025-03-03");
+    expect(features[0].properties.c_link).toBe("https://www.example.org/E2-001");
+    expect(features[0].properties.c_text).toBe("RFA-1");
+    expect("off" in features[0].properties).toBe(false);
+  });
+
+  it("names the file after the country and the language", async () => {
+    expect((await generateGeojson()).name).toBe("ejemplo-fincas-con-datos-co.geojson");
+    expect((await generateGeojson(defaultUploadFields, "en")).name).toBe(
+      "example-farms-with-data-co.geojson"
+    );
+  });
+});
+
+describe("shapefileExampleUploads", () => {
+  const withCustom = (...added: UploadField[]) => [...defaultUploadFields, ...added];
+
+  it("is true with the default fields", () => {
+    expect(shapefileExampleUploads(defaultUploadFields)).toBe(true);
+  });
+
+  it("is true with a required region and an optional custom field", () => {
+    expect(
+      shapefileExampleUploads(
+        makeRequired("region", withCustom(custom("text", { required: false })))
+      )
+    ).toBe(true);
+  });
+
+  it("is false when association, documents or a custom field is required", () => {
+    expect(shapefileExampleUploads(makeRequired("association", defaultUploadFields))).toBe(
+      false
+    );
+    expect(shapefileExampleUploads(makeRequired("documents", defaultUploadFields))).toBe(
+      false
+    );
+    expect(shapefileExampleUploads(withCustom(custom("text")))).toBe(false);
+  });
+});
