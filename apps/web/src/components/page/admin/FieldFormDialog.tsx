@@ -29,6 +29,8 @@ import type {
 } from "@/interfaces/UploadField";
 import { AS_TEXT } from "@/utils/asText";
 import { apiRefusalReason } from "./adminErrors";
+import { adminLanguage } from "./adminLayerText";
+import { codedRefusalMessage, fieldRefusalMessage } from "./fieldRefusals";
 import { editableParts } from "./fieldRules";
 
 const LABEL_MAX = 60;
@@ -38,6 +40,8 @@ const TYPES: CustomFieldType[] = ["text", "number", "date", "link"];
 interface Props {
   /** The field to edit, or null to create one. */
   field: UploadField | null;
+  /** The country's fields: a refusal names the other field by its label. */
+  fields: UploadField[];
   onClose: () => void;
   /** The field as the API stored it. */
   onSaved: (field: UploadField, created: boolean) => void;
@@ -84,8 +88,8 @@ const validate = (form: FormState, creating: boolean, parts: ReturnType<typeof e
 };
 
 /** Creates a custom field, or edits a field's labels and example. */
-export const FieldFormDialog: React.FC<Props> = ({ field, onClose, onSaved }) => {
-  const { t } = useTranslation();
+export const FieldFormDialog: React.FC<Props> = ({ field, fields, onClose, onSaved }) => {
+  const { t, i18n } = useTranslation();
   const { withToken } = useContext(AdminSessionContext);
   const creating = field === null;
   const parts = field ? editableParts(field) : { label: true, example: true, type: true };
@@ -134,7 +138,16 @@ export const FieldFormDialog: React.FC<Props> = ({ field, onClose, onSaved }) =>
         onSaved(updated, false);
       }
     } catch (e) {
-      setRefusal(apiRefusalReason(e) ?? "");
+      const saveError = t("admin:fields:form:saveError");
+      const translated = fieldRefusalMessage(e, t, fields, adminLanguage(i18n.language));
+      const reason = apiRefusalReason(e) ?? codedRefusalMessage(e);
+      setRefusal(
+        translated
+          ? `${saveError} ${translated}`
+          : reason
+            ? `${saveError} ${t("admin:layers:refused", { detail: reason, ...AS_TEXT })}`
+            : saveError
+      );
     } finally {
       setSaving(false);
     }
@@ -160,13 +173,7 @@ export const FieldFormDialog: React.FC<Props> = ({ field, onClose, onSaved }) =>
         {creating ? t("admin:fields:form:createTitle") : t("admin:fields:form:editTitle")}
       </DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, paddingTop: "8px !important" }}>
-        {refusal !== null && (
-          <Alert severity="error">
-            {refusal
-              ? `${t("admin:fields:form:saveError")} ${t("admin:layers:refused", { detail: refusal, ...AS_TEXT })}`
-              : t("admin:fields:form:saveError")}
-          </Alert>
-        )}
+        {refusal !== null && <Alert severity="error">{refusal}</Alert>}
         {field && field.kind === "custom" && (
           <Box sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
             {t("admin:fields:form:fixed", {

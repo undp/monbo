@@ -72,15 +72,77 @@ const COORDINATES = [
 
 const geometryOf = (index: number) => (index === 4 ? "Point" : "Polygon");
 
-/** Method 1's example farms: four polygons and a point, with their coordinates. */
-export const OPTION_1_FARMS: readonly ExampleFarm[] = COORDINATES.map(
-  ([coordinatesFormat, farmCoordinates], index) => ({
+type Offset = readonly [number, number];
+
+/**
+ * Coffee-growing areas for the countries that have one: Costa Rica's example
+ * shapes moved by an offset (longitude, latitude), so each place stays valid.
+ */
+const EXAMPLE_PLACES: Record<
+  string,
+  {
+    region: string;
+    geojsonRegion: string;
+    offset: Offset;
+    geojsonOffset: Offset;
+  }
+> = {
+  CO: {
+    region: "Caldas",
+    geojsonRegion: "Risaralda",
+    offset: [8.516, -5.057],
+    geojsonOffset: [8.75, -5.215],
+  },
+  EC: {
+    region: "Loja",
+    geojsonRegion: "Zamora Chinchipe",
+    offset: [4.486, -14.092],
+    geojsonOffset: [5.43, -14.165],
+  },
+};
+
+const placeOf = (country: string | null) =>
+  country === null ? undefined : EXAMPLE_PLACES[country];
+
+// Four decimals (about 11 m) keep the cells free of floating point tails.
+const shifted = (value: number, by: number): number =>
+  Number((value + by).toFixed(4));
+
+const shiftPair = ([lng, lat]: readonly [number, number], offset: Offset) =>
+  [shifted(lng, offset[0]), shifted(lat, offset[1])] as [number, number];
+
+const COORDINATE_PAIR = /(-?\d+(?:\.\d+)?)([ ,]+)(-?\d+(?:\.\d+)?)/g;
+
+const shiftText = (text: string, offset: Offset): string =>
+  text.replace(COORDINATE_PAIR, (_, lng, separator, lat) => {
+    const [x, y] = shiftPair([Number(lng), Number(lat)], offset);
+    return `${x}${separator}${y}`;
+  });
+
+const option1Of = (
+  region: string,
+  offset: Offset | null
+): readonly ExampleFarm[] =>
+  COORDINATES.map(([coordinatesFormat, farmCoordinates], index) => ({
     ...farm("E1", index),
+    region,
     geometryType: geometryOf(index),
     coordinatesFormat,
-    farmCoordinates,
-  })
+    farmCoordinates:
+      offset === null ? farmCoordinates : shiftText(farmCoordinates, offset),
+  }));
+
+/** Method 1's example farms: four polygons and a point, with their coordinates. */
+export const OPTION_1_FARMS: readonly ExampleFarm[] = option1Of(
+  EXAMPLE_REGION,
+  null
 );
+
+/** Method 1's example farms placed in the country, or Costa Rica's. */
+export const option1Farms = (country: string | null): readonly ExampleFarm[] => {
+  const place = placeOf(country);
+  return place ? option1Of(place.region, place.offset) : OPTION_1_FARMS;
+};
 
 /** Method 3's example farms: the same data, and the KML carries the geometries. */
 export const OPTION_3_FARMS: readonly ExampleFarm[] = PEOPLE.map((_, index) => ({
@@ -103,14 +165,37 @@ const GEOJSON_COORDINATES = [
   [-84.373, 10.094],
 ] as const;
 
+type GeojsonFarm = ExampleFarm & { geometry: ExampleGeometry };
+
+const geojsonOf = (region: string, offset: Offset | null): GeojsonFarm[] =>
+  GEOJSON_COORDINATES.map((coordinates, index) => {
+    const moved = (pair: readonly [number, number]) =>
+      offset === null ? ([...pair] as [number, number]) : shiftPair(pair, offset);
+    const geometry: ExampleGeometry =
+      index === 4
+        ? { type: "Point", coordinates: moved(coordinates as [number, number]) }
+        : {
+            type: "Polygon",
+            coordinates: (coordinates as unknown as readonly (readonly [number, number][])[]).map(
+              (ring) => ring.map(moved)
+            ),
+          };
+    return {
+      ...farm("E2", index),
+      region,
+      geometryType: geometryOf(index),
+      geometry,
+    };
+  });
+
 /** Method 2's example farms: the geometries travel in the file, with the data. */
-export const GEOJSON_FARMS: readonly (ExampleFarm & {
-  geometry: ExampleGeometry;
-})[] = GEOJSON_COORDINATES.map((coordinates, index) => ({
-  ...farm("E2", index),
-  region: GEOJSON_REGION,
-  geometryType: geometryOf(index),
-  geometry: (index === 4
-    ? { type: "Point", coordinates }
-    : { type: "Polygon", coordinates }) as ExampleGeometry,
-}));
+export const GEOJSON_FARMS: readonly GeojsonFarm[] = geojsonOf(
+  GEOJSON_REGION,
+  null
+);
+
+/** Method 2's example farms placed in the country, or Costa Rica's. */
+export const geojsonFarms = (country: string | null): readonly GeojsonFarm[] => {
+  const place = placeOf(country);
+  return place ? geojsonOf(place.geojsonRegion, place.geojsonOffset) : GEOJSON_FARMS;
+};

@@ -34,12 +34,13 @@ const makeRequired = (id: string, fields: UploadField[]): UploadField[] =>
 const generate = async (
   file: CountryFile,
   fields: UploadField[] = defaultUploadFields,
-  locale: TestLocale = "es"
+  locale: TestLocale = "es",
+  country = "CO"
 ) => {
   const { t } = await createTestI18n(locale);
   const { blob, name } = await buildCountryFile(file, {
     fields,
-    country: "CO",
+    country,
     t,
     language: locale,
   });
@@ -186,17 +187,18 @@ describe("buildCountryFile examples", () => {
 
 interface GeoFeature {
   properties: Record<string, unknown>;
-  geometry: { type: string };
+  geometry: { type: string; coordinates: unknown };
 }
 
 const generateGeojson = async (
   fields: UploadField[] = defaultUploadFields,
-  locale: TestLocale = "es"
+  locale: TestLocale = "es",
+  country = "CO"
 ) => {
   const { t } = await createTestI18n(locale);
   const { blob, name } = await buildCountryFile("exampleGeojson", {
     fields,
-    country: "CO",
+    country,
     t,
     language: locale,
   });
@@ -350,5 +352,59 @@ describe("shapefileExampleUploads", () => {
       false
     );
     expect(shapefileExampleUploads(withCustom(custom("text")))).toBe(false);
+  });
+});
+
+describe("example farms in the selected country", () => {
+  const decimals = (value: number) => (String(value).split(".")[1] ?? "").length;
+
+  it("places card 1's CO example in Caldas", async () => {
+    const { farms } = await generate("example", defaultUploadFields, "es", "CO");
+
+    expect(farms.map((farm) => farm["Región"])).toEqual(Array(5).fill("Caldas"));
+    const polygon = JSON.parse(String(farms[0]["Coordenadas finca"]));
+    expect(polygon[0][0]).toEqual([-75.61, 4.985]);
+    expect(JSON.parse(String(farms[4]["Coordenadas finca"]))).toEqual([-75.593, 4.984]);
+    expect(String(farms[2]["Coordenadas finca"])).toMatch(/^POLYGON \(\(-75\./);
+  });
+
+  it("places card 2's EC example in Zamora Chinchipe with short decimals", async () => {
+    const { features } = await generateGeojson(
+      defaultUploadFields,
+      "es",
+      "EC"
+    );
+
+    expect(features.map((feature) => feature.properties.region)).toEqual(
+      Array(5).fill("Zamora Chinchipe")
+    );
+    const first = features[0].geometry.coordinates as number[][][];
+    expect(first[0][0]).toEqual([-78.96, -4.07]);
+    const numbers = JSON.stringify(features.map((f) => f.geometry.coordinates))
+      .match(/-?\d+\.\d+/g)!;
+    expect(numbers.every((value) => decimals(Number(value)) <= 4)).toBe(true);
+  });
+
+  it("keeps Costa Rica's farms for CR and for a country without places", async () => {
+    for (const country of ["CR", "PE"]) {
+      const { farms } = await generate("example", defaultUploadFields, "es", country);
+      expect(farms.map((farm) => farm["Región"])).toEqual(Array(5).fill("Heredia"));
+      expect(JSON.parse(String(farms[0]["Coordenadas finca"]))[0][0]).toEqual([
+        -84.126, 10.042,
+      ]);
+
+      const { features } = await generateGeojson(defaultUploadFields, "es", country);
+      expect(features.map((feature) => feature.properties.region)).toEqual(
+        Array(5).fill("Alajuela")
+      );
+      expect((features[0].geometry.coordinates as number[][][])[0][0]).toEqual([
+        -84.39, 10.095,
+      ]);
+    }
+  });
+
+  it("keeps Heredia in card 3's Excel example for CO", async () => {
+    const { farms } = await generate("exampleGeo", defaultUploadFields, "es", "CO");
+    expect(farms.map((farm) => farm["Región"])).toEqual(Array(5).fill("Heredia"));
   });
 });

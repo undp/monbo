@@ -236,6 +236,7 @@ export const AdminFieldsPageContent: React.FC = () => {
       {dialog && (
         <FieldFormDialog
           field={dialog.field}
+          fields={data?.fields ?? []}
           onClose={() => setDialog(null)}
           onSaved={saved}
         />

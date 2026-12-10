@@ -16,3 +16,6 @@ export type FieldCreate = components["schemas"]["FieldCreate"];
 export type FieldUpdate = components["schemas"]["FieldUpdate"];
 export type FieldsOrderInput = components["schemas"]["FieldsOrderInput"];
 export type CustomFieldType = CustomUploadField["type"];
+
+// The 400 `detail` of a label or cap refusal of `/admin/fields`.
+export type FieldRefusal = components["schemas"]["FieldRefusal"];

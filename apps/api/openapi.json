@@ -1870,6 +1870,70 @@
         "title": "FieldLabelInput",
         "type": "object"
       },
+      "FieldRefusal": {
+        "description": "A label or cap refusal of the field routes. The web translates it by `code`\n(with `params`); `message` is the English fallback. `field` is the key of the\nother field involved, `name` the clashing name and `max` the cap.",
+        "properties": {
+          "code": {
+            "enum": [
+              "label_line_break",
+              "label_fixed_header",
+              "label_geo_name",
+              "label_export_name",
+              "label_used",
+              "label_is_key",
+              "custom_fields_cap"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "FieldRefusal",
+        "type": "object"
+      },
+      "FieldRefusalResponse": {
+        "description": "Body of a refused field save: a coded refusal, or the reason as a string.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "FieldRefusalResponse",
+        "type": "object"
+      },
       "FieldUpdate": {
         "additionalProperties": false,
         "description": "Body of `PUT /admin/fields/{key}`, a partial update: a property the body\nleaves out keeps its stored value. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
@@ -4285,6 +4349,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4530,6 +4604,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "422": {
             "content": {

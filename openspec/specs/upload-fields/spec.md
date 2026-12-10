@@ -412,11 +412,11 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 ### Requirement: Fields administration UI
 
-The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key), and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
+The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key; the built-in chip reads «Predefinido» / «Predefined»), and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
 
 Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
 
-A core field SHALL show as locked and SHALL say that the app needs it and only its position can change; its enable, required and report controls SHALL be off-limits. For a disabled field, the required and report controls SHALL be off-limits and SHALL say to enable the field first. Every control that is off-limits SHALL show its reason as visible text, not only as a tooltip.
+A core field SHALL show as locked; its enable, required and report controls and its pencil SHALL be off-limits. A disabled field SHALL show, next to its label, a red warning chip «No activo» / «Not active», and its required and report controls SHALL be off-limits. A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's controls say that the app needs it and only its position can change, a disabled field's required and report switches say to enable the field first, and `documents`' pencil says that its column names are fixed and it can't be edited. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
 
 "New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a new field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `documents` and core fields SHALL NOT offer to be edited. When the country already has 10 new fields, disabled ones included, "New field" SHALL be off-limits with that reason.
 
@@ -424,7 +424,7 @@ Each new field's row SHALL offer a trash icon button that opens the confirmation
 
 When `GET /admin/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
 
-Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason.
+Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason, except the coded refusals of «Translated field refusals», which are shown with the code's own translated sentence.
 
 #### Scenario: Create a certification field
 
@@ -439,12 +439,12 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Core fields locked
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** producer, crop type and production show as locked, with the reason, their enable, required and report controls can't be used, and they offer to move up and down
+- **THEN** producer, crop type and production show as locked, their enable, required and report controls and their pencil can't be used and have «La app necesita este campo: sólo puedes cambiar su posición.» as their tooltip and accessible description, the row doesn't show that text, and they offer to move up and down
 
 #### Scenario: Disabled field
 
 - **WHEN** CO's `association` is disabled
-- **THEN** its required and report switches are off and off-limits, and the row says to enable the field first
+- **THEN** the row shows the red chip «No activo», its required and report switches are off and off-limits with «Activa el campo para cambiar esto.» as their tooltip and accessible description, and the row doesn't show that text
 
 #### Scenario: Move a field
 
@@ -475,6 +475,16 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 - **WHEN** `deleteAdminField` answers 404
 - **THEN** the page shows the refusal and reloads the list
+
+#### Scenario: Documents can't be edited
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** the pencil of `documents` is off, its tooltip and accessible description say «Los nombres de sus columnas son fijos: no se puede editar.», its name is still «Editar Documentos», and the row doesn't show that text
+
+#### Scenario: Built-in chip
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** the rows of `region`, `association` and `documents` show the chip «Predefinido», and no row shows «Incluido»
 
 ### Requirement: Custom values travel in attributes
 
@@ -603,4 +613,57 @@ A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and ther
 
 - **WHEN** CO deleted `certificac` and a CO admin calls `DELETE`, `PUT` or `PATCH /admin/fields/certificac`
 - **THEN** the response is 404
+
+### Requirement: Coded refusals of the field admin routes
+
+When `POST /admin/fields` or `PUT /admin/fields/{key}` refuses a label, or `POST /admin/fields` refuses a field over the cap of 10, the response SHALL be 400 with `detail` an object `{ "code", "message", "params" }`: `code` names the rule, `message` is the English sentence the route answered before this requirement, and `params` carries what the admin needs to understand it. The codes and their params SHALL be:
+
+- `label_line_break`: no params.
+- `label_fixed_header`: `field` (the key of the field whose fixed template header the label equals) and `name` (that header as the reader spells it).
+- `label_geo_name`: `field` and `name` (the geo file name, as the import spells it).
+- `label_export_name`: `name` (the property or header the exports write on their own).
+- `label_used`: `field` (the key of the field whose label it repeats).
+- `label_is_key`: `field` (the custom field whose key it equals).
+- `custom_fields_cap`: `max` (10).
+
+Every other refusal of the field admin routes SHALL keep its string `detail`. Both routes SHALL declare the 400 response in the OpenAPI, with `detail` either that object or a string.
+
+#### Scenario: A label that is a geo file name
+
+- **WHEN** a CO admin creates a field labelled «CANTIDAD» / «Quantity»
+- **THEN** the response is 400 with `detail.code` `label_geo_name`, `detail.params` `{"field": "production", "name": "CANTIDAD"}`, and `detail.message` «The label is a geo file attribute name of field 'production'»
+
+#### Scenario: Repeated label on edit
+
+- **WHEN** CO has the custom fields `lote` and `certificac` («Certificación RFA» / «RFA certification») and a CO admin renames `lote` to «Certificación RFA»
+- **THEN** the response is 400 with `detail.code` `label_used` and `detail.params.field` `certificac`
+
+#### Scenario: Cap reached
+
+- **WHEN** CO has 10 custom fields and a CO admin creates another
+- **THEN** the response is 400 with `detail.code` `custom_fields_cap` and `detail.params.max` 10
+
+#### Scenario: A refusal the UI prevents keeps its text
+
+- **WHEN** a CO admin sends a type change for `lote`
+- **THEN** the response is 400 with a string `detail`
+
+### Requirement: Translated field refusals
+
+When saving the field form is refused with a coded `detail` of «Coded refusals of the field admin routes», the form SHALL show «No se pudo guardar el campo.» followed by the code's own sentence in the admin's language, without the API's English message. A `field` param SHALL be shown as that field's label in the admin's language, taken from the country's fields the page loaded; a key the page doesn't know SHALL be shown as it is. A `name` param SHALL be shown as the API sent it. A refusal without a code, or with a code the web doesn't know, SHALL be shown as before: the translated sentence and the API's reason. Every sentence SHALL be in `es` and `en`.
+
+#### Scenario: Geo file name in Spanish
+
+- **WHEN** a CO admin, with the admin in Spanish, creates a field labelled «CANTIDAD» and the API answers `label_geo_name` with `field` `production` and `name` `CANTIDAD`
+- **THEN** the form says «No se pudo guardar el campo. «CANTIDAD» es el nombre con que la app lee «Producción» en los archivos geográficos. Elige otro nombre.», with no English text
+
+#### Scenario: Repeated label in English
+
+- **WHEN** the admin is in English, CO has the custom field `certificac` («RFA certification»), and the API answers `label_used` with `field` `certificac`
+- **THEN** the form says «The field couldn't be saved. The field «RFA certification» already uses this name. Choose another name.»
+
+#### Scenario: Unknown code
+
+- **WHEN** the API answers a coded `detail` whose code the web doesn't know
+- **THEN** the form says the translated sentence and the API's English message, as before
 

@@ -58,6 +58,7 @@ const renderPage = async (data: AdminUploadFields = makeAdminUploadFields()) => 
 const row = (name: string) => within(screen.getByRole("article", { name }));
 const order = () =>
   screen.getAllByRole("article").map((article) => article.getAttribute("aria-label"));
+const VISIBLE = { ignore: "script, style, [hidden]" };
 const isDisabled = (element: HTMLElement) => (element as HTMLInputElement).disabled;
 
 beforeEach(() => {
@@ -93,19 +94,29 @@ describe("AdminFieldsPageContent", () => {
     ).toBeTruthy();
   });
 
-  it("locks producer, crop type and production with the core reason", async () => {
+  it("locks producer, crop type and production and gives the core reason as their description", async () => {
+    const reason = "The app needs this field: you can only change its position.";
     await renderPage();
     await screen.findByRole("article", { name: "Producer name" });
     for (const name of ["Producer name", "Crop type", "Production"]) {
       const card = row(name);
-      expect(card.getByText("The app needs this field: you can only change its position.")).toBeTruthy();
-      for (const sw of card.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
-      expect(isDisabled(card.getByRole("button", { name: `Edit ${name}` }))).toBe(true);
+      expect(card.queryByText(reason, VISIBLE)).toBeNull();
+      for (const label of [
+        `Enable the field ${name}`,
+        `Make the field ${name} required`,
+        `Include the field ${name} in the report`,
+      ]) {
+        const sw = card.getByRole("switch", { name: label, description: reason });
+        expect(isDisabled(sw)).toBe(true);
+      }
+      const pencil = card.getByRole("button", { name: `Edit ${name}`, description: reason });
+      expect(isDisabled(pencil)).toBe(true);
       expect(isDisabled(card.getByRole("button", { name: `Move ${name} down` }))).toBe(false);
     }
   });
 
-  it("disables a field and then asks to enable it before changing required or report", async () => {
+  it("disables a field and then flags it as not active with the reason on its switches", async () => {
+    const reason = "Enable the field to change this.";
     vi.mocked(setAdminFieldEnabled).mockImplementation(async () => ({
       ...(makeAdminUploadFields().fields.find((f) => f.id === "association") as UploadField),
       enabled: false,
@@ -113,14 +124,48 @@ describe("AdminFieldsPageContent", () => {
       inReport: false,
     }));
     await renderPage();
+    await screen.findByRole("article", { name: "Cooperative" });
+    expect(row("Cooperative").queryByText("Not active")).toBeNull();
     fireEvent.click(await screen.findByRole("switch", { name: "Enable the field Cooperative" }));
     await waitFor(() =>
       expect(setAdminFieldEnabled).toHaveBeenCalledWith("token", "association", false)
     );
     const card = row("Cooperative");
-    expect(await card.findByText("Enable the field to change this.")).toBeTruthy();
-    expect(isDisabled(card.getByRole("switch", { name: "Make the field Cooperative required" }))).toBe(true);
-    expect(isDisabled(card.getByRole("switch", { name: "Include the field Cooperative in the report" }))).toBe(true);
+    expect(await card.findByText("Not active")).toBeTruthy();
+    expect(card.queryByText(reason, VISIBLE)).toBeNull();
+    for (const name of [
+      "Make the field Cooperative required",
+      "Include the field Cooperative in the report",
+    ]) {
+      expect(isDisabled(card.getByRole("switch", { name, description: reason }))).toBe(true);
+    }
+    expect(isDisabled(card.getByRole("switch", { name: "Enable the field Cooperative" }))).toBe(false);
+  });
+
+  it("says in the pencil's description that Documents can't be edited", async () => {
+    const reason = "Its column names are fixed: it can't be edited.";
+    await renderPage();
+    await screen.findByRole("article", { name: "Documents" });
+    const pencil = row("Documents").getByRole("button", { name: "Edit Documents", description: reason });
+    expect(isDisabled(pencil)).toBe(true);
+    expect(screen.queryByText(reason, VISIBLE)).toBeNull();
+  });
+
+  it("labels the built-in fields Predefined and gives a free switch no description", async () => {
+    const custom = makeCustomField();
+    await renderPage(
+      makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, custom] })
+    );
+    await screen.findByRole("article", { name: "Region" });
+    for (const name of ["Region", "Cooperative", "Documents"]) {
+      expect(row(name).getByText("Predefined")).toBeTruthy();
+    }
+    expect(screen.queryByText("Built-in")).toBeNull();
+    const free = row("RFA certification").getByRole("switch", {
+      name: "Make the field RFA certification required",
+    });
+    expect(isDisabled(free)).toBe(false);
+    expect(free.getAttribute("aria-describedby")).toBeNull();
   });
 
   it("sends the whole order when a field moves up and renders the returned one", async () => {
@@ -250,6 +295,31 @@ describe("AdminFieldsPageContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(order().at(-1)).toBe("RFA certification"));
     expect(row("RFA certification").getByText("Key: certificac")).toBeTruthy();
+  });
+
+  it("passes the page's fields to the form so a coded refusal names a field by its label", async () => {
+    vi.mocked(createAdminField).mockRejectedValue(
+      new AdminApiError(400, {
+        code: "label_geo_name",
+        message: "The label is a geo file attribute name of field 'production'",
+        params: { field: "production", name: "CANTIDAD" },
+      })
+    );
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New field" }));
+    fireEvent.change(await screen.findByLabelText("Name in Spanish"), {
+      target: { value: "CANTIDAD" },
+    });
+    fireEvent.change(screen.getByLabelText("Name in English"), {
+      target: { value: "Quantity" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /^Text/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(
+        "The field couldn't be saved. «CANTIDAD» is the name the app reads «Production» with in geo files. Choose another name."
+      )
+    ).toBeTruthy();
   });
 
   describe("edit and delete icons", () => {

@@ -1505,6 +1505,33 @@ export interface components {
             es: string;
         };
         /**
+         * FieldRefusal
+         * @description A label or cap refusal of the field routes. The web translates it by `code`
+         *     (with `params`); `message` is the English fallback. `field` is the key of the
+         *     other field involved, `name` the clashing name and `max` the cap.
+         */
+        FieldRefusal: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "label_line_break" | "label_fixed_header" | "label_geo_name" | "label_export_name" | "label_used" | "label_is_key" | "custom_fields_cap";
+            /** Message */
+            message: string;
+            /** Params */
+            params: {
+                [key: string]: string | number;
+            };
+        };
+        /**
+         * FieldRefusalResponse
+         * @description Body of a refused field save: a coded refusal, or the reason as a string.
+         */
+        FieldRefusalResponse: {
+            /** Detail */
+            detail: components["schemas"]["FieldRefusal"] | string;
+        };
+        /**
          * FieldUpdate
          * @description Body of `PUT /admin/fields/{key}`, a partial update: a property the body
          *     leaves out keeps its stored value. `enabled` changes only through `PATCH`.
@@ -2496,6 +2523,15 @@ export interface operations {
                     "application/json": components["schemas"]["CustomUploadField"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRefusalResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2529,6 +2565,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRefusalResponse"];
                 };
             };
             /** @description Validation Error */

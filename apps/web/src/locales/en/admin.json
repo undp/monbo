@@ -266,10 +266,20 @@
     "loadError": "The fields couldn't be loaded.",
     "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
     "capReached": "You've reached the limit of {{max}} new fields, counting disabled ones.",
+    "refusals": {
+      "label_line_break": "The name can't have line breaks.",
+      "label_fixed_header": "«{{name}}» is a fixed template header (field «{{field}}»). Choose another name.",
+      "label_geo_name": "«{{name}}» is the name the app reads «{{field}}» with in geo files. Choose another name.",
+      "label_export_name": "«{{name}}» is a name the exports write on their own. Choose another name.",
+      "label_used": "The field «{{field}}» already uses this name. Choose another name.",
+      "label_is_key": "This name is the key of the field «{{field}}». Choose another name.",
+      "custom_fields_cap": "You've reached the limit of {{max}} new fields, counting disabled ones."
+    },
     "row": {
+      "disabled": "Not active",
       "kind": {
         "core": "Core",
-        "builtin": "Built-in",
+        "builtin": "Predefined",
         "custom": "New"
       },
       "key": "Key: {{key}}",
