@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
-import { Box, Chip, FormControlLabel, FormHelperText, IconButton, Switch } from "@mui/material";
+import React, { useId } from "react";
+import { Box, Chip, FormControlLabel, IconButton, Switch, Tooltip } from "@mui/material";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import type { UploadField } from "@/interfaces/UploadField";
@@ -12,7 +13,7 @@ import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
 import { DeleteIconButton, EditIconButton } from "./AdminIconButtons";
 import { adminLanguage } from "./adminLayerText";
-import { FieldLocks, FILE_LOCK } from "./fieldRules";
+import { FieldLocks } from "./fieldRules";
 
 interface Props {
   field: UploadField;
@@ -28,6 +29,52 @@ interface Props {
   onEdit: () => void;
   onDelete: () => void;
 }
+
+interface SwitchProps {
+  checked: boolean;
+  /** Why the switch is off-limits: its tooltip and its accessible description. */
+  lock: string | null;
+  busy: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  ariaLabel: string;
+}
+
+const FieldSwitch: React.FC<SwitchProps> = ({ checked, lock, busy, onChange, label, ariaLabel }) => {
+  const { t } = useTranslation();
+  const reasonId = useId();
+  const control = (
+    <FormControlLabel
+      sx={{ marginRight: 0 }}
+      control={
+        <Switch
+          checked={checked}
+          disabled={!!lock || busy}
+          onChange={(_, value) => onChange(value)}
+          slotProps={{
+            input: {
+              "aria-label": ariaLabel,
+              "aria-describedby": lock ? reasonId : undefined,
+            },
+          }}
+        />
+      }
+      label={label}
+    />
+  );
+  if (!lock) return control;
+  return (
+    <Tooltip title={t(lock)}>
+      {/* The span keeps the tooltip working on a disabled switch. */}
+      <span>
+        {control}
+        <span id={reasonId} hidden>
+          {t(lock)}
+        </span>
+      </span>
+    </Tooltip>
+  );
+};
 
 /** One upload field of the country: what it is, its position and its switches. */
 export const FieldRow: React.FC<Props> = ({
@@ -46,36 +93,6 @@ export const FieldRow: React.FC<Props> = ({
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
   const name = localizedText(field.label, language);
-  // The page's alert gives the file's reason once: rows only give their own.
-  const reasons = [
-    ...new Set(
-      [locks.enabled, locks.required, locks.inReport, locks.edit].filter(
-        (reason): reason is string => !!reason && reason !== FILE_LOCK
-      )
-    ),
-  ];
-
-  const switchControl = (
-    checked: boolean,
-    lock: string | null,
-    onChange: (value: boolean) => void,
-    label: string,
-    ariaLabel: string
-  ) => (
-    <FormControlLabel
-      sx={{ marginRight: 0 }}
-      control={
-        <Switch
-          checked={checked}
-          disabled={!!lock || busy}
-          onChange={(_, value) => onChange(value)}
-          slotProps={{ input: { "aria-label": ariaLabel } }}
-        />
-      }
-      label={label}
-    />
-  );
-
   return (
     <Box
       component="article"
@@ -136,41 +153,56 @@ export const FieldRow: React.FC<Props> = ({
                 </Box>
               </>
             )}
+            {!field.enabled && (
+              <Chip
+                size="small"
+                icon={<WarningAmberRoundedIcon />}
+                label={t("admin:fields:row:disabled")}
+                sx={{
+                  color: FLOW_COLORS.bad,
+                  backgroundColor: FLOW_COLORS.badBackground,
+                  "& .MuiChip-icon": { color: FLOW_COLORS.bad },
+                }}
+              />
+            )}
           </Box>
         </Box>
-        {switchControl(
-          field.enabled,
-          locks.enabled,
-          onToggleEnabled,
-          t("admin:fields:row:enabled"),
-          t("admin:fields:row:enabledLabel", { name, ...AS_TEXT })
-        )}
-        {switchControl(
-          field.required,
-          locks.required,
-          onToggleRequired,
-          t("admin:fields:row:required"),
-          t("admin:fields:row:requiredLabel", { name, ...AS_TEXT })
-        )}
-        {switchControl(
-          field.inReport,
-          locks.inReport,
-          onToggleInReport,
-          t("admin:fields:row:inReport"),
-          t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })
-        )}
+        <FieldSwitch
+          checked={field.enabled}
+          lock={locks.enabled}
+          busy={busy}
+          onChange={onToggleEnabled}
+          label={t("admin:fields:row:enabled")}
+          ariaLabel={t("admin:fields:row:enabledLabel", { name, ...AS_TEXT })}
+        />
+        <FieldSwitch
+          checked={field.required}
+          lock={locks.required}
+          busy={busy}
+          onChange={onToggleRequired}
+          label={t("admin:fields:row:required")}
+          ariaLabel={t("admin:fields:row:requiredLabel", { name, ...AS_TEXT })}
+        />
+        <FieldSwitch
+          checked={field.inReport}
+          lock={locks.inReport}
+          busy={busy}
+          onChange={onToggleInReport}
+          label={t("admin:fields:row:inReport")}
+          ariaLabel={t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })}
+        />
         <Box sx={{ display: "flex", width: 80, flex: "none" }}>
-          <EditIconButton name={name} onClick={onEdit} disabled={!!locks.edit || busy} />
+          <EditIconButton
+            name={name}
+            onClick={onEdit}
+            disabled={!!locks.edit || busy}
+            disabledReason={locks.edit ? t(locks.edit) : undefined}
+          />
           {field.kind === "custom" && (
             <DeleteIconButton name={name} onClick={onDelete} disabled={!!locks.delete || busy} />
           )}
         </Box>
       </Box>
-      {reasons.map((reason) => (
-        <FormHelperText key={reason} sx={{ margin: 0, fontSize: 14 }}>
-          {t(reason)}
-        </FormHelperText>
-      ))}
     </Box>
   );
 };

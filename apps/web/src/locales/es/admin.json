@@ -267,9 +267,10 @@
     "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
     "capReached": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados.",
     "row": {
+      "disabled": "No activo",
       "kind": {
         "core": "Núcleo",
-        "builtin": "Incluido",
+        "builtin": "Predefinido",
         "custom": "Nuevo"
       },
       "key": "Clave: {{key}}",

@@ -267,9 +267,10 @@
     "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
     "capReached": "You've reached the limit of {{max}} new fields, counting disabled ones.",
     "row": {
+      "disabled": "Not active",
       "kind": {
         "core": "Core",
-        "builtin": "Built-in",
+        "builtin": "Predefined",
         "custom": "New"
       },
       "key": "Key: {{key}}",
