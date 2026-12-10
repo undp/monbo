@@ -1,8 +1,9 @@
-"""Upload field administration: list, create, edit, enable/disable and reorder a
-country's fields (`fields.json`).
+"""Upload field administration: list, create, edit, enable/disable, reorder and
+delete a country's fields (`fields.json`).
 
-Every route acts on the country of the admin session. Fields are never deleted and
-keys are never reused or changed, because saved templates and reports refer to them.
+Every route acts on the country of the admin session. Keys are never reused or
+changed, because saved templates and reports refer to them: custom fields may be
+deleted, and a deleted key stays reserved (a tombstone, see `layers/fields.py`).
 Core fields only change position. Writes go through `LayerStore.update_fields`, which
 keeps every other entry of the file as stored and never overwrites a file that can't
 be read or is invalid.
@@ -348,8 +349,10 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     Create a custom field in the session's country, enabled, not required, in the
     report and at the end of the list. The API makes its permanent key from the
     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-    `_2`, `_3`... when it is reserved, the country already uses it (disabled
-    fields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.
+    `_2`, `_3`... when it is reserved, the country already uses it (disabled and
+    deleted fields included) or it equals another field's label, as the reader
+    compares. 400 at the 10th custom field plus one or a repeated label; deleting a
+    field frees a place.
     """
     store = country_store(session)
     created: dict = {}
@@ -391,13 +394,14 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
 def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_admin)):
     """
     Store the fields in `order`: the key of every field of the country, core and
-    builtin included, enabled or not, each exactly once. 400 naming the keys that are
-    missing, unknown or repeated.
+    builtin included, enabled or not, each exactly once; deleted fields are not part
+    of it (their keys are unknown) and keep their place after the others. 400 naming
+    the keys that are missing, unknown or repeated.
     """
     store = country_store(session)
 
     def mutate(raw: list[dict]) -> list[dict]:
-        current = [entry["id"] for entry in raw]
+        current = [entry["id"] for entry in raw if "deleted" not in entry]
         repeated = sorted(key for key, n in Counter(body.order).items() if n > 1)
         missing = [key for key in current if key not in body.order]
         unknown = sorted(set(body.order) - set(current))
@@ -417,7 +421,9 @@ def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_ad
                 + ")"
             )
         position = {key: index for index, key in enumerate(body.order)}
-        return sorted(raw, key=lambda entry: position[entry["id"]])
+        live = [entry for entry in raw if "deleted" not in entry]
+        tombstones = [entry for entry in raw if "deleted" in entry]
+        return [*sorted(live, key=lambda entry: position[entry["id"]]), *tombstones]
 
     file = _write(store, mutate)
     logger.info("Admin reordered fields in %s", session.country)
@@ -503,3 +509,31 @@ def set_field_enabled(
         "Admin set field %s enabled=%s in %s", key, body.enabled, session.country
     )
     return _public(file, key)
+
+
+@router.delete("/{key}", response_model=AdminUploadFields)
+def delete_field(key: FieldKey, session: Session = Depends(require_admin)):
+    """
+    Delete a custom field. Its entry becomes a tombstone that keeps the key reserved
+    forever, so no later field gets it; its labels are free again and the deletion
+    frees a place under the 10 custom fields. Returns the country's fields, like a
+    reorder. A core field is 400, a builtin one is 400 too (disable it instead), and
+    a key the country doesn't have, or has already deleted, is 404.
+    """
+    store = country_store(session)
+
+    def mutate(raw: list[dict]) -> list[dict]:
+        field = _find(parse_fields(raw).fields, key)
+        _refuse_core(field)
+        if field["kind"] == "builtin":
+            raise _bad_request(
+                f"'{key}' is a builtin field: it can't be deleted, disable it instead"
+            )
+        return [
+            {"id": key, "deleted": True} if entry["id"] == key else entry
+            for entry in raw
+        ]
+
+    file = _write(store, mutate)
+    logger.info("Admin deleted field %s in %s", key, session.country)
+    return _admin_fields(file)

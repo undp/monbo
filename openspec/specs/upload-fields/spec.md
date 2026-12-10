@@ -22,6 +22,8 @@ The order of the list SHALL be the order of the template's columns and of the Ex
 
 In the per-country layout, each country folder MAY contain `fields.json`, a JSON list, read only through the storage module and under the same lock as `index.json`.
 
+An entry with a `deleted` key SHALL be the tombstone of a deleted custom field: its `deleted` SHALL be `true` and its `id` SHALL follow the custom key rules below; a core or builtin id SHALL NOT be a tombstone. A tombstone SHALL NOT be a field of the country: it reserves its key (see the `admin-deletion` capability).
+
 An entry whose `id` is a core id SHALL only set that field's position: any other key SHALL be ignored. An entry whose `id` is a builtin id MAY set:
 
 - `enabled`, `required` and `in_report` as booleans; a missing one takes the builtin's default;
@@ -52,6 +54,16 @@ Values SHALL be validated strictly: a string or a number SHALL NOT count as a bo
 - **WHEN** CO's `fields.json` contains `{"id": "producer", "enabled": false, "required": false, "in_report": false, "label": {"es": "Socio", "en": "Member"}}`
 - **THEN** `producer` is returned enabled, required, in the report and with its default labels, at the position of that entry
 
+#### Scenario: A tombstone is not a field
+
+- **WHEN** CO's `fields.json` lists `region`, `{"id": "certificac", "deleted": true}` and a custom `lote`
+- **THEN** `GET /fields?country=CO` returns `region`, then `lote`, and no `certificac`
+
+#### Scenario: A builtin can't be a tombstone
+
+- **WHEN** CO's `fields.json` contains `{"id": "region", "deleted": true}`
+- **THEN** the file is invalid and an error names the entry
+
 ### Requirement: All-or-nothing validation
 
 The fields file SHALL be invalid when any of these holds:
@@ -59,8 +71,8 @@ The fields file SHALL be invalid when any of these holds:
 - it is not valid JSON or not a list;
 - an entry breaks a rule of the per-country fields file;
 - a `documents` entry has a `label`;
-- an `id` appears more than once;
-- it holds more than 10 custom entries, disabled ones included.
+- an `id` appears more than once, a tombstone's included;
+- it holds more than 10 custom entries, disabled ones included and tombstones not.
 
 An invalid file SHALL make the country use the whole default configuration. For every problem, the storage module SHALL log an error naming the file and the reason, and SHALL keep the list of problems readable for the admin, without the storage path. An I/O error while reading SHALL make that read use the default configuration. It SHALL NOT be cached, and the next read SHALL retry. A missing file SHALL mean the default configuration, with no problem.
 
@@ -73,6 +85,16 @@ An invalid file SHALL make the country use the whole default configuration. For 
 
 - **WHEN** CO's `fields.json` contains 11 valid custom fields, 3 of them disabled
 - **THEN** the default configuration is returned and an error says the limit is 10
+
+#### Scenario: Tombstones don't count
+
+- **WHEN** CO's `fields.json` contains 10 valid custom fields and 2 tombstones
+- **THEN** `GET /fields?country=CO` returns CO's configuration with its 10 custom fields
+
+#### Scenario: A tombstone and a field with the same key
+
+- **WHEN** CO's `fields.json` contains `{"id": "lote", "deleted": true}` and a custom field `lote`
+- **THEN** the default configuration is returned and an error says the id is repeated
 
 #### Scenario: Not JSON
 
@@ -197,7 +219,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Create a custom field
 
-`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's file, by an enabled or disabled field, equals, as the reader compares headers, the Spanish or English label of another field, or equals, compared the same way, a name the geo file import reads or a property the GeoJSON export writes on its own (see "Rules shared by the field admin routes"). The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included.
+`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's file, by an enabled, disabled or deleted field, equals, as the reader compares headers, the Spanish or English label of another field, or equals, compared the same way, a name the geo file import reads or a property the GeoJSON export writes on its own (see "Rules shared by the field admin routes"). The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included and deleted ones not.
 
 #### Scenario: Create a certification field
 
@@ -208,6 +230,11 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 - **WHEN** CO has a disabled custom field `lote` labelled "Lote de cosecha" and a CO admin creates a field labelled "Lote"
 - **THEN** the new field gets `id: "lote_2"` and `lote` is unchanged
+
+#### Scenario: Key taken by a deleted field
+
+- **WHEN** CO deleted the custom field `certificac` and a CO admin creates a field labelled "Certificación RFA"
+- **THEN** the new field gets `id: "certific_2"` and the tombstone of `certificac` is unchanged
 
 #### Scenario: Key equal to another field's label
 
@@ -228,6 +255,11 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 - **WHEN** CO has 10 custom fields, 2 of them disabled, and a CO admin posts a new one
 - **THEN** the response is 400 saying the limit is 10, and the file is unchanged
+
+#### Scenario: A deletion frees a place
+
+- **WHEN** CO has 10 custom fields, deletes one, and a CO admin posts a new one
+- **THEN** the response is 201
 
 ### Requirement: Edit a field
 
@@ -275,7 +307,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Reorder a country's fields
 
-`PUT /admin/fields` SHALL take `order`, the ids of every field of the session's country, core, builtin and custom, enabled or not, each exactly once, and SHALL store the fields in that order. An `order` that misses a field, names an unknown one or repeats one SHALL be rejected with 400 naming the ids involved. The response SHALL be the same body as `GET /admin/fields`.
+`PUT /admin/fields` SHALL take `order`, the ids of every field of the session's country, core, builtin and custom, enabled or not, each exactly once, and SHALL store the fields in that order. A deleted field is not a field: its key SHALL NOT be part of `order`, and its tombstone SHALL be kept in the file after the fields. An `order` that misses a field, names an unknown or deleted one or repeats one SHALL be rejected with 400 naming the ids involved. The response SHALL be the same body as `GET /admin/fields`.
 
 #### Scenario: Move a core field
 
@@ -286,6 +318,16 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 - **WHEN** CO gained a custom field after the admin's page loaded and the admin puts an order without it
 - **THEN** the response is 400 naming the missing field, and the order is unchanged
+
+#### Scenario: Reorder after a deletion
+
+- **WHEN** CO deleted `certificac` and a CO admin puts an order of every remaining field
+- **THEN** the response is 200, and CO's `fields.json` keeps `{"id": "certificac", "deleted": true}`
+
+#### Scenario: Order naming a deleted field
+
+- **WHEN** CO deleted `certificac` (in another tab) and a CO admin puts an order that still includes it
+- **THEN** the response is 400 naming `certificac` as unknown, and the order is unchanged
 
 ### Requirement: Rules shared by the field admin routes
 
@@ -450,7 +492,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 
 - a builtin field whose effective `required` is true is empty: `region` or `association` null, missing or blank, or `documents` an empty list;
 - a custom field whose effective `required` is true is empty;
-- `attributes` has more than 10 entries, or a key that is not one of the country's custom fields;
+- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
 - a custom value doesn't match its field's type:
   - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read); it SHALL be finite;
   - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
@@ -458,7 +500,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
   - `text`: a string;
 - a custom string value is longer than its cap: 500 characters for `text` once trimmed, and 2048 characters for any other value as sent.
 
-The core fields SHALL be validated as before this requirement. Invalid user input SHALL never make the route answer 500.
+The value of a deleted key SHALL be dropped from the farm, as a disabled field's, so a page loaded before the deletion still uploads. The core fields SHALL be validated as before this requirement. Invalid user input SHALL never make the route answer 500.
 
 #### Scenario: A builtin made required
 
@@ -479,6 +521,11 @@ The core fields SHALL be validated as before this requirement. Invalid user inpu
 
 - **WHEN** a farm `F03` of CO is sent with `attributes` `{"color": "rojo"}` and CO has no custom field `color`
 - **THEN** the API answers 400 and the message names `F03` and `color`
+
+#### Scenario: A deleted key
+
+- **WHEN** CO deleted the custom field `certificac` and a farm of CO is sent with `attributes` `{"certificac": "RFA-1"}`
+- **THEN** the API answers 200 and the farm's `attributes` doesn't have `certificac`
 
 #### Scenario: A number in the wrong locale
 
@@ -513,4 +560,30 @@ A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 4
 
 - **WHEN** CO has the custom field `lote` with `enabled: false`, and a farm of CO is sent with `attributes` `{"lote": "L-1"}`
 - **THEN** the API answers 200 and the farm's `attributes` is `{}`
+
+### Requirement: Delete a custom field
+
+`DELETE /admin/fields/{key}` SHALL delete a custom field of the session's country, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability). The response SHALL be 200 with the same body as `GET /admin/fields`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`region`, `association`, `documents`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
+
+A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and therefore from the template, the reader, the manual form, the farm details, the report and the exports. `PUT` and `PATCH /admin/fields/{key}` SHALL answer 404 for it.
+
+#### Scenario: Delete a certification field
+
+- **WHEN** CO has the custom field `certificac` and a CO admin calls `DELETE /admin/fields/certificac`
+- **THEN** the response is 200 without `certificac` in `fields`, and `GET /fields?country=CO` doesn't list it
+
+#### Scenario: A builtin or core field
+
+- **WHEN** a CO admin calls `DELETE /admin/fields/region` or `DELETE /admin/fields/producer`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged
+
+#### Scenario: Another country's field
+
+- **WHEN** EC has the custom field `lote`, CO has none, and a CO admin calls `DELETE /admin/fields/lote`
+- **THEN** the response is 404 and EC's `fields.json` is unchanged
+
+#### Scenario: Deleted twice, or edited after deletion
+
+- **WHEN** CO deleted `certificac` and a CO admin calls `DELETE`, `PUT` or `PATCH /admin/fields/certificac`
+- **THEN** the response is 404
 

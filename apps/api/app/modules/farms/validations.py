@@ -17,6 +17,7 @@ from app.models.farms import (
     ProductionPeriod,
 )
 from app.modules.farms.fields import validate_farm_fields
+from app.modules.layers.fields import FieldsFile
 from app.modules.layers.store import get_layers_root
 from app.utils.dates import parse_production_day
 from app.utils.farms import GeometryType, parse_farm_coordinates_string
@@ -306,7 +307,7 @@ def parse_farms_validation(
     ensure_farm_ids(body)
 
     data = []
-    fields_by_country: dict[str, list[dict]] = {}
+    fields_by_country: dict[str, FieldsFile] = {}
 
     for farm in body:
         farm_coordinates = validate_farm_coordinates(
@@ -316,10 +317,13 @@ def parse_farms_validation(
         country = validate_country_code(farm.country)
         country_key = country.upper()
         if country_key not in fields_by_country:
-            fields_by_country[country_key] = get_layers_root().country_fields(
+            fields_by_country[country_key] = get_layers_root().country_fields_file(
                 country_key
             )
-        farm_fields = validate_farm_fields(farm, fields_by_country[country_key], locale)
+        country_fields = fields_by_country[country_key]
+        farm_fields = validate_farm_fields(
+            farm, country_fields.fields, locale, country_fields.deleted_keys
+        )
         data.append(
             PreProcessedFarmData(
                 id=str(farm.id),

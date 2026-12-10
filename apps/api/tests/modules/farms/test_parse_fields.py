@@ -200,6 +200,26 @@ class TestCustomFields:
 
         rejected(parse([farm("F03", attributes={"color": "rojo"})]), "F03", "color")
 
+    def test_deleted_key_is_dropped(self, co):
+        configure(co, LOTE, {"id": "certificac", "deleted": True})
+
+        response = parse([farm(attributes={"certificac": "RFA-1", "lote": "L-1"})])
+
+        assert attributes_of(response) == {"lote": "L-1"}
+
+    def test_key_that_never_existed_is_still_rejected_next_to_a_tombstone(self, co):
+        configure(co, LOTE, {"id": "certificac", "deleted": True})
+
+        rejected(parse([farm("F04", attributes={"color": "rojo"})]), "F04", "color")
+
+    def test_deleted_key_of_another_country_is_rejected(self, co):
+        configure(co, LOTE, {"id": "certificac", "deleted": True})
+
+        rejected(
+            parse([farm("F05", country="EC", attributes={"certificac": "x"})]),
+            "certificac",
+        )
+
     def test_country_without_custom_fields_rejects_attributes(self, co):
         rejected(parse([farm(country="EC", attributes={"lote": "x"})]), "lote")
 

@@ -7,6 +7,10 @@ places them. Builtin fields (`region`, `association`, `documents`) and custom fi
 carry flags. Core and builtin fields the file doesn't list are appended in default
 order, so a later release that adds one doesn't invalidate any country's file.
 
+A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, in
+place of its entry. Readers never see it as a field (`FieldsFile.deleted_keys` lists
+the keys), and its key stays reserved forever (`admin-deletion` spec).
+
 Validation is all-or-nothing: any problem makes the country use the whole default
 configuration, because dropping one entry would silently change the template.
 """
@@ -14,7 +18,7 @@ configuration, because dropping one entry would silently change the template.
 import copy
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -48,6 +52,7 @@ RESERVED_CUSTOM_KEYS = frozenset(
         "region",
     }
 )
+_UNDELETABLE_IDS = CORE_FIELD_IDS | BUILTIN_FIELD_IDS
 CUSTOM_FIELDS_MAX = 10
 EXAMPLE_MAX_LENGTH = 100
 
@@ -103,6 +108,18 @@ class _StoredCustom(_Stored):
         return value
 
 
+class _StoredDeleted(_Stored):
+    id: str = Field(pattern=CUSTOM_KEY_PATTERN)
+    deleted: Literal[True]
+
+    @field_validator("id")
+    @classmethod
+    def _not_reserved(cls, value: str) -> str:
+        if value in RESERVED_CUSTOM_KEYS:
+            raise ValueError(f"'{value}' is reserved")
+        return value
+
+
 @dataclass(frozen=True)
 class FieldsFile:
     """A country's effective upload fields. A missing file is readable and default."""
@@ -113,6 +130,8 @@ class FieldsFile:
     fields: list[dict] = field(default_factory=list)
     # One message per problem, for the logs and the admin.
     errors: list[str] = field(default_factory=list)
+    # The keys of deleted custom fields: never listed, never generated again.
+    deleted_keys: frozenset[str] = frozenset()
 
 
 # Required core fields, as the template has always had them.
@@ -234,6 +253,7 @@ def parse_fields(content: Any) -> FieldsFile:
         if isinstance(entry, dict) and isinstance(entry.get("id"), str)
     )
     entries: list[dict] = []
+    deleted_keys: set[str] = set()
     errors: list[str] = []
     for position, entry in enumerate(content):
         raw_id = entry.get("id") if isinstance(entry, dict) else None
@@ -241,7 +261,14 @@ def parse_fields(content: Any) -> FieldsFile:
             f" ('{raw_id}')" if isinstance(raw_id, str) else ""
         )
         try:
-            entries.append(_build(entry))
+            if isinstance(entry, dict) and "deleted" in entry:
+                deleted_id = raw_id if isinstance(raw_id, str) else None
+                if deleted_id in _UNDELETABLE_IDS:
+                    errors.append(f"{where}: a core or builtin field can't be deleted")
+                    continue
+                deleted_keys.add(_StoredDeleted.model_validate(entry).id)
+            else:
+                entries.append(_build(entry))
         except ValidationError as error:
             errors.append(f"{where}: {_describe(error)}")
     errors.extend(
@@ -256,4 +283,8 @@ def parse_fields(content: Any) -> FieldsFile:
         )
     if errors:
         return default_fields_file(errors)
-    return FieldsFile(is_default=False, fields=_ordered(entries))
+    return FieldsFile(
+        is_default=False,
+        fields=_ordered(entries),
+        deleted_keys=frozenset(deleted_keys),
+    )
