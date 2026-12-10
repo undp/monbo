@@ -424,7 +424,7 @@ Each new field's row SHALL offer a trash icon button that opens the confirmation
 
 When `GET /admin/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
 
-Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason.
+Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason, except the coded refusals of «Translated field refusals», which are shown with the code's own translated sentence.
 
 #### Scenario: Create a certification field
 

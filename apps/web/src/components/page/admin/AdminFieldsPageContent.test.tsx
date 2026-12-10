@@ -297,6 +297,31 @@ describe("AdminFieldsPageContent", () => {
     expect(row("RFA certification").getByText("Key: certificac")).toBeTruthy();
   });
 
+  it("passes the page's fields to the form so a coded refusal names a field by its label", async () => {
+    vi.mocked(createAdminField).mockRejectedValue(
+      new AdminApiError(400, {
+        code: "label_geo_name",
+        message: "The label is a geo file attribute name of field 'production'",
+        params: { field: "production", name: "CANTIDAD" },
+      })
+    );
+    await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New field" }));
+    fireEvent.change(await screen.findByLabelText("Name in Spanish"), {
+      target: { value: "CANTIDAD" },
+    });
+    fireEvent.change(screen.getByLabelText("Name in English"), {
+      target: { value: "Quantity" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /^Text/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(
+        "The field couldn't be saved. «CANTIDAD» is the name the app reads «Production» with in geo files. Choose another name."
+      )
+    ).toBeTruthy();
+  });
+
   describe("edit and delete icons", () => {
     const withCustom = () =>
       makeAdminUploadFields({
