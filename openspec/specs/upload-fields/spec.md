@@ -11,7 +11,7 @@ A country's upload fields SHALL be an ordered list in which every field has an `
 - **builtin**: `region`, `association` and `documents` (three document name/link pairs). Each SHALL have `enabled`, `required` and `in_report`.
 - **custom**: a field created by a country's admin, identified by its `key`.
 
-The order of the list SHALL be the order of the template, the report and the exports. No field SHALL carry a visible-in-tables flag.
+The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the core data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
 
 #### Scenario: Kinds in a response
 
@@ -146,7 +146,7 @@ A custom field SHALL also carry `type` and `example` (`null` when it has none). 
 
 ### Requirement: Web loads the selected country's fields
 
-The web SHALL load the selected country's upload fields from `GET /fields` into the flow state whenever a country is selected, including a country restored on page load. Until the response arrives, and after a failure, the fields SHALL be `null`. A failure SHALL be flagged as an error and SHALL NOT affect the layers or the categories. When the country changes, the previous country's fields SHALL be cleared at once, and a response for a previous country SHALL be ignored. The fields SHALL NOT be fetched again on a language change, SHALL NOT be polled, and SHALL NOT be fetched without a selected country. Starting a new analysis SHALL NOT clear them. The web SHALL NOT keep its own copy of the default configuration.
+The web SHALL load the selected country's upload fields from `GET /fields` into the flow state whenever a country is selected, including a country restored on page load. Until the response arrives, and after a failure, the fields SHALL be `null`. A failure SHALL be flagged as an error and SHALL NOT affect the layers or the categories. When the country changes, the previous country's fields SHALL be cleared at once, and a response for a previous country SHALL be ignored. The fields SHALL NOT be fetched again on a language change, SHALL NOT be polled, and SHALL NOT be fetched without a selected country. Starting a new analysis SHALL NOT clear them. The web SHALL NOT get a country's configuration from anywhere else. While the fields are `null`, each capability that reads them states its own fallback: the manual form, the exports and the report fall back to the default configuration's behaviour.
 
 #### Scenario: Country selected
 

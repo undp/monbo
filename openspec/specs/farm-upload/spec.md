@@ -592,7 +592,7 @@ With the default configuration, a file SHALL be read exactly as before per-count
 
 #### Scenario: Today's Excel with the default configuration
 
-- **WHEN** EC has no `fields.json` and the user drops an Excel filled from the static Spanish template
+- **WHEN** EC has no `fields.json` and the user drops an Excel filled from the default Spanish template (`src/test/fixtures/upload-templates/`)
 - **THEN** its farms are read with the same values and errors as before, and none has `attributes`
 
 #### Scenario: A required custom field left empty
@@ -682,7 +682,7 @@ Card 1's example and card 3's Excel example SHALL be generated in the browser fr
 - rows 1 to 3 SHALL be that method's template for the country;
 - from row 4, one row per example farm (five, four polygons and a point), with a value in every column of an enabled field that the example data has, and in every column of a required field;
 - a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
-- with the default configuration, the farms SHALL be read with the same values as the static examples before per-country fields.
+- with the default configuration, the farms SHALL be read with the same values as the default example fixtures (`src/test/fixtures/upload-examples/`).
 
 The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-fincas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
 
@@ -699,7 +699,7 @@ The download SHALL follow the selected country like the template's: disabled whi
 #### Scenario: The default configuration
 
 - **WHEN** a country without `fields.json` is selected and the user downloads card 1's example in English
-- **THEN** the browser saves `example-farms-with-coordinates-<cc>.xlsx`, whose farms are read as the static example's
+- **THEN** the browser saves `example-farms-with-coordinates-<cc>.xlsx`, whose farms are read as the default example fixture's
 
 #### Scenario: The fields failed
 

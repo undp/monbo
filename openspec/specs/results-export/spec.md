@@ -25,7 +25,7 @@ The Excel exports of "Polygon validation" and "Deforestation analysis" SHALL sta
 #### Scenario: The default configuration
 
 - **WHEN** the selected country has the default fields and the results are exported
-- **THEN** the first 3 rows equal the static template's rows 1 to 3 over its 19 columns, and each farm row is the one the fixed template gives
+- **THEN** the first 3 rows equal rows 1 to 3 of the default template fixture (`src/test/fixtures/upload-templates/`) over its 19 columns, and each farm row is the one the fixed template gives
 
 #### Scenario: A custom field outside the report
 
