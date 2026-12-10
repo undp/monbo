@@ -78,7 +78,7 @@
     "delete": {
       "title": "Delete the layer {{name}}?",
       "description": "The layer {{id}}, its raster and its texts are deleted. No new layer will use the id {{id}} again. This can't be undone.",
-      "publishedReason": "Hide it to be able to delete it."
+      "publishedReason": "Hide {{name}} to be able to delete it."
     },
     "deletedDone": "You deleted the layer {{alias}}.",
     "deleteError": "The layer could not be deleted."

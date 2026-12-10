@@ -1592,8 +1592,13 @@ the layer editor, and a trash icon, which deletes the layer after a confirmation
 (`ConfirmDeleteModal`): "Delete the layer GFW 2023?", saying that the layer, its
 raster and its texts are deleted, that no new layer will use its id again, and that it
 can't be undone. Only "Delete" calls the API. The trash icon is off while the layer is
-published, with "Hide it to be able to delete it." under the icons, and while its
-publish switch or another deletion is running. The layer editor has no delete.
+published, and while its publish switch or another deletion is running. For a
+published layer the trash says why in its tooltip, with the layer's alias ("Hide GFW
+2023 to be able to delete it."), and that reason is also the button's accessible
+description, so a screen reader announces it although a disabled button takes no
+focus; its accessible name stays "Delete GFW 2023", and the row shows no text under
+the icons. A trash that is off only because a switch or a deletion is running keeps
+its "Delete …" tooltip. The layer editor has no delete.
 
 `DELETE /admin/layers/{id}` deletes it and returns the country's layers, in the same
 shape as `GET /admin/layers`. It refuses:

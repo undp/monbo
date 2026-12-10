@@ -78,7 +78,7 @@
     "delete": {
       "title": "¿Eliminar la capa {{name}}?",
       "description": "Se borran la capa {{id}}, su raster y sus textos. Ninguna capa nueva vuelve a usar el id {{id}}. No se puede deshacer.",
-      "publishedReason": "Ocúltala para poder eliminarla."
+      "publishedReason": "Oculta {{name}} para poder eliminarla."
     },
     "deletedDone": "Eliminaste la capa {{alias}}.",
     "deleteError": "No se pudo eliminar la capa."
