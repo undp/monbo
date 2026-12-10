@@ -109,6 +109,7 @@ def protected_areas(colombia_layers):
         ("post", "/admin/categories", category_body("Frontier")),
         ("put", "/admin/categories/deforestation", category_body()),
         ("patch", "/admin/categories/deforestation", {"enabled": False}),
+        ("delete", "/admin/categories/frontier", None),
     ],
 )
 def test_category_routes_require_an_admin_session(
@@ -849,6 +850,217 @@ def test_another_countrys_category_cant_be_disabled(
 
     assert response.status_code == 404
     assert stored(protected_areas)[0]["enabled"] is True
+
+
+# --- Delete ----------------------------------------------------------------------
+
+FRONTIER = {"id": "frontier", "deleted": True}
+
+
+def delete(client, headers, category_id="frontier"):
+    return client.delete(f"/admin/categories/{category_id}", headers=headers)
+
+
+def test_a_category_without_layers_is_deleted(colombia_layers, client, admin_headers):
+    write_categories(
+        colombia_layers, [category("frontier"), category("wetlands", temporal=False)]
+    )
+
+    response = delete(client, admin_headers)
+
+    assert response.status_code == 200
+    assert [c["id"] for c in response.json()["categories"]] == [
+        "deforestation",
+        "wetlands",
+    ]
+    assert set(by_id(client, admin_headers)) == {"deforestation", "wetlands"}
+    assert public_ids(client) == ["deforestation", "wetlands"]
+    assert stored(colombia_layers)[0] == FRONTIER
+    assert stored(colombia_layers)[1]["id"] == "wetlands"
+
+
+def test_deleting_deforestation_is_400_stored_or_built_in(
+    colombia_layers, client, admin_headers
+):
+    assert delete(client, admin_headers, "deforestation").status_code == 400
+    assert not (colombia_layers.root / "categories.json").exists()
+
+    write_categories(colombia_layers, [category("deforestation", temporal=True)])
+    before = (colombia_layers.root / "categories.json").read_text()
+
+    response = delete(client, admin_headers, "deforestation")
+
+    assert response.status_code == 400
+    assert (colombia_layers.root / "categories.json").read_text() == before
+
+
+def test_a_category_with_a_hidden_layer_is_409_naming_it(
+    colombia_layers, client, admin_headers
+):
+    hidden = {**RUNAP, "id": 9, "enabled": False}
+    colombia_layers.write_index([GFW, HIDDEN, hidden])
+    write_categories(colombia_layers, [category("protected_areas")])
+    before = (colombia_layers.root / "categories.json").read_text()
+
+    response = delete(client, admin_headers, "protected_areas")
+
+    assert response.status_code == 409
+    assert "(9)" in response.json()["detail"]
+    assert (colombia_layers.root / "categories.json").read_text() == before
+
+
+def test_a_category_whose_only_layer_was_deleted_can_be_deleted(
+    colombia_layers, client, admin_headers
+):
+    hidden = {**RUNAP, "id": 9, "enabled": False}
+    colombia_layers.write_index([GFW, HIDDEN, hidden])
+    write_categories(colombia_layers, [category("protected_areas")])
+    assert delete(client, admin_headers, "protected_areas").status_code == 409
+
+    assert client.delete("/admin/layers/9", headers=admin_headers).status_code == 200
+    response = delete(client, admin_headers, "protected_areas")
+
+    assert response.status_code == 200
+    assert "protected_areas" not in by_id(client, admin_headers)
+
+
+def test_a_rejected_entry_is_not_deleted_until_repaired(
+    colombia_layers, client, admin_headers
+):
+    write_categories(colombia_layers, [category("frontier", polarity="inside")])
+    before = (colombia_layers.root / "categories.json").read_text()
+
+    response = delete(client, admin_headers)
+
+    assert response.status_code == 400
+    assert "repair" in response.json()["detail"]
+    assert (colombia_layers.root / "categories.json").read_text() == before
+
+
+def test_another_countrys_category_cant_be_deleted(
+    protected_areas, country_root, client
+):
+    ecuador = country_root.country("EC")
+    before = (ecuador.root / "categories.json").read_text()
+
+    response = delete(client, ecuador_headers(client), "protected_areas")
+
+    assert response.status_code == 404
+    assert (ecuador.root / "categories.json").read_text() == before
+    assert stored(protected_areas)[0]["id"] == "protected_areas"
+
+
+def test_an_unknown_or_already_deleted_category_is_404(
+    colombia_layers, client, admin_headers
+):
+    write_categories(colombia_layers, [category("wetlands"), FRONTIER])
+    before = (colombia_layers.root / "categories.json").read_text()
+
+    assert delete(client, admin_headers, "nothing").status_code == 404
+    assert delete(client, admin_headers, "frontier").status_code == 404
+    body = category_body()
+    assert (
+        client.put("/admin/categories/frontier", json=body, headers=admin_headers)
+    ).status_code == 404
+    assert (
+        client.patch(
+            "/admin/categories/frontier",
+            json={"enabled": False},
+            headers=admin_headers,
+        )
+    ).status_code == 404
+    assert (colombia_layers.root / "categories.json").read_text() == before
+
+
+def test_deleting_twice_is_404(colombia_layers, client, admin_headers):
+    write_categories(colombia_layers, [category("frontier")])
+
+    assert delete(client, admin_headers).status_code == 200
+    assert delete(client, admin_headers).status_code == 404
+
+
+def test_deleting_with_an_unreadable_file_is_409(
+    colombia_layers, client, admin_headers
+):
+    write_categories(colombia_layers, "{ not json")
+
+    response = delete(client, admin_headers)
+
+    assert response.status_code == 409
+    assert (colombia_layers.root / "categories.json").read_text() == "{ not json"
+
+
+def test_a_deleted_id_is_never_given_again(colombia_layers, client, admin_headers):
+    write_categories(colombia_layers, [category("frontier")])
+    assert delete(client, admin_headers).status_code == 200
+
+    response = client.post(
+        "/admin/categories", json=category_body("Frontier"), headers=admin_headers
+    )
+
+    assert response.status_code == 201
+    assert response.json()["id"] == "frontier_2"
+
+
+def test_later_writes_keep_the_tombstone_in_place(
+    colombia_layers, client, admin_headers
+):
+    write_categories(colombia_layers, [category("frontier"), category("wetlands")])
+    assert delete(client, admin_headers).status_code == 200
+
+    assert (
+        client.post(
+            "/admin/categories", json=category_body("Rivers"), headers=admin_headers
+        ).status_code
+        == 201
+    )
+    assert (
+        client.put(
+            "/admin/categories/deforestation",
+            json=category_body(temporal=True),
+            headers=admin_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            "/admin/categories/wetlands",
+            json={"enabled": False},
+            headers=admin_headers,
+        ).status_code
+        == 200
+    )
+
+    entries = stored(colombia_layers)
+    assert [e["id"] for e in entries] == [
+        "deforestation",
+        "frontier",
+        "wetlands",
+        "rivers",
+    ]
+    assert entries[1] == FRONTIER
+
+
+def test_a_layer_tombstone_is_not_a_deforestation_layer(
+    colombia_layers, client, admin_headers
+):
+    colombia_layers.write_index([GFW, {"id": 4, "deleted": True}])
+
+    deforestation = by_id(client, admin_headers)["deforestation"]
+
+    assert deforestation["layerCount"] == 1
+    assert deforestation["publishedLayerCount"] == 1
+
+
+def test_a_layer_tombstone_doesnt_block_deleting_a_category(
+    colombia_layers, client, admin_headers
+):
+    colombia_layers.write_index(
+        [GFW, {"id": 5, "deleted": True, "category_id": "frontier"}]
+    )
+    write_categories(colombia_layers, [category("frontier")])
+
+    assert delete(client, admin_headers).status_code == 200
 
 
 # --- Unreadable file -------------------------------------------------------------

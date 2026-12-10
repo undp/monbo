@@ -1342,7 +1342,9 @@ def test_a_file_that_cant_be_removed_is_left_behind_and_logged(
     assert "left on the share: hidden-v2.tif" in caplog.text
 
 
-@pytest.mark.parametrize("raster", [["x.tif"], 123, "../precious.tif", "/abs/x.tif"])
+@pytest.mark.parametrize(
+    "raster", [["x.tif"], 123, "../precious.tif", "/abs/x.tif", ".."]
+)
 def test_an_entry_with_an_invalid_raster_name_is_deletable_and_touches_nothing_else(
     layers, client, admin_headers, raster
 ):
@@ -1358,6 +1360,22 @@ def test_an_entry_with_an_invalid_raster_name_is_deletable_and_touches_nothing_e
     assert precious.read_bytes() == b"keep"
     assert rasters_left(layers) == ["gfw.tif", "hidden-v1.tif", "hidden-v2.tif"]
     assert "attributes/en/hidden.json" not in metadata_left(layers)
+
+
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_a_live_entry_repeating_a_tombstone_id_is_not_found(
+    layers, client, admin_headers, method
+):
+    layers.write_index([GFW, TOMBSTONE_5, HIDDEN])
+    before = layers.store.index_path.read_bytes()
+    kwargs = {"json": {"enabled": True}} if method == "patch" else {}
+
+    response = getattr(client, method)(
+        "/admin/layers/5", headers=admin_headers, **kwargs
+    )
+
+    assert response.status_code == 404
+    assert layers.store.index_path.read_bytes() == before
 
 
 def test_deleting_the_highest_layer_reserves_its_id(layers, client, admin_headers):

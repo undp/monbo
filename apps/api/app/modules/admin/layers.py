@@ -33,7 +33,12 @@ from app.modules.layers.processing import (
     check_pixel_size,
     raster_pixel_size_range_m,
 )
-from app.modules.layers.store import SUPPORTED_LANGUAGES, LayerStore, is_enabled
+from app.modules.layers.store import (
+    SUPPORTED_LANGUAGES,
+    LayerStore,
+    is_enabled,
+    is_safe_filename,
+)
 
 from .auth import Session, logger, require_admin
 from .helpers import (
@@ -52,9 +57,11 @@ PUT_NEEDS = ("attributes_filename", "considerations_filename", "raster_filename"
 
 
 def _position(index: list[dict], layer_id: int) -> int:
-    for position, entry in enumerate(index):
-        if not is_tombstone(entry) and layer_id_of(entry) == layer_id:
-            return position
+    deleted_ids = {layer_id_of(entry) for entry in index if is_tombstone(entry)}
+    if layer_id not in deleted_ids:
+        for position, entry in enumerate(index):
+            if not is_tombstone(entry) and layer_id_of(entry) == layer_id:
+                return position
     raise HTTPException(status_code=404, detail="Layer not found")
 
 
@@ -450,7 +457,7 @@ def set_layer_enabled(
 
 
 def _is_safe_name(name: object) -> bool:
-    return isinstance(name, str) and bool(name) and Path(name).name == name
+    return isinstance(name, str) and is_safe_filename(name)
 
 
 def _stem_of(entry: dict) -> str | None:

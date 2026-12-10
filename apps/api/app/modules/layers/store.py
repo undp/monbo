@@ -120,7 +120,7 @@ class ReadBackMismatch(OSError):
     """The target, right after the rename, doesn't contain what was written."""
 
 
-def _is_safe_filename(name: str) -> bool:
+def is_safe_filename(name: str) -> bool:
     """A bare file name: no directories, no parent references."""
     return bool(name) and name not in (".", "..") and Path(name).name == name
 
@@ -194,20 +194,20 @@ class LayerStore:
         return self._metadata_path("considerations", filename, language)
 
     def raster_path(self, filename: str) -> Path:
-        if not _is_safe_filename(filename):
+        if not is_safe_filename(filename):
             raise FileNotFoundError(f"Invalid raster filename '{filename}'")
         return self.rasters_dir / filename
 
     def has_raster(self, filename: str | None) -> bool:
         """Whether a layer's raster file exists (new layers have none yet)."""
-        if not filename or not _is_safe_filename(filename):
+        if not filename or not is_safe_filename(filename):
             return False
         return self.raster_path(filename).is_file()
 
     def _metadata_path(self, kind: str, filename: str, language: str) -> Path | None:
         # `language` comes straight from the query string: never let it (or a
         # filename) walk out of the metadata directory.
-        if not _LANGUAGE_PATTERN.match(language) or not _is_safe_filename(filename):
+        if not _LANGUAGE_PATTERN.match(language) or not is_safe_filename(filename):
             return None
         return self.root / "metadata" / kind / language / filename
 
@@ -477,11 +477,21 @@ class LayerStore:
 
     def write_categories(self, categories: list[dict]) -> None:
         """Replace `categories.json`. Refuses a list with any invalid or repeated
-        category: readers would drop it, and its layers with it."""
+        category: readers would drop it, and its layers with it. A tombstone
+        (`{"id": ..., "deleted": True}`) is kept, in its position."""
         parsed = parse_categories(categories)
         if parsed.errors:
             raise ValueError("Invalid categories: " + "; ".join(parsed.errors))
-        data = json.dumps(parsed.categories, indent=2, ensure_ascii=False) + "\n"
+        valid = {category["id"]: category for category in parsed.categories}
+        entries = [
+            (
+                {"id": entry["id"], "deleted": True}
+                if "deleted" in entry
+                else valid[entry["id"]]
+            )
+            for entry in categories
+        ]
+        data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
         with self._lock:
             self._atomic_write(self.categories_path, data.encode("utf-8"))
             stat = self.categories_path.stat()
@@ -489,7 +499,7 @@ class LayerStore:
             # would otherwise be read back from the stale cache.
             self._categories_cache = (
                 (stat.st_mtime_ns, stat.st_size),
-                CategoriesFile(categories=copy.deepcopy(parsed.categories)),
+                parse_categories(json.loads(data)),
             )
 
     def put_category(
@@ -536,6 +546,37 @@ class LayerStore:
             )
             self._categories_read_error = None
             return stored
+
+    def delete_category(self, category_id: str) -> None:
+        """Turn a category into a tombstone, `{"id": ..., "deleted": True}`, in its
+        position (any other copy of the id is dropped), so the id stays reserved.
+        Every other entry is written back as stored.
+
+        Raises `ValueError` for the built-in category or an id with no entry, and
+        `CategoriesUnreadable` when the file can't be read: it is never
+        overwritten."""
+        if category_id == DEFAULT_CATEGORY_ID:
+            raise ValueError("The deforestation category can't be deleted")
+        with self._lock:
+            entries = self._read_category_entries()
+            matches = [
+                position
+                for position, entry in enumerate(entries)
+                if isinstance(entry, dict) and entry.get("id") == category_id
+            ]
+            if not matches:
+                raise ValueError(f"Category '{category_id}' has no entry")
+            entries[matches[0]] = {"id": category_id, "deleted": True}
+            for position in reversed(matches[1:]):
+                del entries[position]
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.categories_path, data.encode("utf-8"))
+            stat = self.categories_path.stat()
+            self._categories_cache = (
+                (stat.st_mtime_ns, stat.st_size),
+                parse_categories(json.loads(data)),
+            )
+            self._categories_read_error = None
 
     def _read_category_entries(self) -> list:
         """The raw entries of `categories.json`, unvalidated ([] when missing)."""
