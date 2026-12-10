@@ -1029,13 +1029,17 @@ class TestDelete:
     def test_unrelated_writes_keep_the_tombstone(
         self, client, admin_headers, colombia, with_field
     ):
-        self.delete(client, admin_headers)
+        assert self.delete(client, admin_headers).status_code == 200
         tombstone = {"id": "certificac", "deleted": True}
-        client.patch(
+        patched = client.patch(
             "/admin/fields/region", json={"enabled": False}, headers=admin_headers
         )
+        assert patched.status_code == 200
         assert tombstone in stored(colombia.root)
-        client.post("/admin/fields", json=create_body("Otro"), headers=admin_headers)
+        created = client.post(
+            "/admin/fields", json=create_body("Otro"), headers=admin_headers
+        )
+        assert created.status_code == 201
         assert tombstone in stored(colombia.root)
         order = [f["id"] for f in public_fields(client)][::-1]
         assert (
