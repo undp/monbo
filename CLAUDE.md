@@ -154,9 +154,10 @@ never renumber or reuse one.
 
 An upload field's key and type never change; a builtin field is only turned off, and a custom
 field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`
-spec). A fixed header or GeoJSON export property is reserved in `modules/admin/fields.py`
-(`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`), mirrored by
-`readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
+spec). A category is deleted the same way, only when it has no layers and is not
+`deforestation`, and its tombstone reserves its id. A fixed header or GeoJSON export property
+is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`,
+`GEOJSON_EXPORT_PROPERTIES`), mirrored by `readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
 
 ### Repo-wide
 

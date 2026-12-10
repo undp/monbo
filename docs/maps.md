@@ -376,7 +376,8 @@ A country's categories live in `<CC>/categories.json`, a list like this one:
 }
 ```
 
-- **id**: lowercase letters, digits and `_`, starting with a letter. Never reused.
+- **id**: lowercase letters, digits and `_`, starting with a letter. Never reused,
+  not even after the category is deleted.
 - **name** / **description**: both languages. **icon**: one of `forest`, `park`, `wetland`,
   `leaf`, `wildlife`, `shield`, `legal`, `community`, `map`, `global`, `water`, `coast`,
   `flood`, `agriculture`, `crop`, `coffee`, `pasture`, `mountain`, `volcano`, `landslide`,
@@ -386,6 +387,14 @@ A country's categories live in `<CC>/categories.json`, a list like this one:
 - **temporal**: whether the category's layers have `baseline` and
   `compared_against`.
 - **enabled**: a disabled category hides its layers from the public app.
+
+The list may also hold **tombstones**, `{"id": "frontier", "deleted": true}`, which
+the admin leaves in place of a category it deletes (see
+[Deleting a category](#deleting-a-category)). An entry with a `deleted` key is a
+tombstone: `deleted` must be the JSON `true` and `id` a valid category id other than
+`deforestation`, or the entry is rejected like a broken category. Other keys on a
+tombstone are ignored, but the admin never writes any. A tombstone is not a category
+and is not a problem: no route lists it, no layer resolves to it and no error names it.
 
 Every country has a built-in **`deforestation`** category (`avoid`, `temporal`, the
 global threshold), used when the file doesn't define one, so a country without
@@ -417,7 +426,7 @@ show it:
 
 | Code | Why |
 |---|---|
-| `unknown_category` | The country has no category with that id. |
+| `unknown_category` | The country has no category with that id, or it was deleted. |
 | `invalid_category` | The category is in the file but fails validation, or its id is repeated. |
 | `unreadable_categories` | `categories.json` is not valid JSON or not a list, or can't be read: no category resolves, not even `deforestation`. A read error is retried on the next request. |
 
@@ -436,11 +445,15 @@ the admin's **Categories** page (`/[locale]/admin/categories`) uses it:
   entries (`errors`). A rejected entry is not listed.
 - `POST /admin/categories` creates one, enabled. The API makes its permanent `id` from
   the Spanish name ("Frontera agrícola" → `frontera_agricola`). An id already used in
-  the country, even by a rejected entry, and the reserved `deforestation` and `new` (the
+  the country, even by a rejected entry or a deleted category, and the reserved `deforestation` and `new` (the
   admin's create page) get `_2`, `_3`... The response returns it.
 - `PUT /admin/categories/{id}` replaces its fields. Editing the built-in
   `deforestation` stores it, first in the file. Editing a rejected entry repairs it.
 - `PATCH /admin/categories/{id}` enables or disables it.
+- `DELETE /admin/categories/{id}` deletes it (see
+  [Deleting a category](#deleting-a-category)) and returns the country's categories,
+  in the same shape as `GET /admin/categories`. An id the country doesn't have, or has
+  already deleted, answers 404 to every route above.
 
 **A published layer never changes meaning in place.** The admin answers 400, and the
 message names the layers to hide first, when:
@@ -513,10 +526,54 @@ entries of `categories.json` are reported on the Categories page but repaired on
 share, not from the UI.
 
 Writes change one entry of `categories.json` and keep the others as they are stored,
-rejected ones included, so nothing the API can't validate (a hand edit, a file from a
+rejected ones and tombstones included, so nothing the API can't validate (a hand edit, a file from a
 later release) is lost. When the file can't be read at all, every category write
 answers 409 and the file is left alone: fix it on the share (it is in the share's
 daily snapshot).
+
+### Deleting a category
+
+A country's admin can delete a category it no longer needs. Each card on the
+Categories page has a pencil icon, which opens the category editor, and a trash icon,
+which deletes the category after a confirmation (`ConfirmDeleteModal`). Two
+categories can't be deleted:
+
+- **`deforestation`**, built-in or stored: every country has it. Its card has no
+  trash icon, and the API answers 400.
+- **A category with layers**, published or hidden. Its trash icon is off and the card
+  says which layers use it (by alias) and what to do: move them to another category,
+  or delete them, first. The API answers 409 naming the layers' ids. There is no
+  cascade: deleting a category never touches a layer.
+
+What a deletion does:
+
+- **The entry becomes a tombstone**, in place: `{"id": "frontier", "deleted": true}`
+  replaces the whole category, names, labels, threshold and polarity included. No
+  route undoes it: to have the category again, create a new one.
+- **The id stays reserved forever.** Ids come from the Spanish name, and a layer, a
+  result or a report refers to its category by id, so a new "Frontier" after deleting
+  `frontier` gets `frontier_2`. The admin doesn't list reserved ids.
+- **Readers never see it.** `GET /categories`, `GET /admin/categories` and the lookups
+  of every admin route leave it out (an edit, toggle or delete of a deleted id is a
+  404). A layer that still points at the id (a hand edit of `index.json`) gets
+  `unknown_category` and is hidden from the public app.
+- **A rejected entry is not deleted.** A category that fails validation answers 400:
+  repair it with `PUT` first, then delete it. A `categories.json` that can't be read
+  answers 409, like every category write.
+
+In the admin, a refusal shows the API's reason in a notice; a 404 (the category was
+deleted in another tab) also reloads the list. The success notice names the deleted
+category.
+
+**A reseed forgets the reservations**, as for fields: the tombstones live only on the
+share, and `tools/layers-ops/layers-ops.sh <env> seed` rebuilds it from Git, which has
+none.
+
+**Rolling back over a tombstone.** The release before category deletion rejects a
+tombstone as one invalid entry: the deleted category stays hidden, the other
+categories and their layers keep working, and its id is still counted as taken. Its
+Categories page lists the tombstone among the file's problems. **Don't repair it with
+`PUT`** under that release: that would bring the category back.
 
 ### Rolling back to a release before categories
 
@@ -1430,15 +1487,17 @@ A country's admin can delete a **custom** field it no longer needs. `region`,
   empties the share first. A seed is an environment reset, not an edit, so that is
   accepted.
 
-**The same convention will cover categories and layers.** When categories
-(`categories.json`) and layers (`index.json`) gain deletion, a deleted entry becomes
-`{"id": <its id>, "deleted": true}` with the id's own type (a category id string, a
-layer id integer), and the same rules hold: `deleted` is strictly `true`, an id
+**Categories follow the same convention, and layers will.** A deleted category
+becomes `{"id": "<its id>", "deleted": true}` in `categories.json` (see
+[Deleting a category](#deleting-a-category)). When layers (`index.json`) gain
+deletion, a deleted layer becomes the same object with its integer id. The same rules
+hold in the three files: an entry is a tombstone if and only if it has a `deleted`
+key, `deleted` is strictly `true`, other keys on a tombstone are ignored, an id
 appears once per file whether live or deleted, the validated read leaves tombstones
-out of every public route, admin listing and lookup by id (a deleted layer id
-resolves like an unknown one), every id the API assigns counts them as taken (the
-next layer id is computed over tombstones too), every write keeps them, and no route
-undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
+out of every public route, admin listing and lookup by id (a deleted layer id will
+resolve like an unknown one), every id the API assigns counts them as taken (the
+next layer id will be computed over tombstones too), every write keeps them, and no
+route undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
 states it once for the three files.
 
 ## Managing layers in the admin

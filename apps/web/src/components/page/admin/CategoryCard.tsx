@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Box, Button, Chip, FormControlLabel, FormHelperText, Switch } from "@mui/material";
+import { Box, Chip, FormControlLabel, FormHelperText, Switch } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import { useTranslation } from "react-i18next";
+import { DeleteIconButton, EditIconButton } from "./AdminIconButtons";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import { ResultChip } from "@/components/reusable/ResultChip";
 import { FLOW_COLORS, HEADING_FONT, STAGE_CARD } from "@/components/page/flow/flowStyles";
@@ -13,7 +14,7 @@ import { categoryTints } from "@/utils/categoryColors";
 import { localizedText } from "@/utils/localizedText";
 import { formatThreshold } from "@/utils/numbers";
 import { adminLanguage, adminLayerText } from "./adminLayerText";
-import { CategoryLocks, describeLock } from "./categoryRules";
+import { BUILT_IN_CATEGORY_ID, CategoryLocks, describeLock } from "./categoryRules";
 
 interface Props {
   category: AdminCategory;
@@ -24,13 +25,15 @@ interface Props {
   /** Whether the categories can be written (the file is readable). */
   editable: boolean;
   updating: boolean;
+  deleting: boolean;
   onToggle: (enabled: boolean) => void;
   onEdit: () => void;
+  onDelete: () => void;
 }
 
 /**
  * One category of the country, as the mockup's admin cards show it: what it is on
- * the left, its result texts on the right, and its layers, switch and "Edit" below.
+ * the left, its result texts on the right, and its layers, switch, pencil and trash icon below.
  */
 export const CategoryCard: React.FC<Props> = ({
   category,
@@ -39,8 +42,10 @@ export const CategoryCard: React.FC<Props> = ({
   globalThreshold,
   editable,
   updating,
+  deleting,
   onToggle,
   onEdit,
+  onDelete,
 }) => {
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
@@ -214,12 +219,22 @@ export const CategoryCard: React.FC<Props> = ({
               : t("admin:categories:card:disabled")
           }
         />
-        <Button size="small" onClick={onEdit} disabled={!editable}>
-          {t("admin:categories:edit")}
-        </Button>
+        <EditIconButton name={name} onClick={onEdit} disabled={!editable} />
+        {category.id !== BUILT_IN_CATEGORY_ID && (
+          <DeleteIconButton
+            name={name}
+            onClick={onDelete}
+            disabled={!editable || !!locks.delete || updating || deleting}
+          />
+        )}
         {editable && locks.enabled && (
           <FormHelperText sx={{ width: "100%", margin: 0 }}>
             {describeLock(locks.enabled, "enabled", t)}
+          </FormHelperText>
+        )}
+        {editable && locks.delete && category.id !== BUILT_IN_CATEGORY_ID && (
+          <FormHelperText sx={{ width: "100%", margin: 0 }}>
+            {describeLock(locks.delete, "delete", t)}
           </FormHelperText>
         )}
       </Box>

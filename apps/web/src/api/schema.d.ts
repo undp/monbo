@@ -50,7 +50,7 @@ export interface paths {
          * @description Create a category in the session's country, enabled and at the end of the
          *     list. The API makes its permanent `id` from the Spanish name ("Frontera
          *     agrícola" → `frontera_agricola`), with `_2`, `_3`... when the country already
-         *     uses (or used, in a rejected entry) that id; `deforestation` and `new` are never
+         *     uses (or used, in a rejected or deleted entry) that id; `deforestation` and `new` are never
          *     given. Layers that already point at the id must be hidden and have years that
          *     fit `temporal` (400).
          */
@@ -79,7 +79,15 @@ export interface paths {
          */
         put: operations["update_category_admin_categories__category_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Category
+         * @description Delete a category of the session's country and return the country's list. The
+         *     category stays in the file as a tombstone: its id is never given again. Refused
+         *     (400) for `deforestation` and for a rejected entry (repair it with `PUT` first),
+         *     and while the category has layers, hidden or not (409, naming them: move or
+         *     delete them first).
+         */
+        delete: operations["delete_category_admin_categories__category_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -2326,6 +2334,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_category_admin_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategories"];
                 };
             };
             /** @description Validation Error */

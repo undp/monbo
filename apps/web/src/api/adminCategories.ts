@@ -32,6 +32,17 @@ export const updateAdminCategory = (
     body: input,
   });
 
+/**
+ * Deletes a category and returns the country's list. 400 for `deforestation` or
+ * a rejected id, 404 for an unknown or already deleted one, 409 when the category
+ * still has layers or the file can't be read.
+ */
+export const deleteAdminCategory = (token: string, id: string) =>
+  request<AdminCategories>(`/categories/${encodeURIComponent(id)}`, {
+    token,
+    method: "DELETE",
+  });
+
 export const setAdminCategoryEnabled = (
   token: string,
   id: string,
