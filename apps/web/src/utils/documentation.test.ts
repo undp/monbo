@@ -183,7 +183,7 @@ const containerDirectives = (markdown: string) => {
  * The words a reader sees with every "More detail" block closed: the text outside
  * those blocks and outside the fenced formulas.
  */
-const countVisibleWords = (markdown: string) => {
+const visibleText = (markdown: string) => {
   const texts: string[] = [];
   const visit = (node: Root | RootContent) => {
     if (node.type === "containerDirective" && node.name === "details") return;
@@ -192,8 +192,11 @@ const countVisibleWords = (markdown: string) => {
     if ("children" in node) node.children.forEach(visit);
   };
   visit(unified().use(remarkParse).use(remarkDirective).parse(markdown));
-  return texts.join(" ").match(/[\p{L}\p{N}]+(?:[.,'’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+  return texts.join(" ");
 };
+
+const countVisibleWords = (markdown: string) =>
+  visibleText(markdown).match(/[\p{L}\p{N}]+(?:[.,'’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 
 const label = (directive: ContainerDirective) => {
   const [first] = directive.children;
@@ -264,6 +267,23 @@ describe("documentation blocks", () => {
         expect(label(directive).trim(), section).not.toBe("");
       }
     }
+  });
+});
+
+describe("the upload section's data by country", () => {
+  it.each([
+    ["es", /dependen del país/, "OBLIGATORIO"],
+    ["en", /depend on the country/, "MANDATORY"],
+  ] as const)("says the required data depend on the country in %s", async (locale, claim, mandatory) => {
+    const { upload } = await readDocumentation(locale);
+    const details = containerDirectives(upload).found.filter(({ name }) => name === "details");
+    const detailsText = details
+      .map((block) => upload.slice(block.position!.start.offset, block.position!.end.offset))
+      .join("\n");
+
+    expect(visibleText(upload), locale).toMatch(claim);
+    expect(detailsText, locale).toContain(mandatory);
+    expect(detailsText, locale).toContain("1.200");
   });
 });
 
