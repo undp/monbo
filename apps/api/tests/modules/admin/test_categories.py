@@ -909,6 +909,21 @@ def test_a_category_with_a_hidden_layer_is_409_naming_it(
     assert (colombia_layers.root / "categories.json").read_text() == before
 
 
+def test_a_category_whose_only_layer_was_deleted_can_be_deleted(
+    colombia_layers, client, admin_headers
+):
+    hidden = {**RUNAP, "id": 9, "enabled": False}
+    colombia_layers.write_index([GFW, HIDDEN, hidden])
+    write_categories(colombia_layers, [category("protected_areas")])
+    assert delete(client, admin_headers, "protected_areas").status_code == 409
+
+    assert client.delete("/admin/layers/9", headers=admin_headers).status_code == 200
+    response = delete(client, admin_headers, "protected_areas")
+
+    assert response.status_code == 200
+    assert "protected_areas" not in by_id(client, admin_headers)
+
+
 def test_a_rejected_entry_is_not_deleted_until_repaired(
     colombia_layers, client, admin_headers
 ):
@@ -1133,3 +1148,26 @@ def test_colombia_creates_protected_areas_and_agricultural_frontier(
     assert "protected_areas" not in public_ids(client, "EC")
     ecuador_maps = client.get("/maps?country=EC").json()
     assert [(m["id"], m["categoryId"]) for m in ecuador_maps] == [(0, "snap_ec")]
+
+
+def test_deleting_a_categorys_only_layer_drops_its_count(
+    colombia_layers, client, admin_headers
+):
+    write_categories(colombia_layers, [category("protected_areas", temporal=False)])
+    colombia_layers.write_index(
+        [
+            GFW,
+            {
+                **HIDDEN,
+                "category_id": "protected_areas",
+                "baseline": None,
+                "compared_against": None,
+            },
+        ]
+    )
+    assert by_id(client, admin_headers)["protected_areas"]["layerCount"] == 1
+
+    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
+
+    assert by_id(client, admin_headers)["protected_areas"]["layerCount"] == 0
+    assert by_id(client, admin_headers)["deforestation"]["layerCount"] == 1

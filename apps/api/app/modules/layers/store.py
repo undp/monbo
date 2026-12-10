@@ -27,6 +27,11 @@ this module (measured in the add-layers-admin spike):
 
 Rasters are never replaced in place (each version gets a new filename), so raster
 reads don't take the lock.
+
+A deleted layer stays in `index.json` as a tombstone (`{"id": 4, "deleted": true}`)
+that reserves its id. `read_index` leaves tombstones out, so no reader sees a deleted
+layer; every writer starts from `read_index_entries`, which keeps them, and
+`write_index` refuses a list that would drop one.
 """
 
 import copy
@@ -48,9 +53,11 @@ from app.modules.layers.categories import (
     StoredCategory,
     effective_categories,
     index_fields_problem,
+    is_tombstone,
     layer_id_of,
     parse_categories,
     resolve_category,
+    tombstone_problem,
     years_fit,
 )
 from app.modules.layers.fields import (
@@ -104,11 +111,16 @@ class FieldsInvalid(Exception):
         self.errors = errors
 
 
+class TombstoneDropped(RuntimeError):
+    """A write of `index.json` would drop a stored tombstone, freeing its id. It is a
+    bug in the writer (it started from `read_index`), never user input."""
+
+
 class ReadBackMismatch(OSError):
     """The target, right after the rename, doesn't contain what was written."""
 
 
-def _is_safe_filename(name: str) -> bool:
+def is_safe_filename(name: str) -> bool:
     """A bare file name: no directories, no parent references."""
     return bool(name) and name not in (".", "..") and Path(name).name == name
 
@@ -139,7 +151,9 @@ class LayerStore:
         self.root = Path(root)
         # Shared by every store under one layers root: one lock per process.
         self._lock = lock or threading.RLock()
+        # The entries as stored: tombstones verbatim, no defaults applied.
         self._index_cache: tuple[tuple[int, int], list[dict]] | None = None
+        self._logged_index_issues: set[tuple[int, str]] = set()
         self._categories_cache: tuple[tuple[int, int], CategoriesFile] | None = None
         # The last I/O error logged for `categories.json`, so a persistent one is
         # logged once instead of on every request (tiles included).
@@ -180,49 +194,101 @@ class LayerStore:
         return self._metadata_path("considerations", filename, language)
 
     def raster_path(self, filename: str) -> Path:
-        if not _is_safe_filename(filename):
+        if not is_safe_filename(filename):
             raise FileNotFoundError(f"Invalid raster filename '{filename}'")
         return self.rasters_dir / filename
 
     def has_raster(self, filename: str | None) -> bool:
         """Whether a layer's raster file exists (new layers have none yet)."""
-        if not filename or not _is_safe_filename(filename):
+        if not filename or not is_safe_filename(filename):
             return False
         return self.raster_path(filename).is_file()
 
     def _metadata_path(self, kind: str, filename: str, language: str) -> Path | None:
         # `language` comes straight from the query string: never let it (or a
         # filename) walk out of the metadata directory.
-        if not _LANGUAGE_PATTERN.match(language) or not _is_safe_filename(filename):
+        if not _LANGUAGE_PATTERN.match(language) or not is_safe_filename(filename):
             return None
         return self.root / "metadata" / kind / language / filename
 
     # --- Reads ---------------------------------------------------------------
 
     def read_index(self) -> list[dict] | None:
-        """All index entries (enabled or not), with defaults applied.
+        """The live index entries (enabled or not), with defaults applied. Tombstones
+        are left out, and so is a live entry whose id is a tombstone's: a deleted id
+        never comes back. Every reader uses this one; writers use
+        `read_index_entries`.
 
         The parsed index is cached and reused while the file's mtime and size are
         unchanged, so most requests don't open `index.json` at all.
         """
         with self._lock:
-            try:
-                stat = self.index_path.stat()
-            except OSError as e:
+            stored = self._stored_index()
+            if stored is None:
+                return None
+            deleted_ids = {
+                layer_id_of(entry) for entry in stored if is_tombstone(entry)
+            }
+            live = []
+            for position, entry in enumerate(stored):
+                if is_tombstone(entry):
+                    problem = tombstone_problem(entry)
+                    if problem is not None:
+                        self._log_index_issue(
+                            position, f"is an invalid tombstone: {problem}"
+                        )
+                elif layer_id_of(entry) in deleted_ids:
+                    self._log_index_issue(
+                        position, "has the id of a deleted layer and is left out"
+                    )
+                else:
+                    live.append(_with_defaults(entry))
+            return live
+
+    def read_index_entries(self) -> list[dict] | None:
+        """Every stored index entry, in order, for the writers of `index.json`: live
+        entries with defaults applied (what writers persist), tombstones exactly as
+        stored. None when the index can't be read."""
+        with self._lock:
+            stored = self._stored_index()
+            if stored is None:
+                return None
+            return [
+                entry if is_tombstone(entry) else _with_defaults(entry)
+                for entry in stored
+            ]
+
+    def _stored_index(self, quiet: bool = False) -> list[dict] | None:
+        """A copy of the entries as stored; None when the file can't be read (logged
+        unless `quiet`). Caller holds the lock."""
+        try:
+            stat = self.index_path.stat()
+        except OSError as e:
+            if not quiet:
                 logger.warning(
                     "Cannot read layers index at '%s': %s", self.index_path, e
                 )
-                return None
-            key = (stat.st_mtime_ns, stat.st_size)
-            if self._index_cache is None or self._index_cache[0] != key:
-                content = self._read_json(self.index_path)
-                if not isinstance(content, list) or not all(
-                    isinstance(entry, dict) for entry in content
-                ):
+            return None
+        key = (stat.st_mtime_ns, stat.st_size)
+        if self._index_cache is None or self._index_cache[0] != key:
+            content = self._read_json(self.index_path)
+            if not isinstance(content, list) or not all(
+                isinstance(entry, dict) for entry in content
+            ):
+                if not quiet:
                     logger.warning("Invalid layers index at '%s'", self.index_path)
-                    return None
-                self._index_cache = (key, [_with_defaults(entry) for entry in content])
-            return copy.deepcopy(self._index_cache[1])
+                return None
+            self._index_cache = (key, content)
+            self._logged_index_issues.clear()
+        return copy.deepcopy(self._index_cache[1])
+
+    def _log_index_issue(self, position: int, reason: str) -> None:
+        if (position, reason) in self._logged_index_issues:
+            return
+        self._logged_index_issues.add((position, reason))
+        logger.error(
+            "Index entry at position %s of '%s' %s", position, self.index_path, reason
+        )
 
     def read_categories(self) -> CategoriesFile:
         """The stored categories (`categories.json`), validated one by one. A missing
@@ -384,16 +450,30 @@ class LayerStore:
         return path
 
     def write_index(self, entries: list[dict]) -> None:
+        """Replace `index.json`. Raises `TombstoneDropped`, writing nothing, when
+        `entries` leaves out a tombstone currently stored."""
         data = (json.dumps(entries, indent=2, ensure_ascii=False) + "\n").encode(
             "utf-8"
         )
         with self._lock:
+            stored = self._stored_index(quiet=True) or []
+            dropped = [
+                entry
+                for entry in stored
+                if is_tombstone(entry) and entry not in entries
+            ]
+            if dropped:
+                raise TombstoneDropped(
+                    f"Refusing to write {self.index_path}: it would drop "
+                    f"{len(dropped)} tombstone(s)"
+                )
             self._atomic_write(self.index_path, data)
             stat = self.index_path.stat()
             self._index_cache = (
                 (stat.st_mtime_ns, stat.st_size),
-                [_with_defaults(entry) for entry in copy.deepcopy(entries)],
+                copy.deepcopy(entries),
             )
+            self._logged_index_issues.clear()
 
     def write_categories(self, categories: list[dict]) -> None:
         """Replace `categories.json`. Refuses a list with any invalid or repeated

@@ -18,7 +18,6 @@
     "title": "Layers",
     "subtitle": "Published layers appear in the territorial analysis. Hidden layers are not shown, but earlier analyses that use them keep working.",
     "new": "New layer",
-    "edit": "Edit",
     "empty": "There are no layers.",
     "loadError": "The layers could not be loaded.",
     "columns": {
@@ -75,7 +74,14 @@
       }
     },
     "cannotPublish": "It can't be published: {{reason}} {{fix}}",
-    "refused": "The server refused the change: {{detail}}"
+    "refused": "The server refused the change: {{detail}}",
+    "delete": {
+      "title": "Delete the layer {{name}}?",
+      "description": "The layer {{id}}, its raster and its texts are deleted. No new layer will use the id {{id}} again. This can't be undone.",
+      "publishedReason": "Hide it to be able to delete it."
+    },
+    "deletedDone": "You deleted the layer {{alias}}.",
+    "deleteError": "The layer could not be deleted."
   },
   "categories": {
     "title": "Categories",

@@ -59,7 +59,7 @@ within the country of the admin's session.
 
 ### Requirement: Create a layer
 
-`POST /admin/layers` SHALL create a layer in the country of the admin's session, from the index fields, its `category_id`, and the en/es attributes and considerations. The new layer SHALL receive `id = max(ids of the session's country) + 1`, with disabled layers counted, and SHALL start with `enabled: false`, no raster and `version: 0`, so that its first raster is version 1. Metadata files SHALL be named `layer-<id>.json` and `layer-<id>.md` inside that country's folder. `name` and `alias` SHALL be required in both `en` and `es`. The other attribute fields and the considerations SHALL be optional. `category_id` SHALL be required and SHALL name a category of the session's country that resolves and is enabled; otherwise the request SHALL be rejected with 400 and nothing SHALL be written. `baseline` and `compared_against` SHALL be both present when the category is temporal and both absent or `null` when it is not; otherwise the request SHALL be rejected with 400. The request SHALL be rejected with 422 when only one year is given, when `baseline` > `compared_against`, or when `pixel_size` ≤ 0. The index entry SHALL always contain `category_id`, `baseline` and `compared_against`, the years as `null` when the layer has none. The request SHALL NOT accept a list of countries.
+`POST /admin/layers` SHALL create a layer in the country of the admin's session, from the index fields, its `category_id`, and the en/es attributes and considerations. The new layer SHALL receive `id = max(ids of the session's country) + 1`, with disabled and deleted layers counted (a deleted layer's id is its tombstone's, see «Deleted layers are tombstones in the index» in `layer-storage`), and SHALL start with `enabled: false`, no raster and `version: 0`, so that its first raster is version 1. Metadata files SHALL be named `layer-<id>.json` and `layer-<id>.md` inside that country's folder. `name` and `alias` SHALL be required in both `en` and `es`. The other attribute fields and the considerations SHALL be optional. `category_id` SHALL be required and SHALL name a category of the session's country that resolves and is enabled; otherwise the request SHALL be rejected with 400 and nothing SHALL be written. `baseline` and `compared_against` SHALL be both present when the category is temporal and both absent or `null` when it is not; otherwise the request SHALL be rejected with 400. The request SHALL be rejected with 422 when only one year is given, when `baseline` > `compared_against`, or when `pixel_size` ≤ 0. The index entry SHALL always contain `category_id`, `baseline` and `compared_against`, the years as `null` when the layer has none. The request SHALL NOT accept a list of countries.
 
 #### Scenario: Successful creation
 
@@ -100,6 +100,11 @@ within the country of the admin's session.
 
 - **WHEN** CO's highest id belongs to a disabled layer 9 and a CO admin creates a layer
 - **THEN** the new layer gets id 10, whatever the ids of other countries
+
+#### Scenario: A deleted id is never reused
+
+- **WHEN** CO's highest id was layer 9, a CO admin deleted it, and then creates a layer
+- **THEN** the new layer gets id 10, and CO's `index.json` still has `{"id": 9, "deleted": true}`
 
 #### Scenario: Invalid years
 
@@ -152,7 +157,7 @@ within the country of the admin's session.
 
 ### Requirement: Enable and disable layers
 
-`PATCH /admin/layers/{id}` with `{ "enabled": true | false }` SHALL change the layer's visibility in the public listing. Enabling a layer that has no raster file SHALL fail with 409. Enabling a layer whose category doesn't resolve in its country, or is disabled, or whose years don't fit its category (a temporal category needs both years, any other none), or whose index fields have an invalid type (`layer_issue: invalid_fields`), SHALL fail with 400. Disabling SHALL always be allowed. Ids that are unknown or that belong to another country SHALL return 404. There SHALL be no endpoint that hard-deletes a layer.
+`PATCH /admin/layers/{id}` with `{ "enabled": true | false }` SHALL change the layer's visibility in the public listing. Enabling a layer that has no raster file SHALL fail with 409. Enabling a layer whose category doesn't resolve in its country, or is disabled, or whose years don't fit its category (a temporal category needs both years, any other none), or whose index fields have an invalid type (`layer_issue: invalid_fields`), SHALL fail with 400. Disabling SHALL always be allowed. Ids that are unknown, deleted or that belong to another country SHALL return 404. A hidden layer SHALL be deleted only through `DELETE /admin/layers/{id}` (see «Delete a hidden layer»).
 
 #### Scenario: Disable a layer
 
@@ -850,6 +855,94 @@ not one chosen in the form and not yet saved.
 
 - **WHEN** the layer's category is not among the country's categories
 - **THEN** the section shows only the generic description of the raster
+
+### Requirement: Delete a hidden layer
+
+`DELETE /admin/layers/{id}` SHALL delete a hidden layer of the country of the admin's session and SHALL answer 200 with that country's layers, as `GET /admin/layers` lists them after the deletion. The request SHALL be rejected, and nothing SHALL be written or removed:
+
+- with 404 when the id is unknown in the session's country, already deleted, or only exists in another country;
+- with 409 when the layer is published (`enabled: true`): it has to be hidden first;
+- with 409 while an upload of a raster for that layer is in progress, from the moment the upload is accepted until its job ends; an upload for another layer SHALL NOT block it.
+
+The deletion SHALL first replace the layer's index entry, in place, by the tombstone `{"id": <id>, "deleted": true}` (see «Deleted layers are tombstones in the index» in `layer-storage`), and only then remove the layer's files from the country's folder:
+
+- its raster: every `<stem>-v<N>.tif` file of the layer's raster stem (the stem of its `raster_filename` without `-v<N>`, or `layer-<id>` when it has none) and its `raster_filename` itself; when another layer of the country has the same raster stem, only the layer's own `raster_filename`; never a file another layer of the country names;
+- its attributes (`.json`) and considerations (`.md`) in `es` and `en`, unless another layer of the country names the same file.
+
+A file that is already missing SHALL be skipped. A file that can't be removed SHALL be left on the share and logged as an error naming it; the deletion SHALL still answer 200, because the layer is deleted and its id reserved. A file name in the entry that isn't a bare file name SHALL never be removed. An index entry with fields of an invalid type SHALL still be deletable; only its valid file names are removed.
+
+Deleting a layer SHALL NOT change any other layer, category or file. A result or report produced before the deletion SHALL keep what it showed; afterwards the layer SHALL behave as an id the country never had (see «Layers resolvable by id regardless of enabled state» in `layer-storage`).
+
+#### Scenario: Delete a hidden layer
+
+- **WHEN** CO's layer 4 is hidden, has the rasters `layer-4-v1.tif` and `layer-4-v2.tif` (current) and the metadata `layer-4.json` and `layer-4.md` in `es` and `en`, and a CO admin deletes it
+- **THEN** the response is 200 without layer 4, CO's `index.json` has `{"id": 4, "deleted": true}` where layer 4 was, and the two rasters and the four metadata files are gone
+
+#### Scenario: A published layer
+
+- **WHEN** CO's layer 2 is published and a CO admin deletes it
+- **THEN** the response is 409, and the index and the files are unchanged
+
+#### Scenario: An upload in progress
+
+- **WHEN** a raster upload for CO's hidden layer 4 is queued or running and a CO admin deletes layer 4
+- **THEN** the response is 409 and layer 4 is unchanged; deleting CO's hidden layer 5 at the same time succeeds
+
+#### Scenario: Another country's layer
+
+- **WHEN** a CR admin deletes layer 3 and only EC has a layer 3
+- **THEN** the response is 404 and EC's layer 3 is unchanged
+
+#### Scenario: Already deleted
+
+- **WHEN** CO deleted layer 4 and a CO admin deletes layer 4 again
+- **THEN** the response is 404
+
+#### Scenario: Shared raster stem
+
+- **WHEN** CO's hidden layer 3 points at `layer-7-v1.tif`, CO's layer 7 points at `layer-7-v2.tif`, and a CO admin deletes layer 3
+- **THEN** `layer-7-v1.tif` is removed and `layer-7-v2.tif` is kept
+
+#### Scenario: A file that can't be removed
+
+- **WHEN** CO's hidden layer 4's raster can't be removed from the share and a CO admin deletes layer 4
+- **THEN** the response is 200 without layer 4, the tombstone is written, and an error names the file left behind
+
+#### Scenario: The category's last layer
+
+- **WHEN** CO's category `protected_areas` has only the hidden layer 6 and a CO admin deletes layer 6
+- **THEN** `GET /admin/categories` gives `protected_areas` a layer count of 0
+
+### Requirement: Delete a layer from the layers list
+
+Each row of the admin's layers list SHALL offer the pencil and the trash of «Delete and edit actions in the admin» (`admin-deletion`), named with the layer's alias in the admin's language, as its publish switch is. The pencil SHALL open the layer's editor. The trash SHALL be off for a published layer, and the row SHALL then show, as visible text, that the layer has to be hidden before it can be deleted. While the layer's publish switch is waiting for the API, its trash SHALL be off too.
+
+The trash SHALL open the shared confirmation modal, which SHALL name the layer by its alias and say that deleting it removes the layer, its raster and its texts, that its id won't be used again, and that it can't be undone. «Eliminar» SHALL call `DELETE /admin/layers/{id}` once. On success the list SHALL become the one the API returns and the page SHALL say the layer was deleted. On a refusal (the layer was published or got an upload meanwhile, or no longer exists) the modal SHALL close, the list SHALL stay as it was, and the page SHALL show the API's reason. All texts SHALL be in `es` and `en`.
+
+#### Scenario: Delete a hidden layer
+
+- **WHEN** a CO admin chooses the trash of the hidden layer «Áreas de prueba» and then «Eliminar»
+- **THEN** the API is called once with that layer's id, the list no longer shows it, and the page says «Áreas de prueba» was deleted
+
+#### Scenario: A published layer
+
+- **WHEN** a CO admin opens the layers list and GFW is published
+- **THEN** GFW's «Eliminar GFW» button is off and its row says to hide it before deleting it
+
+#### Scenario: Cancel
+
+- **WHEN** a CO admin opens the trash's modal of a hidden layer and chooses «Cancelar»
+- **THEN** the modal closes and the API is not called
+
+#### Scenario: Refused by the API
+
+- **WHEN** a CO admin confirms the deletion of a hidden layer and the API answers 409 «A raster is being uploaded for layer 4; wait for it to end»
+- **THEN** the layer stays in the list and the page shows that reason
+
+#### Scenario: The pencil opens the editor
+
+- **WHEN** a CO admin chooses «Editar GFW»
+- **THEN** the editor of GFW's layer opens, and the row has no button with the text «Editar»
 
 ### Requirement: Delete a category
 

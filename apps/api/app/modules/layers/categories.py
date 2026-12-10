@@ -318,6 +318,23 @@ def layer_id_of(entry: dict) -> int | None:
     return layer_id if _is_int(layer_id) else None
 
 
+def is_tombstone(entry: dict) -> bool:
+    """Whether the entry stands for a deleted layer: it has the key `deleted`,
+    whatever its value (`admin-deletion`). It is never a layer."""
+    return "deleted" in entry
+
+
+def tombstone_problem(entry: dict) -> str | None:
+    """Why a tombstone is invalid (`deleted` isn't the boolean true, or its id isn't
+    a non-negative integer); None when it is valid."""
+    if entry.get("deleted") is not True:
+        return "'deleted' is not true"
+    layer_id = layer_id_of(entry)
+    if layer_id is None or layer_id < 0:
+        return "'id' is not a non-negative integer"
+    return None
+
+
 def invalid_index_fields(entry: dict) -> list[str]:
     """Every index field the listings read whose value has the wrong type (a hand
     edit), by the rules of creating a layer, in the order they are checked. Strict

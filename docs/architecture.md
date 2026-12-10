@@ -611,8 +611,11 @@ minutes, from one browser.
   (`raster_filename`, `version`). Requests read the index again on their next call
   and open the new file.
 - A request that already opened the old file keeps reading it: the old versions are
-  never overwritten or deleted.
-- That is why raster reads take no lock.
+  never overwritten, and only deleting the layer removes them.
+- That is why raster reads take no lock. Because they don't, a layer deletion may
+  find one of its rasters still open: when the share refuses to remove it, the file
+  is left behind and logged, and the deletion succeeds (`docs/maps.md`, "Deleting a
+  layer").
 
 A layer created in the admin starts at version 0 and has no raster, so it can't be
 published until its first raster (v1) is uploaded.
@@ -693,9 +696,14 @@ In the frontend:
 
 Every admin route works on **the session's country only**:
 
-- **Layers:** listing, creating (the next id in that country), editing fields and
-  metadata, and publishing or hiding. They all use `<CC>/index.json` and
-  `<CC>/metadata/`.
+- **Layers:** listing, creating (the next id in that country, deleted ones counted),
+  editing fields and metadata, publishing or hiding, and deleting a hidden layer
+  (`DELETE /admin/layers/{id}`; 409 while it is published or a raster is being
+  uploaded for it). They all use `<CC>/index.json` and `<CC>/metadata/`. A deleted
+  layer's entry becomes a tombstone that keeps its id reserved forever, and its
+  raster versions and es/en metadata are removed from `<CC>/layers/rasters/` and
+  `<CC>/metadata/`, except a file another layer names (`docs/maps.md`, "Deleting a
+  layer").
 - **Categories:** listing, creating, editing, enabling or disabling and deleting
   (`/admin/categories`), in `<CC>/categories.json`. A published layer never changes
   meaning in place: its category can't be disabled nor change polarity, and the layer
@@ -722,11 +730,12 @@ filter; see `docs/maps.md`, "Usage events".
 tombstone, `{"id": <id>, "deleted": true}`, and the id stays reserved: keys and ids
 are what saved templates, exports and reports refer to, and a key is generated from a
 label, so reusing it would make old data read as a new item. Upload fields
-(`fields.json`) and categories (`categories.json`) follow it; layers (`index.json`)
-follow the same convention when they gain deletion:
+(`fields.json`), categories (`categories.json`) and layers (`index.json`) follow it:
 
 - the storage module's validated read is the only code that knows tombstones: it
-  leaves them out of every public route, admin listing, lookup by id and limit;
+  leaves them out of every public route, admin listing, lookup by id and limit (for
+  layers, `LayerStore.read_index()`; writers use `read_index_entries()`, and
+  `write_index` refuses a list that drops a tombstone);
 - an entry is a tombstone if and only if it has a `deleted` key, and a reader ignores
   any other key on it;
 - every id the API generates or assigns counts them as taken;
@@ -743,7 +752,8 @@ follow the same convention when they gain deletion:
 The `admin-deletion` spec states the convention. In the admin, deletion is a trash
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
 (`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
-categories and layers pages. Today the fields and categories pages delete.
+categories and layers pages, which all delete. A layer's trash icon is off while it
+is published.
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because
