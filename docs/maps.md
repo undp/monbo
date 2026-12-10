@@ -112,8 +112,9 @@ Each country's `index.json` is a list with one entry per layer:
 }
 ```
 
-- **id**: Numbered within the country, from 0, and never reused. New layers get the
-  country's highest id plus one. A layer is identified by its country and its id:
+- **id**: Numbered within the country, from 0, and never reused, not even after the
+  layer is deleted. New layers get the country's highest id plus one, deleted layers
+  included. A layer is identified by its country and its id:
   analyses, tiles and report images send both (in the flat layout, ids are unique on
   their own).
 - **raster_filename**: File in `layers/rasters/`. `null` for a new layer that has no
@@ -123,7 +124,7 @@ Each country's `index.json` is a list with one entry per layer:
   `layer-<id>.md`.
 - **enabled**: Whether the layer is published. `GET /maps` only lists enabled
   layers. A disabled layer still resolves by id, so analyses and tiles that
-  reference it keep working. Missing means `true`.
+  reference it keep working (a deleted one doesn't). Missing means `true`.
 - **version**: Goes up by one with every successful raster upload. The frontend adds
   it to tile URLs (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
   If a version or calculation field changes during an open analysis, the browser
@@ -157,6 +158,15 @@ Each country's `index.json` is a list with one entry per layer:
 - **references**: http(s) links shown with the layer.
 - **available_countries_codes**: only in the flat layout, the countries the layer
   covers. In the per-country layout the folder says it.
+
+The list may also hold **tombstones**, `{"id": 4, "deleted": true}`, which the admin
+leaves in place of a layer it deletes (see [Deleting a layer](#deleting-a-layer)). An
+entry with a `deleted` key is a tombstone, never a layer: a valid one has `deleted`
+equal to the JSON `true` and a non-negative integer `id`. An invalid one is logged as
+an error naming its position, and its integer id, if any, is still taken. Other keys on
+a tombstone are ignored, but the admin never writes any. No route lists or resolves a
+tombstone, and a live entry that repeats a tombstone's id (a hand edit) is left out
+and logged too: a deleted id never comes back.
 
 The four coverage and dataset fields are the evidence the due-diligence report cites
 for a layer, the same in every language. Each one is `null` when the source doesn't
@@ -276,6 +286,8 @@ runs once per release, so no country's admin has to type the periods:
   are never written back). A second run changes nothing.
 - **Dataset fields are not derived.** `dataset_version` and `dataset_release_date`
   stay a manual step in the layer form.
+- **Deleted layers are kept as they are.** A tombstone is written back unchanged,
+  without a warning, so the command never frees a deleted id.
 
 ```sh
 # in apps/api, on a local layers root (flat or per-country)
@@ -1487,17 +1499,16 @@ A country's admin can delete a **custom** field it no longer needs. `region`,
   empties the share first. A seed is an environment reset, not an edit, so that is
   accepted.
 
-**Categories follow the same convention, and layers will.** A deleted category
-becomes `{"id": "<its id>", "deleted": true}` in `categories.json` (see
-[Deleting a category](#deleting-a-category)). When layers (`index.json`) gain
-deletion, a deleted layer becomes the same object with its integer id. The same rules
-hold in the three files: an entry is a tombstone if and only if it has a `deleted`
-key, `deleted` is strictly `true`, other keys on a tombstone are ignored, an id
-appears once per file whether live or deleted, the validated read leaves tombstones
-out of every public route, admin listing and lookup by id (a deleted layer id will
-resolve like an unknown one), every id the API assigns counts them as taken (the
-next layer id will be computed over tombstones too), every write keeps them, and no
-route undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
+**Categories and layers follow the same convention.** A deleted category becomes
+`{"id": "<its id>", "deleted": true}` in `categories.json` (see
+[Deleting a category](#deleting-a-category)), and a deleted layer the same object
+with its integer id in `index.json` (see [Deleting a layer](#deleting-a-layer)). The
+same rules hold in the three files: an entry is a tombstone if and only if it has a
+`deleted` key, `deleted` is strictly `true`, other keys on a tombstone are ignored, an
+id appears once per file whether live or deleted, the validated read leaves tombstones
+out of every public route, admin listing and lookup by id (a deleted layer id resolves
+like an unknown one), every id the API assigns counts them as taken (the next layer id
+is computed over tombstones too), every write keeps them, and no route undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
 states it once for the three files.
 
 ## Managing layers in the admin
@@ -1517,6 +1528,8 @@ The admin shows and changes only that country's layers. Then:
   its category is enabled and valid. An
   unpublished layer's Raster section ends with a "Publish layer" step; the layers
   list also publishes and hides layers.
+- **Delete it**: once hidden, from the layers list, with its rasters and texts (see
+  [Deleting a layer](#deleting-a-layer)).
 - **Edit it**: fields and metadata can be changed at any time, and the change is live
   immediately. Changing `pixel_size` is rejected if it disagrees with the current
   raster. A published layer can't move to another category: hide it first. The id,
@@ -1562,8 +1575,6 @@ The admin shows and changes only that country's layers. Then:
   in the index and its value, because the new layer's id could clash with it once it
   is repaired (`"3"` becoming `3`). Fix the entry in `index.json` first.
 
-Layers can't be deleted, only hidden. That keeps ids and past results stable.
-
 A country appears on the app's start page once it has at least one layer that
 `GET /maps` offers: published, with an enabled and valid category, years that fit it,
 index fields of valid types and values (including the coverage and dataset fields),
@@ -1572,6 +1583,79 @@ and its raster.
 GFW and TMF were migrated as one copy per country. The copies are independent: when a
 new GFW year comes out, each country's admin uploads it to their own copy, and
 editing one country's metadata doesn't change the others.
+
+### Deleting a layer
+
+A country's admin can delete a layer it no longer needs, a test layer or an abandoned
+one, once it is **hidden**. Each row of the layers list has a pencil icon, which opens
+the layer editor, and a trash icon, which deletes the layer after a confirmation
+(`ConfirmDeleteModal`): "Delete the layer GFW 2023?", saying that the layer, its
+raster and its texts are deleted, that no new layer will use its id again, and that it
+can't be undone. Only "Delete" calls the API. The trash icon is off while the layer is
+published, with "Hide it to be able to delete it." under the icons, and while its
+publish switch or another deletion is running. The layer editor has no delete.
+
+`DELETE /admin/layers/{id}` deletes it and returns the country's layers, in the same
+shape as `GET /admin/layers`. It refuses:
+
+| Status | When |
+|---|---|
+| 409 | The layer is published: "Layer 4 is published: hide it before deleting it". |
+| 409 | A raster is being uploaded for that layer, from the moment its body starts streaming until the job ends: "A raster is being uploaded for layer 4; wait for it to end". An upload for another layer doesn't block it. |
+| 404 | The id is unknown, belongs to another country or is already deleted. |
+
+What a deletion does:
+
+- **The entry becomes a tombstone**, in place: `{"id": 4, "deleted": true}` replaces
+  the whole entry. No route undoes it: to have the layer again, create a new one and
+  upload its raster.
+- **The id stays reserved forever.** Analyses, tiles, report images and reports refer
+  to a layer by its country and id, so a new layer gets the highest id plus one,
+  deleted ones included. The admin doesn't list reserved ids.
+- **Its files are removed** from the country's folder, after the index is written:
+  - every raster version of its stem, `<stem>-v<N>.tif` (see
+    [What happens to an upload](#what-happens-to-an-upload)), not only the current
+    one. When another layer of the country has the same stem (possible after the
+    per-country migration), only the layer's own `raster_filename` goes;
+  - its attributes and considerations files, in `es` and `en`;
+  - never a file that another layer of the country names.
+
+  A file the share refuses to remove (a tile being served can hold a raster open on
+  SMB) stays behind, and the deletion still succeeds. The API logs an error naming the
+  layer, the country and the files (`Layer 4 of CO was deleted, but these files are
+  left on the share: layer-4-v2.tif`); nothing points at them, and the operations team
+  removes them by hand. Every deletion logs `Admin deleted layer 4 in CO`.
+- **Readers never see it.** `GET /maps`, `GET /countries`, `GET /admin/layers`, every
+  lookup by id (analyses, tiles, report images and the admin routes), the categories'
+  layer counts and `countries list` leave it out. Its category loses one layer, so a
+  category whose last layer is deleted can be deleted in turn
+  ([Deleting a category](#deleting-a-category)).
+- **Writes keep it.** Every writer of `index.json` (creating, editing, publishing,
+  activating a raster, `countries add`, the [coverage periods
+  command](#filling-coverage-periods-from-the-years)) starts from the stored entries,
+  tombstones included. The store refuses a write that would drop one, and the admin
+  route answers 500 without writing anything: that is a bug in the writer, never user
+  input. `countries add` treats an index holding only tombstones as data, not as an
+  empty folder.
+
+**What a tab opened before the deletion sees.** Nothing about it is stored on the
+server, and downloaded reports and exports don't change. The tab keeps its results;
+the layer's tiles and report images answer 404 (the PDF leaves out a missing image),
+and a new analysis that names the layer answers 400 (`Unknown layers for CO: [4]`)
+for the whole request, rather than a partial result that would hide the problem.
+Reloading the page drops the layer.
+
+**A reseed forgets the reservations**, as for fields and categories: the tombstones
+live only on the share, and `tools/layers-ops/layers-ops.sh <env> seed` rebuilds it
+from Git, which has none. A layer deleted by mistake, with its files, only comes back
+from a share snapshot.
+
+**Rolling back over a tombstone.** The release before layer deletion reads a tombstone
+as a layer whose index fields are invalid (`invalid_fields`: it has no `pixel_size`).
+It stays hidden from `GET /maps`; the admin lists it, but editing, publishing it and
+uploading its raster answer 400; an analysis that names it gives each farm `null`; and
+creating a layer still counts its id. Nothing answers 500, and the other layers keep
+working.
 
 ## Countries
 
@@ -1637,8 +1721,9 @@ warning `no_positive_pixels`.
    for the seeded ones (e.g. `gfw`). A new layer's first raster is `v1`, because the
    layer is created at version 0.
 
-Rasters are never overwritten: previous versions stay on the share. The admin has no
-rollback button; to go back, point the layer's `raster_filename` in `index.json` at
+Rasters are never overwritten: previous versions stay on the share until the layer
+is deleted, which removes them all (see [Deleting a layer](#deleting-a-layer)). The
+admin has no rollback button; to go back, point the layer's `raster_filename` in `index.json` at
 the older file, or restore it from a share snapshot.
 
 Only one upload is processed at a time. A large raster takes about a minute
