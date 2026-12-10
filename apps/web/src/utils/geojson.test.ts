@@ -18,7 +18,10 @@ import {
 } from "@/test/factories";
 import type { FarmData } from "@/interfaces/Farm";
 import type { UploadField } from "@/interfaces/UploadField";
+import geoReservedNames from "@/test/fixtures/geoReservedNames.json";
 import { defaultUploadFields } from "@/test/uploadFields";
+import commonEn from "@/locales/en/common.json";
+import commonEs from "@/locales/es/common.json";
 import type { GeoJsonFeature } from "@/hooks/useGeoJsonDownload";
 import {
   generateGeoJsonFarmsDataWithLayerAnalysis,
@@ -297,6 +300,32 @@ describe("generateGeoJsonFarmsDataWithPolygonsValidation", () => {
     );
     expect(data.type).toBe("FeatureCollection");
     expect(data.features.map((f) => f.properties.status)).toEqual(["NOT_VALID", ""]);
+  });
+});
+
+describe("the names the exports write on their own", () => {
+  // The field admin (API) refuses labels and keys equal to these names.
+  it("match the properties the API reserves", () => {
+    const farm = makeFarm({
+      id: "F01",
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+      association: "Cooperativa del Sur",
+    });
+    const [feature] = generateGeoJsonFarmsDataWithPolygonsValidation(
+      [farm],
+      makeValidationResults({ F01: FarmValidationStatus.VALID }),
+      defaultUploadFields
+    ).features;
+    expect(Object.keys(feature.properties).sort()).toEqual(
+      geoReservedNames.geoJsonExportProperties
+    );
+  });
+
+  it("match the results comment headers the API reserves", () => {
+    expect({
+      es: commonEs.layerResults.commentHeader,
+      en: commonEn.layerResults.commentHeader,
+    }).toEqual(geoReservedNames.resultCommentHeaders);
   });
 });
 

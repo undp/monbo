@@ -609,7 +609,10 @@ of the share:
   - `id`, its key: lowercase letters, digits and `_`, starting with a letter, at most
     10 characters, and none of `id`, `area`, `country`, `croptype`, `documents`,
     `producer`, `production` or `region` (the web matches template headers
-    case-insensitively, so a key can't collide with a core or builtin column);
+    case-insensitively, so a key can't collide with a core or builtin column). The
+    file accepts any other key, but the admin never makes one equal to a name the geo
+    file reader or the exports already use (`cultivo`, `status`, `comentario`: see
+    [Managing fields in the admin](#managing-fields-in-the-admin));
   - `type`: `text`, `number`, `date` or `link`;
   - `label`: `es` and `en`, 1 to 60 characters each;
   - `example` (optional): `es` and `en`, 1 to 100 characters each;
@@ -898,7 +901,10 @@ the first one with a value wins.
   (`"1200.5"`) is read as a number, whatever the page language.
 - **A fixed name always wins.** The ID, the country and the core, region, association
   and document names are claimed first, disabled ones included, so a custom key or
-  label equal to one of them (`cultivo`, `cantidad`) never takes that attribute.
+  label equal to one of them (`cultivo`, `cantidad`) never takes that attribute. The
+  field admin therefore refuses such a label and never makes such a key (see
+  [Managing fields in the admin](#managing-fields-in-the-admin)); only a hand-written
+  `fields.json`, or one saved before that rule, can still have one.
 
 A required attribute a feature lacks, custom fields included, is missing data: the
 row's warning icon and the file's "missing data" summary, which names the field by its
@@ -1066,9 +1072,16 @@ farm columns of the country's generated method 1 template: `exportColumns` in
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
   analysed layer.
+- **The results comment** (stage 2 only, see "Result comments in the downloads" in
+  `docs/architecture.md`) is one last column of `step2-results.xlsx`, after the
+  columns an upload reads and the layer columns, headed
+  `common:layerResults:commentHeader` («Comentario» / «Comment») and empty for a farm
+  without a comment. It is there only when at least one exported farm has a comment.
 - **It uploads again** as method 1 with the same farms and the same custom values:
   the reader matches the country's labels, and the export writes every column the
-  template marks as required. A file exported before an admin added a required field
+  template marks as required. The comment and the validation columns are not read
+  back, because the field admin keeps every custom field's key and labels off their
+  headers (see [Managing fields in the admin](#managing-fields-in-the-admin)). A file exported before an admin added a required field
   doesn't have that column, so it gets the reader's missing-column problem.
 
 **The GeoJSON exports** (stage 1's `step1-results.geojson`, stage 2's
@@ -1087,8 +1100,17 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
   is not written, even when it is required, so such a GeoJSON can't carry it back;
   the Excel can.
 - **Documents never go in the GeoJSON**, as before.
-- **The export's own properties win.** Stage 1's `status` and stage 2's layer results
-  are spread after the farm's, so a custom key equal to one of them is overwritten.
+- **The results comment** of a farm that has one is one more property of the stage 2
+  and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
+  results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A
+  farm without a comment has no such property.
+- **The export's own properties win.** Stage 1's `status`, stage 2's layer results
+  and the comment are spread after the farm's, so a custom key equal to one of them is
+  overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`,
+  a core property or the comment header, nor accepts a label equal to one, so a
+  re-upload never reads the comment as a custom field. The layer result names come
+  from the category and layer names, so no fixed list reserves them; a key (lowercase
+  ASCII, at most 10 characters) can't plausibly equal one.
 
 **A GeoJSON export uploads again** as method 2, with the custom values it carries:
 the geo file reader reads a custom field by its key (see
@@ -1127,8 +1149,10 @@ a field of that country answers 404.
   ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
   `field` when the label has no letter to start one with. A key that is reserved, is a
   core or builtin id in any case, is already in the file (disabled fields included),
-  or equals another field's Spanish or English label as the Excel reader compares
-  headers, gets `_2`, `_3`..., with the base shortened to stay within 10 characters.
+  equals another field's Spanish or English label as the Excel reader compares
+  headers, or equals one of the reserved geo and export names below, gets `_2`,
+  `_3`..., with the base shortened to stay within 10 characters ("Cultivo." →
+  `cultivo_2`, "Status:" → `status_2`, "Comentarios" → `comentar_2`).
   The response (201) returns the field with its key.
 - `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
   `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
@@ -1157,6 +1181,8 @@ wrong, when:
 | Create, or set or restore a label | the label is one of the fixed headers the Excel reader always recognizes, unless it belongs to the field's own column (`region` may be "Región"). The message names the field that owns it |
 | Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
 | Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
+| Create, or set or restore a label | the label is a name the geo file reader reads for a fixed column (its GeoJSON name, Shapefile name or alias: `productionDate`, `CANTIDAD`, `ProducerName`), unless it belongs to the field's own column (`association` may be "ASOCIACION"). The message names the field that owns it |
+| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the results comment header («Comentario», «Comment») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
 | Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
 | Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
 
@@ -1175,9 +1201,27 @@ reader compares headers, ignoring case, surrounding spaces and repeated inner sp
 (`_normalized`). A line break is refused because the reader splits a header by lines.
 The fixed headers are `READER_HEADER_NAMES` in `apps/api/app/modules/admin/fields.py`,
 which must equal the web's `headerKeywordsMappings`: an API test and a web test check
-both against `apps/web/src/test/fixtures/readerHeaderNames.json`. The rules apply only
-to the admin's writes: a label already stored, or a hand-written `fields.json`, is not
-rejected until that label is edited.
+both against `apps/web/src/test/fixtures/readerHeaderNames.json`.
+
+The geo file reader claims its fixed names first too (see
+[In the geo file reader](#in-the-geo-file-reader)), so a custom field named like one is
+never read from a geo file, and a required one fails every geo file. The exports write
+their own properties and columns over or beside the farm's, so a custom field named
+like the comment or a validation column would read it back when the export is
+uploaded again. Those names are `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`,
+`RESULT_COMMENT_HEADERS` and `VALIDATION_EXPORT_HEADERS` in the same file; an API test
+and web tests check them, and the web's `geoAttributeMappings`, stage 1 GeoJSON
+properties, `commentHeader` and validation headers, against
+`apps/web/src/test/fixtures/geoReservedNames.json`. A name added on the web fails a
+web test until the fixture changes, and then the API test until the API reserves it.
+They are not in `RESERVED_CUSTOM_KEYS`, because that list also validates the stored
+file.
+
+The rules apply only to the admin's writes: a label already stored, or a hand-written
+`fields.json`, is not rejected. An edit that sends the field's stored label again (both
+languages equal as the reader compares) doesn't check it, so a saved field that now
+conflicts can still change its flags or example; a label that differs in either
+language is checked in full.
 
 **How a write touches the file.** Every write is one read-modify-write under the
 store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.py`):
