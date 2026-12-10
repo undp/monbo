@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useId, useRef } from "react";
 import { Box, Button, CircularProgress } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { useTranslation } from "react-i18next";
@@ -27,15 +27,22 @@ interface Props {
  */
 export const ConfirmDeleteModal: React.FC<Props> = ({
   open,
-  title,
-  description,
-  children,
+  title: openTitle,
+  description: openDescription,
+  children: openChildren,
   pending,
   onCancel,
   onConfirm,
 }) => {
   const { t } = useTranslation();
   const descriptionId = useId();
+  // MUI keeps the dialog mounted while it fades out, and the page has already cleared
+  // what it was deleting by then: keep showing what was last shown while open.
+  const lastShown = useRef({ title: openTitle, description: openDescription, children: openChildren });
+  if (open) {
+    lastShown.current = { title: openTitle, description: openDescription, children: openChildren };
+  }
+  const { title, description, children } = lastShown.current;
 
   const handleClose = () => {
     if (pending) return;

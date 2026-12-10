@@ -75,4 +75,31 @@ describe("ConfirmDeleteModal", () => {
     expect(document.getElementById(describedBy)?.textContent).toBe("This can't be undone.");
     expect(screen.getByText("Layer 1")).toBeTruthy();
   });
+
+  it("keeps showing what it last showed while it fades out after closing", async () => {
+    const i18n = await createTestI18n("en");
+    const tree = (open: boolean, title: string, description: string, children?: React.ReactNode) => (
+      <ThemeProvider theme={theme}>
+        <I18nextProvider i18n={i18n}>
+          <ConfirmDeleteModal
+            open={open}
+            title={title}
+            description={description}
+            pending={false}
+            onCancel={vi.fn()}
+            onConfirm={vi.fn()}
+          >
+            {children}
+          </ConfirmDeleteModal>
+        </I18nextProvider>
+      </ThemeProvider>
+    );
+    const { rerender } = render(tree(true, "Delete the field X?", "Its key stays reserved.", <p>Layer 1</p>));
+    await screen.findByRole("dialog", { name: "Delete the field X?" });
+    rerender(tree(false, "", ""));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(dialog.textContent).toContain("Delete the field X?");
+    expect(dialog.textContent).toContain("Its key stays reserved.");
+    expect(dialog.textContent).toContain("Layer 1");
+  });
 });
