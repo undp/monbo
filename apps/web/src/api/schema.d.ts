@@ -109,8 +109,9 @@ export interface paths {
         /**
          * Reorder Fields
          * @description Store the fields in `order`: the key of every field of the country, core and
-         *     builtin included, enabled or not, each exactly once. 400 naming the keys that are
-         *     missing, unknown or repeated.
+         *     builtin included, enabled or not, each exactly once; deleted fields are not part
+         *     of it (their keys are unknown) and keep their place after the others. 400 naming
+         *     the keys that are missing, unknown or repeated.
          */
         put: operations["reorder_fields_admin_fields_put"];
         /**
@@ -118,8 +119,10 @@ export interface paths {
          * @description Create a custom field in the session's country, enabled, not required, in the
          *     report and at the end of the list. The API makes its permanent key from the
          *     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-         *     `_2`, `_3`... when it is reserved, the country already uses it (disabled
-         *     fields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.
+         *     `_2`, `_3`... when it is reserved, the country already uses it (disabled and
+         *     deleted fields included) or it equals another field's label, as the reader
+         *     compares. 400 at the 10th custom field plus one or a repeated label; deleting a
+         *     field frees a place.
          */
         post: operations["create_field_admin_fields_post"];
         delete?: never;
@@ -148,7 +151,15 @@ export interface paths {
          */
         put: operations["update_field_admin_fields__key__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Field
+         * @description Delete a custom field. Its entry becomes a tombstone that keeps the key reserved
+         *     forever, so no later field gets it; its labels are free again and the deletion
+         *     frees a place under the 10 custom fields. Returns the country's fields, like a
+         *     reorder. A core field is 400, a builtin one is 400 too (disable it instead), and
+         *     a key the country doesn't have, or has already deleted, is 404.
+         */
+        delete: operations["delete_field_admin_fields__key__delete"];
         options?: never;
         head?: never;
         /**
@@ -2471,6 +2482,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_field_admin_fields__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
                 };
             };
             /** @description Validation Error */

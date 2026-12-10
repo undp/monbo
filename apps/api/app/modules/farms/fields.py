@@ -32,11 +32,15 @@ def _is_blank(value: Any) -> bool:
 
 
 def validate_farm_fields(
-    farm: InputFarmData, fields: list[dict], locale: str
+    farm: InputFarmData,
+    fields: list[dict],
+    locale: str,
+    deleted_keys: frozenset[str] = frozenset(),
 ) -> FarmFields:
     """
     Checks a farm against its country's effective fields and drops the values of the
-    disabled ones. Raises HTTPException (400) naming the farm and the field at the
+    disabled ones and of the deleted ones (`deleted_keys`, so a tab opened before a
+    deletion still uploads). Raises HTTPException (400) naming the farm and the field at the
     first problem: too many or unknown `attributes` first, then each field in the
     country's order (required, length, type).
     """
@@ -62,7 +66,7 @@ def validate_farm_fields(
             ),
         )
     for key in sent:
-        if key not in custom_keys:
+        if key not in custom_keys and key not in deleted_keys:
             raise HTTPException(
                 status_code=400,
                 detail=(f"Farm {farm_id}: unknown attribute {repr(key)[:MAX_ECHOED]}."),

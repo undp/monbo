@@ -596,7 +596,8 @@ of the share:
   {"id": "lote", "type": "text",
    "label": {"es": "N° de lote", "en": "Lot number"},
    "example": {"es": "L-204", "en": "L-204"},
-   "enabled": true, "required": false, "in_report": true}
+   "enabled": true, "required": false, "in_report": true},
+  {"id": "certificac", "deleted": true}
 ]
 ```
 
@@ -619,6 +620,15 @@ of the share:
   - `label`: `es` and `en`, 1 to 60 characters each;
   - `example` (optional): `es` and `en`, 1 to 100 characters each;
   - `enabled`, `required` and `in_report`, defaulting to `true`, `false` and `true`.
+- **An entry with a `deleted` key is a tombstone**, what the admin leaves in place of
+  a custom field it deletes: `{"id": "<key>", "deleted": true}`. `deleted` must be the
+  JSON `true` (`"true"`, `1` or `false` make the file invalid, so a hand edit can't
+  half-delete a field), and `id` must be a valid custom key: a core or builtin id is
+  an error ("a core or builtin field can't be deleted"). A tombstone is not a field:
+  `GET /fields`, the admin and every reader leave it out, it doesn't count toward the
+  10 custom fields, and its key stays reserved forever (see
+  [Deleting a field](#deleting-a-field)). Other keys on it are ignored, but the admin
+  never writes any.
 - **Values are strict:** `"true"` or `1` is not a flag. Unknown keys are ignored, so a
   file written by a later release still loads.
 - **Core and builtin fields the file doesn't list** are appended after the listed
@@ -662,8 +672,9 @@ default configuration, when any of these holds:
 
 - it is not valid JSON (or not UTF-8), or not a list;
 - an entry breaks a rule above;
-- an `id` appears more than once;
-- it has more than 10 custom entries, disabled ones included.
+- an `id` appears more than once, tombstones included (a deleted key can't come back
+  as a live field by hand either);
+- it has more than 10 custom entries, disabled ones included and tombstones not.
 
 Dropping only the bad entry would silently change the country's template, so one typo
 resets the whole country, core fields included (they look the same either way). The
@@ -720,7 +731,10 @@ build-time `NEXT_PUBLIC_GET_FIELDS_URL` overrides it.
 **Rolling back** to a release without upload fields needs nothing: older releases
 never read `fields.json`. An API older than the file it reads ignores keys it doesn't
 know, but a `type` value it doesn't know makes the file invalid, so that country gets
-the default until the file is fixed or the newer release is back.
+the default until the file is fixed or the newer release is back. The same goes for a
+tombstone read by an API from before field deletion: it reads as a custom entry
+without `type` or `label`, the file is invalid and the country gets the default, never
+the deleted field back.
 
 ### Validating uploaded farms
 
@@ -753,7 +767,8 @@ rejected before it is read.
 these:
 
 - `attributes` has more than 10 entries (the custom-field limit), or a key that is
-  not one of the country's custom fields;
+  not one of the country's custom fields and was never one (a deleted key is not
+  unknown, see below);
 - a builtin field the country made required is empty: `region` or `association`
   missing or blank, or `documents` an empty list;
 - a required custom field is empty;
@@ -770,6 +785,13 @@ the whole value.
 without checking their links, and a disabled custom key is left out of `attributes`.
 A template downloaded before an admin disabled a field therefore still uploads, and
 the field can't reach the report.
+
+**A deleted field is dropped the same way.** A key the country deleted
+(`FieldsFile.deleted_keys`, read from its tombstones) is left out of `attributes`
+without an error, so a tab opened before the deletion, which still sends the field,
+still uploads. The web side needs nothing: a template column of a field the country
+no longer has is a header nobody claims, and the reader ignores it (see
+[In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
 
 The core fields don't change: `producerName`, `productionQuantity`,
 `productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
@@ -848,7 +870,8 @@ first claim winning:
 
 Case, surrounding spaces and repeated inner spaces don't matter, and a header that
 holds both languages, one per line, matches by either line. A header nobody claims,
-and the column of a disabled field, are ignored.
+the column of a disabled field and the column of a deleted one (a template
+downloaded before the deletion) are ignored.
 
 - **Required columns** are the core ones the template marks for its variant plus each
   enabled builtin or custom field whose `required` is true (`documents`: any document
@@ -1237,8 +1260,8 @@ a field of that country answers 404.
   request takes no key. The API makes the permanent key from the Spanish label
   ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
   `field` when the label has no letter to start one with. A key that is reserved, is a
-  core or builtin id in any case, is already in the file (disabled fields included),
-  equals another field's Spanish or English label as the Excel reader compares
+  core or builtin id in any case, is already in the file (disabled and deleted fields
+  included), equals another field's Spanish or English label as the Excel reader compares
   headers, or equals one of the reserved geo and export names below, gets `_2`,
   `_3`..., with the base shortened to stay within 10 characters ("Cultivo." →
   `cultivo_2`, "Status:" → `status_2`, "Comentarios" → `comentar_2`).
@@ -1254,18 +1277,25 @@ a field of that country answers 404.
   brings them back.
 - `PUT /admin/fields` with `{"order": [...]}` stores the fields in that order. The list
   names every field of the country, core, builtin and custom, enabled or not, each
-  exactly once. The order lives on the collection, not on `/admin/fields/order`,
-  because `order` is a valid custom key.
+  exactly once. A deleted field is not part of it (its key is unknown) and its
+  tombstone keeps its place after the live fields. The order lives on the collection,
+  not on `/admin/fields/order`, because `order` is a valid custom key.
+- `DELETE /admin/fields/{key}` deletes a custom field (see
+  [Deleting a field](#deleting-a-field)) and returns the country's fields, in the
+  same shape as `GET /admin/fields`. A key the country doesn't have, or has already
+  deleted, answers 404.
 
-**A field never changes identity.** Its key and type are fixed at creation, there is
-no delete (disable it instead), and a core field only moves: saved templates and
-reports refer to the keys. The API answers 400, with a message that names what is
+**A field never changes identity.** Its key and type are fixed at creation, and a
+core field only moves: saved templates and reports refer to the keys. A builtin field
+is only disabled; a custom field is disabled or deleted, and a deleted key is never
+given to another field. The API answers 400, with a message that names what is
 wrong, when:
 
 | Action | Refused when |
 |---|---|
 | Edit, enable or disable | the field is core ("only its position can change") |
-| Create | the country already has 10 custom fields, disabled ones included |
+| Create | the country already has 10 custom fields, disabled ones included (deleted ones don't count) |
+| Delete | the field is core ("only its position can change") or builtin ("disable it instead") |
 | Create, or set or restore a label | the Spanish or English label has a line break ("A label can't have a line break") |
 | Create, or set or restore a label | the label is one of the fixed headers the Excel reader always recognizes, unless it belongs to the field's own column (`region` may be "Región"). The message names the field that owns it |
 | Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
@@ -1316,7 +1346,9 @@ language is checked in full.
 store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.py`):
 
 - The entries the write doesn't touch, and the unknown keys of the one it does, stay
-  exactly as stored.
+  exactly as stored. That includes every tombstone: a write starts from the raw
+  entries (`_read_fields_entries`), never from the validated list, which has no
+  tombstones, so no later create, edit, toggle or reorder frees a deleted key.
 - Core and builtin fields the file doesn't list are written explicitly, in default
   order, where readers already put them. The first write to a country without a file
   therefore stores all eleven, and a new custom field lands after them.
@@ -1325,25 +1357,36 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   share.
 - The store never writes a file its own validation would reject, and `GET /fields`
   returns the new configuration on the next call.
-- The log line (`Admin created field <key> in <CC>`) names only the key and the
-  country, never a label or an example.
+- The log line (`Admin created field <key> in <CC>`, `Admin deleted field <key> in
+  <CC>`) names only the key and the country, never a label or an example.
 
 **The Fields page** sits after Categories in the admin sidebar:
 
 - One row per field, in order: its label in the admin's language, its kind (Core,
-  Built-in or New, and a new field's type and key), up and down arrows, and switches
-  for enabled, required and in the report. An arrow moves the field one place and
-  sends the whole order.
+  Built-in or New, and a new field's type and key), up and down arrows, switches
+  for enabled, required and in the report, a pencil icon to edit the field and, on a
+  new field's row only, a trash icon to delete it. An arrow moves the field one place
+  and sends the whole order. Each icon is named, as its accessible name and its
+  tooltip, by the action and the field ("Edit Certificación RFA", "Delete
+  Certificación RFA").
 - A control that can't be used says why, as text under it: a core field's switches
-  and edit button ("The app needs this field: you can only change its position."),
+  and pencil ("The app needs this field: you can only change its position."),
   the required and report switches of a disabled field ("Enable the field to change
   this."), and editing `documents` (its column names are fixed).
 - "New field" opens a dialog with the Spanish and English names, the type (each one
   explained) and an optional example, in both languages or neither. It says the key
   is made from the Spanish name and that the key and the type are permanent. At the
   limit it is off and says that the 10 count disabled fields.
-- "Edit" offers a new field's names and example, and shows its type and key as
+- The pencil offers a new field's names and example, and shows its type and key as
   fixed. On `region` and `association` it offers only the names.
+- The trash icon opens a confirmation ("Delete the field Certificación RFA?") that
+  says the template, the upload, the report and the exports stop asking for and
+  showing the field, that its key stays reserved, and that it can't be undone. Only
+  "Delete" calls the API; "Cancel", Escape, the backdrop and the close button don't,
+  and the focus starts on "Cancel". While the deletion runs both buttons are off and
+  the dialog doesn't close. The page then shows the list the API returns, or the
+  API's reason when it refuses; a field already deleted in another tab (404) reloads
+  the list.
 - Each switch sends only its own flag, and the dialog sends only the names and the
   example, a builtin's names only when they changed. Saving untouched therefore never
   stores a default label as an override, nor a disabled field's effective `false`
@@ -1354,6 +1397,49 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
 - A fixed note says that changes apply to whoever opens or reloads Monbo: a public
   tab already open keeps the previous fields until it is reloaded, because the web
   fetches a country's fields once per tab (see [`GET /fields`](#get-fields)).
+
+### Deleting a field
+
+A country's admin can delete a **custom** field it no longer needs. `region`,
+`association` and `documents` can only be disabled, and a core field only moves.
+
+- **The entry becomes a tombstone**, in place: `{"id": "certificac", "deleted":
+  true}` replaces the whole field, label, type and example included. Nothing else of
+  the field is kept, and no route undoes it: to have the data again, create a new
+  field.
+- **The key stays reserved forever.** Keys come from the Spanish label, so a deletion
+  that left no trace would give the same key to the next field with the same label,
+  and a file that carries the old field by its key (a GeoJSON export) would read as
+  the new field. With the tombstone,
+  "Certificación RFA" after deleting `certificac` gets `certific_2`. The admin
+  doesn't list reserved keys.
+- **The labels are free again.** A new field may take the deleted one's names. An
+  Excel downloaded before the deletion then reads that column as the new field, which
+  is accepted: the same label means the same data, and the new field's type check
+  still applies.
+- **It frees a place** under the 10 custom fields: tombstones don't count.
+- **Readers never see it.** `GET /fields`, `GET /admin/fields` and the field lookups
+  of every admin route leave it out (an edit, toggle or delete of a deleted key is a
+  404), so the template, the examples, the readers, the manual form, the farm details,
+  the report and the exports drop the field on their next load of the country's
+  fields. `POST /farms/parse` drops a deleted key's values instead of answering 400
+  (see [Validating uploaded farms](#validating-uploaded-farms)), so a tab opened
+  before the deletion still uploads; the field just doesn't reach the report.
+- **A reseed forgets the reservations.** The tombstones live only on the share, the
+  repository's files never have one, and `tools/layers-ops/layers-ops.sh <env> seed`
+  empties the share first. A seed is an environment reset, not an edit, so that is
+  accepted.
+
+**The same convention will cover categories and layers.** When categories
+(`categories.json`) and layers (`index.json`) gain deletion, a deleted entry becomes
+`{"id": <its id>, "deleted": true}` with the id's own type (a category id string, a
+layer id integer), and the same rules hold: `deleted` is strictly `true`, an id
+appears once per file whether live or deleted, the validated read leaves tombstones
+out of every public route, admin listing and lookup by id (a deleted layer id
+resolves like an unknown one), every id the API assigns counts them as taken (the
+next layer id is computed over tombstones too), every write keeps them, and no route
+undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
+states it once for the three files.
 
 ## Managing layers in the admin
 

@@ -271,6 +271,96 @@ class TestAllOrNothing:
         assert len(caplog.records) == 1
 
 
+def tombstone(key: str = "certificac") -> dict:
+    return {"id": key, "deleted": True}
+
+
+class TestTombstones:
+    def test_a_tombstone_is_not_a_field_and_reserves_its_key(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region"}, tombstone(), custom()])
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
+        assert "certificac" not in ids(read.fields)
+        assert ids(read.fields)[:2] == ["region", "lote"]
+        assert read.deleted_keys == {"certificac"}
+        assert "certificac" not in ids(get_fields("CO"))
+
+    def test_tombstones_do_not_count_toward_the_cap(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                *(custom(f"f{n}") for n in range(10)),
+                tombstone("gone1"),
+                tombstone("gone2"),
+            ],
+        )
+        read = country_root.store("CO").read_fields()
+        assert read.errors == [] and not read.is_default
+        assert read.deleted_keys == {"gone1", "gone2"}
+
+    def test_default_has_no_deleted_keys(self, country_root):
+        country_root.register("CO")
+        assert country_root.store("CO").read_fields().deleted_keys == frozenset()
+
+    @pytest.mark.parametrize(
+        ("entry", "message"),
+        [
+            ({"id": "certificac", "deleted": "true"}, "deleted"),
+            ({"id": "certificac", "deleted": False}, "deleted"),
+            ({"id": "region", "deleted": True}, "can't be deleted"),
+            ({"id": "producer", "deleted": True}, "can't be deleted"),
+            ({"id": "Bad Key", "deleted": True}, "id"),
+            ({"id": "area", "deleted": True}, "can't be deleted"),
+            ({"id": "country", "deleted": True}, "reserved"),
+            ({"deleted": True}, "id"),
+        ],
+    )
+    def test_invalid_tombstone_gives_the_default(self, country_root, entry, message):
+        country_root.register("CO")
+        write_fields(country_root, [custom(), entry])
+        read = country_root.store("CO").read_fields()
+        assert read.is_default and read.fields == DEFAULT_FIELDS
+        assert len(read.errors) == 1
+        assert message in read.errors[0]
+        assert read.errors[0].startswith("entry 1")
+
+    def test_tombstone_and_live_field_with_the_same_key(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [tombstone("lote"), custom()])
+        read = country_root.store("CO").read_fields()
+        assert read.is_default
+        assert any("repeated" in error for error in read.errors)
+
+    def test_update_fields_keeps_the_tombstone_in_place(self, country_root):
+        country_root.register("CO")
+        store = country_root.store("CO")
+        write_fields(country_root, [{"id": "region"}, tombstone(), custom()])
+
+        def mutate(raw):
+            return [
+                {**entry, "enabled": False} if entry["id"] == "region" else entry
+                for entry in raw
+            ]
+
+        file = store.update_fields(mutate)
+        written = json.loads((country_root.root / "CO" / "fields.json").read_text())
+        assert written[1] == tombstone()
+        assert written[0] == {"id": "region", "enabled": False}
+        assert file.deleted_keys == {"certificac"}
+
+    def test_country_fields_file_is_the_default_for_other_countries(self, country_root):
+        from app.modules.layers.store import get_layers_root
+
+        country_root.register("CO")
+        write_fields(country_root, [tombstone(), custom()])
+        root = get_layers_root()
+        assert root.country_fields_file("CO").deleted_keys == {"certificac"}
+        assert root.country_fields_file("ZZ").deleted_keys == frozenset()
+        assert root.country_fields("CO") == root.country_fields_file("CO").fields
+
+
 class TestCacheAndIo:
     def test_a_rewrite_is_picked_up(self, country_root):
         country_root.register("CO")

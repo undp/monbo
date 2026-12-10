@@ -905,6 +905,177 @@ class TestOrder:
         assert self.put_order(client, admin_headers, ["id"] * 65).status_code == 422
 
 
+class TestDelete:
+    @pytest.fixture
+    def with_field(self, client, admin_headers, colombia):
+        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+
+    def delete(self, client, headers, key="certificac"):
+        return client.delete(f"/admin/fields/{key}", headers=headers)
+
+    def test_deleting_leaves_a_tombstone_in_place(
+        self, client, admin_headers, colombia, with_field
+    ):
+        write_fields(colombia.root, [*stored(colombia.root), lote()])
+        response = self.delete(client, admin_headers)
+        assert response.status_code == 200
+        body = response.json()
+        assert "certificac" not in ids(body["fields"])
+        assert ids(body["fields"])[-1] == "lote"
+        assert body["isDefault"] is False
+        assert "certificac" not in ids(public_fields(client))
+        entries = stored(colombia.root)
+        position = [entry["id"] for entry in entries].index("certificac")
+        assert entries[position] == {"id": "certificac", "deleted": True}
+        assert entries[position + 1]["id"] == "lote"
+
+    @pytest.mark.parametrize("flags", [{"enabled": False}, {"required": True}])
+    def test_a_disabled_or_required_field_can_be_deleted(
+        self, client, admin_headers, colombia, flags
+    ):
+        write_fields(colombia.root, [lote(**flags)])
+        assert self.delete(client, admin_headers, "lote").status_code == 200
+        assert stored(colombia.root)[0] == {"id": "lote", "deleted": True}
+
+    @pytest.mark.parametrize("key", ["region", "association", "documents"])
+    def test_a_builtin_field_is_refused(self, client, admin_headers, colombia, key):
+        write_fields(colombia.root, [lote()])
+        before = raw_bytes(colombia.root)
+        response = self.delete(client, admin_headers, key)
+        assert response.status_code == 400
+        assert "disable" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_a_core_field_is_refused(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [lote()])
+        before = raw_bytes(colombia.root)
+        response = self.delete(client, admin_headers, "producer")
+        assert response.status_code == 400
+        assert "core" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_another_countrys_field_is_404(
+        self, client, admin_headers, colombia, country_root
+    ):
+        ecuador = country_root.root / "EC"
+        write_fields(ecuador, [lote("soloec")])
+        before = raw_bytes(ecuador)
+        assert self.delete(client, admin_headers, "soloec").status_code == 404
+        assert raw_bytes(ecuador) == before
+
+    def test_unknown_and_already_deleted_keys_are_404(
+        self, client, admin_headers, colombia, with_field
+    ):
+        assert self.delete(client, admin_headers, "ghost").status_code == 404
+        assert self.delete(client, admin_headers).status_code == 200
+        assert self.delete(client, admin_headers).status_code == 404
+
+    def test_a_deleted_field_cannot_be_edited(
+        self, client, admin_headers, colombia, with_field
+    ):
+        self.delete(client, admin_headers)
+        before = raw_bytes(colombia.root)
+        put = client.put(
+            "/admin/fields/certificac", json=update_body(), headers=admin_headers
+        )
+        patch = client.patch(
+            "/admin/fields/certificac", json={"enabled": True}, headers=admin_headers
+        )
+        assert (put.status_code, patch.status_code) == (404, 404)
+        assert raw_bytes(colombia.root) == before
+
+    def test_an_invalid_file_is_409_and_unchanged(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote(type="list")])
+        before = raw_bytes(colombia.root)
+        assert self.delete(client, admin_headers, "lote").status_code == 409
+        assert raw_bytes(colombia.root) == before
+
+    def test_it_needs_a_token(self, client, colombia):
+        assert client.delete("/admin/fields/lote").status_code == 401
+
+    def test_the_key_stays_reserved(self, client, admin_headers, colombia, with_field):
+        self.delete(client, admin_headers)
+        created = client.post(
+            "/admin/fields", json=create_body(), headers=admin_headers
+        )
+        assert created.status_code == 201
+        assert created.json()["id"] == "certific_2"
+
+    def test_the_labels_are_free_again(
+        self, client, admin_headers, colombia, with_field
+    ):
+        self.delete(client, admin_headers)
+        response = client.post(
+            "/admin/fields",
+            json=create_body("Certificación RFA"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+
+    def test_a_deletion_frees_a_place_under_the_cap(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [lote(f"f{n}") for n in range(10)])
+        full = client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        assert full.status_code == 400
+        assert self.delete(client, admin_headers, "f0").status_code == 200
+        created = client.post(
+            "/admin/fields", json=create_body(), headers=admin_headers
+        )
+        assert created.status_code == 201
+
+    def test_unrelated_writes_keep_the_tombstone(
+        self, client, admin_headers, colombia, with_field
+    ):
+        assert self.delete(client, admin_headers).status_code == 200
+        tombstone = {"id": "certificac", "deleted": True}
+        patched = client.patch(
+            "/admin/fields/region", json={"enabled": False}, headers=admin_headers
+        )
+        assert patched.status_code == 200
+        assert tombstone in stored(colombia.root)
+        created = client.post(
+            "/admin/fields", json=create_body("Otro"), headers=admin_headers
+        )
+        assert created.status_code == 201
+        assert tombstone in stored(colombia.root)
+        order = [f["id"] for f in public_fields(client)][::-1]
+        assert (
+            client.put(
+                "/admin/fields", json={"order": order}, headers=admin_headers
+            ).status_code
+            == 200
+        )
+        assert stored(colombia.root).count(tombstone) == 1
+
+    def test_reorder_after_a_deletion_keeps_the_tombstone_last(
+        self, client, admin_headers, colombia, with_field
+    ):
+        self.delete(client, admin_headers)
+        order = [f["id"] for f in public_fields(client)][::-1]
+        response = client.put(
+            "/admin/fields", json={"order": order}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        assert ids(response.json()["fields"]) == order
+        assert stored(colombia.root)[-1] == {"id": "certificac", "deleted": True}
+
+    def test_an_order_naming_the_deleted_key_is_400(
+        self, client, admin_headers, colombia, with_field
+    ):
+        self.delete(client, admin_headers)
+        before = raw_bytes(colombia.root)
+        order = [*(f["id"] for f in public_fields(client)), "certificac"]
+        response = client.put(
+            "/admin/fields", json={"order": order}, headers=admin_headers
+        )
+        assert response.status_code == 400
+        assert "unknown: certificac" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+
 class TestFileIntegrity:
     def test_unknown_keys_survive(self, client, admin_headers, colombia):
         write_fields(

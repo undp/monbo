@@ -940,12 +940,16 @@ class LayersRoot:
             if category["enabled"]
         ]
 
-    def country_fields(self, code: str) -> list[dict]:
-        """The upload fields of `code`, in order: the default configuration in the
-        flat layout and for a country that isn't registered or is disabled."""
+    def country_fields_file(self, code: str) -> FieldsFile:
+        """The upload fields file of `code`: the default configuration in the flat
+        layout and for a country that isn't registered or is disabled."""
         if code not in (self.enabled_countries() or set()):
-            return default_fields_file().fields
-        return self.country_store(code).read_fields().fields
+            return default_fields_file()
+        return self.country_store(code).read_fields()
+
+    def country_fields(self, code: str) -> list[dict]:
+        """The upload fields of `code`, in order."""
+        return self.country_fields_file(code).fields
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(

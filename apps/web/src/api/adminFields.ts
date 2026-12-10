@@ -43,3 +43,14 @@ export const reorderAdminFields = (token: string, order: string[]) =>
     method: "PUT",
     body: { order } satisfies components["schemas"]["FieldsOrderInput"],
   });
+
+/**
+ * Deletes a custom field and returns the country's list. 400 for a core or
+ * built-in field, 404 for an unknown or already deleted key, 409 as for
+ * `createAdminField`.
+ */
+export const deleteAdminField = (token: string, key: string) =>
+  request<AdminUploadFields>(`/fields/${encodeURIComponent(key)}`, {
+    token,
+    method: "DELETE",
+  });

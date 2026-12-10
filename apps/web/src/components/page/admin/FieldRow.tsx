@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Box, Button, Chip, FormControlLabel, FormHelperText, IconButton, Switch } from "@mui/material";
+import { Box, Chip, FormControlLabel, FormHelperText, IconButton, Switch } from "@mui/material";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -10,6 +10,7 @@ import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import type { UploadField } from "@/interfaces/UploadField";
 import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
+import { DeleteIconButton, EditIconButton } from "./AdminIconButtons";
 import { adminLanguage } from "./adminLayerText";
 import { FieldLocks, FILE_LOCK } from "./fieldRules";
 
@@ -25,6 +26,7 @@ interface Props {
   onToggleRequired: (required: boolean) => void;
   onToggleInReport: (inReport: boolean) => void;
   onEdit: () => void;
+  onDelete: () => void;
 }
 
 /** One upload field of the country: what it is, its position and its switches. */
@@ -39,6 +41,7 @@ export const FieldRow: React.FC<Props> = ({
   onToggleRequired,
   onToggleInReport,
   onEdit,
+  onDelete,
 }) => {
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
@@ -156,9 +159,12 @@ export const FieldRow: React.FC<Props> = ({
           t("admin:fields:row:inReport"),
           t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })
         )}
-        <Button size="small" onClick={onEdit} disabled={!!locks.edit || busy}>
-          {t("admin:fields:edit")}
-        </Button>
+        <Box sx={{ display: "flex", width: 80, flex: "none" }}>
+          <EditIconButton name={name} onClick={onEdit} disabled={!!locks.edit || busy} />
+          {field.kind === "custom" && (
+            <DeleteIconButton name={name} onClick={onDelete} disabled={!!locks.delete || busy} />
+          )}
+        </Box>
       </Box>
       {reasons.map((reason) => (
         <FormHelperText key={reason} sx={{ margin: 0, fontSize: 14 }}>

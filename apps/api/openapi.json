@@ -4215,7 +4215,7 @@
         ]
       },
       "post": {
-        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled\nfields included) or it equals another field's label, as the reader compares. 400 at the 10th custom field plus one or a repeated label.",
+        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled and\ndeleted fields included) or it equals another field's label, as the reader\ncompares. 400 at the 10th custom field plus one or a repeated label; deleting a\nfield frees a place.",
         "operationId": "create_field_admin_fields_post",
         "requestBody": {
           "content": {
@@ -4260,7 +4260,7 @@
         ]
       },
       "put": {
-        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once. 400 naming the keys that are\nmissing, unknown or repeated.",
+        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once; deleted fields are not part\nof it (their keys are unknown) and keep their place after the others. 400 naming\nthe keys that are missing, unknown or repeated.",
         "operationId": "reorder_fields_admin_fields_put",
         "requestBody": {
           "content": {
@@ -4306,6 +4306,53 @@
       }
     },
     "/admin/fields/{key}": {
+      "delete": {
+        "description": "Delete a custom field. Its entry becomes a tombstone that keeps the key reserved\nforever, so no later field gets it; its labels are free again and the deletion\nfrees a place under the 10 custom fields. Returns the country's fields, like a\nreorder. A core field is 400, a builtin one is 400 too (disable it instead), and\na key the country doesn't have, or has already deleted, is 404.",
+        "operationId": "delete_field_admin_fields__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field can't be disabled (400).",
         "operationId": "set_field_enabled_admin_fields__key__patch",

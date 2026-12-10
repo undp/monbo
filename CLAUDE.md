@@ -152,8 +152,9 @@ A new or changed layer touches these together:
 See `docs/maps.md`. A layer `id` is part of the contract with the web and appears in results:
 never renumber or reuse one.
 
-An upload field's key and type never change, and a field is never deleted, only turned off. A
-fixed header or GeoJSON export property is reserved in `modules/admin/fields.py`
+An upload field's key and type never change; a builtin field is only turned off, and a custom
+field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`
+spec). A fixed header or GeoJSON export property is reserved in `modules/admin/fields.py`
 (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`), mirrored by
 `readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
 
