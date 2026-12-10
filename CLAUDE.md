@@ -113,8 +113,10 @@ CI runs these per app (`.github/workflows/ci.yml`):
   `GET /config` through `config/runtime.ts`. Never duplicate them as `NEXT_PUBLIC_*` variables.
 - A country's upload fields come from `GET /fields?country=` into `DataContext`
   (`hooks/useUploadFields.ts`): the template, the readers, the manual form, the farm details, the
-  report and the exports read them. The default lives only in the API (`DEFAULT_FIELDS`,
-  `modules/layers/fields.py`); `src/test/fixtures/defaultUploadFields.json` is its generated copy.
+  report and the exports read them. The web reads a country's configuration only from
+  `GET /fields`; the default is defined in the API (`DEFAULT_FIELDS`, `modules/layers/fields.py`)
+  and `src/test/fixtures/defaultUploadFields.json` is its generated copy. While the fields are
+  `null`, each reader falls back to the default behaviour (`upload-fields`).
 - **All user-facing text goes through i18next**, with every key in both `locales/es/` and
   `locales/en/` (`es` is the default). The upload templates are generated in the browser from the selected country's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
   The Excel and GeoJSON upload examples are generated the same way, with the defaults as fixtures

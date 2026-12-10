@@ -218,6 +218,17 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
   });
 });
 
+const COUNTRY_ALERTS: [string, string][] = [
+  ["F01", "Fuera del país declarado (detectado: EC)"],
+  ["F02", "Fuera del país declarado (detectado: EC)"],
+  ["F03", "Fuera del país declarado (detectado: EC)"],
+  ["F05", "Fuera del país declarado (detectado: CR)"],
+  ["F06", "Fuera del país declarado (detectado: CR)"],
+  ["F07", "Fuera del país declarado (detectado: CR)"],
+  ["F08", "Cruza la frontera (CO, EC)"],
+  ["F09", "Fuera del país declarado (detectado: PE)"],
+];
+
 describe.each(["A", "B"] as const)(
   "what every sheet says besides the Deforestación chip (layers %s)",
   (selection) => {
@@ -226,16 +237,7 @@ describe.each(["A", "B"] as const)(
       pages = await render(selection, "es");
     });
 
-    it.each([
-      ["F01", "Fuera del país declarado (detectado: EC)"],
-      ["F02", "Fuera del país declarado (detectado: EC)"],
-      ["F03", "Fuera del país declarado (detectado: EC)"],
-      ["F05", "Fuera del país declarado (detectado: CR)"],
-      ["F06", "Fuera del país declarado (detectado: CR)"],
-      ["F07", "Fuera del país declarado (detectado: CR)"],
-      ["F08", "Cruza la frontera (CO, EC)"],
-      ["F09", "Fuera del país declarado (detectado: PE)"],
-    ])("%s carries the alert: %s", (farmId, alert) => {
+    it.each(COUNTRY_ALERTS)("%s carries the alert: %s", (farmId, alert) => {
       expect(sheetOf(pages, farmId)).toContain(alert);
     });
 
@@ -331,13 +333,14 @@ describe("the report of the ten regression farms, under Colombia's acceptance up
       );
   });
 
-  it.each([
-    ["F01", "Fuera del país declarado (detectado: EC)"],
-    ["F05", "Fuera del país declarado (detectado: CR)"],
-    ["F08", "Cruza la frontera (CO, EC)"],
-    ["F09", "Fuera del país declarado (detectado: PE)"],
-  ])("%s keeps its alert: %s", (farmId, alert) => {
+  it.each(COUNTRY_ALERTS)("%s keeps its alert: %s", (farmId, alert) => {
     expect(sheetOf(pages, farmId)).toContain(alert);
+  });
+
+  it("keeps F04 without a country alert", () => {
+    const sheet = sheetOf(pages, "F04");
+    expect(sheet).not.toContain("Fuera del país declarado");
+    expect(sheet).not.toContain("Cruza la frontera");
   });
 
   it("keeps F04's declared and F05's assumed 4 ha", () => {
