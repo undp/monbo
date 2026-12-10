@@ -4,8 +4,8 @@ import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import {
   EXAMPLE_ASSOCIATION,
   EXAMPLE_PRODUCTION_UNIT,
-  GEOJSON_FARMS,
-  OPTION_1_FARMS,
+  geojsonFarms,
+  option1Farms,
   OPTION_3_FARMS,
   type ExampleFarm,
 } from "./uploadExampleFarms";
@@ -38,10 +38,11 @@ const VARIANT: Record<ExcelFile, TemplateVariant> = {
   exampleGeo: "geo",
 };
 
-const EXAMPLE_FARMS = {
-  example: OPTION_1_FARMS,
-  exampleGeo: OPTION_3_FARMS,
-} as const;
+const exampleFarms = (
+  file: "example" | "exampleGeo",
+  country: string
+): readonly ExampleFarm[] =>
+  file === "example" ? option1Farms(country) : OPTION_3_FARMS;
 
 const CUSTOM_NUMBER = 100;
 
@@ -170,7 +171,7 @@ const builtinEnabled = (
 };
 
 const geojsonFeature = (
-  farm: (typeof GEOJSON_FARMS)[number],
+  farm: ReturnType<typeof geojsonFarms>[number],
   fields: readonly UploadField[],
   t: TFunction,
   language: TemplateLanguage
@@ -236,7 +237,9 @@ export const buildCountryFile = async (
   if (file === "exampleGeojson") {
     const collection = {
       type: "FeatureCollection",
-      features: GEOJSON_FARMS.map((farm) => geojsonFeature(farm, fields, t, language)),
+      features: geojsonFarms(country).map((farm) =>
+        geojsonFeature(farm, fields, t, language)
+      ),
     };
     return {
       blob: new Blob([`${JSON.stringify(collection, null, 2)}\n`], {
@@ -254,7 +257,7 @@ export const buildCountryFile = async (
       name: uploadTemplateFileName(country, language, variant),
     };
   }
-  const rows = exampleRows(columns, EXAMPLE_FARMS[file], t, language, fields);
+  const rows = exampleRows(columns, exampleFarms(file, country), t, language, fields);
   return {
     blob: await buildUploadTemplate(columns, t, language, rows),
     name: exampleFileName(file, country, language),
