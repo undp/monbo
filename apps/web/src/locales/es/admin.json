@@ -18,7 +18,6 @@
     "title": "Capas",
     "subtitle": "Las capas publicadas aparecen en el análisis territorial. Las capas ocultas no se muestran, pero los análisis anteriores que las usan siguen funcionando.",
     "new": "Nueva capa",
-    "edit": "Editar",
     "empty": "No hay capas.",
     "loadError": "No se pudieron cargar las capas.",
     "columns": {
@@ -75,7 +74,14 @@
       }
     },
     "cannotPublish": "No se puede publicar: {{reason}} {{fix}}",
-    "refused": "El servidor no permitió el cambio: {{detail}}"
+    "refused": "El servidor no permitió el cambio: {{detail}}",
+    "delete": {
+      "title": "¿Eliminar la capa {{name}}?",
+      "description": "Se borran la capa {{id}}, su raster y sus textos. Ninguna capa nueva vuelve a usar el id {{id}}. No se puede deshacer.",
+      "publishedReason": "Ocúltala para poder eliminarla."
+    },
+    "deletedDone": "Eliminaste la capa {{alias}}.",
+    "deleteError": "No se pudo eliminar la capa."
   },
   "categories": {
     "title": "Categorías",

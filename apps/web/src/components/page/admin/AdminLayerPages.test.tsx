@@ -5,6 +5,7 @@ import { listAdminCategories } from "@/api/adminCategories";
 import {
   AdminApiError,
   createAdminLayer,
+  deleteAdminLayer,
   listAdminLayers,
   setAdminLayerEnabled,
   updateAdminLayer,
@@ -14,6 +15,7 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminCategory, AdminLayer } from "@/interfaces/AdminLayer";
 import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { router } from "@/test/navigation";
 import { AdminLayerEditorPageContent } from "./AdminLayerEditorPageContent";
 import { AdminLayersPageContent } from "./AdminLayersPageContent";
 
@@ -24,6 +26,7 @@ vi.mock("@/api/adminLayers", async (importOriginal) => ({
   createAdminLayer: vi.fn(),
   updateAdminLayer: vi.fn(),
   setAdminLayerEnabled: vi.fn(),
+  deleteAdminLayer: vi.fn(),
 }));
 // The raster flow has its own states; these tests are about the form and the list.
 vi.mock("./RasterUploadSection", () => ({
@@ -187,6 +190,74 @@ describe("layers list", () => {
       })
     );
     expect(setAdminLayerEnabled).not.toHaveBeenCalled();
+  });
+
+  describe("deleting a layer", () => {
+    const hidden = () =>
+      makeAdminLayer({
+        id: 4,
+        enabled: false,
+        attributes: {
+          ...makeAdminLayer().attributes,
+          en: { ...makeAdminLayer().attributes.en!, alias: "Test areas" },
+        },
+      });
+
+    it("deletes a hidden layer once after confirming and shows the API's list", async () => {
+      mockApi([makeAdminLayer({ id: 1 }), hidden()], [makeAdminCategory()]);
+      vi.mocked(deleteAdminLayer).mockResolvedValue([makeAdminLayer({ id: 1 })]);
+      await withProviders(<AdminLayersPageContent />);
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Test areas" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(deleteAdminLayer).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(deleteAdminLayer).mock.calls[0].slice(1)).toEqual([4]);
+      await waitFor(() => expect(screen.queryByText("Test areas")).toBeNull());
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "You deleted the layer Test areas.",
+        type: "success",
+      });
+    });
+
+    it("turns the trash off for a published layer and says why", async () => {
+      await withProviders(<AdminLayersPageContent />);
+      const trash = await screen.findByRole("button", { name: "Delete IDEAM 2020-2023" });
+      expect((trash as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText("Hide it to be able to delete it.")).toBeTruthy();
+    });
+
+    it("closes the modal on Cancel without calling the API", async () => {
+      mockApi([hidden()], [makeAdminCategory()]);
+      await withProviders(<AdminLayersPageContent />);
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Test areas" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull());
+      expect(deleteAdminLayer).not.toHaveBeenCalled();
+    });
+
+    it("keeps the row and shows the API's reason when it refuses", async () => {
+      mockApi([hidden()], [makeAdminCategory()]);
+      vi.mocked(deleteAdminLayer).mockRejectedValue(
+        new AdminApiError(409, "A raster is being uploaded for layer 4; wait for it to end")
+      );
+      await withProviders(<AdminLayersPageContent />);
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Test areas" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() =>
+        expect(openSnackbar).toHaveBeenCalledWith({
+          message:
+            "The layer could not be deleted. The server refused the change: A raster is being uploaded for layer 4; wait for it to end",
+          type: "error",
+        })
+      );
+      expect(screen.getByText("Test areas")).toBeTruthy();
+    });
+
+    it("opens the editor with the pencil and has no text-only Edit button", async () => {
+      await withProviders(<AdminLayersPageContent />);
+      fireEvent.click(await screen.findByRole("button", { name: "Edit IDEAM 2020-2023" }));
+      expect(router.push).toHaveBeenCalledWith("/en/admin/layers/0");
+      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    });
   });
 });
 
