@@ -6,19 +6,24 @@
 
 Cada módulo de la aplicación permite ingresar datos mediante archivos Excel. Para facilitar este proceso, cada módulo ofrece una plantilla Excel descargable que indica claramente qué datos deben ingresarse, el formato requerido, además de especificar cuáles son obligatorios y cuáles opcionales.
 
-**Datos obligatorios:**
+La plantilla no es un archivo fijo: el navegador la genera para el país elegido, a partir de sus campos de carga (`GET /fields`). Por eso las columnas, cuáles son obligatorias y los ejemplos dependen del país. Las listas siguientes son la configuración por defecto, la que usa un país que no configuró sus campos (ver «Upload fields» en `docs/maps.md`).
 
-- ID
+**Datos obligatorios (configuración por defecto):**
+
 - Nombre del productor
 - Fecha de producción
 - Cantidad producida
 - Unidad de cantidad producida
-- Región
 - Coordenadas de la finca
 - Tipo de cultivo
 
-**Datos opcionales:**
+El ID es opcional en la plantilla con coordenadas (si falta, se genera uno) y obligatorio en la plantilla del método 3, que trae el ID en lugar de las coordenadas para cruzar cada fila con su geometría. La región es opcional, salvo que el país la exija.
 
+**Datos opcionales (configuración por defecto):**
+
+- ID (en la plantilla con coordenadas)
+- Superficie, en hectáreas
+- Región
 - Fecha fin producción (en inglés, «Production end date»): solo si la producción es un rango; la columna va justo después de «Fecha producción»
 - Asociación
 - Nombre documento 1
@@ -29,6 +34,8 @@ Cada módulo de la aplicación permite ingresar datos mediante archivos Excel. P
 - Link documento 3
 
 Los campos opcionales permiten adjuntar documentos útiles para la elaboración de reportes relacionados al cumplimiento de la regulación EUDR. Cada usuario puede incluir un nombre descriptivo para estos documentos. En la columna del Excel denominada **"Link"**, se debe colocar un enlace válido para acceder o descargar cada documento referido.
+
+Cada país puede cambiar esta configuración desde su administración (página «Campos»): puede exigir, desactivar o renombrar la región y la asociación, exigir o desactivar los documentos, y agregar hasta 10 campos propios (texto, número, fecha o enlace), cada uno opcional u obligatorio. Los datos centrales (productor, fechas, producción, coordenadas, superficie y cultivo) no se pueden desactivar ni renombrar.
 
 La plantilla no incluye el país: se elige al comienzo, en la página de inicio, y se asigna a todos los predios cargados. Si un archivo trae una columna de país (plantillas antiguas), debe estar vacía o indicar el país elegido: un archivo con predios de otro país se rechaza, porque Monbo analiza un país a la vez.
 
@@ -53,7 +60,7 @@ El archivo Excel descargado de este módulo contiene dos pestañas, con el nombr
 
 #### **Módulo de Análisis Territorial**
 
-El archivo Excel descargado (`step2-results.xlsx`) contiene una pestaña única, «Análisis territorial» (en inglés, «Territorial analysis»). Primero repite las columnas de la plantilla de carga, así que el archivo se puede volver a cargar. Después agrega dos columnas por cada capa analizada, ordenadas por categoría y, dentro de cada categoría, por capa. El encabezado nombra la categoría y la capa (su alias o, si no tiene, su nombre) en el idioma de la aplicación:
+El archivo Excel descargado (`step2-results.xlsx`) contiene una pestaña única, «Análisis territorial» (en inglés, «Territorial analysis»). Primero repite las columnas de la plantilla de carga del país elegido, incluidos sus campos propios, así que el archivo se puede volver a cargar. Después agrega dos columnas por cada capa analizada, ordenadas por categoría y, dentro de cada categoría, por capa. El encabezado nombra la categoría y la capa (su alias o, si no tiene, su nombre) en el idioma de la aplicación:
 
 - **«Categoría · Capa — % hallazgo»**: la parte del polígono que cuenta como hallazgo, en porcentaje, como número de 0 a 100 con 12 cifras significativas: se quita solo el ruido de punto flotante, así que un hallazgo mayor que 0 nunca se escribe como 0 (con el umbral 0 %, un 0,00004 % sigue siendo 0,00004 junto a «Requiere verificación»). La celda es un número sin formato propio; el PDF, la tabla de resultados y el GeoJSON muestran el mismo hallazgo como texto, con su propio redondeo. Si no hay resultado, dice «Sin dato».
 - **«Categoría · Capa — Resultado»**: la etiqueta que la categoría define para un polígono sin hallazgo o con hallazgo (en la categoría Deforestación incluida por defecto, «Sin pérdida detectada» o «Requiere verificación»; un país que guarda su propia categoría Deforestación usa sus etiquetas). Si no hay resultado, dice «Sin dato».

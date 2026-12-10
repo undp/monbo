@@ -544,9 +544,9 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
-**Wired in so far: the API, the upload template, the Excel reader, the geo file
-reader, the manual farm form, the farm details, the PDF report and the Excel and
-GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
+**Wired into: the API, the upload template, the upload examples, the Excel reader,
+the geo file reader, the manual farm form, the farm details, the PDF report and the
+Excel and GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
 (`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
 validates each farm against them (see
@@ -555,7 +555,9 @@ generated from them and the Excel of methods 1 and 3 is read by them (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), and so
 are the geo files of method 2 (see [In the geo file reader](#in-the-geo-file-reader))
 and the farms drawn on the map (see
-[In the manual farm form](#in-the-manual-farm-form)). The farm details on the
+[In the manual farm form](#in-the-manual-farm-form)). The Excel and GeoJSON examples
+of each upload card are generated from them too, so they upload without errors (see
+[In the upload examples](#in-the-upload-examples)). The farm details on the
 results map show a farm's enabled region, association, documents and custom values
 (see [In the farm details](#in-the-farm-details)), and the PDF report
 prints the ones in the report (see [In the report](#in-the-report)). The results Excel
@@ -1178,6 +1180,9 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
   is not written, even when it is required, so such a GeoJSON can't carry it back;
   the Excel can.
 - **Documents never go in the GeoJSON**, as before.
+- **`production` is a JSON number**, never text: a quantity written as `"12.345"`
+  would read back as an ambiguous text number (one separator and three digits), so
+  the export writes `12.345` and the file uploads again.
 - **The results comment** of a farm that has one is one more property of the stage 2
   and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
   results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A
