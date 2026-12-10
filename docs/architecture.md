@@ -753,8 +753,11 @@ The `admin-deletion` spec states the convention. In the admin, deletion is a tra
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
 (`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
 categories and layers pages, which all delete. An off icon says why as visible text,
-except a published layer's trash, which says why in its tooltip and as its accessible
-description (the `disabledReason` of `AdminIconButtons.tsx`).
+except a published layer's trash and an upload field's pencil, which say why in their
+tooltip and as their accessible description (the `disabledReason` of
+`AdminIconButtons.tsx`). The fields page goes further: no row shows a lock reason as
+text, and its locked switches carry the reason the same way (see "Managing fields in
+the admin" in `docs/maps.md`).
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because

@@ -1047,7 +1047,19 @@ and a note says they are also recognized by their Spanish or English name.
 
 Each upload card offers examples that upload without errors under the selected
 country's fields (D17 in undp/monbo#236: no one downloads an example that doesn't
-upload). The farms are five coffee plots in Costa Rica.
+upload). The farms are five coffee plots, four polygons and a point. The generated
+Excel of card 1 and GeoJSON of card 2 place them in a coffee-growing area of the
+selected country, so module 1 doesn't flag them "Fuera del país declarado":
+
+| Country | Card 1's Excel | Card 2's GeoJSON |
+|---|---|---|
+| CO | Caldas, around Chinchiná | Risaralda |
+| EC | Loja, around Catacocha | Zamora Chinchipe |
+| CR, and any other country | Heredia | Alajuela |
+
+Card 3's examples and the Shapefile keep Costa Rica's farms in every country: the KML
+and the Shapefile are static, and card 3's Excel keeps "Heredia" because its
+geometries come from that KML. In another country, module 1 shows their country alert.
 
 | Card | Example | How it is made |
 |---|---|---|
@@ -1066,6 +1078,15 @@ upload). The farms are five coffee plots in Costa Rica.
   - The GeoJSON keeps the static example's farms and attribute names (`ProducerName`,
     `Area`, `productionQuantity` …), drops a disabled `region` or `association`, and
     adds each enabled custom field under its `key`.
+  - A country's place is Costa Rica's shapes moved by a fixed offset (longitude,
+    latitude), so every polygon stays a valid closed ring of about 1 ha. The offsets
+    and regions are `EXAMPLE_PLACES` in `utils/uploadExampleFarms.ts`, and
+    `option1Farms(country)` and `geojsonFarms(country)` fall back to Costa Rica's
+    farms (`OPTION_1_FARMS`, `GEOJSON_FARMS`) for a country without an entry. Moved
+    coordinates are rounded to 4 decimals (about 11 m), so no cell carries a
+    floating point tail. Costa Rica's files are unchanged, so the default fixtures
+    below keep matching. A new country gets its own place by adding an entry whose
+    anchors are well inside its border.
   - Every farm has a value for every required field and every custom field: the
     association and a document on every farm when those are required, `100` for a
     `number`, the production day for a `date` (`dd/mm/aaaa` in the Excel, ISO in the
@@ -1079,7 +1100,7 @@ upload). The farms are five coffee plots in Costa Rica.
     English; `exampleFileName` in `config/uploadExamples.ts`).
 - **The static ones** are in `apps/web/public/files/examples/{es,en}/`, with the sample
   reports (`config/uploadExamples.ts`, `public/files/examples/README.md`). The KML
-  carries only geometries and IDs, so it fits every country. The Shapefile fills
+  carries only geometries and IDs, so it fits every country's fields. The Shapefile fills
   `producerName`, the production date, quantity and unit, `cropType` and `region` on
   every feature (`SHAPEFILE_EXAMPLE_ATTRIBUTES`), and card 2 offers it only when every
   required attribute of the country is one of those (`shapefileExampleUploads`).
@@ -1378,6 +1399,37 @@ A body that breaks a shape rule (an empty label, a label over 60 or an example o
 100 characters, an unknown type or property) answers 422. Nothing is written on any
 refusal.
 
+**Coded refusals.** The refusals an admin meets in normal use, the label rules and the
+cap of 10, answer 400 with `detail` an object instead of a string, in the shape of the
+geo import's `ImportIssue`: `code` names the rule, `message` is the English sentence
+above and `params` carries what the admin needs to understand it (`FieldRefusal` in
+`apps/api/app/modules/admin/models.py`, made by `_refusal` in `fields.py`):
+
+| `code` | Refused when | `params` |
+|---|---|---|
+| `label_line_break` | the label has a line break | none |
+| `label_fixed_header` | the label is another field's fixed template header | `field` (its owner's key), `name` (the header as the reader spells it) |
+| `label_geo_name` | the label is another field's geo file name | `field`, `name` (as the import spells it) |
+| `label_export_name` | the label is a name the exports write on their own | `name` |
+| `label_used` | the label is another field's label | `field` |
+| `label_is_key` | the label is another custom field's key | `field` |
+| `custom_fields_cap` | the country already has 10 custom fields | `max` (10) |
+
+```json
+{"detail": {"code": "label_geo_name",
+            "message": "The label is a geo file attribute name of field 'production'",
+            "params": {"field": "production", "name": "CANTIDAD"}}}
+```
+
+Every other 400 of the field routes (a core field, a type change, `label: null` on a
+custom field, a reorder that misses a field …) keeps its string `detail`: the admin's
+UI prevents most of them, and the page shows them with the API's reason. `POST /admin/fields` and
+`PUT /admin/fields/{key}` declare the 400 as `FieldRefusalResponse` (`detail`: a
+`FieldRefusal` or a string) in the OpenAPI. The checks run in a fixed order (line
+break, fixed header, geo or export name, another label, another key), and that order
+decides which code a label that breaks several rules gets. A new label rule added
+without a code reaches the web as a string, which shows it as before (below).
+
 **Why the label rules.** The Excel reader knows a column by its fixed names, by the
 labels of `region` and `association` and by a custom field's key and labels, and the
 first claim wins (see
@@ -1431,23 +1483,41 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
 
 **The Fields page** sits after Categories in the admin sidebar:
 
-- One row per field, in order: its label in the admin's language, its kind (Core,
-  Built-in or New, and a new field's type and key), up and down arrows, switches
-  for enabled, required and in the report, a pencil icon to edit the field and, on a
-  new field's row only, a trash icon to delete it. An arrow moves the field one place
-  and sends the whole order. Each icon is named, as its accessible name and its
-  tooltip, by the action and the field ("Edit Certificación RFA", "Delete
-  Certificación RFA").
-- A control that can't be used says why, as text under it: a core field's switches
-  and pencil ("The app needs this field: you can only change its position."),
-  the required and report switches of a disabled field ("Enable the field to change
-  this."), and editing `documents` (its column names are fixed).
+- One row per field, in order: its label in the admin's language, its kind («Núcleo»,
+  «Predefinido» or «Nuevo» / Core, Predefined or New, and a new field's type and key),
+  up and down arrows, switches for enabled, required and in the report, a pencil icon
+  to edit the field and, on a new field's row only, a trash icon to delete it. An
+  arrow moves the field one place and sends the whole order. Each icon is named, as
+  its accessible name and its tooltip, by the action and the field ("Edit
+  Certificación RFA", "Delete Certificación RFA").
+- A disabled field shows a red warning chip «No activo» / «Not active» next to its
+  label.
+- A control that can't be used says why in its tooltip, never as text in the row, and
+  the reason is also its accessible description (`aria-describedby` to a hidden
+  span), so a screen reader hears it while the control keeps its name: a core field's
+  switches and pencil («La app necesita este campo: sólo puedes cambiar su
+  posición.»), the required and report switches of a disabled field («Activa el campo
+  para cambiar esto.») and the pencil of `documents` («Los nombres de sus columnas son
+  fijos: no se puede editar.»). The pencil uses the `disabledReason` of
+  `AdminIconButtons.tsx`; the switches do the same in `FieldSwitch` (`FieldRow.tsx`),
+  and a switch without a lock renders without the tooltip wrapper. A control that is
+  off only while a write runs has no reason.
 - "New field" opens a dialog with the Spanish and English names, the type (each one
   explained) and an optional example, in both languages or neither. It says the key
   is made from the Spanish name and that the key and the type are permanent. At the
   limit it is off and says that the 10 count disabled fields.
 - The pencil offers a new field's names and example, and shows its type and key as
   fixed. On `region` and `association` it offers only the names.
+- When the API refuses to save the dialog with a coded refusal (see "Coded refusals"
+  above), the dialog says «No se pudo guardar el campo.» followed by the code's own
+  sentence in the admin's language (`admin:fields:refusals:<code>`), with no English:
+  «No se pudo guardar el campo. «CANTIDAD» es el nombre con que la app lee
+  «Producción» en los archivos geográficos. Elige otro nombre.» The `field` param is
+  shown as that field's label in the admin's language, from the fields the page
+  loaded (a key the page doesn't know, such as the old template's `country`, shows as
+  it is); `name` shows as the API sent it. A string `detail`, or a code the web
+  doesn't know, shows as before: the translated sentence and the API's reason. The
+  translation is `fieldRefusalMessage` in `components/page/admin/fieldRefusals.ts`.
 - The trash icon opens a confirmation ("Delete the field Certificación RFA?") that
   says the template, the upload, the report and the exports stop asking for and
   showing the field, that its key stays reserved, and that it can't be undone. Only
