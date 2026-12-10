@@ -251,9 +251,8 @@
     "subtitle": "Elige qué columnas pide la carga de fincas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
     "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
     "new": "Nuevo campo",
-    "edit": "Editar",
     "loadError": "No se pudieron cargar los campos.",
-    "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover ni activar campos. Pide al equipo de operaciones que lo corrija en el share:",
+    "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
     "capReached": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados.",
     "row": {
       "kind": {
@@ -322,7 +321,13 @@
     "enabledDone": "Campo {{name}} activado.",
     "disabledDone": "Campo {{name}} desactivado.",
     "toggleError": "No se pudo cambiar el campo.",
-    "moveError": "No se pudo mover el campo."
+    "moveError": "No se pudo mover el campo.",
+    "delete": {
+      "title": "¿Eliminar el campo {{name}}?",
+      "description": "La plantilla, la carga, el informe y los exports dejan de pedirlo y mostrarlo. Su clave {{key}} queda reservada: ningún campo nuevo la vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste el campo {{name}}.",
+    "deleteError": "No se pudo eliminar el campo."
   },
   "form": {
     "createTitle": "Nueva capa",
@@ -630,5 +635,13 @@
       "noteSessionsAcrossCountries": "Una sesión que usó varios países cuenta en cada uno.",
       "noteSources": "La carga, la validación y el análisis los registra el servidor; las descargas las reporta el navegador."
     }
+  },
+  "actions": {
+    "edit": "Editar {{name}}",
+    "delete": "Eliminar {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancelar",
+    "confirm": "Eliminar"
   }
 }

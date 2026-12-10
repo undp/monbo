@@ -4,6 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAdminField,
+  deleteAdminField,
   listAdminFields,
   reorderAdminFields,
   setAdminFieldEnabled,
@@ -21,6 +22,7 @@ import { AdminFieldsPageContent } from "./AdminFieldsPageContent";
 vi.mock("@/api/adminFields", () => ({
   listAdminFields: vi.fn(),
   createAdminField: vi.fn(),
+  deleteAdminField: vi.fn(),
   updateAdminField: vi.fn(),
   setAdminFieldEnabled: vi.fn(),
   reorderAdminFields: vi.fn(),
@@ -98,7 +100,7 @@ describe("AdminFieldsPageContent", () => {
       const card = row(name);
       expect(card.getByText("The app needs this field: you can only change its position.")).toBeTruthy();
       for (const sw of card.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
-      expect(isDisabled(card.getByRole("button", { name: "Edit" }))).toBe(true);
+      expect(isDisabled(card.getByRole("button", { name: `Edit ${name}` }))).toBe(true);
       expect(isDisabled(card.getByRole("button", { name: `Move ${name} down` }))).toBe(false);
     }
   });
@@ -151,7 +153,7 @@ describe("AdminFieldsPageContent", () => {
     expect(await screen.findByText("entry 3 ('lote'): type: invalid")).toBeTruthy();
     expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
     for (const sw of screen.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
-    for (const button of screen.getAllByRole("button", { name: /^(Edit|Move .*)$/ })) {
+    for (const button of screen.getAllByRole("button", { name: /^(Edit .*|Move .*|Delete .*)$/ })) {
       expect(isDisabled(button)).toBe(true);
     }
   });
@@ -248,5 +250,97 @@ describe("AdminFieldsPageContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(order().at(-1)).toBe("RFA certification"));
     expect(row("RFA certification").getByText("Key: certificac")).toBeTruthy();
+  });
+
+  describe("edit and delete icons", () => {
+    const withCustom = () =>
+      makeAdminUploadFields({
+        fields: [...makeAdminUploadFields().fields, makeCustomField()],
+      });
+
+    it("gives only the custom row a delete button, and every row a named edit button", async () => {
+      await renderPage(withCustom());
+      await screen.findByRole("article", { name: "RFA certification" });
+      expect(screen.getAllByRole("button", { name: /^Delete / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+        "Delete RFA certification",
+      ]);
+      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+      expect(screen.queryByText("Edit")).toBeNull();
+      for (const article of screen.getAllByRole("article")) {
+        const name = article.getAttribute("aria-label");
+        expect(within(article).getByRole("button", { name: `Edit ${name}` })).toBeTruthy();
+      }
+    });
+
+    it("opens the edit form from the pencil", async () => {
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Edit RFA certification" }));
+      expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
+    });
+
+    it("opens a modal that names the field and its key, and Cancel doesn't call the API", async () => {
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
+      const modal = await screen.findByRole("dialog");
+      expect(within(modal).getByText("Delete the field RFA certification?")).toBeTruthy();
+      expect(modal.getAttribute("aria-describedby")).toBeTruthy();
+      expect(within(modal).getByText(/Its key certificac stays reserved/)).toBeTruthy();
+      fireEvent.click(within(modal).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(deleteAdminField).not.toHaveBeenCalled();
+    });
+
+    it("deletes once on confirm, shows the returned list and says it was deleted", async () => {
+      vi.mocked(deleteAdminField).mockResolvedValue(makeAdminUploadFields());
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(deleteAdminField).toHaveBeenCalledTimes(1));
+      expect(deleteAdminField).toHaveBeenCalledWith("token", "certificac");
+      await waitFor(() => expect(screen.queryByRole("article", { name: "RFA certification" })).toBeNull());
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "You deleted the field RFA certification.",
+        type: "success",
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("shows the API's reason when the deletion is refused, and closes the modal", async () => {
+      vi.mocked(deleteAdminField).mockRejectedValue(
+        new AdminApiError(400, "'certificac' can't be deleted")
+      );
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+      await waitFor(() =>
+        expect(openSnackbar).toHaveBeenCalledWith({
+          message:
+            "The field couldn't be deleted. The server refused the change: 'certificac' can't be deleted",
+          type: "error",
+        })
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(listAdminFields).toHaveBeenCalledTimes(1);
+    });
+
+    it("reloads the list when the field was already deleted (404)", async () => {
+      vi.mocked(deleteAdminField).mockRejectedValue(new AdminApiError(404, "Unknown field"));
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
+      expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
+    });
+
+    it("turns the delete button off when the file can't be written", async () => {
+      await renderPage(
+        makeAdminUploadFields({
+          fields: [...makeAdminUploadFields().fields, makeCustomField()],
+          errors: ["entry 3 ('lote'): type: invalid"],
+        })
+      );
+      const button = await screen.findByRole("button", { name: "Delete RFA certification" });
+      expect(isDisabled(button)).toBe(true);
+    });
   });
 });

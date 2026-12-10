@@ -6,6 +6,7 @@ export interface FieldLocks {
   required: string | null;
   inReport: string | null;
   edit: string | null;
+  delete: string | null;
   move: string | null;
 }
 
@@ -21,6 +22,7 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
       required: FILE_LOCK,
       inReport: FILE_LOCK,
       edit: FILE_LOCK,
+      delete: FILE_LOCK,
       move: FILE_LOCK,
     };
   }
@@ -30,6 +32,7 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
       required: CORE_LOCK,
       inReport: CORE_LOCK,
       edit: CORE_LOCK,
+      delete: null,
       move: null,
     };
   }
@@ -39,6 +42,7 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
     required: enableFirst,
     inReport: enableFirst,
     edit: field.id === "documents" ? DOCUMENTS_LOCK : null,
+    delete: null,
     move: null,
   };
 };

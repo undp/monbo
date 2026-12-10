@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import { makeCustomField } from "@/test/factories";
+import { toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { validateData, validateRows } from "./excel";
+import { defaultUploadFields } from "@/test/uploadFields";
+import { loadExcelFileFarmsData, validateData, validateRows } from "./excel";
 
 // The upload's mandatory attributes (excel.ts keeps them private).
 const MANDATORY = [
@@ -152,5 +156,62 @@ describe("validateRows", () => {
         validRow({ productionDate: "2024-06-30", productionDateEnd: "2024-06-30" }),
       ])
     ).toEqual([[]]);
+  });
+});
+
+describe("loadExcelFileFarmsData after a field was deleted", () => {
+  const headers = [
+    "ID",
+    "Nombre productor",
+    "Fecha producción",
+    "Cantidad producción",
+    "Unidad cantidad producción",
+    "Formato coordenadas",
+    "Tipo geometría",
+    "Coordenadas finca",
+    "Tipo de cultivo",
+    "Certificación RFA",
+  ];
+  const farmRow = [
+    "F1",
+    "Ana Pérez",
+    new Date(2024, 10, 25),
+    48.5,
+    "kg",
+    "GeoJSON",
+    "Polygon",
+    POLYGON,
+    "Café",
+    "RFA-123",
+  ];
+
+  const templateFile = () => {
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [headers.map(() => "OBLIGATORIO"), headers, headers.map(() => "ejemplo"), farmRow],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    return toFile(bytes, "datos.xlsx");
+  };
+
+  const read = async (fields: typeof defaultUploadFields) => {
+    const { t } = await createTestI18n("es");
+    return loadExcelFileFarmsData(templateFile(), t, "es", "CO", { fields });
+  };
+
+  it("reads the column while the country still has the field", async () => {
+    const { data } = await read([...defaultUploadFields, makeCustomField()]);
+    expect(data[0].attributes).toEqual({ certificac: "RFA-123" });
+  });
+
+  it("ignores the column of a field the country no longer has, without an error", async () => {
+    const { data, errorMessages, fileErrors } = await read(defaultUploadFields);
+    expect(errorMessages).toEqual([]);
+    expect(fileErrors).toEqual([]);
+    expect(data).toHaveLength(1);
+    expect(data[0]).not.toHaveProperty("attributes");
+    expect(data[0]).not.toHaveProperty("Certificación RFA");
   });
 });

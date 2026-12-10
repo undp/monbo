@@ -28,9 +28,17 @@ describe("fieldLocks", () => {
       required: null,
       inReport: null,
       edit: null,
+      delete: null,
       move: null,
     });
     expect(fieldLocks(makeCustomField(), true).edit).toBeNull();
+  });
+
+  it("turns the delete off only when the file can't be written", () => {
+    expect(fieldLocks(makeCustomField(), true).delete).toBeNull();
+    for (const f of [field("producer"), field("association"), makeCustomField()]) {
+      expect(fieldLocks(f, false).delete).toBe("admin:fields:locks:file");
+    }
   });
 
   it("doesn't offer to edit documents", () => {

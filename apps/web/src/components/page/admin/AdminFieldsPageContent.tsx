@@ -5,6 +5,7 @@ import { Alert, Box, Button, CircularProgress, FormHelperText } from "@mui/mater
 import AddIcon from "@mui/icons-material/Add";
 import { useTranslation } from "react-i18next";
 import {
+  deleteAdminField,
   listAdminFields,
   reorderAdminFields,
   setAdminFieldEnabled,
@@ -19,6 +20,7 @@ import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
 import { adminLanguage } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
+import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
 import { fieldLocks, moveField } from "./fieldRules";
 import { FieldFormDialog } from "./FieldFormDialog";
 import { FieldRow } from "./FieldRow";
@@ -39,6 +41,7 @@ export const AdminFieldsPageContent: React.FC = () => {
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [toDelete, setToDelete] = useState<UploadField | null>(null);
 
   const load = useCallback(
     () =>
@@ -82,6 +85,10 @@ export const AdminFieldsPageContent: React.FC = () => {
       if (errorKey === "admin:fields:moveError" && e instanceof AdminApiError && e.status === 400) {
         await load();
       }
+      // Deleted in another tab: the list still shows it.
+      if (errorKey === "admin:fields:deleteError" && e instanceof AdminApiError && e.status === 404) {
+        await load();
+      }
     } finally {
       setBusy(false);
     }
@@ -123,6 +130,20 @@ export const AdminFieldsPageContent: React.FC = () => {
         type: "success",
       });
     }, "admin:fields:toggleError");
+
+  const confirmDelete = async () => {
+    const field = toDelete;
+    if (!field) return;
+    await run(async () => {
+      const updated = await withToken((token) => deleteAdminField(token, field.id));
+      setData(updated);
+      openSnackbar({
+        message: t("admin:fields:deletedDone", { name: nameOf(field), ...AS_TEXT }),
+        type: "success",
+      });
+    }, "admin:fields:deleteError");
+    setToDelete(null);
+  };
 
   const saved = (field: UploadField, created: boolean) => {
     setData(
@@ -199,10 +220,19 @@ export const AdminFieldsPageContent: React.FC = () => {
               onToggleRequired={(value) => toggleFlag(field, "required", value)}
               onToggleInReport={(value) => toggleFlag(field, "inReport", value)}
               onEdit={() => setDialog({ field })}
+              onDelete={() => setToDelete(field)}
             />
           ))}
         </Box>
       )}
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        title={t("admin:fields:delete:title", { name: toDelete ? nameOf(toDelete) : "", ...AS_TEXT })}
+        description={t("admin:fields:delete:description", { key: toDelete?.id ?? "", ...AS_TEXT })}
+        pending={busy}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
       {dialog && (
         <FieldFormDialog
           field={dialog.field}

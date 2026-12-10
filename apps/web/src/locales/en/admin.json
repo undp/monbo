@@ -251,9 +251,8 @@
     "subtitle": "Choose which columns your country's farm upload asks for, in what order, which are required and which appear in the report. You can add fields of your own.",
     "openTabsNote": "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded.",
     "new": "New field",
-    "edit": "Edit",
     "loadError": "The fields couldn't be loaded.",
-    "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move or enable fields. Ask the operations team to fix it on the share:",
+    "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
     "capReached": "You've reached the limit of {{max}} new fields, counting disabled ones.",
     "row": {
       "kind": {
@@ -322,7 +321,13 @@
     "enabledDone": "Field {{name}} enabled.",
     "disabledDone": "Field {{name}} disabled.",
     "toggleError": "The field couldn't be changed.",
-    "moveError": "The field couldn't be moved."
+    "moveError": "The field couldn't be moved.",
+    "delete": {
+      "title": "Delete the field {{name}}?",
+      "description": "The template, the upload, the report and the exports stop asking for and showing it. Its key {{key}} stays reserved: no new field can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the field {{name}}.",
+    "deleteError": "The field couldn't be deleted."
   },
   "form": {
     "createTitle": "New layer",
@@ -630,5 +635,13 @@
       "noteSessionsAcrossCountries": "A session that used several countries counts in each one.",
       "noteSources": "Uploads, validation and analysis are recorded by the server; downloads are reported by the browser."
     }
+  },
+  "actions": {
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancel",
+    "confirm": "Delete"
   }
 }
