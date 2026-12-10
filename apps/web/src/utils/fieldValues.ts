@@ -53,8 +53,18 @@ export const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
   es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
 };
 
+// One separator, "." or ",", followed by exactly three digits, after one to three
+// digits that don't start with 0: "1.200" is 1200 for some and 1.2 for others.
+const AMBIGUOUS_NUMBER = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+export const isAmbiguousNumber = (raw: unknown): boolean =>
+  typeof raw === "string" && AMBIGUOUS_NUMBER.test(raw.trim().replace(/ /g, ""));
+
+/** The core columns whose text numbers a reader checks for ambiguity. */
+export const AMBIGUOUS_CORE_COLUMNS = ["productionQuantity", "area"] as const;
+
 export type CustomValue =
   | { kind: "empty" }
+  | { kind: "ambiguous" }
   | { kind: "value"; value: string | number }
   | { kind: "invalid" }
   | { kind: "tooLong"; max: number };
@@ -75,6 +85,7 @@ export const readCustomValue = (
   if (type === "number") {
     if (typeof raw === "number")
       return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
+    if (isAmbiguousNumber(raw)) return { kind: "ambiguous" };
     const text = typeof raw === "string" ? raw.trim() : "";
     return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
       text.replace(/ /g, "")

@@ -398,6 +398,9 @@ export const validateManualFarm = ({
       fieldErrors[name] = INVALID_BY_TYPE[field.type];
     } else if (result.kind === "tooLong") {
       fieldErrors[name] = "tooLong";
+    } else if (result.kind === "ambiguous") {
+      // Typed in the page's own locale, so "1.200" has one reading here.
+      attributes[field.id] = parseLocaleNumber(typed, language) ?? typed.trim();
     } else {
       attributes[field.id] =
         field.type === "number"

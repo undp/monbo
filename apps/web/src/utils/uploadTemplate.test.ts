@@ -207,6 +207,22 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
   });
 });
 
+describe("buildUploadTemplate rows", () => {
+  it("writes the rows from row 4", async () => {
+    const { t } = await createTestI18n("es");
+    const columns = templateColumns(fields, "geo", t, "es");
+    const row = columns.map((_, idx) => `celda ${idx}`);
+
+    const blob = await buildUploadTemplate(columns, t, "es", [row]);
+
+    const workbook = XLSX.read(await blob.arrayBuffer(), { type: "array" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+    expect(rows[3]).toEqual(row);
+    expect(rows[2]?.[0]).toBe(columns[0].example);
+  });
+});
+
 describe("uploadTemplateFileName", () => {
   it("lowercases the country and marks the geo variant", () => {
     expect(uploadTemplateFileName("CO", "es", "geo")).toBe(

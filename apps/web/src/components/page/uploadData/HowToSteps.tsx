@@ -3,9 +3,14 @@
 import { Box } from "@mui/material";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { TemplateDownloadButton } from "@/components/reusable/TemplateDownloadButton";
+import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
+import { FONT_SIZE } from "@/config/typeScale";
+import { DataContext } from "@/context/DataContext";
+import { useUploadFields } from "@/hooks/useUploadFields";
+import { getCountryName } from "@/utils/countries";
 import { HOW_TO_LINK, HowToLink } from "./uploadStepStyles";
 
 interface Props {
@@ -13,13 +18,22 @@ interface Props {
   steps: string[];
   /** Its template and example. */
   links: HowToLink[];
+  /** A line under the links, e.g. why a file is not offered. */
+  note?: string;
   /** The geo file's "which fields" help, for that method only. */
   onFieldsHelp?: () => void;
 }
 
 /** The "how to" panel of the chosen upload method: its steps and its links. */
-export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
-  const { t } = useTranslation();
+export const HowToSteps: React.FC<Props> = ({ steps, links, note, onFieldsHelp }) => {
+  const { t, i18n } = useTranslation();
+  const { selectedCountry } = useContext(DataContext);
+  const { error: fieldsFailed } = useUploadFields();
+  const countryName = selectedCountry
+    ? (getCountryName(selectedCountry, i18n.language === "en" ? "en" : "es") ??
+      selectedCountry)
+    : "";
+  const hasGeneratedFiles = links.some((link) => link.file);
   return (
     <Box>
       <Box
@@ -69,7 +83,7 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
           </Box>
         ))}
       </Box>
-      {(links.length > 0 || onFieldsHelp) && (
+      {(links.length > 0 || onFieldsHelp || note) && (
         <Box
           sx={{
             display: "flex",
@@ -80,10 +94,11 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
           }}
         >
           {links.map((link) =>
-            link.template ? (
-              <TemplateDownloadButton
-                key={`template-${link.template}`}
-                variant={link.template}
+            link.file ? (
+              <CountryFileDownloadButton
+                key={`file-${link.file}`}
+                file={link.file}
+                hideUnavailable
                 label={link.label}
                 icon={<FileDownloadOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />}
                 sx={HOW_TO_LINK}
@@ -99,6 +114,23 @@ export const HowToSteps: React.FC<Props> = ({ steps, links, onFieldsHelp }) => {
                 {link.label}
               </Box>
             )
+          )}
+          {hasGeneratedFiles && fieldsFailed && (
+            <Box
+              component="span"
+              role="status"
+              sx={{ flexBasis: "100%", fontSize: FONT_SIZE.xs }}
+            >
+              {t("common:farmsUpload:filesUnavailable", { country: countryName })}
+            </Box>
+          )}
+          {note && (
+            <Box
+              component="span"
+              sx={{ flexBasis: "100%", fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}
+            >
+              {note}
+            </Box>
           )}
           {onFieldsHelp && (
             <Box

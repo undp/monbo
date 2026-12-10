@@ -8,6 +8,38 @@ const PUBLIC_DIR = path.join(process.cwd(), "public");
 export const readPublicFile = (relativePath: string): Uint8Array =>
   new Uint8Array(readFileSync(path.join(PUBLIC_DIR, relativePath)));
 
+const EXAMPLE_FIXTURES_DIR = path.join(
+  process.cwd(),
+  "src",
+  "test",
+  "fixtures",
+  "upload-examples"
+);
+
+const EXAMPLE_FIXTURES = {
+  es: {
+    excel: "ejemplo-fincas-con-coordenadas.xlsx",
+    geoExcel: "ejemplo-datos-produccion-por-id.xlsx",
+    geojson: "ejemplo-fincas-con-datos.geojson",
+  },
+  en: {
+    excel: "example-farms-with-coordinates.xlsx",
+    geoExcel: "example-production-data-by-id.xlsx",
+    geojson: "example-farms-with-data.geojson",
+  },
+} as const;
+
+/** A generated example with the default fields, as it was when it was static: the reference to match. */
+export const readExampleFixture = (
+  locale: "es" | "en",
+  example: "excel" | "geoExcel" | "geojson"
+): Uint8Array =>
+  new Uint8Array(
+    readFileSync(
+      path.join(EXAMPLE_FIXTURES_DIR, locale, EXAMPLE_FIXTURES[locale][example])
+    )
+  );
+
 const TEMPLATE_FIXTURES_DIR = path.join(
   process.cwd(),
   "src",

@@ -4,7 +4,7 @@ import { Box, useTheme } from "@mui/material";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { TemplateDownloadButton } from "@/components/reusable/TemplateDownloadButton";
+import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
 
 export type StepLink =
   | {
@@ -164,8 +164,8 @@ export const StepCard: React.FC<StepCardProps> = ({
       </Box>
       {children}
       {link.kind === "template" ? (
-        <TemplateDownloadButton
-          variant="coordinates"
+        <CountryFileDownloadButton
+          file="template"
           label={
             <>
               {link.label} <span aria-hidden>↓</span>

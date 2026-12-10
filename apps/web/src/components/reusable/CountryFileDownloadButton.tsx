@@ -3,29 +3,32 @@
 import { Box, type SxProps, type Theme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { FONT_SIZE } from "@/config/typeScale";
-import { useUploadTemplateDownload } from "@/hooks/useUploadTemplateDownload";
+import { useCountryFileDownload } from "@/hooks/useCountryFileDownload";
 import { getCountryName } from "@/utils/countries";
-import type { TemplateVariant } from "@/utils/uploadTemplate";
+import type { CountryFile } from "@/utils/countryFiles";
 
 interface Props {
-  variant: TemplateVariant;
+  file: CountryFile;
   label: React.ReactNode;
   sx?: SxProps<Theme>;
   icon?: React.ReactNode;
+  /** Shows no message when the fields failed: the page says it once for all its files. */
+  hideUnavailable?: boolean;
 }
 
 /**
- * Downloads the selected country's generated template. Disabled while the country's
- * fields load, and, with a message, when they could not be loaded.
+ * Downloads one of the selected country's generated files. Disabled while the
+ * country's fields load, and, with a message, when they could not be loaded.
  */
-export const TemplateDownloadButton: React.FC<Props> = ({
-  variant,
+export const CountryFileDownloadButton: React.FC<Props> = ({
+  file,
   label,
   sx,
   icon,
+  hideUnavailable,
 }) => {
   const { t, i18n } = useTranslation();
-  const { status, country, download } = useUploadTemplateDownload(variant);
+  const { status, country, download } = useCountryFileDownload(file);
   const countryName = country
     ? (getCountryName(country, i18n.language === "en" ? "en" : "es") ?? country)
     : "";
@@ -52,7 +55,7 @@ export const TemplateDownloadButton: React.FC<Props> = ({
         {icon}
         {label}
       </Box>
-      {status === "unavailable" && (
+      {status === "unavailable" && !hideUnavailable && (
         <Box
           component="span"
           role="status"

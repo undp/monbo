@@ -814,15 +814,18 @@ With the default configuration the generated templates have, cell for cell, rows
 results Excel exports build their farm columns with the same function, so they read no
 template file either (see [In the exports](#in-the-exports)).
 
-**The download** (`hooks/useUploadTemplateDownload.ts` and
-`components/reusable/TemplateDownloadButton.tsx`) is offered in methods 1 and 3 and on
-the start page's step 1 card (method 1's template), for the country selected in the
+**The download** (`hooks/useCountryFileDownload.ts` and
+`components/reusable/CountryFileDownloadButton.tsx`, shared with the generated examples
+of [In the upload examples](#in-the-upload-examples)) is offered in methods 1 and 3 and
+on the start page's step 1 card (method 1's template), for the country selected in the
 header or with the start page's pills. It is off, and marked busy, without a country
 or while `GET /fields` loads. When the fields fail to load it stays off and says so:
 "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la
-plantilla." No download falls back to a static file: a wrong template is worse than
-none. On the start page only the button follows the country; the step cards don't
-re-render.
+plantilla." on the start page, and in the upload step one message per method for all
+its generated files: "No pudimos cargar los campos de {{country}}. Recarga la página
+para descargar estos archivos." No download falls back to a static file: a wrong
+template is worse than none. On the start page only the button follows the country;
+the step cards don't re-render.
 
 **The reader** reads row 2's headers over the sheet's whole width (no longer
 `A1:AA3`, which hid a 28th column). A header is recognized by, in this order, with the
@@ -854,7 +857,8 @@ and the column of a disabled field, are ignored.
   error of a 400:
   - a required field left empty is a missing value, like a core column;
   - `number`: a number cell as it is, or text in the page language's format (the two
-    patterns of `apps/api/app/utils/numbers.py`), sent as text for the API to read;
+    patterns of `apps/api/app/utils/numbers.py`), sent as text for the API to read,
+    unless it is ambiguous (see below);
   - `date`: `dd/mm/aaaa` or `aaaa-mm-dd`, day first, or a date cell, sent as
     `yyyy-mm-dd` (`readProductionDay`, the production date's reader);
   - `link`: an `http` or `https` URL with a host (`isHttpUrl`, shared with the farm
@@ -863,6 +867,19 @@ and the column of a disabled field, are ignored.
     trimmed, or any value over 2048, is too long.
 
   An invalid value is quoted, cut to 40 characters.
+- **Ambiguous text numbers are errors.** A text cell in the production quantity, the
+  area or a custom `number` field with a single separator, `.` or `,`, followed by
+  exactly three digits, after one to three digits that don't start with 0 (`"1.200"`,
+  `"12,500"`, `"-3.400"`), is 1200 for one reader and 1.2 for another: in the page's
+  locale `"1.200"` is 1.2 in English and `"1,200"` is 1.2 in Spanish. It is not
+  converted: its row gets an error that names the column, the value and the row and
+  asks to write the number without a thousands separator (1200), and the file can't
+  be uploaded until it is fixed (`isAmbiguousNumber` and `AMBIGUOUS_CORE_COLUMNS` in
+  `utils/fieldValues.ts`). A number cell is never ambiguous, and plain decimals
+  (`"1200.5"`, `"1.5"`), a leading `0` group (`"0.500"`) and two kinds of separator
+  (`"1.200,5"`, `"1,200.5"`) are read as before. The manual farm form, whose numbers
+  are typed in number inputs, and `POST /farms/parse`, which still reads text numbers
+  in the request's locale, don't apply this rule: the browser's readers do.
 - **Without fields** (`GET /fields` failed), the reader keeps the core rules and the
   fixed names: builtin columns are optional and custom columns are ignored. The API
   still checks every farm against the country's fields.
@@ -899,6 +916,13 @@ the first one with a value wins.
   Its value goes through `readCustomValue` (`utils/fieldValues.ts`), the Excel
   reader's check, and goes to the row's `attributes` by key. A plain machine decimal
   (`"1200.5"`) is read as a number, whatever the page language.
+- **Ambiguous text numbers** in the production quantity, the area or a custom `number`
+  attribute (`"1.200"`, `"1,200"`) are an error of their feature, naming the attribute
+  (its geo and Shapefile names for the core ones, its label for a custom field), the
+  value and the feature, with the Excel reader's rule (see
+  [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
+  Before, `"1.200"` was read as 1.2 without a warning. A JSON number or a Shapefile
+  numeric attribute is never ambiguous.
 - **A fixed name always wins.** The ID, the country and the core, region, association
   and document names are claimed first, disabled ones included, so a custom key or
   label equal to one of them (`cultivo`, `cantidad`) never takes that attribute. The
@@ -918,6 +942,60 @@ The method 2 help panel ("Nombres de atributos aceptados", `GeoFileFieldsHelp`) 
 the selected country's columns in the same order: disabled builtins are hidden,
 required columns are starred, custom fields show their label, key and Shapefile name,
 and a note says they are also recognized by their Spanish or English name.
+
+### In the upload examples
+
+Each upload card offers examples that upload without errors under the selected
+country's fields (D17 in undp/monbo#236: no one downloads an example that doesn't
+upload). The farms are five coffee plots in Costa Rica.
+
+| Card | Example | How it is made |
+|---|---|---|
+| 1 (Excel template) | The template filled in, with coordinates | Generated in the browser |
+| 2 (geo file) | GeoJSON with the farms' data | Generated in the browser |
+| 2 (geo file) | Zipped Shapefile with the farms' data | Static, offered only when it uploads |
+| 3 (geo file + Excel) | KML whose placemark names are the IDs | Static |
+| 3 (geo file + Excel) | Excel with the data by ID | Generated in the browser |
+
+- **The generated ones** (`buildCountryFile` in `utils/countryFiles.ts`, farms in
+  `utils/uploadExampleFarms.ts`) use the download of the template (see
+  [In the template and the Excel reader](#in-the-template-and-the-excel-reader)): off
+  while the fields load and, with a message, when they fail.
+  - The two Excel examples have exactly the country's template for their method in
+    rows 1 to 3, and the farms from row 4.
+  - The GeoJSON keeps the static example's farms and attribute names (`ProducerName`,
+    `Area`, `productionQuantity` …), drops a disabled `region` or `association`, and
+    adds each enabled custom field under its `key`.
+  - Every farm has a value for every required field and every custom field: the
+    association and a document on every farm when those are required, `100` for a
+    `number`, the production day for a `date` (`dd/mm/aaaa` in the Excel, ISO in the
+    GeoJSON), `https://www.example.org/<id>` for a `link`, and for a `text` its
+    `example` in that language or "Texto de ejemplo" / "Example text". The crop and
+    the document's name are i18n keys (`common:uploadExamples:*`).
+  - Names carry the country in lower case: `ejemplo-fincas-con-coordenadas-<cc>.xlsx`,
+    `ejemplo-fincas-con-datos-<cc>.geojson` and
+    `ejemplo-datos-produccion-por-id-<cc>.xlsx` (`example-farms-with-coordinates-<cc>`,
+    `example-farms-with-data-<cc>` and `example-production-data-by-id-<cc>` in
+    English; `exampleFileName` in `config/uploadExamples.ts`).
+- **The static ones** are in `apps/web/public/files/examples/{es,en}/`, with the sample
+  reports (`config/uploadExamples.ts`, `public/files/examples/README.md`). The KML
+  carries only geometries and IDs, so it fits every country. The Shapefile fills
+  `producerName`, the production date, quantity and unit, `cropType` and `region` on
+  every feature (`SHAPEFILE_EXAMPLE_ATTRIBUTES`), and card 2 offers it only when every
+  required attribute of the country is one of those (`shapefileExampleUploads`).
+  Otherwise, and while the fields load or after they failed, it is not offered; with
+  the fields loaded, a note says "El ejemplo Shapefile no trae los campos
+  obligatorios de {{country}}. Usa el ejemplo GeoJSON." No Shapefile is generated in
+  the browser.
+- **The default versions** of the generated examples are test fixtures in
+  `apps/web/src/test/fixtures/upload-examples/{es,en}/`, with their old names: the
+  frozen record of the examples with the default fields, which the generated ones must
+  match. `apps/web/scripts/generate-upload-examples.py` writes them there and the KML
+  and Shapefile to `public/`; the web's `utils/uploadExamples.test.ts` and the API's
+  `tests/modules/farms/test_upload_examples.py` upload every example, and CI runs
+  both jobs when the fixtures change. `utils/publicFiles.test.ts` fails if
+  `public/files/examples/` serves an `.xlsx` or `.geojson` again, so an old URL can't
+  hand out an example made for the default fields.
 
 ### In the manual farm form
 

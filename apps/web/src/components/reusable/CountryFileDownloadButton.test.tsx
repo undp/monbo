@@ -5,18 +5,21 @@ import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { UploadField } from "@/interfaces/UploadField";
 import type { DataContextValue } from "@/context/DataContext";
 import { renderLanding } from "@/test/renderLanding";
-import { TemplateDownloadButton } from "./TemplateDownloadButton";
+import { CountryFileDownloadButton } from "./CountryFileDownloadButton";
 
 vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 
 const button = () => screen.getByRole("button", { name: "Plantilla" });
-const renderButton = (context: Partial<DataContextValue>) =>
-  renderLanding(<TemplateDownloadButton variant="coordinates" label="Plantilla" />, {
-    selectedCountry: "CO",
-    context,
-  });
+const renderButton = (
+  context: Partial<DataContextValue>,
+  props: Partial<React.ComponentProps<typeof CountryFileDownloadButton>> = {}
+) =>
+  renderLanding(
+    <CountryFileDownloadButton file="template" label="Plantilla" {...props} />,
+    { selectedCountry: "CO", context }
+  );
 
-describe("TemplateDownloadButton", () => {
+describe("CountryFileDownloadButton", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("is disabled while the fields load", async () => {
@@ -47,5 +50,26 @@ describe("TemplateDownloadButton", () => {
     expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
       "m1-upload-file-template-co-es.xlsx"
     );
+  });
+
+  it("saves an example under the country's name", async () => {
+    await renderButton(
+      { uploadFields: defaultFields as UploadField[] },
+      { file: "example" }
+    );
+
+    fireEvent.click(button());
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+      "ejemplo-fincas-con-coordenadas-co.xlsx"
+    );
+  });
+
+  it("shows no message when the fields failed and the page says it once", async () => {
+    await renderButton({ uploadFieldsError: true }, { hideUnavailable: true });
+
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

@@ -1,12 +1,12 @@
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import type { TemplateVariant } from "@/utils/uploadTemplate";
+import type { CountryFile } from "@/utils/countryFiles";
 
 export interface HowToLink {
   label: string;
-  /** A static file; absent on a generated template. */
+  /** A static file; absent on a generated one. */
   href?: string;
-  /** The selected country's generated template, shown with a download icon. */
-  template?: TemplateVariant;
+  /** One of the selected country's generated files, shown with a download icon. */
+  file?: CountryFile;
 }
 
 /** A link of the "how to" panel: blue text, also on its buttons. */

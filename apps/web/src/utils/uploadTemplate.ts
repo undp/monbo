@@ -137,11 +137,18 @@ const WIDE_COLUMNS: Record<string, number> = {
 };
 const DEFAULT_COLUMN_WIDTH = 24;
 
-/** The template as an .xlsx file, styled like the static templates it replaces. */
+/** One cell of a row below the template's example row. */
+export type TemplateCell = string | number | null;
+
+/**
+ * The template as an .xlsx file, styled like the static templates it replaces, with
+ * `rows` from row 4 (an example file's farms).
+ */
 export const buildUploadTemplate = async (
   columns: readonly TemplateColumnSpec[],
   t: TFunction,
-  language?: TemplateLanguage
+  language?: TemplateLanguage,
+  rows: readonly (readonly TemplateCell[])[] = []
 ): Promise<Blob> => {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(
@@ -152,6 +159,7 @@ export const buildUploadTemplate = async (
   sheet.addRow(columns.map((column) => (column.mandatory ? mark : null)));
   sheet.addRow(columns.map((column) => column.header));
   sheet.addRow(columns.map((column) => column.example));
+  rows.forEach((row) => sheet.addRow([...row]));
   sheet.getRow(1).height = 16.5;
   sheet.getRow(2).height = 36.75;
   sheet.getRow(3).height = 48;

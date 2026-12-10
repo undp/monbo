@@ -168,6 +168,135 @@ describe("FarmsUploadStep", () => {
     );
   });
 
+  describe("example downloads", () => {
+    const loaded = {
+      selectedCountry: "CO",
+      uploadFields: defaultFields as UploadField[],
+    };
+    const staticExcel = () => document.querySelector('a[href*="/files/examples/"][href$=".xlsx"]');
+
+    it("saves card 1's generated example, not a static file", async () => {
+      await renderStep(uploadState(), {}, loaded);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ver ejemplo" }));
+
+      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+        "ejemplo-fincas-con-coordenadas-co.xlsx"
+      );
+      expect(staticExcel()).toBeNull();
+    });
+
+    it("saves card 3's generated Excel and keeps the KML a static link", async () => {
+      await renderStep(uploadState(), {}, loaded);
+      fireEvent.click(method(/Archivo geográfico \+ Excel/));
+
+      fireEvent.click(screen.getByRole("button", { name: "Ejemplo Excel" }));
+
+      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+        "ejemplo-datos-produccion-por-id-co.xlsx"
+      );
+      expect(
+        screen.getByRole("link", { name: "Ejemplo KML" }).getAttribute("href")
+      ).toBe("/files/examples/es/ejemplo-fincas-por-id.kml");
+      expect(staticExcel()).toBeNull();
+    });
+
+    it("disables card 1's template and example with one message when the fields failed", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadFieldsError: true });
+
+      expect(
+        (screen.getByRole("button", { name: "Plantilla" }) as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(
+        (screen.getByRole("button", { name: "Ver ejemplo" }) as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(screen.getAllByRole("status")).toHaveLength(1);
+      expect(screen.getByRole("status").textContent).toContain("Colombia");
+    });
+  });
+
+  describe("geo file examples", () => {
+    const loaded = {
+      selectedCountry: "CO",
+      uploadFields: defaultFields as UploadField[],
+    };
+    const required = {
+      kind: "custom",
+      id: "cert_rfa",
+      type: "text",
+      label: { es: "Certificado RFA", en: "RFA certificate" },
+      example: null,
+      enabled: true,
+      required: true,
+      inReport: true,
+    } as UploadField;
+    const staticShapefile = () =>
+      screen.queryByRole("link", { name: "Ejemplo Shapefile" });
+
+    it("saves card 2's generated GeoJSON for the country", async () => {
+      await renderStep(uploadState(), {}, loaded);
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      fireEvent.click(screen.getByRole("button", { name: "Ejemplo GeoJSON" }));
+
+      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
+        "ejemplo-fincas-con-datos-co.geojson"
+      );
+      expect(document.querySelector('a[href$=".geojson"]')).toBeNull();
+    });
+
+    it("links the static Shapefile with the default fields", async () => {
+      await renderStep(uploadState(), {}, loaded);
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      expect(staticShapefile()?.getAttribute("href")).toBe(
+        "/files/examples/es/ejemplo-fincas-con-datos-shapefile.zip"
+      );
+      expect(screen.queryByText(/Usa el ejemplo GeoJSON/)).toBeNull();
+    });
+
+    it("offers no Shapefile and says so when a required field is missing from it", async () => {
+      await renderStep(
+        uploadState(),
+        {},
+        { ...loaded, uploadFields: [...(defaultFields as UploadField[]), required] }
+      );
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      expect(staticShapefile()).toBeNull();
+      expect(
+        screen.getByText(
+          "El ejemplo Shapefile no trae los campos obligatorios de Colombia. Usa el ejemplo GeoJSON."
+        )
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Ejemplo GeoJSON" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Campos aceptados" })).toBeTruthy();
+    });
+
+    it("offers no Shapefile, with the GeoJSON disabled, when the fields failed", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadFieldsError: true });
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      expect(staticShapefile()).toBeNull();
+      expect(screen.queryByText(/Usa el ejemplo GeoJSON/)).toBeNull();
+      expect(
+        (screen.getByRole("button", { name: "Ejemplo GeoJSON" }) as HTMLButtonElement)
+          .disabled
+      ).toBe(true);
+    });
+
+    it("offers no Shapefile and no note while the fields load", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO" });
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      expect(staticShapefile()).toBeNull();
+      expect(screen.queryByText(/Usa el ejemplo GeoJSON/)).toBeNull();
+    });
+  });
+
   it("hands the drawing map the listed farms, but not the one being edited", async () => {
     const drawn = manual({ ...row("M1"), producerName: "José" });
     await renderStep(

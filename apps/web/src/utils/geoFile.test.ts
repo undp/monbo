@@ -670,3 +670,97 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
     });
   });
 });
+
+describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
+  const PESO = makeCustomField({
+    id: "peso",
+    type: "number",
+    label: { es: "Peso", en: "Weight" },
+  });
+  const WITH_PESO: UploadField[] = [...defaultUploadFields, PESO];
+
+  it.each<[TestLocale, string]>([
+    [
+      "es",
+      "«productionQuantity / CANTIDAD» (1.200) en el elemento 1 puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    ],
+    [
+      "en",
+      "“productionQuantity / CANTIDAD” (1.200) in feature 1 can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
+    ],
+  ])("rejects a production quantity of 1.200 in %s", async (language, message) => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: "1.200" })],
+      { language }
+    );
+
+    expect(errorMessages).toEqual([message]);
+    expect(data[0].productionQuantity).toBe("1.200");
+  });
+
+  it("rejects an area of 2.500", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, area: "2.500" }),
+    ]);
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("area / AREA_HA");
+    expect(errorMessages[0]).toContain("2.500");
+    expect(data[0].area).toBe("2.500");
+  });
+
+  it.each<TestLocale>(["es", "en"])(
+    "rejects a Shapefile's CANTIDAD of 1,200 in %s",
+    async (language) => {
+      const { data, errorMessages } = await toRows(
+        [feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "1,200" })],
+        { language }
+      );
+
+      expect(errorMessages).toHaveLength(1);
+      expect(errorMessages[0]).toContain("1,200");
+      expect(data[0].productionQuantity).toBe("1,200");
+    }
+  );
+
+  it.each<[TestLocale, string]>([
+    ["es", "Peso"],
+    ["en", "Weight"],
+  ])("rejects a custom number of 2.500 naming its label in %s", async (language, label) => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2.500" })],
+      { fields: WITH_PESO, language }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain(label);
+    expect(errorMessages[0]).toContain("2.500");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it.each<TestLocale>(["es", "en"])(
+    "still reads a plain decimal as a number in %s",
+    async (language) => {
+      const { data, errorMessages } = await toRows(
+        [
+          feature({ ...COMPLETE, productionQuantity: "1200.5", area: "0.500" }),
+          feature({ ...COMPLETE, productionQuantity: 1200, area: 2500 }, { position: 2 }),
+        ],
+        { language }
+      );
+
+      expect(errorMessages).toEqual([]);
+      expect(data[0]).toMatchObject({ productionQuantity: 1200.5, area: 0.5 });
+      expect(data[1]).toMatchObject({ productionQuantity: 1200, area: 2500 });
+    }
+  );
+
+  it("keeps a number with two kinds of separator for the API", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionQuantity: "1.234,5" }),
+    ]);
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionQuantity).toBe("1.234,5");
+  });
+});

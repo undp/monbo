@@ -160,17 +160,27 @@ Card 3 SHALL offer a template for the production Excel (es and en) without the c
 
 ### Requirement: Each card has example files
 
-Cards 1 to 3 SHALL offer example files that upload without errors, in the user's language:
-- card 1: a filled Excel template;
-- card 2: a GeoJSON and a zipped Shapefile, with the accepted attribute names;
-- card 3: a KML whose placemark names are the IDs, and its Excel filled in from the option 3 template.
+Cards 1 to 3 SHALL offer example files that upload without errors under the selected country's fields, in the user's language:
+- card 1: the country's template filled in, with coordinates, generated in the browser (see "The Excel examples are generated from the country's fields");
+- card 2: a GeoJSON generated in the browser, and a zipped Shapefile only when it uploads under the country's fields (see "Card 2's examples follow the country's fields"), both with the accepted attribute names;
+- card 3: a KML whose placemark names are the IDs, and its Excel, the country's option 3 template filled in, generated in the browser.
 
-The example farms SHALL NOT carry a producer country, so they upload whatever country is selected.
+No card SHALL offer an example that doesn't upload under the selected country's fields. The example farms SHALL NOT carry a producer country, so they upload whatever country is selected.
 
 #### Scenario: Uploading the option 3 examples
 
 - **WHEN** the user downloads both card 3 examples and drops them on card 3
 - **THEN** their farms are added to the list without errors
+
+#### Scenario: Card 1's example in a configured country
+
+- **WHEN** CO requires the custom field `rfa` and the user downloads card 1's example and drops it on card 1
+- **THEN** its five farms are added to the list without errors, each with a value for `rfa`
+
+#### Scenario: Card 2 in a country whose required fields the Shapefile lacks
+
+- **WHEN** CO requires the custom field `rfa`
+- **THEN** card 2 offers the GeoJSON example and no Shapefile example
 
 ### Requirement: The list summarizes what will be uploaded
 
@@ -624,4 +634,120 @@ With the default configuration, a file SHALL be read exactly as before per-count
 
 - **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
 - **THEN** that row has an error naming the field and the row
+
+### Requirement: Ambiguous text numbers are rejected
+
+A number written as text with a single separator, `.` or `,`, followed by exactly three digits, after one to three digits that don't start with 0 (`"1.200"`, `"12,500"`, `"-3.400"`), SHALL be ambiguous: it can be a thousands separator or a decimal one. In the production quantity, the area and each custom `number` field, an ambiguous value SHALL NOT be converted to a number nor sent as a value: it SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and asking to write the number without a thousands separator. A source with such an error SHALL NOT be uploadable.
+
+A number cell of an Excel and a number of a geo file's attributes SHALL never be ambiguous. Text with no separator, with a separator followed by other than three digits (`"1200.5"`, `"1.5"`), with a leading group of `0` (`"0.500"`) or with two kinds of separator (`"1.200,5"`, `"1,200.5"`) SHALL be read as before.
+
+#### Scenario: A GeoJSON with an ambiguous quantity
+
+- **WHEN** the user drops a GeoJSON whose first feature has `"productionQuantity": "1.200"`
+- **THEN** that row shows the error icon, its message names the production quantity, the value `1.200` and the feature and asks to write the number without a thousands separator, and the file can't be uploaded
+
+#### Scenario: A plain decimal in a GeoJSON
+
+- **WHEN** a feature has `"productionQuantity": "1200.5"`
+- **THEN** its farm is sent with the production quantity 1200.5, in Spanish and in English
+
+#### Scenario: A comma in a Shapefile
+
+- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,200"` as text, and the page is in Spanish
+- **THEN** that feature has the ambiguous-number error instead of being read as 1.2
+
+#### Scenario: A custom number in a geo file
+
+- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2.500"`
+- **THEN** that feature has the ambiguous-number error naming the field's label, and its farm has no `peso` attribute
+
+#### Scenario: A text cell in an Excel
+
+- **WHEN** the page is in English and row 4 of an Excel has the text `"1.200"` in "Production quantity"
+- **THEN** the source shows an error naming "Production quantity", the value and row 4, and can't be uploaded
+
+#### Scenario: A number cell in an Excel
+
+- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
+- **THEN** its farm is sent with the production quantity 1200 and no error
+
+#### Scenario: The area
+
+- **WHEN** a point's feature has `"area": "2.500"`
+- **THEN** that feature has the ambiguous-number error naming the area
+
+### Requirement: The Excel examples are generated from the country's fields
+
+Card 1's example and card 3's Excel example SHALL be generated in the browser from the selected country's upload fields and the page's language, like the template of the same method:
+- rows 1 to 3 SHALL be that method's template for the country;
+- from row 4, one row per example farm (five, four polygons and a point), with a value in every column of an enabled field that the example data has, and in every column of a required field;
+- a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
+- with the default configuration, the farms SHALL be read with the same values as the static examples before per-country fields.
+
+The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-fincas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
+
+#### Scenario: A required field the example data leaves empty
+
+- **WHEN** CO requires `association` and the user downloads card 1's example
+- **THEN** every farm of the file has an association
+
+#### Scenario: Custom fields of every type
+
+- **WHEN** CO has required custom fields of type `text`, `number`, `date` and `link`, and the user drops card 3's KML and Excel examples on card 3
+- **THEN** the five farms are added without errors, each with the four values in `attributes`
+
+#### Scenario: The default configuration
+
+- **WHEN** a country without `fields.json` is selected and the user downloads card 1's example in English
+- **THEN** the browser saves `example-farms-with-coordinates-<cc>.xlsx`, whose farms are read as the static example's
+
+#### Scenario: The fields failed
+
+- **WHEN** `GET /fields` failed for the selected country
+- **THEN** card 1's template and example are disabled, and the card shows one message saying to reload the page
+
+### Requirement: Card 2's examples follow the country's fields
+
+Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-fincas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
+
+Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example.
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom field `cert_rfa` and the user downloads card 2's GeoJSON example and drops it on card 2
+- **THEN** its five farms are added without errors, each with `cert_rfa` in `attributes`
+
+#### Scenario: The Shapefile with a required custom field
+
+- **WHEN** CO requires `cert_rfa`
+- **THEN** card 2 offers no Shapefile example, and a note says to use the GeoJSON example
+
+#### Scenario: The Shapefile with the default configuration
+
+- **WHEN** a country without `fields.json` is selected
+- **THEN** card 2 offers the Shapefile example, which uploads without errors
+
+#### Scenario: A disabled region
+
+- **WHEN** CO disables `region` and the user downloads card 2's GeoJSON example
+- **THEN** its features have no `region` property
+
+#### Scenario: The fields failed
+
+- **WHEN** `GET /fields` failed for the selected country
+- **THEN** card 2's GeoJSON example is disabled with the message to reload the page, and no Shapefile example is offered
+
+### Requirement: Generated examples are not served as static files
+
+The examples generated in the browser (card 1's Excel, card 3's Excel and card 2's GeoJSON) SHALL NOT be served from `public/`. Their versions with the default fields SHALL be kept as test fixtures, which the web and the API tests upload. The KML and the Shapefile examples SHALL stay served as static files.
+
+#### Scenario: The old URL of an example
+
+- **WHEN** someone requests `/files/examples/es/ejemplo-fincas-con-coordenadas.xlsx`
+- **THEN** the app serves no file there
+
+#### Scenario: The examples still upload in the API
+
+- **WHEN** the API's tests run with `apps/web` available
+- **THEN** the fixtures' Excel examples and GeoJSON, and the static KML and Shapefile, upload through `/farms/import` and `/farms/parse` without errors
 
