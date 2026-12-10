@@ -184,7 +184,10 @@ class TestCreate:
             "/admin/fields", json=create_body(), headers=admin_headers
         )
         assert response.status_code == 400
-        assert "10" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert detail["code"] == "custom_fields_cap"
+        assert detail["params"] == {"max": 10}
+        assert "10" in detail["message"]
         assert raw_bytes(colombia.root) == before
 
     def test_repeated_label_names_the_other_field(
@@ -196,7 +199,11 @@ class TestCreate:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'region'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_fixed_header"
+        assert response.json()["detail"]["params"] == {
+            "field": "region",
+            "name": "región",
+        }
         assert not (colombia.root / "fields.json").exists()
 
     def test_repeated_label_ignores_case_and_spaces(
@@ -209,13 +216,15 @@ class TestCreate:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'lote'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_used"
+        assert response.json()["detail"]["params"] == {"field": "lote"}
         response = client.post(
             "/admin/fields",
             json=create_body(es="Otro", en="PRODUCER NAME"),
             headers=admin_headers,
         )
-        assert "'producer'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_fixed_header"
+        assert response.json()["detail"]["params"]["field"] == "producer"
 
     @pytest.mark.parametrize("label", ["", " ", "x" * 61])
     def test_label_shape_is_422(self, client, admin_headers, colombia, label):
@@ -362,6 +371,7 @@ class TestUpdate:
             headers=admin_headers,
         )
         assert response.status_code == 400
+        assert isinstance(response.json()["detail"], str)
         assert raw_bytes(colombia.root) == before
         same = client.put(
             "/admin/fields/lote",
@@ -427,7 +437,8 @@ class TestUpdate:
             "/admin/fields/region", json={"label": None}, headers=admin_headers
         )
         assert response.status_code == 400
-        assert "'lote'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_used"
+        assert response.json()["detail"]["params"] == {"field": "lote"}
         assert raw_bytes(colombia.root) == before
 
     def test_repeated_label_on_an_edit(
@@ -439,7 +450,8 @@ class TestUpdate:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'producer'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_fixed_header"
+        assert response.json()["detail"]["params"]["field"] == "producer"
 
     @pytest.mark.parametrize(
         "key", ["producer", "cropType", "production", "coordinates"]
@@ -527,7 +539,17 @@ class TestReaderHeaderLabels:
         )
         assert response.status_code == 400
         owner = {"Asociación": "association", "  país ": "country"}.get(es, "producer")
-        assert f"'{owner}'" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert detail["code"] == "label_fixed_header"
+        assert detail["params"]["field"] == owner
+        assert (
+            detail["params"]["name"]
+            == {
+                "association": "asociación",
+                "country": "país",
+                "producer": "nombre productor",
+            }[owner]
+        )
         assert raw_bytes(colombia.root) == before
 
     def test_the_english_fixed_header_is_refused_on_an_edit(
@@ -539,7 +561,11 @@ class TestReaderHeaderLabels:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'coordinates'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_fixed_header"
+        assert response.json()["detail"]["params"] == {
+            "field": "coordinates",
+            "name": "land coordinates",
+        }
 
     @pytest.mark.parametrize(
         "label", [{"es": "Región", "en": "Region"}, {"es": "  REGIÓN", "en": "x"}]
@@ -565,7 +591,8 @@ class TestReaderHeaderLabels:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'lote'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_used"
+        assert response.json()["detail"]["params"] == {"field": "lote"}
 
     @pytest.fixture
     def parcela(self, client, admin_headers, colombia):
@@ -588,7 +615,8 @@ class TestReaderHeaderLabels:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'lote'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_is_key"
+        assert response.json()["detail"]["params"] == {"field": "lote"}
         assert raw_bytes(colombia.root) == before
 
     def test_another_custom_fields_key_is_refused_on_an_edit(
@@ -601,7 +629,8 @@ class TestReaderHeaderLabels:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'lote'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_is_key"
+        assert response.json()["detail"]["params"] == {"field": "lote"}
 
     def test_a_field_may_use_its_own_key_as_a_label(
         self, client, admin_headers, colombia, parcela
@@ -649,8 +678,10 @@ class TestReaderHeaderLabels:
             headers=admin_headers,
         )
         assert created.status_code == edited.status_code == 400
-        assert "line break" in created.json()["detail"]
-        assert "line break" in edited.json()["detail"]
+        for response in (created, edited):
+            assert response.json()["detail"]["code"] == "label_line_break"
+            assert response.json()["detail"]["params"] == {}
+            assert "line break" in response.json()["detail"]["message"]
         assert raw_bytes(colombia.root) == before
 
     def test_restoring_a_default_label_still_works(
@@ -694,7 +725,33 @@ GEO_NAME_CASES = [
 ]
 
 
+def assert_reserved_name(detail, named):
+    """A field's geo name is refused with that field; a name the exports write, with
+    the name alone."""
+    if detail["code"] == "label_geo_name":
+        assert detail["params"]["field"] == named
+    else:
+        assert detail["code"] == "label_export_name"
+        assert detail["params"] == {"name": named}
+    assert f"'{named}'" in detail["message"]
+
+
 class TestGeoAttributeNames:
+    def test_a_geo_file_name_answers_its_field_and_the_name(
+        self, client, admin_headers, colombia
+    ):
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="CANTIDAD", en="Quantity"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == {
+            "code": "label_geo_name",
+            "message": "The label is a geo file attribute name of field 'production'",
+            "params": {"field": "production", "name": "CANTIDAD"},
+        }
+
     @pytest.fixture
     def with_field(self, client, admin_headers, colombia):
         client.post("/admin/fields", json=create_body(), headers=admin_headers)
@@ -713,7 +770,7 @@ class TestGeoAttributeNames:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert f"'{named}'" in response.json()["detail"]
+        assert_reserved_name(response.json()["detail"], named)
         assert raw_bytes(colombia.root) == before
 
     @pytest.mark.parametrize("language", ["es", "en"])
@@ -729,7 +786,7 @@ class TestGeoAttributeNames:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert f"'{named}'" in response.json()["detail"]
+        assert_reserved_name(response.json()["detail"], named)
         assert raw_bytes(colombia.root) == before
 
     @pytest.mark.parametrize(
@@ -812,7 +869,8 @@ class TestGeoAttributeNames:
             headers=admin_headers,
         )
         assert response.status_code == 400
-        assert "'cropType'" in response.json()["detail"]
+        assert response.json()["detail"]["code"] == "label_geo_name"
+        assert response.json()["detail"]["params"]["field"] == "cropType"
         assert raw_bytes(colombia.root) == before
 
     @pytest.mark.skipif(GEO_NAMES_PATH is None, reason="apps/web is absent")

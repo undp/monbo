@@ -266,6 +266,15 @@
     "loadError": "No se pudieron cargar los campos.",
     "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
     "capReached": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados.",
+    "refusals": {
+      "label_line_break": "El nombre no puede tener saltos de línea.",
+      "label_fixed_header": "«{{name}}» es un encabezado fijo de la plantilla (campo «{{field}}»). Elige otro nombre.",
+      "label_geo_name": "«{{name}}» es el nombre con que la app lee «{{field}}» en los archivos geográficos. Elige otro nombre.",
+      "label_export_name": "«{{name}}» es un nombre que las exportaciones escriben por su cuenta. Elige otro nombre.",
+      "label_used": "El campo «{{field}}» ya usa este nombre. Elige otro nombre.",
+      "label_is_key": "Este nombre es la clave del campo «{{field}}». Elige otro nombre.",
+      "custom_fields_cap": "Llegaste al límite de {{max}} campos nuevos, contando los desactivados."
+    },
     "row": {
       "disabled": "No activo",
       "kind": {

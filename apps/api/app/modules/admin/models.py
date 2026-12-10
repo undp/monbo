@@ -434,6 +434,33 @@ class FieldsOrderInput(_Strict):
     order: list[Annotated[str, Field(max_length=30)]] = Field(max_length=64)
 
 
+class FieldRefusal(BaseModel):
+    """A label or cap refusal of the field routes. The web translates it by `code`
+    (with `params`); `message` is the English fallback. `field` is the key of the
+    other field involved, `name` the clashing name and `max` the cap."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    code: Literal[
+        "label_line_break",
+        "label_fixed_header",
+        "label_geo_name",
+        "label_export_name",
+        "label_used",
+        "label_is_key",
+        "custom_fields_cap",
+    ]
+    message: str
+    params: dict[str, str | int] = Field(default_factory=dict)
+
+
+class FieldRefusalResponse(BaseModel):
+    """Body of a refused field save: a coded refusal, or the reason as a string."""
+
+    detail: FieldRefusal | str
+
+
 class AdminUploadFields(BaseModel):
     """A country's upload fields as the admin sees them: every field in order,
     enabled or not, and the problems of its `fields.json`."""

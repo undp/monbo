@@ -37,6 +37,8 @@ from .models import (
     EnabledInput,
     FieldCreate,
     FieldLabelInput,
+    FieldRefusal,
+    FieldRefusalResponse,
     FieldsOrderInput,
     FieldUpdate,
 )
@@ -169,6 +171,13 @@ def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=400, detail=detail)
 
 
+def _refusal(code: str, message: str, **params: str | int) -> HTTPException:
+    refusal = FieldRefusal.model_validate(
+        {"code": code, "message": message, "params": params}
+    )
+    return HTTPException(status_code=400, detail=refusal.model_dump())
+
+
 def _normalized(label: str) -> str:
     """A label as the Excel reader compares headers: case, surrounding spaces and
     repeated inner spaces don't matter."""
@@ -226,12 +235,17 @@ def _check_geo_name(key: str, wanted: set[str]) -> None:
     for name in sorted(wanted & set(_GEO_NAME_OWNERS)):
         owner, original = _GEO_NAME_OWNERS[name]
         if owner is None:
-            raise _bad_request(
-                f"The label is a name the exports write on their own ('{original}')"
+            raise _refusal(
+                "label_export_name",
+                f"The label is a name the exports write on their own ('{original}')",
+                name=original,
             )
         if owner != key:
-            raise _bad_request(
-                f"The label is a geo file attribute name of field '{owner}'"
+            raise _refusal(
+                "label_geo_name",
+                f"The label is a geo file attribute name of field '{owner}'",
+                field=owner,
+                name=original,
             )
 
 
@@ -246,13 +260,17 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
     another custom field's key, and one line break would make it read as two
     names."""
     if any(char in text for text in (label.es, label.en) for char in "\r\n"):
-        raise _bad_request("A label can't have a line break")
+        raise _refusal("label_line_break", "A label can't have a line break")
     wanted = {_normalized(label.es), _normalized(label.en)}
     for column, names in READER_HEADER_NAMES.items():
         owner = _FIELD_OF_COLUMN[column]
-        if owner != key and wanted & {_normalized(name) for name in names}:
-            raise _bad_request(
-                f"The label is a fixed template header of field '{owner}'"
+        clash = [name for name in names if _normalized(name) in wanted]
+        if owner != key and clash:
+            raise _refusal(
+                "label_fixed_header",
+                f"The label is a fixed template header of field '{owner}'",
+                field=owner,
+                name=clash[0],
             )
     _check_geo_name(key, wanted)
     for other in effective:
@@ -260,9 +278,17 @@ def _check_label_free(effective: list[dict], key: str, label: FieldLabelInput) -
             continue
         used = {_normalized(other["label"]["es"]), _normalized(other["label"]["en"])}
         if wanted & used:
-            raise _bad_request(f"The label is already used by field '{other['id']}'")
+            raise _refusal(
+                "label_used",
+                f"The label is already used by field '{other['id']}'",
+                field=other["id"],
+            )
         if other["kind"] == "custom" and _normalized(other["id"]) in wanted:
-            raise _bad_request(f"The label is the key of field '{other['id']}'")
+            raise _refusal(
+                "label_is_key",
+                f"The label is the key of field '{other['id']}'",
+                field=other["id"],
+            )
 
 
 def _is_stored_label(field: dict, label: FieldLabelInput) -> bool:
@@ -343,7 +369,12 @@ def list_fields(session: Session = Depends(require_admin)):
     return _admin_fields(country_store(session).read_fields())
 
 
-@router.post("", response_model=CustomUploadField, status_code=201)
+@router.post(
+    "",
+    response_model=CustomUploadField,
+    status_code=201,
+    responses={400: {"model": FieldRefusalResponse}},
+)
 def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     """
     Create a custom field in the session's country, enabled, not required, in the
@@ -362,8 +393,10 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
         if sum(1 for field in effective if field["kind"] == "custom") >= (
             CUSTOM_FIELDS_MAX
         ):
-            raise _bad_request(
-                f"A country can have at most {CUSTOM_FIELDS_MAX} custom fields"
+            raise _refusal(
+                "custom_fields_cap",
+                f"A country can have at most {CUSTOM_FIELDS_MAX} custom fields",
+                max=CUSTOM_FIELDS_MAX,
             )
         _check_label_free(effective, "", body.label)
         used = {entry["id"].lower() for entry in raw}
@@ -430,7 +463,11 @@ def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_ad
     return _admin_fields(file)
 
 
-@router.put("/{key}", response_model=UploadField)
+@router.put(
+    "/{key}",
+    response_model=UploadField,
+    responses={400: {"model": FieldRefusalResponse}},
+)
 def update_field(
     key: FieldKey, body: FieldUpdate, session: Session = Depends(require_admin)
 ):

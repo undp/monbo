@@ -16,11 +16,12 @@ vi.mock("@/api/adminFields", () => ({
   updateAdminField: vi.fn(),
 }));
 
+const FIELDS = [...makeAdminUploadFields().fields, makeCustomField()];
 const onSaved = vi.fn();
 const onClose = vi.fn();
 
-const renderDialog = async (field: UploadField | null) => {
-  const i18n = await createTestI18n("en");
+const renderDialog = async (field: UploadField | null, locale: "es" | "en" = "en") => {
+  const i18n = await createTestI18n(locale);
   render(
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
@@ -33,7 +34,7 @@ const renderDialog = async (field: UploadField | null) => {
             withToken: (call) => call("token"),
           }}
         >
-          <FieldFormDialog field={field} onClose={onClose} onSaved={onSaved} />
+          <FieldFormDialog field={field} fields={FIELDS} onClose={onClose} onSaved={onSaved} />
         </AdminSessionContext.Provider>
       </I18nextProvider>
     </ThemeProvider>
@@ -42,7 +43,7 @@ const renderDialog = async (field: UploadField | null) => {
 
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const save = (name = "Save") => fireEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -114,6 +115,61 @@ describe("FieldFormDialog", () => {
       )
     ).toBeTruthy();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("translates a coded refusal in Spanish, naming the other field by its label", async () => {
+    vi.mocked(createAdminField).mockRejectedValue(
+      new AdminApiError(400, {
+        code: "label_geo_name",
+        message: "The label is a geo file attribute name of field 'production'",
+        params: { field: "production", name: "CANTIDAD" },
+      })
+    );
+    await renderDialog(null, "es");
+    type("Nombre en español", "CANTIDAD");
+    type("Nombre en inglés", "Quantity");
+    fireEvent.click(screen.getByRole("radio", { name: /^Texto/ }));
+    save("Guardar");
+    expect(
+      await screen.findByText(
+        "No se pudo guardar el campo. «CANTIDAD» es el nombre con que la app lee «Producción» en los archivos geográficos. Elige otro nombre."
+      )
+    ).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("translates a coded refusal in English", async () => {
+    vi.mocked(createAdminField).mockRejectedValue(
+      new AdminApiError(400, {
+        code: "label_used",
+        message: "The label is already used by field 'certificac'",
+        params: { field: "certificac" },
+      })
+    );
+    await renderDialog(null);
+    type("Name in Spanish", "Otro");
+    type("Name in English", "RFA certification");
+    fireEvent.click(screen.getByRole("radio", { name: /^Text/ }));
+    save();
+    expect(
+      await screen.findByText(
+        "The field couldn't be saved. The field «RFA certification» already uses this name. Choose another name."
+      )
+    ).toBeTruthy();
+  });
+
+  it("shows the API's message after the generic sentence for an unknown code", async () => {
+    vi.mocked(updateAdminField).mockRejectedValue(
+      new AdminApiError(400, { code: "something_new", message: "Something new", params: {} })
+    );
+    await renderDialog(makeCustomField());
+    type("Name in English", "RFA seal");
+    save();
+    expect(
+      await screen.findByText(
+        "The field couldn't be saved. The server refused the change: Something new"
+      )
+    ).toBeTruthy();
   });
 
   it("edits a custom field: type and key shown, not editable, and no switches sent", async () => {
