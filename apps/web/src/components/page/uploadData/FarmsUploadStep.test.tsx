@@ -52,6 +52,8 @@ const excel = (rows: FarmRow[]): ExcelSource => ({
   errorMessages: [],
   rowProblems: rows.map(() => NO_ROW_PROBLEMS),
   withoutCoordinates: false,
+  repeatedIdText: () => "",
+  notices: [],
 });
 
 const kmzMissingData = (): GeoSource => ({
@@ -65,6 +67,7 @@ const kmzMissingData = (): GeoSource => ({
   geoFile: { format: "kmz", features: [] },
   attributeRows: [],
   attributeErrors: [],
+  repeatedIdText: () => "",
   attributeProblems: Array.from({ length: 12 }, () => ({
     otherCountry: null,
     errors: ["Falta el productor"],

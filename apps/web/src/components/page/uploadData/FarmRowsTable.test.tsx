@@ -36,6 +36,8 @@ const excel = (removedRows: number[]): ExcelSource => ({
     NO_ROW_PROBLEMS,
   ],
   withoutCoordinates: false,
+  repeatedIdText: () => "",
+  notices: [],
 });
 
 const manual = (): ManualSource => ({

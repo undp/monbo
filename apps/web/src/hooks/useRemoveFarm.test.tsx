@@ -28,6 +28,8 @@ const EXCEL: ExcelSource = {
   errorMessages: [],
   rowProblems: [],
   withoutCoordinates: false,
+  repeatedIdText: () => "",
+  notices: [],
 };
 
 const FARMS = ["F1", "F2", "F3"].map((id) => makeFarm({ id }));

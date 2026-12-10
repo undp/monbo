@@ -27,6 +27,7 @@ import {
   sourceErrors,
   sourceListedRows,
   sourceMissing,
+  sourceNotices,
   sourceProblem,
   sourceRows,
   uploadSummary,
@@ -75,6 +76,18 @@ const excel = (rows: unknown[][], name = "datos.xlsx", countries?: string[]) => 
   }
   return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), name);
 };
+
+// The same, with its first farm on row 3, the template's example row
+const excelWithFarmOnRowThree = (rows: unknown[][]) => {
+  const bytes = readTemplateFixture("es");
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A3", cellDates: true });
+  return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+};
+
+const ROW_THREE_NOTICE =
+  "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.";
 
 const feature = (
   position: number,
@@ -311,6 +324,60 @@ describe("attachExcel", () => {
     expect(isUploadable(source)).toBe(false);
     // The geo file stays listed: its Excel can be removed and another attached
     expect(canAttachExcel(source)).toBe(true);
+  });
+
+  it("warns that a farm on row 3 isn't read, in the Excel joined to a geo file", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" }), feature(2, { Name: "F-2" })],
+      }),
+      excelWithFarmOnRowThree([
+        templateRow("F-1", [null, null, null]),
+        templateRow("F-2", [null, null, null]),
+      ]),
+      ctx
+    );
+
+    expect(sourceNotices(source)).toEqual([ROW_THREE_NOTICE]);
+    // Only row 4 was read: F-1, on row 3, has no row in the Excel
+    expect(sourceErrors(source)).toEqual([
+      "El elemento 1 (ID F-1) no tiene fila en el Excel",
+    ]);
+  });
+
+  it("warns about row 3 also when the Excel is rejected for its coordinates", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" }), feature(2, { Name: "F-2" })],
+      }),
+      excelWithFarmOnRowThree([
+        templateRow("F-1", [null, null, null]),
+        templateRow("F-2", ["WKT", "Polygon", POLYGON_WKT]),
+      ]),
+      ctx
+    );
+
+    expect(sourceErrors(source)).toHaveLength(1);
+    expect(sourceRows(source)).toEqual([]);
+    expect(sourceNotices(source)).toEqual([ROW_THREE_NOTICE]);
+  });
+
+  it("has no notice when the geo file's Excel row 3 is the example", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+
+    expect(sourceNotices(source)).toEqual([]);
   });
 
   it("reports the IDs that don't match", async () => {
@@ -959,5 +1026,95 @@ describe("a geo file read with the country's custom fields", () => {
     const left = withoutRow(withoutRow(source, 2)!, 1)!;
     expect(isMissingData(left)).toBe(false);
     expect(isUploadable(left)).toBe(true);
+  });
+});
+
+describe("a repeated ID inside one file", () => {
+  const VALID = ["GeoJSON", "Polygon", GEOJSON_POLYGON];
+  const REPEATED_IN_EXCEL =
+    "El ID QA-401 se repite en el Excel (filas 4, 5)";
+  const repeatedExcel = async () =>
+    readFileSource(
+      excel([
+        templateRow("QA-401", VALID),
+        templateRow("QA-401", VALID),
+        templateRow("QA-402", VALID),
+      ]),
+      await context()
+    );
+
+  it("marks both rows of an Excel and blocks the file", async () => {
+    const source = await repeatedExcel();
+
+    expect(rowMark(source, 0)).toEqual({ messages: [REPEATED_IN_EXCEL], tone: "bad" });
+    expect(rowMark(source, 1)).toEqual({ messages: [REPEATED_IN_EXCEL], tone: "bad" });
+    expect(rowMark(source, 2)).toBeNull();
+    expect(sourceErrors(source)).toEqual([REPEATED_IN_EXCEL]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
+  it("clears the marks when one of the rows is removed", async () => {
+    const left = withoutRow(await repeatedExcel(), 1)!;
+
+    expect(rowMark(left, 0)).toBeNull();
+    expect(sourceErrors(left)).toEqual([]);
+    expect(isUploadable(left)).toBe(true);
+  });
+
+  it("names the rows by their place in the file after a blank row", async () => {
+    const source = await readFileSource(
+      excel([
+        templateRow("QA-401", VALID),
+        [],
+        templateRow("QA-401", VALID),
+      ]),
+      await context()
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "El ID QA-401 se repite en el Excel (filas 4, 6)",
+    ]);
+  });
+
+  it("marks the features of a geo file that share an ID, as the upload compares IDs", async () => {
+    const source = await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [
+          feature(1, { id: "G-1", ...COMPLETE }),
+          feature(2, { id: "G-2", ...COMPLETE }),
+          feature(3, { id: " G-1 ", ...COMPLETE }),
+          feature(4, { ...COMPLETE }),
+          feature(5, { ...COMPLETE }),
+        ],
+      }),
+      await context()
+    );
+    const text = "El ID G-1 se repite en el archivo geográfico (elementos 1, 3)";
+
+    expect(rowMark(source, 0)).toEqual({ messages: [text], tone: "bad" });
+    expect(rowMark(source, 2)).toEqual({ messages: [text], tone: "bad" });
+    expect(rowMark(source, 1)).toBeNull();
+    expect(rowMark(source, 3)).toBeNull();
+    expect(rowMark(source, 4)).toBeNull();
+    expect(sourceErrors(source)).toContain(text);
+    expect(isMissingData(source)).toBe(false);
+    expect(sourceErrors(withoutRow(source, 2)!)).not.toContain(text);
+  });
+
+  it("leaves a geo file joined to an Excel to the join's own check", async () => {
+    const source = await readGeoFileWithExcel(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [feature(1, { id: "G-1" }), feature(2, { id: "G-1" })],
+      }),
+      excel([templateRow("G-1", [null, null, null])]),
+      await context()
+    );
+
+    expect(rowMark(source, 0)).toBeNull();
+    expect(sourceErrors(source)).toEqual([
+      "El ID G-1 se repite en el archivo geográfico",
+    ]);
   });
 });

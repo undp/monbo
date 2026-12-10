@@ -36,11 +36,13 @@ const join = async (
   rows: Record<string, unknown>[],
   features: ImportedFeature[],
   language: TestLocale = "es",
-  selectedCountry = "CR"
+  selectedCountry = "CR",
+  rowNumbers?: number[]
 ) => {
   const { t } = await createTestI18n(language);
   const result = joinRowsWithGeoFeatures({
     rows: rows as never,
+    rowNumbers,
     geoFile: { format: "kml", features },
     t,
     language,
@@ -83,6 +85,21 @@ describe("geoFeatureId", () => {
   it("has no ID without an id or a name", () => {
     expect(geoFeatureId({ producer: "Ana" }, true)).toBeNull();
     expect(geoFeatureId({ id: null, Name: null }, true)).toBeNull();
+  });
+});
+
+describe("joinRowsWithGeoFeatures row numbers", () => {
+  it("names the Excel rows by the numbers the Excel gives", async () => {
+    const { errorMessages } = await join(
+      [row("F-1"), row("F-1"), row("F-2")],
+      [feature(1, { id: "F-1" })],
+      "es",
+      "CR",
+      [4, 6, 7]
+    );
+
+    expect(errorMessages).toContain("El ID F-1 se repite en el Excel (filas 4, 6)");
+    expect(errorMessages).toContain("La fila 7 del Excel (ID F-2) no tiene geometría en el archivo geográfico");
   });
 });
 

@@ -187,7 +187,12 @@ yields the rows
 | **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them. The form's fields are the country's upload fields, custom ones into `attributes` (see "In the manual farm form" in `docs/maps.md`) |
 
 `utils/uploadSources.ts` keeps each source's rows and errors. It sends every row
-together, in list order, and rejects an ID found in two sources, naming both.
+together, in list order, and rejects an ID found in two sources, naming both. An ID
+repeated inside one file is caught earlier, in the list: an Excel with coordinates and
+a geo file read from its attributes mark each listed row that shares its ID with
+another listed row of the same file (`repeatedIds`), and a geo file joined to an Excel
+has its join's own check. `/farms/parse` keeps its check of repeated IDs as a
+backstop.
 
 A source's errors (`sourceErrors`) are its whole-file problems plus the problems of
 the rows still listed. An Excel (option 1) and a geo file read from its attributes
@@ -196,7 +201,10 @@ the rows still listed. An Excel (option 1) and a geo file read from its attribut
 issues and the mandatory attributes it lacks, and the other-country message when it
 names a country other than the selected one (one message per country). Deleting a
 row (`removedRows`) drops its problems, so deleting the rows with problems clears the
-file's notice and lets it upload, also after the file is read again. A geo file's
+file's notice and lets it upload, also after the file is read again. A repeated ID
+inside the file is not stored with the rows' problems: `rowMark` and `sourceErrors`
+compute it from the rows still listed, so deleting all but one of the rows that share
+an ID clears the others' marks. A geo file's
 missing data counts only its listed features (`sourceMissing`). Whole-file problems
 (a geo file the API rejected, an Excel without coordinates, an Excel with
 coordinates joined to a geo file) and a geo file joined to an Excel (option 3, whose
@@ -204,7 +212,8 @@ join lists no row when anything fails) stay until the file is removed or fixed.
 
 The list (`FarmRowsTable`) marks each row that has problems of its own (`rowMark` in
 `utils/uploadSources.ts`) with an icon in its ID cell: the file notice's warning icon
-when the row only lacks mandatory data, its error icon otherwise. The icon's tooltip
+when the row only lacks mandatory data, its error icon otherwise (a repeated ID is
+always an error). The icon's tooltip
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.

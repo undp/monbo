@@ -39,6 +39,10 @@ Cada país puede cambiar esta configuración desde su administración (página �
 
 La plantilla no incluye el país: se elige al comienzo, en la página de inicio, y se asigna a todos los predios cargados. Si un archivo trae una columna de país (plantillas antiguas), debe estar vacía o indicar el país elegido: un archivo con predios de otro país se rechaza, porque Monbo analiza un país a la vez.
 
+La fila 1 marca las columnas obligatorias, la fila 2 tiene los encabezados y la fila 3 es un ejemplo. La fila 3 nunca se lee, aunque esté vacía o tenga una finca: las fincas van desde la fila 4. Si la fila 3 tiene una fecha de producción válida, al cargar el archivo aparece el aviso «La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.», que no impide subirlo. Los mensajes sobre una finca indican la fila del archivo en que está, contando las filas vacías que haya sobre ella.
+
+Cada ID puede aparecer una sola vez en el archivo. Si dos filas tienen el mismo ID, el archivo no se puede subir y el mensaje «El ID … se repite en el Excel (filas …)» indica sus filas. En la plantilla con coordenadas, cada una de esas filas queda marcada en la lista, y basta quitar todas menos una para poder subir el archivo.
+
 Este método asegura una integración organizada y eficiente de los datos proporcionados por los productores, incluyendo la ubicación de sus fincas, información sobre producción y detalles adicionales necesarios para el uso de los módulos disponibles en la plataforma.
 
 ---

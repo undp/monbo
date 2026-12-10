@@ -19,6 +19,7 @@ import {
   rereadSources,
   sourceErrors,
   sourceLabel,
+  sourceNotices,
   withoutRow,
 } from "@/utils/uploadSources";
 
@@ -61,6 +62,12 @@ export const useUploadSources = (
     [openSnackbar, t]
   );
 
+  /** Warns about what a file added now has, without blocking it. */
+  const notifyNotices = (source: UploadSource) =>
+    sourceNotices(source).forEach((message) =>
+      openSnackbar({ message, type: "warning" })
+    );
+
   const replace = useCallback(
     (source: UploadSource) =>
       setSources((current) =>
@@ -102,6 +109,7 @@ export const useUploadSources = (
         // A geo file missing the farms' data waits for its Excel: the list says
         // so and how, and its errors are one click away
         if (!isMissingData(source)) notifyErrors(source);
+        notifyNotices(source);
       } finally {
         setReading((count) => count - 1);
       }
@@ -136,6 +144,7 @@ export const useUploadSources = (
       if (readFlowGeneration() !== generation) return;
       replace(joined);
       notifyErrors(joined);
+      notifyNotices(joined);
     } finally {
       setReading((count) => count - 1);
     }

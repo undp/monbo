@@ -942,6 +942,28 @@ holds both languages, one per line, matches by either line. A header nobody clai
 the column of a disabled field and the column of a deleted one (a template
 downloaded before the deletion) are ignored.
 
+- **Row 3 is never read, by its position.** It is the template's example row, so the
+  reader drops it whatever it holds: the example, nothing, or a farm. Every non-empty
+  row from row 4 down is a farm, and empty rows are skipped only after row 3 is gone
+  (`parseExcelData` in `utils/excel.ts`, through SheetJS's `__rowNum__`). Before
+  December 2026 the reader skipped empty rows first and dropped the first row left, so
+  an empty row 3 cost the farm on row 4. Every message about a farm names its real row
+  in the file, empty rows above it counted (`rowNumbers`); the option 3 join
+  (`joinRowsWithGeoFeatures`) uses the same numbers.
+- **A farm on row 3 gets a warning.** When row 3's production date is a valid date
+  (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is), reading the
+  file shows a warning that doesn't block it: "La fila 3 es la del ejemplo y no se lee.
+  Si es una finca, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
+  the source's `notices`). It is shown once, when the file is added, also for the
+  Excel of option 3; reading the file again after a country change doesn't repeat it.
+  A row 3 farm with an unreadable date gets no warning.
+- **A repeated ID inside the file** is a problem of each row that has it, in an Excel
+  with coordinates (option 1): "El ID {{id}} se repite en el Excel (filas {{rows}})",
+  with the file rows of all of them. The file can't be uploaded while one remains. The
+  marks are computed over the rows still listed, so deleting all but one of them
+  clears the others' marks (see [In the geo file reader](#in-the-geo-file-reader) for
+  geo files, and `docs/architecture.md`, "How farms come in"). IDs are compared as the
+  upload compares them (`normalizeFarmId`), and a row without an ID is never marked.
 - **Required columns** are the core ones the template marks for its variant plus each
   enabled builtin or custom field whose `required` is true (`documents`: any document
   link column). They are the old fixed lists for the default configuration.
@@ -1037,6 +1059,13 @@ feature, naming the field's label and the value cut to 40 characters. Without fi
 (`GET /fields` failed), the reader keeps the fixed names: region,
 association and documents are optional and custom attributes are ignored. The API
 still checks every farm against the country's fields.
+
+A geo file read from its attributes (without an attached Excel) marks a repeated ID
+like the Excel reader: each listed feature whose ID another listed feature has gets
+"El ID {{id}} se repite en el archivo geográfico (elementos {{features}})", with
+their 1-based positions in the file, and the file can't be uploaded until all but one
+are deleted. A geo file joined to an Excel (option 3) keeps its join's own checks of
+repeated IDs on both sides.
 
 The method 2 help panel ("Nombres de atributos aceptados", `GeoFileFieldsHelp`) lists
 the selected country's columns in the same order: disabled builtins are hidden,
