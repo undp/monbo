@@ -5,9 +5,13 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json` today; `categories.json` and `index.json` when they gain deletion), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem.
+When an admin route deletes an entry of a country file (`fields.json` and `categories.json` today; `index.json` when it gains deletion), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the three files, because it has one.
 
 A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
+
+`tools/layers-ops periods` SHALL skip the tombstones of a country's `index.json` (they have no coverage period to fill) and SHALL publish them unchanged, in their positions.
+
+A tombstone in `categories.json` or `index.json` SHALL be safe under the release before tombstones (a rollback): that release's reader SHALL reject it as one invalid entry and hide it, without crashing, without hiding the file's other entries and without listing the deleted entry again. Each unit that brings deletion to one of those files SHALL pin this with a test against that release's reader.
 
 #### Scenario: A deleted field leaves a tombstone
 
@@ -28,6 +32,26 @@ A tombstone SHALL NOT be returned by any public route, admin listing or lookup b
 
 - **WHEN** CO's `fields.json` has `{"id": "lote", "deleted": "true"}`
 - **THEN** the file is invalid, CO uses the default configuration, and an error names the entry
+
+#### Scenario: Extra keys on a tombstone
+
+- **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true, "note": "removed in March"}`
+- **THEN** the entry is a valid tombstone: `frontier` is not listed, no error names it, and a new category named "Frontier" gets the id `frontier_2`
+
+#### Scenario: A key named deleted makes a tombstone
+
+- **WHEN** CO's `categories.json` has a complete `frontier` category that also has `"deleted": false`
+- **THEN** the entry is rejected as an invalid tombstone and `frontier` is not listed
+
+#### Scenario: Periods keep the tombstones
+
+- **WHEN** CO's `index.json` has a tombstone for layer 4 between two layers without a coverage period and an operator runs `tools/layers-ops periods`
+- **THEN** the two layers get their periods, and the tombstone is published unchanged in its position
+
+#### Scenario: Rolling back over a category tombstone
+
+- **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`, and it is read by the release before tombstones
+- **THEN** `frontier` is rejected as one invalid entry and is not listed, `wetlands` is listed, and nothing raises
 
 ### Requirement: Delete and edit actions in the admin
 
