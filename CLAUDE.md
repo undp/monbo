@@ -150,7 +150,9 @@ A new or changed layer touches these together:
   `metadata/*/es/` and `metadata/*/en/`.
 
 See `docs/maps.md`. A layer `id` is part of the contract with the web and appears in results:
-never renumber or reuse one.
+never renumber or reuse one. A hidden layer can be deleted (`DELETE /admin/layers/{id}`):
+the index keeps a tombstone that reserves its id (`admin-deletion`), and its rasters and
+metadata are removed.
 
 An upload field's key and type never change; a builtin field is only turned off, and a custom
 field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`

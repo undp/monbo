@@ -213,3 +213,14 @@ def test_a_registered_code_that_is_not_a_folder_name_is_refused_before_any_path(
         run(share, dry_run=False, log=silent)
 
     assert requested == ["countries.json"]
+
+
+def test_a_tombstone_is_published_unchanged_next_to_a_layer_to_fill():
+    tombstone = {"id": 4, "deleted": True}
+    share = FakeShare({"CO": [tombstone, layer()]})
+
+    assert run(share, dry_run=False, log=silent) == 0
+
+    uploaded = json.loads(share.index("CO").data)
+    assert uploaded[0] == tombstone
+    assert uploaded[1]["period_start"] == "2020-01-01"

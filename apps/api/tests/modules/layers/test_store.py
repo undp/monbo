@@ -374,3 +374,61 @@ def test_health_reports_a_missing_root_as_not_writable(tmp_path):
         assert client.get("/health").json()["mapsRootWritable"] is False
     finally:
         set_layers_root(None)
+
+
+# --- Tombstones ----------------------------------------------------------------
+
+TOMBSTONE = {"id": 4, "deleted": True}
+
+
+def test_read_index_leaves_out_tombstones_and_their_reused_ids(maps_root, caplog):
+    invalid = {**GFW, "id": 5, "deleted": "true"}
+    reused = {**GFW, "id": 4}
+    maps_root.write_index([GFW, TOMBSTONE, invalid, reused])
+
+    with caplog.at_level("ERROR"):
+        index = maps_root.store.read_index()
+
+    assert [entry["id"] for entry in index] == [0]
+    assert "position 2 of" in caplog.text and "invalid tombstone" in caplog.text
+    assert "position 3 of" in caplog.text and "id of a deleted layer" in caplog.text
+
+
+def test_read_index_entries_keeps_a_tombstone_verbatim_at_its_position(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE, DISABLED])
+
+    entries = maps_root.store.read_index_entries()
+
+    assert entries[1] == {"id": 4, "deleted": True}
+    assert [entry["id"] for entry in entries] == [0, 4, 7]
+    assert entries[0]["enabled"] is True
+
+
+def test_write_index_refuses_a_list_without_a_stored_tombstone(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE])
+    before = maps_root.store.index_path.read_bytes()
+
+    with pytest.raises(store_module.TombstoneDropped):
+        maps_root.store.write_index([GFW])
+
+    assert maps_root.store.index_path.read_bytes() == before
+    assert [entry["id"] for entry in maps_root.store.read_index_entries()] == [0, 4]
+
+
+def test_write_index_accepts_what_read_index_entries_gives_back(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE])
+    store = maps_root.store
+
+    entries = store.read_index_entries()
+    store.write_index(entries)
+
+    assert json.loads(store.index_path.read_text())[1] == {"id": 4, "deleted": True}
+
+
+def test_layers_listings_do_not_return_a_tombstone(country_root):
+    country_root.register("CO")
+    country_root.country("CO").write_index([GFW, TOMBSTONE])
+    root = country_root.layers_root
+
+    assert [layer["id"] for layer in root.country_layers("CO")] == [0]
+    assert [layer["id"] for layer in root.layers()] == [0]

@@ -20,9 +20,11 @@ from app.modules.layers.categories import (
     index_fields_problem,
     invalid_index_fields,
     is_temporal,
+    is_tombstone,
     parse_categories,
     period_problem,
     stored_date,
+    tombstone_problem,
     years_fit,
 )
 from app.modules.layers.store import CategoriesUnreadable, LayerStore
@@ -878,3 +880,30 @@ def test_a_missing_file_name_is_named(field):
     del entry[field]
 
     assert index_fields_problem(entry) == field
+
+
+# --- Tombstones ----------------------------------------------------------------
+
+
+def test_an_entry_is_a_tombstone_when_it_has_the_key_deleted():
+    assert is_tombstone({"id": 4, "deleted": True})
+    assert is_tombstone({"id": 4, "deleted": "true"})
+    assert is_tombstone({"id": 4, "deleted": False})
+    assert not is_tombstone({"id": 4, "enabled": False})
+
+
+@pytest.mark.parametrize(
+    "entry, problem",
+    [
+        ({"id": 4, "deleted": True}, None),
+        ({"id": 0, "deleted": True, "other": 1}, None),
+        ({"id": 4, "deleted": "true"}, "'deleted' is not true"),
+        ({"id": 4, "deleted": 1}, "'deleted' is not true"),
+        ({"id": "4", "deleted": True}, "'id' is not a non-negative integer"),
+        ({"id": -1, "deleted": True}, "'id' is not a non-negative integer"),
+        ({"id": True, "deleted": True}, "'id' is not a non-negative integer"),
+        ({"deleted": True}, "'id' is not a non-negative integer"),
+    ],
+)
+def test_tombstone_problem(entry, problem):
+    assert tombstone_problem(entry) == problem

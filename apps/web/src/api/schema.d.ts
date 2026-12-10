@@ -216,8 +216,8 @@ export interface paths {
          * Create Layer
          * @description Create a layer in the session's country. It starts disabled and without a
          *     raster; upload one and then enable the layer to publish it. Its id is one more
-         *     than the highest id in the country (disabled layers included), so ids are never
-         *     reused.
+         *     than the highest id in the country (disabled and deleted layers included), so ids
+         *     are never reused.
          */
         post: operations["create_layer_admin_layers_post"];
         delete?: never;
@@ -241,7 +241,15 @@ export interface paths {
          */
         put: operations["update_layer_admin_layers__layer_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Layer
+         * @description Delete a hidden layer of the session's country, with its rasters and metadata,
+         *     and answer with the country's layers. Its index entry becomes the tombstone
+         *     `{"id": <id>, "deleted": true}`, so the id is never reused. 409 while the layer
+         *     is published or a raster is being uploaded for it. A file that can't be removed
+         *     is logged and left behind: the layer is deleted all the same.
+         */
+        delete: operations["delete_layer_admin_layers__layer_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -2698,6 +2706,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminLayer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_layer_admin_layers__layer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLayer"][];
                 };
             };
             /** @description Validation Error */

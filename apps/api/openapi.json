@@ -4631,7 +4631,7 @@
         ]
       },
       "post": {
-        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled layers included), so ids are never\nreused.",
+        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled and deleted layers included), so ids\nare never reused.",
         "operationId": "create_layer_admin_layers_post",
         "requestBody": {
           "content": {
@@ -4677,6 +4677,56 @@
       }
     },
     "/admin/layers/{layer_id}": {
+      "delete": {
+        "description": "Delete a hidden layer of the session's country, with its rasters and metadata,\nand answer with the country's layers. Its index entry becomes the tombstone\n`{\"id\": <id>, \"deleted\": true}`, so the id is never reused. 409 while the layer\nis published or a raster is being uploaded for it. A file that can't be removed\nis logged and left behind: the layer is deleted all the same.",
+        "operationId": "delete_layer_admin_layers__layer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer_id",
+            "required": true,
+            "schema": {
+              "title": "Layer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminLayer"
+                  },
+                  "title": "Response Delete Layer Admin Layers  Layer Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Layer",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Publish (enable) or hide (disable) a layer. A hidden layer disappears from the\npublic listing but still resolves by id for analyses and tiles. A layer can\nonly be enabled once it has a raster (409), and while its category resolves, is\nenabled and fits its years, and its index fields have valid types (400).",
         "operationId": "set_layer_enabled_admin_layers__layer_id__patch",
