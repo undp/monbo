@@ -165,6 +165,22 @@ const farmOnRowThreeExcel = () => {
   return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
 };
 
+/** The production Excel with a farm on its row 3 and F-1 on row 4. */
+const farmOnRowThreeProductionExcel = () => {
+  const bytes = readTemplateFixture("es");
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const row = (id: string) => [
+    id, "Ana Pérez", new Date(2025, 1, 10), null, 48.5, "kg", "Alajuela",
+    null, null, null, 6.71, "Café",
+  ];
+  XLSX.utils.sheet_add_aoa(sheet, [row("F-0"), row("F-1")], {
+    origin: "A3",
+    cellDates: true,
+  });
+  return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+};
+
 const renderUpload = (country: string | null) =>
   renderHookWithData(
     ({ selectedCountry }: { selectedCountry: string | null }) =>
@@ -178,12 +194,15 @@ beforeEach(() => {
 });
 
 describe("useUploadSources notices", () => {
-  const renderWithSnackbar = (openSnackbar: (params: { message: string; type: SnackbarType }) => void) =>
+  const renderWithSnackbar = (
+    openSnackbar: (params: { message: string; type: SnackbarType }) => void,
+    country = "CR"
+  ) =>
     renderHookWithData(
       ({ selectedCountry }: { selectedCountry: string | null }) =>
         useUploadSources(selectedCountry),
       {
-        initialProps: { selectedCountry: "CR" },
+        initialProps: { selectedCountry: country },
         wrapper: ({ children }) => (
           <SnackbarContext.Provider value={{ openSnackbar }}>
             {children}
@@ -220,6 +239,34 @@ describe("useUploadSources notices", () => {
     expect(
       openSnackbar.mock.calls.filter(([params]) => params.type === "warning")
     ).toHaveLength(1);
+  });
+
+  it("warns that row 3 isn't read when an Excel is attached to a geo file", async () => {
+    const openSnackbar = vi.fn<(params: { message: string; type: SnackbarType }) => void>();
+    vi.mocked(importGeoFile).mockResolvedValue(COLOMBIAN_PLACEMARK);
+    const { result } = await renderWithSnackbar(openSnackbar, "CO");
+    await act(() =>
+      result.current.addGeoFiles([toFile(new Uint8Array([1]), "poligonos.kmz")])
+    );
+    const [source] = result.current.sources;
+    if (!canAttachExcel(source)) throw new Error("expected a geo source");
+    expect(openSnackbar).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "warning" })
+    );
+
+    await act(() => result.current.attach(source, farmOnRowThreeProductionExcel()));
+
+    expect(
+      openSnackbar.mock.calls.filter(([params]) => params.type === "warning")
+    ).toEqual([
+      [
+        {
+          message:
+            "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.",
+          type: "warning",
+        },
+      ],
+    ]);
   });
 });
 

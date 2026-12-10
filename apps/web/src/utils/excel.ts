@@ -643,7 +643,7 @@ export const validateRows = ({
 }: ValidateDataParams): string[][] =>
   data.map((row, idx) => {
     const errorMessages: string[] = [];
-    const rowIdx = rowNumbers?.[idx] ?? idx + 4; // The template has 3 rows of headers, so we need to add 3 to the index for proper row numbering
+    const rowIdx = rowNumbers?.[idx] ?? idx + 4; // Without rowNumbers, the rows follow each other from row 4, after the 3 header rows
     // Check if all mandatory headers are present in each row
     mandatoryHeaders.forEach((header) => {
       if (!row[header]) {
@@ -744,28 +744,32 @@ export const validateRows = ({
 export const validateData = (params: ValidateDataParams): string[] =>
   validateRows(params).flat();
 
+// SheetJS numbers rows from 0 and the template's example is its row 3.
+const EXAMPLE_ROW_NUM = 2;
+
 /**
  * Parses an Excel worksheet to extract headers and data.
  *
  * @param {XLSX.WorkSheet} worksheet - The Excel worksheet to parse
  * @returns {{
  *   data: Record<string, string>[],
- *   headers: string[]
+ *   headers: string[],
+ *   rowNumbers: number[],
+ *   exampleRow: Record<string, string> | null
  * }} An object containing:
- *   - data: Array of records representing the worksheet data (excluding headers)
+ *   - data: Array of records representing the farms, from row 4 on
  *   - headers: Array of header strings from row 2 of the worksheet
+ *   - rowNumbers: The file row of each record of `data`
+ *   - exampleRow: Row 3, which is never read as a farm
  *
  * @remarks
  * This function:
  * - Extracts headers from row 2 (index 1) of the worksheet
- * - Removes the first row and returns remaining data as an array of records
  * - Reads the 3 header rows over the sheet's whole width
- * - Returns data starting from row 4 (after skipping 3 header rows)
+ * - Drops row 3 by its position, whatever it holds, and returns it as `exampleRow`
+ * - Returns the rest as an array of records, each with its row in the file
  * - Headers are taken from row 2 specifically, rows 1 and 3 are ignored
  */
-// SheetJS numbers rows from 0 and the template's example is its row 3.
-const EXAMPLE_ROW_NUM = 2;
-
 const parseExcelData = (
   worksheet: XLSX.WorkSheet
 ): {
