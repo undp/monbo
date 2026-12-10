@@ -104,6 +104,13 @@ describe("the TRACES properties of a GeoJSON feature", () => {
     expect(properties.Area).toBeCloseTo(6.707488, 6);
   });
 
+  it("write the production as a JSON number, not as text", () => {
+    const { properties } = generateGeoJsonFeature(
+      makePolygonFarm({ production: 12.345 })
+    );
+    expect(properties.production).toBe(12.345);
+  });
+
   it("do not repeat the geometry as a coordinates property", () => {
     expect(generateGeoJsonFeature(makePolygonFarm()).properties).not.toHaveProperty(
       "coordinates"

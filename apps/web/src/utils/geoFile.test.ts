@@ -81,6 +81,22 @@ const exported = (
 };
 
 describe("geoFeaturesToFarmRows", () => {
+  it.each(["es", "en"] as const)(
+    "uploads a quantity with three decimals again in %s",
+    async (language) => {
+      const { data, errorMessages, rowProblems } = await toRows(
+        [exported(makePolygonFarm({ production: 12.345 }))],
+        { language }
+      );
+
+      expect(errorMessages).toEqual([]);
+      expect(rowProblems).toEqual([
+        { errors: [], missing: [], otherCountry: null },
+      ]);
+      expect(data[0].productionQuantity).toBe(12.345);
+    }
+  );
+
   it("uploads a GeoJSON exported by Monbo again with no edits", async () => {
     const farm = makePolygonFarm({
       id: "F07",
