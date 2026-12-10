@@ -87,7 +87,6 @@
     "title": "Categorías",
     "subtitle": "Agrupa las capas de tu país en categorías. Cada una define qué cuenta como observación, su umbral y cómo se ven los resultados. Quienes usan Monbo las ven al elegir capas, en los resultados, en el reporte y en la metodología.",
     "new": "Nueva categoría",
-    "edit": "Editar",
     "loadError": "No se pudieron cargar las categorías.",
     "unreadable": "El archivo de categorías de tu país no se puede leer, así que no puedes crear ni editar categorías. Pide al equipo de operaciones que lo corrija:",
     "rejected": "Algunas categorías del archivo tienen errores y no se muestran. Sus capas quedan ocultas hasta que el equipo de operaciones corrija el archivo:",
@@ -114,6 +113,7 @@
       "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
       "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): sus resultados se leerían al revés. Ocúltalas primero.",
       "temporal": "No se puede cambiar porque la categoría tiene capas ({{layers}}): sus años dejarían de coincidir con ella.",
+      "delete": "La usan capas ({{layers}}). Muévelas a otra categoría o elimínalas para poder eliminarla.",
       "unreadable": "El archivo de categorías no se puede leer.",
       "layerCount_one": "{{count}} capa",
       "layerCount_other": "{{count}} capas"
@@ -121,6 +121,12 @@
     "enabledDone": "Categoría {{name}} habilitada.",
     "disabledDone": "Categoría {{name}} deshabilitada.",
     "toggleError": "No se pudo cambiar el estado de la categoría.",
+    "delete": {
+      "title": "¿Eliminar la categoría {{name}}?",
+      "description": "Deja de verse en la app pública y en el admin. Su identificador {{id}} queda reservado: ninguna categoría nueva lo vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste la categoría {{name}}.",
+    "deleteError": "No se pudo eliminar la categoría.",
     "form": {
       "createTitle": "Nueva categoría",
       "editTitle": "Editar categoría",

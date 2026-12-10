@@ -87,7 +87,6 @@
     "title": "Categories",
     "subtitle": "Group your country's layers in categories. Each one decides what counts as a finding, its threshold and how results look. Monbo's users see them when choosing layers, in the results, in the report and in the methodology.",
     "new": "New category",
-    "edit": "Edit",
     "loadError": "The categories couldn't be loaded.",
     "unreadable": "Your country's categories file can't be read, so you can't create or edit categories. Ask operations to fix it:",
     "rejected": "Some categories in the file have errors and aren't shown. Their layers stay hidden until operations fixes the file:",
@@ -114,6 +113,7 @@
       "enabled": "It has published layers ({{layers}}). Hide them to enable or disable the category.",
       "polarity": "It can't change while layers are published ({{layers}}): their results would read the other way round. Hide them first.",
       "temporal": "It can't change because the category has layers ({{layers}}): their years would stop fitting.",
+      "delete": "Layers use it ({{layers}}). Move them to another category or delete them to delete it.",
       "unreadable": "The categories file can't be read.",
       "layerCount_one": "{{count}} layer",
       "layerCount_other": "{{count}} layers"
@@ -121,6 +121,12 @@
     "enabledDone": "Category {{name}} enabled.",
     "disabledDone": "Category {{name}} disabled.",
     "toggleError": "The category's state couldn't be changed.",
+    "delete": {
+      "title": "Delete the category {{name}}?",
+      "description": "It leaves the public app and the admin. Its id {{id}} stays reserved: no new category can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the category {{name}}.",
+    "deleteError": "The category couldn't be deleted.",
     "form": {
       "createTitle": "New category",
       "editTitle": "Edit category",

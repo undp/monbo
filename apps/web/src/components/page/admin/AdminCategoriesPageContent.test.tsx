@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listAdminCategories, setAdminCategoryEnabled } from "@/api/adminCategories";
+import {
+  deleteAdminCategory,
+  listAdminCategories,
+  setAdminCategoryEnabled,
+} from "@/api/adminCategories";
 import { AdminApiError, listAdminLayers } from "@/api/adminLayers";
 import { setRuntimeConfig } from "@/config/runtime";
 import theme from "@/config/theme";
@@ -17,6 +21,7 @@ import { AdminCategoriesPageContent } from "./AdminCategoriesPageContent";
 vi.mock("@/api/adminCategories", () => ({
   listAdminCategories: vi.fn(),
   setAdminCategoryEnabled: vi.fn(),
+  deleteAdminCategory: vi.fn(),
   createAdminCategory: vi.fn(),
   updateAdminCategory: vi.fn(),
 }));
@@ -119,7 +124,7 @@ describe("AdminCategoriesPageContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "New category" }));
     expect(router.push).toHaveBeenCalledWith("/en/admin/categories/new");
 
-    fireEvent.click(card("Agricultural frontier").getByRole("button", { name: "Edit" }));
+    fireEvent.click(card("Agricultural frontier").getByRole("button", { name: "Edit Agricultural frontier" }));
     expect(router.push).toHaveBeenCalledWith("/en/admin/categories/frontier");
   });
 
@@ -180,6 +185,107 @@ describe("AdminCategoriesPageContent", () => {
         type: "error",
       })
     );
+  });
+
+  describe("deleting a category", () => {
+    const withFrontier = (overrides = {}): AdminCategories => ({
+      categories: [makeAdminCategory(), { ...frontier, ...overrides }],
+      readable: true,
+      errors: [],
+    });
+    const openModal = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Agricultural frontier" }));
+      return within(await screen.findByRole("dialog"));
+    };
+
+    it("deletes an empty category after confirming", async () => {
+      const full = withFrontier();
+      vi.mocked(deleteAdminCategory).mockResolvedValue({ ...full, categories: [full.categories[0]] });
+      await renderPage(full);
+      const modal = await openModal();
+      expect(modal.getByText("Delete the category Agricultural frontier?")).toBeTruthy();
+      expect(modal.getByText(/Its id frontier stays reserved/)).toBeTruthy();
+
+      fireEvent.click(modal.getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(screen.queryByRole("article", { name: "Agricultural frontier" })).toBeNull());
+      expect(deleteAdminCategory).toHaveBeenCalledTimes(1);
+      expect(deleteAdminCategory).toHaveBeenCalledWith("token", "frontier");
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "You deleted the category Agricultural frontier.",
+        type: "success",
+      });
+    });
+
+    it("doesn't call the API when the modal is cancelled", async () => {
+      await renderPage(withFrontier());
+      const modal = await openModal();
+      fireEvent.click(modal.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(deleteAdminCategory).not.toHaveBeenCalled();
+      expect(screen.getByRole("article", { name: "Agricultural frontier" })).toBeTruthy();
+    });
+
+    it("gives deforestation the pencil and no trash icon", async () => {
+      await renderPage(withFrontier());
+      await screen.findByRole("article", { name: "Deforestation" });
+      expect(card("Deforestation").getByRole("button", { name: "Edit Deforestation" })).toBeTruthy();
+      expect(card("Deforestation").queryByRole("button", { name: "Delete Deforestation" })).toBeNull();
+    });
+
+    it("turns the trash icon off for a category with layers and names them", async () => {
+      vi.mocked(listAdminLayers).mockResolvedValue([
+        makeAdminLayer({ category_id: "frontier", enabled: false }),
+      ]);
+      await renderPage(withFrontier({ layerCount: 1 }));
+      const button = (await screen.findByRole("button", {
+        name: "Delete Agricultural frontier",
+      })) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(
+        await card("Agricultural frontier").findByText(
+          "Layers use it (IDEAM 2020-2023). Move them to another category or delete them to delete it."
+        )
+      ).toBeTruthy();
+    });
+
+    it("shows the API's reason when the deletion is refused", async () => {
+      vi.mocked(deleteAdminCategory).mockRejectedValue(
+        new AdminApiError(409, "Category 'frontier' has layers (A): move or delete them first")
+      );
+      await renderPage(withFrontier());
+      const modal = await openModal();
+      fireEvent.click(modal.getByRole("button", { name: "Delete" }));
+      await waitFor(() =>
+        expect(openSnackbar).toHaveBeenCalledWith({
+          message:
+            "The category couldn't be deleted. The server refused the change: Category 'frontier' has layers (A): move or delete them first",
+          type: "error",
+        })
+      );
+      expect(listAdminCategories).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("article", { name: "Agricultural frontier" })).toBeTruthy();
+    });
+
+    it("loads the categories again when it was already deleted", async () => {
+      const full = withFrontier();
+      vi.mocked(deleteAdminCategory).mockRejectedValue(new AdminApiError(404, "Category not found"));
+      await renderPage(full);
+      const modal = await openModal();
+      vi.mocked(listAdminCategories).mockResolvedValue({ ...full, categories: [full.categories[0]] });
+      fireEvent.click(modal.getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(listAdminCategories).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByRole("article", { name: "Agricultural frontier" })).toBeNull());
+    });
+
+    it("offers no enabled delete button when the file can't be read", async () => {
+      await renderPage({ categories: [frontier], readable: false, errors: ["bad"] });
+      const button = (await screen.findByRole("button", {
+        name: "Delete Agricultural frontier",
+      })) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+    });
   });
 
   it("shows names with ' and & as typed, and never as HTML", async () => {

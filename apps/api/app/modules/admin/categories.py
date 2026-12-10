@@ -1,9 +1,10 @@
-"""Category administration: list, create, edit and enable/disable a country's layer
-categories.
+"""Category administration: list, create, edit, enable/disable and delete a country's
+layer categories.
 
 Every route acts on the country of the admin session: another country's category
-answers 404, like an unknown one. Categories are never deleted and ids are never
-reused, because layers and saved results refer to them by id.
+answers 404, like an unknown one. A category without layers can be deleted (never
+`deforestation`); it stays in the file as a tombstone, so its id is never reused,
+because layers and saved results refer to them by id.
 
 No action may change the meaning of a published layer in place: a category with
 published layers can't be disabled nor change its polarity, and one with any layer
@@ -177,6 +178,28 @@ def _check_adopted_layers(
         )
 
 
+def _admin_categories(index: list[dict], categories: CountryCategories):
+    return AdminCategories(
+        categories=[
+            _to_admin_category(category, index) for category in categories.effective
+        ],
+        readable=categories.file.readable,
+        errors=categories.file.errors,
+    )
+
+
+def _delete(store: LayerStore, category_id: str) -> None:
+    try:
+        store.delete_category(category_id)
+    except CategoriesUnreadable as error:
+        # Changed on the share between the read and the write.
+        raise HTTPException(
+            status_code=409,
+            detail=f"{error}: it must be fixed on the share before categories can "
+            "be edited",
+        ) from error
+
+
 def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Category not found")
 
@@ -193,13 +216,7 @@ def list_categories(session: Session = Depends(require_admin)):
     with store.locked():
         index = index_or_500(store)
         categories = read_country_categories(store)
-    return AdminCategories(
-        categories=[
-            _to_admin_category(category, index) for category in categories.effective
-        ],
-        readable=categories.file.readable,
-        errors=categories.file.errors,
-    )
+    return _admin_categories(index, categories)
 
 
 @router.post("", response_model=AdminCategory, status_code=201)
@@ -208,7 +225,7 @@ def create_category(body: CategoryCreate, session: Session = Depends(require_adm
     Create a category in the session's country, enabled and at the end of the
     list. The API makes its permanent `id` from the Spanish name ("Frontera
     agrícola" → `frontera_agricola`), with `_2`, `_3`... when the country already
-    uses (or used, in a rejected entry) that id; `deforestation` and `new` are never
+    uses (or used, in a rejected or deleted entry) that id; `deforestation` and `new` are never
     given. Layers that already point at the id must be hidden and have years that
     fit `temporal` (400).
     """
@@ -216,9 +233,11 @@ def create_category(body: CategoryCreate, session: Session = Depends(require_adm
     with store.locked():
         index = index_or_500(store)
         categories = _readable_categories(store)
-        taken = {
-            category["id"] for category in categories.file.categories
-        } | categories.file.invalid_ids
+        taken = (
+            {category["id"] for category in categories.file.categories}
+            | categories.file.invalid_ids
+            | categories.file.deleted_ids
+        )
         category_id = new_category_id(body.name.es, taken)
         # Layers may already point at this id (`unknown_category`, by a hand edit).
         _check_adopted_layers(
@@ -330,3 +349,42 @@ def set_category_enabled(
                 session.country,
             )
     return _to_admin_category(category, index)
+
+
+@router.delete("/{category_id}", response_model=AdminCategories)
+def delete_category(category_id: CategoryId, session: Session = Depends(require_admin)):
+    """
+    Delete a category of the session's country and return the country's list. The
+    category stays in the file as a tombstone: its id is never given again. Refused
+    (400) for `deforestation` and for a rejected entry (repair it with `PUT` first),
+    and while the category has layers, hidden or not (409, naming them: move or
+    delete them first).
+    """
+    if category_id == DEFAULT_CATEGORY_ID:
+        raise HTTPException(
+            status_code=400, detail="The 'deforestation' category can't be deleted"
+        )
+    store = country_store(session)
+    with store.locked():
+        index = index_or_500(store)
+        categories = _readable_categories(store)
+        if category_id in categories.file.invalid_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Category '{category_id}' is invalid in the categories "
+                "file: repair it with PUT first",
+            )
+        if category_id not in categories.by_id():
+            raise _not_found()
+        layers = layers_in(index, category_id)
+        if layers:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Category '{category_id}' has layers "
+                f"({describe_ids([entry['id'] for entry in layers])}): move or "
+                "delete them before deleting it",
+            )
+        _delete(store, category_id)
+        categories = read_country_categories(store)
+    logger.info("Admin deleted category %s in %s", category_id, session.country)
+    return _admin_categories(index, categories)

@@ -696,11 +696,13 @@ Every admin route works on **the session's country only**:
 - **Layers:** listing, creating (the next id in that country), editing fields and
   metadata, and publishing or hiding. They all use `<CC>/index.json` and
   `<CC>/metadata/`.
-- **Categories:** listing, creating, editing and enabling or disabling
+- **Categories:** listing, creating, editing, enabling or disabling and deleting
   (`/admin/categories`), in `<CC>/categories.json`. A published layer never changes
   meaning in place: its category can't be disabled nor change polarity, and the layer
-  can't change category, until it is hidden (`docs/maps.md`, "Managing categories in
-  the admin").
+  can't change category, until it is hidden. A category can be deleted only when it
+  has no layers and is not `deforestation`: its entry becomes a tombstone that keeps
+  its id reserved forever (`docs/maps.md`, "Managing categories in the admin" and
+  "Deleting a category").
 - **Upload fields:** listing, creating, editing, enabling or disabling, reordering
   and deleting (`/admin/fields`), in `<CC>/fields.json`. A field's key and type never
   change, a core field only moves, a builtin field is only disabled, and a custom
@@ -719,24 +721,29 @@ filter; see `docs/maps.md`, "Usage events".
 **Deleting never frees an id.** An admin deletion replaces the entry, in place, by a
 tombstone, `{"id": <id>, "deleted": true}`, and the id stays reserved: keys and ids
 are what saved templates, exports and reports refer to, and a key is generated from a
-label, so reusing it would make old data read as a new item. Upload fields are the
-first to follow it; categories (`categories.json`) and layers (`index.json`) follow
-the same convention when they gain deletion:
+label, so reusing it would make old data read as a new item. Upload fields
+(`fields.json`) and categories (`categories.json`) follow it; layers (`index.json`)
+follow the same convention when they gain deletion:
 
 - the storage module's validated read is the only code that knows tombstones: it
   leaves them out of every public route, admin listing, lookup by id and limit;
+- an entry is a tombstone if and only if it has a `deleted` key, and a reader ignores
+  any other key on it;
 - every id the API generates or assigns counts them as taken;
 - every write is a read-modify-write of the raw entries, so it keeps them as stored
   (rebuilding a file from the validated read would drop them and free their ids);
 - `deleted` is strictly `true`, an id appears once per file, live or deleted, and no
   route undoes a deletion;
 - `tools/layers-ops/layers-ops.sh <env> seed` rebuilds the share from Git, which has
-  no tombstones, so a reseed forgets the reservations.
+  no tombstones, so a reseed forgets the reservations;
+- in `categories.json` and `index.json`, a rollback to the release before that file's
+  tombstones is safe: that release rejects each tombstone as one invalid entry and
+  keeps hiding it, and a test pins it against that release's reader.
 
 The `admin-deletion` spec states the convention. In the admin, deletion is a trash
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
 (`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
-categories and layers pages. Today only the fields page deletes.
+categories and layers pages. Today the fields and categories pages delete.
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because

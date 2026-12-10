@@ -368,7 +368,7 @@ The admin request and response models SHALL be defined as Pydantic models in the
 
 ### Requirement: List categories for administration
 
-`GET /admin/categories` SHALL return the categories of the country in the admin's session, enabled or not, and no category of any other country. The response SHALL contain `categories`, `readable` and `errors`. `categories` SHALL hold the country's effective categories in the order `GET /categories` uses (the built-in `deforestation` first when it is not stored), each in camelCase with `id`, `name`, `description`, `icon`, `color`, `polarity`, `thresholdPercentage`, `resultLabels`, `temporal`, `enabled`, `layerCount` and `publishedLayerCount`, all always present. `thresholdPercentage` SHALL be the category's own threshold, or `null` when it uses the global one. `layerCount` SHALL count the country's layers whose `category_id` is that id, and `publishedLayerCount` those of them that are enabled. `readable` SHALL be `false` when the country's `categories.json` can't be parsed or read, and `errors` SHALL list the problems of the file (an unreadable file, rejected entries) without any path of the share. A rejected category SHALL NOT be listed.
+`GET /admin/categories` SHALL return the categories of the country in the admin's session, enabled or not, and no category of any other country. The response SHALL contain `categories`, `readable` and `errors`. `categories` SHALL hold the country's effective categories in the order `GET /categories` uses (the built-in `deforestation` first when it is not stored), each in camelCase with `id`, `name`, `description`, `icon`, `color`, `polarity`, `thresholdPercentage`, `resultLabels`, `temporal`, `enabled`, `layerCount` and `publishedLayerCount`, all always present. `thresholdPercentage` SHALL be the category's own threshold, or `null` when it uses the global one. `layerCount` SHALL count the country's layers whose `category_id` is that id, and `publishedLayerCount` those of them that are enabled. A deleted layer (a tombstone in `index.json`, the `admin-deletion` spec) SHALL NOT be counted, nor SHALL it count as a layer of any category in the other category routes. `readable` SHALL be `false` when the country's `categories.json` can't be parsed or read, and `errors` SHALL list the problems of the file (an unreadable file, rejected entries) without any path of the share. A rejected category SHALL NOT be listed.
 
 #### Scenario: Country without stored categories
 
@@ -390,9 +390,14 @@ The admin request and response models SHALL be defined as Pydantic models in the
 - **WHEN** CO's `categories.json` is not valid JSON
 - **THEN** the response is 200 with no categories, `readable: false`, and an error saying the file is not valid JSON
 
+#### Scenario: A deleted layer isn't counted
+
+- **WHEN** CO's `index.json` has the published layer 1 in `deforestation` and the tombstone `{"id": 4, "deleted": true}`, and a CO admin calls `GET /admin/categories`
+- **THEN** `deforestation` has `layerCount: 1` and `publishedLayerCount: 1`
+
 ### Requirement: Create a category
 
-`POST /admin/categories` SHALL create a category in the country of the admin's session from the fields `name`, `description`, `icon`, `color`, `polarity`, `thresholdPercentage` (optional, `null` for the global threshold), `resultLabels` and `temporal`, validated with the rules of the per-country category file. The request SHALL NOT accept an `id`: the API SHALL make it from the Spanish name, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 50 characters ("Frontera agrícola" → `frontera_agricola`), and SHALL use `category` when the name has no letter to start one with. When that id is already used in the country, by a valid or a rejected entry, or is `deforestation` or `new` (the path of the admin's create page), the API SHALL add `_2`, `_3` and so on, so category ids are never reused. The response SHALL return the id. The new category SHALL start enabled and SHALL be added at the end of the country's `categories.json`. Invalid fields SHALL be rejected with 422. When layers of the country already point at the id (for example after a hand edit), the request SHALL be rejected with 400, naming those layers, while any of them is published or has years that don't fit the new `temporal` (a temporal category needs both years, any other none); those layers SHALL become public only by being enabled afterwards. When the country's `categories.json` can't be read, the request SHALL be rejected with 409 and the file SHALL NOT be changed. The request SHALL NOT accept a country.
+`POST /admin/categories` SHALL create a category in the country of the admin's session from the fields `name`, `description`, `icon`, `color`, `polarity`, `thresholdPercentage` (optional, `null` for the global threshold), `resultLabels` and `temporal`, validated with the rules of the per-country category file. The request SHALL NOT accept an `id`: the API SHALL make it from the Spanish name, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 50 characters ("Frontera agrícola" → `frontera_agricola`), and SHALL use `category` when the name has no letter to start one with. When that id is already used in the country, by a valid or a rejected entry or by a deleted category's tombstone, or is `deforestation` or `new` (the path of the admin's create page), the API SHALL add `_2`, `_3` and so on, so category ids are never reused. The response SHALL return the id. The new category SHALL start enabled and SHALL be added at the end of the country's `categories.json`. Invalid fields SHALL be rejected with 422. When layers of the country already point at the id (for example after a hand edit), the request SHALL be rejected with 400, naming those layers, while any of them is published or has years that don't fit the new `temporal` (a temporal category needs both years, any other none); those layers SHALL become public only by being enabled afterwards. When the country's `categories.json` can't be read, the request SHALL be rejected with 409 and the file SHALL NOT be changed. The request SHALL NOT accept a country.
 
 #### Scenario: Create protected areas
 
@@ -433,6 +438,11 @@ The admin request and response models SHALL be defined as Pydantic models in the
 
 - **WHEN** EC has `protected_areas` and a CO admin posts the Spanish name "Protected areas"
 - **THEN** the category `protected_areas` is created in CO and EC's is unchanged
+
+#### Scenario: A deleted category's id
+
+- **WHEN** CO deleted its category `frontier` and a CO admin posts the Spanish name "Frontier"
+- **THEN** the response is 201 with `id: "frontier_2"`, and the tombstone of `frontier` is still in CO's `categories.json`
 
 ### Requirement: Edit a category
 
@@ -509,7 +519,7 @@ The admin request and response models SHALL be defined as Pydantic models in the
 
 ### Requirement: Category administration UI
 
-The admin SHALL provide a categories page at `/[locale]/admin/categories` that lists every category of the session's country (from `GET /admin/categories`), enabled or not, in the order the API returns, one under the other. Each category SHALL show its icon on its color, its name in Spanish and English, its description, what its layers mark (its polarity in words), its threshold (its own, or the global one from `GET /config` when `thresholdPercentage` is `null`), its "no findings" and "with findings" result texts as chips, its layers with how many are published, whether it is enabled, a control to enable or disable it and a way to edit it. On a wide screen the result texts SHALL sit beside the category's description, not under it. The page SHALL NOT list the country's layers. When the country's categories file can't be read (`readable: false`), the page SHALL show the file's errors and SHALL NOT offer to create, edit, enable or disable categories; when it is readable but has rejected entries, the page SHALL show those errors and keep working.
+The admin SHALL provide a categories page at `/[locale]/admin/categories` that lists every category of the session's country (from `GET /admin/categories`), enabled or not, in the order the API returns, one under the other. Each category SHALL show its icon on its color, its name in Spanish and English, its description, what its layers mark (its polarity in words), its threshold (its own, or the global one from `GET /config` when `thresholdPercentage` is `null`), its "no findings" and "with findings" result texts as chips, its layers with how many are published, whether it is enabled, a control to enable or disable it, a pencil icon button to edit it and, except on `deforestation`, a trash icon button to delete it (the `admin-deletion` spec). `deforestation` SHALL have no delete control. On a wide screen the result texts SHALL sit beside the category's description, not under it. The page SHALL NOT list the country's layers. When the country's categories file can't be read (`readable: false`), the page SHALL show the file's errors and SHALL NOT offer to create, edit, enable, disable or delete categories; when it is readable but has rejected entries, the page SHALL show those errors and keep working.
 
 Creating and editing SHALL happen on a page of their own: `/[locale]/admin/categories/new` to create, and `/[locale]/admin/categories/{id}` to edit, with a way back to the categories page. An `{id}` that doesn't match `^[a-z][a-z0-9_]{0,49}$` SHALL get the not-found page; an `{id}` that is not a category of the country SHALL say so, with the way back. The editor SHALL have the name and description in Spanish and English, the icon (from the catalogue of `GET /categories`), the color, whether its layers compare two years (`temporal`), the threshold (the global one or its own, 0 to 100), the "no findings" and "with findings" texts in Spanish and English, and the polarity. The polarity SHALL be chosen explicitly: a new category SHALL start with no polarity, each option SHALL explain what counts as a finding (`avoid`: a polygon that overlaps the layer; `required`: a polygon that falls outside it), and the editor SHALL NOT save without one. When creating, the editor SHALL NOT ask for the id: it SHALL say that the API makes it from the Spanish name and that it is permanent. When editing, the editor SHALL show the id, not editable. Once saved, the editor SHALL go back to the categories page, which shows the saved category.
 
@@ -520,6 +530,9 @@ The page and the editor SHALL explain the API's rules before the admin acts, nam
 - a category with published layers SHALL NOT offer to be enabled or disabled, and SHALL say to hide those layers first;
 - the polarity of a category with published layers SHALL NOT be editable, with the same explanation;
 - `temporal` SHALL NOT be editable while the category has any layer.
+- a category with any layer, published or hidden, SHALL NOT offer to be deleted: its trash icon SHALL be off-limits, and the card SHALL say, as visible text, which layers use it and to move them to another category or delete them first.
+
+The trash icon SHALL open the shared confirmation modal, which SHALL name the category, say that its id stays reserved and that this can't be undone. Confirming SHALL call `DELETE /admin/categories/{id}`; on success the page SHALL show the list the API returns, without the category, and say that it was deleted. When the API answers 404 (deleted in another tab), the page SHALL load the categories again.
 
 Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason.
 
@@ -530,7 +543,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 #### Scenario: Edit on its own page
 
-- **WHEN** a CO admin chooses "Edit" on the card of `protected_areas`
+- **WHEN** a CO admin chooses the pencil «Edit Protected areas» on the card of `protected_areas`
 - **THEN** `/admin/categories/protected_areas` opens with the category's values, its id not editable, and the preview beside the form
 
 #### Scenario: Unknown category
@@ -581,7 +594,27 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Unreadable categories file
 
 - **WHEN** CO's `categories.json` is not valid JSON and an admin opens the categories page
-- **THEN** the page shows the file's error, and there is no way to create, edit, enable or disable categories
+- **THEN** the page shows the file's error, and there is no way to create, edit, enable, disable or delete categories
+
+#### Scenario: Delete an empty category
+
+- **WHEN** CO's `frontier` has no layers and a CO admin chooses «Delete Agricultural frontier» and confirms in the modal
+- **THEN** the API receives `DELETE /admin/categories/frontier` once, the card of `frontier` disappears, and the page says the category was deleted
+
+#### Scenario: Cancel doesn't delete a category
+
+- **WHEN** a CO admin opens the delete modal of `frontier` and chooses «Cancel»
+- **THEN** the modal closes, the API is not called and the card is still there
+
+#### Scenario: A category with layers can't be deleted
+
+- **WHEN** CO's `wetlands` has the hidden layer "Humedales 2020" and a CO admin looks at its card
+- **THEN** its trash icon is off-limits and the card says that "Humedales 2020" uses it and must be moved or deleted first
+
+#### Scenario: Deforestation has no trash icon
+
+- **WHEN** a CO admin opens the categories page
+- **THEN** the card of `deforestation` has the pencil but no delete button
 
 ### Requirement: Admin routes answer invalid index entries with 400
 
@@ -910,4 +943,48 @@ The trash SHALL open the shared confirmation modal, which SHALL name the layer b
 
 - **WHEN** a CO admin chooses «Editar GFW»
 - **THEN** the editor of GFW's layer opens, and the row has no button with the text «Editar»
+
+### Requirement: Delete a category
+
+`DELETE /admin/categories/{id}` SHALL delete a category of the country in the admin's session by replacing its entry in `categories.json`, in place, with the tombstone `{"id": "<id>", "deleted": true}` (the `admin-deletion` spec). The write SHALL keep every other entry of the file as it was stored, rejected entries and tombstones included. The response SHALL be 200 with the country's categories as `GET /admin/categories` returns them after the deletion. The id SHALL stay reserved: no category of the country SHALL get it again, and no route SHALL list, edit, enable or resolve it.
+
+The request SHALL be refused, with the file unchanged:
+
+- with 400 for `deforestation`, stored or built in, which is never deleted;
+- with 409 while any layer of the country, published or hidden, has that `category_id`; the message SHALL name those layers; a deleted layer's tombstone SHALL NOT count;
+- with 400 for an id the file holds only as a rejected entry, which must be repaired with `PUT` first;
+- with 404 for an id that is not a category of the session's country, including one already deleted and one that only another country has;
+- with 409 when the country's `categories.json` can't be read.
+
+The request SHALL NOT accept a country. Like every admin route it SHALL require an admin session (401 without one).
+
+#### Scenario: Delete an empty category
+
+- **WHEN** CO has the category `frontier` with no layers and a CO admin deletes it
+- **THEN** the response is 200 without `frontier`, `GET /admin/categories` and `GET /categories?country=CO` don't list it, and CO's `categories.json` has `{"id": "frontier", "deleted": true}` where `frontier` was
+
+#### Scenario: Deforestation is never deleted
+
+- **WHEN** a CO admin deletes `deforestation`, stored or built in
+- **THEN** the response is 400 and CO's `categories.json` is unchanged
+
+#### Scenario: A category with a hidden layer
+
+- **WHEN** CO's hidden layer 8 has `category_id: "wetlands"` and a CO admin deletes `wetlands`
+- **THEN** the response is 409, its message names layer 8, and CO's `categories.json` is unchanged
+
+#### Scenario: Another country's category
+
+- **WHEN** EC has the category `snap`, CO has none with that id, and a CO admin deletes `snap`
+- **THEN** the response is 404 and EC's `categories.json` is unchanged
+
+#### Scenario: Deleted twice
+
+- **WHEN** a CO admin deletes `frontier` and then deletes, edits or enables `frontier` again
+- **THEN** each later request answers 404 and the tombstone is unchanged
+
+#### Scenario: Later writes keep the tombstone
+
+- **WHEN** CO deleted `frontier` and a CO admin then creates a category, edits `deforestation` and disables `wetlands`
+- **THEN** `{"id": "frontier", "deleted": true}` is still in CO's `categories.json`, in its position
 
