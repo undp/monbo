@@ -1,3 +1,4 @@
+import json
 import zipfile
 from pathlib import Path
 
@@ -360,3 +361,40 @@ def test_the_format_is_returned(tmp_path):
         _frame([{"id": "a", "geometry": POLYGON}]), tmp_path / "a.geojson", "GeoJSON"
     )
     assert _upload("farms.geojson", content).json()["format"] == "geojson"
+
+
+def _geojson_with_quantities(quantities: list) -> bytes:
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"id": f"F-{index}", "productionQuantity": quantity},
+            "geometry": {"type": "Point", "coordinates": [-84.01, 9.87]},
+        }
+        for index, quantity in enumerate(quantities, start=1)
+    ]
+    return json.dumps({"type": "FeatureCollection", "features": features}).encode()
+
+
+def test_a_geojson_column_mixing_numbers_and_text_keeps_the_text():
+    content = _geojson_with_quantities([1500, "1.200", 1500])
+
+    response = _upload("farms.geojson", content)
+
+    assert response.status_code == 200
+    quantities = [
+        feature["properties"]["productionQuantity"]
+        for feature in response.json()["features"]
+    ]
+    assert quantities == ["1500", "1.200", "1500"]
+
+
+def test_a_geojson_column_of_numbers_keeps_its_numbers():
+    content = _geojson_with_quantities([1500, 1200.5, 7])
+
+    response = _upload("farms.geojson", content)
+
+    quantities = [
+        feature["properties"]["productionQuantity"]
+        for feature in response.json()["features"]
+    ]
+    assert quantities == [1500, 1200.5, 7]

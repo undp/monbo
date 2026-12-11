@@ -7,6 +7,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import {
   AS_TEXT,
   MissingAttributes,
+  featureLabel,
   geoFeaturesToFarmRows,
   geoIssueText,
   isGeoFile,
@@ -484,14 +485,22 @@ export const sourceOrigin = (source: UploadSource): FarmOrigin => {
   }
 };
 
+/** How many features a missing-data notice names; with more, it only counts them. */
+const MAX_NAMED_FEATURES = 3;
+
 /** The problems of the rows left in the list. */
 const listedProblems = (removedRows: number[], problems: RowProblems[]) =>
   problems.filter((_, index) => !removedRows.includes(index));
 
-/** What the geo file's features still in the list miss. */
-export const sourceMissing = (source: GeoSource): MissingAttributes => {
+/** What the geo file's features still in the list miss, and which ones. */
+export const sourceMissing = (
+  source: GeoSource
+): MissingAttributes & { indexes: number[] } => {
   const listed = listedProblems(source.removedRows, source.attributeProblems);
   return {
+    indexes: source.attributeProblems.flatMap(({ missing }, index) =>
+      missing.length > 0 && !source.removedRows.includes(index) ? [index] : []
+    ),
     attributes: geoAttributeColumns(source.readWith)
       .map(({ column }) => column)
       .filter((column) => listed.some(({ missing }) => missing.includes(column))),
@@ -589,13 +598,25 @@ export const sourceProblem = (
   const errors = sourceErrors(source);
   if (errors.length === 0) return null;
   if (source.kind === "geo" && isMissingData(source)) {
-    const { attributes, features } = sourceMissing(source);
+    const { attributes, features, indexes } = sourceMissing(source);
+    const fields = attributes
+      .map((column) => geoColumnName(column, source.readWith, t, language).toLowerCase())
+      .join(", ");
+    if (source.geoFile && features <= MAX_NAMED_FEATURES) {
+      const geoFile = source.geoFile;
+      return t("common:farmsUpload:problems:missingDataNamed", {
+        fields,
+        count: features,
+        features: indexes
+          .map((index) =>
+            featureLabel(t, geoFile.features[index], source.attributeRows[index].id ?? null)
+          )
+          .join("; "),
+        ...AS_TEXT,
+      });
+    }
     return t("common:farmsUpload:problems:missingData", {
-      fields: attributes
-        .map((column) =>
-          geoColumnName(column, source.readWith, t, language).toLowerCase()
-        )
-        .join(", "),
+      fields,
       count: features,
       ...AS_TEXT,
     });

@@ -252,6 +252,8 @@
     "problems": {
       "missingData_one": "Data is missing in 1 feature ({{fields}}). Attach the production Excel with its ID, or add those attributes to the file.",
       "missingData_other": "Data is missing in {{count}} features ({{fields}}). Attach the production Excel with their IDs, or add those attributes to the file.",
+      "missingDataNamed_one": "Data is missing in 1 feature ({{fields}}): {{features}}. Attach the production Excel with its ID, or add those attributes to the file.",
+      "missingDataNamed_other": "Data is missing in {{count}} features ({{fields}}): {{features}}. Attach the production Excel with their IDs, or add those attributes to the file.",
       "unmatchedIds_one": "1 ID doesn't match between the polygons and the Excel: each polygon's ID (in a KML, its name) must be its row's ID.",
       "unmatchedIds_other": "{{count}} IDs don't match between the polygons and the Excel: each polygon's ID (in a KML, its name) must be its row's ID."
     },
