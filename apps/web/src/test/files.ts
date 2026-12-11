@@ -18,9 +18,9 @@ const EXAMPLE_FIXTURES_DIR = path.join(
 
 const EXAMPLE_FIXTURES = {
   es: {
-    excel: "ejemplo-fincas-con-coordenadas.xlsx",
+    excel: "ejemplo-parcelas-con-coordenadas.xlsx",
     geoExcel: "ejemplo-datos-produccion-por-id.xlsx",
-    geojson: "ejemplo-fincas-con-datos.geojson",
+    geojson: "ejemplo-parcelas-con-datos.geojson",
   },
   en: {
     excel: "example-farms-with-coordinates.xlsx",

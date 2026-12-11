@@ -173,6 +173,9 @@ the default fields are test fixtures too, in `src/test/fixtures/upload-examples/
 `scripts/generate-upload-examples.py` reads the main template fixture, writes the
 option 3 template next to it, the Excel and GeoJSON examples to the examples fixtures,
 and the KML and Shapefile to `public/files/examples/`; the tests upload every example.
+The script is out of step with the template today (it places the coordinate columns
+one column too far left; undp/monbo#276), so don't run it until that is fixed: recent
+changes edited the fixtures and the examples by hand.
 A test (`utils/publicFiles.test.ts`) fails if an upload template is put back in
 `public/files/`, or an `.xlsx` or `.geojson` in `public/files/examples/`. The list
 lives in the page (`useUploadSources`), so it survives the loading screen. Each source
@@ -247,8 +250,13 @@ reads them with ExcelJS and fails when they differ.
 
 A fixed header is matched by its text, ignoring case, surrounding spaces and repeated
 inner spaces (`normalizeHeader` in `utils/templateHeaders.ts`). The reader always
-recognizes these fixed es/en names, so a template downloaded before still uploads.
-Renaming one means renaming it in:
+recognizes these fixed es/en names, plus the legacy names a column had before, so a
+template downloaded before still uploads. Each entry of `headerKeywordsMappings` is
+`[es, en, ...legacy]`: the template writes only the first two, and the reader accepts
+all of them. Today the only legacy name is the coordinates column's "coordenadas finca"
+(its Spanish header is "Coordenadas parcela" since December 2026). Renaming a header
+means keeping the old name as a legacy entry, so filled files keep uploading, and
+renaming it in:
 
 - `headerKeywordsMappings` (`utils/templateHeaders.ts`), the reader's names;
 - the `common:uploadTemplate:columns` keys, the generated template's headers (a test

@@ -87,7 +87,7 @@ const geojsonFixtureText = (locale: TestLocale) =>
 const geojsonFixtureFile = (locale: TestLocale) =>
   toFile(
     readExampleFixture(locale, "geojson"),
-    locale === "en" ? "example-farms-with-data.geojson" : "ejemplo-fincas-con-datos.geojson"
+    locale === "en" ? "example-farms-with-data.geojson" : "ejemplo-parcelas-con-datos.geojson"
   );
 
 const exampleText = (locale: TestLocale, example: Example) =>

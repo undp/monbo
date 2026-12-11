@@ -55,8 +55,9 @@ FALLBACK_FIELD_KEY = "field"
 _FIXED_IDS = frozenset(id.lower() for id in CORE_FIELD_IDS | BUILTIN_FIELD_IDS)
 
 # The reader's fixed headers (`headerKeywordsMappings` in the web's
-# `utils/templateHeaders.ts`): column -> (es, en). A test checks both are equal.
-READER_HEADER_NAMES: dict[str, tuple[str, str]] = {
+# `utils/templateHeaders.ts`): column -> (es, en, *legacy). A test checks both
+# are equal.
+READER_HEADER_NAMES: dict[str, tuple[str, ...]] = {
     "id": ("id", "id"),
     "producerName": ("nombre productor", "producer name"),
     "productionDate": ("fecha producción", "production date"),
@@ -70,7 +71,11 @@ READER_HEADER_NAMES: dict[str, tuple[str, str]] = {
     "country": ("país", "country"),
     "coordinatesFormat": ("formato coordenadas", "coordinates format"),
     "geometryType": ("tipo geometría", "geometry type"),
-    "farmCoordinates": ("coordenadas finca", "land coordinates"),
+    "farmCoordinates": (
+        "coordenadas parcela",
+        "land coordinates",
+        "coordenadas finca",
+    ),
     "area": ("superficie [hectáreas]", "area [hectares]"),
     "cropType": ("tipo de cultivo", "crop type"),
     "association": ("asociación", "cooperative"),

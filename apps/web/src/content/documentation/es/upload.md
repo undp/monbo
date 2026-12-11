@@ -1,42 +1,42 @@
-## Carga de las fincas
+## Carga de las parcelas
 
 :::summary
-- Hay cuatro formas de cargar las fincas, y se pueden combinar.
-- Una finca puede ser un polígono (su borde) o un punto (su ubicación).
+- Hay cuatro formas de cargar las parcelas, y se pueden combinar.
+- Una parcela puede ser un polígono (su borde) o un punto (su ubicación).
 - Un punto lleva la superficie declarada, o 4 ha si no se indica.
 :::
 
 ### ¿Qué forma de carga uso?
 
-- **Plantilla Excel:** tienes las coordenadas de cada finca como texto (WKT o GeoJSON).
-- **Archivo geográfico:** tus fincas están en un GeoJSON, KML/KMZ o Shapefile con sus datos.
-- **Archivo geográfico + Excel:** tus fincas están en un archivo geográfico (por ejemplo, de Google Earth) y sus datos en un Excel; se unen por ID.
-- **Dibujar en el mapa:** tus fincas no están en un archivo, o son pocas.
+- **Plantilla Excel:** tienes las coordenadas de cada parcela como texto (WKT o GeoJSON).
+- **Archivo geográfico:** tus parcelas están en un GeoJSON, KML/KMZ o Shapefile con sus datos.
+- **Archivo geográfico + Excel:** tus parcelas están en un archivo geográfico (por ejemplo, de Google Earth) y sus datos en un Excel; se unen por ID.
+- **Dibujar en el mapa:** tus parcelas no están en un archivo, o son pocas.
 
 Al elegir un método, el panel «Cómo hacerlo» muestra sus pasos, su plantilla y un ejemplo. Los datos obligatorios dependen del país.
 
 ### ¿Qué geometrías se aceptan?
 
 - **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos se cargan como error de geometría y no se analizan ([Validación de polígonos](#validation)).
-- **Puntos**, cuando solo se conoce la ubicación de la finca.
+- **Puntos**, cuando solo se conoce la ubicación de la parcela.
 
 Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Una línea, o una coordenada fuera de rango, se rechaza al cargar.
 
 ### ¿Qué superficie tiene un punto?
 
-La **superficie declarada** en el Excel o en el archivo geográfico, o **4 ha** si no se indica. Al dibujar un punto, la superficie es obligatoria. Ver [Superficie de las fincas](#area).
+La **superficie declarada** en el Excel o en el archivo geográfico, o **4 ha** si no se indica. Al dibujar un punto, la superficie es obligatoria. Ver [Superficie de las parcelas](#area).
 
 :::details[Más detalle: nombres de atributos, sistemas de coordenadas y límites]
 **Datos por país.** La plantilla y los ejemplos de cada método se hacen para el país que elegiste al comienzo: sus columnas, las que son «OBLIGATORIO» y los campos que el país agregó. Un país puede exigir región, asociación o documentos, o desactivarlos; un dato desactivado no se lee. Las descargas esperan a que carguen los campos del país y, si fallan, piden recargar la página. Un número escrito como texto, como «1.200» o «1,200», se rechaza porque puede significar mil doscientos o uno coma dos: escríbelo sin separador de miles (1200).
 
-**Nombres de atributos.** En «Archivo geográfico», los datos de cada finca se leen de estos atributos (en GeoJSON, KML o KMZ · en Shapefile). Las mayúsculas no importan.
+**Nombres de atributos.** En «Archivo geográfico», los datos de cada parcela se leen de estos atributos (en GeoJSON, KML o KMZ · en Shapefile). Las mayúsculas no importan.
 
 - Obligatorios: productor (`producerName` · `PRODUCTOR`), fecha de producción (`productionDate` · `FECHA_PROD`), cantidad (`productionQuantity` · `CANTIDAD`), unidad (`productionQuantityUnit` · `UNIDAD`) y cultivo (`cropType` · `CULTIVO`), y los que tu país marque como obligatorios.
 - Opcionales: fecha de fin de producción (`productionDateEnd` · `FECHA_FIN`), solo si es un rango; ID (`id` · `ID`), superficie en hectáreas (`area` · `AREA_HA`), región (`region` · `REGION`), asociación (`association` · `ASOCIACION`) y país (`ProducerCountry` · `PAIS`), que solo se compara con el país elegido; documentos (`documentName1` a `documentName3` · `DOC1_NOM` a `DOC3_NOM`, `documentUrl1` a `documentUrl3` · `DOC1_URL` a `DOC3_URL`). La región, la asociación y los documentos se leen solo si tu país los tiene activos.
 
 Un campo que tu país agregó se lee por su clave o su nombre (en un Shapefile, la clave en mayúsculas), y el panel «Archivo geográfico» lista los nombres que acepta tu país.
 
-También se aceptan los encabezados de la plantilla Excel y los nombres del GeoJSON de la EUDR (`ProducerName`, `Area`, `ProducerCountry`). Un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En un KML o KMZ sin atributo de ID, el ID de la finca es el nombre del elemento (placemark). Una superficie de 0 cuenta como no indicada. Las fechas se escriben `dd/mm/aaaa` o `aaaa-mm-dd`, con el día primero.
+También se aceptan los encabezados de la plantilla Excel y los nombres del GeoJSON de la EUDR (`ProducerName`, `Area`, `ProducerCountry`). Un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En un KML o KMZ sin atributo de ID, el ID de la parcela es el nombre del elemento (placemark). Una superficie de 0 cuenta como no indicada. Las fechas se escriben `dd/mm/aaaa` o `aaaa-mm-dd`, con el día primero.
 
 **Sistemas de coordenadas.** Un archivo geográfico en otro sistema (por ejemplo, UTM) se convierte a WGS84 al leerlo. Un GeoJSON, KML o KMZ sin sistema declarado se lee como WGS84. Un Shapefile **sin su archivo `.prj` se rechaza**, porque sin él no se sabe dónde están sus coordenadas. Las alturas (Z) se descartan.
 

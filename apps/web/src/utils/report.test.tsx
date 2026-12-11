@@ -161,7 +161,7 @@ describe("the report's cover", () => {
   it("lists the categories, the analysis and the image caption, and shows no result", async () => {
     const [cover] = pagesText(await renderReport());
 
-    expect(cover).toContain(`ANÁLISIS N° ${RUN.id}`);
+    expect(cover).toContain(`ID DE ANÁLISIS ${RUN.id}`);
     expect(cover).toContain("Reporte de análisis territorial");
     expect(cover).toContain(
       "Imagen referencial · no corresponde a los polígonos analizados"
@@ -216,10 +216,40 @@ describe("the report's cover", () => {
   it("reads in English", async () => {
     const [cover] = pagesText(await renderReport({ locale: "en" }));
 
-    expect(cover).toContain(`ANALYSIS NO. ${RUN.id}`);
+    expect(cover).toContain(`ANALYSIS ID ${RUN.id}`);
     expect(cover).toContain("Illustrative image · not the analysed polygons");
     expect(cover).toContain("ASSOCIATION Cooperativa del Sur");
     expect(cover).not.toMatch(/Contents|Page/i);
+  });
+
+  it("labels the analysis ID like every page's footer", async () => {
+    const [cover, ...pages] = pagesText(await renderReport());
+    expect(cover).toContain(`ID DE ANÁLISIS ${RUN.id}`);
+    expect(cover).not.toContain("ANÁLISIS N°");
+    for (const page of pages) expect(page).toContain(`ID de análisis: ${RUN.id}`);
+
+    const [coverEn] = pagesText(await renderReport({ locale: "en" }));
+    expect(coverEn).toContain(`ANALYSIS ID ${RUN.id}`);
+    expect(coverEn).not.toContain("ANALYSIS NO.");
+  });
+
+  it("prints the analysis ID on the navy block, above the title, not over the photo", async () => {
+    const lines = printedLines(
+      await layoutPages(
+        CoverPage({
+          farmsData: [makeFarm()],
+          groups: reportLayerGroups(RESULTS, MAPS, CATEGORIES),
+          t: await tFor("es"),
+          language: "es",
+          run: RUN,
+        })
+      )
+    );
+    const idLine = lines.find(({ text }) => text.startsWith("ID DE ANÁLISIS"))!;
+    const title = lines.find(({ text }) => text.includes("Reporte de análisis"))!;
+    // The navy block starts where the photo ends: 46% of the A4 height
+    expect(idLine.top).toBeGreaterThanOrEqual(0.46 * 841.89);
+    expect(idLine.bottom).toBeLessThanOrEqual(title.top);
   });
 
   it("names the country instead of its code", async () => {
@@ -328,7 +358,7 @@ describe("the logos on every page after the cover", () => {
     for (const page of pages) {
       const lines = printedLines(await layoutPages(page));
       const fixed = (line: PrintedLine) =>
-        /^Página \d+ de \d+$|^ID del análisis/.test(line.text.trim());
+        /^Página \d+ de \d+$|^ID de análisis/.test(line.text.trim());
       for (const line of lines.filter((line) => !fixed(line)))
         expect(line.top, `${line.text} on page ${line.page}`).toBeGreaterThanOrEqual(56);
     }
@@ -1241,7 +1271,7 @@ describe("considerations longer than a page", () => {
   /** The printed lines of the considerations' pages, without the footer. */
   const printedContent = async (considerations: string) => {
     const isFooter = ({ text }: PrintedLine) =>
-      /^Página \d+ de \d+$|^ID del análisis/.test(text.trim());
+      /^Página \d+ de \d+$|^ID de análisis/.test(text.trim());
     const lines = printedLines(await layoutPages(await scopePages(considerations)));
     const content = lines.filter((line) => !isFooter(line));
     // The page's content area ends at its bottom padding (60 pt), above the footer
@@ -1340,7 +1370,7 @@ describe("the analysis run on the cover", () => {
 
   it("shows the run's ID, date and time and the Monbo version, not the day of the PDF", async () => {
     const [cover] = pagesText(await renderReport());
-    expect(cover).toContain(`ANÁLISIS N° ${RUN.id}`);
+    expect(cover).toContain(`ID DE ANÁLISIS ${RUN.id}`);
     expect(cover).toContain(
       "FECHA DEL ANÁLISIS 1 dic 2026, 14:32 (UTC-05:00)"
     );
@@ -1350,7 +1380,7 @@ describe("the analysis run on the cover", () => {
 
   it("is in English for the English report", async () => {
     const [cover] = pagesText(await renderReport({ locale: "en" }));
-    expect(cover).toContain(`ANALYSIS NO. ${RUN.id}`);
+    expect(cover).toContain(`ANALYSIS ID ${RUN.id}`);
     expect(cover).toContain(
       "ANALYSIS DATE 1 Dec 2026, 14:32 (UTC-05:00)"
     );
@@ -1359,12 +1389,12 @@ describe("the analysis run on the cover", () => {
 });
 
 describe("the analysis ID in every page's footer", () => {
-  const idLine = `ID del análisis: ${RUN.id}`;
+  const idLine = `ID de análisis: ${RUN.id}`;
 
-  it("is on every page: at the top right of the cover, in the footer of the rest", async () => {
+  it("is on every page: at the top left of the cover's navy block, in the footer of the rest", async () => {
     const [cover, ...pages] = pagesText(await renderReport());
-    expect(cover).toContain(`ANÁLISIS N° ${RUN.id}`);
-    expect(cover).not.toContain("ID del análisis");
+    expect(cover).toContain(`ID DE ANÁLISIS ${RUN.id}`);
+    expect(cover).not.toContain("ID de análisis:");
     for (const page of pages) expect(page).toContain(idLine);
     expect(pages.length).toBeGreaterThan(1);
   });
@@ -1525,7 +1555,7 @@ describe("the PDF's properties", () => {
     const [document] = findAll(pdfTree(await renderReport()), "DOCUMENT");
     expect(document.props).toMatchObject({
       title: "Reporte de análisis territorial",
-      subject: `ID del análisis: ${RUN.id}`,
+      subject: `ID de análisis: ${RUN.id}`,
       keywords: RUN.id,
       creator: "Monbo 2.1.0",
     });

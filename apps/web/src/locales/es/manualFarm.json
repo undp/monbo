@@ -1,8 +1,8 @@
 {
-  "addTitle": "Agregar finca manualmente",
-  "editTitle": "Editar finca",
-  "addSubtitle": "Dibuja la finca en el mapa satelital y completa sus datos de producción.",
-  "editSubtitle": "Ajusta el dibujo de la finca o sus datos de producción.",
+  "addTitle": "Agregar parcela manualmente",
+  "editTitle": "Editar parcela",
+  "addSubtitle": "Dibuja la parcela en el mapa satelital y completa sus datos de producción.",
+  "editSubtitle": "Ajusta el dibujo de la parcela o sus datos de producción.",
   "close": "Cerrar",
   "geometry": {
     "label": "Dibujar",
@@ -11,20 +11,20 @@
   },
   "instructions": {
     "polygon": "Haz clic en el mapa para marcar cada vértice, o escribe su latitud y longitud y presiona «Agregar punto». Termina con «Cerrar polígono» o con un clic en el primer vértice.",
-    "polygonClosed": "Arrastra un vértice para moverlo o el punto medio de un borde para agregar uno. Para borrar un vértice, haz clic derecho sobre él, o selecciónalo y usa «Borrar vértice». Usa «Agregar parte» para otro lote de la finca.",
-    "point": "Haz clic en el mapa para ubicar la finca, o escribe su latitud y longitud y presiona «Agregar punto». El círculo tiene la superficie indicada y puedes arrastrarlo.",
+    "polygonClosed": "Arrastra un vértice para moverlo o el punto medio de un borde para agregar uno. Para borrar un vértice, haz clic derecho sobre él, o selecciónalo y usa «Borrar vértice». Usa «Agregar parte» para otro lote de la parcela.",
+    "point": "Haz clic en el mapa para ubicar la parcela, o escribe su latitud y longitud y presiona «Agregar punto». El círculo tiene la superficie indicada y puedes arrastrarlo.",
     "newPart": "Dibuja la nueva parte fuera de las otras: haz clic en cada vértice y termina con «Cerrar polígono»."
   },
   "howTo": {
     "button": "¿Cómo dibujar?",
-    "title": "Cómo dibujar la finca",
-    "alt": "Animación: se hace clic en el mapa satelital para marcar cada vértice de la finca, luego en «Cerrar polígono», y se arrastra un vértice para ajustar el borde. Después se agrega una segunda parte al lado.",
+    "title": "Cómo dibujar la parcela",
+    "alt": "Animación: se hace clic en el mapa satelital para marcar cada vértice de la parcela, luego en «Cerrar polígono», y se arrastra un vértice para ajustar el borde. Después se agrega una segunda parte al lado.",
     "steps": {
-      "1": "Escribe la latitud y longitud de la finca y presiona «Ir», o mueve el mapa hasta ella.",
-      "2": "Haz clic en el mapa para marcar cada vértice del borde de la finca. Si conoces sus coordenadas, escríbelas y presiona «Agregar punto».",
+      "1": "Escribe la latitud y longitud de la parcela y presiona «Ir», o mueve el mapa hasta ella.",
+      "2": "Haz clic en el mapa para marcar cada vértice del borde de la parcela. Si conoces sus coordenadas, escríbelas y presiona «Agregar punto».",
       "3": "Presiona «Cerrar polígono», o haz clic en el primer vértice.",
       "4": "Para ajustar el borde, arrastra un vértice; para borrarlo, haz clic derecho sobre él.",
-      "5": "Si la finca tiene otro lote, presiona «Agregar parte» y dibújalo aparte."
+      "5": "Si la parcela tiene otro lote, presiona «Agregar parte» y dibújalo aparte."
     }
   },
   "actions": {
@@ -50,7 +50,7 @@
     "invalid": "Usa una latitud entre -90 y 90 y una longitud entre -180 y 180."
   },
   "coordinates": {
-    "polygonTitle": "Vértices de la finca ({{count}})",
+    "polygonTitle": "Vértices de la parcela ({{count}})",
     "pointTitle": "Centro del punto",
     "number": "N°",
     "selectHint": "Haz clic en una fila para seleccionar ese vértice.",
@@ -62,17 +62,17 @@
     "minVertices": "El polígono necesita al menos 3 vértices.",
     "cannotClose": "Al cerrarlo, los bordes del polígono se cruzarían. Mueve o borra un vértice.",
     "ringsTouch": "Los bordes no pueden tocarse ni cruzarse: cada parte debe quedar separada de las otras.",
-    "holeOutside": "El hueco debe quedar dentro de una parte de la finca, sin tocar su borde.",
+    "holeOutside": "El hueco debe quedar dentro de una parte de la parcela, sin tocar su borde.",
     "holeInHole": "Un hueco no puede quedar dentro de otro hueco. Para un lote dentro de un hueco, usa «Agregar parte».",
     "partOverlaps": "Una parte no puede quedar encima de otra.",
-    "lastPart": "La finca necesita al menos una parte. Para empezar de nuevo, usa «Empezar de nuevo»."
+    "lastPart": "La parcela necesita al menos una parte. Para empezar de nuevo, usa «Empezar de nuevo»."
   },
   "notEditable": {
-    "format": "Esta finca no tiene coordenadas GeoJSON: dibújala de nuevo para cambiar su geometría.",
-    "invalid": "No se pudo leer la geometría de esta finca: dibújala de nuevo."
+    "format": "Esta parcela no tiene coordenadas GeoJSON: dibújala de nuevo para cambiar su geometría.",
+    "invalid": "No se pudo leer la geometría de esta parcela: dibújala de nuevo."
   },
-  "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la finca.",
-  "openRing": "Cierra o descarta la parte para agregar la finca.",
+  "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la parcela.",
+  "openRing": "Cierra o descarta la parte para agregar la parcela.",
   "missingFields": "Faltan datos: {{fields}}.",
   "fields": {
     "mandatoryTitle": "Datos de producción",

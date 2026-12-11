@@ -63,6 +63,15 @@ describe("templateHeaders", () => {
     expect(getHeaderKey("Nombre productor")).toBe("producerName");
   });
 
+  it("maps the coordinates header of the current template", () => {
+    expect(getHeaderKey("Coordenadas parcela")).toBe("farmCoordinates");
+    expect(getHeaderKey("COORDENADAS  PARCELA ")).toBe("farmCoordinates");
+  });
+
+  it("still maps the legacy coordinates header", () => {
+    expect(getHeaderKey("Coordenadas finca")).toBe("farmCoordinates");
+  });
+
   it("maps a two-line bilingual header", () => {
     expect(getHeaderKey("Nombre productor\nProducer name")).toBe("producerName");
     expect(getHeaderKey("Unknown\nProduction date")).toBe("productionDate");

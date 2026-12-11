@@ -72,13 +72,13 @@ DATE_FORMAT = {"es": 'dd"/"mm"/"yyyy', "en": 'yyyy"-"mm"-"dd'}
 
 NAMES = {
     "es": {
-        "option1": "ejemplo-fincas-con-coordenadas.xlsx",
-        "geojson": "ejemplo-fincas-con-datos.geojson",
-        "shapefile": "ejemplo-fincas-con-datos-shapefile.zip",
-        "shapefile_polygons": "fincas_poligonos",
-        "shapefile_points": "fincas_puntos",
-        "kml": "ejemplo-fincas-por-id.kml",
-        "kml_document": "Fincas de ejemplo (unidas por ID al Excel)",
+        "option1": "ejemplo-parcelas-con-coordenadas.xlsx",
+        "geojson": "ejemplo-parcelas-con-datos.geojson",
+        "shapefile": "ejemplo-parcelas-con-datos-shapefile.zip",
+        "shapefile_polygons": "parcelas_poligonos",
+        "shapefile_points": "parcelas_puntos",
+        "kml": "ejemplo-parcelas-por-id.kml",
+        "kml_document": "Parcelas de ejemplo (unidas por ID al Excel)",
         "option3": "ejemplo-datos-produccion-por-id.xlsx",
     },
     "en": {

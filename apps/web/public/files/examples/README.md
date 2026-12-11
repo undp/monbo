@@ -5,8 +5,8 @@ the sample report. The farms are five coffee plots in Costa Rica.
 
 | File (`es/` · `en/`) | What it is |
 |---|---|
-| `ejemplo-fincas-con-datos-shapefile.zip` · `example-farms-with-data-shapefile.zip` | Geographic file with the production data, as a Shapefile |
-| `ejemplo-fincas-por-id.kml` · `example-farms-by-id.kml` | Geometries only, joined by ID |
+| `ejemplo-parcelas-con-datos-shapefile.zip` · `example-farms-with-data-shapefile.zip` | Geographic file with the production data, as a Shapefile |
+| `ejemplo-parcelas-por-id.kml` · `example-farms-by-id.kml` | Geometries only, joined by ID |
 | `ejemplo-reporte.pdf` · `example-report.pdf` | Sample report, opened from "Ver ejemplo de reporte" on the start page |
 
 The Excel examples and the GeoJSON example are generated in the browser from the

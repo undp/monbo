@@ -197,17 +197,17 @@ describe("ManualFarmModal", () => {
   it("is named by its title alone, and described by its subtitle", async () => {
     await renderModal();
     // The subtitle and the close button sit outside the DialogTitle, which names it
-    const dialog = screen.getByRole("dialog", { name: "Agregar finca manualmente" });
+    const dialog = screen.getByRole("dialog", { name: "Agregar parcela manualmente" });
     expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
     expect(
       document.getElementById(dialog.getAttribute("aria-describedby")!)?.textContent
-    ).toBe("Dibuja la finca en el mapa satelital y completa sus datos de producción.");
+    ).toBe("Dibuja la parcela en el mapa satelital y completa sus datos de producción.");
   });
 
   it("names the \"How to draw\" dialog by its title alone", async () => {
     await renderModal();
     fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
-    expect(screen.getByRole("dialog", { name: "Cómo dibujar la finca" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Cómo dibujar la parcela" })).toBeTruthy();
   });
 
   it("adds a drawn polygon as a GeoJSON row", async () => {
@@ -331,12 +331,12 @@ describe("ManualFarmModal", () => {
   it("lists the vertices' coordinates as they are drawn", async () => {
     await renderModal();
     const list = () =>
-      within(screen.getByRole("region", { name: /^Vértices de la finca/ }));
+      within(screen.getByRole("region", { name: /^Vértices de la parcela/ }));
 
     act(() => map().onMapClick(square[0]));
     act(() => map().onMapClick(square[1]));
     expect(
-      screen.getByRole("heading", { name: "Vértices de la finca (2)" })
+      screen.getByRole("heading", { name: "Vértices de la parcela (2)" })
     ).toBeTruthy();
     const rows = list().getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -366,7 +366,7 @@ describe("ManualFarmModal", () => {
     await renderModal();
     drawSquare();
     const rows = within(
-      screen.getByRole("region", { name: /^Vértices de la finca/ })
+      screen.getByRole("region", { name: /^Vértices de la parcela/ })
     ).getAllByRole("row");
 
     // The header, "Parte 1", then its second vertex
@@ -472,7 +472,7 @@ describe("ManualFarmModal", () => {
     };
     const { onSave } = await renderModal({ initialRow });
 
-    expect(screen.getByText("Editar finca")).toBeTruthy();
+    expect(screen.getByText("Editar parcela")).toBeTruthy();
     expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
     expect(field(/^Fecha producción \(inicio\)/).value).toBe("2024-05-01");
     expect(field(/^Fecha producción \(fin/).value).toBe("2024-10-31");
@@ -536,7 +536,7 @@ describe("ManualFarmModal", () => {
   it("lists five steps in the \"How to draw\" dialog and never mentions holes", async () => {
     await renderModal();
     fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
-    const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la finca" });
+    const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la parcela" });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(5);
     expect(within(dialog).queryByText(/hueco/i)).toBeNull();
     expect(within(dialog).queryByAltText(/hueco/i)).toBeNull();
@@ -608,7 +608,7 @@ describe("ManualFarmModal", () => {
     // A ring started holds the farm back, even before its first vertex
     expect(addButton()).toHaveProperty("disabled", true);
     expect(
-      screen.getByText("Cierra o descarta la parte para agregar la finca.")
+      screen.getByText("Cierra o descarta la parte para agregar la parcela.")
     ).toBeTruthy();
     BESIDE.forEach((vertex) => act(() => map().onMapClick(vertex)));
     expect(addButton()).toHaveProperty("disabled", true);
@@ -646,7 +646,7 @@ describe("ManualFarmModal", () => {
       )
     ).toBeTruthy();
     expect(
-      screen.getByText("Cierra o descarta la parte para agregar la finca.")
+      screen.getByText("Cierra o descarta la parte para agregar la parcela.")
     ).toBeTruthy();
     expect(screen.queryByText(/hueco/i)).toBeNull();
   });
@@ -674,7 +674,7 @@ describe("ManualFarmModal", () => {
     drawRing(BESIDE);
 
     const headers = within(
-      screen.getByRole("region", { name: "Vértices de la finca (8)" })
+      screen.getByRole("region", { name: "Vértices de la parcela (8)" })
     ).getAllByRole("rowheader");
     expect(headers.map((header) => header.textContent)).toEqual([
       "Parte 1",

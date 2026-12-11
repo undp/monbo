@@ -57,7 +57,6 @@ export const styles = StyleSheet.create({
     left: 36,
     right: 36,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
   },
   coverBrand: {
@@ -79,10 +78,12 @@ export const styles = StyleSheet.create({
     height: 26,
     width: (26 * 59) / 120,
   },
-  coverAnalysisNumber: {
-    fontSize: 8,
-    fontWeight: 400,
+  coverAnalysisId: {
+    fontSize: 9,
+    fontWeight: 500,
     letterSpacing: 1.2,
+    opacity: 0.8,
+    marginBottom: 16,
   },
   coverBlock: {
     position: "absolute",

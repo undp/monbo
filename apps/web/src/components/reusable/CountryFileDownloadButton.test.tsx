@@ -62,7 +62,7 @@ describe("CountryFileDownloadButton", () => {
 
     await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
     expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
-      "ejemplo-fincas-con-coordenadas-co.xlsx"
+      "ejemplo-parcelas-con-coordenadas-co.xlsx"
     );
   });
 
