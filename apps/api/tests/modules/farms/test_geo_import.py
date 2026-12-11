@@ -388,6 +388,19 @@ def test_a_geojson_column_mixing_numbers_and_text_keeps_the_text():
     assert quantities == ["1500", "1.200", "1500"]
 
 
+def test_a_three_decimal_number_in_a_mixed_column_comes_back_as_text():
+    content = _geojson_with_quantities([1.234, "2.5"])
+
+    response = _upload("farms.geojson", content)
+
+    assert response.status_code == 200
+    quantities = [
+        feature["properties"]["productionQuantity"]
+        for feature in response.json()["features"]
+    ]
+    assert quantities == ["1.234", "2.5"]
+
+
 def test_a_geojson_column_mixing_a_list_and_text_joins_the_list():
     content = _geojson_with_quantities([[1, 2], "1.200"])
 
