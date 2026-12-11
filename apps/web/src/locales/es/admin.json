@@ -106,8 +106,8 @@
       "noLayers": "Todavía no tiene capas."
     },
     "polarity": {
-      "avoid": "Marca lo que se debe evitar: la parte de una finca sobre píxeles 1 es una observación.",
-      "required": "Marca lo permitido: la parte de una finca sobre píxeles 0 es una observación."
+      "avoid": "Marca lo que se debe evitar: la parte de una parcela sobre píxeles 1 es una observación.",
+      "required": "Marca lo permitido: la parte de una parcela sobre píxeles 0 es una observación."
     },
     "locks": {
       "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
@@ -177,11 +177,11 @@
       "polarityOptions": {
         "avoid": {
           "title": "Lo que se debe evitar",
-          "help": "Los 1 marcan lo que una finca no debe tocar, como pérdida de bosque o un área protegida. La observación es la parte de la finca sobre píxeles 1. Los píxeles sin dato y lo que queda fuera del raster cuentan como 0: nunca suman a la observación."
+          "help": "Los 1 marcan lo que una parcela no debe tocar, como pérdida de bosque o un área protegida. La observación es la parte de la parcela sobre píxeles 1. Los píxeles sin dato y lo que queda fuera del raster cuentan como 0: nunca suman a la observación."
         },
         "required": {
           "title": "Lo permitido",
-          "help": "Los 1 marcan dónde se puede producir, como la frontera agrícola. La observación es la parte de la finca sobre píxeles 0. Los píxeles sin dato y lo que queda fuera del raster también cuentan como 0, así que suman a la observación."
+          "help": "Los 1 marcan dónde se puede producir, como la frontera agrícola. La observación es la parte de la parcela sobre píxeles 0. Los píxeles sin dato y lo que queda fuera del raster también cuentan como 0, así que suman a la observación."
         }
       },
       "temporal": "Las capas comparan dos años",
@@ -190,9 +190,9 @@
       "useGlobalThreshold": "Usar el umbral global ({{threshold}})",
       "ownThreshold": "Umbral de la categoría (%)",
       "thresholdHelpByPolarity": {
-        "none": "Una finca queda con observaciones cuando la parte que cuenta como observación supera el umbral. Qué parte es depende de qué marcan las capas.",
-        "avoid": "Una finca queda con observaciones cuando su parte sobre píxeles 1 supera el umbral. Con umbral 0 %, basta un trozo.",
-        "required": "Una finca queda con observaciones cuando su parte sobre píxeles 0, fuera de lo permitido, supera el umbral. Con umbral 0 %, basta un trozo."
+        "none": "Una parcela queda con observaciones cuando la parte que cuenta como observación supera el umbral. Qué parte es depende de qué marcan las capas.",
+        "avoid": "Una parcela queda con observaciones cuando su parte sobre píxeles 1 supera el umbral. Con umbral 0 %, basta un trozo.",
+        "required": "Una parcela queda con observaciones cuando su parte sobre píxeles 0, fuera de lo permitido, supera el umbral. Con umbral 0 %, basta un trozo."
       },
       "resultLabels": "Cómo se ve el resultado",
       "ok": "Sin observaciones",
@@ -200,13 +200,13 @@
       "resultHelp": {
         "ok": {
           "none": "Se muestra cuando la observación no supera el umbral.",
-          "avoid": "Se muestra cuando la parte de la finca sobre píxeles 1 no supera el umbral.",
-          "required": "Se muestra cuando la parte de la finca sobre píxeles 0 no supera el umbral."
+          "avoid": "Se muestra cuando la parte de la parcela sobre píxeles 1 no supera el umbral.",
+          "required": "Se muestra cuando la parte de la parcela sobre píxeles 0 no supera el umbral."
         },
         "flagged": {
           "none": "Se muestra cuando la observación supera el umbral.",
-          "avoid": "Se muestra cuando la parte de la finca sobre píxeles 1 supera el umbral.",
-          "required": "Se muestra cuando la parte de la finca sobre píxeles 0 supera el umbral."
+          "avoid": "Se muestra cuando la parte de la parcela sobre píxeles 1 supera el umbral.",
+          "required": "Se muestra cuando la parte de la parcela sobre píxeles 0 supera el umbral."
         }
       },
       "publishedNote": "Esta categoría tiene capas publicadas: si cambias el umbral o los textos, cambia cómo se leen sus resultados desde ahora.",
@@ -214,22 +214,22 @@
         "title": "Vista previa",
         "choosePolarity": "Elige qué marcan las capas para ver la vista previa.",
         "unnamed": "Sin nombre",
-        "avoid": "Finca con {{finding}} sobre píxeles 1",
-        "required": "Finca con {{finding}} sobre píxeles 0",
-        "nothingFlagged": "Con un umbral de 100 % ninguna finca tiene observaciones.",
+        "avoid": "Parcela con {{finding}} sobre píxeles 1",
+        "required": "Parcela con {{finding}} sobre píxeles 0",
+        "nothingFlagged": "Con un umbral de 100 % ninguna parcela tiene observaciones.",
         "grid": {
           "caption": {
-            "avoid": "Ejemplo: la observación es la parte de la finca sobre píxeles 1, {{finding}}.",
-            "required": "Ejemplo: la observación es la parte de la finca sobre píxeles 0, {{finding}}."
+            "avoid": "Ejemplo: la observación es la parte de la parcela sobre píxeles 1, {{finding}}.",
+            "required": "Ejemplo: la observación es la parte de la parcela sobre píxeles 0, {{finding}}."
           },
           "label": {
-            "avoid": "Ejemplo de una finca sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 1 cuenta como observación.",
-            "required": "Ejemplo de una finca sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 0 cuenta como observación."
+            "avoid": "Ejemplo de una parcela sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 1 cuenta como observación.",
+            "required": "Ejemplo de una parcela sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 0 cuenta como observación."
           },
           "legend": {
             "one": "Píxel 1",
             "zero": "Píxel 0",
-            "farm": "Finca",
+            "farm": "Parcela",
             "finding": "Cuenta como observación"
           }
         }
@@ -260,7 +260,7 @@
   },
   "fields": {
     "title": "Campos",
-    "subtitle": "Elige qué columnas pide la carga de fincas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
+    "subtitle": "Elige qué columnas pide la carga de parcelas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
     "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
     "new": "Nuevo campo",
     "loadError": "No se pudieron cargar los campos.",
@@ -453,8 +453,8 @@
   "raster": {
     "intro": "GeoTIFF de una banda con valores 0 (fuera de la capa) y 1 (dentro de la capa). Validamos cada píxel y lo convertimos a GeoTIFF optimizado. La capa sigue usando su raster actual hasta que el nuevo termine de validarse.",
     "guide": {
-      "avoid": "«{{category}}» marca lo que se debe evitar: pinta con 1 lo que una finca no debe tocar y con 0 el resto. Una finca sobre píxeles 1 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre cuentan como 0: nunca generan observaciones, así que un hueco en los datos puede esconder una.",
-      "required": "«{{category}}» marca lo permitido: pinta con 1 toda la zona donde se puede producir y con 0 el resto. Una finca sobre píxeles 0 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre también cuentan como 0 y generan observaciones: cubre con 1 todo lo permitido."
+      "avoid": "«{{category}}» marca lo que se debe evitar: pinta con 1 lo que una parcela no debe tocar y con 0 el resto. Una parcela sobre píxeles 1 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre cuentan como 0: nunca generan observaciones, así que un hueco en los datos puede esconder una.",
+      "required": "«{{category}}» marca lo permitido: pinta con 1 toda la zona donde se puede producir y con 0 el resto. Una parcela sobre píxeles 0 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre también cuentan como 0 y generan observaciones: cubre con 1 todo lo permitido."
     },
     "steps": {
       "label": "Paso {{number}}",
@@ -575,9 +575,9 @@
     "tiles": {
       "sessions": "Sesiones",
       "sessionsDetail": "Pestañas del navegador que usaron Monbo",
-      "uploads": "Cargas de fincas",
-      "avgFarms_one": "{{value}} finca por carga en promedio",
-      "avgFarms_other": "{{value}} fincas por carga en promedio",
+      "uploads": "Cargas de parcelas",
+      "avgFarms_one": "{{value}} parcela por carga en promedio",
+      "avgFarms_other": "{{value}} parcelas por carga en promedio",
       "analyses": "Análisis territoriales",
       "analysisSessions_one": "{{value}} sesión analizó",
       "analysisSessions_other": "{{value}} sesiones analizaron",
@@ -592,7 +592,7 @@
       "title": "Embudo de uso",
       "subtitle": "Sesiones que llegaron a cada paso del análisis, y su porcentaje del total de sesiones.",
       "sessions": "Sesiones",
-      "uploaded": "Subieron fincas",
+      "uploaded": "Subieron parcelas",
       "analyzed": "Hicieron un análisis",
       "requestedReport": "Pidieron un reporte"
     },
@@ -623,7 +623,7 @@
       "title": "Detalle por país",
       "country": "País",
       "uploads": "Cargas",
-      "avgFarms": "Fincas por carga",
+      "avgFarms": "Parcelas por carga",
       "validations": "Validaciones",
       "analyses": "Análisis",
       "reportsRequested": "Reportes pedidos",

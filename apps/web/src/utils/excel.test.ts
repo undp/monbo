@@ -317,7 +317,7 @@ describe("loadExcelFileFarmsData and the example row", () => {
     });
   };
   const NOTICE =
-    "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.";
+    "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
 
   it("reads the farms of rows 4 to 6 when row 3 is empty", async () => {
     const { data, rowNumbers, errorMessages } = await read([

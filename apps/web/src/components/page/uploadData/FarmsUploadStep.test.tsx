@@ -394,12 +394,12 @@ describe("FarmsUploadStep", () => {
     await renderStep(uploadState());
 
     const footer = screen.getByRole("region", { name: "Avance de la etapa" });
-    expect(within(footer).getByText("Sube o dibuja al menos una finca.")).toBeTruthy();
+    expect(within(footer).getByText("Sube o dibuja al menos una parcela.")).toBeTruthy();
     const submit = within(footer).getByRole("button", { name: "Validar polígonos" });
     expect(submit).toHaveProperty("disabled", true);
     expect(
       document.getElementById(submit.getAttribute("aria-describedby")!)?.textContent
-    ).toBe("Sube o dibuja al menos una finca.");
+    ).toBe("Sube o dibuja al menos una parcela.");
   });
 
   it("counts what each method loaded and submits every row", async () => {
@@ -412,7 +412,7 @@ describe("FarmsUploadStep", () => {
     expect(within(method(/Plantilla Excel/)).getByText("3 cargados")).toBeTruthy();
     expect(within(method(/Dibujar en el mapa/)).getByText("1 cargado")).toBeTruthy();
     expect(within(method(/Archivo geográfico \+ Excel/)).queryByText(/cargado/)).toBeNull();
-    expect(screen.getByText("4 fincas: 3 polígonos y 1 punto")).toBeTruthy();
+    expect(screen.getByText("4 parcelas: 3 polígonos y 1 punto")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
     expect(upload.removeAll).toHaveBeenCalledOnce();
