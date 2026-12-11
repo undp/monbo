@@ -953,7 +953,7 @@ downloaded before the deletion) are ignored.
 - **A farm on row 3 gets a warning.** When row 3's production date is a valid date
   (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is), reading the
   file shows a warning that doesn't block it: "La fila 3 es la del ejemplo y no se lee.
-  Si es una finca, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
+  Si es una parcela, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
   the source's `notices`). It is shown once, when the file is added, also for the
   Excel of option 3; reading the file again after a country change doesn't repeat it.
   A row 3 farm with an unreadable date gets no warning.
@@ -1122,13 +1122,18 @@ geometries come from that KML. In another country, module 1 shows their country 
     GeoJSON), `https://www.example.org/<id>` for a `link`, and for a `text` its
     `example` in that language or "Texto de ejemplo" / "Example text". The crop and
     the document's name are i18n keys (`common:uploadExamples:*`).
-  - Names carry the country in lower case: `ejemplo-fincas-con-coordenadas-<cc>.xlsx`,
-    `ejemplo-fincas-con-datos-<cc>.geojson` and
+  - Names carry the country in lower case: `ejemplo-parcelas-con-coordenadas-<cc>.xlsx`,
+    `ejemplo-parcelas-con-datos-<cc>.geojson` and
     `ejemplo-datos-produccion-por-id-<cc>.xlsx` (`example-farms-with-coordinates-<cc>`,
     `example-farms-with-data-<cc>` and `example-production-data-by-id-<cc>` in
     English; `exampleFileName` in `config/uploadExamples.ts`).
 - **The static ones** are in `apps/web/public/files/examples/{es,en}/`, with the sample
-  reports (`config/uploadExamples.ts`, `public/files/examples/README.md`). The KML
+  reports (`config/uploadExamples.ts`, `public/files/examples/README.md`):
+  `ejemplo-parcelas-con-datos-shapefile.zip` (layers `parcelas_poligonos` and
+  `parcelas_puntos`) and `ejemplo-parcelas-por-id.kml` in Spanish,
+  `example-farms-with-data-shapefile.zip` and `example-farms-by-id.kml` in English. The
+  Spanish names said "fincas" before December 2026; those old URLs no longer serve a
+  file, and the app links only the new ones. The KML
   carries only geometries and IDs, so it fits every country's fields. The Shapefile fills
   `producerName`, the production date, quantity and unit, `cropType` and `region` on
   every feature (`SHAPEFILE_EXAMPLE_ATTRIBUTES`), and card 2 offers it only when every
@@ -1141,7 +1146,8 @@ geometries come from that KML. In another country, module 1 shows their country 
   `apps/web/src/test/fixtures/upload-examples/{es,en}/`, with their old names: the
   frozen record of the examples with the default fields, which the generated ones must
   match. `apps/web/scripts/generate-upload-examples.py` writes them there and the KML
-  and Shapefile to `public/`; the web's `utils/uploadExamples.test.ts` and the API's
+  and Shapefile to `public/` (it is out of step with the template today, so don't run
+  it until undp/monbo#276 is fixed); the web's `utils/uploadExamples.test.ts` and the API's
   `tests/modules/farms/test_upload_examples.py` upload every example, and CI runs
   both jobs when the fixtures change. `utils/publicFiles.test.ts` fails if
   `public/files/examples/` serves an `.xlsx` or `.geojson` again, so an old URL can't
@@ -1468,8 +1474,10 @@ column as another field: a required field then fails with "missing required colu
 or an optional one silently overwrites another's value. So labels are compared as the
 reader compares headers, ignoring case, surrounding spaces and repeated inner spaces
 (`_normalized`). A line break is refused because the reader splits a header by lines.
-The fixed headers are `READER_HEADER_NAMES` in `apps/api/app/modules/admin/fields.py`,
-which must equal the web's `headerKeywordsMappings`: an API test and a web test check
+The fixed headers are `READER_HEADER_NAMES` in `apps/api/app/modules/admin/fields.py`
+(`column -> (es, en, *legacy)`, so a label equal to "Coordenadas parcela" or to the
+legacy "Coordenadas finca" is refused alike), which must equal the web's
+`headerKeywordsMappings`: an API test and a web test check
 both against `apps/web/src/test/fixtures/readerHeaderNames.json`.
 
 The geo file reader claims its fixed names first too (see
