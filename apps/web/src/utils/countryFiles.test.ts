@@ -169,7 +169,7 @@ describe("buildCountryFile examples", () => {
 
   it("names the files after the country", async () => {
     expect((await generate("example")).name).toBe(
-      "ejemplo-fincas-con-coordenadas-co.xlsx"
+      "ejemplo-parcelas-con-coordenadas-co.xlsx"
     );
     expect((await generate("exampleGeo", defaultUploadFields, "en")).name).toBe(
       "example-production-data-by-id-co.xlsx"
@@ -322,7 +322,7 @@ describe("buildCountryFile GeoJSON example", () => {
   });
 
   it("names the file after the country and the language", async () => {
-    expect((await generateGeojson()).name).toBe("ejemplo-fincas-con-datos-co.geojson");
+    expect((await generateGeojson()).name).toBe("ejemplo-parcelas-con-datos-co.geojson");
     expect((await generateGeojson(defaultUploadFields, "en")).name).toBe(
       "example-farms-with-data-co.geojson"
     );

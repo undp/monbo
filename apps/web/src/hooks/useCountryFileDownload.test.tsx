@@ -57,7 +57,7 @@ describe("useCountryFileDownload", () => {
   it.each([
     ["template", "m1-upload-file-template-co-es.xlsx"],
     ["templateGeo", "m1-upload-file-template-geo-co-es.xlsx"],
-    ["example", "ejemplo-fincas-con-coordenadas-co.xlsx"],
+    ["example", "ejemplo-parcelas-con-coordenadas-co.xlsx"],
     ["exampleGeo", "ejemplo-datos-produccion-por-id-co.xlsx"],
   ] as const)("saves the %s file", async (file, name) => {
     const { result } = await renderHookWithData(

@@ -185,7 +185,7 @@ describe("FarmsUploadStep", () => {
 
       await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
-        "ejemplo-fincas-con-coordenadas-co.xlsx"
+        "ejemplo-parcelas-con-coordenadas-co.xlsx"
       );
       expect(staticExcel()).toBeNull();
     });
@@ -202,7 +202,7 @@ describe("FarmsUploadStep", () => {
       );
       expect(
         screen.getByRole("link", { name: "Ejemplo KML" }).getAttribute("href")
-      ).toBe("/files/examples/es/ejemplo-fincas-por-id.kml");
+      ).toBe("/files/examples/es/ejemplo-parcelas-por-id.kml");
       expect(staticExcel()).toBeNull();
     });
 
@@ -246,7 +246,7 @@ describe("FarmsUploadStep", () => {
 
       await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
-        "ejemplo-fincas-con-datos-co.geojson"
+        "ejemplo-parcelas-con-datos-co.geojson"
       );
       expect(document.querySelector('a[href$=".geojson"]')).toBeNull();
     });
@@ -256,7 +256,7 @@ describe("FarmsUploadStep", () => {
       fireEvent.click(method(/^Archivo geográfico(?! \+)/));
 
       expect(staticShapefile()?.getAttribute("href")).toBe(
-        "/files/examples/es/ejemplo-fincas-con-datos-shapefile.zip"
+        "/files/examples/es/ejemplo-parcelas-con-datos-shapefile.zip"
       );
       expect(screen.queryByText(/Usa el ejemplo GeoJSON/)).toBeNull();
     });
