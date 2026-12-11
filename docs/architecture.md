@@ -292,6 +292,15 @@ upload changes.
 - reads the file with GDAL, without extracting a `.zip` or `.kmz` to disk;
 - reads every `.shp` in a zip and every KML layer;
 - reprojects to EPSG:4326 and drops Z. A Shapefile without `.prj` is rejected;
+- returns an attribute whose values mix JSON types across features (numbers in some,
+  text in others) as the text written in the file, in every feature. GDAL types such a
+  GeoJSON column as text with the `OFSTJSON` subtype and pyogrio runs `json.loads` on
+  each value, which turned `"1.200"` into 1.2. `_with_raw_json_text` reads those
+  columns' raw text again (`pyogrio.raw.read`, without geometry) and puts it back; a
+  value that parses to a list or an object keeps its parsed form, joined with ", ". A
+  column of one type is read as before. The overlay relies on pyogrio's internal JSON
+  parsing (pyogrio comes with `geopandas`, locked in `uv.lock`):
+  `tests/modules/farms/test_geo_import.py` fails if a pyogrio upgrade changes it;
 - returns `{format, features}`. Each feature has its attributes and its geometry as
   WKT (Point, Polygon with holes, or MultiPolygon).
 
