@@ -48,7 +48,7 @@ describe("GeoFileFieldsHelp", () => {
   it("lists the default fields, the documents as one row, and no custom note", async () => {
     await renderHelp(null);
 
-    expect(rowOf(/ID de la finca/)).toEqual(["ID de la finca", "id", "ID"]);
+    expect(rowOf(/ID de la parcela/)).toEqual(["ID de la parcela", "id", "ID"]);
     expect(rowOf(/Nombre productor/)?.[0]).toBe("Nombre productor *");
     expect(rowOf(/Fecha producción \*/)?.[0]).toBe("Fecha producción *");
     expect(rowOf(/Cantidad producción/)?.[0]).toBe("Cantidad producción *");

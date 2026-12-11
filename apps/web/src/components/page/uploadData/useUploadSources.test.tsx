@@ -146,7 +146,7 @@ const invalidThenValidExcel = () => {
 };
 
 const OTHER_COUNTRY =
-  "Este archivo tiene fincas en Colombia. Monbo analiza un país a la vez: sube solo las fincas de Costa Rica, o elige otro país.";
+  "Este archivo tiene parcelas en Colombia. Monbo analiza un país a la vez: sube solo las parcelas de Costa Rica, o elige otro país.";
 
 /** The Excel template with a farm (not the example) on its row 3 and F-2 on row 4. */
 const farmOnRowThreeExcel = () => {
@@ -224,7 +224,7 @@ describe("useUploadSources notices", () => {
       [
         {
           message:
-            "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.",
+            "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.",
           type: "warning",
         },
       ],
@@ -262,7 +262,7 @@ describe("useUploadSources notices", () => {
       [
         {
           message:
-            "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.",
+            "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.",
           type: "warning",
         },
       ],

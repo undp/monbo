@@ -223,7 +223,7 @@ describe("geoFeaturesToFarmRows", () => {
     });
 
     expect(errorMessages).toEqual([
-      "Este archivo tiene fincas en Colombia. Monbo analiza un país a la vez: sube solo las fincas de Costa Rica, o elige otro país.",
+      "Este archivo tiene parcelas en Colombia. Monbo analiza un país a la vez: sube solo las parcelas de Costa Rica, o elige otro país.",
     ]);
   });
 
@@ -333,7 +333,7 @@ describe("geoFeaturesToFarmRows", () => {
     );
 
     expect((await toRows([line])).errorMessages).toEqual([
-      "Hay un LineString en el elemento 1 (ID F-9): una finca debe ser un polígono o un punto",
+      "Hay un LineString en el elemento 1 (ID F-9): una parcela debe ser un polígono o un punto",
     ]);
   });
 });

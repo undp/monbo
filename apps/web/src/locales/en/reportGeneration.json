@@ -88,7 +88,6 @@
   "coverPage": {
     "titleFirstLine": "Territorial",
     "titleSecondLine": "analysis report",
-    "analysisNumber": "Analysis No.",
     "imageCaption": "Illustrative image · not the analysed polygons",
     "includesTitle": "This report includes",
     "layerCount_one": "{{count}} layer",

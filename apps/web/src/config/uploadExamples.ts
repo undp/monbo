@@ -15,8 +15,8 @@ type Language = "es" | "en";
 
 const FILES: Record<Language, UploadExamples> = {
   es: {
-    shapefile: "ejemplo-fincas-con-datos-shapefile.zip",
-    kml: "ejemplo-fincas-por-id.kml",
+    shapefile: "ejemplo-parcelas-con-datos-shapefile.zip",
+    kml: "ejemplo-parcelas-por-id.kml",
   },
   en: {
     shapefile: "example-farms-with-data-shapefile.zip",
@@ -41,7 +41,7 @@ const EXAMPLE_NAMES: Record<
   Record<Language, string>
 > = {
   example: {
-    es: "ejemplo-fincas-con-coordenadas",
+    es: "ejemplo-parcelas-con-coordenadas",
     en: "example-farms-with-coordinates",
   },
   exampleGeo: {
@@ -49,7 +49,7 @@ const EXAMPLE_NAMES: Record<
     en: "example-production-data-by-id",
   },
   exampleGeojson: {
-    es: "ejemplo-fincas-con-datos",
+    es: "ejemplo-parcelas-con-datos",
     en: "example-farms-with-data",
   },
 };

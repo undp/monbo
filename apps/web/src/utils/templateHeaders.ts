@@ -1,7 +1,7 @@
 import type { UploadField } from "@/interfaces/UploadField";
 
 export const headerKeywordsMappings: Record<string, string[]> = {
-  // attribute: [es-header, en-header]
+  // attribute: [es-header, en-header, ...legacy names still recognized]
   id: ["id", "id"],
   producerName: ["nombre productor", "producer name"],
   productionDate: ["fecha producción", "production date"],
@@ -17,7 +17,11 @@ export const headerKeywordsMappings: Record<string, string[]> = {
   country: ["país", "country"],
   coordinatesFormat: ["formato coordenadas", "coordinates format"],
   geometryType: ["tipo geometría", "geometry type"],
-  farmCoordinates: ["coordenadas finca", "land coordinates"],
+  farmCoordinates: [
+    "coordenadas parcela",
+    "land coordinates",
+    "coordenadas finca",
+  ],
   area: ["superficie [hectáreas]", "area [hectares]"],
   cropType: ["tipo de cultivo", "crop type"],
   association: ["asociación", "cooperative"],

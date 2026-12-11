@@ -35,10 +35,10 @@ pytestmark = pytest.mark.skipif(_WEB is None, reason="apps/web is not available"
 
 FILES = {
     "es": {
-        "option1": "ejemplo-fincas-con-coordenadas.xlsx",
-        "geojson": "ejemplo-fincas-con-datos.geojson",
-        "shapefile": "ejemplo-fincas-con-datos-shapefile.zip",
-        "kml": "ejemplo-fincas-por-id.kml",
+        "option1": "ejemplo-parcelas-con-coordenadas.xlsx",
+        "geojson": "ejemplo-parcelas-con-datos.geojson",
+        "shapefile": "ejemplo-parcelas-con-datos-shapefile.zip",
+        "kml": "ejemplo-parcelas-por-id.kml",
         "option3": "ejemplo-datos-produccion-por-id.xlsx",
     },
     "en": {

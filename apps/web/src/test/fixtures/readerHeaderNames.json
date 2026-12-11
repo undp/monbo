@@ -40,8 +40,9 @@
     "geometry type"
   ],
   "farmCoordinates": [
-    "coordenadas finca",
-    "land coordinates"
+    "coordenadas parcela",
+    "land coordinates",
+    "coordenadas finca"
   ],
   "area": [
     "superficie [hectáreas]",

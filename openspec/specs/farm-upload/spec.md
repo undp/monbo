@@ -151,7 +151,7 @@ Card 3 SHALL offer a template for the production Excel (es and en) without the c
 #### Scenario: Downloading the option 3 template
 
 - **WHEN** the user downloads the template from card 3
-- **THEN** its headers are the main template's without "Formato coordenadas", "Tipo geometría" and "Coordenadas finca", and its ID column is marked mandatory
+- **THEN** its headers are the main template's without "Formato coordenadas", "Tipo geometría" and "Coordenadas parcela", and its ID column is marked mandatory
 
 #### Scenario: Option 3 template of a configured country
 
@@ -497,13 +497,13 @@ file SHALL show no icon. A deleted row's problems SHALL never be shown on anothe
 Both upload pages (stage 1 and stage 2) SHALL show the flow's step footer from the moment they
 open, empty list included. It SHALL count the list's polygons and points, and its button SHALL be
 "Validar polígonos" on stage 1 and "Elegir capas" on stage 2. While the list is empty the button
-SHALL be off and the footer SHALL say "Sube o dibuja al menos una finca."; while a source has
+SHALL be off and the footer SHALL say "Sube o dibuja al menos una parcela."; while a source has
 problems it SHALL be off and say how many sources have problems.
 
 #### Scenario: An empty upload
 
 - **WHEN** the user opens `/polygons-validation/upload-data` with nothing loaded
-- **THEN** the footer shows "0 polígonos", "0 puntos", "Sube o dibuja al menos una finca." and a
+- **THEN** the footer shows "0 polígonos", "0 puntos", "Sube o dibuja al menos una parcela." and a
   disabled "Validar polígonos"
 
 #### Scenario: Stage 2's upload
@@ -533,12 +533,12 @@ and a button of the flow's standard size.
 The upload template SHALL be generated in the browser from a country's upload fields (`GET /fields`), a language and a variant: method 1's, with the coordinate columns, or method 3's, without them.
 
 - Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always producer, production date, production quantity and unit, and crop type; the three coordinate columns in method 1's template; the ID in method 3's; a builtin or custom field whose `required` is true; for a required `documents`, the first document link.
-- Row 2 SHALL hold one header per column of each enabled field, in the order of the fields: the field's label in the language for a single-column field, and the fixed header of each column for production, coordinates and documents.
+- Row 2 SHALL hold one header per column of each enabled field, in the order of the fields: the field's label in the language for a single-column field, and the fixed header of each column for production, coordinates and documents. The Spanish header of the coordinates column SHALL be "Coordenadas parcela".
 - Row 3 SHALL hold an example: the fixed one for the core and builtin columns, and for a custom field its example in the language, or else a hint for its type (`dd/mm/aaaa` or `dd/mm/yyyy` for a date).
 - A disabled field SHALL have no column.
 - The date columns, a custom date field's included, SHALL be formatted as text from row 3 down, so a typed date stays as written.
 
-The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the templates before per-country fields, column for column.
+The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
 
 #### Scenario: A country with a required custom field
 
@@ -558,7 +558,12 @@ The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-uploa
 #### Scenario: The default configuration
 
 - **WHEN** a country without `fields.json` gets its templates generated in either language
-- **THEN** their rows 1 to 3 equal those of the templates before per-country fields
+- **THEN** their rows 1 to 3 equal those of the default template fixtures
+
+#### Scenario: The Spanish coordinates header
+
+- **WHEN** any country's method 1 template is generated in Spanish
+- **THEN** its coordinates column's header is "Coordenadas parcela"
 
 ### Requirement: The step's template downloads follow the selected country
 
@@ -588,13 +593,13 @@ Methods 1 and 3 SHALL download the selected country's generated template (method
 
 The Excel reader of methods 1 and 3 SHALL take the selected country's upload fields:
 
-- a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed name SHALL win over a label;
+- a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by their legacy names (the Spanish "coordenadas finca" of the coordinates column, printed by the templates before "Coordenadas parcela"), by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed or legacy name SHALL win over a label;
 - the required columns SHALL be producer, crop type, production quantity and unit, and production date; the three coordinate columns in method 1 and the ID in method 3; plus each builtin or custom field whose `required` is true, and for `documents` at least one document link;
 - a custom field's values SHALL go to the row's `attributes` under its `key`, and SHALL be left out when empty; a row without custom values SHALL have no `attributes`;
 - a column of a disabled field, or of no known field, SHALL be ignored;
 - the header row SHALL be read over the whole width of the sheet.
 
-A required column missing from the file SHALL be one error of the file that names the column in the page's language and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL keep its message pointing to method 3 instead.
+A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL keep its message pointing to method 3 instead.
 
 A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
 
@@ -604,6 +609,16 @@ With the default configuration, a file SHALL be read exactly as before per-count
 
 - **WHEN** EC has no `fields.json` and the user drops an Excel filled from the default Spanish template (`src/test/fixtures/upload-templates/`)
 - **THEN** its farms are read with the same values and errors as before, and none has `attributes`
+
+#### Scenario: An Excel from a template before "Coordenadas parcela"
+
+- **WHEN** the user drops an Excel whose coordinates column's header is "Coordenadas finca"
+- **THEN** that column is read as the farm's coordinates, and the file uploads exactly as one with "Coordenadas parcela"
+
+#### Scenario: A row without coordinates
+
+- **WHEN** the page is in Spanish and row 5 of an Excel on method 1 leaves the coordinates cell empty
+- **THEN** that row's error names the column "coordenadas parcela", not "coordenadas finca"
 
 #### Scenario: A required custom field left empty
 
@@ -694,7 +709,7 @@ Card 1's example and card 3's Excel example SHALL be generated in the browser fr
 - a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
 - with the default configuration, the farms SHALL be read with the same values as the default example fixtures (`src/test/fixtures/upload-examples/`).
 
-The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-fincas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
+The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
 
 #### Scenario: A required field the example data leaves empty
 
@@ -711,6 +726,11 @@ The download SHALL follow the selected country like the template's: disabled whi
 - **WHEN** a country without `fields.json` is selected and the user downloads card 1's example in English
 - **THEN** the browser saves `example-farms-with-coordinates-<cc>.xlsx`, whose farms are read as the default example fixture's
 
+#### Scenario: The Spanish name
+
+- **WHEN** CO is selected, the page is in Spanish and the user downloads card 1's example
+- **THEN** the browser saves `ejemplo-parcelas-con-coordenadas-co.xlsx`
+
 #### Scenario: The fields failed
 
 - **WHEN** `GET /fields` failed for the selected country
@@ -718,9 +738,9 @@ The download SHALL follow the selected country like the template's: disabled whi
 
 ### Requirement: Card 2's examples follow the country's fields
 
-Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-fincas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
+Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
 
-Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example.
+Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example. The Spanish Shapefile example SHALL be `ejemplo-parcelas-con-datos-shapefile.zip`, and card 3's Spanish KML example `ejemplo-parcelas-por-id.kml`.
 
 #### Scenario: A required custom field
 
@@ -736,6 +756,11 @@ Card 2 SHALL offer the static Shapefile example only when the country's fields a
 
 - **WHEN** a country without `fields.json` is selected
 - **THEN** card 2 offers the Shapefile example, which uploads without errors
+
+#### Scenario: The Spanish static examples
+
+- **WHEN** a country without `fields.json` is selected and the page is in Spanish
+- **THEN** card 2's Shapefile link is `/files/examples/es/ejemplo-parcelas-con-datos-shapefile.zip` and card 3's KML link is `/files/examples/es/ejemplo-parcelas-por-id.kml`
 
 #### Scenario: A disabled region
 
@@ -855,4 +880,25 @@ An ambiguous text number in a GeoJSON column whose other features hold numbers S
 
 - **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1.234` as a JSON number, and one has `"productionQuantity": "2.5"` as text
 - **THEN** the import answers `1.234` as the text "1.234", because GDAL keeps no difference between a number and a text in a mixed column, and the upload rejects it as an ambiguous number even though the file wrote a number
+
+### Requirement: The Spanish interface calls the unit a "parcela"
+
+Every Spanish interface string SHALL call the unit of analysis "parcela" (plural "parcelas"),
+never "finca". The English interface SHALL keep "farm". "Polígono" and "punto" SHALL keep naming
+the geometry. A test SHALL fail when a Spanish locale string says "finca" or "fincas".
+
+#### Scenario: The manual farm form
+
+- **WHEN** the page is in Spanish and the user opens the form to draw a farm
+- **THEN** its title reads "Agregar parcela manualmente"
+
+#### Scenario: The upload summary
+
+- **WHEN** the page is in Spanish and the list has 3 polygons and 1 point
+- **THEN** the summary reads "4 parcelas: 3 polígonos y 1 punto"
+
+#### Scenario: The English interface
+
+- **WHEN** the page is in English and the user opens the same form
+- **THEN** its title still says "farm"
 

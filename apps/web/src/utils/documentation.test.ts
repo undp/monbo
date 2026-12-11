@@ -110,6 +110,14 @@ describe("documentation content", () => {
     }
   });
 
+  it("calls the unit \"parcela\" in the Spanish sections, never \"finca\"", async () => {
+    const es = await readDocumentation("es");
+
+    for (const section of DOCUMENTATION_SECTIONS) {
+      expect(es[section], section).not.toMatch(/\bfincas?\b/i);
+    }
+  });
+
   it("uses the same known placeholders in both languages", async () => {
     const es = await readDocumentation("es");
     const en = await readDocumentation("en");

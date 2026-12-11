@@ -51,6 +51,13 @@ describe("validateData", () => {
     ).toEqual([]);
   });
 
+  it("names the coordinates column as the template prints it when its cell is empty", async () => {
+    const [message] = await validate([validRow({ farmCoordinates: "" })], "es");
+
+    expect(message).toContain("coordenadas parcela");
+    expect(message).not.toContain("coordenadas finca");
+  });
+
   it("names the missing header and the template row, in each language", async () => {
     expect(await validate([validRow({ producerName: null })], "es")).toEqual([
       "Falta dato obligatorio (nombre productor) en la fila 4",
@@ -159,6 +166,56 @@ describe("validateRows", () => {
   });
 });
 
+describe("loadExcelFileFarmsData and the coordinates header", () => {
+  const readWith = async (coordinatesHeader: string) => {
+    const headers = [
+      "ID",
+      "Nombre productor",
+      "Fecha producción",
+      "Cantidad producción",
+      "Unidad cantidad producción",
+      "Formato coordenadas",
+      "Tipo geometría",
+      coordinatesHeader,
+      "Tipo de cultivo",
+    ];
+    const farm = [
+      "F1",
+      "Ana Pérez",
+      new Date(2024, 10, 25),
+      48.5,
+      "kg",
+      "GeoJSON",
+      "Polygon",
+      POLYGON,
+      "Café",
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [headers.map(() => "OBLIGATORIO"), headers, headers.map(() => "ejemplo"), farm],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    const { t } = await createTestI18n("es");
+    return loadExcelFileFarmsData(toFile(bytes, "datos.xlsx"), t, "es", "CO", {
+      fields: defaultUploadFields,
+    });
+  };
+
+  it("reads a file with 'Coordenadas parcela' like one with 'Coordenadas finca'", async () => {
+    const current = await readWith("Coordenadas parcela");
+    const legacy = await readWith("Coordenadas finca");
+
+    expect(current.errorMessages).toEqual([]);
+    expect(current.fileErrors).toEqual([]);
+    expect(current.data).toHaveLength(1);
+    expect(current.data[0].farmCoordinates).toBe(POLYGON);
+    expect(current.data).toEqual(legacy.data);
+    expect(legacy.errorMessages).toEqual([]);
+  });
+});
+
 describe("loadExcelFileFarmsData after a field was deleted", () => {
   const headers = [
     "ID",
@@ -260,7 +317,7 @@ describe("loadExcelFileFarmsData and the example row", () => {
     });
   };
   const NOTICE =
-    "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.";
+    "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
 
   it("reads the farms of rows 4 to 6 when row 3 is empty", async () => {
     const { data, rowNumbers, errorMessages } = await read([

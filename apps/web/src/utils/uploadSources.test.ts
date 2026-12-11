@@ -87,7 +87,7 @@ const excelWithFarmOnRowThree = (rows: unknown[][]) => {
 };
 
 const ROW_THREE_NOTICE =
-  "La fila 3 es la del ejemplo y no se lee. Si es una finca, muévela a la fila 4 o más abajo.";
+  "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
 
 const feature = (
   position: number,
@@ -172,7 +172,7 @@ describe("readFileSource", () => {
     );
 
     expect(sourceErrors(source)).toEqual([
-      "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
+      "Este Excel no tiene coordenadas. Si tus parcelas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
     ]);
   });
 
@@ -197,7 +197,7 @@ describe("readFileSource", () => {
     );
 
     expect(sourceErrors(source)).toEqual([
-      "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
+      "Este Excel no tiene coordenadas. Si tus parcelas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
     ]);
     expect(isUploadable(source)).toBe(false);
   });
@@ -318,7 +318,7 @@ describe("attachExcel", () => {
 
     const source = await drop();
     expect(sourceErrors(source)).toEqual([
-      "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
+      "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     ]);
     expect(sourceRows(source)).toEqual([]);
     expect(isUploadable(source)).toBe(false);
@@ -478,7 +478,7 @@ describe("collectUpload", () => {
 
     expect(rows).toEqual([]);
     expect(errorMessages).toEqual([
-      "El ID F01 está en más de una fuente (datos.xlsx, Finca F01 (agregada manualmente)): quita o corrige una de ellas.",
+      "El ID F01 está en más de una fuente (datos.xlsx, Parcela F01 (agregada manualmente)): quita o corrige una de ellas.",
     ]);
   });
 
@@ -565,7 +565,7 @@ describe("uploadSummary", () => {
 
     expect(summary).toEqual({ farms: 2, polygons: 1, points: 1, sourcesWithProblems: 1 });
     expect(uploadSummaryText(summary, ctx.t)).toBe(
-      "2 fincas: 1 polígono y 1 punto · 1 fuente con problemas"
+      "2 parcelas: 1 polígono y 1 punto · 1 fuente con problemas"
     );
     const { t: en } = await createTestI18n("en");
     expect(
@@ -573,13 +573,13 @@ describe("uploadSummary", () => {
     ).toBe("10 farms: 9 polygons and 1 point · 1 source with problems");
     expect(
       uploadSummaryText({ farms: 5, polygons: 5, points: 0, sourcesWithProblems: 0 }, ctx.t)
-    ).toBe("5 fincas: 5 polígonos");
+    ).toBe("5 parcelas: 5 polígonos");
   });
 });
 
 describe("rereadSources", () => {
   const OTHER_COUNTRY =
-    "Este archivo tiene fincas en Colombia. Monbo analiza un país a la vez: sube solo las fincas de Costa Rica, o elige otro país.";
+    "Este archivo tiene parcelas en Colombia. Monbo analiza un país a la vez: sube solo las parcelas de Costa Rica, o elige otro país.";
 
   it("checks a geo file's country against the new selected country", async () => {
     const source = await readFileSource(

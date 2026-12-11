@@ -92,7 +92,7 @@ describe("buildCountryFile examples", () => {
     const { farms, headers } = await generate("exampleGeo");
 
     expect(headers).not.toContain("Formato coordenadas");
-    expect(headers).not.toContain("Coordenadas finca");
+    expect(headers).not.toContain("Coordenadas parcela");
     expect(farms.map((farm) => farm["ID"])).toEqual([
       "E3-001",
       "E3-002",
@@ -169,7 +169,7 @@ describe("buildCountryFile examples", () => {
 
   it("names the files after the country", async () => {
     expect((await generate("example")).name).toBe(
-      "ejemplo-fincas-con-coordenadas-co.xlsx"
+      "ejemplo-parcelas-con-coordenadas-co.xlsx"
     );
     expect((await generate("exampleGeo", defaultUploadFields, "en")).name).toBe(
       "example-production-data-by-id-co.xlsx"
@@ -322,7 +322,7 @@ describe("buildCountryFile GeoJSON example", () => {
   });
 
   it("names the file after the country and the language", async () => {
-    expect((await generateGeojson()).name).toBe("ejemplo-fincas-con-datos-co.geojson");
+    expect((await generateGeojson()).name).toBe("ejemplo-parcelas-con-datos-co.geojson");
     expect((await generateGeojson(defaultUploadFields, "en")).name).toBe(
       "example-farms-with-data-co.geojson"
     );
@@ -362,10 +362,10 @@ describe("example farms in the selected country", () => {
     const { farms } = await generate("example", defaultUploadFields, "es", "CO");
 
     expect(farms.map((farm) => farm["Región"])).toEqual(Array(5).fill("Caldas"));
-    const polygon = JSON.parse(String(farms[0]["Coordenadas finca"]));
+    const polygon = JSON.parse(String(farms[0]["Coordenadas parcela"]));
     expect(polygon[0][0]).toEqual([-75.61, 4.985]);
-    expect(JSON.parse(String(farms[4]["Coordenadas finca"]))).toEqual([-75.593, 4.984]);
-    expect(String(farms[2]["Coordenadas finca"])).toMatch(/^POLYGON \(\(-75\./);
+    expect(JSON.parse(String(farms[4]["Coordenadas parcela"]))).toEqual([-75.593, 4.984]);
+    expect(String(farms[2]["Coordenadas parcela"])).toMatch(/^POLYGON \(\(-75\./);
   });
 
   it("places card 2's EC example in Zamora Chinchipe with short decimals", async () => {
@@ -389,7 +389,7 @@ describe("example farms in the selected country", () => {
     for (const country of ["CR", "PE"]) {
       const { farms } = await generate("example", defaultUploadFields, "es", country);
       expect(farms.map((farm) => farm["Región"])).toEqual(Array(5).fill("Heredia"));
-      expect(JSON.parse(String(farms[0]["Coordenadas finca"]))[0][0]).toEqual([
+      expect(JSON.parse(String(farms[0]["Coordenadas parcela"]))[0][0]).toEqual([
         -84.126, 10.042,
       ]);
 

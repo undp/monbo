@@ -229,7 +229,7 @@ describe("joinRowsWithGeoFeatures", () => {
     ]);
 
     expect(result.errorMessages).toEqual([
-      "Hay un LineString en el elemento 1 (ID F-1): una finca debe ser un polígono o un punto",
+      "Hay un LineString en el elemento 1 (ID F-1): una parcela debe ser un polígono o un punto",
     ]);
   });
 

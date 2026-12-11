@@ -88,7 +88,6 @@
   "coverPage": {
     "titleFirstLine": "Reporte de análisis",
     "titleSecondLine": "territorial",
-    "analysisNumber": "Análisis N°",
     "imageCaption": "Imagen referencial · no corresponde a los polígonos analizados",
     "includesTitle": "Este reporte incluye",
     "layerCount_one": "{{count}} capa",
@@ -149,7 +148,7 @@
     "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
   },
   "traceability": {
-    "analysisId": "ID del análisis",
+    "analysisId": "ID de análisis",
     "analysisDate": "Fecha del análisis",
     "monboVersion": "Versión de Monbo",
     "datasetVersion": "Versión del dataset",

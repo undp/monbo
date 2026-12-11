@@ -284,9 +284,9 @@ describe.each(["A", "B"] as const)(
 
     it("names the analysis on every page and the Monbo version on the cover", () => {
       const { id } = makeAnalysisRun();
-      expect(pages[0]).toContain(`ANÁLISIS N° ${id}`);
+      expect(pages[0]).toContain(`ID DE ANÁLISIS ${id}`);
       for (const page of pages.slice(1))
-        expect(page).toContain(`ID del análisis: ${id}`);
+        expect(page).toContain(`ID de análisis: ${id}`);
       expect(pages[0]).toContain("VERSIÓN DE MONBO 2.1.0");
     });
   }
