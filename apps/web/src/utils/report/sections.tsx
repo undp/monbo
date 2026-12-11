@@ -254,14 +254,14 @@ export const CoverPage = ({
             style={styles.coverUndpLogo}
           />
         </View>
-        <Text style={styles.coverAnalysisNumber}>
-          {`${t("reportGeneration:coverPage:analysisNumber").toUpperCase()} ${
-            run.id
-          }`}
-        </Text>
       </View>
 
       <View style={styles.coverBlock}>
+        <Text style={styles.coverAnalysisId}>
+          {`${t("reportGeneration:traceability:analysisId").toUpperCase()} ${
+            run.id
+          }`}
+        </Text>
         <View>
           <Text style={styles.coverTitleText}>
             {t("reportGeneration:coverPage:titleFirstLine")}

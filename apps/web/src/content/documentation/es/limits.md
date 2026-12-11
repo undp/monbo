@@ -14,7 +14,7 @@ Reglamento (UE) 2023/1115 ([texto consolidado](https://eur-lex.europa.eu/eli/reg
 - Lo que cada capa detectó dentro de cada parcela, en el período de cobertura de la capa, frente al período de producción declarado (art. 9(1)(d)).
 - Una revisión de las geolocalizaciones con las reglas de TRACES, el sistema de información de la UE: polígonos para las parcelas de más de 4 ha (salvo ganado) y puntos de hasta 4 ha (art. 2(28)).
 - Si cada parcela cae en el país de producción declarado (art. 9(1)(c)).
-- El ID del análisis, la versión de Monbo y la versión de cada dataset, para que el resultado se pueda rastrear y verificar (art. 9(1)(g)).
+- El ID de análisis, la versión de Monbo y la versión de cada dataset, para que el resultado se pueda rastrear y verificar (art. 9(1)(g)).
 
 **No entrega**
 
