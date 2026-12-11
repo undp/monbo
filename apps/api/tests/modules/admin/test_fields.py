@@ -567,6 +567,40 @@ class TestReaderHeaderLabels:
             "name": "land coordinates",
         }
 
+    def test_the_legacy_coordinates_header_is_refused_on_create(
+        self, client, admin_headers, colombia
+    ):
+        self.rename_association(client, admin_headers)
+        before = raw_bytes(colombia.root)
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="Coordenadas  Finca", en="Something"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        detail = response.json()["detail"]
+        assert detail["code"] == "label_fixed_header"
+        assert detail["params"] == {
+            "field": "coordinates",
+            "name": "coordenadas finca",
+        }
+        assert raw_bytes(colombia.root) == before
+
+    def test_the_current_coordinates_header_is_refused_on_an_edit(
+        self, client, admin_headers, colombia, with_field
+    ):
+        response = client.put(
+            "/admin/fields/certificac",
+            json=update_body(label={"es": "coordenadas parcela", "en": "Other"}),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"]["code"] == "label_fixed_header"
+        assert response.json()["detail"]["params"] == {
+            "field": "coordinates",
+            "name": "coordenadas parcela",
+        }
+
     @pytest.mark.parametrize(
         "label", [{"es": "Región", "en": "Region"}, {"es": "  REGIÓN", "en": "x"}]
     )

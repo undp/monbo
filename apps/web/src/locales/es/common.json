@@ -347,7 +347,7 @@
       "region": "Región",
       "coordinatesFormat": "Formato coordenadas",
       "geometryType": "Tipo Geometría",
-      "farmCoordinates": "Coordenadas finca",
+      "farmCoordinates": "Coordenadas parcela",
       "area": "Superficie [hectáreas]",
       "cropType": "Tipo de cultivo",
       "association": "Asociación",

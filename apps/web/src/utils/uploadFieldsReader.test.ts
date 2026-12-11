@@ -26,7 +26,7 @@ const HEADERS: Record<TestLocale, string[]> = {
     "Región",
     "Formato coordenadas",
     "Tipo geometría",
-    "Coordenadas finca",
+    "Coordenadas parcela",
     "Superficie [hectáreas]",
     "Tipo de cultivo",
     "Asociación",
