@@ -780,3 +780,52 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
     expect(data[0].productionQuantity).toBe("1.234,5");
   });
 });
+
+describe("geoFeaturesToFarmRows' attribute names written in different case", () => {
+  const fields: UploadField[] = [
+    ...defaultUploadFields,
+    makeCustomField({ id: "certificac", required: true }),
+  ];
+
+  it("reads the spelling that has a value, whichever comes last", async () => {
+    const { data, rowProblems } = await toRows(
+      [
+        feature({ ...COMPLETE, CERTIFICAC: null, certificac: "RFA-G-101" }),
+        feature({ ...COMPLETE, certificac: "RFA-G-102" }, { position: 2 }),
+        feature(
+          { ...COMPLETE, CERTIFICAC: "RFA-G-103", certificac: null },
+          { position: 3 }
+        ),
+      ],
+      { fields }
+    );
+
+    expect(data.map((row) => row.attributes)).toEqual([
+      { certificac: "RFA-G-101" },
+      { certificac: "RFA-G-102" },
+      { certificac: "RFA-G-103" },
+    ]);
+    expect(rowProblems.map(({ missing }) => missing)).toEqual([[], [], []]);
+  });
+
+  it("keeps the first spelling's value when both have one", async () => {
+    const { data } = await toRows(
+      [feature({ ...COMPLETE, CERTIFICAC: "RFA-FIRST", certificac: "RFA-SECOND" })],
+      { fields }
+    );
+
+    expect(data[0].attributes).toEqual({ certificac: "RFA-FIRST" });
+  });
+
+  it("reads a mixed column as the API answers it: plain numbers, and the ambiguous one rejected", async () => {
+    const { data, errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionQuantity: "1500" }),
+      feature({ ...COMPLETE, productionQuantity: "1.200" }, { position: 2 }),
+    ]);
+
+    expect(data[0].productionQuantity).toBe(1500);
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("1.200");
+    expect(errorMessages[0]).toContain("elemento 2");
+  });
+});

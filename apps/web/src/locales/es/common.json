@@ -252,6 +252,8 @@
     "problems": {
       "missingData_one": "Faltan datos en 1 elemento ({{fields}}). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo.",
       "missingData_other": "Faltan datos en {{count}} elementos ({{fields}}). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo.",
+      "missingDataNamed_one": "Faltan datos en 1 elemento ({{fields}}): {{features}}. Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo.",
+      "missingDataNamed_other": "Faltan datos en {{count}} elementos ({{fields}}): {{features}}. Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo.",
       "unmatchedIds_one": "1 ID no coincide entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila.",
       "unmatchedIds_other": "{{count}} IDs no coinciden entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila."
     },

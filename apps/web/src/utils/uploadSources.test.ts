@@ -522,7 +522,7 @@ describe("sourceProblem", () => {
     );
 
     expect(sourceProblem(source, ctx.t, "es")).toBe(
-      "Faltan datos en 2 elementos (nombre productor, fecha producción, cantidad producción, unidad cantidad producción, tipo de cultivo). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
+      "Faltan datos en 2 elementos (nombre productor, fecha producción, cantidad producción, unidad cantidad producción, tipo de cultivo): elemento 1 (ID F-1); elemento 2 (ID F-2). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
     );
   });
 
@@ -847,7 +847,7 @@ describe("a deleted row's problems", () => {
     expect(sourceProblem(left, t, "es")).toBeNull();
     expect(sourceErrors(left)).toEqual([]);
     expect(isUploadable(left)).toBe(true);
-    expect(sourceMissing(left as GeoSource)).toEqual({ attributes: [], features: 0 });
+    expect(sourceMissing(left as GeoSource)).toEqual({ attributes: [], features: 0, indexes: [] });
   });
 
   it("keeps the deleted row's error dropped when the file is read again", async () => {
@@ -1009,7 +1009,7 @@ describe("a geo file read with the country's custom fields", () => {
     const { source, t } = await readCo();
 
     expect(isMissingData(source)).toBe(true);
-    expect(sourceMissing(source)).toEqual({ attributes: ["attr:cert_rfa"], features: 2 });
+    expect(sourceMissing(source)).toEqual({ attributes: ["attr:cert_rfa"], features: 2, indexes: [1, 2] });
     expect(sourceProblem(source, t, "es")).toContain("certificación rfa");
     expect(sourceProblem(source, t, "es")).toContain("2 elementos");
     expect(rowMark(source, 0)).toBeNull();
@@ -1116,5 +1116,66 @@ describe("a repeated ID inside one file", () => {
     expect(sourceErrors(source)).toEqual([
       "El ID G-1 se repite en el archivo geográfico",
     ]);
+  });
+});
+
+describe("the notice of a geo file missing data names few features", () => {
+  const CO_FIELDS: UploadField[] = [
+    ...defaultUploadFields,
+    makeCustomField({ id: "certificac", required: true }),
+  ];
+
+  const readMissing = async (missingIds: string[], language: "es" | "en" = "es") => {
+    const ids = ["QA-G-101", "QA-G-102", "QA-G-103", "QA-G-104", "QA-G-105"];
+    const ctx = { ...(await context("CO")), fields: CO_FIELDS };
+    const source = (await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: ids.map((id, index) =>
+          feature(index + 1, {
+            id,
+            ...COMPLETE,
+            ...(missingIds.includes(id) ? {} : { certificac: "RFA" }),
+          })
+        ),
+      }),
+      ctx
+    )) as GeoSource;
+    const { t } = language === "es" ? ctx : await createTestI18n(language);
+    return { source, t };
+  };
+
+  it("names the feature by its position and ID", async () => {
+    const { source, t } = await readMissing(["QA-G-103"]);
+
+    expect(sourceProblem(source, t, "es")).toBe(
+      "Faltan datos en 1 elemento (certificación rfa): elemento 3 (ID QA-G-103). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo."
+    );
+  });
+
+  it("names up to 3 features, in English too", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102", "QA-G-105"], "en");
+
+    expect(sourceProblem(source, t, "en")).toBe(
+      "Data is missing in 3 features (rfa certification): feature 1 (ID QA-G-101); feature 2 (ID QA-G-102); feature 5 (ID QA-G-105). Attach the production Excel with their IDs, or add those attributes to the file."
+    );
+  });
+
+  it("names none when 4 features miss data", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102", "QA-G-103", "QA-G-104"]);
+
+    expect(sourceProblem(source, t, "es")).toBe(
+      "Faltan datos en 4 elementos (certificación rfa). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
+    );
+  });
+
+  it("neither counts nor names a removed row", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102"]);
+
+    const left = withoutRow(source, 0)!;
+
+    expect(sourceProblem(left, t, "es")).toBe(
+      "Faltan datos en 1 elemento (certificación rfa): elemento 2 (ID QA-G-102). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo."
+    );
   });
 });

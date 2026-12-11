@@ -1021,7 +1021,12 @@ the selected country's fields, as the Excel reader reads columns.
 priority order and whether each is required; `geoFeaturesToFarmRows` in
 `utils/geoFile.ts` applies them. Names are matched ignoring case, surrounding spaces and
 repeated inner spaces, Shapefiles included; when a feature has several accepted names,
-the first one with a value wins.
+the first one with a value wins. Two spellings of one name (`certificac` and
+`CERTIFICAC`, across features or in one feature) are one attribute, and in each feature
+the spelling with a value wins: `POST /farms/import` sends every column for every
+feature, `null` where a feature lacks it, and an empty spelling never hides one with a
+value, whatever their order (`cleanProperties`). Before, the last spelling won, so a
+feature could lose a required value and the file was rejected.
 
 - **Core attributes** keep their fixed names and mandatory flags (`geoAttributeMappings`):
   the geo name (`producerName`), the Shapefile name of at most 10 characters
@@ -1044,7 +1049,16 @@ the first one with a value wins.
   value and the feature, with the Excel reader's rule (see
   [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
   Before, `"1.200"` was read as 1.2 without a warning. A JSON number or a Shapefile
-  numeric attribute is never ambiguous.
+  numeric attribute is never ambiguous, except in a GeoJSON column that mixes numbers
+  and text: `POST /farms/import` returns every value of such a column as the file's
+  text (see "How farms come in" in `docs/architecture.md`), so `"1.200"` reaches the
+  check and plain numbers (`1500` → `"1500"`) are read back as numbers. GDAL keeps no
+  difference between a number and a text in that column, so a JSON number with exactly
+  three decimals there (`"area": 1.234` next to a feature with `"area": "2.5"`) comes
+  back as `"1.234"` and is rejected as ambiguous. That false rejection is accepted
+  (spec `farm-upload`, "A geo file's mixed column keeps the ambiguity check"): it shows
+  up, while reading the value as a number risked a silently wrong one. The fix for the
+  user is to write the column with one type.
 - **A fixed name always wins.** The ID, the country and the core, region, association
   and document names are claimed first, disabled ones included, so a custom key or
   label equal to one of them (`cultivo`, `cantidad`) never takes that attribute. The
@@ -1054,7 +1068,12 @@ the first one with a value wins.
 
 A required attribute a feature lacks, custom fields included, is missing data: the
 row's warning icon and the file's "missing data" summary, which names the field by its
-label in the page language. An invalid or too long custom value is an error of its
+label in the page language. When at most 3 listed features miss data, the summary also
+names each one as the feature errors do, by its position and its ID when it has one
+("Faltan datos en 1 elemento (certificación rfa): elemento 3 (ID QA-G-103). …",
+`missingDataNamed` in `common.json`; `MAX_NAMED_FEATURES` in
+`utils/uploadSources.ts`); with more, it only counts them. Deleted rows are left out of
+both. An invalid or too long custom value is an error of its
 feature, naming the field's label and the value cut to 40 characters. Without fields
 (`GET /fields` failed), the reader keeps the fixed names: region,
 association and documents are optional and custom attributes are ignored. The API

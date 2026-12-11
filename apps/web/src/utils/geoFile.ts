@@ -175,13 +175,15 @@ type CleanProperties = Map<string, ReturnType<typeof cleanValue>>;
 
 /** The feature's attributes by normalized name (lowercased, trimmed, inner spaces
  * collapsed). */
-const cleanProperties = (properties: Properties): CleanProperties =>
-  new Map(
-    Object.entries(properties).map(([name, value]) => [
-      normalizeHeader(name),
-      cleanValue(value),
-    ])
-  );
+const cleanProperties = (properties: Properties): CleanProperties => {
+  const cleaned: CleanProperties = new Map();
+  for (const [name, value] of Object.entries(properties)) {
+    const key = normalizeHeader(name);
+    if (cleaned.get(key) != null) continue;
+    cleaned.set(key, cleanValue(value));
+  }
+  return cleaned;
+};
 
 /** The value of the first accepted name the feature has a value for. */
 const readAttribute = (properties: CleanProperties, names: string[]) => {
