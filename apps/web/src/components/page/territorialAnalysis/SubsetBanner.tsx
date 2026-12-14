@@ -96,9 +96,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
                   type="button"
                   underline="hover"
                   onClick={() =>
-                    router.push(
-                      localizedPath("/polygons-validation?status=inconsistent", i18n.language)
-                    )
+                    router.push(localizedPath("/polygons-validation", i18n.language))
                   }
                   sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
                 >

@@ -45,8 +45,8 @@ import {
   GeometryInconsistency,
   ValidationTab,
   countByTab,
+  countsInKpi,
   farmValidationViews,
-  validationTabOf,
   withFarmStatus,
 } from "@/utils/validationResults";
 
@@ -54,7 +54,7 @@ const EMPTY_CELL = "—";
 // A column as narrow as its content, so the producer, origin and status get the
 // rest of the row
 const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
-const TABS: ValidationTab[] = ["valid", "inconsistent"];
+const TABS: ValidationTab[] = ["ready", "overlap", "error"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
 const SEARCH_KEYS = ["farm.id", "farm.producer", "farm.cropType"];
 
@@ -259,7 +259,7 @@ export const ValidationResultsTable: React.FC = () => {
   );
   const [tab, setTab] = useValidationTab(views);
   const tabViews = useMemo(
-    () => views.filter((view) => validationTabOf(view) === tab),
+    () => views.filter((view) => countsInKpi(view, tab)),
     [views, tab]
   );
   const searchOptions = useMemo(() => ({ keys: SEARCH_KEYS }), []);
@@ -406,7 +406,7 @@ export const ValidationResultsTable: React.FC = () => {
                     : prev
                 );
                 openSnackbar({
-                  message: t("polygonValidation:manualValidation:movedToInconsistent", {
+                  message: t("polygonValidation:manualValidation:movedToOverlap", {
                     id: view.farm.id,
                     ...AS_TEXT,
                   }),
@@ -487,11 +487,7 @@ export const ValidationResultsTable: React.FC = () => {
       <MomboIcon sx={{ width: 64, height: 64 }} />
       <Text variant="h3" bold>
         {noRows
-          ? t(
-              tab === "valid"
-                ? "polygonValidation:results:emptyValid"
-                : "polygonValidation:results:emptyInconsistent"
-            )
+          ? t(`polygonValidation:results:empty:${tab}`)
           : t("polygonValidation:noResults")}
       </Text>
     </Box>

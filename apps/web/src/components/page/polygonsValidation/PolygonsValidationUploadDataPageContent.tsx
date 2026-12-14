@@ -22,7 +22,7 @@ import { FarmData } from "@/interfaces/Farm";
 import { FarmRow } from "@/interfaces/FarmRow";
 import {
   ManualValidations,
-  countByTab,
+  countByKind,
   farmValidationViews,
   manualValidationsOf,
   reconcileManualValidations,
@@ -93,12 +93,13 @@ export function PolygonsValidationUploadDataPageContent() {
         );
         setPolygonsValidationResults(response);
         router.push(localizedPath("/polygons-validation", i18n.language));
-        const counts = countByTab(farmValidationViews(data, response));
+        const counts = countByKind(farmValidationViews(data, response));
+        const toReview = counts.review + counts.error;
         const ready = t("polygonValidation:validationDone.readyCount", {
-          count: counts.valid,
+          count: counts.ready,
         });
         openSnackbar(
-          counts.inconsistent === 0
+          toReview === 0
             ? {
                 message: t("polygonValidation:validationDone.allReady", { ready }),
                 type: "success",
@@ -107,7 +108,7 @@ export function PolygonsValidationUploadDataPageContent() {
                 message: t("polygonValidation:validationDone.someToReview", {
                   ready,
                   review: t("polygonValidation:validationDone.reviewCount", {
-                    count: counts.inconsistent,
+                    count: toReview,
                   }),
                 }),
                 type: "info",

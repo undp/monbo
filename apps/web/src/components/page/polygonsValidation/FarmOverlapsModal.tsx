@@ -86,8 +86,8 @@ export const FarmOverlapsModal: React.FC<Props> = ({ view, onClose }) => {
     openSnackbar({
       message: t(
         validated
-          ? "polygonValidation:manualValidation:movedToInconsistent"
-          : "polygonValidation:manualValidation:movedToValid",
+          ? "polygonValidation:manualValidation:movedToOverlap"
+          : "polygonValidation:manualValidation:movedToReady",
         { id: farm.id, interpolation: { escapeValue: false } }
       ),
       type: "info",

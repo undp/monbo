@@ -313,7 +313,7 @@ filter, the map view) SHALL NOT move the page.
 
 #### Scenario: Changing the validation tab
 
-- **WHEN** the user switches from "Polígonos inconsistentes" to "Polígonos válidos"
+- **WHEN** the user switches from "Superpuestos" to "Listos"
 - **THEN** the page doesn't scroll
 
 ### Requirement: The stepper is a glass panel over the forest image

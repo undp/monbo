@@ -247,6 +247,30 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(messages.some((message) => /Se encontr/.test(message))).toBe(false);
   });
 
+  it("counts a farm with an overlap and a geometry error once in the notice", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue(["A", "B", "N"].map(farm));
+    vi.mocked(validatePolygons).mockResolvedValue({
+      farmResults: [
+        { farmId: "A", status: "NOT_VALID" },
+        { farmId: "B", status: "NOT_VALID" },
+        { farmId: "N", status: "VALID" },
+      ],
+      countryAlerts: [],
+      inconsistencies: [
+        overlap("A", "B"),
+        { type: "empty_polygon", farmIds: ["A"], data: null },
+      ],
+    });
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "Validación lista: 1 listo, 2 por revisar",
+      type: "info",
+    });
+  });
+
   it("says the validation is done when nothing needs a review", async () => {
     vi.mocked(generateFarmsData).mockResolvedValue(
       ["A", "B", "N"].map(farm)
