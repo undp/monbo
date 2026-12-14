@@ -559,7 +559,8 @@ its web. Otherwise the new web prints "GFW 2020-2023 2021–2023" and the admin 
 to save those layers until their alias loses its years. Run before the new web
 instead, the old web only shows the bare acronym for a few minutes.
 `layers-ops.sh <env> texts` strips the trailing years from every alias and deletes the
-obsolete `resolution`, `contentDate` and `publishDate`, in every registered country;
+obsolete `contentDate` and `publishDate`, in every registered country (it never touches
+`resolution`, the admin's own text);
 the rule is in [maps.md](maps.md#cleaning-layer-texts-alias-and-obsolete-keys). It is
 idempotent, so a later run changes nothing, and a share seeded from Git after that
 release needs none. Neither CI nor `deploy.sh` runs it.
@@ -584,9 +585,9 @@ release needs none. Neither CI nor `deploy.sh` runs it.
 The command doesn't fix texts that are wrong rather than outdated. On `dev`,
 Colombia's "Frontera agrícola nacional" (CO layer 3) has test texts in English and a
 source copied from the form's example: once the new web is deployed, a CO admin
-corrects its texts in `/admin` (name, acronym, coverage, source, update frequency, in
-both languages), leaves its period empty unless the source publishes one, and fills
-the dataset version and release date if the source gives them. The same applies on
+corrects its texts in `/admin` (name, acronym, coverage, source, resolution, update
+frequency, in both languages), leaves its period empty unless the source publishes
+one, and fills the dataset version and release date if the source gives them. The same applies on
 `prod` if it holds that layer. To undo the cleaning, restore the share snapshot (see
 [Rollback](#rollback)) or retype the aliases in `/admin`; the new web doesn't need the
 deleted texts.

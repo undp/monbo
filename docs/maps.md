@@ -131,10 +131,10 @@ Each country's `index.json` is a list with one entry per layer:
   discards the old results and recalculates them before showing the map or report.
   A layer created in the admin starts at `0`, before it has a raster. Missing means
   `1`.
-- **pixel_size**: Pixel size in meters, the layer's declared resolution. The web
-  shows it as the layer's resolution ("30 × 30 m"); no free-text resolution is
-  stored. The analysis doesn't use it: it measures each pixel from the raster's
-  transform.
+- **pixel_size**: Pixel size in meters, the layer's declared resolution. When the
+  layer's `resolution` text is empty, the web shows this size as the resolution
+  ("30 × 30 m"; see [The index](#the-index)). The analysis doesn't use it: it measures
+  each pixel from the raster's transform.
   Uploads and later edits must agree with the raster's measured pixel area within
   5% everywhere in the raster. For a geographic CRS (degrees) the cell area changes
   with latitude, so it is checked at the latitudes nearest to and farthest from the
@@ -271,23 +271,35 @@ only that layer: see "What the public app offers" in
 [Managing categories in the admin](#managing-categories-in-the-admin).
 
 The attributes files hold `name` and `alias` (required) plus the optional
-`coverage`, `source` and `updateFrequency`. Considerations are Markdown. These are
-free text per language: the attributes' `coverage` is the geographic coverage, not
-the period. **Each datum is stored once**, so the free texts that repeated an index
-field are gone:
+`coverage`, `source`, `resolution` and `updateFrequency`. Considerations are Markdown.
+These are free text per language: the attributes' `coverage` is the geographic
+coverage, not the period. **Each datum is stored once**, so the free texts that
+repeated an index field are gone:
 
 | Shown as | Comes from | No longer stored |
 |---|---|---|
 | Short name ("GFW 2021–2023") | `alias` (the acronym alone) + `period_start` / `period_end` | the years in the alias |
 | Coverage period ("2021–2023") | `period_start` / `period_end` | `contentDate` |
-| Resolution ("30 × 30 m", with the language's decimal separator) | `pixel_size` (`resolutionText` in `utils/layerLabel.ts`) | `resolution` |
 | Dataset release date | `dataset_release_date` | `publishDate` |
 
-`GET /maps` (`BaseMapData`) serves no `resolution`, `contentDate` or `publishDate`.
-The admin's `LayerAttributes` accepts only `name`, `alias`, `coverage`, `source` and
-`updateFrequency`, and answers 422 to any other key; `StoredAttributes` ignores the
-three old keys when a file still holds them. The
-[layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys) deletes them.
+`GET /maps` (`BaseMapData`) serves `resolution` (`null` when empty) and no
+`contentDate` or `publishDate`. The admin's `LayerAttributes` accepts only `name`,
+`alias`, `coverage`, `source`, `resolution` and `updateFrequency`, and answers 422 to
+any other key; `StoredAttributes` ignores the two old keys when a file still holds
+them. The [layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys) deletes
+them.
+
+**The resolution is the admin's text, or else the pixel size.** `resolution` is the
+admin's own wording, per language ("30 x 30 metros", "30 x 30 metros (correspondiente a
+la resolución de Landsat)"), and every view shows it whole: the layer details modal,
+the report's scope page and methodology table, and the methodology page
+(`/documentation#layers`). Only when it is empty does the web build one from
+`pixel_size`, "30 × 30 m" with the language's decimal separator ("0,5 × 0,5 m" in
+Spanish). One helper decides (`layerResolution` in `utils/layerLabel.ts`). The stage 2
+layer picker shows it as a short tag (`shortResolution`): a text with a size reads
+"30 × 30 m" (or "km"), any other is cut at 24 characters, and a tag shorter than the
+text shows the whole text in a tooltip; the text built from `pixel_size` has no
+tooltip.
 
 **A layer's details show only what is known.** The stage 2 "Detalles de las capas"
 modal and each layer's scope and limits page in the report list the same rows, in
@@ -376,17 +388,16 @@ What this means for a country's admin:
 ### Cleaning layer texts (alias and obsolete keys)
 
 Layer texts saved before the [one-datum-once rule](#the-index) still hold an alias with
-years ("GFW 2020-2023") and the free texts `resolution`, `contentDate` and
-`publishDate`. Left there, the web would print "GFW 2020-2023 2021–2023", and the
-admin would refuse to save the layer until its alias loses its years. One idempotent
+years ("GFW 2020-2023") and the free texts `contentDate` and `publishDate`. Left
+there, the web would print "GFW 2020-2023 2021–2023", and the admin would refuse to save the layer until its alias loses its years. One idempotent
 command cleans them (`app/modules/layers/layer_texts.py`, on a share through
 `layers-ops.sh`):
 
 - **The alias loses its trailing years**: "GFW 2020-2023" → "GFW", "MOCUPP 2021-2022"
   → "MOCUPP", also with a single year, an en or em dash, a slash or parentheses
   ("X (2020–2023)" → "X").
-- **`resolution`, `contentDate` and `publishDate` are deleted.** The other keys stay,
-  in their order.
+- **`contentDate` and `publishDate` are deleted.** The other keys stay, in their
+  order; `resolution` is the admin's text and is never touched.
 - **It warns and changes nothing** for an alias that is only years (it would become
   empty), that still holds a year elsewhere ("GFW 2020 v2"), or that isn't text. The
   layer's admin fixes those in `/admin`.
@@ -1752,12 +1763,15 @@ The admin shows and changes only that country's layers. Then:
   later loss counts) and "Último año de pérdida" / "Last loss year"
   (`compared_against`), each with that explanation under it; the period the app shows
   comes from the period start and end, not from them. The texts per language are
-  name, alias, coverage, source and update frequency, plus the considerations: no
-  resolution (it comes from the pixel size), no content date (the period) and no
-  publication date (the dataset release date). The alias field asks for the acronym
-  alone ("GFW"; the app shows "GFW 2021–2023") and refuses a year before saving
-  ("Escribe solo la sigla: los años salen del período"), as the API does (see
-  [The index](#the-index)).
+  name, alias, coverage, source, resolution ("Resolución" / "Resolution", optional:
+  when empty the app shows the pixel size) and update frequency, plus the
+  considerations: no content date (the period) and no publication date (the dataset
+  release date). The alias field carries no help text; it refuses a year before
+  saving ("Escribe solo la sigla: los años salen del período"), as the API does (see
+  [The index](#the-index)), and the texts example says the alias is the acronym
+  without years. "Consideraciones (Markdown)" and its "Vista previa" always share a
+  row of their own, the editor on the left and the preview on the right (stacked on
+  narrow screens), in the create and the edit pages.
 - **Upload its raster**, in the Raster section of the layer's page: choose the file,
   then "Upload and validate". The section shows each phase (uploading, validating
   pixels, converting) and can cancel it. The layer keeps its current raster until
