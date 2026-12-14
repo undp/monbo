@@ -38,9 +38,6 @@
     "downloadGeojson": "Descargar GeoJSON",
     "originCountry": "País de origen"
   },
-  "buttons": {
-    "downloadZip": "Descargar ZIP ({{count}} PDFs)"
-  },
   "preview": {
     "title": "Vista previa del reporte",
     "error": "No se pudo generar la vista previa del reporte",
@@ -69,8 +66,19 @@
       "description": "El reporte del polígono {{id}}."
     },
     "large": "Este reporte tiene {{amount}} polígonos: es demasiado grande para un solo PDF, así que se descarga como un .zip con un PDF por polígono.",
-    "downloadPdf": "Descargar PDF",
-    "downloadGeoJson": "Descargar GeoJSON"
+    "fileType": {
+      "title": "Tipo de archivo",
+      "pdf": {
+        "title": "PDF",
+        "description": "El reporte con la ficha y los mapas de cada polígono."
+      },
+      "geojson": {
+        "title": "GeoJSON",
+        "description": "Los polígonos con sus resultados, para abrir en un SIG."
+      }
+    },
+    "pdfOptions": "Opciones del PDF",
+    "download": "Descargar"
   },
   "attributes": {
     "id": "ID",

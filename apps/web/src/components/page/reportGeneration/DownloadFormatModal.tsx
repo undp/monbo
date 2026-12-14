@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { Box, Button } from "@mui/material";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
@@ -21,6 +21,9 @@ import { AS_TEXT } from "@/utils/asText";
 
 type Format = "combined" | "separated";
 const FORMATS: Format[] = ["combined", "separated"];
+
+type FileType = "pdf" | "geojson";
+const FILE_TYPES: FileType[] = ["pdf", "geojson"];
 
 interface CardProps {
   title: string;
@@ -79,9 +82,9 @@ interface Props {
 }
 
 /**
- * "Formato": how to download the current choice. Several farms choose one PDF or
- * a PDF per farm; one farm has no choice; a large report is a ZIP only, and says
- * why. Every case also offers the choice's GeoJSON.
+ * "Formato": the file type first (PDF or the choice's GeoJSON), then, only for a
+ * PDF, how to split it. Several farms choose one PDF or a PDF per farm; one farm
+ * has no choice; a large report is a ZIP only, and says why.
  */
 export const DownloadFormatModal: React.FC<Props> = ({
   isOpen,
@@ -102,7 +105,11 @@ export const DownloadFormatModal: React.FC<Props> = ({
   const { downloadCompleteReport, downloadSeparatedReports } = useReportDownload();
   const downloadGeoJson = useGeoJsonDownload();
   const [isDownloading, setIsDownloading] = useState(false);
-  const groupRef = useRef<HTMLDivElement>(null);
+  const [fileType, setFileType] = useState<FileType>("pdf");
+
+  useEffect(() => {
+    if (isOpen) setFileType("pdf");
+  }, [isOpen]);
 
   const single = selectedFarms.length === 1;
   const format: Format = downloadType ?? "combined";
@@ -156,7 +163,9 @@ export const DownloadFormatModal: React.FC<Props> = ({
         type: "error",
       });
     }
+    handleClose();
   }, [
+    handleClose,
     selectedFarms,
     selectedMaps,
     territorialAnalysisResults,
@@ -169,18 +178,24 @@ export const DownloadFormatModal: React.FC<Props> = ({
     fields,
   ]);
 
-  // Arrow keys move the choice, and the focus with it (one Tab stop).
-  const onGroupKeyDown = (event: React.KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
-      event.key as "ArrowDown"
-    ];
-    if (!step) return;
-    event.preventDefault();
-    const next = FORMATS[(FORMATS.indexOf(format) + step + FORMATS.length) % FORMATS.length];
-    setFormat(next);
-    const cards = groupRef.current?.querySelectorAll<HTMLElement>("[data-format-card]");
-    cards?.[FORMATS.indexOf(next)]?.focus();
-  };
+  // Arrow keys move a group's choice, and the focus with it (one Tab stop).
+  const onGroupKeyDown =
+    <T extends string>(
+      values: T[],
+      current: T,
+      choose: (value: T) => void
+    ) =>
+    (event: React.KeyboardEvent) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+        event.key as "ArrowDown"
+      ];
+      if (!step) return;
+      event.preventDefault();
+      const next = values[(values.indexOf(current) + step + values.length) % values.length];
+      choose(next);
+      const cards = event.currentTarget.querySelectorAll<HTMLElement>("[data-format-card]");
+      cards?.[values.indexOf(next)]?.focus();
+    };
 
   const text = (key: string, options?: Record<string, unknown>) =>
     t(`reportGeneration:downloadFormatModal.${key}`, options);
@@ -193,53 +208,75 @@ export const DownloadFormatModal: React.FC<Props> = ({
       icon={<DownloadRoundedIcon />}
       maxWidth="sm"
       actions={
-        <>
-          <Button variant="outlined" onClick={onDownloadGeoJson}>
-            {text("downloadGeoJson")}
-          </Button>
-          <Button variant="contained" onClick={onDownloadPdf} loading={isDownloading}>
-            {isLarge
-              ? t("reportGeneration:buttons:downloadZip", { count: farmCount })
-              : text("downloadPdf")}
-          </Button>
-        </>
+        <Button
+          variant="contained"
+          onClick={() => (fileType === "geojson" ? onDownloadGeoJson() : onDownloadPdf())}
+          loading={isDownloading}
+        >
+          {text("download")}
+        </Button>
       }
     >
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        {isLarge ? (
-          <FormatCard
-            title={text("separated.title")}
-            description={text("large", { amount: formatNumber(farmCount) })}
-            checked
-          />
-        ) : single ? (
-          <FormatCard
-            title={text("single.title")}
-            description={text("single.description", { id: selectedFarms[0].id, ...AS_TEXT })}
-            checked
-          />
-        ) : (
-          <Box
-            ref={groupRef}
-            role="radiogroup"
-            aria-label={text("title")}
-            onKeyDown={onGroupKeyDown}
-            sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
-          >
-            {FORMATS.map((value) => (
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <Box
+          role="radiogroup"
+          aria-label={text("fileType.title")}
+          onKeyDown={onGroupKeyDown(FILE_TYPES, fileType, setFileType)}
+          sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
+        >
+          {FILE_TYPES.map((value) => (
+            <FormatCard
+              key={value}
+              title={text(`fileType.${value}.title`)}
+              description={text(`fileType.${value}.description`)}
+              checked={fileType === value}
+              radio={{
+                tabIndex: fileType === value ? 0 : -1,
+                onSelect: () => setFileType(value),
+              }}
+            />
+          ))}
+        </Box>
+        {fileType === "pdf" && (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+            {isLarge ? (
               <FormatCard
-                key={value}
-                title={text(`${value}.title`)}
-                description={text(`${value}.description`, {
-                  amount: formatNumber(selectedFarms.length),
-                })}
-                checked={format === value}
-                radio={{
-                  tabIndex: format === value ? 0 : -1,
-                  onSelect: () => setFormat(value),
-                }}
+                title={text("separated.title")}
+                description={text("large", { amount: formatNumber(farmCount) })}
+                checked
               />
-            ))}
+            ) : single ? (
+              <FormatCard
+                title={text("single.title")}
+                description={text("single.description", {
+                  id: selectedFarms[0].id,
+                  ...AS_TEXT,
+                })}
+                checked
+              />
+            ) : (
+              <Box
+                role="radiogroup"
+                aria-label={text("pdfOptions")}
+                onKeyDown={onGroupKeyDown(FORMATS, format, setFormat)}
+                sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
+              >
+                {FORMATS.map((value) => (
+                  <FormatCard
+                    key={value}
+                    title={text(`${value}.title`)}
+                    description={text(`${value}.description`, {
+                      amount: formatNumber(selectedFarms.length),
+                    })}
+                    checked={format === value}
+                    radio={{
+                      tabIndex: format === value ? 0 : -1,
+                      onSelect: () => setFormat(value),
+                    }}
+                  />
+                ))}
+              </Box>
+            )}
           </Box>
         )}
       </Box>

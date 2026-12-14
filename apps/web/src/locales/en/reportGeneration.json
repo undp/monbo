@@ -38,9 +38,6 @@
     "downloadGeojson": "Download GeoJSON",
     "originCountry": "Origin country"
   },
-  "buttons": {
-    "downloadZip": "Download ZIP ({{count}} PDFs)"
-  },
   "preview": {
     "title": "Report preview",
     "error": "There was an error generating the report preview",
@@ -69,8 +66,19 @@
       "description": "The report of polygon {{id}}."
     },
     "large": "This report has {{amount}} polygons: it is too large for a single PDF, so it is downloaded as a .zip with one PDF per polygon.",
-    "downloadPdf": "Download PDF",
-    "downloadGeoJson": "Download GeoJSON"
+    "fileType": {
+      "title": "File type",
+      "pdf": {
+        "title": "PDF",
+        "description": "The report with each polygon's sheet and maps."
+      },
+      "geojson": {
+        "title": "GeoJSON",
+        "description": "The polygons with their results, to open in a GIS."
+      }
+    },
+    "pdfOptions": "PDF options",
+    "download": "Download"
   },
   "attributes": {
     "id": "ID",
