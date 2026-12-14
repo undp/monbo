@@ -125,6 +125,33 @@ describe("SourceBlock's errors panel", () => {
     expect(screen.queryByRole("list", { name: "Errores de fincas.xlsx" })).toBeNull();
   });
 
+  it("shows no empty panel once the file's errors are fixed", async () => {
+    const source = withRowErrors(1);
+    const props = fileBlock(source);
+    const i18n = await createTestI18n("es");
+    const tree = (current: ExcelSource) => (
+      <I18nextProvider i18n={i18n}>
+        <SnackbarContext.Provider value={{ openSnackbar: vi.fn() }}>
+          <DataContext.Provider
+            value={makeDataContext({
+              selectedCountry: "CO",
+              uploadFields: defaultFields as UploadField[],
+            })}
+          >
+            <SourceBlock {...props} source={current} />
+          </DataContext.Provider>
+        </SnackbarContext.Provider>
+      </I18nextProvider>
+    );
+    const { rerender } = render(tree(source));
+    fireEvent.click(screen.getByRole("button", { name: /^Ver errores \(1\)/ }));
+    expect(screen.getByRole("list", { name: "Errores de fincas.xlsx" })).toBeTruthy();
+
+    rerender(tree({ ...source, removedRows: [0] }));
+
+    expect(screen.queryByRole("list", { name: "Errores de fincas.xlsx" })).toBeNull();
+  });
+
   it("lists up to 100 problems and counts the rest", async () => {
     await renderBlock(fileBlock(withRowErrors(150)));
 

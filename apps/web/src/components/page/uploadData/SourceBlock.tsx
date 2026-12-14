@@ -84,6 +84,7 @@ export const SourceBlock: React.FC<SourceBlockProps> = (props) => {
   }
 
   const { source, onRemove, onAttachExcel, onDetachExcel } = props;
+  const lines = sourceProblemLines(source);
   return (
     <Box
       id={sourceBlockId(source.key)}
@@ -105,12 +106,8 @@ export const SourceBlock: React.FC<SourceBlockProps> = (props) => {
         onAttachExcel={onAttachExcel}
         onDetachExcel={onDetachExcel}
       />
-      {errorsOpen && (
-        <UploadErrorsPanel
-          id={panelId}
-          name={source.name}
-          lines={sourceProblemLines(source)}
-        />
+      {errorsOpen && lines.length > 0 && (
+        <UploadErrorsPanel id={panelId} name={source.name} lines={lines} />
       )}
       <FarmRowsTable
         label={t("common:farmsUpload:table:label", {

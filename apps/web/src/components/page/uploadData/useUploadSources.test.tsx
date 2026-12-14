@@ -252,6 +252,44 @@ describe("useUploadSources notices", () => {
     expect(openSnackbar).not.toHaveBeenCalled();
   });
 
+  it("opens no notice for a geo file whose only problem is missing data", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    vi.mocked(importGeoFile).mockResolvedValue(COLOMBIAN_PLACEMARK);
+    const { result } = await renderWithSnackbar(openSnackbar, "CO");
+
+    await act(() =>
+      result.current.addGeoFiles([toFile(new Uint8Array([1]), "poligonos.kmz")])
+    );
+
+    expect(sourceErrors(result.current.sources[0]).length).toBeGreaterThan(0);
+    expect(openSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("opens a notice for a geo file with missing data and another blocking error", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const [placemark] = COLOMBIAN_PLACEMARK.features;
+    vi.mocked(importGeoFile).mockResolvedValue({
+      ...COLOMBIAN_PLACEMARK,
+      features: [
+        placemark,
+        { ...placemark, position: 2, properties: { Name: "F-2", PAIS: "PE" } },
+      ],
+    });
+    const { result } = await renderWithSnackbar(openSnackbar, "CO");
+
+    await act(() =>
+      result.current.addGeoFiles([toFile(new Uint8Array([1]), "poligonos.kmz")])
+    );
+
+    const count = sourceErrors(result.current.sources[0]).length;
+    expect(openSnackbar).toHaveBeenCalledTimes(1);
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: `${count} errores en poligonos.kmz`,
+      type: "error",
+      autoClose: true,
+    });
+  });
+
   it("keeps the row 3 notice with the file instead of opening a warning", async () => {
     const openSnackbar = vi.fn<(params: OpenParams) => void>();
     const { result } = await renderWithSnackbar(openSnackbar);

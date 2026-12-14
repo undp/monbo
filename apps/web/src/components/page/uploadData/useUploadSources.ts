@@ -10,7 +10,7 @@ import {
   UploadSource,
   attachExcel,
   detachExcel,
-  isMissingData,
+  isOnlyMissingData,
   isReadForCountry,
   newSourceKey,
   readExcelSource,
@@ -66,7 +66,7 @@ export const useUploadSources = (
    * its Excel, which the list offers. */
   const notifySummary = (source: UploadSource) => {
     const count = sourceErrors(source).length;
-    if (count === 0 || isMissingData(source)) return;
+    if (count === 0 || isOnlyMissingData(source)) return;
     openSnackbar({
       message: t("common:farmsUpload:errorSummary", {
         count,

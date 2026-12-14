@@ -589,6 +589,46 @@ describe("FarmsUploadStep", () => {
       await zone().findByText("2 archivos · 3 parcelas");
     });
 
+    it("summarizes a drop of method 3 under its two zones, once both files are there", async () => {
+      const rows = [row("F1"), row("F2")];
+      const pair: GeoSource = {
+        ...kmzMissingData(),
+        attributeRows: rows,
+        attributeProblems: rows.map(() => NO_ROW_PROBLEMS),
+      };
+      const upload = uploadState([pair]);
+      vi.mocked(upload.addGeoFileWithExcel).mockResolvedValue(["geo-1"]);
+      await renderStep(upload);
+      fireEvent.click(method(/^Archivo geográfico \+ Excel/));
+      const inputs = () =>
+        document.querySelectorAll<HTMLInputElement>("input[type=file]");
+      const geo = new File(["x"], "lotes.geojson");
+      const sheet = new File(["x"], "datos.xlsx");
+
+      await act(async () => {
+        fireEvent.change(inputs()[0], { target: { files: [geo] } });
+      });
+
+      expect(
+        screen.getByText(/Falta el Excel de producción para agregar los polígonos/)
+      ).toBeTruthy();
+      expect(screen.queryByText(/ · 2 parcelas/)).toBeNull();
+      expect(upload.addGeoFileWithExcel).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.change(inputs()[0], { target: { files: [sheet] } });
+      });
+
+      await waitFor(() =>
+        expect(upload.addGeoFileWithExcel).toHaveBeenCalledWith(geo, sheet)
+      );
+      await screen.findByText("lotes.kmz · 2 parcelas");
+      expect(screen.queryByText(/Falta el/)).toBeNull();
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        document.getElementById("upload-source-geo-1")
+      );
+    });
+
     it("doesn't scroll or summarize a list it opens with", async () => {
       await renderStep(uploadState([excel([row("F1"), row("F2"), row("F3")])]));
 

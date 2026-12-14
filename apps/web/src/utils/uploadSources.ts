@@ -637,6 +637,18 @@ export const isMissingData = (source: UploadSource): boolean =>
   !source.excel &&
   sourceMissing(source).features > 0;
 
+/** A geo file whose only problem is the farms' missing data: nothing else blocks
+ * it, so attaching its Excel fixes it. */
+export const isOnlyMissingData = (source: UploadSource): boolean =>
+  source.kind === "geo" &&
+  isMissingData(source) &&
+  source.attributeErrors.length === 0 &&
+  repeatedIds(source).length === 0 &&
+  listedProblems(source.removedRows, source.attributeProblems).every(
+    ({ otherCountry, errors, missing }) =>
+      !otherCountry && errors.length === missing.length
+  );
+
 /**
  * The source's problem, saying what to do about it: what a geo file misses and
  * how to bring it, IDs that don't match and the rule they follow, or else the

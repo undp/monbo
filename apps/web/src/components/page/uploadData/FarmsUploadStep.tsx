@@ -475,7 +475,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         {t("common:farmsUpload:emptyHint")}
       </Box>
     ) : (
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {fileSources.map((source) => (
           <SourceBlock
             key={source.key}
