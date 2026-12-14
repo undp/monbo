@@ -4,7 +4,8 @@ import { FlowLayout } from "@/components/page/flow/FlowLayout";
 import { MethodologyDocument } from "@/components/page/documentation/MethodologyDocument";
 import { RequireCountry } from "@/components/reusable/RequireCountry";
 import { RuntimeConfigBoundary } from "@/components/reusable/RuntimeConfigBoundary";
-import { findElement, pathTo } from "@/test/elementTree";
+import TranslationsProvider from "@/context/TranslationProvider";
+import { elementsTo, findElement, pathTo } from "@/test/elementTree";
 import MainLayout from "./layout";
 import AdminLayout from "./admin/layout";
 import DocumentationPage from "./documentation/page";
@@ -64,5 +65,31 @@ describe("layouts and the GET /config gate", () => {
     const path = await pathTo(await AdminLayout({ children: page, params }), isPage);
 
     expect(path).toContain(RuntimeConfigBoundary);
+  });
+
+  // The gate brings a provider that loads only `common`: the page's own must sit
+  // inside it, or every text outside `common` renders as a raw key.
+  const innermostNamespaces = async (tree: ReactNode, match: Parameters<typeof elementsTo>[1]) => {
+    const elements = await elementsTo(tree, match);
+    const providers = (elements ?? []).filter((element) => element.type === TranslationsProvider);
+    return (providers.at(-1)?.props as { namespaces: string[] }).namespaces;
+  };
+
+  it("keeps the admin texts in the provider closest to the page", async () => {
+    const namespaces = await innermostNamespaces(
+      await AdminLayout({ children: page, params }),
+      isPage
+    );
+
+    expect(namespaces).toContain("admin");
+  });
+
+  it("keeps the methodology texts in the provider closest to the document", async () => {
+    const namespaces = await innermostNamespaces(
+      await DocumentationPage({ params }),
+      (element) => element.type === MethodologyDocument
+    );
+
+    expect(namespaces).toContain("methodology");
   });
 });

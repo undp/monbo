@@ -14,12 +14,14 @@ export default async function DocumentationPage({ params }: BasePageProps) {
   const body = <MethodologyDocument content={content} />;
 
   return (
-    <TranslationsProvider
-      locale={locale}
-      namespaces={["common", "methodology"]}
-      resources={resources}
-    >
-      <RuntimeConfigBoundary locale={locale}>{body}</RuntimeConfigBoundary>
-    </TranslationsProvider>
+    <RuntimeConfigBoundary locale={locale}>
+      <TranslationsProvider
+        locale={locale}
+        namespaces={["common", "methodology"]}
+        resources={resources}
+      >
+        {body}
+      </TranslationsProvider>
+    </RuntimeConfigBoundary>
   );
 }

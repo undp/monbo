@@ -25,10 +25,6 @@ interface LayerLimitsSectionProps {
   catalog: CountryLayerCatalogState;
 }
 
-/**
- * "Alcances y límites": each layer of the country chosen in the layers section,
- * with its category and, closed at first, its considerations and references.
- */
 const SR_ONLY = {
   position: "absolute",
   width: 1,
@@ -38,6 +34,10 @@ const SR_ONLY = {
   whiteSpace: "nowrap",
 } as const;
 
+/**
+ * "Alcances y límites": each layer of the country chosen in the layers section,
+ * with its category and, closed at first, its considerations and references.
+ */
 export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryName, catalog }) => {
   const { t, i18n } = useTranslation();
   const colors = useTheme().palette.landing;

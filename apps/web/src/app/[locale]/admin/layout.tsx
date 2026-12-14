@@ -16,12 +16,14 @@ export default async function AdminLayout({ children, params }: LayoutProps) {
   const { resources } = await initTranslations(locale, namespaces);
 
   return (
-    <TranslationsProvider
-      locale={locale}
-      namespaces={namespaces}
-      resources={resources}
-    >
-      <RuntimeConfigBoundary locale={locale}>{children}</RuntimeConfigBoundary>
-    </TranslationsProvider>
+    <RuntimeConfigBoundary locale={locale}>
+      <TranslationsProvider
+        locale={locale}
+        namespaces={namespaces}
+        resources={resources}
+      >
+        {children}
+      </TranslationsProvider>
+    </RuntimeConfigBoundary>
   );
 }

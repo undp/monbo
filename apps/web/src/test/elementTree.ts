@@ -19,8 +19,8 @@ const childrenOf = async (element: ReactElement): Promise<ReactNode[]> => {
 const search = async (
   node: ReactNode,
   match: Match,
-  trail: unknown[]
-): Promise<unknown[] | null> => {
+  trail: ReactElement[]
+): Promise<ReactElement[] | null> => {
   if (Array.isArray(node)) {
     for (const item of node) {
       const found = await search(item, match, trail);
@@ -31,7 +31,7 @@ const search = async (
   if (!isValidElement(node)) return null;
   const element = node as ReactElement;
   if (match(element)) return trail;
-  const next = [...trail, element.type];
+  const next = [...trail, element];
   for (const child of await childrenOf(element)) {
     const found = await search(child, match, next);
     if (found) return found;
@@ -39,9 +39,13 @@ const search = async (
   return null;
 };
 
-/** The element types from the root down to the first element matching `match`
+/** The elements from the root down to the first element matching `match`
  * (excluded), or null when none does. Async components are called and awaited. */
-export const pathTo = (node: ReactNode, match: Match) => search(node, match, []);
+export const elementsTo = (node: ReactNode, match: Match) => search(node, match, []);
+
+/** The types of `elementsTo`. */
+export const pathTo = async (node: ReactNode, match: Match) =>
+  (await elementsTo(node, match))?.map((element) => element.type) ?? null;
 
 /** The first element matching `match`, or null. */
 export const findElement = async (
