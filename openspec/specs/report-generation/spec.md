@@ -850,15 +850,16 @@ NOT print a content date or a free-text publication date.
 #### Scenario: Colombia's agricultural frontier
 
 - **WHEN** the report includes a layer with coverage "Colombia", no source, no update frequency,
-  no years, no coverage dates, no references, no considerations and `pixelSize` 30
+  no years, no coverage dates, no references, no considerations, an empty `resolution` and
+  `pixelSize` 30
 - **THEN** its scope page shows "Cobertura Colombia", "Resolución 30 × 30 m", "Versión del dataset
   No informada por la fuente" and "Fecha de publicación del dataset No informada por la fuente",
   and no "Fuente", "Período de cobertura", "Referencias", "Consideraciones" or "N/D"
 
 #### Scenario: GFW with every field
 
-- **WHEN** GFW has a source, the period 2021–2023, the version "GFC-2023-v1.11", two references
-  and considerations
+- **WHEN** GFW has a source, the period 2021–2023, the version "GFC-2023-v1.11", two references,
+  considerations, an empty `resolution` and `pixelSize` 30
 - **THEN** its scope page shows each of them, with "Resolución 30 × 30 m" and "Período de
   cobertura 2021–2023"
 

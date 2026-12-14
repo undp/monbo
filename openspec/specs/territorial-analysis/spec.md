@@ -1016,8 +1016,8 @@ free-text publication date. Its layer chips SHALL use the layer's full label ("G
 
 #### Scenario: A layer without source, references or considerations
 
-- **WHEN** the user opens the modal on a layer with coverage "Colombia", `pixelSize` 30 and no
-  source, update frequency, period, references or considerations
+- **WHEN** the user opens the modal on a layer with coverage "Colombia", an empty `resolution`, `pixelSize` 30
+  and no source, update frequency, period, references or considerations
 - **THEN** it shows "Cobertura", "Resolución" (30 × 30 m), "Versión del dataset" and "Fecha de
   publicación del dataset" (both "No informada por la fuente"), and no "Fuente", "Referencias",
   "Consideraciones" or "N/D"

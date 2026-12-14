@@ -5,8 +5,8 @@
 The app adds the period's years to an alias ("GFW" is shown "GFW 2021–2023"), so a
 trailing year is stripped from every alias, and the free texts `contentDate` and
 `publishDate`, which nothing reads any more, are deleted. The `resolution` text is kept
-and never touched. Each change is printed. An alias that would become empty, or still has a year elsewhere, is
-reported and left as it is. It is idempotent.
+and never touched. Each change is printed. An alias that would become empty, or still
+has a year elsewhere, is reported and left as it is. It is idempotent.
 """
 
 import argparse
