@@ -195,6 +195,12 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   // The Excel files without coordinates the last drop on method 1 left out
   const [excelWithoutCoordinates, setExcelWithoutCoordinates] = useState<File[]>([]);
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
+  // The lines belong to the country they were read for
+  const [linesCountry, setLinesCountry] = useState(country);
+  if (linesCountry !== country) {
+    setLinesCountry(country);
+    setExcelWithoutCoordinates([]);
+  }
   const excelInput = useRef<HTMLInputElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const attachingTo = useRef<UploadSource | null>(null);
@@ -499,8 +505,13 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     </Box>
   );
 
+  const removeEverything = () => {
+    setExcelWithoutCoordinates([]);
+    upload.removeAll();
+  };
+
   const askRemoveAll = () =>
-    sources.length > 1 ? setConfirmRemoveAll(true) : upload.removeAll();
+    sources.length > 1 ? setConfirmRemoveAll(true) : removeEverything();
 
   const removeAll =
     sources.length > 0 ? (
@@ -612,7 +623,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             title: t("common:farmsUpload:removeAllConfirm:confirm"),
             handler: () => {
               setConfirmRemoveAll(false);
-              upload.removeAll();
+              removeEverything();
             },
             variant: "contained",
             color: "error",

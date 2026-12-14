@@ -235,7 +235,7 @@ step shows, under option 1's drop zone, one warning line per such file with a bu
 "Usarlo en «Archivo geográfico + Excel»". The button selects option 3, focuses it and
 puts the file in its Excel zone: it waits there for the geo file, or is joined at
 once when option 3 already has one. The lines belong to option 1's last drop and show
-only while option 1 is selected. Such an Excel is almost always option 3's production
+only while option 1 is selected; "Quitar todos" and a change of country remove them. Such an Excel is almost always option 3's production
 data, so the step takes it there instead of rejecting it.
 
 **A file with any error uploads none of its farms.** The list keeps that rule and

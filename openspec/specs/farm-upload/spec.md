@@ -1124,7 +1124,7 @@ The button SHALL select method 3 ("Archivo geográfico + Excel"), move the keybo
 - when method 3 already has its geo file, the two files SHALL be added to the list as one source, joined by ID, as when both are dropped there;
 - when method 3's Excel zone already has another Excel, the moved file SHALL take its place.
 
-The lines SHALL belong to method 1's last drop that reached the step: the next such drop SHALL replace them, with none when that drop left no file out; pressing a line's button SHALL remove that line and keep the others; they SHALL show only while method 1 is selected, and SHALL be back when the user selects method 1 again. A file rejected by its type (a geo file on method 1) SHALL keep its existing notice and SHALL NOT get a line. A file the step stopped reading because the flow started over SHALL get neither the line nor the notice.
+The lines SHALL belong to method 1's last drop that reached the step: the next such drop SHALL replace them, with none when that drop left no file out; pressing a line's button SHALL remove that line and keep the others; they SHALL show only while method 1 is selected, and SHALL be back when the user selects method 1 again. "Quitar todos" that empties the list (confirmed in its dialog, or pressed with a single source) SHALL remove the lines, and cancelling its dialog SHALL keep them. A change of the selected country SHALL remove them too; opening the step with a country already selected SHALL NOT. A file rejected by its type (a geo file on method 1) SHALL keep its existing notice and SHALL NOT get a line. A file the step stopped reading because the flow started over SHALL get neither the line nor the notice.
 
 All texts SHALL be in `es` and `en`.
 
@@ -1147,6 +1147,26 @@ All texts SHALL be in `es` and `en`.
 
 - **WHEN** method 3's Excel zone holds `datos.xlsx` and the user presses the button for `fincas.xlsx`
 - **THEN** method 3's Excel zone holds `fincas.xlsx`
+
+#### Scenario: Removing everything clears the lines
+
+- **WHEN** a line "fincas.xlsx no tiene coordenadas." is shown and the user confirms "Quitar todos" with several sources, or presses it with a single source
+- **THEN** the line and its button are gone
+
+#### Scenario: Cancelling the removal keeps the lines
+
+- **WHEN** a line is shown, the user presses "Quitar todos" with several sources and cancels the dialog
+- **THEN** the line is still shown
+
+#### Scenario: Changing the country clears the lines
+
+- **WHEN** a line is shown and the selected country changes
+- **THEN** the line and its button are gone
+
+#### Scenario: The same country keeps the lines
+
+- **WHEN** a line is shown and the step renders again with the same selected country
+- **THEN** the line is still shown
 
 #### Scenario: Two files without coordinates
 

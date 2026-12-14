@@ -105,28 +105,34 @@ const renderStep = async (
 ) => {
   const i18n = await createTestI18n(language);
   const onSubmit = vi.fn();
-  const step = (
-    <FarmsUploadStep
-      variant="page"
-      upload={upload}
-      country="CO"
-      submitLabel="Validar polígonos"
-      onSubmit={onSubmit}
-      {...props}
-    />
-  );
-  render(
-    <I18nextProvider i18n={i18n}>
-      {context ? (
-        <DataContext.Provider value={makeDataContext(context)}>
-          {step}
-        </DataContext.Provider>
-      ) : (
-        step
-      )}
-    </I18nextProvider>
-  );
-  return { onSubmit };
+  const tree = (nextProps: typeof props) => {
+    const step = (
+      <FarmsUploadStep
+        variant="page"
+        upload={upload}
+        country="CO"
+        submitLabel="Validar polígonos"
+        onSubmit={onSubmit}
+        {...nextProps}
+      />
+    );
+    return (
+      <I18nextProvider i18n={i18n}>
+        {context ? (
+          <DataContext.Provider value={makeDataContext(context)}>
+            {step}
+          </DataContext.Provider>
+        ) : (
+          step
+        )}
+      </I18nextProvider>
+    );
+  };
+  const { rerender } = render(tree(props));
+  return {
+    onSubmit,
+    rerenderWith: (next: typeof props) => rerender(tree({ ...props, ...next })),
+  };
 };
 
 const method = (name: RegExp) => screen.getByRole("radio", { name });
@@ -775,6 +781,81 @@ describe("FarmsUploadStep", () => {
       expect(
         screen.getByRole("button", { name: "Use it in “Geo file + Excel”" })
       ).toBeTruthy();
+    });
+
+    describe("the lines after the list is emptied or the country changes", () => {
+      const LINE = "fincas.xlsx no tiene coordenadas.";
+      const withLine = async (sources: UploadSource[]) => {
+        const upload = uploadState(sources);
+        vi.mocked(upload.addExcelFiles).mockResolvedValue({
+          added: [],
+          withoutCoordinates: [new File(["x"], "fincas.xlsx")],
+        });
+        const view = await renderStep(upload);
+        await dropExcel(upload);
+        await screen.findByText(LINE);
+        return { upload, ...view };
+      };
+
+      it("drops them when several sources are removed and the dialog is confirmed", async () => {
+        const { upload } = await withLine([
+          excel([row("F1")]),
+          manual(row("F4")),
+        ]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+        fireEvent.click(
+          within(screen.getByRole("dialog", { name: "¿Quitar todos?" })).getByRole(
+            "button",
+            { name: "Quitar todos" }
+          )
+        );
+
+        expect(upload.removeAll).toHaveBeenCalledOnce();
+        expect(screen.queryByText(LINE)).toBeNull();
+        expect(screen.queryByRole("button", { name: NO_COORDINATES })).toBeNull();
+      });
+
+      it("drops them when a single source is removed at once", async () => {
+        const { upload } = await withLine([kmzMissingData()]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+
+        expect(upload.removeAll).toHaveBeenCalledOnce();
+        expect(screen.queryByText(LINE)).toBeNull();
+      });
+
+      it("keeps them when the dialog is cancelled", async () => {
+        const { upload } = await withLine([excel([row("F1")]), manual(row("F4"))]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+        fireEvent.click(
+          within(screen.getByRole("dialog", { name: "¿Quitar todos?" })).getByRole(
+            "button",
+            { name: "Cancelar" }
+          )
+        );
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+        expect(upload.removeAll).not.toHaveBeenCalled();
+        expect(screen.getByText(LINE)).toBeTruthy();
+      });
+
+      it("drops them when the country changes", async () => {
+        const { rerenderWith } = await withLine([]);
+
+        rerenderWith({ country: "EC" });
+
+        expect(screen.queryByText(LINE)).toBeNull();
+      });
+
+      it("keeps them while the country stays the same", async () => {
+        const { rerenderWith } = await withLine([]);
+
+        rerenderWith({ country: "CO" });
+
+        expect(screen.getByText(LINE)).toBeTruthy();
+      });
     });
 
     it("doesn't scroll when the drop listed nothing", async () => {
