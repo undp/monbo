@@ -131,8 +131,10 @@ Each country's `index.json` is a list with one entry per layer:
   discards the old results and recalculates them before showing the map or report.
   A layer created in the admin starts at `0`, before it has a raster. Missing means
   `1`.
-- **pixel_size**: Pixel size in meters, the layer's declared resolution. The analysis
-  doesn't use it: it measures each pixel from the raster's transform.
+- **pixel_size**: Pixel size in meters, the layer's declared resolution. The web
+  shows it as the layer's resolution ("30 × 30 m"); no free-text resolution is
+  stored. The analysis doesn't use it: it measures each pixel from the raster's
+  transform.
   Uploads and later edits must agree with the raster's measured pixel area within
   5% everywhere in the raster. For a geographic CRS (degrees) the cell area changes
   with latitude, so it is checked at the latitudes nearest to and farthest from the
@@ -192,7 +194,7 @@ baseline year's loss were counted ("2020–2023"), while GFW and TMF count loss 
 | Both dates | The two years, "2021–2023", or one year when both fall in the same year |
 | Only `periodStart` / only `periodEnd` | "Desde 2021" / "Hasta 2023" |
 | Years (`baseline` or `compared_against`) but no usable date | "Período de cobertura: no informado por la fuente" |
-| No years and no dates (a non-temporal category) | Its attributes' `contentDate`, or nothing |
+| No years and no dates (a non-temporal category) | Nothing ("—" in a table) |
 
 Only the year of each date is shown, and a date that isn't `yyyy-mm-dd` counts as
 unknown. The label never falls back to the analysis years: a layer with years and no
@@ -206,17 +208,32 @@ label appears in:
 - the report: under the layer's name in each farm sheet, in the methodology's layers
   table, and as a "Período de cobertura" row in each layer's scope and limits page;
 - the stage 2 layer picker, on each layer card. A label that isn't a year range
-  ("no informado…", a `contentDate`) is cut to the card's width and shows in full in
-  a tooltip;
+  ("no informado…") is cut to the card's width and shows in full in a tooltip;
 - the map legend of the results, as "Período de cobertura: 2021–2023", shown only for
   a layer with years (it replaced "Línea base de 2020 comparada con datos de 2023");
-- the layers table of the methodology page (`/documentation#layers`), with the
-  `contentDate` below it when that isn't already the label.
+- the layers table of the methodology page (`/documentation#layers`);
+- the admin's layers list, which shows the same period as the public app, not the
+  index years ("Vigente" / "Current" for a layer without years or dates in a
+  non-temporal category, "—" when nothing tells it, as for a layer whose category
+  doesn't resolve).
 
 A column or row that already says "Período" drops the "Período de cobertura:" prefix.
-The layer's alias keeps its own years ("GFW 2020-2023"), so it can differ from the
-period shown next to it. The admin's layer list still shows the index years, which
-are what its form edits.
+
+**A layer's short name is its alias plus its coverage years.** The alias stored in
+the attributes is the acronym alone ("GFW"), and the web composes the short name
+"<alias> <start year>–<end year>" from `periodStart` and `periodEnd` ("GFW 2021–2023";
+"GFW 2023" when both dates fall in the same year; the alias alone when either date is
+missing; the name when there is no alias). One helper writes it (`layerLabel` in
+`apps/web/src/utils/layerLabel.ts`, `"short"` style; the full style is
+"<name> (<short name>)"), and every view that names a layer goes through it: the
+results table, the map selector, the farm detail, the report, the Excel and GeoJSON
+headers, the methodology page, the layer details modal and the admin (its layers
+list and the delete confirmation). So the name and the period next to it can never
+disagree. **An alias never holds a year**: the API answers 422 to an alias with a
+four-digit year from 1900 to 2100 ("alias must not contain a year: the years come
+from the period"), and the admin form refuses it first ("Escribe solo la sigla: los
+años salen del período"). Aliases saved before this rule are cleaned by the
+[layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys).
 
 The report also compares `period_end` with the production date. For each layer of a
 temporal category, the farm sheet and the map pages compare it with the last day of the farm's production period
@@ -234,12 +251,12 @@ for both rather than a guessed one. The national layers carry the period their y
 give under [the rule below](#filling-coverage-periods-from-the-years), with
 `dataset_version` and `dataset_release_date` `null`:
 
-| Layer (flat id) | Years | Period |
-|---|---|---|
-| MAATE 2020-2022 (2) | 2020, 2022 | `2020-01-01` to `2022-12-31` |
-| IDEAM 2020-2023 (3) | 2020, 2023 | `2020-01-01` to `2023-12-31` |
-| MAATE 2020-2023 (4) | 2020, 2023 | `2020-01-01` to `2023-12-31` |
-| MOCUPP 2021-2022 (5) | 2021, 2022 | `2021-01-01` to `2022-12-31` |
+| Layer (flat id) | Years | Period | Short name |
+|---|---|---|---|
+| MAATE (2) | 2020, 2022 | `2020-01-01` to `2022-12-31` | MAATE 2020–2022 |
+| IDEAM (3) | 2020, 2023 | `2020-01-01` to `2023-12-31` | IDEAM 2020–2023 |
+| MAATE (4) | 2020, 2023 | `2020-01-01` to `2023-12-31` | MAATE 2020–2023 |
+| MOCUPP (5) | 2021, 2022 | `2021-01-01` to `2022-12-31` | MOCUPP 2021–2022 |
 
 These are an approximation from the years, not dates the sources published: a
 country's admin can replace them in the layer form, and no later release overwrites
@@ -254,11 +271,34 @@ only that layer: see "What the public app offers" in
 [Managing categories in the admin](#managing-categories-in-the-admin).
 
 The attributes files hold `name` and `alias` (required) plus the optional
-`coverage`, `source`, `resolution`, `contentDate`, `updateFrequency` and
-`publishDate`. Considerations are Markdown. These are free text per language: the
-attributes' `coverage` is the geographic coverage, not the period. `publishDate` is
-shown only in stage 2's layer details modal: the report doesn't print it, and prints
-the index's dataset version and release date instead.
+`coverage`, `source` and `updateFrequency`. Considerations are Markdown. These are
+free text per language: the attributes' `coverage` is the geographic coverage, not
+the period. **Each datum is stored once**, so the free texts that repeated an index
+field are gone:
+
+| Shown as | Comes from | No longer stored |
+|---|---|---|
+| Short name ("GFW 2021–2023") | `alias` (the acronym alone) + `period_start` / `period_end` | the years in the alias |
+| Coverage period ("2021–2023") | `period_start` / `period_end` | `contentDate` |
+| Resolution ("30 × 30 m", with the language's decimal separator) | `pixel_size` (`resolutionText` in `utils/layerLabel.ts`) | `resolution` |
+| Dataset release date | `dataset_release_date` | `publishDate` |
+
+`GET /maps` (`BaseMapData`) serves no `resolution`, `contentDate` or `publishDate`.
+The admin's `LayerAttributes` accepts only `name`, `alias`, `coverage`, `source` and
+`updateFrequency`, and answers 422 to any other key; `StoredAttributes` ignores the
+three old keys when a file still holds them. The
+[layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys) deletes them.
+
+**A layer's details show only what is known.** The stage 2 "Detalles de las capas"
+modal and each layer's scope and limits page in the report list the same rows, in
+this order, from one helper (`layerDetails` in `apps/web/src/utils/layerDetails.ts`):
+coverage, source, resolution, coverage period, update frequency, dataset version and
+dataset release date. An unknown coverage, source, resolution, period or update
+frequency is left out, never printed as "N/D". The dataset version and release date
+always show, as "No informada por la fuente" / "Not reported by the source" when
+`null`. Empty references and considerations are left out with their titles. The
+report's farm sheet prints no period line under a layer without a period, and its
+methodology's layers table prints "—" for an unknown source or period.
 
 ### Filling coverage periods from the years
 
@@ -332,6 +372,55 @@ What this means for a country's admin:
 - **A new raster year doesn't move the period.** A `period_end` already set is never
   overwritten, so after uploading a new GFW or TMF year, update the period end in the
   form as before (see [Managing layers in the admin](#managing-layers-in-the-admin)).
+
+### Cleaning layer texts (alias and obsolete keys)
+
+Layer texts saved before the [one-datum-once rule](#the-index) still hold an alias with
+years ("GFW 2020-2023") and the free texts `resolution`, `contentDate` and
+`publishDate`. Left there, the web would print "GFW 2020-2023 2021–2023", and the
+admin would refuse to save the layer until its alias loses its years. One idempotent
+command cleans them (`app/modules/layers/layer_texts.py`, on a share through
+`layers-ops.sh`):
+
+- **The alias loses its trailing years**: "GFW 2020-2023" → "GFW", "MOCUPP 2021-2022"
+  → "MOCUPP", also with a single year, an en or em dash, a slash or parentheses
+  ("X (2020–2023)" → "X").
+- **`resolution`, `contentDate` and `publishDate` are deleted.** The other keys stay,
+  in their order.
+- **It warns and changes nothing** for an alias that is only years (it would become
+  empty), that still holds a year elsewhere ("GFW 2020 v2"), or that isn't text. The
+  layer's admin fixes those in `/admin`.
+- **It touches only the attributes files**, in `es` and `en`, of every layer of the
+  index (tombstones skipped). It never writes `index.json`. A second run changes
+  nothing.
+
+```sh
+# in apps/api, on a local layers root (flat or per-country)
+uv run python -m app.modules.layers.layer_texts --root <dir> --dry-run
+uv run python -m app.modules.layers.layer_texts --root <dir>
+
+# on an environment's share, every registered country
+tools/layers-ops/layers-ops.sh <env> texts --dry-run
+tools/layers-ops/layers-ops.sh <env> texts
+tools/layers-ops/layers-ops.sh <env> texts unlock CO/metadata/attributes/es/gfw.json   # only after an interrupted run
+```
+
+Each change is one line with the country, the layer id, the language and the field
+(`CO 0 es alias: 'GFW 2020-2023' -> 'GFW'`, `CO 0 es contentDate: removed (was '…')`;
+the flat layout shows `-` as the country), and a warning starts with `Warning:`.
+`--dry-run` prints the same lines and writes nothing. The Git-tracked files
+(`apps/api/app/maps/metadata/attributes/{es,en}/*.json`) are already clean, and
+`tests/modules/layers/test_layer_texts.py` keeps them so, so a new share seeded from
+Git needs no run.
+
+On a share, it uploads only the attributes files that changed, each under a lease and
+only if nobody saved it since the download, like the
+[coverage periods command](#filling-coverage-periods-from-the-years). A file an admin
+saved meanwhile, or one still leased, is reported (`<path>: not uploaded. …`) and
+skipped, the others go on, and the command fails: run it again. A run killed
+mid-upload can leave a lease on one file: after checking that no `texts` command is
+running, `texts unlock <path>` breaks it. When to run it is in
+[suggested_deployment.md](suggested_deployment.md#layer-texts-before-the-deploy).
 
 ## Categories
 
@@ -530,8 +619,8 @@ moves the hatching from the `1`s to the `0`s. The Categories page's cards state 
 polarity the same way. Below its generic "0 outside, 1 inside" text, a layer's Raster
 section says, for the layer's saved category, what to paint with `1` and how nodata
 counts under its polarity; when the category doesn't resolve, only the generic text
-shows. The layer form shows the baseline and
-comparison years only for a temporal category and sends them as `null` otherwise.
+shows. The layer form shows the forest baseline and
+last loss years only for a temporal category and sends them as `null` otherwise.
 The layers list and the layer editor say why an enabled layer isn't public
 (`category_issue`, a disabled category, `layer_issue`) and how to fix it. Rejected
 entries of `categories.json` are reported on the Categories page but repaired on the
@@ -1324,7 +1413,13 @@ farm columns of the country's generated method 1 template: `exportColumns` in
 - **The columns only the export has** come after the template's, as before: the
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
-  analysed layer.
+  analysed layer, headed "<category> · <short name> — % hallazgo" and
+  "… — Resultado" ("Deforestación · GFW 2021–2023 — % hallazgo"; the short name is
+  the [alias with the coverage years](#the-index)). When two layers would get the same
+  header (the same category, acronym and period), each name ends with " #<layer id>"
+  ("Deforestación · MAATE #2 — % hallazgo"), so no column repeats and no GeoJSON
+  property is overwritten; the other layers' headers don't change
+  (`layerResultColumns` in `utils/layerCategories.ts`).
 - **The results comment** (stage 2 only, see "Result comments in the downloads" in
   `docs/architecture.md`) is one last column of `step2-results.xlsx`, after the
   columns an upload reads and the layer columns, headed
@@ -1652,6 +1747,17 @@ The admin shows and changes only that country's layers. Then:
   metadata in both languages. It belongs to your country, and starts unpublished and
   without a raster. The category must be enabled. A temporal category needs both
   years; any other takes none.
+- **Each datum is asked once.** The years are "Año de línea base del bosque" /
+  "Forest baseline year" (`baseline`: the reference forest, 2020 for the EUDR, so only
+  later loss counts) and "Último año de pérdida" / "Last loss year"
+  (`compared_against`), each with that explanation under it; the period the app shows
+  comes from the period start and end, not from them. The texts per language are
+  name, alias, coverage, source and update frequency, plus the considerations: no
+  resolution (it comes from the pixel size), no content date (the period) and no
+  publication date (the dataset release date). The alias field asks for the acronym
+  alone ("GFW"; the app shows "GFW 2021–2023") and refuses a year before saving
+  ("Escribe solo la sigla: los años salen del período"), as the API does (see
+  [The index](#the-index)).
 - **Upload its raster**, in the Raster section of the layer's page: choose the file,
   then "Upload and validate". The section shows each phase (uploading, validating
   pixels, converting) and can cancel it. The layer keeps its current raster until

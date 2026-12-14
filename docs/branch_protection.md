@@ -219,6 +219,10 @@ country and layer, then run `tools/layers-ops/layers-ops.sh <env> periods`, and
 `periods unlock CC` if an interrupted run left a lease on a country's index. The
 checklist is in
 [suggested_deployment.md](suggested_deployment.md#coverage-periods-at-every-release).
+The release that makes a layer's alias the acronym alone adds one more, **before** each
+deploy rather than after it: `tools/layers-ops/layers-ops.sh <env> texts --dry-run`,
+then `texts`, on `dev` before its merge into `dev` and on `prod` before the merge into
+`main` ([suggested_deployment.md](suggested_deployment.md#layer-texts-before-the-deploy)).
 
 ## How to apply it
 
