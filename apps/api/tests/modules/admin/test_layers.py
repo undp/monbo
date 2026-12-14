@@ -85,8 +85,8 @@ def layer_body(**overrides):
         "compared_against": 2024,
         "references": ["https://example.org/layer"],
         "attributes": {
-            "en": {"name": "New layer", "alias": "NEW 2020-2024", "source": "Test"},
-            "es": {"name": "Capa nueva", "alias": "NUEVA 2020-2024"},
+            "en": {"name": "New layer", "alias": "NEW", "source": "Test"},
+            "es": {"name": "Capa nueva", "alias": "NUEVA"},
         },
         "considerations": {"en": "## Notes", "es": "## Notas"},
     }
@@ -164,12 +164,12 @@ def test_create_assigns_the_next_id_and_starts_disabled(layers, client, admin_he
     assert layer["version"] == 0  # the first raster makes it 1
     assert layer["raster_filename"] is None
     assert layer["has_raster"] is False
-    assert layer["attributes"]["es"]["alias"] == "NUEVA 2020-2024"
+    assert layer["attributes"]["es"]["alias"] == "NUEVA"
     assert layer["considerations"] == {"en": "## Notes", "es": "## Notas"}
 
     root = layers.root / "metadata"
     stored = json.loads((root / "attributes" / "en" / "layer-6.json").read_text())
-    assert stored == {"name": "New layer", "alias": "NEW 2020-2024", "source": "Test"}
+    assert stored == {"name": "New layer", "alias": "NEW", "source": "Test"}
     assert (root / "considerations" / "es" / "layer-6.md").read_text() == "## Notas\n"
     entry = json.loads(layers.store.index_path.read_text())[-1]
     assert entry["baseline"] == "2020"  # stored like the existing entries
@@ -243,6 +243,22 @@ def test_ids_are_numbered_within_the_country(
                 "es": {"name": "Nueva", "alias": ""},
             }
         },
+        {
+            "attributes": {
+                "en": {"name": "New layer", "alias": "NEW"},
+                "es": {"name": "Capa nueva", "alias": "NUEVA 2021-2023"},
+            }
+        },
+        {
+            "attributes": {
+                "en": {
+                    "name": "New layer",
+                    "alias": "NEW",
+                    "resolution": "30 x 30 meters",
+                },
+                "es": {"name": "Capa nueva", "alias": "NUEVA"},
+            }
+        },
         {"enabled": True},  # not settable here
         {"category_id": None},
         {"category_id": "Protected Areas"},
@@ -268,6 +284,58 @@ def test_invalid_layers_are_rejected_and_nothing_is_written(
     assert not list(layers.root.rglob("layer-*"))
 
 
+def test_the_alias_year_refusal_says_why(layers, client, admin_headers):
+    body = layer_body()
+    body["attributes"]["es"]["alias"] = " GFW 2023 "
+
+    response = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert response.status_code == 422
+    assert (
+        "alias must not contain a year: the years come from the period" in response.text
+    )
+
+
+def test_an_acronym_with_digits_that_arent_a_year_is_accepted(
+    layers, client, admin_headers
+):
+    body = layer_body()
+    body["attributes"]["en"]["alias"] = "Sentinel-2"
+    body["attributes"]["es"]["alias"] = "MapBiomas C9"
+
+    response = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert response.status_code == 201
+
+
+def test_the_listing_drops_the_old_attribute_keys(layers, client, admin_headers):
+    layers.write_attributes(
+        "es",
+        "gfw.json",
+        {
+            "name": "GFW es",
+            "alias": "GFW",
+            "contentDate": "2026",
+            "resolution": "30 x 30 metros",
+            "publishDate": "2024",
+        },
+    )
+
+    gfw = next(
+        layer
+        for layer in client.get("/admin/layers", headers=admin_headers).json()
+        if layer["id"] == 0
+    )
+
+    assert set(gfw["attributes"]["es"]) == {
+        "name",
+        "alias",
+        "coverage",
+        "source",
+        "updateFrequency",
+    }
+
+
 def test_concurrent_creates_get_distinct_ids(layers):
     body = LayerInput.model_validate(layer_body())
     session = Session(0, 0, "CO", "0" * 16)
@@ -286,8 +354,8 @@ def test_edit_updates_metadata_in_place(layers, client, admin_headers):
     body = layer_body(
         baseline=2021,
         attributes={
-            "en": {"name": "Global Forest Watch", "alias": "GFW 2021-2024"},
-            "es": {"name": "Global Forest Watch", "alias": "GFW 2021-2024"},
+            "en": {"name": "Global Forest Watch", "alias": "GFW"},
+            "es": {"name": "Global Forest Watch", "alias": "GFW"},
         },
         considerations={"en": "new en notes", "es": "nuevas notas"},
     )
@@ -309,7 +377,7 @@ def test_edit_updates_metadata_in_place(layers, client, admin_headers):
     public = TestClient(create_app()).get("/maps?language=es").json()
     gfw = next(layer for layer in public if layer["id"] == 0)
     assert gfw["considerations"] == "nuevas notas"
-    assert gfw["alias"] == "GFW 2021-2024"
+    assert gfw["alias"] == "GFW"
     assert gfw["baseline"] == 2021
     assert gfw["pixelSize"] == 30
 

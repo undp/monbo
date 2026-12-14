@@ -68,7 +68,7 @@ MAPS_MOCK_DATA = [
 
 ATTRIBUTES_MOCK_DATA = {
     "name": "Global Forest Watch",
-    "alias": "GFW 2020-2023",
+    "alias": "GFW",
     "coverage": (
         "Superficie terrestre global (excluyendo la Antártida y otras "
         "islas del Ártico)"
@@ -91,7 +91,7 @@ EXPECTED_MAPS_DATA = [
     {
         "id": 0,
         "name": "Global Forest Watch",
-        "alias": "GFW 2020-2023",
+        "alias": "GFW",
         "baseline": 2020,
         "comparedAgainst": 2023,
         "coverage": (
@@ -102,10 +102,7 @@ EXPECTED_MAPS_DATA = [
             "https://glad.earthengine.app/view/global-forest-change#bl=off;"
             "old=off;dl=1;lon=20;lat=10;zoom=3;"
         ),
-        "resolution": "30 x 30 metros",
-        "contentDate": "Cambio forestal mundial entre 2000 y 2023",
         "updateFrequency": "Anual",
-        "publishDate": "2024",
         "references": [
             "https://glad.earthengine.app/view/global-forest-change#bl=off;"
             "old=off;dl=1;lon=20;lat=10;zoom=3;"

@@ -20,15 +20,18 @@ class BaseMapData(BaseModel):
 
     id: int
     name: str | None
-    alias: str | None
+    alias: str | None = Field(
+        description=(
+            "The layer's short name or acronym, without years: the web adds the "
+            'coverage period\'s years (GFW → "GFW 2021–2023"). null when the '
+            "language's attributes are missing."
+        )
+    )
     baseline: int | None
     comparedAgainst: int | None
     coverage: str | None
     source: str | None
-    resolution: str | None
-    contentDate: str | None
     updateFrequency: str | None
-    publishDate: str | None
     periodStart: str | None = Field(
         description=(
             "First day of the changes the layer counts, ISO yyyy-mm-dd. "

@@ -36,6 +36,7 @@ from app.modules.layers.categories import (
     YEAR_MIN,
     CategoryIssue,
     LayerIssue,
+    alias_year_problem,
     period_problem,
     stored_date,
     years_problem,
@@ -59,10 +60,15 @@ class LayerAttributes(_Strict):
     alias: str = Field(min_length=1, max_length=100)
     coverage: str | None = SHORT_TEXT
     source: str | None = SHORT_TEXT
-    resolution: str | None = SHORT_TEXT
-    contentDate: str | None = SHORT_TEXT
     updateFrequency: str | None = SHORT_TEXT
-    publishDate: str | None = SHORT_TEXT
+
+    @field_validator("alias")
+    @classmethod
+    def _alias_is_the_acronym(cls, value: str) -> str:
+        problem = alias_year_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
 
 
 class LocalizedAttributes(_Strict):
@@ -171,10 +177,7 @@ class StoredAttributes(BaseModel):
     alias: str | None = None
     coverage: str | None = None
     source: str | None = None
-    resolution: str | None = None
-    contentDate: str | None = None
     updateFrequency: str | None = None
-    publishDate: str | None = None
 
 
 class AdminLayer(BaseModel):

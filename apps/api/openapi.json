@@ -499,6 +499,7 @@
                 "type": "null"
               }
             ],
+            "description": "The layer's short name or acronym, without years: the web adds the coverage period's years (GFW → \"GFW 2021–2023\"). null when the language's attributes are missing.",
             "title": "Alias"
           },
           "availableCountriesCodes": {
@@ -545,17 +546,6 @@
               }
             ],
             "title": "Considerations"
-          },
-          "contentDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
           },
           "country": {
             "anyOf": [
@@ -646,34 +636,12 @@
             "title": "Pixelsize",
             "type": "number"
           },
-          "publishDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishdate"
-          },
           "references": {
             "items": {
               "type": "string"
             },
             "title": "References",
             "type": "array"
-          },
-          "resolution": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolution"
           },
           "source": {
             "anyOf": [
@@ -710,10 +678,7 @@
           "comparedAgainst",
           "coverage",
           "source",
-          "resolution",
-          "contentDate",
           "updateFrequency",
-          "publishDate",
           "periodStart",
           "periodEnd",
           "datasetVersion",
@@ -2664,18 +2629,6 @@
             "title": "Alias",
             "type": "string"
           },
-          "contentDate": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
-          },
           "coverage": {
             "anyOf": [
               {
@@ -2693,30 +2646,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "publishDate": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishdate"
-          },
-          "resolution": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolution"
           },
           "source": {
             "anyOf": [
@@ -3659,17 +3588,6 @@
             ],
             "title": "Alias"
           },
-          "contentDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
-          },
           "coverage": {
             "anyOf": [
               {
@@ -3691,28 +3609,6 @@
               }
             ],
             "title": "Name"
-          },
-          "publishDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishdate"
-          },
-          "resolution": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resolution"
           },
           "source": {
             "anyOf": [
@@ -3742,10 +3638,7 @@
           "alias",
           "coverage",
           "source",
-          "resolution",
-          "contentDate",
-          "updateFrequency",
-          "publishDate"
+          "updateFrequency"
         ],
         "title": "StoredAttributes",
         "type": "object"
@@ -5893,7 +5786,7 @@
     },
     "/maps": {
       "get": {
-        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: Short name or reference (e.g., \"GFW 2020-2023\")\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - resolution: Spatial resolution (e.g., \"30 x 30 meters\")\n    - contentDate: Period covered by the data\n    - updateFrequency: How often the data is updated\n    - publishDate: When the map data was published/released\n    - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd\n      (None when unknown)\n    - periodEnd: Last day of the changes the layer counts (None likewise)\n    - datasetVersion: The source dataset's version as its provider names it\n      (None when unknown)\n    - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd\n      (None when unknown)\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
+        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: The layer's acronym, without years (e.g., \"GFW\"): the web adds\n      the coverage period's years\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - updateFrequency: How often the data is updated\n    - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd\n      (None when unknown)\n    - periodEnd: Last day of the changes the layer counts (None likewise)\n    - datasetVersion: The source dataset's version as its provider names it\n      (None when unknown)\n    - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd\n      (None when unknown)\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
         "operationId": "get_maps_maps_get",
         "parameters": [
           {
