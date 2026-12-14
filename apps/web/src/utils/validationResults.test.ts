@@ -14,7 +14,6 @@ import {
   defaultValidationTab,
   parseValidationTab,
   reconcileManualValidations,
-  validationTabOf,
   withFarmStatus,
   withoutFarm,
 } from "./validationResults";
@@ -88,7 +87,6 @@ describe("farmValidationViews", () => {
 
     expect(view.kind).toBe("geometryError");
     expect(countsInKpi(view, "error")).toBe(true);
-    expect(validationTabOf(view)).toBe("inconsistent");
   });
 
   it("lists every overlap of a farm, seen from that farm", () => {
@@ -136,7 +134,6 @@ describe("country alerts", () => {
 
     expect(view.countryAlert).toEqual(outside("A"));
     expect(view.kind).toBe("ready");
-    expect(validationTabOf(view)).toBe("valid");
     expect(countsInKpi(view, "ready")).toBe(true);
     expect(countsInKpi(view, "overlap")).toBe(false);
     expect(countsInKpi(view, "error")).toBe(false);
@@ -435,26 +432,20 @@ describe("the summary cards and the tabs", () => {
     expect(idsOf("error")).toEqual(["C"]);
   });
 
-  it("puts a farm in the inconsistent tab only while it is not valid", () => {
-    expect(views.map(validationTabOf)).toEqual([
-      "valid",
-      "inconsistent",
-      "inconsistent",
-      "valid",
-    ]);
-  });
-
-  it("reads only the tabs of the URL", () => {
-    expect(parseValidationTab("valid")).toBe("valid");
-    expect(parseValidationTab("inconsistent")).toBe("inconsistent");
-    ["overlap", "ready", "all", null].forEach((value) =>
+  it("reads only the three tabs of the URL", () => {
+    ["ready", "overlap", "error"].forEach((value) =>
+      expect(parseValidationTab(value)).toBe(value)
+    );
+    ["valid", "inconsistent", "x", null].forEach((value) =>
       expect(parseValidationTab(value)).toBeNull()
     );
   });
 
-  it("opens on the inconsistent tab only when there is an inconsistent farm", () => {
-    expect(defaultValidationTab(views)).toBe("inconsistent");
-    expect(defaultValidationTab([views[0], views[3]])).toBe("valid");
+  it("opens on overlap, else on error, else on ready", () => {
+    expect(defaultValidationTab(views)).toBe("overlap");
+    expect(defaultValidationTab([views[0], views[2], views[3]])).toBe("error");
+    expect(defaultValidationTab([views[0], views[3]])).toBe("ready");
+    expect(defaultValidationTab([])).toBe("ready");
   });
 });
 
@@ -489,16 +480,29 @@ describe("countByKind", () => {
 });
 
 describe("countByTab", () => {
-  it("counts each farm once, whatever its overlaps", () => {
-    const farms = ["A", "B", "C", "N", "D"].map((id) => makeFarm({ id }));
+  it("counts each tab like its card", () => {
+    const ids = ["R1", "R2", "O", "E", "B"];
     const views = farmValidationViews(
-      farms,
+      ids.map((id) => makeFarm({ id })),
       results(
-        { A: "NOT_VALID", B: "NOT_VALID", C: "NOT_VALID", N: "VALID", D: "VALID_MANUALLY" },
-        [overlap("A", "B"), overlap("A", "C")]
+        {
+          R1: "VALID",
+          R2: "VALID_MANUALLY",
+          O: "NOT_VALID",
+          E: "NOT_VALID",
+          B: "NOT_VALID",
+        },
+        [overlap("O", "B"), invalid("E"), invalid("B")]
       )
     );
 
-    expect(countByTab(views)).toEqual({ valid: 2, inconsistent: 3 });
+    const counts = countByTab(views);
+
+    expect(counts).toEqual({ ready: 2, overlap: 2, error: 2 });
+    expect(counts).toEqual({
+      ready: views.filter((view) => countsInKpi(view, "ready")).length,
+      overlap: views.filter((view) => countsInKpi(view, "overlap")).length,
+      error: views.filter((view) => countsInKpi(view, "error")).length,
+    });
   });
 });

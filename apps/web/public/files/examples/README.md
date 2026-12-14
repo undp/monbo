@@ -48,18 +48,25 @@ NEXT_PUBLIC_DOWNLOAD_GEOJSON_URL="${SAMPLE_REPORTS_API_URL:?}/download-geojson" 
 pnpm dev
 ```
 
+The API needs the Git-tracked layers (`app/maps`, with its rasters pulled). In a worktree
+or a fresh checkout whose `.env` was copied from another one, `MAPS_ROOT` may point at a
+local layers folder that isn't there: start the API with `MAPS_ROOT=app/maps` in front
+of the command above.
+
 Then, for each language:
 
 1. Open the start page in that language (`/` or `/en`), choose **Costa Rica** and press
-   step 1.
+   the step 1 card: it opens stage 1's upload (`/polygons-validation/upload-data`)
+   directly, with no need to press "Empezar en Costa Rica".
 2. With Costa Rica selected and its default fields, download "Ver ejemplo" (or "See
-   example") from the Excel card, upload it in that option and validate the polygons.
-3. Press "Continuar" to go to stage 2, tick every layer (GFW, TMF and MOCUPP) and press
-   "Analizar".
-4. Press "Continuar" in the next-stage card. The report page starts with every polygon
+   example") from the Excel method, upload it in that method and press "Validar
+   polígonos".
+3. Press "Analizar N polígonos" in the step footer to go to stage 2's layers, tick every
+   layer (GFW, TMF and MOCUPP) and press "Analizar".
+4. Press "Ir al reporte" in the step footer. The report page starts with every polygon
    and every layer selected: keep them.
-5. Press "Generar vista previa", then "Descargar", choose "Un PDF con todo" and press
-   "Descargar PDF".
+5. Press "Generar vista previa", then "Descargar reporte", choose "Un PDF con todo" and
+   press "Descargar PDF".
 6. Save the file as `es/ejemplo-reporte.pdf` (or `en/example-report.pdf`).
 7. Check that no farm map has a satellite photo behind it (they show a plain dark
    green background) and that no page mentions Google Maps: the satellite caption is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/test/contrast";
-import { FLOW_COLORS } from "./flowStyles";
+import { FLOW_COLORS, STEPPER_ENTRANCE } from "./flowStyles";
 
 const MIN_RATIO = 4.5;
 
@@ -28,5 +28,12 @@ describe("FLOW_COLORS text contrast", () => {
 
   it("warn meets 4.5:1 on its background and on white", () => {
     expectContrast("warn", ["warnBackground", "white"]);
+  });
+});
+
+describe("STEPPER_ENTRANCE", () => {
+  it("ends every stage and bar within 400 ms", () => {
+    const last = Math.max(...STEPPER_ENTRANCE.stageDelays, ...STEPPER_ENTRANCE.barDelays);
+    expect(last + STEPPER_ENTRANCE.seconds).toBeLessThan(0.4);
   });
 });

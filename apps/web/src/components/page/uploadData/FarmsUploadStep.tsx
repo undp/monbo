@@ -128,6 +128,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const [pairGeo, setPairGeo] = useState<File | null>(null);
   const [pairExcel, setPairExcel] = useState<File | null>(null);
   const excelInput = useRef<HTMLInputElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const attachingTo = useRef<UploadSource | null>(null);
 
   const { sources, reading, addGeoFileWithExcel } = upload;
@@ -305,11 +306,28 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const current = METHODS.find(({ key }) => key === method) ?? METHODS[0];
   const methodKey = `common:farmsUpload:cards:${method}`;
 
+  const handleMethodKeyDown = (event: React.KeyboardEvent) => {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const index = METHODS.findIndex(({ key }) => key === method);
+    const next = (index + step + METHODS.length) % METHODS.length;
+    setMethod(METHODS[next].key);
+    groupRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  };
+
   const picker = (
     <Box sx={{ opacity: disabled ? 0.5 : 1 }}>
       <Box
-        role="group"
+        ref={groupRef}
+        role="radiogroup"
         aria-label={t("common:farmsUpload:methodsTitle")}
+        onKeyDown={handleMethodKeyDown}
         sx={{
           display: "grid",
           gap: 1.5,

@@ -24,7 +24,7 @@ The report and the exports SHALL classify each farm's result for a layer with th
 
 ### Requirement: The cover shows no results
 
-The report's cover SHALL show, across its top, the start page's aerial image with the caption "Imagen referencial · no corresponde a los polígonos analizados" / "Illustrative image · not the analysed polygons", and over that image, at the top left, Monbo's white logo, a separator and UNDP's logo (the "PNUD" logo in Spanish, the "UNDP" one in English), and at the top right "ANÁLISIS N° <ID>" / "ANALYSIS NO. <ID>", with the analysis ID printed as it is (lower case). Below the image, a navy block SHALL be titled "Reporte de análisis territorial" / "Territorial analysis report", SHALL list each category of the selected layers with its name, colour and number of selected layers ("This report includes"), and SHALL end in one row of data, each value under its label: the association, the country of origin, the date and time the analysis ran in the browser's time zone with its UTC offset ("Fecha del análisis" / "Analysis date"), and the Monbo version that `GET /config` reported ("Versión de Monbo" / "Monbo version"). An association or a country that is empty SHALL be left out of the row. The association SHALL also be left out when the country's `association` upload field is not in the report (see "The report follows the country's upload fields"). The cover SHALL NOT show any custom upload field. The cover SHALL NOT show the date the PDF was generated, SHALL NOT have a footer, a page number, an index of the report's sections or the number of polygons, and SHALL NOT show any percentage, result class, result label or results box.
+The report's cover SHALL show, across its top, an aerial photo of forest and a river with no polygon, line or mark drawn on it (the flow header's photo, cropped to 2:1), with no caption, and over that photo, at the top left, Monbo's white logo, a separator and UNDP's logo (the "PNUD" logo in Spanish, the "UNDP" one in English). Below the photo, a navy block SHALL open with the analysis ID (see `report-generation`, "Every page of the report names its analysis"), SHALL be titled "Reporte de análisis territorial" / "Territorial analysis report", SHALL list each category of the selected layers with its name, colour and number of selected layers ("This report includes"), and SHALL end in one row of data, each value under its label: the association, the country of origin, the date and time the analysis ran in the browser's time zone with its UTC offset ("Fecha del análisis" / "Analysis date"), and the Monbo version that `GET /config` reported ("Versión de Monbo" / "Monbo version"). An association or a country that is empty SHALL be left out of the row. The association SHALL also be left out when the country's `association` upload field is not in the report (see "The report follows the country's upload fields"). The cover SHALL NOT show any custom upload field. The cover SHALL NOT show the date the PDF was generated, SHALL NOT have a footer, a page number, an index of the report's sections or the number of polygons, and SHALL NOT show any percentage, result class, result label or results box. The cover's photo SHALL be a JPEG of at most 120 KB, since every PDF of a large report's ZIP embeds it.
 
 #### Scenario: CO with three categories
 
@@ -39,12 +39,17 @@ The report's cover SHALL show, across its top, the start page's aerial image wit
 #### Scenario: Analysis run on the cover
 
 - **WHEN** the analysis ran on 2026-12-01 at 14:32 in Bogotá (UTC−05:00) with ID `3f0c…`, `GET /config` reports Monbo `2.1.0`, and the PDF is generated the next day
-- **THEN** the cover's top right reads "ANÁLISIS N° 3f0c…", its data row shows "1 dic 2026, 14:32 (UTC-05:00)" under "FECHA DEL ANÁLISIS" and "2.1.0" under "VERSIÓN DE MONBO", and not the next day's date
+- **THEN** the navy block's first line reads "ID DE ANÁLISIS 3f0c…", its data row shows "1 dic 2026, 14:32 (UTC-05:00)" under "FECHA DEL ANÁLISIS" and "2.1.0" under "VERSIÓN DE MONBO", and not the next day's date
 
 #### Scenario: English cover
 
 - **WHEN** the same report is generated in English
-- **THEN** the top right reads "ANALYSIS NO. 3f0c…", the cover shows the "UNDP" logo, the image caption reads "Illustrative image · not the analysed polygons", and the analysis date reads "1 Dec 2026, 14:32 (UTC-05:00)"
+- **THEN** the navy block's first line reads "ANALYSIS ID 3f0c…", the cover shows the "UNDP" logo, and the analysis date reads "1 Dec 2026, 14:32 (UTC-05:00)"
+
+#### Scenario: No polygons and no caption on the photo
+
+- **WHEN** a report is generated in Spanish or in English
+- **THEN** the cover's photo shows no polygon, and the cover reads neither "Imagen referencial" nor "Illustrative image"
 
 #### Scenario: Association disabled
 

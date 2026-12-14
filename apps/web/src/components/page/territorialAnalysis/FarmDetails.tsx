@@ -43,6 +43,7 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
   const { category, rule, layer } = useLayerReading(selectedMapId);
   const { fields } = useUploadFields();
   const scale = layer ? resultScale(farm, layer) : null;
+  const isPoint = farm.polygon.type === "point";
 
   const layerValue =
     territorialAnalysisResults
@@ -77,7 +78,9 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
     {
       key: "result",
       label: `${t("territorialAnalysis:results.layerResult")} (${selectedMapAlias}):`,
-      values: textValue(layerResultText(layerValue, category, t, i18n.language, scale)),
+      values: textValue(
+        layerResultText(layerValue, category, t, i18n.language, scale, isPoint)
+      ),
       color: getResultChipColor(layerValue, rule, scale),
       bold: true,
     },

@@ -110,6 +110,8 @@ const LayerCategoryCell: React.FC<{
   );
 };
 
+const CATEGORY_CELL_SX = { whiteSpace: "nowrap" } as const;
+
 export const AdminLayersPageContent: React.FC = () => {
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
@@ -279,7 +281,7 @@ export const AdminLayersPageContent: React.FC = () => {
                           {layerText(layer, "alias", language)}
                         </Box>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={CATEGORY_CELL_SX}>
                         <LayerCategoryCell layer={layer} categories={categories} />
                       </TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>

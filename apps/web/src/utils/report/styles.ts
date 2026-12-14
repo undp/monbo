@@ -43,14 +43,6 @@ export const styles = StyleSheet.create({
     backgroundColor: COVER_NAVY,
     opacity: 0.35,
   },
-  coverImageCaption: {
-    position: "absolute",
-    bottom: 8,
-    right: 36,
-    fontSize: 8,
-    fontWeight: 400,
-    opacity: 0.85,
-  },
   coverTopBar: {
     position: "absolute",
     top: 28,

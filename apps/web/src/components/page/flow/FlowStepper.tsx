@@ -14,12 +14,14 @@ import {
   type FlowStage,
   type FlowStageView,
 } from "@/utils/flowStages";
-import { FLOW_COLORS, HEADING_FONT, REDUCED_MOTION, fill, rise } from "./flowStyles";
-
-// Entrance delays, in seconds: the stages one after another, each bar after the
-// stage before it.
-const STAGE_DELAYS = [0.05, 0.35, 0.65];
-const BAR_DELAYS = [0.25, 0.55];
+import {
+  FLOW_COLORS,
+  HEADING_FONT,
+  REDUCED_MOTION,
+  STEPPER_ENTRANCE,
+  fill,
+  rise,
+} from "./flowStyles";
 
 const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = ({
   stage,
@@ -82,7 +84,7 @@ const ProgressBar: React.FC<{ value: number; delay: number }> = ({ value, delay 
         width: `${value * 100}%`,
         backgroundColor: FLOW_COLORS.leaf,
         transformOrigin: "left",
-        animation: `${fill} 0.5s ease ${delay}s both`,
+        animation: `${fill} ${STEPPER_ENTRANCE.seconds}s ease-out ${delay}s both`,
         [REDUCED_MOTION]: { animation: "none" },
       }}
     />
@@ -181,12 +183,12 @@ export const FlowStepper: React.FC = () => {
             return (
               <Fragment key={stage}>
                 {index > 0 && (
-                  <ProgressBar value={progress[index - 1]} delay={BAR_DELAYS[index - 1]} />
+                  <ProgressBar value={progress[index - 1]} delay={STEPPER_ENTRANCE.barDelays[index - 1]} />
                 )}
                 <Box
                   component="li"
                   sx={{
-                    animation: `${rise} 0.45s ease ${STAGE_DELAYS[index]}s both`,
+                    animation: `${rise} ${STEPPER_ENTRANCE.seconds}s ease-out ${STEPPER_ENTRANCE.stageDelays[index]}s both`,
                     [REDUCED_MOTION]: { animation: "none" },
                   }}
                 >

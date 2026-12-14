@@ -26,7 +26,12 @@ import {
   takeOverOnLanguageChange,
 } from "@/utils/languageChange";
 import { apiRefusalReason, describeValidationError } from "./adminErrors";
-import { categoryName, layerCategoryFor } from "./adminLayerText";
+import {
+  adminLanguage,
+  adminLayerText as layerText,
+  categoryName,
+  layerCategoryFor,
+} from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { LayerForm, Section } from "./LayerForm";
 import { LayerVisibilityAlert } from "./LayerVisibilityNotice";
@@ -177,15 +182,19 @@ export const AdminLayerEditorPageContent: React.FC<Props> = ({ layerId }) => {
     () => openSnackbar({ message: t("admin:form:errors:invalid"), type: "warning" })
   );
 
+  const language = adminLanguage(i18n.language);
   const title = isNew
     ? t("admin:form:createTitle")
-    : t("admin:form:editTitle", { id: layerId });
+    : layer
+      ? t("admin:form:editTitle", { name: layerText(layer, "name", language), ...AS_TEXT })
+      : t("admin:form:editLayer");
+  const subtitle = isNew ? undefined : t("admin:form:layerId", { id: layerId });
 
   const back = { label: t("admin:form:back"), path: "/admin/layers" };
 
   if (notFound) {
     return (
-      <AdminPageContainer title={title} back={back}>
+      <AdminPageContainer title={title} subtitle={subtitle} back={back}>
         <Alert severity="warning">{t("admin:form:notFound")}</Alert>
       </AdminPageContainer>
     );
@@ -194,7 +203,7 @@ export const AdminLayerEditorPageContent: React.FC<Props> = ({ layerId }) => {
   const categoriesReady = categories !== null || categoriesError;
   if ((!isNew && !layer) || !categoriesReady) {
     return (
-      <AdminPageContainer title={title} back={back}>
+      <AdminPageContainer title={title} subtitle={subtitle} back={back}>
         <Box sx={{ display: "flex", justifyContent: "center", padding: 6 }}>
           <CircularProgress />
         </Box>
@@ -203,7 +212,7 @@ export const AdminLayerEditorPageContent: React.FC<Props> = ({ layerId }) => {
   }
 
   return (
-    <AdminPageContainer title={title} back={back}>
+    <AdminPageContainer title={title} subtitle={subtitle} back={back}>
       {categoriesError && (
         <Alert severity="error">
           {t("admin:form:categoriesLoadError")}

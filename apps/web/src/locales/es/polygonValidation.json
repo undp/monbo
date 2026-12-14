@@ -28,8 +28,8 @@
     "reviewCount_other": "{{count}} por revisar"
   },
   "manualValidation": {
-    "movedToValid": "{{id}} pasó a Polígonos válidos",
-    "movedToInconsistent": "{{id}} volvió a Polígonos inconsistentes"
+    "movedToReady": "{{id}} pasó a Listos",
+    "movedToOverlap": "{{id}} volvió a Superpuestos"
   },
   "removeFarm": {
     "button": "Quitar",
@@ -81,11 +81,15 @@
     "itemsOf_one": "{{shown}} de {{count}} elemento",
     "itemsOf_other": "{{shown}} de {{count}} elementos",
     "tabs": {
-      "valid": "Polígonos válidos ({{amount}})",
-      "inconsistent": "Polígonos inconsistentes ({{amount}})"
+      "ready": "Listos ({{amount}})",
+      "overlap": "Superpuestos ({{amount}})",
+      "error": "Con error de geometría ({{amount}})"
     },
-    "emptyValid": "No hay polígonos válidos.",
-    "emptyInconsistent": "No hay polígonos inconsistentes.",
+    "empty": {
+      "ready": "No hay polígonos listos.",
+      "overlap": "No hay polígonos superpuestos.",
+      "error": "No hay polígonos con error de geometría."
+    },
     "addMore": "Agregar más polígonos",
     "drawn": "Dibujo",
     "columns": {

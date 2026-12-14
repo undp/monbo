@@ -1,5 +1,13 @@
 {
   "validatedManually": "Validated manually",
+  "dropAnalysis": {
+    "title": "The analysis will be deleted",
+    "revalidate": "If you validate again, the analysis is deleted. Continue?",
+    "listChanged": "The list changed: if you continue, the validation and the analysis are deleted. Continue?",
+    "listChangedAnalysisOnly": "The list changed: if you continue, the analysis is deleted. Continue?",
+    "cancel": "Cancel",
+    "confirm": "Continue"
+  },
   "header": {
     "home": "Home",
     "analysis": "Analysis",
@@ -273,7 +281,7 @@
     },
     "empty": "No items yet.",
     "methodsTitle": "How do you have your polygons or points?",
-    "methodsSubtitle": "Choose a method. You can use several.",
+    "methodsSubtitle": "Choose how to upload them. You can add another method afterwards.",
     "howTo": "How to do it",
     "dropTitle": "Drag your file here",
     "browsePrefix": "or",
@@ -307,6 +315,7 @@
     "findingHeader": "{{- name}} — % finding",
     "resultHeader": "{{- name}} — Result",
     "notAssessable": "Not assessable at {{size}} m",
+    "findingOfArea": "{{finding}} of the area",
     "sheetName": "Territorial analysis",
     "commentHeader": "Comment"
   },

@@ -128,7 +128,7 @@ const renderStep = async (
   return { onSubmit };
 };
 
-const method = (name: RegExp) => screen.getByRole("button", { name });
+const method = (name: RegExp) => screen.getByRole("radio", { name });
 const drawArea = () =>
   screen.getByRole("button", {
     name: "Dibuja un polígono o marca un punto en el mapa",
@@ -346,16 +346,48 @@ describe("FarmsUploadStep", () => {
   it("shows one method at a time, with its steps and its control", async () => {
     await renderStep(uploadState());
 
-    expect(method(/Plantilla Excel/).getAttribute("aria-pressed")).toBe("true");
+    expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Descarga la plantilla.")).toBeTruthy();
     expect(screen.getByText(".xlsx o .xls")).toBeTruthy();
 
     fireEvent.click(method(/Dibujar en el mapa/));
 
-    expect(method(/Plantilla Excel/).getAttribute("aria-pressed")).toBe("false");
+    expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByText("Descarga la plantilla.")).toBeNull();
     fireEvent.click(drawArea());
     expect(screen.getByTestId("manual-farm-modal")).toBeTruthy();
+  });
+
+  it("moves between methods with the arrow keys", async () => {
+    const upload = uploadState([excel([row("F1")])]);
+    await renderStep(upload);
+    const group = screen.getByRole("radiogroup", {
+      name: "¿Cómo tienes tus polígonos o puntos?",
+    });
+
+    fireEvent.keyDown(method(/Plantilla Excel/), { key: "ArrowRight" });
+
+    const geo = method(/^Archivo geográfico(?! \+)/);
+    expect(geo.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(geo);
+    expect(screen.getByText(/^Sube el archivo \(el Shapefile/)).toBeTruthy();
+
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+
+    const drawing = method(/Dibujar en el mapa/);
+    expect(drawing.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(drawing);
+    expect(method(/Plantilla Excel/).getAttribute("tabindex")).toBe("-1");
+    expect(upload.remove).not.toHaveBeenCalled();
+    expect(upload.removeAll).not.toHaveBeenCalled();
+  });
+
+  it("says one method is chosen and another can be added afterwards", async () => {
+    await renderStep(uploadState());
+
+    expect(screen.getByText("Elige cómo cargarlos. Después puedes sumar otro método.")).toBeTruthy();
+    expect(screen.queryByText(/Puedes usar varios/)).toBeNull();
   });
 
   it("opens the map from anywhere in the drawing area, also with the keyboard", async () => {

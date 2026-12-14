@@ -262,35 +262,29 @@ export const countsInKpi = (view: FarmValidationView, kpi: ValidationKpi): boole
     : view.geometryInconsistency !== null;
 };
 
-/** The results' tabs: they split the farms, with no farm in both. */
-export type ValidationTab = "valid" | "inconsistent";
+/** The results' tabs repeat the summary cards: a farm can be in two of them. */
+export type ValidationTab = ValidationKpi;
 
-const VALIDATION_TABS: ValidationTab[] = ["valid", "inconsistent"];
-
-/** The tab a farm is in: inconsistent while it is not valid, else valid. */
-export const validationTabOf = (view: FarmValidationView): ValidationTab =>
-  view.status === FarmValidationStatus.NOT_VALID ? "inconsistent" : "valid";
+const VALIDATION_TABS: ValidationTab[] = ["ready", "overlap", "error"];
 
 /** The tab in the URL's `status`, or null for none (or an unknown one). */
 export const parseValidationTab = (value: string | null): ValidationTab | null =>
   VALIDATION_TABS.find((tab) => tab === value) ?? null;
 
-/** How many farms each tab holds: what the tabs and the validation's notice say. */
+/** How many farms each tab holds: the same numbers as the cards. */
 export const countByTab = (
   views: FarmValidationView[]
-): Record<ValidationTab, number> => {
-  const counts: Record<ValidationTab, number> = { valid: 0, inconsistent: 0 };
-  views.forEach((view) => {
-    counts[validationTabOf(view)] += 1;
-  });
-  return counts;
-};
+): Record<ValidationTab, number> => ({
+  ready: views.filter((view) => countsInKpi(view, "ready")).length,
+  overlap: views.filter((view) => countsInKpi(view, "overlap")).length,
+  error: views.filter((view) => countsInKpi(view, "error")).length,
+});
 
-/** The tab to open on without a choice: the one with something to review. */
+/** The tab to open on without a choice: overlap, else error, else ready. */
 export const defaultValidationTab = (views: FarmValidationView[]): ValidationTab =>
-  views.some((view) => validationTabOf(view) === "inconsistent")
-    ? "inconsistent"
-    : "valid";
+  VALIDATION_TABS.find(
+    (tab) => tab !== "ready" && views.some((view) => countsInKpi(view, tab))
+  ) ?? "ready";
 
 /** The farms ready to analyze, to review (an overlap) and with a geometry error. */
 export interface KindCounts {
@@ -300,13 +294,13 @@ export interface KindCounts {
 }
 
 /**
- * Each farm counted once, so the three add up to the farms: the valid tab is
- * ready, and the inconsistent tab splits into a geometry error and the rest.
+ * Each farm counted once, so the three add up to the farms: the ready ones, and
+ * the not valid ones split into a geometry error and the rest.
  */
 export const countByKind = (views: FarmValidationView[]): KindCounts => {
   const counts: KindCounts = { ready: 0, review: 0, error: 0 };
   for (const view of views) {
-    if (validationTabOf(view) === "valid") counts.ready += 1;
+    if (countsInKpi(view, "ready")) counts.ready += 1;
     else if (view.kind === "geometryError") counts.error += 1;
     else counts.review += 1;
   }

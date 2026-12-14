@@ -13,7 +13,6 @@ import { HeaderSpacer } from "@/components/reusable/Header/HeaderSpacer";
 import DataProvider from "@/context/DataContext";
 import { SnackbarProvider } from "@/context/SnackbarContext";
 import { AdminSessionProvider } from "@/context/AdminSessionContext";
-import { RuntimeConfigBoundary } from "@/components/reusable/RuntimeConfigBoundary";
 
 const roboto = Roboto({
   weight: ["300", "400", "500", "700"],
@@ -72,10 +71,10 @@ export default async function MainLayout({ children, params }: LayoutProps) {
                   <Header locale={locale} />
                   <main>
                     <HeaderSpacer />
-                    {/* The pages render once the API's settings (thresholds) load. */}
-                    <RuntimeConfigBoundary locale={locale}>
-                      {children}
-                    </RuntimeConfigBoundary>
+                    {/* No GET /config gate here, so the start page renders on the
+                        server: the flow body, the methodology and the admin gate
+                        themselves, because they read the thresholds. */}
+                    {children}
                   </main>
                 </AdminSessionProvider>
               </DataProvider>

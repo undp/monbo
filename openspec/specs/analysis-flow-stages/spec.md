@@ -195,9 +195,16 @@ The current stage SHALL be marked as the current step for assistive technologies
 
 The stepper SHALL show the three stages joined by two progress bars. A completed stage SHALL show
 a check instead of its number, and a skipped stage a dashed outline. The stages SHALL appear one
-after another, and the bars SHALL fill after them. Users who ask the system for reduced motion
-SHALL get the final state without animation. On a narrow screen the stages SHALL stack, the
+after another, and the bars SHALL fill after them, with a CSS animation only: each stage's rise and
+each bar's fill SHALL last 0.25 s, with delays from 0 to 0.12 s, so the whole entrance ends within
+400 ms of its start. A stage's base style SHALL NOT hide it. Users who ask the system for reduced
+motion SHALL get the final state without animation. On a narrow screen the stages SHALL stack, the
 bars SHALL be hidden, and the flow header SHALL fit the viewport's width.
+
+#### Scenario: The entrance is short
+
+- **WHEN** a stage page is painted
+- **THEN** the three stages and both bars are in their final state 0.37 s later
 
 #### Scenario: Reduced motion
 
@@ -306,7 +313,7 @@ filter, the map view) SHALL NOT move the page.
 
 #### Scenario: Changing the validation tab
 
-- **WHEN** the user switches from "Polígonos inconsistentes" to "Polígonos válidos"
+- **WHEN** the user switches from "Superpuestos" to "Listos"
 - **THEN** the page doesn't scroll
 
 ### Requirement: The stepper is a glass panel over the forest image
@@ -320,4 +327,24 @@ stage's name SHALL be dimmed, and every stage's state line SHALL be drawn lighte
 - **WHEN** the user is on stage 1 without analysis results
 - **THEN** the stepper is the translucent blurred panel, "Reporte" is dimmed and "Con los
   resultados de la etapa 2" is drawn lighter than the stage names
+
+### Requirement: The flow header comes from the server
+
+Every flow stage page SHALL render its flow header, with the stepper, on the server: the HTML the
+server sends SHALL hold the stepper's three stages, without waiting for `GET /config` or for the
+browser to read the selected country. Only the page's body SHALL wait for both. Without a selected
+country, the page SHALL still send the user to the start page once the browser has read that there
+is none.
+
+#### Scenario: The stepper is in the HTML
+
+- **WHEN** the server's HTML for `/polygons-validation/upload-data` is fetched without running
+  scripts
+- **THEN** it contains the stepper "Etapas del análisis" with "Validación", "Análisis territorial"
+  and "Reporte"
+
+#### Scenario: No country selected
+
+- **WHEN** a user with no selected country opens `/territorial-analysis/layers`
+- **THEN** the flow header shows, the page's body doesn't, and the browser goes to the start page
 

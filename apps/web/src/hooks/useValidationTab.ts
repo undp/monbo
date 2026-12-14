@@ -9,8 +9,8 @@ import {
 
 /**
  * The stage 1 results' tab, kept in the URL (`?status=`) next to the search.
- * Without one in the URL it follows the data: "inconsistent" while there is any
- * inconsistent farm, else "valid".
+ * Without one in the URL it follows the data: "overlap" while any farm overlaps,
+ * else "error" while any has a geometry error, else "ready".
  */
 export const useValidationTab = (
   views: FarmValidationView[]

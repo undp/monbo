@@ -208,7 +208,15 @@ export const LayerResultsTable: React.FC = () => {
             const value = valueOf(farm);
             const scale = scaleOf(farm);
             const resultClass = classifyResult(value, rule, scale);
-            const text = layerResultText(value, category, t, i18n.language, scale);
+            const isPoint = farm.polygon.type === "point";
+            const text = layerResultText(
+              value,
+              category,
+              t,
+              i18n.language,
+              scale,
+              isPoint
+            );
             return (
               <Chip
                 label={

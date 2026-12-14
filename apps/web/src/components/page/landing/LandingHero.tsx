@@ -185,7 +185,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
                 textDecorationColor: "rgba(255,255,255,.4)",
               }}
             >
-              {t("home:landing:howItWorks")} <span aria-hidden>↗</span>
+              {t("home:landing:howItWorks")} <span aria-hidden>→</span>
             </Box>
           </Box>
         </Box>

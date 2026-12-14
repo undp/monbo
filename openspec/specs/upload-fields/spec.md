@@ -412,15 +412,17 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 ### Requirement: Fields administration UI
 
-The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is (core, built-in or new, and a new field's type and key; the built-in chip reads «Predefinido» / «Predefined»), and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
+The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is, as a chip: «Fijo» / «Fixed» (with a lock) for a core field, «Sugerido» / «Suggested» for a built-in one, «Propio» / «Custom» for one the country created, and a custom field's type and key, and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
+
+Under the page's note about open tabs, a legend titled «Tipos de campo» / «Field kinds» SHALL list the three kinds and what each allows: «Fijo: la app lo necesita; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos, cambiar su nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo.» («Fixed: the app needs it; you can only change its position.», «Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.», «Custom: your country created it; you can edit, disable or delete it.»).
 
 Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
 
 A core field SHALL show as locked; its enable, required and report controls and its pencil SHALL be off-limits. A disabled field SHALL show, next to its label, a red warning chip «No activo» / «Not active», and its required and report controls SHALL be off-limits. A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's controls say that the app needs it and only its position can change, a disabled field's required and report switches say to enable the field first, and `documents`' pencil says that its column names are fixed and it can't be edited. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
 
-"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a new field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `documents` and core fields SHALL NOT offer to be edited. When the country already has 10 new fields, disabled ones included, "New field" SHALL be off-limits with that reason.
+"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a custom field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `documents` and core fields SHALL NOT offer to be edited. When the country already has 10 custom fields, disabled ones included, "New field" SHALL be off-limits with that reason, which says «campos propios» / «custom fields».
 
-Each new field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that the template, the upload, the report and the exports stop asking for and showing it, that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
+Each custom field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that the template, the upload, the report and the exports stop asking for and showing it, that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
 
 When `GET /admin/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
 
@@ -458,8 +460,8 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 #### Scenario: Cap reached
 
-- **WHEN** CO has 10 new fields, 2 of them disabled
-- **THEN** "New field" can't be used and says the limit of 10 is reached, counting disabled fields
+- **WHEN** CO has 10 custom fields, 2 of them disabled
+- **THEN** "New field" can't be used and says «Llegaste al límite de 10 campos propios, contando los desactivados.»
 
 #### Scenario: Delete a new field
 
@@ -469,7 +471,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Only new fields can be deleted
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** only the rows of new fields have a trash icon
+- **THEN** only the rows of custom fields have a trash icon
 
 #### Scenario: Deleted in another tab
 
@@ -484,7 +486,12 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Built-in chip
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** the rows of `region`, `association` and `documents` show the chip «Predefinido», and no row shows «Incluido»
+- **THEN** the rows of `region`, `association` and `documents` show the chip «Sugerido», producer, crop type and production show «Fijo» with a lock, `certificac` shows «Propio», and no row shows «Núcleo», «Predefinido», «Nuevo» or «Incluido»
+
+#### Scenario: Legend
+
+- **WHEN** a CO admin opens the fields page in English
+- **THEN** under the note about open tabs, a list «Field kinds» explains «Fixed», «Suggested» and «Custom» in one line each
 
 ### Requirement: Custom values travel in attributes
 

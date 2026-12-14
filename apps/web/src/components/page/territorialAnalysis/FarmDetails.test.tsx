@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -10,6 +10,7 @@ import {
   makeFarm,
   makeMap,
   makeMapResults,
+  makePolygonFarm,
   makeRuntimeConfig,
 } from "@/test/factories";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
@@ -111,6 +112,16 @@ describe("FarmDetails", () => {
 
     expect(screen.getByText("No evaluable a 30 m")).toBeTruthy();
     expect(screen.queryByText("Libre de deforestación")).toBeNull();
+  });
+
+  it("reads a flagged point with its label alone and a polygon with its share", async () => {
+    await renderDetails(makeFarm(), () => {}, 0.05);
+    expect(screen.getByText("Con deforestación")).toBeTruthy();
+    expect(screen.queryByText(/del área/)).toBeNull();
+    cleanup();
+
+    await renderDetails(makePolygonFarm(), () => {}, 0.05);
+    expect(screen.getByText("5% del área · Con deforestación")).toBeTruthy();
   });
 
   it("reads the category's label for a farm of at least one pixel", async () => {

@@ -89,7 +89,9 @@ describe("layers list", () => {
   it("shows each layer's category", async () => {
     await withProviders(<AdminLayersPageContent />);
     expect(await screen.findByRole("columnheader", { name: "Category" })).toBeTruthy();
-    expect(await screen.findByText("Deforestation")).toBeTruthy();
+    const category = await screen.findByText("Deforestation");
+    expect(category).toBeTruthy();
+    expect(getComputedStyle(category.closest("td")!).whiteSpace).toBe("nowrap");
   });
 
   it("shows each layer's name with its alias under it, and its period, under the country's eyebrow", async () => {
@@ -315,7 +317,10 @@ describe("layer form", () => {
     mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
     await withProviders(<AdminLayerEditorPageContent layerId={6} />);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Edit layer 6" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Edit IDEAM deforestation" })
+    ).toBeTruthy();
+    expect(screen.getByText("Layer ID: 6")).toBeTruthy();
     expect(screen.getByText("Admin · Colombia")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to layers" }).getAttribute("href")).toBe(
       "/en/admin/layers"
@@ -481,6 +486,16 @@ describe("admin texts with ' and &", () => {
     await withProviders(<AdminLayerEditorPageContent layerId={4} />);
     expect(
       await screen.findByText(/its category “Forests & Ana's rivers” is disabled\./)
+    ).toBeTruthy();
+  });
+
+  it("titles the editor with the layer's name as typed", async () => {
+    const layer = makeAdminLayer({ id: 4 });
+    layer.attributes.en = { ...layer.attributes.en!, name: "Bosque & 'Selva'" };
+    mockApi([layer], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={4} />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Edit Bosque & 'Selva'" })
     ).toBeTruthy();
   });
 

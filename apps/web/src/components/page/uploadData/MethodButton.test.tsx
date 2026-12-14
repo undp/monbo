@@ -13,8 +13,8 @@ const renderMethods = async () => {
     </I18nextProvider>
   );
   return {
-    picked: screen.getByRole("button", { name: /Uno/ }),
-    idle: screen.getByRole("button", { name: /Dos/ }),
+    picked: screen.getByRole("radio", { name: /Uno/ }),
+    idle: screen.getByRole("radio", { name: /Dos/ }),
   };
 };
 
@@ -27,12 +27,21 @@ describe("MethodButton", () => {
     expect(style.borderColor).toBe("rgb(182, 198, 214)");
   });
 
-  it("marks only the picked method with a check", async () => {
+  it("checks only the picked method", async () => {
     const { picked, idle } = await renderMethods();
 
-    expect(picked.getAttribute("aria-pressed")).toBe("true");
+    expect(picked.getAttribute("aria-checked")).toBe("true");
     expect(picked.querySelector('[data-testid="CheckCircleRoundedIcon"]')).not.toBeNull();
-    expect(idle.getAttribute("aria-pressed")).toBe("false");
+    expect(idle.getAttribute("aria-checked")).toBe("false");
     expect(idle.querySelector('[data-testid="CheckCircleRoundedIcon"]')).toBeNull();
+    expect(picked.hasAttribute("aria-pressed")).toBe(false);
+    expect(idle.hasAttribute("aria-pressed")).toBe(false);
+  });
+
+  it("puts only the picked method in the tab order", async () => {
+    const { picked, idle } = await renderMethods();
+
+    expect(picked.getAttribute("tabindex")).toBe("0");
+    expect(idle.getAttribute("tabindex")).toBe("-1");
   });
 });

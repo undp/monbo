@@ -16,6 +16,7 @@ import { UploadPageContent } from "@/components/page/uploadData/UploadPageConten
 import { FarmsUploadStep } from "@/components/page/uploadData/FarmsUploadStep";
 import { useUploadSources } from "@/components/page/uploadData/useUploadSources";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { DropAnalysisModal } from "@/components/reusable/Modals/DropAnalysisModal";
 import { localizedPath } from "@/utils/languageChange";
 
 const LAYERS_PAGE = "/territorial-analysis/layers";
@@ -29,11 +30,14 @@ const LAYERS_PAGE = "/territorial-analysis/layers";
  */
 export function TerritorialAnalysisUploadDataPageContent() {
   const [loading, setLoading] = useState(false);
+  const [pendingRows, setPendingRows] = useState<FarmRow[] | null>(null);
   const { openSnackbar } = useContext(SnackbarContext);
   const {
     farmsData,
     setFarmsData,
+    polygonsValidationResults,
     setPolygonsValidationResults,
+    territorialAnalysisResults,
     setTerritorialAnalysisResults,
     setResultComments,
     setAnalysisOutdated,
@@ -129,10 +133,27 @@ export function TerritorialAnalysisUploadDataPageContent() {
         toLayers();
         return;
       }
+      if (territorialAnalysisResults) {
+        setPendingRows(rows);
+        return;
+      }
       void parseFarms(rows);
     },
-    [farmsData, farmsSourcesRevision, uploadSourcesRevision, toLayers, parseFarms]
+    [
+      farmsData,
+      farmsSourcesRevision,
+      uploadSourcesRevision,
+      territorialAnalysisResults,
+      toLayers,
+      parseFarms,
+    ]
   );
+
+  const confirmListChange = () => {
+    if (!pendingRows) return;
+    setPendingRows(null);
+    void parseFarms(pendingRows);
+  };
 
   const upload = useUploadSources(selectedCountry, { kept: true });
 
@@ -157,6 +178,12 @@ export function TerritorialAnalysisUploadDataPageContent() {
         submitLabel={t("territorialAnalysis:uploadDataPage:chooseLayers")}
         onSubmit={onContinue}
         // Emptying the list doesn't drop the farms loaded from it on its own
+      />
+      <DropAnalysisModal
+        open={pendingRows !== null}
+        description={t(polygonsValidationResults ? "common:dropAnalysis:listChanged" : "common:dropAnalysis:listChangedAnalysisOnly")}
+        onConfirm={confirmListChange}
+        onCancel={() => setPendingRows(null)}
       />
     </UploadPageContent>
   );

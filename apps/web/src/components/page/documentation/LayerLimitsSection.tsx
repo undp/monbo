@@ -25,6 +25,15 @@ interface LayerLimitsSectionProps {
   catalog: CountryLayerCatalogState;
 }
 
+const SR_ONLY = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
 /**
  * "Alcances y límites": each layer of the country chosen in the layers section,
  * with its category and, closed at first, its considerations and references.
@@ -62,8 +71,17 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
                   }}
                 >
                   <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
+                    <Box
+                      sx={{
+                        position: "relative",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 1.5,
+                      }}
+                    >
                       <Typography sx={{ fontWeight: 600 }}>{map.name ?? map.alias}</Typography>
+                      <Box component="span" sx={SR_ONLY}>, </Box>
                       {category ? (
                         <CategoryChip
                           name={localizedText(category.name, i18n.language)}

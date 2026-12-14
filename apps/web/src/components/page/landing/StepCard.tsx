@@ -175,7 +175,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         />
       ) : link.kind === "page" ? (
         <Box component={Link} href={link.href} sx={linkSx}>
-          {link.label} <span aria-hidden>↗</span>
+          {link.label} <span aria-hidden>→</span>
         </Box>
       ) : link.kind === "download" ? (
         <Box component="a" href={link.href} download sx={linkSx}>

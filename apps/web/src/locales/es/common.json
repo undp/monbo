@@ -1,5 +1,13 @@
 {
   "validatedManually": "Validado manualmente",
+  "dropAnalysis": {
+    "title": "Se borrará el análisis",
+    "revalidate": "Si validas de nuevo, se borra el análisis. ¿Continuar?",
+    "listChanged": "La lista cambió: si continúas, se borran la validación y el análisis. ¿Continuar?",
+    "listChangedAnalysisOnly": "La lista cambió: si continúas, se borra el análisis. ¿Continuar?",
+    "cancel": "Cancelar",
+    "confirm": "Continuar"
+  },
   "header": {
     "home": "Inicio",
     "analysis": "Análisis",
@@ -273,7 +281,7 @@
     },
     "empty": "Aún no hay elementos.",
     "methodsTitle": "¿Cómo tienes tus polígonos o puntos?",
-    "methodsSubtitle": "Elige un método. Puedes usar varios.",
+    "methodsSubtitle": "Elige cómo cargarlos. Después puedes sumar otro método.",
     "howTo": "Cómo hacerlo",
     "dropTitle": "Arrastra tu archivo aquí",
     "browsePrefix": "o",
@@ -307,6 +315,7 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
     "notAssessable": "No evaluable a {{size}} m",
+    "findingOfArea": "{{finding}} del área",
     "sheetName": "Análisis territorial",
     "commentHeader": "Comentario"
   },

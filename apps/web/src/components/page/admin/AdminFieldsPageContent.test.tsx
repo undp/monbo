@@ -151,21 +151,35 @@ describe("AdminFieldsPageContent", () => {
     expect(screen.queryByText(reason, VISIBLE)).toBeNull();
   });
 
-  it("labels the built-in fields Predefined and gives a free switch no description", async () => {
+  it("labels the kinds Fixed, Suggested and Custom and gives a free switch no description", async () => {
     const custom = makeCustomField();
     await renderPage(
       makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, custom] })
     );
     await screen.findByRole("article", { name: "Region" });
     for (const name of ["Region", "Cooperative", "Documents"]) {
-      expect(row(name).getByText("Predefined")).toBeTruthy();
+      expect(row(name).getByText("Suggested")).toBeTruthy();
     }
-    expect(screen.queryByText("Built-in")).toBeNull();
+    expect(row("ID").getByText("Fixed")).toBeTruthy();
+    expect(row("RFA certification").getByText("Custom")).toBeTruthy();
+    for (const old of ["Predefined", "Core", "New", "Built-in"]) {
+      expect(screen.queryByText(old, { selector: "span" })).toBeNull();
+    }
     const free = row("RFA certification").getByRole("switch", {
       name: "Make the field RFA certification required",
     });
     expect(isDisabled(free)).toBe(false);
     expect(free.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("explains the field kinds in a legend under the note", async () => {
+    await renderPage();
+    const list = await screen.findByRole("list", { name: "Field kinds" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Fixed: the app needs it; you can only change its position.",
+      "Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.",
+      "Custom: your country created it; you can edit, disable or delete it.",
+    ]);
   });
 
   it("sends the whole order when a field moves up and renders the returned one", async () => {
@@ -225,7 +239,7 @@ describe("AdminFieldsPageContent", () => {
     await screen.findByRole("article", { name: "Field 0" });
     expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
     expect(
-      screen.getByText("You've reached the limit of 10 new fields, counting disabled ones.")
+      screen.getByText("You've reached the limit of 10 custom fields, counting disabled ones.")
     ).toBeTruthy();
   });
 

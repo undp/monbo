@@ -20,9 +20,10 @@ import { getCountryName } from "@/utils/countries";
 import { localizedPath } from "@/utils/languageChange";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { DropAnalysisModal } from "@/components/reusable/Modals/DropAnalysisModal";
 import {
   ManualValidations,
-  countByTab,
+  countByKind,
   farmValidationViews,
   manualValidationsOf,
   reconcileManualValidations,
@@ -30,12 +31,14 @@ import {
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
+  const [pendingRows, setPendingRows] = useState<FarmRow[] | null>(null);
   const { openSnackbar } = useContext(SnackbarContext);
   const {
     farmsData,
     setFarmsData,
     polygonsValidationResults,
     setPolygonsValidationResults,
+    territorialAnalysisResults,
     setTerritorialAnalysisResults,
     setResultComments,
     setAnalysisOutdated,
@@ -93,12 +96,13 @@ export function PolygonsValidationUploadDataPageContent() {
         );
         setPolygonsValidationResults(response);
         router.push(localizedPath("/polygons-validation", i18n.language));
-        const counts = countByTab(farmValidationViews(data, response));
+        const counts = countByKind(farmValidationViews(data, response));
+        const toReview = counts.review + counts.error;
         const ready = t("polygonValidation:validationDone.readyCount", {
-          count: counts.valid,
+          count: counts.ready,
         });
         openSnackbar(
-          counts.inconsistent === 0
+          toReview === 0
             ? {
                 message: t("polygonValidation:validationDone.allReady", { ready }),
                 type: "success",
@@ -107,7 +111,7 @@ export function PolygonsValidationUploadDataPageContent() {
                 message: t("polygonValidation:validationDone.someToReview", {
                   ready,
                   review: t("polygonValidation:validationDone.reviewCount", {
-                    count: counts.inconsistent,
+                    count: toReview,
                   }),
                 }),
                 type: "info",
@@ -216,11 +220,22 @@ export function PolygonsValidationUploadDataPageContent() {
 
   const onUpload = useCallback(
     (rows: FarmRow[]) => {
+      if (territorialAnalysisResults) {
+        setPendingRows(rows);
+        return;
+      }
       setLoading(true);
       performFarmsGeneration(rows);
     },
-    [performFarmsGeneration]
+    [performFarmsGeneration, territorialAnalysisResults]
   );
+
+  const confirmRevalidate = () => {
+    if (!pendingRows) return;
+    setPendingRows(null);
+    setLoading(true);
+    performFarmsGeneration(pendingRows);
+  };
 
   if (loading)
     return (
@@ -239,6 +254,12 @@ export function PolygonsValidationUploadDataPageContent() {
         submitLabel={t("polygonValidation:uploadDataPage:uploadStep:submit")}
         onSubmit={onUpload}
         // Emptying the list doesn't drop the farms loaded from it on its own
+      />
+      <DropAnalysisModal
+        open={pendingRows !== null}
+        description={t("common:dropAnalysis:revalidate")}
+        onConfirm={confirmRevalidate}
+        onCancel={() => setPendingRows(null)}
       />
     </UploadPageContent>
   );
