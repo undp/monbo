@@ -178,6 +178,8 @@
     "listTitle": "Loaded polygons and points",
     "farmCount_one": "{{count}} farm",
     "farmCount_other": "{{count}} farms",
+    "fileCount_one": "{{count}} file",
+    "fileCount_other": "{{count}} files",
     "reading": "Reading…",
     "errorCount_one": "{{count}} error: can't be uploaded",
     "errorCount_other": "{{count}} errors: can't be uploaded",
@@ -300,6 +302,13 @@
     "errorSummary_other": "{{count}} errors in {{name}}",
     "emptyHint": "Use one or more of the methods above and your polygons will show up here.",
     "removeAll": "Remove all",
+    "removeAllConfirm": {
+      "title": "Remove all?",
+      "description_one": "1 source leaves the list, with its farms. This can't be undone.",
+      "description_other": "The {{count}} sources leave the list, with all their farms. This can't be undone.",
+      "cancel": "Cancel",
+      "confirm": "Remove all"
+    },
     "drawTitle": "Draw a polygon or place a point on the map",
     "openMap": "Open map",
     "removeFile": "Remove file",

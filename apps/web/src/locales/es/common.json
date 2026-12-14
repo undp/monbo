@@ -178,6 +178,8 @@
     "listTitle": "Polígonos y puntos cargados",
     "farmCount_one": "{{count}} parcela",
     "farmCount_other": "{{count}} parcelas",
+    "fileCount_one": "{{count}} archivo",
+    "fileCount_other": "{{count}} archivos",
     "reading": "Leyendo…",
     "errorCount_one": "{{count}} error: no se puede cargar",
     "errorCount_other": "{{count}} errores: no se puede cargar",
@@ -300,6 +302,13 @@
     "errorSummary_other": "{{count}} errores en {{name}}",
     "emptyHint": "Usa uno o varios métodos de arriba y tus polígonos aparecerán aquí.",
     "removeAll": "Quitar todos",
+    "removeAllConfirm": {
+      "title": "¿Quitar todos?",
+      "description_one": "Se quita 1 fuente de la lista, con sus parcelas. No se puede deshacer.",
+      "description_other": "Se quitan las {{count}} fuentes de la lista, con todas sus parcelas. No se puede deshacer.",
+      "cancel": "Cancelar",
+      "confirm": "Quitar todos"
+    },
     "drawTitle": "Dibuja un polígono o marca un punto en el mapa",
     "openMap": "Abrir mapa",
     "removeFile": "Quitar archivo",

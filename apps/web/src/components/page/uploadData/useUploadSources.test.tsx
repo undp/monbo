@@ -283,6 +283,22 @@ describe("useUploadSources notices", () => {
     expect(sourceNotices(result.current.sources[0])).toEqual([ROW_THREE_NOTICE]);
   });
 
+  it("returns the keys of the files it listed, not of one left out", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const { result } = await renderWithSnackbar(openSnackbar);
+
+    let added: string[] = [];
+    await act(async () => {
+      added = await result.current.addExcelFiles([
+        farmOnRowThreeExcel(),
+        productionExcel(),
+      ]);
+    });
+
+    expect(result.current.sources).toHaveLength(1);
+    expect(added).toEqual([result.current.sources[0].key]);
+  });
+
   it("keeps the sticky error notice of an Excel without coordinates, which isn't listed", async () => {
     const openSnackbar = vi.fn<(params: OpenParams) => void>();
     const { result } = await renderWithSnackbar(openSnackbar);
@@ -331,7 +347,7 @@ describe("useUploadSources", () => {
     const { result, rerender } = await renderUpload("CO");
 
     // The file is still being read by the API when the user picks Costa Rica
-    let adding!: Promise<void>;
+    let adding!: Promise<string[]>;
     act(() => {
       adding = result.current.addGeoFiles([
         toFile(new Uint8Array([1]), "fincas.geojson"),
@@ -535,7 +551,7 @@ describe("useUploadSources, kept for the flow", () => {
     vi.mocked(importGeoFile).mockReturnValue(imported.promise);
     const { result } = await mountKept();
 
-    let adding!: Promise<void>;
+    let adding!: Promise<string[]>;
     act(() => {
       adding = result.current.upload.addGeoFiles([
         toFile(new Uint8Array([1]), "fincas.geojson"),
@@ -549,6 +565,27 @@ describe("useUploadSources, kept for the flow", () => {
 
     expect(result.current.upload.sources).toEqual([]);
     expect(result.current.upload.reading).toBe(false);
+  });
+
+  it("returns no key for a file whose read ends after the flow started over", async () => {
+    const imported = deferred<ImportedFile>();
+    vi.mocked(importGeoFile).mockReturnValue(imported.promise);
+    const { result } = await mountKept();
+
+    let adding!: Promise<string[]>;
+    act(() => {
+      adding = result.current.upload.addGeoFiles([
+        toFile(new Uint8Array([1]), "fincas.geojson"),
+      ]);
+    });
+    act(() => result.current.context.resetAnalysis());
+    let added: string[] = ["pending"];
+    await act(async () => {
+      imported.resolve(COLOMBIAN_FARM);
+      added = await adding;
+    });
+
+    expect(added).toEqual([]);
   });
 
   it("keeps the page-local list apart", async () => {

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Box } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { useTranslation } from "react-i18next";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import {
   ManualSource,
@@ -88,7 +89,12 @@ export const SourceBlock: React.FC<SourceBlockProps> = (props) => {
       id={sourceBlockId(source.key)}
       role="group"
       aria-label={source.name}
-      sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 1.25,
+        scrollMarginTop: `${APP_HEADER_HEIGHT + 16}px`,
+      }}
     >
       <FileNotice
         source={source}

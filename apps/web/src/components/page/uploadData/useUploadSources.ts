@@ -102,12 +102,14 @@ export const useUploadSources = (
     return current;
   };
 
-  /** Reads each file as a source and adds it, unless `keep` says no. */
+  /** Reads each file as a source and adds it, unless `keep` says no. Returns the
+   * keys of the sources it listed. */
   const addSources = async (
     files: File[],
     read: (file: File) => Promise<UploadSource>,
     keep: (source: UploadSource) => boolean = () => true
-  ) => {
+  ): Promise<string[]> => {
+    const added: string[] = [];
     setReading((count) => count + files.length);
     const generation = readFlowGeneration();
     for (const file of files) {
@@ -117,12 +119,14 @@ export const useUploadSources = (
         if (readFlowGeneration() !== generation) continue;
         if (keep(source)) {
           setSources((current) => [...current, source]);
+          added.push(source.key);
           notifySummary(source);
         } else notifyErrors(source);
       } finally {
         setReading((count) => count - 1);
       }
     }
+    return added;
   };
 
   /** Option 1. An Excel without coordinates isn't listed: its message points

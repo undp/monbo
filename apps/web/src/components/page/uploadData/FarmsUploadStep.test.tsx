@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
@@ -86,9 +86,9 @@ const manual = (farm: FarmRow): ManualSource => ({
 const uploadState = (sources: UploadSource[] = []): UploadSourcesState => ({
   sources,
   reading: false,
-  addExcelFiles: vi.fn(),
-  addGeoFiles: vi.fn(),
-  addGeoFileWithExcel: vi.fn(),
+  addExcelFiles: vi.fn().mockResolvedValue([]),
+  addGeoFiles: vi.fn().mockResolvedValue([]),
+  addGeoFileWithExcel: vi.fn().mockResolvedValue([]),
   attach: vi.fn(),
   detach: vi.fn(),
   remove: vi.fn(),
@@ -476,9 +476,6 @@ describe("FarmsUploadStep", () => {
     expect(within(method(/Archivo geográfico \+ Excel/)).queryByText(/cargad/)).toBeNull();
     expect(screen.getByText("4 parcelas: 3 polígonos y 1 punto")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
-    expect(upload.removeAll).toHaveBeenCalledOnce();
-
     const footer = screen.getByRole("region", { name: "Avance de la etapa" });
     fireEvent.click(within(footer).getByRole("button", { name: /Validar polígonos/ }));
     const excelOrigin = { method: "excel", fileName: "fincas.xlsx" };
@@ -488,6 +485,125 @@ describe("FarmsUploadStep", () => {
       { ...row("F3", "Point"), origin: excelOrigin },
       { ...row("F4"), origin: { method: "manual", fileName: null } },
     ]);
+  });
+
+  it("asks before removing several sources, and removes them only when confirmed", async () => {
+    const upload = uploadState([excel([row("F1"), row("F2")]), manual(row("F4"))]);
+    await renderStep(upload);
+
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    const dialog = screen.getByRole("dialog", { name: "¿Quitar todos?" });
+    expect(dialog.textContent).toContain("Se quitan las 2 fuentes");
+    expect(upload.removeAll).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(upload.removeAll).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "¿Quitar todos?" })).getByRole("button", {
+        name: "Quitar todos",
+      })
+    );
+    expect(upload.removeAll).toHaveBeenCalledOnce();
+  });
+
+  it("removes a single source at once, without asking", async () => {
+    const upload = uploadState([kmzMissingData()]);
+    await renderStep(upload);
+
+    fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));
+    expect(upload.removeAll).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("a drop", () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    const zone = () => within(document.querySelector("input[type=file]")!.parentElement!);
+
+    const dropExcel = async (upload: UploadSourcesState) => {
+      const input = document.querySelector<HTMLInputElement>("input[type=file]");
+      await act(async () => {
+        fireEvent.change(input!, {
+          target: { files: [new File(["x"], "fincas.xlsx")] },
+        });
+      });
+      await waitFor(() => expect(upload.addExcelFiles).toHaveBeenCalled());
+    };
+
+    it("summarizes a drop in its drop zone and scrolls to the file", async () => {
+      const upload = uploadState([excel([row("F1"), row("F2"), row("F3")])]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1"]);
+      await renderStep(upload);
+      expect(zone().queryByText("fincas.xlsx · 3 parcelas")).toBeNull();
+
+      await dropExcel(upload);
+
+      await zone().findByText("fincas.xlsx · 3 parcelas");
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        document.getElementById("upload-source-excel-1")
+      );
+
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+      expect(zone().queryByText("fincas.xlsx · 3 parcelas")).toBeNull();
+    });
+
+    it("says how many farms of a dropped file are valid", async () => {
+      const rejected: ExcelSource = {
+        ...excel([row("F1"), row("F2"), row("F3")]),
+        errorMessages: ["Hay un error"],
+        rowProblems: [
+          NO_ROW_PROBLEMS,
+          { otherCountry: null, errors: ["Hay un error"], missing: [] },
+          NO_ROW_PROBLEMS,
+        ],
+      };
+      const upload = uploadState([rejected]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1"]);
+      await renderStep(upload);
+
+      await dropExcel(upload);
+
+      await zone().findByText("fincas.xlsx · 0 de 3 válidas");
+    });
+
+    it("counts the files of a drop of several", async () => {
+      const other: ExcelSource = { ...excel([row("G1")]), key: "excel-2", name: "otras.xlsx" };
+      const upload = uploadState([excel([row("F1"), row("F2")]), other]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1", "excel-2"]);
+      await renderStep(upload);
+
+      await dropExcel(upload);
+
+      await zone().findByText("2 archivos · 3 parcelas");
+    });
+
+    it("doesn't scroll or summarize a list it opens with", async () => {
+      await renderStep(uploadState([excel([row("F1"), row("F2"), row("F3")])]));
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(zone().queryByText(/· 3 parcelas/)).toBeNull();
+    });
+
+    it("doesn't scroll when the drop listed nothing", async () => {
+      const upload = uploadState([]);
+      await renderStep(upload);
+
+      await dropExcel(upload);
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 
   it("groups the rows by file, with their state and a delete button", async () => {

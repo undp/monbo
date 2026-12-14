@@ -9,6 +9,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
+import { rulesOf } from "@/test/injectedRules";
 import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import {
   ExcelSource,
@@ -134,6 +135,16 @@ describe("SourceBlock's errors panel", () => {
     ).getAllByRole("listitem");
     expect(items).toHaveLength(101);
     expect(items[100].textContent).toBe("Y 50 problemas más");
+  });
+});
+
+describe("SourceBlock's place in the page", () => {
+  it("leaves room for the sticky header when it is scrolled to", async () => {
+    await renderBlock(fileBlock(withRowErrors(1)));
+
+    expect(rulesOf(screen.getByRole("group", { name: "fincas.xlsx" }))).toContain(
+      "scroll-margin-top:80px"
+    );
   });
 });
 

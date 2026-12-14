@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -8,15 +8,18 @@ import {
   Divider,
 } from "@mui/material";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { Accept } from "react-dropzone";
 import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
+import { ActionModal } from "@/components/reusable/Modals/ActionModal";
 import { RemoveButton } from "@/components/reusable/RemoveButton";
 import { Text } from "@/components/reusable/Text";
 import { StepFooter } from "@/components/page/flow/StepFooter";
@@ -31,6 +34,7 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryName } from "@/utils/countries";
 import { shapefileExampleUploads } from "@/utils/countryFiles";
+import { revealElement } from "@/utils/scroll";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
 import { EXCEL_ACCEPT, UPLOAD_FILE_ACCEPT } from "@/utils/geoFile";
 import {
@@ -40,6 +44,7 @@ import {
   collectUpload,
   isUploadable,
   rowCounts,
+  sourceLabel,
   sourceRows,
   uploadSummary,
   uploadSummaryText,
@@ -50,7 +55,7 @@ import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
-import { SourceBlock } from "./SourceBlock";
+import { SourceBlock, sourceBlockId } from "./SourceBlock";
 import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
 
@@ -84,6 +89,30 @@ const referenceRowsFor = (
   sources
     .filter((source) => source.key !== editingKey)
     .flatMap((source) => sourceRows(source));
+
+/** The line a drop zone shows under its call to action for the last drop. */
+const DropSummary: React.FC<{ text: string; valid: boolean }> = ({ text, valid }) => (
+  <Box
+    role="status"
+    sx={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 0.75,
+      fontSize: 14,
+      fontWeight: 700,
+      wordBreak: "break-word",
+      color: valid ? FLOW_COLORS.ok : FLOW_COLORS.warn,
+    }}
+  >
+    {valid ? (
+      <CheckCircleRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+    ) : (
+      <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+    )}
+    {text}
+  </Box>
+);
 
 interface FarmsUploadStepProps {
   upload: UploadSourcesState;
@@ -126,6 +155,11 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   // Option 3: its two files, until both are there
   const [pairGeo, setPairGeo] = useState<File | null>(null);
   const [pairExcel, setPairExcel] = useState<File | null>(null);
+  // The files the last drop listed, and the method that got them
+  const [lastDrop, setLastDrop] = useState<{ method: Method; keys: string[] } | null>(
+    null
+  );
+  const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
   const excelInput = useRef<HTMLInputElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const attachingTo = useRef<UploadSource | null>(null);
@@ -162,12 +196,39 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     buttonText: t("common:farmsUpload:browse"),
   };
 
+  const remember = (key: Method) => (keys: string[]) => {
+    if (keys.length > 0) setLastDrop({ method: key, keys });
+  };
+
+  // Once the drop is read and its blocks are drawn, the page goes to the first one
+  useEffect(() => {
+    if (!lastDrop) return;
+    const block = document.getElementById(sourceBlockId(lastDrop.keys[0]));
+    if (block) revealElement(block);
+  }, [lastDrop]);
+
+  const dropSummary = (key: Method): React.ReactNode => {
+    if (lastDrop?.method !== key) return null;
+    const dropped = sources.filter((source) => lastDrop.keys.includes(source.key));
+    if (dropped.length === 0) return null;
+    const { listed, valid } = rowCounts(dropped);
+    const text = [
+      dropped.length === 1
+        ? sourceLabel(dropped[0], t)
+        : t("common:farmsUpload:fileCount", { count: dropped.length }),
+      valid === listed
+        ? t("common:farmsUpload:farmCount", { count: listed })
+        : t("common:farmsUpload:validOfLoaded", { valid, count: listed }),
+    ].join(" · ");
+    return <DropSummary text={text} valid={valid === listed} />;
+  };
+
   /** Option 3: once both files are there, they go to the list as one source. */
   const choosePairFile = (kind: "geo" | "excel", file: File | null) => {
     const geo = kind === "geo" ? file : pairGeo;
     const excel = kind === "excel" ? file : pairExcel;
     if (geo && excel) {
-      addGeoFileWithExcel(geo, excel);
+      void addGeoFileWithExcel(geo, excel).then(remember("geoExcel"));
       setPairGeo(null);
       setPairExcel(null);
       return;
@@ -227,7 +288,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         appearance="flow"
         multiple
         disabled={disabled}
-        onDrop={upload.addExcelFiles}
+        onDrop={(files) => void upload.addExcelFiles(files).then(remember("excel"))}
+        summary={dropSummary("excel")}
         accept={EXCEL_ACCEPT}
         invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
         texts={{
@@ -241,7 +303,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         appearance="flow"
         multiple
         disabled={disabled}
-        onDrop={upload.addGeoFiles}
+        onDrop={(files) => void upload.addGeoFiles(files).then(remember("geoData"))}
+        summary={dropSummary("geoData")}
         accept={GEO_ACCEPT}
         invalidTypeMessage={t("common:farmsUpload:cards:geoData:wrongType")}
         texts={{
@@ -279,7 +342,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             invalidTypeMessage={t("common:farmsUpload:cards:geoExcel:wrongExcelType")}
           />
         </Box>
-        {(pairGeo || pairExcel) && (
+        {pairGeo || pairExcel ? (
           <Text variant="body2" color="secondary">
             {t(
               pairGeo
@@ -287,6 +350,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
                 : "common:farmsUpload:cards:geoExcel:waitingGeo"
             )}
           </Text>
+        ) : (
+          dropSummary("geoExcel")
         )}
       </Box>
     ),
@@ -374,9 +439,12 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     </Box>
   );
 
+  const askRemoveAll = () =>
+    sources.length > 1 ? setConfirmRemoveAll(true) : upload.removeAll();
+
   const removeAll =
     sources.length > 0 ? (
-      <RemoveButton onClick={upload.removeAll}>
+      <RemoveButton onClick={askRemoveAll}>
         {t("common:farmsUpload:removeAll")}
       </RemoveButton>
     ) : null;
@@ -463,6 +531,33 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
       <GeoFileFieldsHelp
         open={fieldsHelpOpen}
         onClose={() => setFieldsHelpOpen(false)}
+      />
+      <ActionModal
+        maxWidth="sm"
+        icon={<WarningAmberRoundedIcon />}
+        tone="warn"
+        isOpen={confirmRemoveAll}
+        handleClose={() => setConfirmRemoveAll(false)}
+        title={t("common:farmsUpload:removeAllConfirm:title")}
+        description={t("common:farmsUpload:removeAllConfirm:description", {
+          count: sources.length,
+        })}
+        actions={[
+          {
+            title: t("common:farmsUpload:removeAllConfirm:cancel"),
+            handler: () => setConfirmRemoveAll(false),
+            variant: "outlined",
+          },
+          {
+            title: t("common:farmsUpload:removeAllConfirm:confirm"),
+            handler: () => {
+              setConfirmRemoveAll(false);
+              upload.removeAll();
+            },
+            variant: "contained",
+            color: "error",
+          },
+        ]}
       />
       {manualFarm.open && (
         <ManualFarmModal
