@@ -265,7 +265,13 @@
     "new": "New field",
     "loadError": "The fields couldn't be loaded.",
     "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
-    "capReached": "You've reached the limit of {{max}} new fields, counting disabled ones.",
+    "capReached": "You've reached the limit of {{max}} custom fields, counting disabled ones.",
+    "legend": {
+      "label": "Field kinds",
+      "core": "Fixed: the app needs it; you can only change its position.",
+      "builtin": "Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.",
+      "custom": "Custom: your country created it; you can edit, disable or delete it."
+    },
     "refusals": {
       "label_line_break": "The name can't have line breaks.",
       "label_fixed_header": "«{{name}}» is a fixed template header (field «{{field}}»). Choose another name.",
@@ -273,14 +279,14 @@
       "label_export_name": "«{{name}}» is a name the exports write on their own. Choose another name.",
       "label_used": "The field «{{field}}» already uses this name. Choose another name.",
       "label_is_key": "This name is the key of the field «{{field}}». Choose another name.",
-      "custom_fields_cap": "You've reached the limit of {{max}} new fields, counting disabled ones."
+      "custom_fields_cap": "You've reached the limit of {{max}} custom fields, counting disabled ones."
     },
     "row": {
       "disabled": "Not active",
       "kind": {
-        "core": "Core",
-        "builtin": "Predefined",
-        "custom": "New"
+        "core": "Fixed",
+        "builtin": "Suggested",
+        "custom": "Custom"
       },
       "key": "Key: {{key}}",
       "enabled": "Enabled",
@@ -353,7 +359,9 @@
   },
   "form": {
     "createTitle": "New layer",
-    "editTitle": "Edit layer {{id}}",
+    "editTitle": "Edit {{name}}",
+    "editLayer": "Edit layer",
+    "layerId": "Layer ID: {{id}}",
     "back": "Back to layers",
     "sections": {
       "layer": "Layer data",

@@ -33,7 +33,7 @@ describe("fieldRefusalMessage", () => {
     ],
     ["label_used", { field: "certificac" }, "El campo «Certificación RFA» ya usa este nombre. Elige otro nombre."],
     ["label_is_key", { field: "certificac" }, "Este nombre es la clave del campo «Certificación RFA». Elige otro nombre."],
-    ["custom_fields_cap", { max: 10 }, "Llegaste al límite de 10 campos nuevos, contando los desactivados."],
+    ["custom_fields_cap", { max: 10 }, "Llegaste al límite de 10 campos propios, contando los desactivados."],
   ])("says %s in Spanish", async (code, params, expected) => {
     expect(await message(refusal(code, params), "es")).toBe(expected);
   });

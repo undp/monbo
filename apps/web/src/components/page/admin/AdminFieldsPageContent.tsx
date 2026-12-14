@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useId, useState } from "react";
 import { Alert, Box, Button, CircularProgress, FormHelperText } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import {
   updateAdminField,
 } from "@/api/adminFields";
 import { AdminApiError } from "@/api/adminLayers";
+import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminUploadFields, UploadField } from "@/interfaces/UploadField";
@@ -25,6 +26,8 @@ import { fieldLocks, moveField } from "./fieldRules";
 import { FieldFormDialog } from "./FieldFormDialog";
 import { FieldRow } from "./FieldRow";
 
+const FIELD_KINDS = ["core", "builtin", "custom"] as const;
+
 type Dialog = { field: UploadField | null } | null;
 
 /**
@@ -34,6 +37,7 @@ type Dialog = { field: UploadField | null } | null;
  */
 export const AdminFieldsPageContent: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const legendId = useId();
   const language = adminLanguage(i18n.language);
   const { session, withToken } = useContext(AdminSessionContext);
   const { openSnackbar } = useContext(SnackbarContext);
@@ -184,6 +188,18 @@ export const AdminFieldsPageContent: React.FC = () => {
       }
     >
       <Alert severity="info">{t("admin:fields:openTabsNote")}</Alert>
+      <Box component="p" id={legendId} sx={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+        {t("admin:fields:legend:label")}
+      </Box>
+      <Box
+        component="ul"
+        aria-labelledby={legendId}
+        sx={{ margin: 0, paddingLeft: 2.5, fontSize: 14, color: FLOW_COLORS.ink2 }}
+      >
+        {FIELD_KINDS.map((kind) => (
+          <li key={kind}>{t(`admin:fields:legend:${kind}`)}</li>
+        ))}
+      </Box>
       {loadError && <Alert severity="error">{t("admin:fields:loadError")}</Alert>}
       {!data && !loadError && (
         <Box sx={{ display: "flex", justifyContent: "center", padding: 6 }}>
