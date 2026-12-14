@@ -273,7 +273,7 @@
     },
     "empty": "Aún no hay elementos.",
     "methodsTitle": "¿Cómo tienes tus polígonos o puntos?",
-    "methodsSubtitle": "Elige un método. Puedes usar varios.",
+    "methodsSubtitle": "Elige cómo cargarlos. Después puedes sumar otro método.",
     "howTo": "Cómo hacerlo",
     "dropTitle": "Arrastra tu archivo aquí",
     "browsePrefix": "o",

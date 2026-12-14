@@ -15,7 +15,7 @@ interface MethodButtonProps {
   onClick: () => void;
 }
 
-/** One way to upload: picking it shows its steps and its control below. */
+/** One way to upload, a radio of its group: picking it shows its steps and control below. */
 export const MethodButton: React.FC<MethodButtonProps> = ({
   icon,
   title,
@@ -28,7 +28,9 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
   return (
     <ButtonBase
       onClick={onClick}
-      aria-pressed={selected}
+      role="radio"
+      aria-checked={selected}
+      tabIndex={selected ? 0 : -1}
       sx={{
         position: "relative",
         display: "flex",

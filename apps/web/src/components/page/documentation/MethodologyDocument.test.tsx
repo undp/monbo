@@ -403,6 +403,19 @@ describe("MethodologyDocument scope and limits", () => {
     expect(link.getAttribute("target")).toBe("_blank");
   });
 
+  it("reads a layer's title apart from its category", async () => {
+    await renderDocument();
+
+    const toggle = await within(limitsSection()).findByRole("button", {
+      name: /^Global Forest Watch\s*,\s*Deforestación$/,
+    });
+    const separator = Array.from(toggle.querySelectorAll("span")).find(
+      (span) => span.textContent === ", "
+    );
+    expect(separator).toBeTruthy();
+    expect(getComputedStyle(separator as Element).clip).toBe("rect(0px)");
+  });
+
   it("shows HTML and non-web references as text", async () => {
     await renderDocument();
 

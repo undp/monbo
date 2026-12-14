@@ -240,6 +240,23 @@ describe("LandingPageContent", () => {
     ).toBe("/en/documentation#layers");
   });
 
+  it.each(["How it works", "See layers by country"])(
+    "ends the internal link %s in an arrow that stays in the tab",
+    async (name) => {
+      await renderLanding(<LandingPageContent />, { locale: "en", selectedCountry: "CO" });
+
+      const text = screen.getByRole("link", { name }).textContent;
+      expect(text).toContain("→");
+      expect(text).not.toContain("↗");
+    }
+  );
+
+  it("keeps the new-tab arrow on the sample report link", async () => {
+    await renderLanding(<LandingPageContent />, { locale: "en", selectedCountry: "CO" });
+
+    expect(screen.getByRole("link", { name: /^See a sample report/ }).textContent).toContain("↗");
+  });
+
   it("the step cards finish rising within 400 ms", async () => {
     await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
 

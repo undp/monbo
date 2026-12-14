@@ -273,7 +273,7 @@
     },
     "empty": "No items yet.",
     "methodsTitle": "How do you have your polygons or points?",
-    "methodsSubtitle": "Choose a method. You can use several.",
+    "methodsSubtitle": "Choose how to upload them. You can add another method afterwards.",
     "howTo": "How to do it",
     "dropTitle": "Drag your file here",
     "browsePrefix": "or",
