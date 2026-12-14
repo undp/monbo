@@ -96,5 +96,12 @@ export const fill = keyframes`
   to { transform: scaleX(1); }
 `;
 
+/** Every stage and bar is done under 0.4 s (seconds). */
+export const STEPPER_ENTRANCE = {
+  seconds: 0.25,
+  stageDelays: [0, 0.06, 0.12],
+  barDelays: [0.03, 0.09],
+} as const;
+
 /** No entrance animation for users who ask for reduced motion. */
 export const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";

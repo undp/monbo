@@ -7,6 +7,7 @@ import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { DataContext } from "@/context/DataContext";
 import { makeFarm } from "@/test/factories";
 import { router } from "@/test/navigation";
+import { animationTimings, rulesOf } from "@/test/injectedRules";
 import { renderLanding } from "@/test/renderLanding";
 import { LandingPageContent } from "./LandingPageContent";
 
@@ -237,5 +238,22 @@ describe("LandingPageContent", () => {
     expect(
       screen.getByRole("link", { name: "See layers by country" }).getAttribute("href")
     ).toBe("/en/documentation#layers");
+  });
+
+  it("the step cards finish rising within 400 ms", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const timings = animationTimings(rulesOf(screen.getByTestId("step-1").parentElement!));
+
+    expect(timings.length).toBeGreaterThanOrEqual(3);
+    for (const [duration, delay] of timings) expect(duration + delay).toBeLessThan(0.4);
+  });
+
+  it("skips the entrance under reduced motion", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    expect(rulesOf(screen.getByTestId("step-1").parentElement!)).toMatch(
+      /prefers-reduced-motion: ?reduce\)\{[^@]*animation:none/
+    );
   });
 });

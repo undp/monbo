@@ -10,6 +10,7 @@ import {
   makeMapResults,
   makeValidationResults,
 } from "@/test/factories";
+import { animationTimings, rulesOf } from "@/test/injectedRules";
 import { router, setPathname } from "@/test/navigation";
 import { FlowHeader } from "./FlowHeader";
 
@@ -185,5 +186,16 @@ describe("FlowHeader", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Reporte/ }));
     expect(router.push).toHaveBeenCalledWith("/report-generation");
+  });
+
+  it("brings the stages in within 400 ms", async () => {
+    await renderHeader("/polygons-validation/upload-data");
+
+    const timings = within(stepper())
+      .getAllByRole("listitem")
+      .flatMap((item) => animationTimings(rulesOf(item)));
+
+    expect(timings.length).toBeGreaterThanOrEqual(3);
+    for (const [duration, delay] of timings) expect(duration + delay).toBeLessThan(0.4);
   });
 });
