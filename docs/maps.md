@@ -1054,8 +1054,8 @@ downloaded before the deletion) are ignored.
   (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is), reading the
   file shows a warning that doesn't block it: "La fila 3 es la del ejemplo y no se lee.
   Si es una parcela, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
-  the source's `notices`). It is shown once, when the file is added, also for the
-  Excel of option 3; reading the file again after a country change doesn't repeat it.
+  the source's `notices`). It shows in the file's block, in the warning colour, also for
+  the Excel of option 3, and never as a notice.
   A row 3 farm with an unreadable date gets no warning.
 - **A repeated ID inside the file** is a problem of each row that has it, in an Excel
   with coordinates (option 1): "El ID {{id}} se repite en el Excel (filas {{rows}})",
@@ -1068,10 +1068,14 @@ downloaded before the deletion) are ignored.
   enabled builtin or custom field whose `required` is true (`documents`: any document
   link column). They are the old fixed lists for the default configuration.
 - **A required column the file doesn't have** is one problem of the whole file, not
-  one per row: "Falta la columna obligatoria «…». Descarga la plantilla actualizada
-  desde el paso de carga y copia tus datos en ella." It names the column in the page's
-  language, and the file can't be uploaded until it is fixed or removed. A method 1
-  Excel without any coordinates keeps only its own message, which points to method 3.
+  one per row: "Falta la columna obligatoria «…»." followed by a "Descargar plantilla"
+  link, in the file's block header and in its errors panel, that downloads the selected
+  country's generated template (the one without coordinates for the Excel of option 3)
+  without leaving the page (`missingColumnErrors` and `sourceProblemLines` in
+  `utils/uploadSources.ts`). It names the column in the page's language, and the file
+  can't be uploaded until it is fixed or removed. A method 1 Excel without any
+  coordinates is not listed and gets no missing column: the step offers to use it in
+  method 3 (see "How farms come in" in `docs/architecture.md`).
 - **Custom values** go to `attributes` by key, only when not empty, so a row without
   any has no `attributes` and the default configuration's rows are the ones sent
   before. They are checked in the browser with the API's rules, so a bad value is a
