@@ -521,11 +521,19 @@ describe("useUploadSources", () => {
 });
 
 describe("useUploadSources, kept for the flow", () => {
-  const mountKept = async () => {
+  const mountKept = async (
+    openSnackbar: (params: {
+      message: string;
+      type: SnackbarType;
+      autoClose?: boolean;
+    }) => void = () => {}
+  ) => {
     const i18n = await createTestI18n("es");
     const wrapper = ({ children }: { children: ReactNode }) => (
       <I18nextProvider i18n={i18n}>
-        <DataProvider locale="es">{children}</DataProvider>
+        <SnackbarContext.Provider value={{ openSnackbar }}>
+          <DataProvider locale="es">{children}</DataProvider>
+        </SnackbarContext.Provider>
       </I18nextProvider>
     );
     return renderHook(
@@ -636,6 +644,24 @@ describe("useUploadSources, kept for the flow", () => {
     });
 
     expect(added).toEqual([]);
+  });
+
+  it("neither returns nor notifies an Excel without coordinates whose read ends after the flow started over", async () => {
+    const openSnackbar = vi.fn();
+    const { result } = await mountKept(openSnackbar);
+
+    let adding!: ReturnType<typeof result.current.upload.addExcelFiles>;
+    act(() => {
+      adding = result.current.upload.addExcelFiles([productionExcel()]);
+    });
+    act(() => result.current.context.resetAnalysis());
+    let outcome: Awaited<typeof adding> | undefined;
+    await act(async () => {
+      outcome = await adding;
+    });
+
+    expect(outcome).toEqual({ added: [], withoutCoordinates: [] });
+    expect(openSnackbar).not.toHaveBeenCalled();
   });
 
   it("keeps the page-local list apart", async () => {
