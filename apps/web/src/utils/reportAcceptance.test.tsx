@@ -58,9 +58,9 @@ const temporal = (id: number, alias: string, name: string) =>
     periodStart: id === IDEAM_ID ? null : "2021-01-01",
     periodEnd: id === IDEAM_ID ? null : "2023-12-31",
   });
-const GFW = temporal(GFW_ID, "GFW 2020-2023", "Global Forest Watch");
-const TMF = temporal(TMF_ID, "TMF 2020-2023", "Tropical Moist Forest");
-const IDEAM = temporal(IDEAM_ID, "IDEAM 2020-2023", "Deforestación IDEAM");
+const GFW = temporal(GFW_ID, "GFW", "Global Forest Watch");
+const TMF = temporal(TMF_ID, "TMF", "Tropical Moist Forest");
+const IDEAM = temporal(IDEAM_ID, "IDEAM", "Deforestación IDEAM");
 
 const valuesOf = (layerId: number) =>
   Object.fromEntries(
@@ -262,10 +262,10 @@ describe.each(["A", "B"] as const)(
       for (const farmId of analysedIds) {
         const sheet = sheetOf(pages, farmId);
         expect(sheet, farmId).toContain(
-          "Global Forest Watch (GFW 2020-2023) 2021–2023"
+          "Global Forest Watch (GFW 2021–2023) 2021–2023"
         );
         expect(sheet, farmId).toContain(
-          "Tropical Moist Forest (TMF 2020-2023) 2021–2023"
+          "Tropical Moist Forest (TMF 2021–2023) 2021–2023"
         );
         expect(sheet, farmId).toContain(
           "la capa cubre hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
@@ -277,7 +277,7 @@ describe.each(["A", "B"] as const)(
       const sheet = sheetOf(pages, "F01");
       if (selection === "A")
         expect(sheet).toContain(
-          "(IDEAM 2020-2023) Período de cobertura: no informado por la fuente"
+          "(IDEAM) Período de cobertura: no informado por la fuente"
         );
       else expect(sheet).not.toContain("IDEAM");
     });

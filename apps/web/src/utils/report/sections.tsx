@@ -22,7 +22,6 @@ import { parsePolygonArea } from "../polygons";
 import {
   analysisDateTimeByLanguage,
   formatProductionPeriod,
-  formatReportDate,
 } from "../dates";
 import { getRuntimeConfig } from "@/config/runtime";
 import type { AnalysisRun } from "../analysisRun";
@@ -41,7 +40,8 @@ import {
 } from "../layerResults";
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
-import { layerLabel } from "../layerLabel";
+import { layerLabel, resolutionText } from "../layerLabel";
+import { layerDetails, type LayerDetail } from "../layerDetails";
 import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
 import { undpLogoPath } from "@/config/brand";
@@ -360,6 +360,8 @@ const farmArea = (farm: FarmData, t: TFunction, language: string) =>
     ? parsePolygonArea(farm.polygon.area, language)
     : t("common:na");
 
+const MISSING = "—";
+
 const LayerResultRow = ({
   layer,
   result,
@@ -372,49 +374,49 @@ const LayerResultRow = ({
   coverage?: ProductionCoverage | null;
   t: TFunction;
   language: string;
-}) => (
-  <View style={styles.layerResultBlock} wrap={false}>
-    <View style={styles.layerResultRow}>
-      <View style={styles.layerResultName}>
-        <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
-        <Text style={styles.smallLightText}>
-          {coveragePeriodText(coveragePeriod(layer.map), t, "standalone") ??
-            t("common:na")}
+}) => {
+  const period = coveragePeriodText(coveragePeriod(layer.map), t, "standalone");
+  return (
+    <View style={styles.layerResultBlock} wrap={false}>
+      <View style={styles.layerResultRow}>
+        <View style={styles.layerResultName}>
+          <Text style={styles.boldText}>{layerLabel(layer.map)}</Text>
+          {period && <Text style={styles.smallLightText}>{period}</Text>}
+        </View>
+        <View style={styles.layerResultFinding}>
+          {result.finding !== null && (
+            <>
+              <Text style={styles.smallLightText}>
+                {t("reportGeneration:farmSheet:finding")}
+              </Text>
+              <Text style={styles.boldText}>{result.findingText}</Text>
+            </>
+          )}
+        </View>
+        <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
+      </View>
+      {coverage && (
+        <Text
+          style={[
+            styles.coverageNote,
+            coverage.kind === "incomplete"
+              ? styles.coverageNoteIncomplete
+              : styles.smallLightText,
+          ]}
+        >
+          {productionCoverageText(coverage, t, language)}
         </Text>
-      </View>
-      <View style={styles.layerResultFinding}>
-        {result.finding !== null && (
-          <>
-            <Text style={styles.smallLightText}>
-              {t("reportGeneration:farmSheet:finding")}
-            </Text>
-            <Text style={styles.boldText}>{result.findingText}</Text>
-          </>
-        )}
-      </View>
-      <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
+      )}
+      {result.notAssessableAt !== null && (
+        <Text style={[styles.coverageNote, styles.smallLightText]}>
+          {t("reportGeneration:subPixel:rowNote", {
+            size: formatNumber(result.notAssessableAt, 0, language),
+          })}
+        </Text>
+      )}
     </View>
-    {coverage && (
-      <Text
-        style={[
-          styles.coverageNote,
-          coverage.kind === "incomplete"
-            ? styles.coverageNoteIncomplete
-            : styles.smallLightText,
-        ]}
-      >
-        {productionCoverageText(coverage, t, language)}
-      </Text>
-    )}
-    {result.notAssessableAt !== null && (
-      <Text style={[styles.coverageNote, styles.smallLightText]}>
-        {t("reportGeneration:subPixel:rowNote", {
-          size: formatNumber(result.notAssessableAt, 0, language),
-        })}
-      </Text>
-    )}
-  </View>
-);
+  );
+};
 
 const onlyNotAssessable = (
   layers: { result: { resultClass: ResultClass; notAssessableAt: number | null } }[]
@@ -935,9 +937,9 @@ export const MethodologyPage = ({
                 cells={[
                   layerLabel(map),
                   categoryName(category, t, language),
-                  map.source ?? t("common:na"),
-                  coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na"),
-                  map.resolution ?? t("common:na"),
+                  map.source ?? MISSING,
+                  coveragePeriodText(coveragePeriod(map), t, "cell") ?? MISSING,
+                  resolutionText(map.pixelSize, language) ?? MISSING,
                 ]}
               />
             ))
@@ -950,17 +952,7 @@ export const MethodologyPage = ({
   );
 };
 
-const SCOPE_ATTRIBUTES = [
-  "coverage",
-  "source",
-  "resolution",
-  "coveragePeriod",
-  "contentDate",
-  "updateFrequency",
-  "datasetVersion",
-  "datasetReleaseDate",
-  "references",
-] as const;
+type ScopeRow = Omit<LayerDetail, "key"> & { key: string; references?: string[] };
 
 /** One page per selected layer, also when all its results are null. */
 export const LayerScopePages = ({
@@ -978,49 +970,52 @@ export const LayerScopePages = ({
 }) =>
   groups
     .flatMap(({ category, layers }) => layers.map((layer) => ({ category, layer })))
-    .map(({ category, layer: { map } }) => (
-      <Page size="A4" style={styles.contentPage} key={map.id}>
-        <PageHeader language={language} />
-        <PageTitle eyebrow={t("reportGeneration:scope:title")}>
-          {layerLabel(map)}
-        </PageTitle>
-        <View style={[styles.inlineRow, { marginBottom: 12 }]}>
-          <CategoryDot category={category} />
-          <Text>
-            {t("reportGeneration:words:category")}:{" "}
-            <Text style={styles.boldText}>
-              {categoryName(category, t, language)}
-            </Text>
-          </Text>
-        </View>
-
-        <View>
-          {SCOPE_ATTRIBUTES.map((attribute, idx) => (
-            <AppendixPageTableRow
-              key={`${map.id}-${attribute}`}
-              extraStyles={{
-                main: [
-                  styles.mapsExplanationPageTableRow,
-                  idx === 0
-                    ? styles.appendixPageTableFirstRow
-                    : idx === SCOPE_ATTRIBUTES.length - 1
-                    ? styles.appendixPageTableLastRow
-                    : {},
-                ],
-              }}
-            >
-              <Text>
-                {attribute === "coveragePeriod"
-                  ? t("common:coveragePeriod:title")
-                  : attribute === "datasetVersion" ||
-                    attribute === "datasetReleaseDate"
-                  ? t(`reportGeneration:traceability:${attribute}`)
-                  : t(`territorialAnalysis:mapsInfoModal:${attribute}`)}
+    .map(({ category, layer: { map } }) => {
+      const references = map.references.length > 0 && {
+        key: "references",
+        label: t("territorialAnalysis:mapsInfoModal:references"),
+        value: "",
+        references: map.references,
+      };
+      const rows: ScopeRow[] = [
+        ...layerDetails(map, t, language),
+        ...(references ? [references] : []),
+      ];
+      return (
+        <Page size="A4" style={styles.contentPage} key={map.id}>
+          <PageHeader language={language} />
+          <PageTitle eyebrow={t("reportGeneration:scope:title")}>
+            {layerLabel(map)}
+          </PageTitle>
+          <View style={[styles.inlineRow, { marginBottom: 12 }]}>
+            <CategoryDot category={category} />
+            <Text>
+              {t("reportGeneration:words:category")}:{" "}
+              <Text style={styles.boldText}>
+                {categoryName(category, t, language)}
               </Text>
-              {attribute === "references" ? (
-                <View>
-                  {map.references.length > 0 ? (
-                    map.references.map((reference, i) => (
+            </Text>
+          </View>
+
+          <View>
+            {rows.map((row, idx) => (
+              <AppendixPageTableRow
+                key={`${map.id}-${row.key}`}
+                extraStyles={{
+                  main: [
+                    styles.mapsExplanationPageTableRow,
+                    idx === 0
+                      ? styles.appendixPageTableFirstRow
+                      : idx === rows.length - 1
+                      ? styles.appendixPageTableLastRow
+                      : {},
+                  ],
+                }}
+              >
+                <Text>{row.label}</Text>
+                {row.references ? (
+                  <View>
+                    {row.references.map((reference, i) => (
                       // One line per part, all short enough that react-pdf never
                       // breaks them: no "-" is added, so the printed reference is
                       // exactly the URL. Every line links to the whole URL (the
@@ -1039,55 +1034,34 @@ export const LayerScopePages = ({
                           )
                         )}
                       </View>
-                    ))
-                  ) : (
-                    <Text>{t("common:na")}</Text>
-                  )}
-                </View>
-              ) : attribute === "coveragePeriod" ? (
-                <Text>
-                  {coveragePeriodText(coveragePeriod(map), t, "cell") ?? t("common:na")}
-                </Text>
-              ) : attribute === "datasetVersion" ? (
-                <Text>{map.datasetVersion ?? t("reportGeneration:traceability:notReported")}</Text>
-              ) : attribute === "datasetReleaseDate" ? (
-                <Text>
-                  {map.datasetReleaseDate
-                    ? formatReportDate(map.datasetReleaseDate, language)
-                    : t("reportGeneration:traceability:notReported")}
-                </Text>
-              ) : (
-                <Text>{map[attribute] ?? t("common:na")}</Text>
-              )}
-            </AppendixPageTableRow>
-          ))}
+                    ))}
+                  </View>
+                ) : (
+                  <Text>{row.value}</Text>
+                )}
+              </AppendixPageTableRow>
+            ))}
 
-          {/* The title never ends a page alone (see Considerations) */}
-          <View style={styles.appendixPageBodyText}>
-            {/* react-pdf only moves a block whose presence ahead does not fit when
-                an element precedes it in its container: without this one, a
-                heading that opens the considerations is left alone at the page's
-                bottom */}
-            <View style={styles.presenceAnchor} />
-            {map.considerations ? (
-              <Considerations
-                considerations={map.considerations}
-                title={
-                  <Text style={styles.appendixPageSubtitleText}>
-                    {t(`territorialAnalysis:mapsInfoModal:considerations`)}
-                  </Text>
-                }
-              />
-            ) : (
-              <View wrap={false}>
-                <Text style={styles.appendixPageSubtitleText}>
-                  {t(`territorialAnalysis:mapsInfoModal:considerations`)}
-                </Text>
-                <Text>{t("common:na")}</Text>
+            {map.considerations && (
+              // The title never ends a page alone (see Considerations)
+              <View style={styles.appendixPageBodyText}>
+                {/* react-pdf only moves a block whose presence ahead does not fit when
+                    an element precedes it in its container: without this one, a
+                    heading that opens the considerations is left alone at the page's
+                    bottom */}
+                <View style={styles.presenceAnchor} />
+                <Considerations
+                  considerations={map.considerations}
+                  title={
+                    <Text style={styles.appendixPageSubtitleText}>
+                      {t(`territorialAnalysis:mapsInfoModal:considerations`)}
+                    </Text>
+                  }
+                />
               </View>
             )}
           </View>
-        </View>
-        <Footer t={t} runId={runId} />
-      </Page>
-    ));
+          <Footer t={t} runId={runId} />
+        </Page>
+      );
+    });
