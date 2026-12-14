@@ -87,7 +87,7 @@ export const layerResult = (
 
 /** "Category · Layer": a layer named with its category, for export headers. */
 export const categoryLayerName = (
-  layer: Pick<MapData, "id" | "name" | "alias">,
+  layer: Pick<MapData, "id" | "name" | "alias" | "periodStart" | "periodEnd">,
   category: LayerCategory | null,
   t: TFunction,
   language = "es"
@@ -139,25 +139,35 @@ export const layerResultColumns = (
       ? [{ id: map.id, categoryId: map.categoryId, map, layerResults }]
       : [];
   });
-  return groupLayersByCategory(layers, categories).flatMap(
+  const named = groupLayersByCategory(layers, categories).flatMap(
     ({ category, layers }) =>
-      layers.map(({ map, layerResults }) => {
-        const name = categoryLayerName(map, category, t, language);
-        const valueByFarm = new Map(
-          layerResults.farmResults.map(({ farmId, value }) => [farmId, value])
-        );
-        return {
-          findingHeader: t("common:layerResults:findingHeader", { name }),
-          resultHeader: t("common:layerResults:resultHeader", { name }),
-          result: (farm: Pick<FarmData, "id" | "polygon">) =>
-            layerResult(
-              valueByFarm.get(farm.id),
-              category,
-              t,
-              language,
-              resultScale(farm, map)
-            ),
-        };
-      })
+      layers.map(({ map, layerResults }) => ({
+        map,
+        layerResults,
+        category,
+        name: categoryLayerName(map, category, t, language),
+      }))
   );
+  const nameCount = new Map<string, number>();
+  named.forEach(({ name }) => nameCount.set(name, (nameCount.get(name) ?? 0) + 1));
+  return named.map(({ map, layerResults, category, name: baseName }) => {
+    // Two layers with the same acronym and period would share headers, and the
+    // GeoJSON would keep only one of them.
+    const name = nameCount.get(baseName)! > 1 ? `${baseName} #${map.id}` : baseName;
+    const valueByFarm = new Map(
+      layerResults.farmResults.map(({ farmId, value }) => [farmId, value])
+    );
+    return {
+      findingHeader: t("common:layerResults:findingHeader", { name }),
+      resultHeader: t("common:layerResults:resultHeader", { name }),
+      result: (farm: Pick<FarmData, "id" | "polygon">) =>
+        layerResult(
+          valueByFarm.get(farm.id),
+          category,
+          t,
+          language,
+          resultScale(farm, map)
+        ),
+    };
+  });
 };

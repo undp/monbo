@@ -17,7 +17,6 @@ const withMaps = makeDataContext({
         version: 3,
         periodStart: "2021-01-01",
         periodEnd: "2023-12-31",
-        contentDate: "Datos entre 2000 y 2023",
       }),
       makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF", baseline: 2019 }),
     ],
@@ -39,12 +38,11 @@ describe("useSelectedMap", () => {
     expect(result.current).toEqual({
       id: 1,
       name: "Global Forest Watch",
-      alias: "GFW",
+      alias: "GFW 2021–2023",
       baseline: 2020,
       comparedAgainst: 2023,
       periodStart: "2021-01-01",
       periodEnd: "2023-12-31",
-      contentDate: "Datos entre 2000 y 2023",
       version: 3,
     });
   });
@@ -60,7 +58,6 @@ describe("useSelectedMap", () => {
       comparedAgainst: null,
       periodStart: null,
       periodEnd: null,
-      contentDate: null,
       version: null,
     });
   });

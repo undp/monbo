@@ -7,7 +7,8 @@ import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { groupLayersByCategory } from "@/utils/layerResults";
-import { layerLabel, shortResolution } from "@/utils/layerLabel";
+import { layerLabel, layerResolution, shortResolution } from "@/utils/layerLabel";
+import { useIsClamped } from "@/hooks/useIsClamped";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
@@ -56,6 +57,29 @@ const ResolutionTag: React.FC<{ text: string }> = ({ text }) => {
   const short = shortResolution(text);
   const tag = <Tag>{short}</Tag>;
   return short === text ? tag : <Tooltip title={text}>{tag}</Tooltip>;
+};
+
+const ClampedSource: React.FC<{ text: string }> = ({ text }) => {
+  const { ref, clamped } = useIsClamped<HTMLSpanElement>(text);
+  const source = (
+    <Box
+      component="span"
+      ref={ref}
+      tabIndex={clamped ? 0 : undefined}
+      sx={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        fontSize: 14,
+        color: FLOW_COLORS.muted,
+        marginTop: 0.25,
+      }}
+    >
+      {text}
+    </Box>
+  );
+  return clamped ? <Tooltip title={text}>{source}</Tooltip> : source;
 };
 
 /**
@@ -198,8 +222,10 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                   coverage.kind === "until";
                 const name = layer.name?.trim() || layerLabel(layer);
                 // Who publishes it, or else its short name
-                const alias = layer.alias?.trim();
-                const origin = layer.source?.trim() || (alias !== name ? alias : null);
+                const shortName = layerLabel(layer, "short");
+                const origin =
+                  layer.source?.trim() || (shortName !== name ? shortName : null);
+                const resolution = layerResolution(layer, i18n.language);
                 return (
                   <Box
                     key={layer.id}
@@ -242,24 +268,8 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                       >
                         {name}
                       </Box>
-                      {origin && (
-                        <Box
-                          component="span"
-                          title={origin}
-                          sx={{
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                            fontSize: 14,
-                            color: FLOW_COLORS.muted,
-                            marginTop: 0.25,
-                          }}
-                        >
-                          {origin}
-                        </Box>
-                      )}
-                      {(period || layer.resolution) && (
+                      {origin && <ClampedSource text={origin} />}
+                      {(period || resolution) && (
                         <Box
                           component="span"
                           sx={{
@@ -277,9 +287,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                                 <Tag>{period}</Tag>
                               </Tooltip>
                             ))}
-                          {layer.resolution && (
-                            <ResolutionTag text={layer.resolution} />
-                          )}
+                          {resolution && <ResolutionTag text={resolution} />}
                         </Box>
                       )}
                     </Box>

@@ -82,6 +82,34 @@ describe("LayerResultsTable", () => {
     expect(within(footer).getByText("Total sin observaciones")).toBeTruthy();
   });
 
+  it("heads a layer's column with its alias and coverage years", async () => {
+    const dated = makeMap({
+      id: 1,
+      alias: "GFW",
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+    });
+    await renderTable({
+      farmsData: [makeFarm({ id: "F01" })],
+      territorialAnalysisParams: {
+        polygonsSubset: "all",
+        excludedFarms: [],
+        countryAlerts: [],
+        selectedMaps: [dated],
+      },
+      territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
+      availableCategories: [deforestation],
+    });
+
+    const [, headerRow] = screen.getAllByRole("row");
+    expect(
+      within(headerRow)
+        .getAllByRole("columnheader")
+        .slice(3)
+        .map((cell) => cell.textContent)
+    ).toEqual(["GFW 2021–2023"]);
+  });
+
   it("groups the layer columns under their category", async () => {
     await renderTable({
       farmsData: [makeFarm({ id: "F01" })],

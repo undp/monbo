@@ -59,9 +59,7 @@
     "coverage": "Cobertura",
     "source": "Fuente",
     "resolution": "Resolución",
-    "contentDate": "Fecha del contenido",
     "updateFrequency": "Frecuencia de actualización",
-    "publishDate": "Fecha de publicación",
     "references": "Referencias",
     "considerations": "Consideraciones"
   },

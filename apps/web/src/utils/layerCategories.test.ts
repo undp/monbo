@@ -134,6 +134,29 @@ describe("layerResultColumns", () => {
   });
 });
 
+describe("layerResultColumns with colliding headers", () => {
+  it("tells apart two layers with the same acronym and no period by their id", async () => {
+    const t = await tFor("es");
+    const columns = layerResultColumns(
+      [makeMapResults(1, { F: 0 }), makeMapResults(2, { F: 0 }), makeMapResults(3, { F: 0 })],
+      [
+        makeMap({ id: 1, alias: "MAATE" }),
+        makeMap({ id: 2, alias: "MAATE" }),
+        makeMap({ id: 3, alias: "GFW" }),
+      ],
+      [deforestation],
+      t,
+      "es"
+    );
+    expect(columns.map(({ findingHeader }) => findingHeader)).toEqual([
+      "Deforestación · MAATE #1 — % hallazgo",
+      "Deforestación · MAATE #2 — % hallazgo",
+      "Deforestación · GFW — % hallazgo",
+    ]);
+    expect(new Set(columns.map(({ resultHeader }) => resultHeader)).size).toBe(3);
+  });
+});
+
 describe("categoryLayerName", () => {
   it("names the category and the layer, unescaped", async () => {
     const t = await tFor("es");
@@ -143,6 +166,21 @@ describe("categoryLayerName", () => {
     );
     expect(categoryLayerName(layer, null, t, "es")).toBe(
       "Sin categoría · UPRA & MADR"
+    );
+  });
+});
+
+describe("categoryLayerName with a period", () => {
+  it("carries the coverage years of the layer", async () => {
+    const t = await tFor("es");
+    const layer = makeMap({
+      name: "Global Forest Watch",
+      alias: "GFW",
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+    });
+    expect(categoryLayerName(layer, deforestation, t, "es")).toBe(
+      "Deforestación · GFW 2021–2023"
     );
   });
 });

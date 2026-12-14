@@ -1,32 +1,34 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestI18n } from "@/test/i18n";
 import { makeCategory, makeMap } from "@/test/factories";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
 
-const RESOLUTION = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+const LONG_SOURCE = "Fuente muy larga ".repeat(13).trim();
+const SHORT_SOURCE = "Global Forest Watch y la Universidad de Maryland";
 const layers = [
   makeMap({
     id: 1,
     name: "Global Forest Watch",
     alias: "GFW",
-    resolution: RESOLUTION,
+    pixelSize: 30,
+    source: SHORT_SOURCE,
     periodStart: "2021-01-01",
     periodEnd: "2023-12-31",
   }),
-  makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF" }),
+  makeMap({ id: 2, name: "Tropical Moist Forests", alias: "TMF", pixelSize: 10, source: LONG_SOURCE }),
   makeMap({ id: 3, name: "Hansen Loss", alias: "HL" }),
 ];
 const categories = [makeCategory()];
 
-const renderPicker = async (selected: number[]) => {
+const renderPicker = async (selected: number[], shown = layers) => {
   const onChange = vi.fn();
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
       <LayerCategoryPicker
-        layers={layers}
+        layers={shown}
         categories={categories}
         selectedIds={new Set(selected)}
         onChange={onChange}
@@ -101,13 +103,70 @@ describe("LayerCategoryPicker", () => {
     expect(onClear).toHaveBeenCalledWith(layers, false);
   });
 
-  it("shows a short resolution in sentence case, with the full text in a tooltip", async () => {
+  it("shows the resolution from the pixel size, in sentence case, without a tooltip", async () => {
     await renderPicker([]);
 
     const badge = within(card(/Global Forest Watch/)).getByText("30 × 30 m");
     expect(getComputedStyle(badge).textTransform).not.toBe("uppercase");
+    expect(within(card(/Tropical Moist Forests/)).getByText("10 × 10 m")).toBeTruthy();
     fireEvent.mouseOver(badge);
-    expect((await screen.findByRole("tooltip")).textContent).toBe(RESOLUTION);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows the admin's resolution text as a short tag with the whole text in a tooltip, or as is when short", async () => {
+    const landsat = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+    await renderPicker([], [
+      makeMap({ id: 1, name: "Con texto largo", alias: "A", pixelSize: 10, resolution: landsat }),
+      makeMap({ id: 2, name: "Con texto corto", alias: "B", pixelSize: 10, resolution: "Variable" }),
+      makeMap({ id: 3, name: "Sin texto", alias: "C", pixelSize: 10, resolution: "  " }),
+    ]);
+
+    const tag = within(card(/Con texto largo/)).getByText("30 × 30 m");
+    fireEvent.mouseOver(tag);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(landsat);
+    expect(within(card(/Con texto corto/)).getByText("Variable")).toBeTruthy();
+    expect(within(card(/Sin texto/)).getByText("10 × 10 m")).toBeTruthy();
+  });
+
+  describe("a source cut by its line clamp", () => {
+    const original = {
+      scrollHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight"),
+      clientHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight"),
+    };
+
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get() {
+          return (this.textContent?.length ?? 0) > 100 ? 80 : 20;
+        },
+      });
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+        configurable: true,
+        get: () => 40,
+      });
+    });
+
+    afterEach(() => {
+      for (const [key, descriptor] of Object.entries(original)) {
+        if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
+        else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+      }
+    });
+
+    it("shows the whole text in a tooltip only when it is cut", async () => {
+      await renderPicker([]);
+
+      fireEvent.mouseOver(within(card(/Tropical Moist Forests/)).getByText(LONG_SOURCE));
+      expect((await screen.findByRole("tooltip")).textContent).toBe(LONG_SOURCE);
+
+      cleanup();
+      await renderPicker([]);
+      fireEvent.mouseOver(within(card(/Global Forest Watch/)).getByText(SHORT_SOURCE));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
   });
 
   it("gives a long coverage period its full text in a tooltip, and a year range none", async () => {

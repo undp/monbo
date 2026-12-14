@@ -205,9 +205,9 @@ The frontend SHALL provide admin pages under `/[locale]/admin`:
 - a categories page (see "Category administration UI");
 - a usage page (see the `usage-dashboard` capability).
 
-A layer's period in the layers list SHALL be its baseline and comparison years ("2020 → 2023") when it has both, "Current" when it has none and its category is not temporal, and "—" otherwise (a temporal layer without its years, or a layer without years whose category doesn't resolve).
+A layer's period in the layers list SHALL be its coverage period as the public app shows it (the territorial-analysis requirement "Every layer is labelled with its coverage period", in its form without prefix: "2021–2023", "Desde 2021", "No informado por la fuente"), never its baseline and comparison years. A layer with no years and no coverage dates SHALL read "Current" when its category is not temporal, and "—" otherwise (a layer whose category doesn't resolve). Wherever the admin names a layer by its alias (under its name in the list, its publish switch, its messages, its trash and the delete modal), it SHALL use the layer's short name as the territorial-analysis requirement "A layer's short name carries its coverage years" defines it ("GFW 2021–2023"), from the alias in the admin's language (or else the other one).
 
-The layer form SHALL require choosing the layer's category: a new layer SHALL start without one, and the choices SHALL be the country's enabled categories plus the layer's current category when it is disabled or doesn't resolve, shown as such. A category that doesn't resolve SHALL NOT be accepted on save. The category of a published layer SHALL NOT be editable, and the form SHALL say to hide the layer first. The baseline and comparison years SHALL be shown, required and sent only when the chosen category is temporal; otherwise the form SHALL send them as `null`.
+The layer form SHALL require choosing the layer's category: a new layer SHALL start without one, and the choices SHALL be the country's enabled categories plus the layer's current category when it is disabled or doesn't resolve, shown as such. A category that doesn't resolve SHALL NOT be accepted on save. The category of a published layer SHALL NOT be editable, and the form SHALL say to hide the layer first. The baseline and comparison years SHALL be shown, required and sent only when the chosen category is temporal; otherwise the form SHALL send them as `null`. They SHALL be labelled "Año de línea base del bosque" / "Forest baseline year" and "Último año de pérdida" / "Last loss year", each with its explanation below it: "Bosque de referencia. Para la EUDR es 2020: solo cuenta la pérdida posterior." / "Reference forest. For the EUDR it is 2020: only later loss counts." and "Último año con pérdida que incluye el raster. El período que muestra la app sale de Inicio y Fin del período." / "Last year with loss in the raster. The period the app shows comes from the period start and end."
 
 The layers list and the layer editor SHALL say why a layer that is enabled is not public, and how to fix it: its category doesn't exist, is invalid in the categories file, or the file can't be read (`category_issue`); its category is disabled; an index field has an invalid type, which the operations team fixes in the index (`layer_issue: invalid_fields`); its years don't fit the category (`layer_issue: years_mismatch`); or it has no raster (`layer_issue: missing_raster`). The layers list SHALL show "—" as the version of a layer whose version can't be read, and the layer form SHALL start with an empty, required pixel size when the stored one can't be read. When an admin tries to publish a layer that one of these reasons blocks, the UI SHALL show that reason instead of a generic error.
 
@@ -230,8 +230,13 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 
 #### Scenario: Layers' periods
 
-- **WHEN** CO has layer 1 in `deforestation` with baseline 2020 and comparison year 2023, and layer 4 in `protected_areas`, which is not temporal
-- **THEN** the layers list shows "2020 → 2023" as the period of layer 1 and "Current" as that of layer 4
+- **WHEN** CO has layer 1 in `deforestation` with alias "GFW", baseline 2020, comparison year 2023 and the period 2021-01-01 to 2023-12-31, layer 2 in `deforestation` with years and no period, and layer 4 in `protected_areas`, which is not temporal, without a period
+- **THEN** the layers list shows "2021–2023" as the period of layer 1 and "GFW 2021–2023" under its name, "No informado por la fuente" for layer 2 and "Current" for layer 4, and "2020 → 2023" appears nowhere
+
+#### Scenario: Years explained
+
+- **WHEN** a CO admin opens a layer of `deforestation` in Spanish
+- **THEN** the years read "Año de línea base del bosque" and "Último año de pérdida", each with its explanation below it
 
 #### Scenario: No category chosen
 
@@ -1031,4 +1036,85 @@ it isn't found, the title SHALL be "Editar capa" / "Edit layer", with the same s
 
 - **WHEN** the admin opens the editor of an id the API doesn't know
 - **THEN** the title reads "Editar capa", with the not-found warning
+
+### Requirement: A layer's texts are its name, acronym, coverage, source, resolution and update frequency
+
+`POST /admin/layers` and `PUT /admin/layers/{id}` SHALL accept, per language, only the attributes
+`name` and `alias` (required) and `coverage`, `source`, `resolution` and `updateFrequency`
+(optional). A body with `contentDate`, `publishDate` or any other attribute SHALL be rejected with 422 and
+nothing SHALL be written. The `alias` SHALL be the acronym alone: an alias that contains a year, a
+number of exactly four digits from 1900 to 2100 not touching another digit, SHALL be rejected with
+422 and the message "alias must not contain a year: the years come from the period", and nothing
+SHALL be written. `GET /admin/layers` SHALL return each language's attributes with only those six
+keys, also when the stored file holds others. A save SHALL write only those keys, so it drops any
+other key the file held.
+
+#### Scenario: Alias with years
+
+- **WHEN** a CO admin posts a layer whose Spanish alias is "GFW 2021-2023"
+- **THEN** the response is 422 with "alias must not contain a year: the years come from the
+  period", and nothing is written
+
+#### Scenario: An acronym with digits that aren't a year
+
+- **WHEN** a CO admin posts a layer whose alias is "Sentinel-2" in both languages
+- **THEN** the layer is created
+
+#### Scenario: A removed attribute
+
+- **WHEN** a CO admin posts a layer whose English attributes have `contentDate: "2026"` or
+  `publishDate: "2024"`
+- **THEN** the response is 422 and nothing is written
+
+#### Scenario: The resolution text
+
+- **WHEN** a CO admin posts a layer whose English attributes have `resolution: "30 x 30 meters"`
+  and whose Spanish ones have `resolution: "30 x 30 metros"`
+- **THEN** the layer is created, each language's file stores its text, and `GET /admin/layers`
+  returns it
+
+#### Scenario: Old keys on disk
+
+- **WHEN** layer 3's Spanish attributes file holds `contentDate: "2026"` and a CO admin lists the
+  layers
+- **THEN** layer 3's Spanish attributes have no `contentDate`, and saving the layer from the form
+  writes a file without it
+
+### Requirement: The layer form asks for each datum once
+
+The layer form's texts per language SHALL be the name, the alias, the coverage, the source, the
+resolution and the update frequency, plus the considerations. The resolution SHALL be the admin's
+own text ("30 x 30 metros"), optional; when it is empty the app builds one from the pixel size. The
+form SHALL NOT ask for a content date (the coverage period gives it) or a free-text publication
+date (the dataset release date gives it). The considerations editor and its preview SHALL share a
+row of their own, the editor on the left and the preview on the right (stacked on narrow screens),
+whatever the number of short fields above them, in the create and the edit pages. The alias field
+SHALL carry no help text under it. An alias that contains a year
+(four digits from 1900 to 2100 not touching another digit) SHALL show "Escribe solo la sigla: los
+años salen del período" / "Write only the acronym: the years come from the period" and SHALL NOT be
+saved, without calling the API. The texts example SHALL show only these fields, with the alias
+"IDEAM" and the resolution "30 x 30 meters".
+
+#### Scenario: The fields of a tab
+
+- **WHEN** a CO admin opens the Spanish tab of a layer's texts
+- **THEN** it shows Nombre, Alias, Cobertura, Fuente, Resolución, Frecuencia de actualización and
+  Consideraciones, and no Fecha del contenido or Fecha de publicación
+
+#### Scenario: Considerations and preview
+
+- **WHEN** a CO admin opens the create or the edit page on a wide screen
+- **THEN** "Consideraciones (Markdown)" and "Vista previa" are side by side in a row that holds no
+  other field, the editor first, and the short fields above them do not move them
+
+#### Scenario: An alias with years
+
+- **WHEN** a CO admin types "GFW 2021-2023" as the Spanish alias and saves
+- **THEN** the alias field shows "Escribe solo la sigla: los años salen del período" and nothing
+  is sent to the API
+
+#### Scenario: An acronym with digits
+
+- **WHEN** a CO admin types "Sentinel-2" as the alias in both tabs and saves
+- **THEN** the layer is sent to the API
 

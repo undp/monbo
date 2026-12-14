@@ -368,6 +368,20 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
     ]);
   });
 
+  it("keeps both layers when two share an acronym and have no period", async () => {
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [makeFarm({ id: "F01" })],
+      [makeMapResults(1, { F01: 0.5 }), makeMapResults(2, { F01: 0.004 })],
+      [makeMap({ id: 1, alias: "MAATE" }), makeMap({ id: 2, alias: "MAATE" })],
+      [makeCategory({ thresholdPercentage: 1 })],
+      await tFor("es"),
+      "es"
+    );
+    const [{ properties }] = data.features;
+    expect(properties["Deforestación · MAATE #1 — % hallazgo"]).toBe("50%");
+    expect(properties["Deforestación · MAATE #2 — % hallazgo"]).toBe("< 1%");
+  });
+
   it("writes a farm smaller than the layer's pixel as not assessable, in English", async () => {
     const small = makeFarm({
       id: "SMALL",

@@ -114,7 +114,7 @@ describe("AdminCategoriesPageContent", () => {
     // Each card shows its result texts and its layers
     expect(card("Deforestation").getByText("No findings")).toBeTruthy();
     expect(card("Deforestation").getByText("With findings")).toBeTruthy();
-    expect(card("Deforestation").getByText("1 layer · 1 published: IDEAM 2020-2023")).toBeTruthy();
+    expect(card("Deforestation").getByText("1 layer · 1 published: IDEAM")).toBeTruthy();
   });
 
   it("opens the editor's page to create or edit a category", async () => {
@@ -140,7 +140,7 @@ describe("AdminCategoriesPageContent", () => {
     ).toBe(true);
     expect(
       await deforestation.findByText(
-        "It has published layers (IDEAM 2020-2023). Hide them to enable or disable the category."
+        "It has published layers (IDEAM). Hide them to enable or disable the category."
       )
     ).toBeTruthy();
   });
@@ -244,7 +244,7 @@ describe("AdminCategoriesPageContent", () => {
       expect(button.disabled).toBe(true);
       expect(
         await card("Agricultural frontier").findByText(
-          "Layers use it (IDEAM 2020-2023). Move them to another category or delete them to delete it."
+          "Layers use it (IDEAM). Move them to another category or delete them to delete it."
         )
       ).toBeTruthy();
     });

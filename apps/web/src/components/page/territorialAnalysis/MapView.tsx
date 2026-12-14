@@ -48,7 +48,6 @@ export const MapView: React.FC = () => {
     comparedAgainst,
     periodStart,
     periodEnd,
-    contentDate,
   } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);
 
@@ -276,7 +275,6 @@ export const MapView: React.FC = () => {
                         periodEnd,
                         baseline,
                         comparedAgainst,
-                        contentDate,
                       }),
                       t,
                       "labelled"

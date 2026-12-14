@@ -720,16 +720,16 @@ export interface paths {
          *           unique on its own). Analysis, tiles and image generation take it with
          *           the country
          *         - name: Complete name of the layer (e.g., "Global Forest Watch")
-         *         - alias: Short name or reference (e.g., "GFW 2020-2023")
+         *         - alias: The layer's acronym, without years (e.g., "GFW"): the web adds
+         *           the coverage period's years
          *         - baseline: Base year for comparison (None for layers without years, in
          *           categories that are not temporal)
          *         - comparedAgainst: Final year for comparison (None likewise)
          *         - coverage: Geographic coverage of the layer
          *         - source: Origin of the layer data
-         *         - resolution: Spatial resolution (e.g., "30 x 30 meters")
-         *         - contentDate: Period covered by the data
+         *         - resolution: Spatial resolution text written by the admin (e.g.,
+         *           "30 x 30 meters"); null when empty
          *         - updateFrequency: How often the data is updated
-         *         - publishDate: When the map data was published/released
          *         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
          *           (None when unknown)
          *         - periodEnd: Last day of the changes the layer counts (None likewise)
@@ -990,7 +990,10 @@ export interface components {
         };
         /** BaseMapData */
         BaseMapData: {
-            /** Alias */
+            /**
+             * Alias
+             * @description The layer's short name or acronym, without years: the web adds the coverage period's years (GFW → "GFW 2021–2023"). null when the language's attributes are missing.
+             */
             alias: string | null;
             /** Availablecountriescodes */
             availableCountriesCodes: string[];
@@ -1005,8 +1008,6 @@ export interface components {
             comparedAgainst: number | null;
             /** Considerations */
             considerations: string | null;
-            /** Contentdate */
-            contentDate: string | null;
             /** Country */
             country: string | null;
             /** Coverage */
@@ -1037,8 +1038,6 @@ export interface components {
             periodStart: string | null;
             /** Pixelsize */
             pixelSize: number;
-            /** Publishdate */
-            publishDate: string | null;
             /** References */
             references: string[];
             /** Resolution */
@@ -1777,14 +1776,10 @@ export interface components {
         LayerAttributes: {
             /** Alias */
             alias: string;
-            /** Contentdate */
-            contentDate?: string | null;
             /** Coverage */
             coverage?: string | null;
             /** Name */
             name: string;
-            /** Publishdate */
-            publishDate?: string | null;
             /** Resolution */
             resolution?: string | null;
             /** Source */
@@ -2131,14 +2126,10 @@ export interface components {
         StoredAttributes: {
             /** Alias */
             alias: string | null;
-            /** Contentdate */
-            contentDate: string | null;
             /** Coverage */
             coverage: string | null;
             /** Name */
             name: string | null;
-            /** Publishdate */
-            publishDate: string | null;
             /** Resolution */
             resolution: string | null;
             /** Source */

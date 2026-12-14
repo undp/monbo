@@ -89,7 +89,6 @@ const runap = makeMap({
   categoryId: "protected_areas",
   baseline: null,
   comparedAgainst: null,
-  contentDate: "2024",
 });
 const upra = makeMap({
   id: 4,
@@ -98,7 +97,6 @@ const upra = makeMap({
   categoryId: "agricultural_frontier",
   baseline: null,
   comparedAgainst: null,
-  contentDate: "2023",
 });
 const MAPS = [gfw, tmf, runap, upra];
 
@@ -550,7 +548,7 @@ describe("a farm's sheet", () => {
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // 18% outside the agricultural frontier (required, threshold 5)
-    expect(sheet).toMatch(/UPRA\) 2023 Hallazgo 18% FUERA DE LA FRONTERA AGRÍCOLA/);
+    expect(sheet).toMatch(/UPRA\) Hallazgo 18% FUERA DE LA FRONTERA AGRÍCOLA/);
     expect(sheet).toContain("2 de 3 categorías sin observaciones");
   });
 
@@ -1044,6 +1042,36 @@ describe("the scope and limits pages", () => {
     expect(pages).toHaveLength(4);
     expect(pages.at(-1)).toContain("Categoría : Frontera agrícola");
   });
+
+  const scopeOf = async (name: string, options: RenderOptions = { farms: [F01] }) =>
+    pagesText(await renderReport(options)).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") && page.includes(name)
+    )!;
+
+  it("print only what is known of a layer, and no N/D", async () => {
+    const scope = await scopeOf("Frontera agrícola UPRA");
+    expect(scope).toContain("Resolución 30 × 30 m");
+    expect(scope).toContain("Versión del dataset No informada por la fuente");
+    expect(scope).not.toContain("N/D");
+    expect(scope).not.toContain("Referencias");
+    expect(scope).not.toContain("Fuente");
+    expect(scope).not.toContain("Período de cobertura");
+  });
+
+  it("print the considerations and their title only when the layer has them", async () => {
+    expect(await scopeOf("Frontera agrícola UPRA")).not.toContain("Consideraciones");
+    const withConsiderations = makeMap({
+      ...gfw,
+      considerations: "Texto de las consideraciones de la capa.",
+    });
+    const scope = await scopeOf("Global Forest Watch", {
+      farms: [F01],
+      maps: [withConsiderations, tmf, runap, upra],
+    });
+    expect(scope).toContain("Consideraciones");
+    expect(scope).toContain("Texto de las consideraciones de la capa.");
+  });
 });
 
 describe("a layer's coverage period", () => {
@@ -1064,10 +1092,29 @@ describe("a layer's coverage period", () => {
         page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
         page.includes("Global Forest Watch")
     )!;
-    expect(sheet).toMatch(/Global Forest Watch \(GFW\) 2021–2023/);
-    expect(methodology).toMatch(/Global Forest Watch \(GFW\).* 2021–2023/);
+    expect(sheet).toMatch(/Global Forest Watch \(GFW 2021–2023\) 2021–2023/);
+    expect(methodology).toMatch(/Global Forest Watch \(GFW 2021–2023\).* 2021–2023/);
     expect(scope).toContain("Período de cobertura 2021–2023");
     expect(pages.join(" ")).not.toContain("2020–2023");
+  });
+
+  it("is not printed, nor an N/D, for a layer without one", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [datedGfw, tmf, runap, upra], farms: [F01] })
+    );
+    const sheet = pages.find((page) => page.startsWith("FICHA DEL POLÍGONO"))!;
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    expect(sheet).toContain("(UPRA)");
+    expect(sheet).not.toMatch(/\(UPRA\)\s*N\/D/);
+    expect(methodology).toContain("30 × 30 m");
+    expect(methodology).not.toContain("N/D");
+  });
+
+  it("is a dash in the methodology's table for a layer without a source or a period", async () => {
+    const methodology = pagesText(
+      await renderReport({ maps: [datedGfw, tmf, runap, upra], farms: [F01] })
+    ).find((page) => page.startsWith("METODOLOGÍA"))!;
+    expect(methodology).toMatch(/Tropical Moist Forest \(TMF\)\s*Deforestación\s*—/);
   });
 
   it("is not reported on the scope page of a layer without dates", async () => {
@@ -1077,6 +1124,36 @@ describe("a layer's coverage period", () => {
         page.includes("Tropical Moist Forest")
     )!;
     expect(scope).toContain("Período de cobertura No informado por la fuente");
+  });
+});
+
+describe("a layer's resolution", () => {
+  const text = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+  const described = makeMap({ ...tmf, resolution: text });
+
+  it("is the admin's text on the methodology table and the scope page, whole", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [gfw, described, runap, upra], farms: [F01] })
+    );
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    const scope = pages.find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(methodology).toContain("Landsat");
+    expect(scope).toMatch(/Resolución\s+30 x 30 metros \(correspondiente/);
+  });
+
+  it("is the one from the pixel size for a layer whose text is empty", async () => {
+    const scope = pagesText(
+      await renderReport({ maps: [gfw, { ...tmf, resolution: "  " }, runap, upra], farms: [F01] })
+    ).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(scope).toContain("Resolución 30 × 30 m");
   });
 });
 
@@ -1512,7 +1589,6 @@ describe("the scope page's dataset version and release date", () => {
       makeMap({
         datasetVersion: "GFC-2023-v1.11",
         datasetReleaseDate: null,
-        publishDate: null,
       })
     );
     expect(text).toContain("Versión del dataset GFC-2023-v1.11");
@@ -1526,11 +1602,9 @@ describe("the scope page's dataset version and release date", () => {
     const map = makeMap({
       datasetVersion: "v1",
       datasetReleaseDate: "2024-04-15",
-      publishDate: "June 2020",
     });
     const es = await scopeText(map);
     expect(es).toContain("Fecha de publicación del dataset 15 abr 2024");
-    expect(es).not.toContain("June 2020");
     const en = await scopeText(map, "en");
     expect(en).toContain("Dataset version v1");
     expect(en).toContain("Dataset release date 15 Apr 2024");

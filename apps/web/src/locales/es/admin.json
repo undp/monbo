@@ -375,8 +375,10 @@
     "datasetVersion": "Versión del dataset",
     "datasetReleaseDate": "Fecha de publicación del dataset",
     "pixelSize": "Tamaño de píxel (metros)",
-    "baseline": "Año base",
-    "comparedAgainst": "Año de comparación",
+    "baseline": "Año de línea base del bosque",
+    "baselineHelp": "Bosque de referencia. Para la EUDR es 2020: solo cuenta la pérdida posterior.",
+    "comparedAgainst": "Último año de pérdida",
+    "comparedAgainstHelp": "Último año con pérdida que incluye el raster. El período que muestra la app sale de Inicio y Fin del período.",
     "references": "Referencias (URLs)",
     "addReference": "Agregar referencia",
     "removeReference": "Quitar referencia",
@@ -390,9 +392,7 @@
       "coverage": "Cobertura",
       "source": "Fuente",
       "resolution": "Resolución",
-      "contentDate": "Fecha del contenido",
-      "updateFrequency": "Frecuencia de actualización",
-      "publishDate": "Fecha de publicación"
+      "updateFrequency": "Frecuencia de actualización"
     },
     "considerations": "Consideraciones (Markdown)",
     "preview": "Vista previa",
@@ -405,24 +405,20 @@
       "value": "Ejemplo",
       "hints": {
         "name": "Nombre completo de la capa.",
-        "alias": "Nombre corto que se muestra en el análisis y los reportes.",
+        "alias": "Sigla, sin años: la app agrega los años del período.",
         "coverage": "Territorio que cubre el mapa.",
         "source": "Institución o proyecto que produce el mapa.",
         "resolution": "Tamaño del píxel en terreno.",
-        "contentDate": "Período que cubren los datos.",
         "updateFrequency": "Cada cuánto se publica una versión nueva.",
-        "publishDate": "Cuándo suele publicarse.",
         "considerations": "Definiciones y limitaciones, en Markdown: ### para títulos, - para listas, **texto** para negritas."
       },
       "values": {
         "name": "Deforestación según cambio de superficie de bosque de Colombia",
-        "alias": "IDEAM 2020-2023",
+        "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Instituto de Hidrología, Meteorología y Estudios Ambientales (IDEAM) de Colombia",
         "resolution": "30 x 30 metros",
-        "contentDate": "Datos entre 1990 y 2023",
         "updateFrequency": "Anual (enero a diciembre)",
-        "publishDate": "Junio-julio del año siguiente, aproximadamente",
         "considerations": "### Definición de bosque del IDEAM\n\n- Cobertura de árboles de al menos 30 % y altura mínima de 5 metros.\n- Superficie mínima de 1 hectárea.\n\n**No distingue** entre bosque primario y secundario."
       }
     },
@@ -444,13 +440,14 @@
       "date": "Fecha válida entre los años 1900 y 2100",
       "periodStartAfterEnd": "El inicio del período no puede ser posterior al fin",
       "datasetVersionLength": "Máximo 100 caracteres",
+      "aliasYear": "Escribe solo la sigla: los años salen del período",
       "categoryInvalid": "Elige una categoría válida"
     },
     "category": "Categoría",
     "categoryHelp": "Define qué cuenta como observación y cómo se leen los resultados de la capa.",
     "categoryLocked": "Una capa publicada no cambia de categoría: ocúltala primero.",
     "categoryDisabledOption": "{{name}} (deshabilitada)",
-    "noYears": "Esta categoría no compara años: la capa no lleva año base ni año de comparación.",
+    "noYears": "Esta categoría no compara años: la capa no lleva año de línea base ni último año de pérdida.",
     "categoriesLoadError": "No se pudieron cargar las categorías. Recarga la página para elegir la categoría de la capa.",
     "categoriesUnreadable": "El archivo de categorías de tu país no se puede leer. No vas a poder guardar la capa hasta que el equipo de operaciones lo corrija.",
     "visibility": {

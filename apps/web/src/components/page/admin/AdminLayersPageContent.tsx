@@ -17,6 +17,7 @@ import AddIcon from "@mui/icons-material/Add";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { coveragePeriodText } from "@/utils/layerCatalog";
 import { listAdminCategories } from "@/api/adminCategories";
 import {
   AdminApiError,
@@ -66,16 +67,15 @@ const PILL = {
   backgroundColor: FLOW_COLORS.warnBackground,
 } as const;
 
-/** A layer's period: "2020 → 2023", "Current", or "—" when it can't be told. */
+/** A layer's period as the public app shows it ("2021–2023"), "Current", or "—" when it can't be told. */
 const PeriodText: React.FC<{ layer: AdminLayer; categories: AdminCategories | null }> = ({
   layer,
   categories,
 }) => {
   const { t } = useTranslation();
   const period = layerPeriod(layer, categories);
-  if (period.kind === "years") return <>{`${period.baseline} → ${period.comparedAgainst}`}</>;
   if (period.kind === "current") return <>{t("admin:layers:period:current")}</>;
-  return <>—</>;
+  return <>{coveragePeriodText(period, t, "cell") ?? "—"}</>;
 };
 
 /** A layer's category: its chip, or its raw id in grey when it doesn't resolve. */

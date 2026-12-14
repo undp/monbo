@@ -38,30 +38,40 @@ def _index_bytes(entries: list[dict]) -> bytes:
     return (json.dumps(entries, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+def publish_file(
+    share, path: str, expected_etag: str, data: bytes, unlock_command: str
+) -> None:
+    """Upload a share file only if it still has the downloaded ETag, under a lease."""
+    client = share.get_file_client(path)
+    try:
+        lease = client.acquire_lease()
+    except Exception as error:
+        if _is_lease_conflict(error):
+            raise IndexLeased(
+                f"{path} is still leased, probably by an earlier command "
+                "that was interrupted. If nothing else is writing it, run "
+                f"{unlock_command} and try again"
+            ) from error
+        raise
+    try:
+        if client.get_file_properties().etag != expected_etag:
+            raise IndexChanged(f"{path} changed on the share; run the command again")
+        client.upload_file(data, lease=lease)
+    finally:
+        lease.release()
+
+
 def publish_index(share, code: str, expected_etag: str, entries: list[dict]) -> None:
     """Upload a country's index only if it still has the downloaded ETag."""
     if not is_country_folder_name(code):
         raise ValueError(f"Invalid country code '{code}'")
-    index = share.get_file_client(f"{code}/index.json")
-    try:
-        lease = index.acquire_lease()
-    except Exception as error:
-        if _is_lease_conflict(error):
-            raise IndexLeased(
-                f"{code}/index.json is still leased, probably by an earlier command "
-                "that was interrupted. If nothing else is writing it, run "
-                f"tools/layers-ops/layers-ops.sh <env> periods unlock {code} "
-                "and try again"
-            ) from error
-        raise
-    try:
-        if index.get_file_properties().etag != expected_etag:
-            raise IndexChanged(
-                f"{code}/index.json changed on the share; run the command again"
-            )
-        index.upload_file(_index_bytes(entries), lease=lease)
-    finally:
-        lease.release()
+    publish_file(
+        share,
+        f"{code}/index.json",
+        expected_etag,
+        _index_bytes(entries),
+        f"tools/layers-ops/layers-ops.sh <env> periods unlock {code}",
+    )
 
 
 def _registered_codes(share) -> list[str]:

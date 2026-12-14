@@ -239,6 +239,17 @@ def is_temporal(category_id: Any, file: CategoriesFile) -> bool:
     return bool(category and category["temporal"])
 
 
+ALIAS_YEAR = re.compile(r"(?<!\d)(?:19\d{2}|20\d{2}|2100)(?!\d)")
+
+
+def alias_year_problem(alias: str) -> str | None:
+    """Why an alias can't be stored, or None: it is the acronym alone, and the app
+    adds the coverage period's years ("GFW" is shown "GFW 2021–2023")."""
+    if ALIAS_YEAR.search(alias):
+        return "alias must not contain a year: the years come from the period"
+    return None
+
+
 def years_problem(baseline: int | None, compared_against: int | None) -> str | None:
     """Why a layer's pair of years is not valid, or None: they go together, and the
     baseline is not after the comparison year. Each year's range is checked on its

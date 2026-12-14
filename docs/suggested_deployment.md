@@ -39,11 +39,12 @@ TAG=<tag> ./infra/deploy.sh dev --skip-build       # redeploy images already in 
 tools/layers-ops/layers-ops.sh dev seed            # fill the share with the Git layers
 tools/layers-ops/layers-ops.sh dev countries …     # countries and their admin passkeys (below)
 tools/layers-ops/layers-ops.sh dev periods …       # fill the layers' coverage periods (every release, below)
+tools/layers-ops/layers-ops.sh dev texts …         # clean the layers' aliases and obsolete texts (once, below)
 ```
 
 **Requirements:** the az CLI (logged in with `az login`, into the environment's
 tenant), Terraform ≥ 1.16, Docker, curl, python3, and uv plus git-lfs for `seed` and
-`countries` (`periods` needs uv, not the rasters). UNDP's conditional access asks for a new `az login` every 24 hours: an
+`countries` (`periods` and `texts` need uv, not the rasters). UNDP's conditional access asks for a new `az login` every 24 hours: an
 error about an expired refresh token (`AADSTS70043`) means signing in again.
 
 **Secrets, the subscription and the group** are environment variables, never files in
@@ -548,6 +549,48 @@ and deployed.
 The command doesn't touch `dataset_version` or `dataset_release_date`, which stay a
 manual step in each country's layer form. To undo a filled period, set it in the
 layer form (a later run never overwrites it) or restore the share snapshot.
+
+### Layer texts before the deploy
+
+The release that makes a layer's alias the acronym alone (the web composes "GFW
+2021–2023" from the alias and the coverage period, and the API refuses an alias with a
+year) needs the layer texts on each share cleaned **before** the deploy that brings
+its web. Otherwise the new web prints "GFW 2020-2023 2021–2023" and the admin refuses
+to save those layers until their alias loses its years. Run before the new web
+instead, the old web only shows the bare acronym for a few minutes.
+`layers-ops.sh <env> texts` strips the trailing years from every alias and deletes the
+obsolete `contentDate` and `publishDate`, in every registered country (it never touches
+`resolution`, the admin's own text);
+the rule is in [maps.md](maps.md#cleaning-layer-texts-alias-and-obsolete-keys). It is
+idempotent, so a later run changes nothing, and a share seeded from Git after that
+release needs none. Neither CI nor `deploy.sh` runs it.
+
+1. **When:** on `dev`, just before merging the release's changes into `dev` (the merge
+   deploys dev); on `prod`, before merging the release into `main`, after `az login`
+   to UNDP's tenant.
+2. **Dry run:** `tools/layers-ops/layers-ops.sh <env> texts --dry-run`. It uploads
+   nothing. Each line reads `<CC> <layer id> <es|en> <field>: '<old>' -> '<new>'` or
+   `… <field>: removed (was '<old>')`. Check that every alias only loses its years,
+   and that each `Warning:` names an alias that is only years or still holds a year
+   elsewhere: the command leaves it, and its country's admin fixes it in `/admin`.
+   Keep the output with the release notes.
+3. **Apply:** `tools/layers-ops/layers-ops.sh <env> texts`. It uploads only the
+   attributes files that changed, and the API serves them on its next request. A line
+   `<path>: not uploaded. …` means an admin saved that file meanwhile (run it again)
+   or an earlier run left its lease: after checking that no other `texts` command is
+   running, `tools/layers-ops/layers-ops.sh <env> texts unlock <path>` (type `unlock`
+   to confirm), then run it again.
+4. **Confirm:** a new `--dry-run` prints no changes.
+
+The command doesn't fix texts that are wrong rather than outdated. On `dev`,
+Colombia's "Frontera agrícola nacional" (CO layer 3) has test texts in English and a
+source copied from the form's example: once the new web is deployed, a CO admin
+corrects its texts in `/admin` (name, acronym, coverage, source, resolution, update
+frequency, in both languages), leaves its period empty unless the source publishes
+one, and fills the dataset version and release date if the source gives them. The same applies on
+`prod` if it holds that layer. To undo the cleaning, restore the share snapshot (see
+[Rollback](#rollback)) or retype the aliases in `/admin`; the new web doesn't need the
+deleted texts.
 
 ## Moving dev to one resource group
 
