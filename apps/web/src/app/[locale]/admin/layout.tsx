@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RuntimeConfigBoundary } from "@/components/reusable/RuntimeConfigBoundary";
 import TranslationsProvider from "@/context/TranslationProvider";
 import { LayoutProps } from "@/interfaces";
 import initTranslations from "@/utils/i18n";
@@ -20,7 +21,7 @@ export default async function AdminLayout({ children, params }: LayoutProps) {
       namespaces={namespaces}
       resources={resources}
     >
-      {children}
+      <RuntimeConfigBoundary locale={locale}>{children}</RuntimeConfigBoundary>
     </TranslationsProvider>
   );
 }

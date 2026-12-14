@@ -198,4 +198,13 @@ describe("FlowHeader", () => {
     expect(timings.length).toBeGreaterThanOrEqual(3);
     for (const [duration, delay] of timings) expect(duration + delay).toBeLessThan(0.4);
   });
+
+  it("shows the stepper before a country and the config are known", async () => {
+    await renderHeader("/polygons-validation/upload-data", {
+      selectedCountry: null,
+      countryHydrated: false,
+    });
+
+    expect(stageTexts()).toHaveLength(3);
+  });
 });

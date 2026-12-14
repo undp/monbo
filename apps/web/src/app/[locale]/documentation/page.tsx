@@ -1,4 +1,5 @@
 import { MethodologyDocument } from "@/components/page/documentation/MethodologyDocument";
+import { RuntimeConfigBoundary } from "@/components/reusable/RuntimeConfigBoundary";
 import TranslationsProvider from "@/context/TranslationProvider";
 import { BasePageProps } from "@/interfaces";
 import initTranslations from "@/utils/i18n";
@@ -10,13 +11,15 @@ export default async function DocumentationPage({ params }: BasePageProps) {
   const { resources } = await initTranslations(locale, ["common", "methodology"]);
   const content = await readDocumentation(locale);
 
+  const body = <MethodologyDocument content={content} />;
+
   return (
     <TranslationsProvider
       locale={locale}
       namespaces={["common", "methodology"]}
       resources={resources}
     >
-      <MethodologyDocument content={content} />
+      <RuntimeConfigBoundary locale={locale}>{body}</RuntimeConfigBoundary>
     </TranslationsProvider>
   );
 }
