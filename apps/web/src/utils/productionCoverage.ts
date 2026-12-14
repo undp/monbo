@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import { layerLabel } from "./layerLabel";
 import { DATE_ONLY, formatReportDate } from "./dates";
 
 /** How a layer's coverage compares with a farm's production period. */
@@ -37,16 +39,73 @@ export const productionCoverage = (
   };
 };
 
-/** The line the report prints for a coverage result. */
-export const productionCoverageText = (
-  coverage: ProductionCoverage,
+export interface CoverageGroup {
+  coverageEnd: string;
+  productionEnd: string;
+  months: number;
+  layers: MapData[];
+}
+
+export interface CategoryCoverage {
+  /** One group per distinct coverage end, in the layers' order. */
+  incomplete: CoverageGroup[];
+  /** Temporal layers without a valid periodEnd. */
+  unknown: MapData[];
+  /** The category's layers in the report. */
+  layerCount: number;
+}
+
+/** null when no layer of the category adds a notice (covered, or not temporal). */
+export const categoryCoverage = (
+  layers: MapData[],
+  productionEnd: string,
+  category: LayerCategory | null
+): CategoryCoverage | null => {
+  const incomplete: CoverageGroup[] = [];
+  const unknown: MapData[] = [];
+  for (const layer of layers) {
+    const coverage = productionCoverage(layer.periodEnd, productionEnd, category);
+    if (coverage?.kind === "unknown") unknown.push(layer);
+    if (coverage?.kind !== "incomplete") continue;
+    const group = incomplete.find((g) => g.coverageEnd === coverage.coverageEnd);
+    if (group) group.layers.push(layer);
+    else
+      incomplete.push({
+        coverageEnd: coverage.coverageEnd,
+        productionEnd: coverage.productionEnd,
+        months: coverage.months,
+        layers: [layer],
+      });
+  }
+  if (!incomplete.length && !unknown.length) return null;
+  return { incomplete, unknown, layerCount: layers.length };
+};
+
+/** The lines the report prints for a category: incomplete groups, then the unknown one. */
+export const categoryCoverageLines = (
+  coverage: CategoryCoverage,
   t: TFunction,
   language: string
-): string =>
-  coverage.kind === "unknown"
-    ? t("reportGeneration:productionCoverage:unknown")
-    : t("reportGeneration:productionCoverage:incomplete", {
-        count: coverage.months,
-        coverageEnd: formatReportDate(coverage.coverageEnd, language),
-        productionEnd: formatReportDate(coverage.productionEnd, language),
-      });
+): string[] => {
+  const names = (layers: MapData[]) =>
+    layers.length > 1 && layers.length === coverage.layerCount
+      ? t("reportGeneration:categoryCoverage:allLayers", { count: layers.length })
+      : new Intl.ListFormat(language, { type: "conjunction" }).format(
+          layers.map((layer) => layerLabel(layer, "short"))
+        );
+  const lines = coverage.incomplete.map((group) =>
+    t("reportGeneration:categoryCoverage:incomplete", {
+      count: group.months,
+      layers: names(group.layers),
+      coverageEnd: formatReportDate(group.coverageEnd, language),
+      productionEnd: formatReportDate(group.productionEnd, language),
+    })
+  );
+  if (coverage.unknown.length)
+    lines.push(
+      t("reportGeneration:categoryCoverage:unknown", {
+        layers: names(coverage.unknown),
+      })
+    );
+  return lines;
+};

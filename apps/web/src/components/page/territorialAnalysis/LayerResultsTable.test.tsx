@@ -384,7 +384,7 @@ describe("LayerResultsTable", () => {
       expect(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })).toHaveLength(3);
 
       fireEvent.click(screen.getAllByRole("button", { name: /^Agregar comentario al polígono/ })[1]);
-      expect(screen.getByText("Comentario · Polígono n°F02")).toBeTruthy();
+      expect(screen.getByText("Comentario · Polígono F02")).toBeTruthy();
       expect(screen.getByText("Deforestación: Libre de deforestación")).toBeTruthy();
       fireEvent.change(field(), { target: { value: `  ${COMMENT}  ` } });
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));

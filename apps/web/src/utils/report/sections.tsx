@@ -27,9 +27,8 @@ import { getRuntimeConfig } from "@/config/runtime";
 import type { AnalysisRun } from "../analysisRun";
 import { formatDeclaredNumber, formatNumber, formatThreshold } from "../numbers";
 import {
-  productionCoverage,
-  productionCoverageText,
-  type ProductionCoverage,
+  categoryCoverage,
+  categoryCoverageLines,
 } from "../productionCoverage";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
@@ -362,16 +361,17 @@ const farmArea = (farm: FarmData, t: TFunction, language: string) =>
 
 const MISSING = "—";
 
+const polygonTitle = (farm: FarmData, t: TFunction) =>
+  `${t("reportGeneration:words:polygon")} ${farm.id}`;
+
 const LayerResultRow = ({
   layer,
   result,
-  coverage = null,
   t,
   language,
 }: {
   layer: ReportLayer;
   result: LayerResult;
-  coverage?: ProductionCoverage | null;
   t: TFunction;
   language: string;
 }) => {
@@ -395,18 +395,6 @@ const LayerResultRow = ({
         </View>
         <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
       </View>
-      {coverage && (
-        <Text
-          style={[
-            styles.coverageNote,
-            coverage.kind === "incomplete"
-              ? styles.coverageNoteIncomplete
-              : styles.smallLightText,
-          ]}
-        >
-          {productionCoverageText(coverage, t, language)}
-        </Text>
-      )}
       {result.notAssessableAt !== null && (
         <Text style={[styles.coverageNote, styles.smallLightText]}>
           {t("reportGeneration:subPixel:rowNote", {
@@ -414,6 +402,45 @@ const LayerResultRow = ({
           })}
         </Text>
       )}
+    </View>
+  );
+};
+
+const CoverageNotes = ({
+  layers,
+  productionEnd,
+  category,
+  t,
+  language,
+}: {
+  layers: ReportLayer[];
+  productionEnd: string;
+  category: LayerCategory | null;
+  t: TFunction;
+  language: string;
+}) => {
+  const coverage = categoryCoverage(
+    layers.map(({ map }) => map),
+    productionEnd,
+    category
+  );
+  if (!coverage) return null;
+  const incompleteLines = coverage.incomplete.length;
+  return (
+    <View style={styles.layerResultBlock}>
+      {categoryCoverageLines(coverage, t, language).map((line, i) => (
+        <Text
+          key={i}
+          style={[
+            styles.coverageNote,
+            i < incompleteLines
+              ? styles.coverageNoteIncomplete
+              : styles.smallLightText,
+          ]}
+        >
+          {line}
+        </Text>
+      ))}
     </View>
   );
 };
@@ -489,7 +516,7 @@ export const FarmSheetPage = ({
     <Page size="A4" style={styles.contentPage}>
       <PageHeader language={language} />
       <PageTitle eyebrow={t("reportGeneration:farmSheet:eyebrow")}>
-        {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
+        {polygonTitle(farm, t)}
       </PageTitle>
 
       <View style={styles.card}>
@@ -570,7 +597,7 @@ export const FarmSheetPage = ({
         </Link>
       </View>
 
-      {plan.documents.inReport && (
+      {plan.documents.inReport && farm.documents.length > 0 && (
         <View style={[styles.card, styles.cardRow]}>
           <Text style={styles.sectionTitleText}>
             {t("reportGeneration:words:documentation")}
@@ -596,11 +623,6 @@ export const FarmSheetPage = ({
                     })}
                 </Text>
               )
-            )}
-            {!farm.documents.length && (
-              <Text style={styles.lightText}>
-                {t("reportGeneration:phrases:noDocumentation")}
-              </Text>
             )}
           </View>
         </View>
@@ -649,15 +671,17 @@ export const FarmSheetPage = ({
                 key={layer.map.id}
                 layer={layer}
                 result={result}
-                coverage={productionCoverage(
-                  layer.map.periodEnd,
-                  farm.productionPeriod.end,
-                  layer.category
-                )}
                 t={t}
                 language={language}
               />
             ))}
+            <CoverageNotes
+              layers={layers.map(({ layer }) => layer)}
+              productionEnd={farm.productionPeriod.end}
+              category={category}
+              t={t}
+              language={language}
+            />
           </View>
         );
       })}
@@ -698,7 +722,7 @@ export const MapPage = ({
     <Page size="A4" style={styles.contentPage}>
       <PageHeader language={language} />
       <PageTitle eyebrow={t("reportGeneration:mapPage:eyebrow")}>
-        {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
+        {polygonTitle(farm, t)}
       </PageTitle>
       <View
         style={[
@@ -715,11 +739,6 @@ export const MapPage = ({
         <LayerResultRow
           layer={layer}
           result={result}
-          coverage={productionCoverage(
-            layer.map.periodEnd,
-            farm.productionPeriod.end,
-            layer.category
-          )}
           t={t}
           language={language}
         />

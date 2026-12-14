@@ -37,8 +37,7 @@
   },
   "phrases": {
     "downloadGeojson": "Descargar GeoJSON",
-    "originCountry": "País de origen",
-    "noDocumentation": "No disponible"
+    "originCountry": "País de origen"
   },
   "buttons": {
     "downloadZip": "Descargar ZIP ({{count}} PDFs)"
@@ -141,10 +140,11 @@
   "scope": {
     "title": "Alcances y límites de las capas"
   },
-  "productionCoverage": {
-    "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
-    "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
-    "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  "categoryCoverage": {
+    "incomplete_one": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura no informada por la fuente en {{layers}}: no se puede comparar con la fecha de producción.",
+    "allLayers": "las {{count}} capas"
   },
   "traceability": {
     "analysisId": "ID de análisis",

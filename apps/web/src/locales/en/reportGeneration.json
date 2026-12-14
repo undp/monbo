@@ -37,8 +37,7 @@
   },
   "phrases": {
     "downloadGeojson": "Download GeoJSON",
-    "originCountry": "Origin country",
-    "noDocumentation": "Not available"
+    "originCountry": "Origin country"
   },
   "buttons": {
     "downloadZip": "Download ZIP ({{count}} PDFs)"
@@ -141,10 +140,11 @@
   "scope": {
     "title": "Scope and limits of the layers"
   },
-  "productionCoverage": {
-    "incomplete_one": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
-    "incomplete_other": "Incomplete coverage: the layer covers up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
-    "unknown": "Layer coverage not reported by the source: it can't be compared with the production date."
+  "categoryCoverage": {
+    "incomplete_one": "Incomplete coverage in {{layers}}: up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
+    "incomplete_other": "Incomplete coverage in {{layers}}: up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
+    "unknown": "Coverage not reported by the source in {{layers}}: it can't be compared with the production date.",
+    "allLayers": "all {{count}} layers"
   },
   "traceability": {
     "analysisId": "Analysis ID",

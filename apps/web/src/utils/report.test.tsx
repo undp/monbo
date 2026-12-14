@@ -80,6 +80,9 @@ const protectedAreas = makeCategory({
 const CATEGORIES = [deforestation, protectedAreas, frontier];
 const RUN = makeAnalysisRun();
 
+const titled = (page: string, farmId: string) =>
+  new RegExp(`(Polígono|Polygon) ${farmId}( |$)`).test(page);
+
 const gfw = makeMap({ id: 1, name: "Global Forest Watch", alias: "GFW" });
 const tmf = makeMap({ id: 2, name: "Tropical Moist Forest", alias: "TMF" });
 const runap = makeMap({
@@ -417,7 +420,7 @@ describe("a farm sheet's country alert", () => {
   };
   const sheetOf = (pages: string[], farmId: string) =>
     pages.find(
-      (page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) && page.includes(`n°${farmId}`)
+      (page) => /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) && titled(page, farmId)
     )!
 
   it("adds the alert and the caveat under the country, in Spanish", async () => {
@@ -454,7 +457,7 @@ describe("a farm's result comment", () => {
     pages.find(
       (page) =>
         /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) &&
-        page.includes(`n°${farmId}`)
+        titled(page, farmId)
     )!;
   const comment = "Renovación del cafetal en 2022.\nActa adjunta.";
 
@@ -537,7 +540,7 @@ describe("a farm's sheet", () => {
   const sheetOf = (pages: string[], farmId: string) =>
     pages.find(
       (page) =>
-        page.startsWith("FICHA DEL POLÍGONO") && page.includes(`n°${farmId}`)
+        page.startsWith("FICHA DEL POLÍGONO") && titled(page, farmId)
     )!;
 
   it("groups the results by category, in the API's order", async () => {
@@ -577,7 +580,7 @@ describe("a farm's sheet", () => {
     // An area that could not be computed is not a value
     expect(sheet).toContain("Superficie total N/D");
     // No map page for it
-    expect(pages.filter((page) => page.includes("n°F03"))).toHaveLength(1);
+    expect(pages.filter((page) => titled(page, "F03"))).toHaveLength(1);
   });
 
   it("says when a point's area was assumed, in each language", async () => {
@@ -597,7 +600,7 @@ describe("a farm's sheet", () => {
     expect(es).toContain("Área supuesta: 4 ha, no declarada");
 
     const en = pagesText(await renderReport({ farms, locale: "en" })).find(
-      (page) => page.includes("n°P01")
+      (page) => titled(page, "P01")
     )!;
     expect(en).toContain("Assumed area: 4 ha, not declared");
   });
@@ -698,7 +701,7 @@ describe("a farm smaller than one pixel", () => {
         ),
       })
     );
-    return pages.find((page) => page.includes("n°F01"))!;
+    return pages.find((page) => titled(page, "F01"))!;
   };
 
   it("is not assessable in each layer and in its category, never without loss", async () => {
@@ -799,7 +802,7 @@ describe("a farm's production period", () => {
   ) => {
     const farms = [makeFarm({ id: "F01", productionPeriod })];
     const pages = pagesText(await renderReport({ locale, farms }));
-    return pages.find((page) => page.includes("n°F01"))!;
+    return pages.find((page) => titled(page, "F01"))!;
   };
 
   it("is the single day, as F01 of regression_farms.xlsx", async () => {
@@ -825,7 +828,7 @@ describe("a farm's production quantity", () => {
   const sheetWith = async (production: number, locale: TestLocale = "es") => {
     const farms = [makeFarm({ id: "F01", production })];
     const pages = pagesText(await renderReport({ locale, farms }));
-    return pages.find((page) => page.includes("n°F01"))!;
+    return pages.find((page) => titled(page, "F01"))!;
   };
 
   it("uses the report's separators and keeps every decimal", async () => {
@@ -895,14 +898,16 @@ describe("a layer's coverage against the production date", () => {
   it("says the coverage is incomplete on GFW and TMF, in each language", async () => {
     const farm = farmUntil("2025-06-15");
     const es = sheetOf(await renderPages(farm, COVERED_MAPS));
-    expect(count(es, "Cobertura incompleta")).toBe(2);
-    expect(count(es, "18 meses")).toBe(2);
+    expect(count(es, "Cobertura incompleta")).toBe(1);
+    expect(es).toContain("las 2 capas");
+    expect(count(es, "18 meses")).toBe(1);
     expect(es).toContain("31 dic 2023");
     expect(es).toContain("15 jun 2025");
 
     const en = sheetOf(await renderPages(farm, COVERED_MAPS, "en"));
-    expect(count(en, "Incomplete coverage")).toBe(2);
-    expect(count(en, "18 months")).toBe(2);
+    expect(count(en, "Incomplete coverage")).toBe(1);
+    expect(en).toContain("all 2 layers");
+    expect(count(en, "18 months")).toBe(1);
   });
 
   it("adds nothing when production ends within the coverage", async () => {
@@ -913,8 +918,40 @@ describe("a layer's coverage against the production date", () => {
 
   it("says the coverage is not reported for a layer without periodEnd", async () => {
     const sheet = sheetOf(await renderPages(farmUntil("2025-06-15"), MAPS));
-    expect(count(sheet, "no informada por la fuente")).toBe(2);
+    expect(count(sheet, "no informada por la fuente")).toBe(1);
     expect(sheet).not.toContain("Cobertura incompleta");
+  });
+
+  it("names the layers apart when their coverage differs inside a category", async () => {
+    const ideam = makeMap({ ...tmf, id: 5, alias: "IDEAM", periodEnd: null });
+    const maps = [
+      makeMap({ ...gfw, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
+      makeMap({ ...tmf, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
+      ideam,
+      runap,
+      upra,
+    ];
+    const results = [...RESULTS, makeMapResults(5, { F01: 0, F02: 0, F03: 0 })];
+    const sheet = sheetOf(
+      await renderPages(farmUntil("2025-06-15"), maps, "es", results)
+    );
+    expect(count(sheet, "Cobertura incompleta")).toBe(1);
+    expect(sheet).toContain("en GFW 2021–2023 y TMF 2021–2023:");
+    expect(count(sheet, "no informada por la fuente")).toBe(1);
+    expect(sheet).toContain("fuente en IDEAM:");
+  });
+
+  it("prints one line per coverage end when the layers end apart", async () => {
+    const maps = [
+      makeMap({ ...gfw, periodStart: "2021-01-01", periodEnd: "2023-12-31" }),
+      makeMap({ ...tmf, periodStart: "2021-01-01", periodEnd: "2024-12-31" }),
+      runap,
+      upra,
+    ];
+    const sheet = sheetOf(await renderPages(farmUntil("2025-06-15"), maps));
+    expect(count(sheet, "Cobertura incompleta")).toBe(2);
+    expect(sheet).toContain("18 meses");
+    expect(sheet).toContain("6 meses");
   });
 
   it("leaves the category chips and their count as they were", async () => {
@@ -940,14 +977,32 @@ describe("a layer's coverage against the production date", () => {
     expect(covered).toContain("2 de 3 categorías sin observaciones");
   });
 
-  it("shows the same line on the layer's map page", async () => {
+  it("prints no coverage line on the layer's map page", async () => {
     const pages = await renderPages(farmUntil("2025-06-15"), COVERED_MAPS);
     const gfwMap = pages.find(
       (page) =>
         page.startsWith("MAPA DE LA CAPA") && page.includes("Global Forest Watch")
     )!;
-    expect(gfwMap).toContain("Cobertura incompleta");
-    expect(gfwMap).toContain("18 meses");
+    expect(gfwMap).not.toContain("Cobertura incompleta");
+    expect(gfwMap).not.toContain("18 meses");
+  });
+});
+
+describe("the farm's titles", () => {
+  const pagesIn = async (locale: TestLocale) =>
+    pagesText(await renderReport({ locale }));
+
+  it("read Polígono <ID> without n° on the sheet and the map pages", async () => {
+    const pages = await pagesIn("es");
+    expect(pages.some((p) => /^FICHA DEL POLÍGONO Polígono F01 /.test(p))).toBe(true);
+    expect(pages.some((p) => /^MAPA DE LA CAPA Polígono F01 /.test(p))).toBe(true);
+    expect(pages.some((page) => page.includes("n°"))).toBe(false);
+  });
+
+  it("read Polygon <ID> in English", async () => {
+    const pages = await pagesIn("en");
+    expect(pages.some((p) => /^POLYGON SHEET Polygon F01 /.test(p))).toBe(true);
+    expect(pages.some((page) => page.includes("n°"))).toBe(false);
   });
 });
 
@@ -957,7 +1012,7 @@ describe("the map pages", () => {
     const maps = pages.filter((page) => page.startsWith("MAPA DE LA CAPA"));
     // F01: 3 layers with a result (TMF is null); F02: 4; F03: none
     expect(maps).toHaveLength(7);
-    expect(maps.filter((page) => page.includes("n°F01"))).toHaveLength(3);
+    expect(maps.filter((page) => titled(page, "F01"))).toHaveLength(3);
     expect(maps[0]).toMatch(/Deforestación Global Forest Watch/);
   });
 

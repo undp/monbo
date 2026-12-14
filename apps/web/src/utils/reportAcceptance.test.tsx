@@ -118,11 +118,14 @@ const render = async (
   );
 };
 
+const titled = (page: string, farmId: string) =>
+  new RegExp(`(Polígono|Polygon) ${farmId}( |$)`).test(page);
+
 const sheetOf = (pages: string[], farmId: string) =>
   pages.find(
     (page) =>
       /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) &&
-      page.includes(`n°${farmId}`)
+      titled(page, farmId)
   )!;
 
 // The Deforestación category card: what follows the sheet's results header, so the
@@ -267,9 +270,12 @@ describe.each(["A", "B"] as const)(
         expect(sheet, farmId).toContain(
           "Tropical Moist Forest (TMF 2021–2023) 2021–2023"
         );
+        expect(sheet.match(/Cobertura incompleta/g), farmId).toHaveLength(1);
         expect(sheet, farmId).toContain(
-          "la capa cubre hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
+          "hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
         );
+        if (selection === "A")
+          expect(sheet, farmId).toContain("Cobertura no informada por la fuente en IDEAM");
       }
     });
 
