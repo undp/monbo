@@ -31,6 +31,7 @@ const emptyAttributes = (): Record<keyof LayerAttributes, string> => ({
   alias: "",
   coverage: "",
   source: "",
+  resolution: "",
   updateFrequency: "",
 });
 

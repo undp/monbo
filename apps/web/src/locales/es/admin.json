@@ -391,6 +391,7 @@
       "alias": "Alias",
       "coverage": "Cobertura",
       "source": "Fuente",
+      "resolution": "Resolución",
       "updateFrequency": "Frecuencia de actualización"
     },
     "attributeHelp": {
@@ -410,6 +411,7 @@
         "alias": "Sigla, sin años: la app agrega los años del período.",
         "coverage": "Territorio que cubre el mapa.",
         "source": "Institución o proyecto que produce el mapa.",
+        "resolution": "Tamaño del píxel en terreno.",
         "updateFrequency": "Cada cuánto se publica una versión nueva.",
         "considerations": "Definiciones y limitaciones, en Markdown: ### para títulos, - para listas, **texto** para negritas."
       },
@@ -418,6 +420,7 @@
         "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Instituto de Hidrología, Meteorología y Estudios Ambientales (IDEAM) de Colombia",
+        "resolution": "30 x 30 metros",
         "updateFrequency": "Anual (enero a diciembre)",
         "considerations": "### Definición de bosque del IDEAM\n\n- Cobertura de árboles de al menos 30 % y altura mínima de 5 metros.\n- Superficie mínima de 1 hectárea.\n\n**No distingue** entre bosque primario y secundario."
       }

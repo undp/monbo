@@ -227,7 +227,7 @@ periods() {
 
 # Cleans the layer texts of every registered country on the share, without redeploying:
 # the trailing years of each alias are stripped (the app adds the period's years) and
-# the obsolete `resolution`, `contentDate` and `publishDate` are deleted
+# the obsolete `contentDate` and `publishDate` are deleted; `resolution` is kept
 # (app.modules.layers.azure_layer_texts). It never touches index.json. Each changed
 # attributes file is uploaded under a lease and only if nobody saved it meanwhile; a
 # file that changed is skipped and the command fails, so run it again. Run `--dry-run`

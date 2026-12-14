@@ -75,6 +75,17 @@ describe("MapsDetailsModal", () => {
     expect(screen.getByText("Fuente ES")).toBeTruthy();
   });
 
+  it("shows the admin's resolution text whole, and the pixel size only when it is empty", async () => {
+    const text = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+    const { rerenderWith } = await renderModal([makeMap({ id: 1, name: "Uno", pixelSize: 10, resolution: text })]);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText("10 × 10 m")).toBeNull();
+
+    rerenderWith([makeMap({ id: 1, name: "Uno", pixelSize: 10, resolution: " " })]);
+
+    expect(screen.getByText("10 × 10 m")).toBeTruthy();
+  });
+
   it("shows only what is known of a layer, with the dataset rows as not reported", async () => {
     const frontier = makeMap({
       id: 3,

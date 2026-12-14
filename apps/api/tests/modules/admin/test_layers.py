@@ -254,7 +254,17 @@ def test_ids_are_numbered_within_the_country(
                 "en": {
                     "name": "New layer",
                     "alias": "NEW",
-                    "resolution": "30 x 30 meters",
+                    "contentDate": "2026",
+                },
+                "es": {"name": "Capa nueva", "alias": "NUEVA"},
+            }
+        },
+        {
+            "attributes": {
+                "en": {
+                    "name": "New layer",
+                    "alias": "NEW",
+                    "publishDate": "2024",
                 },
                 "es": {"name": "Capa nueva", "alias": "NUEVA"},
             }
@@ -308,7 +318,9 @@ def test_an_acronym_with_digits_that_arent_a_year_is_accepted(
     assert response.status_code == 201
 
 
-def test_the_listing_drops_the_old_attribute_keys(layers, client, admin_headers):
+def test_the_listing_drops_only_content_date_and_publish_date(
+    layers, client, admin_headers
+):
     layers.write_attributes(
         "es",
         "gfw.json",
@@ -332,8 +344,33 @@ def test_the_listing_drops_the_old_attribute_keys(layers, client, admin_headers)
         "alias",
         "coverage",
         "source",
+        "resolution",
         "updateFrequency",
     }
+    assert gfw["attributes"]["es"]["resolution"] == "30 x 30 metros"
+
+
+def test_the_resolution_text_round_trips_through_create_and_the_listing(
+    layers, client, admin_headers
+):
+    body = layer_body()
+    body["attributes"]["en"]["resolution"] = "30 x 30 meters"
+    body["attributes"]["es"]["resolution"] = "30 x 30 metros"
+
+    created = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert created.status_code == 201
+    stored = json.loads(
+        (layers.root / "metadata" / "attributes" / "es" / "layer-6.json").read_text()
+    )
+    assert stored["resolution"] == "30 x 30 metros"
+    listed = next(
+        layer
+        for layer in client.get("/admin/layers", headers=admin_headers).json()
+        if layer["id"] == created.json()["id"]
+    )
+    assert listed["attributes"]["en"]["resolution"] == "30 x 30 meters"
+    assert listed["attributes"]["es"]["resolution"] == "30 x 30 metros"
 
 
 def test_concurrent_creates_get_distinct_ids(layers):

@@ -331,17 +331,44 @@ describe("layer form", () => {
     await withProviders(<AdminLayerEditorPageContent layerId={6} />);
     const [spanish] = await screen.findAllByRole("tabpanel");
     const panel = within(spanish);
-    expect(panel.getAllByRole("textbox")).toHaveLength(6);
-    for (const label of ["Nombre", "Alias", "Cobertura", "Fuente", "Frecuencia de actualización"]) {
+    expect(panel.getAllByRole("textbox")).toHaveLength(7);
+    for (const label of [
+      "Nombre",
+      "Alias",
+      "Cobertura",
+      "Fuente",
+      "Resolución",
+      "Frecuencia de actualización",
+    ]) {
       expect(panel.getByRole("textbox", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
     expect(panel.getByRole("textbox", { name: /^Consideraciones/ })).toBeTruthy();
-    for (const removed of [/Resolución/, /Fecha del contenido/, /Fecha de publicación/]) {
+    for (const removed of [/Fecha del contenido/, /Fecha de publicación/]) {
       expect(panel.queryByRole("textbox", { name: removed })).toBeNull();
     }
     expect(
       panel.getByRole("textbox", { name: /^Alias/, description: /Solo la sigla, sin años/ })
     ).toBeTruthy();
+  });
+
+  it.each([
+    ["edit", <AdminLayerEditorPageContent key="edit" layerId={6} />],
+    ["create", <AdminLayerEditorPageContent key="create" />],
+  ])("puts the considerations and their preview alone in a row, in the %s page", async (_, page) => {
+    mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
+    await withProviders(page);
+    for (const panel of await screen.findAllByRole("tabpanel", { hidden: true })) {
+      const view = within(panel);
+      const editor = view.getByRole("textbox", { name: /^Consideraciones|^Considerations/, hidden: true });
+      const preview = view.getByRole("region", { name: /^Vista previa|^Preview/, hidden: true });
+      let row = editor.parentElement!;
+      while (!row.contains(preview)) row = row.parentElement!;
+      const [first, second, ...rest] = Array.from(row.children);
+      expect(rest).toHaveLength(0);
+      expect(first.contains(editor)).toBe(true);
+      expect(second.contains(preview)).toBe(true);
+      expect(row.querySelectorAll("input:not([aria-hidden]), textarea:not([aria-hidden])").length).toBe(1);
+    }
   });
 
   it("refuses an alias with a year without calling the API", async () => {
@@ -360,14 +387,16 @@ describe("layer form", () => {
     expect(updateAdminLayer).not.toHaveBeenCalled();
   });
 
-  it("shows no year, resolution or date in the texts example", async () => {
+  it("shows no year or date but the resolution in the texts example", async () => {
     mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
     await withProviders(<AdminLayerEditorPageContent layerId={6} />);
     fireEvent.click(await screen.findByRole("button", { name: /example of how to fill/i }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("IDEAM")).toBeTruthy();
     expect(within(dialog).queryByText(/2020-2023/)).toBeNull();
-    for (const removed of [/Resolution/, /Content date/, /Publish date/]) {
+    expect(within(dialog).getByText("Resolution")).toBeTruthy();
+    expect(within(dialog).getByText("30 x 30 meters")).toBeTruthy();
+    for (const removed of [/Content date/, /Publish date/]) {
       expect(within(dialog).queryByText(removed)).toBeNull();
     }
   });

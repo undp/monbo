@@ -837,12 +837,13 @@ again.
 
 A layer's scope page SHALL list, in this order, its coverage, source, resolution, coverage period,
 update frequency, dataset version and dataset release date, then its references and its
-considerations. The resolution SHALL be built from `pixelSize` ("30 × 30 m", with the report
-language's decimal separator). A coverage, source, update frequency or coverage period that is
+considerations. The resolution SHALL be the admin's `resolution` text whole, or, only when it is
+empty, the one built from `pixelSize` ("30 × 30 m", with the report language's decimal
+separator). A coverage, source, update frequency or coverage period that is
 unknown or blank SHALL be left out, with its label, instead of printing "N/D"; the references and
 the considerations SHALL be left out, with their titles, when there are none. The dataset version
 and release date SHALL keep reading "No informada por la fuente" when unknown, a statement of
-traceability. The methodology's layers table SHALL print the resolution from `pixelSize` and "—"
+traceability. The methodology's layers table SHALL print the resolution by the same rule and "—"
 for an unknown source or period. No layer field of the report SHALL print "N/D". The report SHALL
 NOT print a content date or a free-text publication date.
 

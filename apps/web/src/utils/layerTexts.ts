@@ -6,6 +6,7 @@ export const LAYER_TEXT_KEYS = [
   "alias",
   "coverage",
   "source",
+  "resolution",
   "updateFrequency",
   "considerations",
 ] as const;
@@ -17,6 +18,7 @@ export const layerTextsOf = (map: MapData): LayerTexts => ({
   alias: map.alias,
   coverage: map.coverage,
   source: map.source,
+  resolution: map.resolution,
   updateFrequency: map.updateFrequency,
   considerations: map.considerations,
 });

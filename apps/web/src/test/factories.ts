@@ -128,6 +128,7 @@ export const makeMap = (overrides: Partial<MapData> = {}): MapData => ({
   periodStart: null,
   pixelSize: 30,
   references: [],
+  resolution: null,
   source: null,
   updateFrequency: null,
   version: 1,
@@ -248,6 +249,7 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
       alias: "IDEAM",
       coverage: null,
       source: null,
+      resolution: null,
       updateFrequency: null,
     },
     es: {
@@ -255,6 +257,7 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
       alias: "IDEAM",
       coverage: null,
       source: null,
+      resolution: null,
       updateFrequency: null,
     },
   },

@@ -727,6 +727,8 @@ export interface paths {
          *         - comparedAgainst: Final year for comparison (None likewise)
          *         - coverage: Geographic coverage of the layer
          *         - source: Origin of the layer data
+         *         - resolution: Spatial resolution text written by the admin (e.g.,
+         *           "30 x 30 meters"); null when empty
          *         - updateFrequency: How often the data is updated
          *         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
          *           (None when unknown)
@@ -1038,6 +1040,8 @@ export interface components {
             pixelSize: number;
             /** References */
             references: string[];
+            /** Resolution */
+            resolution: string | null;
             /** Source */
             source: string | null;
             /** Updatefrequency */
@@ -1776,6 +1780,8 @@ export interface components {
             coverage?: string | null;
             /** Name */
             name: string;
+            /** Resolution */
+            resolution?: string | null;
             /** Source */
             source?: string | null;
             /** Updatefrequency */
@@ -2124,6 +2130,8 @@ export interface components {
             coverage: string | null;
             /** Name */
             name: string | null;
+            /** Resolution */
+            resolution: string | null;
             /** Source */
             source: string | null;
             /** Updatefrequency */

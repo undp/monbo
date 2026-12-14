@@ -22,13 +22,13 @@ const layers = [
 ];
 const categories = [makeCategory()];
 
-const renderPicker = async (selected: number[]) => {
+const renderPicker = async (selected: number[], shown = layers) => {
   const onChange = vi.fn();
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
       <LayerCategoryPicker
-        layers={layers}
+        layers={shown}
         categories={categories}
         selectedIds={new Set(selected)}
         onChange={onChange}
@@ -112,6 +112,21 @@ describe("LayerCategoryPicker", () => {
     fireEvent.mouseOver(badge);
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows the admin's resolution text as a short tag with the whole text in a tooltip, or as is when short", async () => {
+    const landsat = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+    await renderPicker([], [
+      makeMap({ id: 1, name: "Con texto largo", alias: "A", pixelSize: 10, resolution: landsat }),
+      makeMap({ id: 2, name: "Con texto corto", alias: "B", pixelSize: 10, resolution: "Variable" }),
+      makeMap({ id: 3, name: "Sin texto", alias: "C", pixelSize: 10, resolution: "  " }),
+    ]);
+
+    const tag = within(card(/Con texto largo/)).getByText("30 × 30 m");
+    fireEvent.mouseOver(tag);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(landsat);
+    expect(within(card(/Con texto corto/)).getByText("Variable")).toBeTruthy();
+    expect(within(card(/Sin texto/)).getByText("10 × 10 m")).toBeTruthy();
   });
 
   describe("a source cut by its line clamp", () => {

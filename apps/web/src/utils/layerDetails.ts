@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import { formatReportDate } from "@/utils/dates";
 import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
-import { resolutionText } from "@/utils/layerLabel";
+import { layerResolution } from "@/utils/layerLabel";
 
 export type LayerDetailKey =
   | "coverage"
@@ -23,6 +23,7 @@ type LayerDetailsSource = Pick<
   MapData,
   | "coverage"
   | "source"
+  | "resolution"
   | "pixelSize"
   | "periodStart"
   | "periodEnd"
@@ -38,7 +39,7 @@ const text = (value: string | null | undefined): string | null =>
 
 /**
  * A layer's details for the report's scope page and the details modal, in order. An unknown
- * coverage, source, resolution, period or update frequency is left out (never "N/D"); the
+ * coverage, source, resolution (the admin's text, else the one from the pixel size), period or update frequency is left out (never "N/D"); the
  * dataset version and release date say the source doesn't report them.
  */
 export const layerDetails = (
@@ -61,7 +62,7 @@ export const layerDetails = (
       {
         key: "resolution",
         label: t("territorialAnalysis:mapsInfoModal:resolution"),
-        value: resolutionText(map.pixelSize, language),
+        value: layerResolution(map, language),
       },
       {
         key: "coveragePeriod",

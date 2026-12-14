@@ -39,7 +39,7 @@ describe("layerCategoryFor", () => {
 describe("adminLayerText", () => {
   const dated = { period_start: "2021-01-01", period_end: "2023-12-31" };
   const attributes = (alias: string | null) => ({
-    en: { name: "Global forest", alias, coverage: null, source: null, updateFrequency: null },
+    en: { name: "Global forest", alias, coverage: null, source: null, resolution: null, updateFrequency: null },
     es: null,
   });
 

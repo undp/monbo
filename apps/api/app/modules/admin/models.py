@@ -60,6 +60,7 @@ class LayerAttributes(_Strict):
     alias: str = Field(min_length=1, max_length=100)
     coverage: str | None = SHORT_TEXT
     source: str | None = SHORT_TEXT
+    resolution: str | None = SHORT_TEXT
     updateFrequency: str | None = SHORT_TEXT
 
     @field_validator("alias")
@@ -177,6 +178,7 @@ class StoredAttributes(BaseModel):
     alias: str | None = None
     coverage: str | None = None
     source: str | None = None
+    resolution: str | None = None
     updateFrequency: str | None = None
 
 

@@ -2,7 +2,7 @@ import { Box, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
-import { layerLabel, resolutionText } from "@/utils/layerLabel";
+import { layerLabel, layerResolution } from "@/utils/layerLabel";
 import { LayerCell, type LayerCellText } from "./LayerCell";
 import { TABLE_HEADER_BACKGROUND } from "./methodologyStyles";
 
@@ -34,7 +34,7 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
         return { main, nowrap: isYears };
       }
       case "resolution":
-        return { main: resolutionText(map.pixelSize, i18n.language) };
+        return { main: layerResolution(map, i18n.language) };
       default:
         return { main: map[column] ?? null };
     }

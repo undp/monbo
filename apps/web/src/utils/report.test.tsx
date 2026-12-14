@@ -1127,6 +1127,36 @@ describe("a layer's coverage period", () => {
   });
 });
 
+describe("a layer's resolution", () => {
+  const text = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+  const described = makeMap({ ...tmf, resolution: text });
+
+  it("is the admin's text on the methodology table and the scope page, whole", async () => {
+    const pages = pagesText(
+      await renderReport({ maps: [gfw, described, runap, upra], farms: [F01] })
+    );
+    const methodology = pages.find((page) => page.startsWith("METODOLOGÍA"))!;
+    const scope = pages.find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(methodology).toContain("Landsat");
+    expect(scope).toMatch(/Resolución\s+30 x 30 metros \(correspondiente/);
+  });
+
+  it("is the one from the pixel size for a layer whose text is empty", async () => {
+    const scope = pagesText(
+      await renderReport({ maps: [gfw, { ...tmf, resolution: "  " }, runap, upra], farms: [F01] })
+    ).find(
+      (page) =>
+        page.startsWith("ALCANCES Y LÍMITES DE LAS CAPAS") &&
+        page.includes("Tropical Moist Forest")
+    )!;
+    expect(scope).toContain("Resolución 30 × 30 m");
+  });
+});
+
 describe("a layer whose category is unknown", () => {
   it("is No data, under No category, and never classified", async () => {
     const pages = pagesText(

@@ -24,3 +24,20 @@ export const resolutionText = (pixelSize: number, language: string): string | nu
   const size = formatNumber(pixelSize, 2, language);
   return `${size} × ${size} m`;
 };
+
+const RESOLUTION =
+  /(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(km|kil[oó]metros?|kilometers?|m|metros?|meters?)\b/i;
+const MAX_TAG = 24;
+
+/** "30 x 30 metros (correspondiente a…)" → "30 × 30 m"; other text cut at 24 characters. */
+export const shortResolution = (text: string): string => {
+  const match = RESOLUTION.exec(text);
+  if (match) return `${match[1]} × ${match[2]} ${/^k/i.test(match[3]) ? "km" : "m"}`;
+  return text.length > MAX_TAG ? `${text.slice(0, MAX_TAG - 1).trimEnd()}…` : text;
+};
+
+/** The admin's resolution text; only when it is empty, the one generated from the pixel size. */
+export const layerResolution = (
+  map: Pick<MapData, "resolution" | "pixelSize">,
+  language: string
+): string | null => map.resolution?.trim() || resolutionText(map.pixelSize, language);

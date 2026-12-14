@@ -31,9 +31,12 @@ all its layers ("Seleccionar todas") or, when all are ticked, unticks them ("Qui
 layer SHALL be a card with a checkbox, its name and, when known, its source (or else its short
 name, as the requirement "A layer's short name carries its coverage years" defines it), its
 coverage period (as the requirement "Every layer is labelled with its coverage period" defines it)
-and its resolution. The resolution SHALL be built from the layer's `pixelSize` in meters, as
-"30 × 30 m", with the UI language's decimal separator ("0,5 × 0,5 m" in Spanish, "0.5 × 0.5 m"
-in English), and SHALL NOT have a tooltip; no badge SHALL be in uppercase. The source SHALL be cut
+and its resolution. The resolution SHALL be the admin's `resolution` text, shown as a short tag
+("30 x 30 metros (correspondiente a la resolución de Landsat)" reads "30 × 30 m"; a text without a
+size is cut at 24 characters), with the whole text in a tooltip only when the tag is shorter than
+it. When that text is empty, the resolution SHALL be built from the layer's `pixelSize` in meters,
+as "30 × 30 m", with the UI language's decimal separator ("0,5 × 0,5 m" in Spanish, "0.5 × 0.5 m"
+in English), without a tooltip. No badge SHALL be in uppercase. The source SHALL be cut
 at two lines; when it is cut, hovering or focusing it SHALL show the full source in a tooltip, and
 a source that fits SHALL have no tooltip. A ticked layer's card SHALL be outlined in the flow's
 blue with a checked box; an unticked card SHALL stay neutral, also on hover. A category with no
@@ -61,7 +64,12 @@ the analysis.
 
 #### Scenario: A long resolution
 
-- **WHEN** GFW has `pixelSize` 30 and MOCUPP `pixelSize` 10
+- **WHEN** TMF's `resolution` is "30 x 30 metros (correspondiente a la resolución de Landsat)"
+- **THEN** its badge reads "30 × 30 m" and hovering it shows the whole text in a tooltip
+
+#### Scenario: A resolution without text
+
+- **WHEN** GFW has an empty `resolution` and `pixelSize` 30, and MOCUPP an empty one and `pixelSize` 10
 - **THEN** their badges read "30 × 30 m" and "10 × 10 m", without a tooltip
 
 #### Scenario: A long source
@@ -998,10 +1006,11 @@ same wherever it is named and match its coverage period.
 
 The "Detalles de las capas" modal SHALL show, for the chosen layer, the same fields in the same
 order and with the same rule as the report's scope page (report-generation, "The report shows only
-what is known about a layer"): coverage, source, resolution from `pixelSize`, coverage period,
+what is known about a layer"): coverage, source, resolution, coverage period,
 update frequency, dataset version, dataset release date (as a date in the UI language), references
 and considerations, leaving out with its label every unknown one except the dataset version and
-release date, which read "No informada por la fuente". It SHALL NOT show "N/D", a content date or a
+release date, which read "No informada por la fuente". The resolution SHALL be the admin's `resolution` text whole, or, only when it is empty, the one built
+from `pixelSize` ("30 × 30 m"). It SHALL NOT show "N/D", a content date or a
 free-text publication date. Its layer chips SHALL use the layer's full label ("Global Forest Watch
 (GFW 2021–2023)").
 

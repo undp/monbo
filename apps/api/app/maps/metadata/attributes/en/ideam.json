@@ -3,5 +3,6 @@
   "alias": "IDEAM",
   "coverage": "Colombia",
   "source": "Map produced by the Institute of Hydrology, Meteorology and Environmental Studies (IDEAM) of Colombia",
+  "resolution": "30 x 30 meters",
   "updateFrequency": "Annual (January to December)"
 }

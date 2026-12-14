@@ -56,6 +56,16 @@ describe("layerDetails", () => {
     ]);
   });
 
+  it("shows the admin's resolution text, and the pixel size only when it is empty", async () => {
+    const t = await tFor("es");
+    const value = (resolution: string | null) =>
+      layerDetails(makeMap({ resolution, pixelSize: 10 }), t, "es").find((d) => d.key === "resolution")
+        ?.value;
+    expect(value(" 30 x 30 metros (Landsat) ")).toBe("30 x 30 metros (Landsat)");
+    expect(value("")).toBe("10 × 10 m");
+    expect(value(null)).toBe("10 × 10 m");
+  });
+
   it("formats the release date in the language", async () => {
     const map = makeMap({ datasetReleaseDate: "2024-04-15" });
     const details = layerDetails(map, await tFor("en"), "en");

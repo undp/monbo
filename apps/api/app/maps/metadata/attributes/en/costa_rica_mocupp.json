@@ -3,5 +3,6 @@
   "alias": "MOCUPP",
   "coverage": "Coffee-growing region of Costa Rica",
   "source": "Land Use and Land Cover Change Monitoring System in Productive Landscapes (MOCUPP) of Costa Rica",
+  "resolution": "10 x 10 meters",
   "updateFrequency": "Annual"
 }

@@ -102,6 +102,7 @@ EXPECTED_MAPS_DATA = [
             "https://glad.earthengine.app/view/global-forest-change#bl=off;"
             "old=off;dl=1;lon=20;lat=10;zoom=3;"
         ),
+        "resolution": "30 x 30 metros",
         "updateFrequency": "Anual",
         "references": [
             "https://glad.earthengine.app/view/global-forest-change#bl=off;"

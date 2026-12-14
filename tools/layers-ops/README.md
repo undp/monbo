@@ -38,7 +38,7 @@ tools/layers-ops/layers-ops.sh dev texts unlock CO/metadata/attributes/es/gfw.js
   that changed is skipped and the command fails, so run it again.
 - `texts` cleans each layer's attributes files in every registered country: it strips the
   trailing years from the alias (the app adds the period's years) and deletes the
-  `resolution`, `contentDate` and `publishDate` keys. It never touches `index.json`. Run
+  `contentDate` and `publishDate` keys (`resolution` stays). It never touches `index.json`. Run
   `--dry-run` first, and run it before the deploy that brings the release. It uploads only
   the files that changed, each under a lease and only if nobody saved it meanwhile; a file
   that changed is skipped and the command fails, so run it again (`texts unlock <path>`

@@ -3,9 +3,9 @@
     uv run python -m app.modules.layers.layer_texts --root <dir> [--dry-run]
 
 The app adds the period's years to an alias ("GFW" is shown "GFW 2021–2023"), so a
-trailing year is stripped from every alias, and the free texts `resolution`,
-`contentDate` and `publishDate`, which nothing reads any more, are deleted. Each change
-is printed. An alias that would become empty, or still has a year elsewhere, is
+trailing year is stripped from every alias, and the free texts `contentDate` and
+`publishDate`, which nothing reads any more, are deleted. The `resolution` text is kept
+and never touched. Each change is printed. An alias that would become empty, or still has a year elsewhere, is
 reported and left as it is. It is idempotent.
 """
 
@@ -20,7 +20,7 @@ from app.config.logger import logger
 from app.modules.layers.categories import ALIAS_YEAR, is_tombstone
 from app.modules.layers.store import SUPPORTED_LANGUAGES, LayersRoot, LayerStore
 
-OBSOLETE_ATTRIBUTES = ("resolution", "contentDate", "publishDate")
+OBSOLETE_ATTRIBUTES = ("contentDate", "publishDate")
 
 TRAILING_YEARS = re.compile(
     r"\s*\(?\s*(?:19|20)\d{2}(?:\s*[-–—/]\s*(?:19|20)\d{2})?\s*\)?\s*$"

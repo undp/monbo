@@ -7,7 +7,7 @@ import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { groupLayersByCategory } from "@/utils/layerResults";
-import { layerLabel, resolutionText } from "@/utils/layerLabel";
+import { layerLabel, layerResolution, shortResolution } from "@/utils/layerLabel";
 import { useIsClamped } from "@/hooks/useIsClamped";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
@@ -52,6 +52,12 @@ const Tag = forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpanElement>>(
   )
 );
 Tag.displayName = "Tag";
+
+const ResolutionTag: React.FC<{ text: string }> = ({ text }) => {
+  const short = shortResolution(text);
+  const tag = <Tag>{short}</Tag>;
+  return short === text ? tag : <Tooltip title={text}>{tag}</Tooltip>;
+};
 
 const ClampedSource: React.FC<{ text: string }> = ({ text }) => {
   const { ref, clamped } = useIsClamped<HTMLSpanElement>(text);
@@ -219,7 +225,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                 const shortName = layerLabel(layer, "short");
                 const origin =
                   layer.source?.trim() || (shortName !== name ? shortName : null);
-                const resolution = resolutionText(layer.pixelSize, i18n.language);
+                const resolution = layerResolution(layer, i18n.language);
                 return (
                   <Box
                     key={layer.id}
@@ -281,7 +287,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                                 <Tag>{period}</Tag>
                               </Tooltip>
                             ))}
-                          {resolution && <Tag>{resolution}</Tag>}
+                          {resolution && <ResolutionTag text={resolution} />}
                         </Box>
                       )}
                     </Box>

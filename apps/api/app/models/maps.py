@@ -31,6 +31,7 @@ class BaseMapData(BaseModel):
     comparedAgainst: int | None
     coverage: str | None
     source: str | None
+    resolution: str | None
     updateFrequency: str | None
     periodStart: str | None = Field(
         description=(

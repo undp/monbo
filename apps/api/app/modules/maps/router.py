@@ -43,6 +43,8 @@ def get_maps(
         - comparedAgainst: Final year for comparison (None likewise)
         - coverage: Geographic coverage of the layer
         - source: Origin of the layer data
+        - resolution: Spatial resolution text written by the admin (e.g.,
+          "30 x 30 meters"); null when empty
         - updateFrequency: How often the data is updated
         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
           (None when unknown)
@@ -96,6 +98,9 @@ def get_maps(
                 comparedAgainst=parse_year(map.get("compared_against")),
                 coverage=attributes_dict.get("coverage") if attributes_dict else None,
                 source=attributes_dict.get("source") if attributes_dict else None,
+                resolution=(
+                    attributes_dict.get("resolution") if attributes_dict else None
+                ),
                 updateFrequency=(
                     attributes_dict.get("updateFrequency") if attributes_dict else None
                 ),

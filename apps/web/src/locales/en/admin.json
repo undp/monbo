@@ -391,6 +391,7 @@
       "alias": "Alias",
       "coverage": "Coverage",
       "source": "Source",
+      "resolution": "Resolution",
       "updateFrequency": "Update frequency"
     },
     "attributeHelp": {
@@ -410,6 +411,7 @@
         "alias": "Acronym, without years: the app adds the period's years.",
         "coverage": "Territory the map covers.",
         "source": "Institution or project that produces the map.",
+        "resolution": "Size of a pixel on the ground.",
         "updateFrequency": "How often a new version is published.",
         "considerations": "Definitions and limitations, in Markdown: ### for headings, - for lists, **text** for bold."
       },
@@ -418,6 +420,7 @@
         "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Institute of Hydrology, Meteorology and Environmental Studies (IDEAM) of Colombia",
+        "resolution": "30 x 30 meters",
         "updateFrequency": "Annual (January to December)",
         "considerations": "### IDEAM forest definition\n\n- Tree cover of at least 30% and a minimum height of 5 meters.\n- Minimum area of 1 hectare.\n\n**It does not distinguish** between primary and secondary forest."
       }

@@ -3,5 +3,6 @@
   "alias": "MAATE",
   "coverage": "Ecuador",
   "source": "Mapa elaborado por el Ministerio del Ambiente, Agua y Transición Ecológica de Ecuador (MAATE)",
+  "resolution": "30 x 30 metros",
   "updateFrequency": "Bianual"
 }

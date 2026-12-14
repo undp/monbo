@@ -1037,15 +1037,15 @@ it isn't found, the title SHALL be "Editar capa" / "Edit layer", with the same s
 - **WHEN** the admin opens the editor of an id the API doesn't know
 - **THEN** the title reads "Editar capa", with the not-found warning
 
-### Requirement: A layer's texts are its name, acronym, coverage, source and update frequency
+### Requirement: A layer's texts are its name, acronym, coverage, source, resolution and update frequency
 
 `POST /admin/layers` and `PUT /admin/layers/{id}` SHALL accept, per language, only the attributes
-`name` and `alias` (required) and `coverage`, `source` and `updateFrequency` (optional). A body with
-`resolution`, `contentDate`, `publishDate` or any other attribute SHALL be rejected with 422 and
+`name` and `alias` (required) and `coverage`, `source`, `resolution` and `updateFrequency`
+(optional). A body with `contentDate`, `publishDate` or any other attribute SHALL be rejected with 422 and
 nothing SHALL be written. The `alias` SHALL be the acronym alone: an alias that contains a year, a
 number of exactly four digits from 1900 to 2100 not touching another digit, SHALL be rejected with
 422 and the message "alias must not contain a year: the years come from the period", and nothing
-SHALL be written. `GET /admin/layers` SHALL return each language's attributes with only those five
+SHALL be written. `GET /admin/layers` SHALL return each language's attributes with only those six
 keys, also when the stored file holds others. A save SHALL write only those keys, so it drops any
 other key the file held.
 
@@ -1062,8 +1062,16 @@ other key the file held.
 
 #### Scenario: A removed attribute
 
-- **WHEN** a CO admin posts a layer whose English attributes have `resolution: "30 x 30 meters"`
+- **WHEN** a CO admin posts a layer whose English attributes have `contentDate: "2026"` or
+  `publishDate: "2024"`
 - **THEN** the response is 422 and nothing is written
+
+#### Scenario: The resolution text
+
+- **WHEN** a CO admin posts a layer whose English attributes have `resolution: "30 x 30 meters"`
+  and whose Spanish ones have `resolution: "30 x 30 metros"`
+- **THEN** the layer is created, each language's file stores its text, and `GET /admin/layers`
+  returns it
 
 #### Scenario: Old keys on disk
 
@@ -1074,22 +1082,31 @@ other key the file held.
 
 ### Requirement: The layer form asks for each datum once
 
-The layer form's texts per language SHALL be the name, the alias, the coverage, the source and the
-update frequency, plus the considerations. It SHALL NOT ask for a resolution (the pixel size gives
-it), a content date (the coverage period gives it) or a free-text publication date (the dataset
-release date gives it). The alias field SHALL say, in its tab's language, "Solo la sigla, sin años
+The layer form's texts per language SHALL be the name, the alias, the coverage, the source, the
+resolution and the update frequency, plus the considerations. The resolution SHALL be the admin's
+own text ("30 x 30 metros"), optional; when it is empty the app builds one from the pixel size. The
+form SHALL NOT ask for a content date (the coverage period gives it) or a free-text publication
+date (the dataset release date gives it). The considerations editor and its preview SHALL share a
+row of their own, the editor on the left and the preview on the right (stacked on narrow screens),
+whatever the number of short fields above them, in the create and the edit pages. The alias field SHALL say, in its tab's language, "Solo la sigla, sin años
 (p. ej. GFW). La app agrega los años del período: GFW 2021–2023." / "Only the acronym, without
 years (e.g. GFW). The app adds the period's years: GFW 2021–2023." An alias that contains a year
 (four digits from 1900 to 2100 not touching another digit) SHALL show "Escribe solo la sigla: los
 años salen del período" / "Write only the acronym: the years come from the period" and SHALL NOT be
 saved, without calling the API. The texts example SHALL show only these fields, with the alias
-"IDEAM".
+"IDEAM" and the resolution "30 x 30 meters".
 
 #### Scenario: The fields of a tab
 
 - **WHEN** a CO admin opens the Spanish tab of a layer's texts
-- **THEN** it shows Nombre, Alias, Cobertura, Fuente, Frecuencia de actualización and
-  Consideraciones, and no Resolución, Fecha del contenido or Fecha de publicación
+- **THEN** it shows Nombre, Alias, Cobertura, Fuente, Resolución, Frecuencia de actualización and
+  Consideraciones, and no Fecha del contenido or Fecha de publicación
+
+#### Scenario: Considerations and preview
+
+- **WHEN** a CO admin opens the create or the edit page on a wide screen
+- **THEN** "Consideraciones (Markdown)" and "Vista previa" are side by side in a row that holds no
+  other field, the editor first, and the short fields above them do not move them
 
 #### Scenario: An alias with years
 

@@ -68,7 +68,7 @@ const CATALOG: Record<string, { categories: LayerCategory[]; maps: MapData[] }> 
     categories: [deforestation],
     maps: [
       makeMap({ id: 2, name: "MAATE", country: "EC", coverage: "Ecuador", considerations: null }),
-      makeMap({ id: 7, name: "Cobertura 2024", country: "EC", baseline: null, comparedAgainst: null }),
+      makeMap({ id: 7, name: "Cobertura 2024", country: "EC", baseline: null, comparedAgainst: null, resolution: "10 x 10 metros (Sentinel-2)" }),
     ],
   },
   CR: { categories: [deforestation], maps: [] },
@@ -354,6 +354,19 @@ describe("MethodologyDocument layers by country", () => {
 
     const row = (await within(layersSection()).findByText("Cobertura 2024")).closest("tr")!;
     expect(row.querySelector('td[data-label="Período"]')!.textContent).toBe("—");
+  });
+
+  it("shows the admin's resolution text in the layer table, whole", async () => {
+    await renderDocument();
+    await within(layersSection()).findByText("IDEAM");
+    fireEvent.click(within(layersSection()).getByRole("tab", { name: "Ecuador" }));
+
+    const row = (await within(layersSection()).findByText("Cobertura 2024")).closest("tr")!;
+    expect(row.querySelector('td[data-label="Resolución"]')!.textContent).toBe(
+      "10 x 10 metros (Sentinel-2)"
+    );
+    const fallback = (await within(layersSection()).findByText("MAATE")).closest("tr")!;
+    expect(fallback.querySelector('td[data-label="Resolución"]')!.textContent).toBe("30 × 30 m");
   });
 
   it("switches tabs without changing the session's country", async () => {

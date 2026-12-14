@@ -26,7 +26,7 @@ def dirty(name="Pérdida de bosque"):
 
 
 def cleaned(name="Pérdida de bosque"):
-    return {"name": name, "alias": "GFW"}
+    return {"name": name, "alias": "GFW", "resolution": "30 x 30"}
 
 
 class FakeShare:

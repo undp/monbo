@@ -112,10 +112,18 @@ def test_the_obsolete_keys_are_removed_keeping_the_order_of_the_rest():
     assert list(cleaned.items()) == [
         ("name", "N"),
         ("alias", "A"),
+        ("resolution", "30 x 30"),
         ("updateFrequency", "Anual"),
     ]
-    assert [c.field for c in changes] == list(OBSOLETE_ATTRIBUTES)
-    assert str(changes[1]) == "CO 3 es contentDate: removed (was None)"
+    assert (
+        [c.field for c in changes]
+        == list(OBSOLETE_ATTRIBUTES)
+        == [
+            "contentDate",
+            "publishDate",
+        ]
+    )
+    assert str(changes[0]) == "CO 3 es contentDate: removed (was None)"
 
 
 def test_a_change_prints_the_old_and_the_new_alias():
@@ -168,7 +176,7 @@ def test_a_dry_run_writes_nothing_and_logs_the_changes(country_root):
     report = clean_root(country_root.root, dry_run=True, log=printed.append)
 
     assert path.read_bytes() == before
-    assert len(report.changes) == 4 * 4
+    assert len(report.changes) == 3 * 4
     assert "CO 0 es alias: 'GFW 2020-2023' -> 'GFW'" in printed
 
 
@@ -185,7 +193,10 @@ def test_a_real_run_rewrites_the_changed_files_and_a_second_run_changes_nothing(
     assert report.errors == []
     path = country_root.root / "CO" / "metadata" / "attributes" / "es" / "gfw.json"
     assert path.read_text(encoding="utf-8") == (
-        json.dumps({"name": "Global", "alias": "GFW"}, indent=2) + "\n"
+        json.dumps(
+            {"name": "Global", "alias": "GFW", "resolution": "30 x 30"}, indent=2
+        )
+        + "\n"
     )
     assert clean.stat().st_mtime_ns == clean_before
     assert clean_root(country_root.root, dry_run=False, log=silent).changes == []
@@ -215,7 +226,7 @@ def test_two_layers_naming_the_same_file_give_one_line_per_field(country_root):
 
     clean_root(country_root.root, dry_run=True, log=printed.append)
 
-    assert len(printed) == 2 * 4
+    assert len(printed) == 2 * 3
     assert all(line.startswith("CO 0 ") for line in printed)
 
 
@@ -238,7 +249,7 @@ def test_a_flat_root_is_cleaned_without_writing_index_defaults(maps_root):
 
     report = clean_root(maps_root.root, dry_run=False, log=silent)
 
-    assert len(report.changes) == 4
+    assert len(report.changes) == 3
     assert maps_root.store.read_attributes("gfw.json", "es")["alias"] == "GFW"
     assert maps_root.store.index_path.read_bytes() == index_before
 
@@ -272,4 +283,4 @@ def test_main_reports_the_count_and_returns_0(country_root, capsys):
 
     assert main(["--root", str(country_root.root), "--dry-run"]) == 0
 
-    assert "would change 16 field(s)" in capsys.readouterr().out
+    assert "would change 12 field(s)" in capsys.readouterr().out

@@ -40,7 +40,7 @@ import {
 } from "../layerResults";
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
-import { layerLabel, resolutionText } from "../layerLabel";
+import { layerLabel, layerResolution } from "../layerLabel";
 import { layerDetails, type LayerDetail } from "../layerDetails";
 import { coveragePeriod, coveragePeriodText } from "../layerCatalog";
 import { styles } from "./styles";
@@ -939,7 +939,7 @@ export const MethodologyPage = ({
                   categoryName(category, t, language),
                   map.source ?? MISSING,
                   coveragePeriodText(coveragePeriod(map), t, "cell") ?? MISSING,
-                  resolutionText(map.pixelSize, language) ?? MISSING,
+                  layerResolution(map, language) ?? MISSING,
                 ]}
               />
             ))

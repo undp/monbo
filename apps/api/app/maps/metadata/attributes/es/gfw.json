@@ -3,5 +3,6 @@
   "alias": "GFW",
   "coverage": "Superficie terrestre global (excluyendo la Antártida y otras islas del Ártico)",
   "source": "Global Forest Watch, en colaboración con Nasa, Universidad de Maryland y Google",
+  "resolution": "30 x 30 metros",
   "updateFrequency": "Anual"
 }

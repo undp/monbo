@@ -355,26 +355,27 @@ Every write of `index.json` SHALL start from the stored entries, tombstones incl
 
 ### Requirement: GET /maps serves each concept once
 
-`GET /maps` SHALL return, from a layer's attributes, only `name`, `alias`, `coverage`, `source` and
-`updateFrequency`. `alias` SHALL be the layer's short name or acronym as stored ("GFW"), without
-years: the web adds the coverage period's years. The response SHALL NOT have the fields
-`resolution`, `contentDate` or `publishDate`, and the OpenAPI SHALL NOT declare them, even when an
-attributes file still holds those keys. A layer's resolution SHALL come only from `pixelSize`, its
-period only from `periodStart` and `periodEnd`, and its publication date only from
-`datasetReleaseDate`.
+`GET /maps` SHALL return, from a layer's attributes, only `name`, `alias`, `coverage`, `source`,
+`resolution` and `updateFrequency`. `alias` SHALL be the layer's short name or acronym as stored
+("GFW"), without years: the web adds the coverage period's years. `resolution` SHALL be the
+admin's text per language as stored ("30 x 30 metros"), or null when the file has none; the web
+builds a resolution from `pixelSize` only when this text is empty. The response SHALL NOT have the
+fields `contentDate` or `publishDate`, and the OpenAPI SHALL NOT declare them, even when an
+attributes file still holds those keys. A layer's period SHALL come only from `periodStart` and
+`periodEnd`, and its publication date only from `datasetReleaseDate`.
 
 #### Scenario: A file that still holds the old keys
 
 - **WHEN** GFW's Spanish attributes file holds `alias: "GFW"`, `resolution: "30 x 30 metros"`,
   `contentDate: "Datos entre 2000 y 2023"` and `publishDate: "2024"`
-- **THEN** `GET /maps?language=es` returns GFW with `alias: "GFW"` and none of the keys
-  `resolution`, `contentDate` or `publishDate`
+- **THEN** `GET /maps?language=es` returns GFW with `alias: "GFW"` and
+  `resolution: "30 x 30 metros"`, and neither `contentDate` nor `publishDate`
 
 #### Scenario: The contract
 
 - **WHEN** a developer runs `pnpm contracts`
-- **THEN** `BaseMapData` in `openapi.json` and `schema.d.ts` has no `resolution`, `contentDate` or
-  `publishDate`
+- **THEN** `BaseMapData` in `openapi.json` and `schema.d.ts` has `resolution` and has no
+  `contentDate` or `publishDate`
 
 ### Requirement: A release command cleans the layers' texts
 
@@ -386,8 +387,8 @@ SHALL:
 - strip the years at the end of `alias`: a year (1900–2099) or a range of two years joined by
   `-`, `–`, `—` or `/`, optionally in parentheses, with the spaces around them. "GFW 2020-2023"
   becomes "GFW" and "MOCUPP (2021–2022)" becomes "MOCUPP";
-- delete the keys `resolution`, `contentDate` and `publishDate`, whatever their value;
-- keep every other key and its order.
+- delete the keys `contentDate` and `publishDate`, whatever their value;
+- keep every other key, `resolution` included, and its order.
 
 It SHALL print one line per change, naming the country, the layer id, the language, the field and
 the old and new value, or "removed" for a deleted key. It SHALL leave an alias untouched, with a
@@ -408,8 +409,8 @@ of the form `<CC>/metadata/attributes/<es|en>/<file>`. The command SHALL NOT rea
 
 - **WHEN** the command runs on `apps/api/app/maps`
 - **THEN** the aliases become GFW, TMF, MAATE (ids 2 and 4), IDEAM and MOCUPP in `es` and `en`; no
-  attributes file holds `resolution`, `contentDate` or `publishDate`; and the names, coverages,
-  sources and update frequencies are unchanged
+  attributes file holds `contentDate` or `publishDate`; and the names, coverages, sources,
+  resolutions and update frequencies are unchanged
 
 #### Scenario: Dry run on a share
 

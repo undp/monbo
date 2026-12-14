@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layerLabel, resolutionText } from "./layerLabel";
+import { layerLabel, layerResolution, resolutionText, shortResolution } from "./layerLabel";
 
 const gfw = {
   id: 1,
@@ -62,5 +62,33 @@ describe("resolutionText", () => {
   it("is null for an invalid pixel size", () => {
     expect(resolutionText(0, "es")).toBeNull();
     expect(resolutionText(Number.NaN, "es")).toBeNull();
+  });
+});
+
+describe("shortResolution", () => {
+  it("shortens a size in meters or kilometers, in any language", () => {
+    expect(shortResolution("30 x 30 metros (correspondiente a la resolución de Landsat)")).toBe("30 × 30 m");
+    expect(shortResolution("10 x 10 meters")).toBe("10 × 10 m");
+    expect(shortResolution("1,5 × 1,5 kilómetros")).toBe("1,5 × 1,5 km");
+  });
+
+  it("keeps a short text and cuts a long one without a size", () => {
+    expect(shortResolution("Variable")).toBe("Variable");
+    expect(shortResolution("Entre 10 y 30 metros según la escena")).toBe("Entre 10 y 30 metros se…");
+  });
+});
+
+describe("layerResolution", () => {
+  it("prefers the admin's text, trimmed", () => {
+    expect(layerResolution({ resolution: " 30 x 30 metros ", pixelSize: 10 }, "es")).toBe("30 x 30 metros");
+  });
+
+  it("falls back to the pixel size when the text is missing or blank", () => {
+    expect(layerResolution({ resolution: null, pixelSize: 10 }, "es")).toBe("10 × 10 m");
+    expect(layerResolution({ resolution: "  ", pixelSize: 0.5 }, "en")).toBe("0.5 × 0.5 m");
+  });
+
+  it("is null when neither exists", () => {
+    expect(layerResolution({ resolution: null, pixelSize: 0 }, "es")).toBeNull();
   });
 });

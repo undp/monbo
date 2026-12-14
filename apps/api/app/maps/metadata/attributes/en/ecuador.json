@@ -3,5 +3,6 @@
   "alias": "MAATE",
   "coverage": "Ecuador",
   "source": "Map developed by the Ministry of Environment, Water and Ecological Transition of Ecuador (MAATE)",
+  "resolution": "30 x 30 meters",
   "updateFrequency": "Biannual"
 }
