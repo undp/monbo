@@ -16,7 +16,6 @@
   },
   "actions": {
     "barLabel": "Acciones del reporte",
-    "generatePreview": "Generar vista previa",
     "updatePreview": "Actualizar vista previa",
     "noFarms": "Elige al menos un polígono.",
     "noLayers": "Elige al menos una capa.",
@@ -50,9 +49,10 @@
     "largeReportWithoutSatellite": "Este reporte tiene {{count}} polígonos: se descarga como un ZIP con un PDF por polígono y los mapas se generan sin la imagen satelital de fondo. La vista previa muestra el primer polígono.",
     "withoutSatellite": "Este reporte tiene más de {{limit}} polígonos: los mapas se generan sin la imagen satelital de fondo.",
     "stale": "La vista previa no refleja los últimos cambios.",
-    "emptyTitle": "Aún no hay vista previa",
-    "emptyDescription": "Genera la vista previa para revisar el reporte antes de descargarlo.",
-    "loading": "Generando la vista previa…"
+    "emptyTitle": "Elige qué incluir",
+    "emptyDescription": "La vista previa se genera sola cuando eliges al menos un polígono y una capa.",
+    "loading": "Generando la vista previa…",
+    "imagesProgress": "Preparando los mapas: {{done}} de {{total}}"
   },
   "downloadFormatModal": {
     "title": "Formato",

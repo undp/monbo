@@ -185,6 +185,73 @@ describe("ReportProvider before the preview is asked for", () => {
   });
 });
 
+describe("ReportProvider preview progress", () => {
+  it("reports the images done while the preview loads, and none after", async () => {
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchLayerImages).mockImplementation(
+      (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(3, 10);
+        return pending.promise;
+      }
+    );
+    const { result } = await renderPreviewed();
+
+    await waitFor(() =>
+      expect(result.current.previewProgress).toEqual({ done: 3, total: 10 })
+    );
+
+    pending.resolve(images);
+    await waitFor(() => expect(result.current.previewState).toBe("ready"));
+    expect(result.current.previewProgress).toBeNull();
+  });
+
+  it("reports nothing when no image is to be fetched", async () => {
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchLayerImages).mockImplementation(
+      (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(0, 0);
+        return pending.promise;
+      }
+    );
+    const { result } = await renderPreviewed();
+
+    await waitFor(() => expect(result.current.previewState).toBe("loading"));
+    expect(result.current.previewProgress).toBeNull();
+  });
+
+  it("does not report a large report's one-farm preview", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchFarmImages).mockReturnValue(pending.promise);
+    const { result } = await renderPreviewed();
+
+    await waitFor(() => expect(result.current.previewState).toBe("loading"));
+    expect(result.current.previewProgress).toBeNull();
+    expect(vi.mocked(fetchLayerImages)).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing when the images are already fetched", async () => {
+    vi.mocked(fetchLayerImages).mockImplementation(
+      async (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(10, 10);
+        return images;
+      }
+    );
+    const rendered = await renderPreviewed();
+    await waitFor(() => expect(rendered.result.current.previewState).toBe("ready"));
+
+    // A comment changes the choice's key, not what its images depend on.
+    rendered.setContext(reportContext([f1, f2], { resultComments: { F01: "note" } }));
+    rendered.rerender(undefined);
+    client.render.mockImplementation(() => new Promise(() => {}));
+    act(() => rendered.result.current.requestPreview());
+
+    await waitFor(() => expect(rendered.result.current.previewState).toBe("loading"));
+    expect(fetchLayerImages).toHaveBeenCalledTimes(1);
+    expect(rendered.result.current.previewProgress).toBeNull();
+  });
+});
+
 describe("ReportProvider with farms left out of the analysis", () => {
   it("does not send them to the worker", async () => {
     const { result } = await renderReport(withExcluded([excludedF10]));
@@ -368,7 +435,13 @@ describe("ReportProvider with a selection", () => {
       satelliteLimit: 1,
     });
     expect(fetchLayerImages).toHaveBeenCalledOnce();
-    expect(fetchLayerImages).toHaveBeenCalledWith("CR", [gfw], [f1, f2], results);
+    expect(fetchLayerImages).toHaveBeenCalledWith(
+      "CR",
+      [gfw],
+      [f1, f2],
+      results,
+      expect.any(Function)
+    );
     expect(requests().map(({ kind, showLinks }) => [kind, showLinks])).toEqual([
       ["complete", false],
       ["complete", true],

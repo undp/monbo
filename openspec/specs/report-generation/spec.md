@@ -338,11 +338,11 @@ footer:
 - **The preview panel:** the PDF, or the state that stands in for it. Its bottom edge SHALL NOT be
   hidden behind the footer.
 - **The footer, "Acciones del reporte":** the flow's step footer, fixed at the bottom of the
-  viewport, with how many polygons and layers are ticked and, when "Generar vista previa" is off,
-  why, at its left; "Generar vista previa" and "Descargar reporte" at its right. Exactly one of the
-  two SHALL be filled: "Descargar reporte" once the preview of the current choice is shown,
-  "Generar vista previa" (or "Actualizar vista previa") otherwise. A large report's ZIP progress
-  SHALL show over the page as before.
+  viewport, with how many polygons and layers are ticked and, when a button is off, why, at its
+  left; "Actualizar vista previa" and "Descargar reporte" at its right. "Descargar reporte" SHALL
+  always be the filled button, in the rightmost place, whatever the state of the preview, and
+  "Actualizar vista previa" SHALL always be the outlined one beside it. A large report's ZIP
+  progress SHALL show over the page as before.
 
 On a narrow screen the sidebar SHALL come before the preview panel, and the footer SHALL put
 the counts and the reason above its two buttons. Only the layers of the current analysis SHALL be offered: a
@@ -356,18 +356,18 @@ and as unticked when none is.
 
 - **WHEN** the user opens `/report-generation` with analysis results
 - **THEN** the page shows "Etapa 3 de 3", the "Polígonos" and "Capas del reporte" sections, the
-  preview panel, and a footer with "Generar vista previa" and "Descargar reporte"
+  preview panel, and a footer with "Actualizar vista previa" and "Descargar reporte"
 
 #### Scenario: The actions stay in view
 
 - **WHEN** the report lists 500 polygons and the user scrolls the page to the middle of the list
-- **THEN** "Generar vista previa" and "Descargar reporte" are still on screen, in the footer
+- **THEN** "Actualizar vista previa" and "Descargar reporte" are still on screen, in the footer
 
 #### Scenario: Why the preview is off
 
 - **WHEN** the user unticks every polygon
-- **THEN** the footer says "Elige al menos un polígono." at its left, next to the disabled
-  "Generar vista previa"
+- **THEN** the footer says "Elige al menos un polígono." at its left, and "Actualizar vista
+  previa" and "Descargar reporte" are off
 
 #### Scenario: Select all within a search
 
@@ -382,8 +382,15 @@ and as unticked when none is.
 #### Scenario: Download is the filled action once the preview is shown
 
 - **WHEN** the preview of the current choice is shown
-- **THEN** "Descargar reporte" is the filled button and "Generar vista previa" is outlined and off,
-  with "La vista previa está al día." at the footer's left
+- **THEN** "Descargar reporte" is the filled button and "Actualizar vista previa" is outlined and
+  off, with "La vista previa está al día." at the footer's left
+
+#### Scenario: Download is always the filled action
+
+- **WHEN** the preview of the current choice is rendering, is shown, or is stale
+- **THEN** "Descargar reporte" is the filled button at the right, on, and "Actualizar vista
+  previa" is the outlined one: off while the current choice renders, off with "La vista previa
+  está al día." at the footer's left once it is shown, and on when it is stale
 
 ### Requirement: The report starts with every polygon and every layer
 
@@ -446,42 +453,14 @@ its result and each layer's finding.
 - **WHEN** the user unticks the only flagged layer of a category
 - **THEN** the icon is recomputed without it, and its tooltip has no row for that layer
 
-### Requirement: The preview is rendered on request
-
-The page SHALL render no PDF until the user presses "Generar vista previa". Until then the preview
-panel SHALL show an empty state that explains what the button does. Pressing it SHALL render the
-preview of the current choice. The panel SHALL show progress while it renders, then the PDF, or the
-error with "Reintentar" (see "A failed preview can be retried").
-
-"Generar vista previa" SHALL be off while no polygon or no layer is ticked, and the page SHALL say
-which is missing. It SHALL also be off while the shown preview matches the current choice.
-
-Leaving the page SHALL drop the preview. Coming back SHALL show the empty state again, with the
-choice kept.
-
-#### Scenario: Nothing is rendered on entry
-
-- **WHEN** the user opens the report page
-- **THEN** no report images are requested and no PDF is rendered, and the preview panel shows the
-  empty state
-
-#### Scenario: Generate the preview
-
-- **WHEN** the user presses "Generar vista previa" with 5 polygons and 2 layers ticked
-- **THEN** the preview of those 5 polygons and 2 layers is rendered and shown
-
-#### Scenario: No polygon ticked
-
-- **WHEN** the user unticks every polygon
-- **THEN** "Generar vista previa" is off and the page says that at least one polygon is needed
-
 ### Requirement: A changed choice leaves the preview stale
 
 After a preview was shown, a change to the ticked polygons or layers SHALL NOT render it again on
 its own. The panel SHALL keep the shown PDF with a notice that it doesn't match the current choice,
-and an "Actualizar vista previa" button that renders the preview of the current choice. That button
-SHALL follow "Generar vista previa": it SHALL be off while no polygon or no layer is ticked, with the
-notice saying which is missing, and pressing it SHALL send the same usage event. Going back to the
+and an "Actualizar vista previa" button that renders the preview of the current choice, as the
+footer's "Actualizar vista previa" does. Both SHALL be off while no polygon or no layer is ticked,
+with the notice saying which is missing, and pressing either SHALL send the `report_requested`
+usage event. Going back to the
 choice of the shown preview SHALL remove the notice.
 
 #### Scenario: A layer unticked after the preview
@@ -862,4 +841,45 @@ NOT print a content date or a free-text publication date.
   considerations, an empty `resolution` and `pixelSize` 30
 - **THEN** its scope page shows each of them, with "Resolución 30 × 30 m" and "Período de
   cobertura 2021–2023"
+
+### Requirement: The preview renders on entry
+
+The report page SHALL render the preview of the current choice on its own when the user opens
+it, once per visit, without a button press. When the page opens with no polygon or no layer
+ticked, it SHALL render nothing and show an empty state saying that the preview is generated on
+its own once at least one polygon and one layer are ticked, and SHALL render the preview as soon
+as they are. After that first preview, a change of choice SHALL NOT render it again on its own
+(see "A changed choice leaves the preview stale").
+
+While the preview renders, the panel SHALL show its progress: while the map images are fetched,
+a progress bar with the images done out of the total ("Preparando los mapas: 12 de 40"), then an
+indicator while the PDF is assembled; then the PDF, or the error with "Reintentar" (see "A
+failed preview can be retried").
+
+Leaving the page SHALL drop the preview. Coming back SHALL render it again, with the choice kept.
+
+#### Scenario: Rendered on entry
+
+- **WHEN** the user opens the report page with 5 polygons and 2 layers ticked
+- **THEN** the preview of those 5 polygons and 2 layers is rendered and shown, without pressing any button
+
+#### Scenario: Progress of the maps
+
+- **WHEN** the preview's map images are being fetched and 12 of 40 are done
+- **THEN** the panel shows a progress bar at 30% and "Preparando los mapas: 12 de 40"
+
+#### Scenario: Nothing ticked on entry
+
+- **WHEN** the user opens the report page with no polygon ticked
+- **THEN** no report images are requested, the panel shows the empty state, and when the user ticks a polygon the preview renders
+
+#### Scenario: Only once per visit
+
+- **WHEN** the preview rendered on entry and the user unticks a layer
+- **THEN** no new render starts, and the preview shows the stale notice
+
+#### Scenario: Coming back
+
+- **WHEN** the user leaves the report page and opens it again
+- **THEN** the preview of the kept choice renders again on its own
 

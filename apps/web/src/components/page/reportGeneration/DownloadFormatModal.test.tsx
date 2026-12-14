@@ -73,6 +73,7 @@ const Harness: React.FC<{
           isPreviewStale: false,
           isPreviewCurrent: false,
           previewInfo: null,
+          previewProgress: null,
           requestPreview: vi.fn(),
           retryPreview: vi.fn(),
           getCompleteReport: vi.fn(),
