@@ -394,9 +394,6 @@
       "resolution": "Resolution",
       "updateFrequency": "Update frequency"
     },
-    "attributeHelp": {
-      "alias": "Only the acronym, without years (e.g. GFW). The app adds the period's years: GFW 2021–2023."
-    },
     "considerations": "Considerations (Markdown)",
     "preview": "Preview",
     "emptyPreview": "No considerations.",

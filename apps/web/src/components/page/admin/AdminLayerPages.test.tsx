@@ -346,9 +346,8 @@ describe("layer form", () => {
     for (const removed of [/Fecha del contenido/, /Fecha de publicación/]) {
       expect(panel.queryByRole("textbox", { name: removed })).toBeNull();
     }
-    expect(
-      panel.getByRole("textbox", { name: /^Alias/, description: /Solo la sigla, sin años/ })
-    ).toBeTruthy();
+    expect(panel.getByRole("textbox", { name: /^Alias/ }).getAttribute("aria-describedby")).toBeNull();
+    expect(panel.queryByText(/Solo la sigla, sin años/)).toBeNull();
   });
 
   it.each([

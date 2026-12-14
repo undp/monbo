@@ -1088,9 +1088,8 @@ own text ("30 x 30 metros"), optional; when it is empty the app builds one from 
 form SHALL NOT ask for a content date (the coverage period gives it) or a free-text publication
 date (the dataset release date gives it). The considerations editor and its preview SHALL share a
 row of their own, the editor on the left and the preview on the right (stacked on narrow screens),
-whatever the number of short fields above them, in the create and the edit pages. The alias field SHALL say, in its tab's language, "Solo la sigla, sin años
-(p. ej. GFW). La app agrega los años del período: GFW 2021–2023." / "Only the acronym, without
-years (e.g. GFW). The app adds the period's years: GFW 2021–2023." An alias that contains a year
+whatever the number of short fields above them, in the create and the edit pages. The alias field
+SHALL carry no help text under it. An alias that contains a year
 (four digits from 1900 to 2100 not touching another digit) SHALL show "Escribe solo la sigla: los
 años salen del período" / "Write only the acronym: the years come from the period" and SHALL NOT be
 saved, without calling the API. The texts example SHALL show only these fields, with the alias

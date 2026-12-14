@@ -139,7 +139,6 @@ const LanguageFields: React.FC<{ language: AdminLanguage }> = ({ language }) => 
                     ? validators.required
                     : undefined
               }
-              helperText={key === "alias" ? labels.attributeHelp.alias : undefined}
             />
           </Grid>
         );
