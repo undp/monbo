@@ -163,7 +163,7 @@ describe("readFileSource", () => {
     );
 
     expect(sourceErrors(source)).toEqual([
-      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+      "Falta la columna obligatoria «Certificación RFA».",
     ]);
     expect(isUploadable(source)).toBe(false);
   });
@@ -299,7 +299,7 @@ describe("attachExcel", () => {
     );
 
     expect(sourceErrors(source)).toEqual([
-      "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.",
+      "Falta la columna obligatoria «Certificación RFA».",
     ]);
     expect(isUploadable(source)).toBe(false);
   });

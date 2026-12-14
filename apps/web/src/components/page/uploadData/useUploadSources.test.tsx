@@ -562,7 +562,7 @@ describe("useUploadSources, kept for the flow", () => {
 
 describe("useUploadSources and the country's upload fields", () => {
   const MISSING_RFA =
-    "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella.";
+    "Falta la columna obligatoria «Certificación RFA».";
   const COLOMBIA_FIELDS: UploadField[] = [
     ...defaultUploadFields,
     {

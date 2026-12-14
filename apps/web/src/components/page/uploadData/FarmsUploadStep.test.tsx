@@ -95,7 +95,6 @@ const uploadState = (sources: UploadSource[] = []): UploadSourcesState => ({
   removeAll: vi.fn(),
   removeRow: vi.fn(),
   saveManual: vi.fn(),
-  notifyErrors: vi.fn(),
 });
 
 const renderStep = async (
@@ -491,21 +490,36 @@ describe("FarmsUploadStep", () => {
     ]);
   });
 
-  it("lists one row per farm, with its data, its origin and a delete button", async () => {
+  it("groups the rows by file, with their state and a delete button", async () => {
     const source = excel([row("F1"), row("F2", "Point")]);
     const drawn = manual({ ...row("F4"), producerName: "José" });
     const upload = uploadState([source, drawn]);
     await renderStep(upload);
 
-    const table = screen.getByRole("table", { name: "Polígonos y puntos cargados" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((tr) => within(tr).getAllByRole("cell").slice(0, 6).map((td) => td.textContent))).toEqual([
-      ["F1", "Ana", "Cacao", "48,5 kg", "Polígono", "fincas.xlsx"],
-      ["F2", "Ana", "Cacao", "48,5 kg", "Punto", "fincas.xlsx"],
-      ["F4", "José", "Cacao", "48,5 kg", "Polígono", "Dibujo"],
+    const cells = (table: HTMLElement) =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((tr) =>
+          within(tr)
+            .getAllByRole("cell")
+            .slice(0, 6)
+            .map((td) => td.textContent)
+        );
+    const fileTable = screen.getByRole("table", { name: "Parcelas de fincas.xlsx" });
+    expect(cells(fileTable)).toEqual([
+      ["F1", "Ana", "Cacao", "48,5 kg", "Polígono", "Válida"],
+      ["F2", "Ana", "Cacao", "48,5 kg", "Punto", "Válida"],
     ]);
+    const drawnTable = screen.getByRole("table", { name: "Parcelas dibujadas" });
+    expect(cells(drawnTable)).toEqual([
+      ["F4", "José", "Cacao", "48,5 kg", "Polígono", "Válida"],
+    ]);
+    expect(screen.queryByRole("columnheader", { name: "Origen" })).toBeNull();
+    expect(within(fileTable).getByRole("columnheader", { name: "Estado" })).toBeTruthy();
     // Only the drawn farm can be edited
-    expect(within(table).getAllByRole("button", { name: /^Editar/ })).toHaveLength(1);
+    expect(within(fileTable).queryByRole("button", { name: /^Editar/ })).toBeNull();
+    expect(within(drawnTable).getAllByRole("button", { name: /^Editar/ })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar F2 de la lista" }));
     expect(upload.removeRow).toHaveBeenCalledWith(source, 1);
@@ -520,7 +534,7 @@ describe("FarmsUploadStep", () => {
     frame.mockRestore();
     line.mockRestore();
 
-    const table = screen.getByRole("table", { name: "Polígonos y puntos cargados" });
+    const table = screen.getByRole("table", { name: "Parcelas de fincas.xlsx" });
     const shown = within(table)
       .getAllByRole("row")
       .filter((tr) => tr.getAttribute("aria-rowindex") && tr.closest("tbody"));
@@ -531,7 +545,7 @@ describe("FarmsUploadStep", () => {
     expect(table.getAttribute("aria-rowcount")).toBe("2001");
   });
 
-  it("shows a file's problem and its actions above the rows", async () => {
+  it("shows a file's problem and its actions in its block", async () => {
     const upload = uploadState([kmzMissingData()]);
     await renderStep(upload);
 
@@ -539,6 +553,9 @@ describe("FarmsUploadStep", () => {
     expect(getComputedStyle(removeAll).color).toBe("rgb(184, 50, 39)");
     expect(removeAll.querySelector("svg")).not.toBeNull();
 
+    expect(
+      screen.getByRole("button", { name: "Ver errores (12): lotes.kmz" }).getAttribute("aria-expanded")
+    ).toBe("false");
     const notice = screen.getByRole("alert");
     expect(notice.textContent).toContain("lotes.kmz");
     expect(notice.textContent).toContain("12");

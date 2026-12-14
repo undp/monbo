@@ -2,43 +2,54 @@
 
 import { Box, Button } from "@mui/material";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
 import { RemoveButton } from "@/components/reusable/RemoveButton";
 import {
   ManualSource,
   UploadSource,
   isMissingData,
-  sourceErrors,
+  sourceNotices,
   sourceProblem,
+  sourceProblemLines,
   sourceRows,
 } from "@/utils/uploadSources";
+import { HOW_TO_LINK } from "./uploadStepStyles";
 
 interface FileNoticeProps {
   source: Exclude<UploadSource, ManualSource>;
   onRemove: () => void;
-  onShowErrors: () => void;
+  errorsOpen: boolean;
+  errorsPanelId: string;
+  onToggleErrors: () => void;
   onAttachExcel: () => void;
   onDetachExcel: () => void;
 }
 
 /**
- * A listed file, above its farms' rows: its name, its farms or its problem, and
- * what applies to the whole file (show errors, attach or remove the Excel, remove
- * the file). A file with problems stands out; one without them is a plain line.
+ * The header of a file's block: its name, its farms or its problem, its notices
+ * and what applies to the whole file (show or hide its errors panel, attach or
+ * remove the Excel, remove the file). A file with problems stands out; one
+ * without them is a plain line.
  */
 export const FileNotice: React.FC<FileNoticeProps> = ({
   source,
   onRemove,
-  onShowErrors,
+  errorsOpen,
+  errorsPanelId,
+  onToggleErrors,
   onAttachExcel,
   onDetachExcel,
 }) => {
   const { t, i18n } = useTranslation();
-  const errors = sourceErrors(source);
   const problem = sourceProblem(source, t, i18n.language);
+  const lines = sourceProblemLines(source);
+  const headerLine = lines[0]?.text === problem ? lines[0] : null;
+  const notices = sourceNotices(source);
   const geoExcel = source.kind === "geo" ? source.excel : null;
   const missingData = isMissingData(source);
   const tone = problem ? (missingData ? "warn" : "bad") : "neutral";
@@ -66,6 +77,9 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
       name: source.name,
       interpolation: { escapeValue: false },
     });
+  const toggleText = errorsOpen
+    ? t("common:farmsUpload:hideErrors")
+    : t("common:farmsUpload:showErrorsCount", { count: lines.length });
   const Icon =
     tone === "warn"
       ? WarningAmberRoundedIcon
@@ -97,6 +111,18 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
           {" · "}
           {detail}
         </Box>
+        {headerLine?.template && (
+          <>
+            {" "}
+            <CountryFileDownloadButton
+              file={headerLine.template}
+              hideUnavailable
+              label={t("common:farmsUpload:downloadTemplate")}
+              icon={<FileDownloadOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />}
+              sx={HOW_TO_LINK}
+            />
+          </>
+        )}
       </Box>
       <Box
         sx={{
@@ -107,13 +133,15 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
           marginLeft: "auto",
         }}
       >
-        {errors.length > 1 && (
+        {lines.length > 0 && (
           <Button
             size="small"
-            onClick={onShowErrors}
-            aria-label={named(t("common:farmsUpload:showErrors"))}
+            onClick={onToggleErrors}
+            aria-expanded={errorsOpen}
+            aria-controls={errorsOpen ? errorsPanelId : undefined}
+            aria-label={named(toggleText)}
           >
-            {t("common:farmsUpload:showErrors")}
+            {toggleText}
           </Button>
         )}
         {geoExcel && (
@@ -142,6 +170,22 @@ export const FileNotice: React.FC<FileNoticeProps> = ({
           {t("common:farmsUpload:removeFile")}
         </RemoveButton>
       </Box>
+      {notices.map((notice, at) => (
+        <Box
+          key={at}
+          sx={{
+            flexBasis: "100%",
+            display: "flex",
+            alignItems: "center",
+            gap: 0.75,
+            fontSize: 14,
+            color: FLOW_COLORS.warn,
+          }}
+        >
+          <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 16 }} />
+          {notice}
+        </Box>
+      ))}
     </Box>
   );
 };

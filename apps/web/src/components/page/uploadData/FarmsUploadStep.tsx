@@ -44,14 +44,13 @@ import {
   uploadSummary,
   uploadSummaryText,
 } from "@/utils/uploadSources";
-import { FarmRowsTable } from "./FarmRowsTable";
 import { DrawArea } from "./DrawArea";
-import { FileNotice } from "./FileNotice";
 import { GeoFileFieldsHelp } from "./GeoFileFieldsHelp";
 import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
+import { SourceBlock } from "./SourceBlock";
 import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
 
@@ -387,6 +386,12 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
       source.kind !== "manual"
   );
 
+  const drawnSources = sources.filter(
+    (source): source is ManualSource => source.kind === "manual"
+  );
+  const editManual = (source: ManualSource) =>
+    setManualFarm({ open: true, editing: source });
+
   const list =
     sources.length === 0 && !reading ? (
       <Box
@@ -404,20 +409,25 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     ) : (
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
         {fileSources.map((source) => (
-          <FileNotice
+          <SourceBlock
             key={source.key}
+            kind="file"
             source={source}
             onRemove={() => upload.remove(source)}
-            onShowErrors={() => upload.notifyErrors(source)}
             onAttachExcel={() => chooseExcelFor(source)}
             onDetachExcel={() => canAttachExcel(source) && upload.detach(source)}
+            onRemoveRow={upload.removeRow}
+            onEdit={editManual}
           />
         ))}
-        <FarmRowsTable
-          sources={sources}
-          onRemoveRow={upload.removeRow}
-          onEdit={(source) => setManualFarm({ open: true, editing: source })}
-        />
+        {drawnSources.length > 0 && (
+          <SourceBlock
+            kind="drawn"
+            sources={drawnSources}
+            onRemoveRow={upload.removeRow}
+            onEdit={editManual}
+          />
+        )}
         {reading && (
           <Box
             role="status"

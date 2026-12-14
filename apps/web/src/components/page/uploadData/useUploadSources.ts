@@ -254,7 +254,6 @@ export const useUploadSources = (
     removeAll,
     removeRow,
     saveManual,
-    notifyErrors,
   };
 };
 
