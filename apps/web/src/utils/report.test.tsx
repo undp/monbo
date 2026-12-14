@@ -1701,3 +1701,85 @@ describe("the PDF's properties", () => {
     });
   });
 });
+
+describe("the summary page", () => {
+  inTimeZone("America/Bogota");
+
+  const summaryOf = (pages: string[]) =>
+    pages.find((page) => /^(RESUMEN|SUMMARY)/.test(page));
+
+  it("is page 2 of a report of several polygons, with the counts and one row per polygon", async () => {
+    const pages = pagesText(await renderReport());
+    expect(pages[1]).toMatch(/^RESUMEN Resumen del análisis/);
+    expect(pages[1]).toContain("Polígonos analizados");
+    expect(pages[1]).toContain("Con observaciones");
+    expect(pages[1]).toContain("Sin observaciones");
+    expect(pages[1]).toContain("Sin dato o no evaluables");
+    expect(pages[1]).toContain("ID de análisis");
+    for (const id of ["F01", "F02", "F03"]) expect(pages[1]).toContain(id);
+    expect(pages[1]).toContain("CON DEFORESTACIÓN");
+    expect(pages[1]).toContain("SIN DATO");
+    expect(pages[1]).toContain("LIBRE DE DEFORESTACIÓN");
+    expect(pages[2]).toMatch(/^FICHA DEL POLÍGONO/);
+  });
+
+  it("prints the production totals per unit and the polygons without production", async () => {
+    const farms = [
+      makeFarm({ id: "F01", production: 12000, productionQuantityUnit: "kg" }),
+      makeFarm({ id: "F02", production: 400, productionQuantityUnit: "KG" }),
+      makeFarm({ id: "F03", production: 3, productionQuantityUnit: "t" }),
+      makeFarm({ id: "F04", production: 0, productionQuantityUnit: "kg" }),
+    ];
+    const results = RESULTS.map((r) => ({
+      ...r,
+      farmResults: [...r.farmResults, { farmId: "F04", value: 0 }],
+    }));
+    const summary = summaryOf(pagesText(await renderReport({ farms, results })))!;
+    expect(summary).toContain("12.400 kg · 3 t");
+    expect(summary).toContain("1 polígono sin producción declarada");
+  });
+
+  it("prints 0,3 for 0.1 and 0.2", async () => {
+    const farms = [
+      makeFarm({ id: "F01", production: 0.1, productionQuantityUnit: "kg" }),
+      makeFarm({ id: "F02", production: 0.2, productionQuantityUnit: "kg" }),
+    ];
+    expect(summaryOf(pagesText(await renderReport({ farms })))).toContain("0,3 kg");
+  });
+
+  it("says the coverage once for the report", async () => {
+    const maps = [
+      makeMap({ ...gfw, periodEnd: "2023-12-31" }),
+      makeMap({ ...tmf, periodEnd: "2023-12-31" }),
+      runap,
+      upra,
+    ];
+    const farms = ["2025-06-15", "2025-06-15", "2023-06-30"].map((end, i) =>
+      makeFarm({ id: `F0${i + 1}`, productionPeriod: { start: "2023-01-01", end } })
+    );
+    const summary = summaryOf(pagesText(await renderReport({ farms, maps })))!;
+    expect(summary.split("cobertura incompleta").length - 1).toBe(1);
+    expect(summary).toContain("las 2 capas");
+    expect(summary).toContain("31 dic 2023");
+    expect(summary).toContain("2 de 3 polígonos");
+  });
+
+  it("reads in English", async () => {
+    const summary = summaryOf(pagesText(await renderReport({ locale: "en" })))!;
+    expect(summary).toMatch(/^SUMMARY Analysis summary/);
+    expect(summary).toContain("Polygons analysed");
+    expect(summary).toContain("With findings");
+    expect(summary).toContain("No data or not assessable");
+    expect(summary).toContain("Total production");
+  });
+
+  it("is left out for one polygon and never prints the comments", async () => {
+    const pages = pagesText(await renderReport({ farms: [F01] }));
+    expect(pages.some((page) => /^RESUMEN/.test(page))).toBe(false);
+    expect(pages[1]).toMatch(/^FICHA DEL POLÍGONO/);
+    const withComment = summaryOf(
+      pagesText(await renderReport({ comments: { F01: "Nota privada" } }))
+    )!;
+    expect(withComment).not.toContain("Nota privada");
+  });
+});

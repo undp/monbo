@@ -146,6 +146,29 @@
     "unknown": "Cobertura no informada por la fuente en {{layers}}: no se puede comparar con la fecha de producción.",
     "allLayers": "las {{count}} capas"
   },
+  "summary": {
+    "eyebrow": "Resumen",
+    "title": "Resumen del análisis",
+    "fileName": "00-resumen.pdf",
+    "analysed": "Polígonos analizados",
+    "flagged": "Con observaciones",
+    "ok": "Sin observaciones",
+    "unknown": "Sin dato o no evaluables",
+    "definitions": "Con observaciones: al menos una categoría con observaciones. Sin observaciones: ninguna categoría con observaciones. Sin dato o no evaluables: ninguna categoría con observaciones y al menos una «Sin dato» o «No evaluable».",
+    "production": "Producción total",
+    "undeclared_one": "{{count}} polígono sin producción declarada",
+    "undeclared_other": "{{count}} polígonos sin producción declarada",
+    "coverage": {
+      "incomplete_one": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "incomplete_other": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "unknown": "{{category}}: cobertura no informada por la fuente en {{layers}}."
+    },
+    "columns": {
+      "polygon": "Polígono",
+      "producer": "Productor",
+      "production": "Producción"
+    }
+  },
   "traceability": {
     "analysisId": "ID de análisis",
     "analysisDate": "Fecha del análisis",

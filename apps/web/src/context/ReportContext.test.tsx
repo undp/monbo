@@ -15,6 +15,7 @@ import {
   type LayerImageBlob,
 } from "@/utils/layerImages";
 import { isLargeReport } from "@/utils/reportSize";
+import { reportSummary } from "@/utils/reportSummary";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { UploadField } from "@/interfaces/UploadField";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
@@ -790,6 +791,38 @@ describe("ReportProvider with a large report", () => {
       [2, 2],
     ]);
     expect(job.cancel).not.toHaveBeenCalled();
+  });
+
+  it("starts the ZIP job with the selection's summary", async () => {
+    zipJob();
+    const { result } = await renderReport();
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: reportSummary(
+          [f1, f2],
+          [makeMapResults(1, { F01: 0.1, F02: 0 })],
+          [gfw],
+          categories
+        ),
+      })
+    );
+    expect(vi.mocked(client.startZip).mock.calls[0][0].summary).toMatchObject({
+      farmCount: 2,
+    });
+  });
+
+  it("starts the ZIP job without a summary for one farm", async () => {
+    zipJob();
+    const { result } = await renderReport(reportContext([f1]));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: null })
+    );
   });
 
   it("stops and cancels the job when the user cancels", async () => {

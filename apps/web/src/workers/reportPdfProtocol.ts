@@ -10,6 +10,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { ResultComments } from "@/utils/resultComments";
 import type { LayerImageBlob } from "@/utils/layerImages";
+import type { ReportSummary } from "@/utils/reportSummary";
 
 // Messages between the report page and src/workers/reportPdf.worker.tsx. Everything
 // here is structured-cloneable: the worker can't receive `t` or blob URLs, so it
@@ -58,6 +59,8 @@ export type ZipCommand =
       comments: ResultComments;
       /** The analysis run every PDF prints. */
       run: AnalysisRun;
+      /** The summary the ZIP's own file prints, computed once; null for one farm. */
+      summary: ReportSummary | null;
     }
   | {
       op: "add";

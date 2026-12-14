@@ -375,3 +375,47 @@ describe("the report of the ten regression farms, under Colombia's acceptance up
     expect(pages.some((page) => page.includes("F10"))).toBe(false);
   });
 });
+
+const summaryRowOf = (summary: string, farmId: string) =>
+  summary.match(new RegExp(`${farmId} [^]*?(?= F\\d\\d |ID de análisis|$)`))?.[0];
+
+describe.each(["A", "B"] as const)(
+  "the summary of the ten regression farms (layers %s)",
+  (selection) => {
+    let summary: string;
+    beforeEach(async () => {
+      summary = (await render(selection, "es"))[1];
+    });
+
+    it("is page 2 and counts the nine analysed farms", () => {
+      expect(summary).toMatch(/^RESUMEN Resumen del análisis/);
+      expect(summary).toContain("9 Polígonos analizados");
+      expect(summary).toContain("4 Con observaciones");
+      expect(summary).toContain("3 Sin observaciones");
+      expect(summary).toContain("2 Sin dato o no evaluables");
+    });
+
+    it("leaves F10 out", () => {
+      expect(summary).not.toContain("F10");
+    });
+
+    it.each([
+      ["F01", "REQUIERE VERIFICACIÓN"],
+      ["F02", "REQUIERE VERIFICACIÓN"],
+      ["F04", "REQUIERE VERIFICACIÓN"],
+      ["F08", "REQUIERE VERIFICACIÓN"],
+      ["F03", "SIN PÉRDIDA DETECTADA"],
+      ["F05", "SIN PÉRDIDA DETECTADA"],
+      ["F06", "SIN PÉRDIDA DETECTADA"],
+      ["F09", "SIN DATO"],
+    ])("the row of %s reads %s", (farmId, chip) => {
+      expect(summaryRowOf(summary, farmId)).toContain(chip);
+    });
+
+    it(`the row of F07 reads ${selection === "A" ? "SIN DATO" : "NO EVALUABLE"}`, () => {
+      expect(summaryRowOf(summary, "F07")).toContain(
+        selection === "A" ? "SIN DATO" : "NO EVALUABLE"
+      );
+    });
+  }
+);

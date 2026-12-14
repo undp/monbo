@@ -32,6 +32,7 @@ const START = {
   uploadFields: null,
   comments: {},
   run: makeAnalysisRun(),
+  summary: null,
 };
 
 /** The id the client gave the n-th message it posted to `worker`. */

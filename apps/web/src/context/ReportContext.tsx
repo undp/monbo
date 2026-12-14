@@ -29,6 +29,7 @@ import type { AnalysisRun } from "@/utils/analysisRun";
 import { commentOf, type ResultComments } from "@/utils/resultComments";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
+import { reportSummary } from "@/utils/reportSummary";
 import {
   ReportPdfClient,
   ReportPdfWorkerTerminatedError,
@@ -441,6 +442,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         uploadFields: s.uploadFields,
         comments: s.comments,
         run: s.run,
+        summary: s.farms.length > 1 ? reportSummary(s.farms, s.results, s.maps, s.categories) : null,
       });
       const limit = pLimit(20);
       const total = s.farms.length;

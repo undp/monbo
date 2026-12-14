@@ -13,6 +13,7 @@ import {
   LayerScopePages,
   MapPage,
   MethodologyPage,
+  SummaryPage,
   type ReportLayer,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
@@ -24,6 +25,7 @@ import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
 import { reportWordParts } from "./report/wordBreaks";
+import { reportSummary, type ReportSummary } from "./reportSummary";
 
 export interface ReportImage {
   mapId: number;
@@ -146,6 +148,22 @@ export const ReportDocument = ({
         uploadFields={uploadFields}
       />
 
+      {farmsData.length > 1 && (
+        <SummaryPage
+          summary={reportSummary(
+            farmsData,
+            territorialAnalysisResults,
+            mapsData,
+            categories
+          )}
+          maps={mapsData}
+          categories={categories}
+          t={t}
+          language={language}
+          runId={run.id}
+        />
+      )}
+
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}
       {farmsData.flatMap((farm) => [
@@ -203,3 +221,38 @@ export const ReportDocument = ({
     </Document>
   );
 };
+
+/** A PDF with only the summary page: the file a ZIP of one PDF per polygon adds. */
+export const SummaryDocument = ({
+  summary,
+  maps,
+  categories,
+  t,
+  language = "es",
+  run,
+}: {
+  summary: ReportSummary;
+  maps: MapData[];
+  categories: LayerCategory[];
+  t: TFunction;
+  language?: string;
+  run: AnalysisRun;
+}) => (
+  <Document
+    style={styles.document}
+    title={t("reportGeneration:traceability:pdfTitle")}
+    subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
+    keywords={run.id}
+    creator={`Monbo ${getRuntimeConfig().monboVersion}`}
+    producer={`Monbo ${getRuntimeConfig().monboVersion}`}
+  >
+    <SummaryPage
+      summary={summary}
+      maps={maps}
+      categories={categories}
+      t={t}
+      language={language}
+      runId={run.id}
+    />
+  </Document>
+);

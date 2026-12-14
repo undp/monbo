@@ -443,4 +443,26 @@ export const styles = StyleSheet.create({
     fontWeight: 400,
     opacity: 0.6,
   },
+  summaryStats: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 6,
+  },
+  summaryStat: {
+    flex: 1,
+    backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: "#DEDEDE",
+    borderRadius: 5,
+    padding: "8px 10px",
+  },
+  summaryStatValue: {
+    fontSize: 20,
+    fontWeight: 500,
+  },
+  summaryCell: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
 });
