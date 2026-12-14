@@ -1,10 +1,7 @@
 {
   "name": "Pérdida cobertura arbórea de Costa Rica",
-  "alias": "MOCUPP 2021-2022",
+  "alias": "MOCUPP",
   "coverage": "Zona cafetalera de Costa Rica",
   "source": "Sistema de Monitoreo del Cambio de Uso y Cobertura de la Tierra en Paisajes Productivos (MOCUPP) de Costa Rica",
-  "resolution": "10 x 10 metros",
-  "contentDate": "Entre 2021 y 2022",
-  "updateFrequency": "Anual",
-  "publishDate": null
+  "updateFrequency": "Anual"
 }

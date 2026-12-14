@@ -12,12 +12,14 @@
 #   tools/layers-ops/layers-ops.sh <env> countries unlock           # only after an interrupted command
 #   tools/layers-ops/layers-ops.sh <env> periods [--dry-run]        # fill the missing layer coverage periods from their years
 #   tools/layers-ops/layers-ops.sh <env> periods unlock CC          # only after an interrupted periods command
+#   tools/layers-ops/layers-ops.sh <env> texts [--dry-run]          # strip the years from the layer aliases and delete the obsolete texts
+#   tools/layers-ops/layers-ops.sh <env> texts unlock PATH          # only after an interrupted texts command (PATH: CC/metadata/attributes/es/file.json)
 #
 # The storage account, share and resource group come from the environment's
 # Terraform platform outputs (infra/terraform/platform); the subscription from
 # ARM_SUBSCRIPTION_ID (infra/envs/<env>.secrets.env). The commands themselves are
 # the API's (app.modules.layers.seed, .migrate_countries, .azure_periods,
-# app.modules.admin.countries, .azure_registry), run with uv from apps/api.
+# .azure_layer_texts, app.modules.admin.countries, .azure_registry), run with uv from apps/api.
 #
 # Requirements: az CLI (logged in), terraform >= 1.16, uv, python3; git-lfs with the
 # rasters pulled for `seed`.
@@ -223,15 +225,59 @@ periods() {
   fi
 }
 
+# Cleans the layer texts of every registered country on the share, without redeploying:
+# the trailing years of each alias are stripped (the app adds the period's years) and
+# the obsolete `resolution`, `contentDate` and `publishDate` are deleted
+# (app.modules.layers.azure_layer_texts). It never touches index.json. Each changed
+# attributes file is uploaded under a lease and only if nobody saved it meanwhile; a
+# file that changed is skipped and the command fails, so run it again. Run `--dry-run`
+# first, and run it before the deploy that brings the release.
+texts() {
+  local key answer path
+  require_cmd az
+  require_cmd uv
+  select_subscription
+  key="$(storage_key)"
+
+  if [ "${1:-}" = unlock ]; then
+    path="${2:-}"
+    [ -n "$path" ] || die "Usage: tools/layers-ops/layers-ops.sh <env> texts unlock CC/metadata/attributes/es/file.json"
+    echo "  Only break the lease after confirming no texts command is running."
+    read -r -p "Type unlock to continue: " answer
+    [ "$answer" = unlock ] || die "Aborted; the lease is unchanged"
+    AZURE_STORAGE_KEY="$key" uv run --quiet --group azure --directory "$REPO_ROOT/apps/api" \
+      python -m app.modules.layers.azure_layer_texts break-stale-lease --path "$path" \
+      --account "$STORAGE_ACCOUNT_NAME" --share "$MAPS_SHARE_NAME" \
+      || die "Could not release the lease on $path"
+    ok "$path lease released"
+    return 0
+  fi
+
+  case "${1:-}" in
+    ""|--dry-run) ;;
+    *) die "Usage: tools/layers-ops/layers-ops.sh <env> texts [--dry-run] or texts unlock PATH" ;;
+  esac
+  [ "$#" -le 1 ] || die "'texts' takes only --dry-run"
+  AZURE_STORAGE_KEY="$key" uv run --quiet --group azure --directory "$REPO_ROOT/apps/api" \
+    python -m app.modules.layers.azure_layer_texts run \
+    --account "$STORAGE_ACCOUNT_NAME" --share "$MAPS_SHARE_NAME" ${1:+"$1"} \
+    || die "'texts' did not finish (see above); run it again, it is idempotent"
+  if [ "${1:-}" = --dry-run ]; then
+    ok "Dry run: nothing was uploaded"
+  else
+    ok "Layer texts updated; the API applies them on its next request"
+  fi
+}
+
 # --- Main --------------------------------------------------------------------
 
-[ "$#" -ge 2 ] || { sed -n '2,22p' "$0"; exit 1; }
+[ "$#" -ge 2 ] || { sed -n '2,25p' "$0"; exit 1; }
 ENV_NAME="$1"
 COMMAND="$2"
 shift 2
 case "$COMMAND" in
-  seed|countries|periods) ;;
-  *) die "Unknown command: $COMMAND (seed, countries or periods)" ;;
+  seed|countries|periods|texts) ;;
+  *) die "Unknown command: $COMMAND (seed, countries, periods or texts)" ;;
 esac
 require_env "$ENV_NAME"
 load_env_secrets "$ENV_NAME"
@@ -243,6 +289,8 @@ if [ "$COMMAND" = seed ]; then
   seed_share
 elif [ "$COMMAND" = periods ]; then
   periods ${@+"$@"}
+elif [ "$COMMAND" = texts ]; then
+  texts ${@+"$@"}
 else
   # (the +-expansion keeps bash 3.2's `set -u` happy with no arguments)
   countries ${@+"$@"}
