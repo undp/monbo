@@ -223,8 +223,11 @@ table style: the ID in blue, uppercase headers, and the farm columns ID, Product
 in that order (see "A polygon's result can carry a comment"). It SHALL show
 a header row that groups the layer columns by category, with the category's icon, color and name
 over its layers, and layer columns ordered by category. Each cell SHALL be a pill with the result
-of its layer for the farm: a check and the category's `ok` label when `ok`; the finding percentage
-and the category's `flagged` label when `flagged`, in the flagged color; "Sin dato" when `unknown`.
+of its layer for the farm: a check and the category's `ok` label when `ok`; when `flagged`, in the
+flagged color, the finding percentage as a share of the polygon's area followed by the category's
+`flagged` label ("<finding> del área · <flagged label>" / "<finding> of the area · <flagged
+label>") for a polygon, and only the category's `flagged` label for a point, whose percentage
+means nothing; "Sin dato" when `unknown`.
 The finding SHALL be `value` for `avoid` and `1 − value` for `required`. A flagged finding SHALL
 never read as "0%" nor as the threshold itself: with a threshold of 0, a finding under 0.1% reads
 "< 0,1%"; with a threshold of 5, a finding of 5.04% reads "> 5%".
@@ -242,7 +245,17 @@ search or any column filter narrows the rows, since the counters count every far
 
 - **WHEN** Frontera agrícola is `required` with a threshold of 5 and its labels are "Dentro de la
   frontera agrícola" / "Fuera de la frontera agrícola", and a farm's value for its layer is `0.82`
-- **THEN** the cell reads "18% · Fuera de la frontera agrícola" in the flagged color
+- **THEN** the cell reads "18% del área · Fuera de la frontera agrícola" in the flagged color
+
+#### Scenario: A point outside the agricultural frontier
+
+- **WHEN** the same category applies and QA-005, a point, has the value `0.0004` for its layer
+- **THEN** the cell reads "Fuera de la frontera agrícola" in the flagged color, with no percentage
+
+#### Scenario: English
+
+- **WHEN** the table is in English and a polygon's finding under the same rule is 18%
+- **THEN** the cell reads "18% of the area · Outside the agricultural frontier"
 
 #### Scenario: Under the threshold
 
@@ -253,12 +266,12 @@ search or any column filter narrows the rows, since the counters count every far
 
 - **WHEN** Áreas protegidas is `avoid` with a threshold of 0 and a farm's value for its layer is
   `0.0004`
-- **THEN** the cell reads "< 0,1% · Dentro de un área protegida", not "0% · …"
+- **THEN** the cell reads "< 0,1% del área · Dentro de un área protegida", not "0% del área · …"
 
 #### Scenario: A finding just above the threshold
 
 - **WHEN** Frontera agrícola is `required` with a threshold of 5 and a farm's value is `0.9496`
-- **THEN** the cell reads "> 5% · Fuera de la frontera agrícola", not "5% · …"
+- **THEN** the cell reads "> 5% del área · Fuera de la frontera agrícola", not "5% del área · …"
 
 #### Scenario: Grouped header
 
@@ -916,4 +929,21 @@ new farms, on stage 1's or stage 2's upload, SHALL drop every comment together w
 
 - **WHEN** CO-0002 has a comment and the user uploads farms again on stage 1 or on stage 2
 - **THEN** no polygon has a comment
+
+### Requirement: The farm's detail reads a result like the table
+
+The selected layer's result in the farm's detail (side panel of the map view) SHALL read exactly as
+that farm's pill in the results table: for a flagged polygon, "<finding> del área · <flagged
+label>"; for a flagged point, only the flagged label; otherwise the `ok` label, "Sin dato" or "No
+evaluable a N m". The side list of farms and the PDF report SHALL keep their own texts.
+
+#### Scenario: A flagged point on the map
+
+- **WHEN** the user picks QA-005, a point flagged as outside the agricultural frontier
+- **THEN** its detail's result reads "Fuera de la frontera agrícola", with no percentage
+
+#### Scenario: A flagged polygon on the map
+
+- **WHEN** the user picks a polygon with 18% of its area outside the agricultural frontier
+- **THEN** its detail's result reads "18% del área · Fuera de la frontera agrícola"
 

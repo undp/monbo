@@ -307,6 +307,7 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "resultHeader": "{{- name}} — Resultado",
     "notAssessable": "No evaluable a {{size}} m",
+    "findingOfArea": "{{finding}} del área",
     "sheetName": "Análisis territorial",
     "commentHeader": "Comentario"
   },

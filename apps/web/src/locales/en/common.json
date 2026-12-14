@@ -307,6 +307,7 @@
     "findingHeader": "{{- name}} — % finding",
     "resultHeader": "{{- name}} — Result",
     "notAssessable": "Not assessable at {{size}} m",
+    "findingOfArea": "{{finding}} of the area",
     "sheetName": "Territorial analysis",
     "commentHeader": "Comment"
   },

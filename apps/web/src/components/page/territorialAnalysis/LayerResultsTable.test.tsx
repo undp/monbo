@@ -10,6 +10,7 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makePolygonFarm,
   makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
@@ -63,7 +64,7 @@ const WithComments: React.FC<{
 describe("LayerResultsTable", () => {
   it("labels and counts the farms with the layer's category", async () => {
     await renderTable({
-      farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),
+      farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makePolygonFarm({ id })),
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null }),
@@ -73,7 +74,7 @@ describe("LayerResultsTable", () => {
 
     // 0.005 and 0.02 are at or below the category's threshold: ok, without a %.
     expect(screen.getAllByText("Libre de deforestación")).toHaveLength(3);
-    expect(screen.getAllByText("5% · Con deforestación")).toHaveLength(1);
+    expect(screen.getAllByText("5% del área · Con deforestación")).toHaveLength(1);
     expect(screen.getAllByText("Sin dato")).toHaveLength(1);
     // The footer counter agrees with the cells.
     expect(screen.getByText("3")).toBeTruthy();
@@ -124,13 +125,13 @@ describe("LayerResultsTable", () => {
 
   it("shows the finding of a required category", async () => {
     await renderTable({
-      farmsData: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      farmsData: [makePolygonFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(5, { F01: 0.82, F02: 0.96 })],
       availableCategories: [frontier],
     });
 
-    expect(screen.getByText("18% · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.getByText("18% del área · Fuera de la frontera agrícola")).toBeTruthy();
     expect(screen.getByText("Dentro de la frontera agrícola")).toBeTruthy();
   });
 
@@ -151,7 +152,7 @@ describe("LayerResultsTable", () => {
   it("uses the category's English texts", async () => {
     await renderTable(
       {
-        farmsData: [makeFarm({ id: "F01" })],
+        farmsData: [makePolygonFarm({ id: "F01" })],
         territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: [makeMapResults(5, { F01: 0.82 })],
         availableCategories: [frontier],
@@ -160,7 +161,7 @@ describe("LayerResultsTable", () => {
     );
 
     expect(screen.getByText("Agricultural frontier")).toBeTruthy();
-    expect(screen.getByText("18% · Outside the agricultural frontier")).toBeTruthy();
+    expect(screen.getByText("18% of the area · Outside the agricultural frontier")).toBeTruthy();
   });
 
   it("shows the ID, the producer and the comment before the layers", async () => {
@@ -185,16 +186,29 @@ describe("LayerResultsTable", () => {
     ).toBe("3");
   });
 
+  it("reads a flagged point with its label alone and a polygon with its share", async () => {
+    await renderTable({
+      farmsData: [makeFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
+      territorialAnalysisResults: [makeMapResults(5, { F01: 0.0004, F02: 0.82 })],
+      availableCategories: [frontier],
+    });
+
+    expect(screen.getAllByText("Fuera de la frontera agrícola")).toHaveLength(1);
+    expect(screen.getByText("18% del área · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.queryByText(/< 0,1/)).toBeNull();
+  });
+
   it("marks an ok result with a check, and a finding without one", async () => {
     await renderTable({
-      farmsData: ["F01", "F02"].map((id) => makeFarm({ id })),
+      farmsData: ["F01", "F02"].map((id) => makePolygonFarm({ id })),
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0.05 })],
       availableCategories: [deforestation],
     });
 
     const ok = screen.getByText("Libre de deforestación").closest(".MuiChip-root")!;
-    const flagged = screen.getByText("5% · Con deforestación").closest(".MuiChip-root")!;
+    const flagged = screen.getByText("5% del área · Con deforestación").closest(".MuiChip-root")!;
     expect(ok.querySelector("svg")).not.toBeNull();
     expect(flagged.querySelector("svg")).toBeNull();
   });

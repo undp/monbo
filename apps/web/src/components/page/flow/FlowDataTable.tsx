@@ -157,7 +157,13 @@ export function FlowDataTable<T>({
         ...(headerGroups && {
           "& thead tr:first-of-type th": { paddingBottom: 0.5, borderBottom: 0 },
         }),
-        "& tfoot td": { borderBottom: 0, backgroundColor: "transparent" },
+        // Opaque so rows don't read through the sticky footer; a shadow, since
+        // collapsed borders don't travel with sticky cells
+        "& tfoot td": {
+          borderBottom: 0,
+          backgroundColor: FLOW_COLORS.white,
+          boxShadow: `inset 0 1px 0 ${FLOW_COLORS.line}`,
+        },
       }}
     >
       <Table
@@ -273,7 +279,6 @@ export function FlowDataTable<T>({
             sx={{
               position: "sticky",
               bottom: { xs: 0, md: "var(--monbo-step-footer-height, 0px)" },
-              backgroundColor: "rgba(255, 255, 255, 0.7)",
             }}
           >
             <TableRow aria-rowindex={rowIndex(rowCount)}>

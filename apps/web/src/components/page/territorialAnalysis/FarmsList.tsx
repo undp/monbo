@@ -133,7 +133,14 @@ export const FarmsList: React.FC<FarmsListProps> = ({
         const resultClass = classifyResult(value, rule, scale);
         const finding =
           notAssessableAt(scale) !== null
-            ? layerResultText(value, category, t, i18n.language, scale)
+            ? layerResultText(
+                value,
+                category,
+                t,
+                i18n.language,
+                scale,
+                farm.polygon.type === "point"
+              )
             : value === null || !rule
               ? t("territorialAnalysis:noDataShortText")
               : formatResultPercentage(value, i18n.language, rule);
