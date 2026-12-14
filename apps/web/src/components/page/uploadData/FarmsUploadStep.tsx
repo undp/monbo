@@ -34,6 +34,7 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryName } from "@/utils/countries";
 import { shapefileExampleUploads } from "@/utils/countryFiles";
+import { AS_TEXT } from "@/utils/asText";
 import { revealElement } from "@/utils/scroll";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
 import { EXCEL_ACCEPT, UPLOAD_FILE_ACCEPT } from "@/utils/geoFile";
@@ -114,6 +115,38 @@ const DropSummary: React.FC<{ text: string; valid: boolean }> = ({ text, valid }
   </Box>
 );
 
+/** The line under method 1's drop zone for an Excel without coordinates, with the
+ * button that takes it to method 3. */
+const WithoutCoordinatesLine: React.FC<{
+  name: string;
+  disabled?: boolean;
+  onMove: () => void;
+}> = ({ name, disabled, onMove }) => {
+  const { t } = useTranslation();
+  return (
+    <Box
+      role="status"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexWrap: "wrap",
+        gap: 0.75,
+        fontSize: 14,
+        fontWeight: 700,
+        wordBreak: "break-word",
+        color: FLOW_COLORS.warn,
+      }}
+    >
+      <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+      {t("common:farmsUpload:cards:excel:withoutCoordinates", { name, ...AS_TEXT })}
+      <Button size="small" variant="text" disabled={disabled} onClick={onMove}>
+        {t("common:farmsUpload:cards:excel:useInGeoExcel")}
+      </Button>
+    </Box>
+  );
+};
+
 interface FarmsUploadStepProps {
   upload: UploadSourcesState;
   country: string | null;
@@ -159,6 +192,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const [lastDrop, setLastDrop] = useState<{ method: Method; keys: string[] } | null>(
     null
   );
+  // The Excel files without coordinates the last drop on method 1 left out
+  const [excelWithoutCoordinates, setExcelWithoutCoordinates] = useState<File[]>([]);
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
   const excelInput = useRef<HTMLInputElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -237,6 +272,16 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     setPairExcel(excel);
   };
 
+  /** Takes an Excel without coordinates from method 1 to method 3's Excel zone. */
+  const moveToGeoExcel = (moved: File) => {
+    setExcelWithoutCoordinates((current) => current.filter((item) => item !== moved));
+    setMethod("geoExcel");
+    groupRef.current
+      ?.querySelectorAll<HTMLElement>('[role="radio"]')
+      [METHODS.findIndex(({ key }) => key === "geoExcel")]?.focus();
+    choosePairFile("excel", moved);
+  };
+
   const submit = () => {
     const { rows, errorMessages } = collectUpload(sources, t);
     if (errorMessages.length > 0) {
@@ -284,19 +329,34 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const controls: Record<Method, React.ReactNode> = {
     excel: (
-      <DropZone
-        appearance="flow"
-        multiple
-        disabled={disabled}
-        onDrop={(files) => void upload.addExcelFiles(files).then(remember("excel"))}
-        summary={dropSummary("excel")}
-        accept={EXCEL_ACCEPT}
-        invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
-        texts={{
-          ...dropTexts,
-          allowedExtensions: t("common:farmsUpload:cards:excel:extensions"),
-        }}
-      />
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flexGrow: 1 }}>
+        <DropZone
+          appearance="flow"
+          multiple
+          disabled={disabled}
+          onDrop={(files) =>
+            void upload.addExcelFiles(files).then(({ added, withoutCoordinates }) => {
+              remember("excel")(added);
+              setExcelWithoutCoordinates(withoutCoordinates);
+            })
+          }
+          summary={dropSummary("excel")}
+          accept={EXCEL_ACCEPT}
+          invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
+          texts={{
+            ...dropTexts,
+            allowedExtensions: t("common:farmsUpload:cards:excel:extensions"),
+          }}
+        />
+        {excelWithoutCoordinates.map((file, index) => (
+          <WithoutCoordinatesLine
+            key={index}
+            name={file.name}
+            disabled={disabled}
+            onMove={() => moveToGeoExcel(file)}
+          />
+        ))}
+      </Box>
     ),
     geoData: (
       <DropZone

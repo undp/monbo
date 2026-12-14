@@ -198,7 +198,7 @@
     "edit": "Editar",
     "manualFarm": "Parcela agregada manualmente",
     "manualFarmWithId": "Parcela {{id}} (agregada manualmente)",
-    "excelWithoutCoordinates": "Este Excel no tiene coordenadas. Si tus parcelas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
+    "excelWithoutCoordinates": "{{name}} no tiene coordenadas",
     "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "geoFileRequestFailed": "No se pudo leer el archivo geográfico",
@@ -218,7 +218,9 @@
         },
         "drop": "Sube tu Excel",
         "extensions": ".xlsx o .xls",
-        "wrongType": "Aquí va la plantilla Excel. Los archivos geográficos (GeoJSON, KML, KMZ, Shapefile) van en «Archivo geográfico» o en «Archivo geográfico + Excel»."
+        "wrongType": "Aquí va la plantilla Excel. Los archivos geográficos (GeoJSON, KML, KMZ, Shapefile) van en «Archivo geográfico» o en «Archivo geográfico + Excel».",
+        "withoutCoordinates": "{{name}} no tiene coordenadas.",
+        "useInGeoExcel": "Usarlo en «Archivo geográfico + Excel»"
       },
       "geoData": {
         "title": "Archivo geográfico",

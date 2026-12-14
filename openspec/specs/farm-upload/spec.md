@@ -7,7 +7,7 @@ How farms are uploaded in "Polygon validation" and "Deforestation analysis". The
 
 When a farms file with errors is added to the upload list, in "Polygon validation" or in "Deforestation analysis", the web SHALL open **one** error notice for that file, saying how many errors it has and naming it ("3 errores en fincas.xlsx"), in the user's language. That notice SHALL close by itself after 6 seconds, since the list shows the file's errors. The same SHALL hold when an Excel is attached to a listed geo file and the joined source has errors. A file with no errors, and a geo file whose only problem is the farms' missing data, SHALL open no notice. Reading the listed files again, after the country or its upload fields changed, SHALL open no notice. A file's non-blocking notices, such as a farm on the template's example row 3, SHALL NOT open a notice either; the list shows them with the file.
 
-An Excel without coordinates dropped on method 1 is not listed: its error SHALL still be shown as an error notice with its message, which stays until closed.
+An Excel without coordinates dropped on method 1 is not listed: it SHALL open one short error notice that names it ("fincas.xlsx no tiene coordenadas", "fincas.xlsx has no coordinates") and closes by itself after 6 seconds, since method 1's drop zone shows the file next to it with the way to method 3 (see "An Excel without coordinates offers method 3").
 
 When the user presses the step's button and the upload is refused, for example for an ID in two sources, the web SHALL show at most 5 error notices, one per error in order, plus one notice saying how many other errors there are. The upload SHALL still stop on any error, as today.
 
@@ -38,8 +38,8 @@ When the user presses the step's button and the upload is refused, for example f
 
 #### Scenario: An Excel without coordinates on method 1
 
-- **WHEN** the user drops on method 1 an Excel whose coordinate columns are empty
-- **THEN** it is not listed, and an error notice with its message stays until the user closes it
+- **WHEN** the user drops on method 1 an Excel `fincas.xlsx` whose coordinate columns are empty
+- **THEN** it is not listed, one error notice reads "fincas.xlsx no tiene coordenadas" and closes by itself after 6 seconds, and no other notice opens
 
 ### Requirement: The upload is a list of farms from several sources
 
@@ -133,7 +133,7 @@ Under the methods, a "how to" panel SHALL show the selected method's steps (at m
 
 The "how to upload" lines SHALL be listed in order with a bullet icon and without digits, so they are not read as the flow's stages. The methods section and the list of polygons and points to upload SHALL each show an icon next to their title, and neither SHALL be numbered. An empty list SHALL say that the methods above fill it, and a filled one SHALL offer to remove everything. On stage 1, once the list has something, a bar at the bottom of the page SHALL show how many polygons and points it holds, next to the button that validates them. The design is the Etapa 1 screen of mockup v2.
 
-A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL be rejected with a message pointing to method 3. All the methods SHALL add to the same list.
+A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL NOT be listed; method 1 SHALL offer to use it in method 3 instead (see "An Excel without coordinates offers method 3"). All the methods SHALL add to the same list.
 
 #### Scenario: The options read as alternatives
 
@@ -173,7 +173,7 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: Excel without coordinates
 
 - **WHEN** the user drops an Excel whose coordinate columns are empty on method 1
-- **THEN** it is not added, and a message says to use method 3 with its geo file, or to fill in the coordinates
+- **THEN** it is not added, and under the drop zone a line names the file and offers to use it in "Archivo geográfico + Excel"
 
 #### Scenario: Geo file and Excel on method 3
 
@@ -556,7 +556,7 @@ A geo file's missing data SHALL count only its features still in the list.
 
 A row's problems SHALL stay dropped when the file is read again, for example after the country changes.
 
-Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, an Excel without coordinates, and a geo file whose joined Excel was rejected or didn't match it.
+Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, and a geo file whose joined Excel was rejected or didn't match it. An Excel without coordinates on method 1 is not listed, so it has no problems in the list.
 
 #### Scenario: Deleting the row with invalid coordinates
 
@@ -716,7 +716,7 @@ The Excel reader of methods 1 and 3 SHALL take the selected country's upload fie
 - a column of a disabled field, or of no known field, SHALL be ignored;
 - the header row SHALL be read over the whole width of the sheet.
 
-A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL keep its message pointing to method 3 instead.
+A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL instead be left out of the list with the offer to use it in method 3 (see "An Excel without coordinates offers method 3"), not with a missing column per row.
 
 A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
 
@@ -1058,7 +1058,7 @@ When the files dropped on a method's drop zone have been read and at least one o
 - **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N válidas" ("V of N valid") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
 - **Scroll the page to the block of the first file the drop listed**, smoothly, or without animation when the user's system asks for reduced motion. The block SHALL end up below the application header, not under it.
 
-A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to. Opening the page with a list that is already there SHALL NOT scroll it.
+A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to; method 1 shows it on its own line under the drop zone (see "An Excel without coordinates offers method 3"). Opening the page with a list that is already there SHALL NOT scroll it.
 
 #### Scenario: One file
 
@@ -1113,4 +1113,58 @@ When the list has more than one source (files or drawn farms), "Quitar todos" SH
 
 - **WHEN** the list has only one Excel and the user presses "Quitar todos"
 - **THEN** the Excel leaves the list at once, without a dialog
+
+### Requirement: An Excel without coordinates offers method 3
+
+When an Excel dropped on method 1 ("Plantilla Excel") has no coordinates in any of its farms, it SHALL NOT be listed, and under method 1's drop zone, outside it, the step SHALL show one line per such file of the drop: a warning icon and "<archivo> no tiene coordenadas." ("<file> has no coordinates.") in the warning colour, followed by a button "Usarlo en «Archivo geográfico + Excel»" ("Use it in “Geo file + Excel”"). Pressing the button SHALL NOT open the file picker of the drop zone.
+
+The button SHALL select method 3 ("Archivo geográfico + Excel"), move the keyboard focus to that method, and put the file in method 3's Excel zone:
+
+- when method 3 has no geo file yet, the Excel SHALL wait there, and the panel SHALL say the geo file is missing, as when the Excel is dropped on that zone;
+- when method 3 already has its geo file, the two files SHALL be added to the list as one source, joined by ID, as when both are dropped there;
+- when method 3's Excel zone already has another Excel, the moved file SHALL take its place.
+
+The lines SHALL belong to method 1's last drop that reached the step: the next such drop SHALL replace them, with none when that drop left no file out; pressing a line's button SHALL remove that line and keep the others; they SHALL show only while method 1 is selected, and SHALL be back when the user selects method 1 again. A file rejected by its type (a geo file on method 1) SHALL keep its existing notice and SHALL NOT get a line. A file the step stopped reading because the flow started over SHALL get neither the line nor the notice.
+
+All texts SHALL be in `es` and `en`.
+
+#### Scenario: One Excel without coordinates
+
+- **WHEN** the user drops `fincas.xlsx`, whose coordinate columns are empty, on method 1
+- **THEN** the list doesn't change, the page doesn't scroll, and under the drop zone a line reads "fincas.xlsx no tiene coordenadas." next to the button "Usarlo en «Archivo geográfico + Excel»"
+
+#### Scenario: Using it in method 3
+
+- **WHEN** the user presses that button and method 3 has no files
+- **THEN** "Archivo geográfico + Excel" is selected and focused, its Excel zone shows `fincas.xlsx`, the panel reads "Falta el archivo geográfico para agregar los polígonos a la lista", and nothing is added to the list
+
+#### Scenario: Method 3 already has its geo file
+
+- **WHEN** the user had dropped `lotes.kmz` on method 3's geo zone, then drops `fincas.xlsx` without coordinates on method 1 and presses the button
+- **THEN** `lotes.kmz` and `fincas.xlsx` are added to the list as one source, joined by ID
+
+#### Scenario: Method 3 already has another Excel
+
+- **WHEN** method 3's Excel zone holds `datos.xlsx` and the user presses the button for `fincas.xlsx`
+- **THEN** method 3's Excel zone holds `fincas.xlsx`
+
+#### Scenario: Two files without coordinates
+
+- **WHEN** the user drops `a.xlsx` and `b.xlsx`, both without coordinates, on method 1, presses the button of `b.xlsx`, and then selects "Plantilla Excel" again
+- **THEN** method 3 got `b.xlsx`, and method 1 shows only the line of `a.xlsx`
+
+#### Scenario: The next drop
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user drops a valid Excel on method 1
+- **THEN** the line goes away and the drop zone summarizes the new file
+
+#### Scenario: Another method and back
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user selects "Archivo geográfico" and then "Plantilla Excel"
+- **THEN** the line isn't shown on "Archivo geográfico" and is shown again on "Plantilla Excel"
+
+#### Scenario: In English
+
+- **WHEN** the page is in English and the user drops `farms.xlsx` without coordinates on method 1
+- **THEN** the line reads "farms.xlsx has no coordinates." with the button "Use it in “Geo file + Excel”", and the notice reads "farms.xlsx has no coordinates"
 

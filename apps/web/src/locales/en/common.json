@@ -198,7 +198,7 @@
     "edit": "Edit",
     "manualFarm": "Farm added manually",
     "manualFarmWithId": "Farm {{id}} (added manually)",
-    "excelWithoutCoordinates": "This Excel has no coordinates. If your farms are in a geo file, upload it with this Excel in “Geo file + Excel”; if not, fill in its coordinate columns.",
+    "excelWithoutCoordinates": "{{name}} has no coordinates",
     "excelWithCoordinates_one": "This Excel has coordinates in 1 row. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "excelWithCoordinates_other": "This Excel has coordinates in {{count}} rows. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "geoFileRequestFailed": "An error occurred while reading the geo file",
@@ -218,7 +218,9 @@
         },
         "drop": "Upload your Excel",
         "extensions": ".xlsx or .xls",
-        "wrongType": "This is for the Excel template. Geo files (GeoJSON, KML, KMZ, Shapefile) go in “Geo file” or in “Geo file + Excel”."
+        "wrongType": "This is for the Excel template. Geo files (GeoJSON, KML, KMZ, Shapefile) go in “Geo file” or in “Geo file + Excel”.",
+        "withoutCoordinates": "{{name}} has no coordinates.",
+        "useInGeoExcel": "Use it in “Geo file + Excel”"
       },
       "geoData": {
         "title": "Geo file",

@@ -86,7 +86,7 @@ const manual = (farm: FarmRow): ManualSource => ({
 const uploadState = (sources: UploadSource[] = []): UploadSourcesState => ({
   sources,
   reading: false,
-  addExcelFiles: vi.fn().mockResolvedValue([]),
+  addExcelFiles: vi.fn().mockResolvedValue({ added: [], withoutCoordinates: [] }),
   addGeoFiles: vi.fn().mockResolvedValue([]),
   addGeoFileWithExcel: vi.fn().mockResolvedValue([]),
   attach: vi.fn(),
@@ -100,9 +100,10 @@ const uploadState = (sources: UploadSource[] = []): UploadSourcesState => ({
 const renderStep = async (
   upload: UploadSourcesState,
   props: Partial<React.ComponentProps<typeof FarmsUploadStep>> = {},
-  context?: Partial<DataContextValue>
+  context?: Partial<DataContextValue>,
+  language: "es" | "en" = "es"
 ) => {
-  const i18n = await createTestI18n("es");
+  const i18n = await createTestI18n(language);
   const onSubmit = vi.fn();
   const step = (
     <FarmsUploadStep
@@ -542,7 +543,10 @@ describe("FarmsUploadStep", () => {
 
     it("summarizes a drop in its drop zone and scrolls to the file", async () => {
       const upload = uploadState([excel([row("F1"), row("F2"), row("F3")])]);
-      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1"]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: ["excel-1"],
+        withoutCoordinates: [],
+      });
       await renderStep(upload);
       expect(zone().queryByText("fincas.xlsx · 3 parcelas")).toBeNull();
 
@@ -570,7 +574,10 @@ describe("FarmsUploadStep", () => {
         ],
       };
       const upload = uploadState([rejected]);
-      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1"]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: ["excel-1"],
+        withoutCoordinates: [],
+      });
       await renderStep(upload);
 
       await dropExcel(upload);
@@ -581,7 +588,10 @@ describe("FarmsUploadStep", () => {
     it("counts the files of a drop of several", async () => {
       const other: ExcelSource = { ...excel([row("G1")]), key: "excel-2", name: "otras.xlsx" };
       const upload = uploadState([excel([row("F1"), row("F2")]), other]);
-      vi.mocked(upload.addExcelFiles).mockResolvedValue(["excel-1", "excel-2"]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: ["excel-1", "excel-2"],
+        withoutCoordinates: [],
+      });
       await renderStep(upload);
 
       await dropExcel(upload);
@@ -634,6 +644,137 @@ describe("FarmsUploadStep", () => {
 
       expect(scrollIntoView).not.toHaveBeenCalled();
       expect(zone().queryByText(/· 3 parcelas/)).toBeNull();
+    });
+
+    const NO_COORDINATES = "Usarlo en «Archivo geográfico + Excel»";
+    const inputs = () => document.querySelectorAll<HTMLInputElement>("input[type=file]");
+    const drop = async (input: HTMLInputElement, file: File) => {
+      await act(async () => {
+        fireEvent.change(input, { target: { files: [file] } });
+      });
+    };
+
+    it("offers method 3 for an Excel without coordinates", async () => {
+      const upload = uploadState([]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: [],
+        withoutCoordinates: [new File(["x"], "fincas.xlsx")],
+      });
+      await renderStep(upload);
+
+      await dropExcel(upload);
+
+      await screen.findByText("fincas.xlsx no tiene coordenadas.");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(zone().queryByRole("button", { name: NO_COORDINATES })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: NO_COORDINATES }));
+
+      const geoExcel = method(/^Archivo geográfico \+ Excel/);
+      expect(geoExcel.getAttribute("aria-checked")).toBe("true");
+      expect(document.activeElement).toBe(geoExcel);
+      expect(screen.getByText("fincas.xlsx")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "Falta el archivo geográfico para agregar los polígonos a la lista"
+        )
+      ).toBeTruthy();
+      expect(upload.addGeoFileWithExcel).not.toHaveBeenCalled();
+
+      fireEvent.click(method(/^Plantilla Excel/));
+      expect(screen.queryByText("fincas.xlsx no tiene coordenadas.")).toBeNull();
+    });
+
+    it("joins the Excel at once when method 3 has its geo file, and replaces an Excel waiting there", async () => {
+      const sheet = new File(["x"], "fincas.xlsx");
+      const withoutCoordinates = () => {
+        const upload = uploadState([]);
+        vi.mocked(upload.addExcelFiles).mockResolvedValue({
+          added: [],
+          withoutCoordinates: [sheet],
+        });
+        return upload;
+      };
+
+      const first = withoutCoordinates();
+      await renderStep(first);
+      fireEvent.click(method(/^Archivo geográfico \+ Excel/));
+      const geo = new File(["x"], "lotes.geojson");
+      await drop(inputs()[0], geo);
+      fireEvent.click(method(/^Plantilla Excel/));
+      await dropExcel(first);
+      fireEvent.click(await screen.findByRole("button", { name: NO_COORDINATES }));
+
+      await waitFor(() =>
+        expect(first.addGeoFileWithExcel).toHaveBeenCalledWith(geo, sheet)
+      );
+      cleanup();
+
+      const second = withoutCoordinates();
+      await renderStep(second);
+      fireEvent.click(method(/^Archivo geográfico \+ Excel/));
+      await drop(inputs()[1], new File(["x"], "datos.xlsx"));
+      expect(screen.getByText("datos.xlsx")).toBeTruthy();
+      fireEvent.click(method(/^Plantilla Excel/));
+      await dropExcel(second);
+      fireEvent.click(await screen.findByRole("button", { name: NO_COORDINATES }));
+
+      expect(screen.getByText("fincas.xlsx")).toBeTruthy();
+      expect(screen.queryByText("datos.xlsx")).toBeNull();
+    });
+
+    it("keeps one line per file left out until the next drop on method 1", async () => {
+      const upload = uploadState([excel([row("F1")])]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: [],
+        withoutCoordinates: [new File(["x"], "a.xlsx"), new File(["x"], "b.xlsx")],
+      });
+      await renderStep(upload);
+
+      await dropExcel(upload);
+
+      await screen.findByText("a.xlsx no tiene coordenadas.");
+      expect(screen.getByText("b.xlsx no tiene coordenadas.")).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: NO_COORDINATES })).toHaveLength(2);
+      expect(zone().queryByText(/parcela/)).toBeNull();
+
+      fireEvent.click(screen.getAllByRole("button", { name: NO_COORDINATES })[1]);
+      fireEvent.click(method(/^Plantilla Excel/));
+      expect(screen.getByText("a.xlsx no tiene coordenadas.")).toBeTruthy();
+      expect(screen.queryByText("b.xlsx no tiene coordenadas.")).toBeNull();
+
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+      expect(screen.queryByText("a.xlsx no tiene coordenadas.")).toBeNull();
+      fireEvent.click(method(/^Plantilla Excel/));
+      expect(screen.getByText("a.xlsx no tiene coordenadas.")).toBeTruthy();
+
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: ["excel-1"],
+        withoutCoordinates: [],
+      });
+      await act(async () => {
+        fireEvent.change(inputs()[0], {
+          target: { files: [new File(["x"], "fincas.xlsx")] },
+        });
+      });
+
+      await zone().findByText("fincas.xlsx · 1 parcela");
+      expect(screen.queryByText("a.xlsx no tiene coordenadas.")).toBeNull();
+    });
+
+    it("offers method 3 in English", async () => {
+      const upload = uploadState([]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: [],
+        withoutCoordinates: [new File(["x"], "farms.xlsx")],
+      });
+      await renderStep(upload, {}, undefined, "en");
+
+      await dropExcel(upload);
+
+      await screen.findByText("farms.xlsx has no coordinates.");
+      expect(
+        screen.getByRole("button", { name: "Use it in “Geo file + Excel”" })
+      ).toBeTruthy();
     });
 
     it("doesn't scroll when the drop listed nothing", async () => {

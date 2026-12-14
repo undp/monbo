@@ -55,7 +55,7 @@ export interface ExcelSource extends SourceBase {
   missingColumnErrors: string[];
   /** What is wrong with each of `rows`, in the same order */
   rowProblems: RowProblems[];
-  /** No row has coordinates: it belongs with a geo file (option 3) */
+  /** No row has coordinates: the step offers it to option 3 and never lists it */
   withoutCoordinates: boolean;
   /** The message for an ID repeated in `rows`, given the positions of the rows */
   repeatedIdText: (id: string, indexes: number[]) => string;
@@ -116,8 +116,8 @@ let lastKey = 0;
 export const newSourceKey = () => `source-${++lastKey}`;
 
 /** The Excel template's farms, with their coordinates in a cell. An Excel without
- * any coordinates is meant to be joined to a geo file: say so instead of listing a
- * missing coordinate for every row. */
+ * any coordinates is meant to be joined to a geo file (option 3, which the step
+ * offers): name it instead of listing a missing coordinate for every row. */
 export const readExcelSource = async (
   file: File,
   { t, language, selectedCountry, fields }: ReadContext
@@ -142,7 +142,7 @@ export const readExcelSource = async (
     readWith: fields,
     rows: data,
     errorMessages: hasNoCoordinates
-      ? [t("common:farmsUpload:excelWithoutCoordinates")]
+      ? [t("common:farmsUpload:excelWithoutCoordinates", { name: file.name, ...AS_TEXT })]
       : fileErrors,
     missingColumnErrors: hasNoCoordinates ? [] : fileErrors,
     rowProblems: hasNoCoordinates ? data.map(() => NO_ROW_PROBLEMS) : rowProblems,

@@ -174,9 +174,7 @@ describe("readFileSource", () => {
       { ...(await context()), fields: RFA_FIELDS }
     );
 
-    expect(sourceErrors(source)).toEqual([
-      "Este Excel no tiene coordenadas. Si tus parcelas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
-    ]);
+    expect(sourceErrors(source)).toEqual(["datos.xlsx no tiene coordenadas"]);
   });
 
   it("reads the Excel template with its coordinates, as always", async () => {
@@ -199,9 +197,7 @@ describe("readFileSource", () => {
       await context()
     );
 
-    expect(sourceErrors(source)).toEqual([
-      "Este Excel no tiene coordenadas. Si tus parcelas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
-    ]);
+    expect(sourceErrors(source)).toEqual(["datos.xlsx no tiene coordenadas"]);
     expect(isUploadable(source)).toBe(false);
   });
 
@@ -509,7 +505,9 @@ describe("collectUpload", () => {
 
     const { errorMessages } = collectUpload([file], ctx.t);
 
-    expect(errorMessages[0]).toMatch(/^sin_coordenadas\.xlsx: Este Excel no tiene/);
+    expect(errorMessages[0]).toMatch(
+      /^sin_coordenadas\.xlsx: sin_coordenadas\.xlsx no tiene coordenadas$/
+    );
   });
 });
 

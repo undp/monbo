@@ -4,8 +4,9 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import { DataContext, readFlowGeneration } from "@/context/DataContext";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { useUploadFields } from "@/hooks/useUploadFields";
-import { notifyUploadErrors } from "@/utils/uploadErrors";
+import { AS_TEXT } from "@/utils/asText";
 import {
+  ExcelSource,
   GeoSource,
   UploadSource,
   attachExcel,
@@ -51,15 +52,9 @@ export const useUploadSources = (
     contextRef.current = context;
   });
 
-  /** Shows why a source can't be uploaded, naming it. */
-  const notifyErrors = useCallback(
-    (source: UploadSource) => {
-      const label = sourceLabel(source, t);
-      const errors = sourceErrors(source).map((message) => `${label}: ${message}`);
-      if (errors.length > 0) notifyUploadErrors(openSnackbar, errors, t);
-    },
-    [openSnackbar, t]
-  );
+  /** An error notice about what the page already shows next to it: it closes by itself. */
+  const notifyShown = (message: string) =>
+    openSnackbar({ message, type: "error", autoClose: true });
 
   /** One notice for a file listed with errors: how many, in which file. It closes
    * by itself: the list shows them. A geo file only missing its data waits for
@@ -67,15 +62,13 @@ export const useUploadSources = (
   const notifySummary = (source: UploadSource) => {
     const count = sourceErrors(source).length;
     if (count === 0 || isOnlyMissingData(source)) return;
-    openSnackbar({
-      message: t("common:farmsUpload:errorSummary", {
+    notifyShown(
+      t("common:farmsUpload:errorSummary", {
         count,
         name: sourceLabel(source, t),
         interpolation: { escapeValue: false },
-      }),
-      type: "error",
-      autoClose: true,
-    });
+      })
+    );
   };
 
   const replace = useCallback(
@@ -103,13 +96,14 @@ export const useUploadSources = (
   };
 
   /** Reads each file as a source and adds it, unless `keep` says no. Returns the
-   * keys of the sources it listed. */
+   * keys of the sources it listed and the sources it left out. */
   const addSources = async (
     files: File[],
     read: (file: File) => Promise<UploadSource>,
     keep: (source: UploadSource) => boolean = () => true
-  ): Promise<string[]> => {
+  ): Promise<{ added: string[]; leftOut: UploadSource[] }> => {
     const added: string[] = [];
+    const leftOut: UploadSource[] = [];
     setReading((count) => count + files.length);
     const generation = readFlowGeneration();
     for (const file of files) {
@@ -121,30 +115,42 @@ export const useUploadSources = (
           setSources((current) => [...current, source]);
           added.push(source.key);
           notifySummary(source);
-        } else notifyErrors(source);
+        } else leftOut.push(source);
       } finally {
         setReading((count) => count - 1);
       }
     }
-    return added;
+    return { added, leftOut };
   };
 
-  /** Option 1. An Excel without coordinates isn't listed: its message points
-   * to option 3. */
-  const addExcelFiles = (files: File[]) =>
-    addSources(
+  /** Option 1. An Excel without coordinates isn't listed: it is returned, so the
+   * step can offer it to option 3, and a short notice names it. */
+  const addExcelFiles = async (files: File[]) => {
+    const { added, leftOut } = await addSources(
       files,
       (file) => readExcelSource(file, context),
       (source) => !(source.kind === "excel" && source.withoutCoordinates)
     );
+    const withoutCoordinates = leftOut.filter(
+      (source): source is ExcelSource => source.kind === "excel"
+    );
+    withoutCoordinates.forEach(({ name }) =>
+      notifyShown(t("common:farmsUpload:excelWithoutCoordinates", { name, ...AS_TEXT }))
+    );
+    return { added, withoutCoordinates: withoutCoordinates.map(({ file }) => file) };
+  };
 
   /** Option 2 */
-  const addGeoFiles = (files: File[]) =>
-    addSources(files, (file) => readGeoSource(file, context));
+  const addGeoFiles = async (files: File[]) =>
+    (await addSources(files, (file) => readGeoSource(file, context))).added;
 
   /** Option 3: the geo file and its Excel, joined by ID, as one source */
-  const addGeoFileWithExcel = (geoFile: File, excelFile: File) =>
-    addSources([geoFile], (file) => readGeoFileWithExcel(file, excelFile, context));
+  const addGeoFileWithExcel = async (geoFile: File, excelFile: File) =>
+    (
+      await addSources([geoFile], (file) =>
+        readGeoFileWithExcel(file, excelFile, context)
+      )
+    ).added;
 
   const attach = async (source: GeoSource, file: File) => {
     setReading((count) => count + 1);

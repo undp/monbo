@@ -321,34 +321,46 @@ describe("useUploadSources notices", () => {
     expect(sourceNotices(result.current.sources[0])).toEqual([ROW_THREE_NOTICE]);
   });
 
-  it("returns the keys of the files it listed, not of one left out", async () => {
+  it("returns the keys of the files it listed, and the file it left out", async () => {
     const openSnackbar = vi.fn<(params: OpenParams) => void>();
     const { result } = await renderWithSnackbar(openSnackbar);
+    const production = productionExcel();
 
-    let added: string[] = [];
+    let outcome: { added: string[]; withoutCoordinates: File[] } = {
+      added: [],
+      withoutCoordinates: [],
+    };
     await act(async () => {
-      added = await result.current.addExcelFiles([
-        farmOnRowThreeExcel(),
-        productionExcel(),
-      ]);
+      outcome = await result.current.addExcelFiles([farmOnRowThreeExcel(), production]);
     });
 
     expect(result.current.sources).toHaveLength(1);
-    expect(added).toEqual([result.current.sources[0].key]);
+    expect(outcome).toEqual({
+      added: [result.current.sources[0].key],
+      withoutCoordinates: [production],
+    });
   });
 
-  it("keeps the sticky error notice of an Excel without coordinates, which isn't listed", async () => {
+  it("opens one short notice that closes by itself for an Excel without coordinates, and returns the file", async () => {
     const openSnackbar = vi.fn<(params: OpenParams) => void>();
     const { result } = await renderWithSnackbar(openSnackbar);
+    const production = productionExcel();
 
-    await act(() => result.current.addExcelFiles([productionExcel()]));
+    let outcome: { added: string[]; withoutCoordinates: File[] } | undefined;
+    await act(async () => {
+      outcome = await result.current.addExcelFiles([production]);
+    });
 
     expect(result.current.sources).toEqual([]);
     expect(openSnackbar).toHaveBeenCalledTimes(1);
-    const [params] = openSnackbar.mock.calls[0];
-    expect(params.type).toBe("error");
-    expect(params.message).toContain("Este Excel no tiene coordenadas");
-    expect(params.autoClose).toBeUndefined();
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "datos.xlsx no tiene coordenadas",
+      type: "error",
+      autoClose: true,
+    });
+    expect(outcome?.added).toEqual([]);
+    expect(outcome?.withoutCoordinates).toHaveLength(1);
+    expect(outcome?.withoutCoordinates[0]).toBe(production);
   });
 });
 
