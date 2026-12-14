@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
@@ -42,6 +42,19 @@ import {
   MethodologyPage,
 } from "./report/sections";
 import { Considerations } from "./report/considerations";
+import { REPORT_COVER_IMAGE } from "./report/assets";
+
+const jpegSize = (bytes: Buffer) => {
+  let offset = 2;
+  while (offset < bytes.length) {
+    const marker = bytes[offset + 1];
+    if (marker === 0xc0 || marker === 0xc2) {
+      return { width: bytes.readUInt16BE(offset + 7), height: bytes.readUInt16BE(offset + 5) };
+    }
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+  throw new Error("no JPEG frame header");
+};
 
 const tFor = async (locale: TestLocale) =>
   (await createTestI18n(locale)).getFixedT(locale) as TFunction;
@@ -158,14 +171,12 @@ describe("the report's cover", () => {
     return cover;
   };
 
-  it("lists the categories, the analysis and the image caption, and shows no result", async () => {
+  it("lists the categories and the analysis, and shows no result", async () => {
     const [cover] = pagesText(await renderReport());
 
     expect(cover).toContain(`ID DE ANÁLISIS ${RUN.id}`);
     expect(cover).toContain("Reporte de análisis territorial");
-    expect(cover).toContain(
-      "Imagen referencial · no corresponde a los polígonos analizados"
-    );
+    expect(cover).not.toContain("Imagen referencial");
     expect(cover).toContain("ASOCIACIÓN Cooperativa del Sur");
     expect(cover).toContain("FECHA DEL ANÁLISIS");
     expect(cover).toContain("VERSIÓN DE MONBO");
@@ -217,7 +228,7 @@ describe("the report's cover", () => {
     const [cover] = pagesText(await renderReport({ locale: "en" }));
 
     expect(cover).toContain(`ANALYSIS ID ${RUN.id}`);
-    expect(cover).toContain("Illustrative image · not the analysed polygons");
+    expect(cover).not.toContain("Illustrative image");
     expect(cover).toContain("ASSOCIATION Cooperativa del Sur");
     expect(cover).not.toMatch(/Contents|Page/i);
   });
@@ -278,7 +289,7 @@ describe("the report's cover", () => {
         ({ props }) => new URL(props.src as string).pathname
       );
       expect(images).toEqual([
-        "/images/report/cover.jpg",
+        "/images/report/cover-aerial.jpg",
         "/images/report/monbo-logo-white.png",
         undpLogo,
       ]);
@@ -294,11 +305,11 @@ describe("the report's cover", () => {
     }
   );
 
-  it("keeps its photo small, since every PDF of a ZIP embeds it", () => {
-    const { size } = statSync(
-      path.join(process.cwd(), "public/images/report/cover.jpg")
-    );
-    expect(size).toBeLessThanOrEqual(120 * 1024);
+  it("keeps its photo small and 2:1, since every PDF of a ZIP embeds it", () => {
+    const file = path.join(process.cwd(), "public", REPORT_COVER_IMAGE);
+    const bytes = readFileSync(file);
+    expect(statSync(file).size).toBeLessThanOrEqual(120 * 1024);
+    expect(jpegSize(bytes)).toEqual({ width: 900, height: 450 });
   });
 
   it("has no footer", async () => {

@@ -237,9 +237,6 @@ export const CoverPage = ({
           style={styles.coverImage}
         />
         <View style={styles.coverImageShade} />
-        <Text style={styles.coverImageCaption}>
-          {t("reportGeneration:coverPage:imageCaption")}
-        </Text>
       </View>
 
       <View style={styles.coverTopBar}>
