@@ -8,8 +8,8 @@ const renderMethods = async () => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <MethodButton icon={null} title="Uno" description="Primero" loaded={0} selected onClick={vi.fn()} />
-      <MethodButton icon={null} title="Dos" description="Segundo" loaded={0} selected={false} onClick={vi.fn()} />
+      <MethodButton icon={null} title="Uno" description="Primero" loaded={0} valid={0} selected onClick={vi.fn()} />
+      <MethodButton icon={null} title="Dos" description="Segundo" loaded={0} valid={0} selected={false} onClick={vi.fn()} />
     </I18nextProvider>
   );
   return {
@@ -43,5 +43,31 @@ describe("MethodButton", () => {
 
     expect(picked.getAttribute("tabindex")).toBe("0");
     expect(idle.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("shows the valid farms of a rejected method in the warning colour", async () => {
+    const i18n = await createTestI18n("es");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MethodButton icon={null} title="Uno" description="Primero" loaded={5} valid={0} selected onClick={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    expect(getComputedStyle(screen.getByText("0 de 5 válidas")).color).toBe(
+      "rgb(138, 77, 0)"
+    );
+  });
+
+  it("shows the loaded farms in the ok colour when they are all valid", async () => {
+    const i18n = await createTestI18n("es");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MethodButton icon={null} title="Uno" description="Primero" loaded={5} valid={5} selected onClick={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    expect(getComputedStyle(screen.getByText("5 cargadas")).color).toBe(
+      "rgb(30, 122, 69)"
+    );
   });
 });

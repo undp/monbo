@@ -5,25 +5,49 @@ How farms are uploaded in "Polygon validation" and "Deforestation analysis". The
 ## Requirements
 ### Requirement: Upload errors are summarized
 
-When an uploaded farms file has validation errors, in "Polygon validation" or in "Deforestation analysis", the web SHALL show at most 5 error notices, one per error in file order. When there are more, it SHALL add one notice saying how many other errors there are, in the user's language. The upload SHALL still stop on any error, as today.
+When a farms file with errors is added to the upload list, in "Polygon validation" or in "Deforestation analysis", the web SHALL open **one** error notice for that file, saying how many errors it has and naming it ("3 errores en fincas.xlsx"), in the user's language. That notice SHALL close by itself after 6 seconds, since the list shows the file's errors. The same SHALL hold when an Excel is attached to a listed geo file and the joined source has errors. A file with no errors, and a geo file whose only problem is the farms' missing data, SHALL open no notice. Reading the listed files again, after the country or its upload fields changed, SHALL open no notice. A file's non-blocking notices, such as a farm on the template's example row 3, SHALL NOT open a notice either; the list shows them with the file.
+
+An Excel without coordinates dropped on method 1 is not listed: it SHALL open one short error notice that names it ("fincas.xlsx no tiene coordenadas", "fincas.xlsx has no coordinates") and closes by itself after 6 seconds, since method 1's drop zone shows the file next to it with the way to method 3 (see "An Excel without coordinates offers method 3").
+
+When the user presses the step's button and the upload is refused, for example for an ID in two sources, the web SHALL show at most 5 error notices, one per error in order, plus one notice saying how many other errors there are. The upload SHALL still stop on any error, as today.
 
 #### Scenario: Few errors
 
-- **WHEN** the uploaded file has 3 rows with errors
-- **THEN** 3 error notices are shown, one per row, and no summary notice
+- **WHEN** the user drops an Excel `fincas.xlsx` with 3 rows with errors
+- **THEN** one error notice reads "3 errores en fincas.xlsx", it closes by itself after 6 seconds, and no other notice opens
 
 #### Scenario: Many errors
 
-- **WHEN** the uploaded file has 1000 rows missing a mandatory column
-- **THEN** 5 error notices are shown for the first 5 rows, plus one notice saying there are 995 more errors, and the page stays responsive
+- **WHEN** the uploaded file has 1000 rows missing mandatory data
+- **THEN** one notice reads "1000 errores en <file>", and the page stays responsive
+
+#### Scenario: A file without errors
+
+- **WHEN** the user drops an Excel whose farms are all valid
+- **THEN** no notice opens
+
+#### Scenario: The country changes
+
+- **WHEN** the list has a GeoJSON whose farms are in Colombia and the user picks Costa Rica in the header
+- **THEN** the file is read again, can't be uploaded, and no notice opens
+
+#### Scenario: A farm on the example row
+
+- **WHEN** the user drops an Excel with a farm on row 3 and a valid farm on row 4
+- **THEN** no notice opens, and the source keeps the message that row 3 isn't read
+
+#### Scenario: An Excel without coordinates on method 1
+
+- **WHEN** the user drops on method 1 an Excel `fincas.xlsx` whose coordinate columns are empty
+- **THEN** it is not listed, one error notice reads "fincas.xlsx no tiene coordenadas" and closes by itself after 6 seconds, and no other notice opens
 
 ### Requirement: The upload is a list of farms from several sources
 
 The upload step of "Polygon validation" and "Deforestation analysis" SHALL build one list of farms from any mix of sources: Excel files, geo files (each one with or without an Excel joined to it), and farms added manually.
 
-The list SHALL show **one row per farm**, in list order. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Origen. A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. Above the rows, the list SHALL show a notice for each file with problems or actions, as the summary requirement says. A long list SHALL scroll inside its section, so the step's button stays reachable.
+The list SHALL show **one block per file**, in the order the files were added, and one block "Dibujo" ("Drawing") with the farms added manually, after the files, in the order they were drawn. A block SHALL hold the file's header (see "The list summarizes what will be uploaded"), its errors panel when open, and a table with **one row per farm** of that block. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Estado (see "Rows with problems are marked in the list"); the upload list SHALL NOT have an Origen column, since the block names the file. Each table SHALL be named after its block ("Parcelas de <archivo>", or "Parcelas dibujadas"). A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. A long table SHALL scroll inside its block, so the step's button stays reachable, and from 100 rows on only the rows in view SHALL be in the page.
 
-Deleting a row SHALL remove only that farm. Removing a file from its notice SHALL remove all its rows. A row deleted from a file SHALL stay deleted when the file is read again, for example after the country changes. A file left with no rows SHALL leave the list.
+Deleting a row SHALL remove only that farm. Removing a file from its block SHALL remove all its rows. A row deleted from a file SHALL stay deleted when the file is read again, for example after the country changes. A file left with no rows SHALL leave the list.
 
 The processing SHALL start only when the user presses the step's button: all the listed farms are then sent together, in list order, as one upload. The button SHALL be disabled while the list is empty.
 
@@ -32,12 +56,12 @@ A file's farms are checked against the country selected when it is read. If the 
 #### Scenario: A file and two drawn farms
 
 - **WHEN** the user drops a KMZ of 12 farms and adds 2 farms manually
-- **THEN** the list shows 14 rows, 12 with the KMZ as their origin and 2 drawn ones, and pressing the button validates the 14 farms together
+- **THEN** the list shows the KMZ's block with its 12 rows and the "Dibujo" block with 2 rows, no row shows an Origen, and pressing the button validates the 14 farms together
 
 #### Scenario: Dropping a file doesn't start the processing
 
 - **WHEN** the user drops the Excel template
-- **THEN** one row per farm appears in the list and nothing is sent until the user presses the button
+- **THEN** its block appears with one row per farm and nothing is sent until the user presses the button
 
 #### Scenario: Deleting one farm of an Excel
 
@@ -52,12 +76,17 @@ A file's farms are checked against the country selected when it is read. If the 
 #### Scenario: Deleting the last row of a file
 
 - **WHEN** the user deletes the only row left of an Excel
-- **THEN** the Excel leaves the list, along with its notice
+- **THEN** the Excel leaves the list, along with its block
 
 #### Scenario: Removing a source
 
-- **WHEN** the user removes a file from its notice
+- **WHEN** the user removes a file from its block
 - **THEN** all its rows leave the list, and the other sources stay
+
+#### Scenario: A long file
+
+- **WHEN** the user drops an Excel of 2000 farms
+- **THEN** its table has fewer than 100 rows in the page and still tells screen readers it has 2001 rows with its header
 
 #### Scenario: Duplicate IDs across sources
 
@@ -92,7 +121,9 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order. A method whose farms are in the list SHALL show how many it loaded.
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
+
+A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -102,7 +133,7 @@ Under the methods, a "how to" panel SHALL show the selected method's steps (at m
 
 The "how to upload" lines SHALL be listed in order with a bullet icon and without digits, so they are not read as the flow's stages. The methods section and the list of polygons and points to upload SHALL each show an icon next to their title, and neither SHALL be numbered. An empty list SHALL say that the methods above fill it, and a filled one SHALL offer to remove everything. On stage 1, once the list has something, a bar at the bottom of the page SHALL show how many polygons and points it holds, next to the button that validates them. The design is the Etapa 1 screen of mockup v2.
 
-A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL be rejected with a message pointing to method 3. All the methods SHALL add to the same list.
+A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL NOT be listed; method 1 SHALL offer to use it in method 3 instead (see "An Excel without coordinates offers method 3"). All the methods SHALL add to the same list.
 
 #### Scenario: The options read as alternatives
 
@@ -112,7 +143,17 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: One method at a time
 
 - **WHEN** the user chooses "Dibujar en el mapa" after uploading an Excel with 3 polygons
-- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargados"
+- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargadas"
+
+#### Scenario: A rejected file on its method
+
+- **WHEN** the list has, from method 1, an Excel of 5 farms one of which has an error
+- **THEN** "Plantilla Excel" shows "0 de 5 válidas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
+
+#### Scenario: A rejected file next to a valid one
+
+- **WHEN** the list has, from method 1, an Excel of 3 valid farms and an Excel of 5 farms with an error
+- **THEN** "Plantilla Excel" shows "3 de 8 válidas" in the warning colour
 
 #### Scenario: No digits on stage 1
 
@@ -132,7 +173,7 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: Excel without coordinates
 
 - **WHEN** the user drops an Excel whose coordinate columns are empty on method 1
-- **THEN** it is not added, and a message says to use method 3 with its geo file, or to fill in the coordinates
+- **THEN** it is not added, and under the drop zone a line names the file and offers to use it in "Archivo geográfico + Excel"
 
 #### Scenario: Geo file and Excel on method 3
 
@@ -184,10 +225,14 @@ No card SHALL offer an example that doesn't upload under the selected country's 
 
 ### Requirement: The list summarizes what will be uploaded
 
-Above the list, the step SHALL say how many farms will be uploaded, how many are polygons and how many points, and how many sources have problems. The count SHALL leave out deleted rows. Each file with problems, or with an action that belongs to the whole file, SHALL have one notice above the rows. The notice SHALL contain:
-- the file's name and its first problem, with "Show errors" for the rest;
+Above the list, the step SHALL say how many farms will be uploaded, how many are polygons and how many points, and how many sources have problems. The count SHALL leave out deleted rows and the farms of sources that can't be uploaded. Each file's block SHALL start with a header that SHALL contain:
+- the file's name and either its farms' count or its first problem;
+- "Ver errores (N)" ("Show errors (N)"), when the file has at least one problem, which opens and closes the file's errors panel in its block and never opens a notice; while open it reads "Ocultar errores" ("Hide errors") and the button says it is expanded;
+- the file's non-blocking notices, each on its own line in the warning colour (for example a farm on the template's example row 3);
 - "Attach Excel" or "Remove Excel", when the file is a geo file;
 - "Remove file".
+
+The errors panel SHALL list one line per problem of the file, with the message the list already uses, which names the row or feature and, when the reader knows them, the column, the value and how to fix it. The file's own problems SHALL come first, then its rows' problems in row order. The panel SHALL show at most 100 lines, then one line saying how many more problems there are. The panel SHALL start closed.
 
 A file's rows SHALL stay visible while it has problems. The step's button SHALL stay disabled until no file has problems, as today.
 
@@ -199,19 +244,35 @@ A file's rows SHALL stay visible while it has problems. The step's button SHALL 
 #### Scenario: A geo file missing data
 
 - **WHEN** the user drops a KMZ whose 12 placemarks only have a name
-- **THEN** a notice above the rows names the KMZ and its missing data, and offers "Attach Excel" and "Remove file"
+- **THEN** the KMZ's block header names it and its missing data, and offers "Ver errores" with its number of problems, "Attach Excel" and "Remove file"
 
 #### Scenario: Deleted rows leave the count
 
 - **WHEN** the list has an Excel of 5 polygons and the user deletes 2 of its rows
 - **THEN** the summary reads "3 farms: 3 polygons and 0 points"
 
+#### Scenario: Opening the errors
+
+- **WHEN** an Excel `fincas.xlsx` has errors on rows 4, 6 and 9 and the user presses "Ver errores (3)"
+- **THEN** its block shows a panel with 3 lines, row 4's first, the button reads "Ocultar errores", and no notice opens; pressing it again closes the panel
+
+#### Scenario: Many errors
+
+- **WHEN** a file has 150 problems and the user opens its errors
+- **THEN** the panel shows 100 lines and "Y 50 problemas más"
+
+#### Scenario: A farm on the example row
+
+- **WHEN** the user drops an Excel with a farm on row 3 and a valid farm on row 4
+- **THEN** its block says, in the warning colour, that row 3 is the example and isn't read
+
 ### Requirement: Messages say what to do
 
 A source's problem SHALL say what the user can do about it, not only what is wrong:
 - **a geo file missing data:** the missing fields and how many features miss them, and that the Excel can be attached with their IDs (option 3), or the attributes added to the file. When at most 3 features miss data, the message SHALL also name each of them, by its position and its ID when it has one, as the feature errors name them;
 - **IDs that don't match between a geo file and its Excel:** how many, and that each feature's ID (or a KML placemark's name) must be its row's ID;
-- **an ID in two sources:** to remove or fix one of them.
+- **an ID in two sources:** to remove or fix one of them;
+- **a required column the Excel lacks:** which column, followed by a "Descargar plantilla" ("Download template") link that downloads the selected country's generated template (the template without coordinates for an Excel joined to a geo file), wherever the problem is shown: the file's header and its errors panel. The message SHALL NOT send the user to another step.
 
 #### Scenario: A KMZ from Google Earth on card 2
 
@@ -227,6 +288,16 @@ A source's problem SHALL say what the user can do about it, not only what is wro
 
 - **WHEN** 4 features lack the crop type
 - **THEN** the notice says that the crop type is missing in 4 features and names none of them
+
+#### Scenario: A missing column
+
+- **WHEN** CO requires "Certificación RFA" and the user drops on method 1 an Excel without that column
+- **THEN** the Excel's block reads "Falta la columna obligatoria «Certificación RFA»." followed by "Descargar plantilla", and pressing it saves CO's template without leaving the page
+
+#### Scenario: A missing column in the Excel joined to a geo file
+
+- **WHEN** the Excel joined to a KMZ lacks a required column
+- **THEN** its "Descargar plantilla" saves the template without coordinates
 
 ### Requirement: A geo file's farms read their data from fixed attribute names
 
@@ -336,12 +407,12 @@ For a listed geo file, the step SHALL offer a second drop zone to attach the pro
 
 ### Requirement: Upload errors name their source
 
-When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from, and SHALL still be summarized as at most 5 notices plus a count of the rest.
+When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from. The notice opened when a file is added SHALL name the file. The errors refused on the step's button SHALL still be summarized as at most 5 notices plus a count of the rest.
 
 #### Scenario: Errors in a geo file
 
-- **WHEN** 3 features of `fincas.kmz` miss mandatory data
-- **THEN** 3 notices name `fincas.kmz`, the feature and the missing field
+- **WHEN** 3 features of `fincas.geojson` carry invalid values
+- **THEN** one notice reads "3 errores en fincas.geojson", and each of the 3 errors names `fincas.geojson`'s feature and its field
 
 ### Requirement: Each farm keeps its origin
 
@@ -349,17 +420,22 @@ When the farms of a source can't be read, or the upload is rejected, the errors 
 - the upload method: `excel`, `geoFile`, `geoFileWithExcel` or `manual`;
 - the file's name, null for a manual farm. A geo file joined to an Excel SHALL name the geo file.
 
-The web SHALL send each farm's origin. It SHALL show it as Origen in the upload list and in the results: the file's name, or "Dibujo" for a manual farm. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
+The web SHALL send each farm's origin. It SHALL show it as Origen in the results: the file's name, or "Dibujo" for a manual farm. The upload list SHALL NOT show it as a column: each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
 
 #### Scenario: The origin comes back from the parser
 
 - **WHEN** the web sends a farm with `origin` `{"method": "geoFile", "fileName": "fincas.kml"}`
-- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen reads "fincas.kml"
+- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen in the results reads "fincas.kml"
 
 #### Scenario: A client that doesn't send it
 
 - **WHEN** a farm is sent without `origin`
 - **THEN** it is parsed as before, with `origin` null, and its Origen shows "—"
+
+#### Scenario: The upload list
+
+- **WHEN** the user drops `fincas.xlsx`
+- **THEN** its rows sit in the block named `fincas.xlsx` and the table has no Origen column
 
 ### Requirement: The flow's upload list is kept across its stages
 
@@ -480,12 +556,12 @@ A geo file's missing data SHALL count only its features still in the list.
 
 A row's problems SHALL stay dropped when the file is read again, for example after the country changes.
 
-Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, an Excel without coordinates, and a geo file whose joined Excel was rejected or didn't match it.
+Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, and a geo file whose joined Excel was rejected or didn't match it. An Excel without coordinates on method 1 is not listed, so it has no problems in the list.
 
 #### Scenario: Deleting the row with invalid coordinates
 
 - **WHEN** the user drops an Excel of 3 farms whose row 5 has malformed coordinates, and deletes that row from the list
-- **THEN** the Excel's notice and its error leave the list, the summary has no source with problems, and the step's button is enabled for the other 2 farms
+- **THEN** the Excel's block no longer shows the error or "Ver errores", the summary has no source with problems, and the step's button is enabled for the other 2 farms
 
 #### Scenario: Deleting a row without problems
 
@@ -509,29 +585,29 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list that has problems of its own (see "Deleting a row drops its
-problems") SHALL show an icon in its ID cell: the warning icon of the file notices when the row
-only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL
-show the row's problems, the other-country message first. The icon SHALL be reachable with the
-keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's
-language. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo
-file SHALL show no icon. A deleted row's problems SHALL never be shown on another row.
+Each row of the upload list SHALL show its state in the Estado column: "Válida" ("Valid") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Válida". The Spanish states SHALL be feminine, after "parcela".
+
+A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
 
 #### Scenario: Excel row with malformed coordinates
 
 - **WHEN** the user drops an Excel of 3 farms whose second farm has malformed coordinates
-- **THEN** only the second farm's row shows the error icon, and focusing it shows the
-  coordinates error
+- **THEN** only the second farm's row shows the error icon, the error tint and "Con error", focusing the icon shows the coordinates error, and the other two rows read "Excluida" in the muted colour
 
 #### Scenario: Feature missing data
 
 - **WHEN** the user drops a GeoJSON whose second feature lacks the producer name
-- **THEN** that row shows the warning icon, and its tooltip names the missing attribute
+- **THEN** that row shows the warning icon and the warning tint, and its tooltip names the missing attribute
 
 #### Scenario: After deleting a row
 
-- **WHEN** the user deletes the first farm of that Excel
-- **THEN** the farm with malformed coordinates still shows its icon and the other farm shows none
+- **WHEN** the user deletes the second farm of that Excel
+- **THEN** the other two rows read "Válida", with no icon and no tint
+
+#### Scenario: A valid file and a drawn farm
+
+- **WHEN** the list has a valid Excel and a drawn farm
+- **THEN** every row reads "Válida"
 
 ### Requirement: The upload page's footer shows from the empty list
 
@@ -640,7 +716,7 @@ The Excel reader of methods 1 and 3 SHALL take the selected country's upload fie
 - a column of a disabled field, or of no known field, SHALL be ignored;
 - the header row SHALL be read over the whole width of the sheet.
 
-A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL keep its message pointing to method 3 instead.
+A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL instead be left out of the list with the offer to use it in method 3 (see "An Excel without coordinates offers method 3"), not with a missing column per row.
 
 A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
 
@@ -974,4 +1050,141 @@ it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 - **WHEN** the user tabs into the methods
 - **THEN** the focus lands on the selected method, and the next Tab leaves the group
+
+### Requirement: A drop shows what it added
+
+When the files dropped on a method's drop zone have been read and at least one of them was listed, the step SHALL do two things:
+
+- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N válidas" ("V of N valid") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
+- **Scroll the page to the block of the first file the drop listed**, smoothly, or without animation when the user's system asks for reduced motion. The block SHALL end up below the application header, not under it.
+
+A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to; method 1 shows it on its own line under the drop zone (see "An Excel without coordinates offers method 3"). Opening the page with a list that is already there SHALL NOT scroll it.
+
+#### Scenario: One file
+
+- **WHEN** the user drops `03_fincas.xlsx` with 5 valid farms on method 1
+- **THEN** the drop zone reads "03_fincas.xlsx · 5 parcelas" with a check, and the page scrolls smoothly to that file's block
+
+#### Scenario: A rejected file
+
+- **WHEN** the dropped Excel has 5 farms, one of which has an error
+- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 válidas" in the warning colour
+
+#### Scenario: Several files
+
+- **WHEN** the user drops 3 valid Excel files with 12 farms between them
+- **THEN** the drop zone reads "3 archivos · 12 parcelas", and the page scrolls to the first file's block
+
+#### Scenario: Reduced motion
+
+- **WHEN** the user's system asks for reduced motion and a file is dropped
+- **THEN** the page moves to the file's block without a smooth scroll
+
+#### Scenario: The file is removed
+
+- **WHEN** the user removes the file the drop zone summarizes
+- **THEN** the line goes away
+
+#### Scenario: Back on the page
+
+- **WHEN** the user returns to the upload page with files already listed
+- **THEN** the page doesn't scroll and no drop zone shows a summary
+
+### Requirement: Removing several sources asks first
+
+When the list has more than one source (files or drawn farms), "Quitar todos" SHALL open a confirmation dialog in the warning style of the dialog that guards the analysis. It SHALL say how many sources leave the list and that this can't be undone. "Cancelar" SHALL close it and keep the list. "Quitar todos", in the error colour, SHALL empty the list. With one source, "Quitar todos" SHALL remove it at once, without a dialog. Emptying the list SHALL still drop nothing else, as "Confirming the list keeps the results that still describe it" says.
+
+#### Scenario: Several files
+
+- **WHEN** the list has 2 Excel files and a drawn farm and the user presses "Quitar todos"
+- **THEN** a dialog asks to confirm removing the 3 sources, and the list is unchanged until the user answers
+
+#### Scenario: Cancelling
+
+- **WHEN** the user presses "Cancelar" in that dialog
+- **THEN** it closes and the 3 sources stay
+
+#### Scenario: Confirming
+
+- **WHEN** the user presses "Quitar todos" in that dialog
+- **THEN** the list is empty
+
+#### Scenario: One source
+
+- **WHEN** the list has only one Excel and the user presses "Quitar todos"
+- **THEN** the Excel leaves the list at once, without a dialog
+
+### Requirement: An Excel without coordinates offers method 3
+
+When an Excel dropped on method 1 ("Plantilla Excel") has no coordinates in any of its farms, it SHALL NOT be listed, and under method 1's drop zone, outside it, the step SHALL show one line per such file of the drop: a warning icon and "<archivo> no tiene coordenadas." ("<file> has no coordinates.") in the warning colour, followed by a button "Usarlo en «Archivo geográfico + Excel»" ("Use it in “Geo file + Excel”"). Pressing the button SHALL NOT open the file picker of the drop zone.
+
+The button SHALL select method 3 ("Archivo geográfico + Excel"), move the keyboard focus to that method, and put the file in method 3's Excel zone:
+
+- when method 3 has no geo file yet, the Excel SHALL wait there, and the panel SHALL say the geo file is missing, as when the Excel is dropped on that zone;
+- when method 3 already has its geo file, the two files SHALL be added to the list as one source, joined by ID, as when both are dropped there;
+- when method 3's Excel zone already has another Excel, the moved file SHALL take its place.
+
+The lines SHALL belong to method 1's last drop that reached the step: the next such drop SHALL replace them, with none when that drop left no file out; pressing a line's button SHALL remove that line and keep the others; they SHALL show only while method 1 is selected, and SHALL be back when the user selects method 1 again. "Quitar todos" that empties the list (confirmed in its dialog, or pressed with a single source) SHALL remove the lines, and cancelling its dialog SHALL keep them. A change of the selected country SHALL remove them too; opening the step with a country already selected SHALL NOT. A file rejected by its type (a geo file on method 1) SHALL keep its existing notice and SHALL NOT get a line. A file the step stopped reading because the flow started over SHALL get neither the line nor the notice.
+
+All texts SHALL be in `es` and `en`.
+
+#### Scenario: One Excel without coordinates
+
+- **WHEN** the user drops `fincas.xlsx`, whose coordinate columns are empty, on method 1
+- **THEN** the list doesn't change, the page doesn't scroll, and under the drop zone a line reads "fincas.xlsx no tiene coordenadas." next to the button "Usarlo en «Archivo geográfico + Excel»"
+
+#### Scenario: Using it in method 3
+
+- **WHEN** the user presses that button and method 3 has no files
+- **THEN** "Archivo geográfico + Excel" is selected and focused, its Excel zone shows `fincas.xlsx`, the panel reads "Falta el archivo geográfico para agregar los polígonos a la lista", and nothing is added to the list
+
+#### Scenario: Method 3 already has its geo file
+
+- **WHEN** the user had dropped `lotes.kmz` on method 3's geo zone, then drops `fincas.xlsx` without coordinates on method 1 and presses the button
+- **THEN** `lotes.kmz` and `fincas.xlsx` are added to the list as one source, joined by ID
+
+#### Scenario: Method 3 already has another Excel
+
+- **WHEN** method 3's Excel zone holds `datos.xlsx` and the user presses the button for `fincas.xlsx`
+- **THEN** method 3's Excel zone holds `fincas.xlsx`
+
+#### Scenario: Removing everything clears the lines
+
+- **WHEN** a line "fincas.xlsx no tiene coordenadas." is shown and the user confirms "Quitar todos" with several sources, or presses it with a single source
+- **THEN** the line and its button are gone
+
+#### Scenario: Cancelling the removal keeps the lines
+
+- **WHEN** a line is shown, the user presses "Quitar todos" with several sources and cancels the dialog
+- **THEN** the line is still shown
+
+#### Scenario: Changing the country clears the lines
+
+- **WHEN** a line is shown and the selected country changes
+- **THEN** the line and its button are gone
+
+#### Scenario: The same country keeps the lines
+
+- **WHEN** a line is shown and the step renders again with the same selected country
+- **THEN** the line is still shown
+
+#### Scenario: Two files without coordinates
+
+- **WHEN** the user drops `a.xlsx` and `b.xlsx`, both without coordinates, on method 1, presses the button of `b.xlsx`, and then selects "Plantilla Excel" again
+- **THEN** method 3 got `b.xlsx`, and method 1 shows only the line of `a.xlsx`
+
+#### Scenario: The next drop
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user drops a valid Excel on method 1
+- **THEN** the line goes away and the drop zone summarizes the new file
+
+#### Scenario: Another method and back
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user selects "Archivo geográfico" and then "Plantilla Excel"
+- **THEN** the line isn't shown on "Archivo geográfico" and is shown again on "Plantilla Excel"
+
+#### Scenario: In English
+
+- **WHEN** the page is in English and the user drops `farms.xlsx` without coordinates on method 1
+- **THEN** the line reads "farms.xlsx has no coordinates." with the button "Use it in “Geo file + Excel”", and the notice reads "farms.xlsx has no coordinates"
 

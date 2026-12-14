@@ -252,8 +252,8 @@ describe("a sheet wider than 27 columns", () => {
 });
 
 describe.each<[TestLocale, string, string]>([
-  ["es", "Certificación RFA", "Falta la columna obligatoria «Certificación RFA». Descarga la plantilla actualizada desde el paso de carga y copia tus datos en ella."],
-  ["en", "RFA certification", 'The mandatory column "RFA certification" is missing. Download the updated template from the upload step and copy your data into it.'],
+  ["es", "Certificación RFA", "Falta la columna obligatoria «Certificación RFA»."],
+  ["en", "RFA certification", 'The mandatory column "RFA certification" is missing.'],
 ])("a missing required column in a %s page", (locale, _label, message) => {
   it("is one error of the file, not one per row", async () => {
     const file = sheetFile(HEADERS[locale], [farm("F1"), farm("F2")]);

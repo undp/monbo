@@ -30,6 +30,7 @@ const excel = (removedRows: number[]): ExcelSource => ({
   readWith: null,
   rows: [row("F01"), row("F02"), row("F03")],
   errorMessages: [ERROR],
+  missingColumnErrors: [],
   rowProblems: [
     NO_ROW_PROBLEMS,
     { otherCountry: null, errors: [ERROR], missing: [] },
@@ -50,7 +51,7 @@ const renderTable = async (sources: UploadSource[]) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <FarmRowsTable sources={sources} onRemoveRow={vi.fn()} onEdit={vi.fn()} />
+      <FarmRowsTable label="Parcelas" sources={sources} onRemoveRow={vi.fn()} onEdit={vi.fn()} />
     </I18nextProvider>
   );
 };
@@ -77,8 +78,35 @@ describe("FarmRowsTable's row problems", () => {
   });
 
   it("shows the ID in the ink colour, as plain text", async () => {
-    await renderTable([excel([])]);
+    await renderTable([manual()]);
 
-    expect(getComputedStyle(screen.getByText("F01")).color).toBe("rgb(11, 37, 69)");
+    expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
   });
 });
+
+describe("FarmRowsTable's row state", () => {
+  it("shows each row's state, tints the row with an error and mutes the excluded ones", async () => {
+    await renderTable([excel([])]);
+
+    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
+    expect(headers).toContain("Estado");
+    expect(headers).not.toContain("Origen");
+
+    const withError = rowOf("F02");
+    expect(within(withError).getByText("Con error")).toBeTruthy();
+    expect(getComputedStyle(withError).backgroundColor).toBe("rgb(253, 236, 235)");
+    ["F01", "F03"].forEach((id) => {
+      expect(within(rowOf(id)).getByText("Excluida")).toBeTruthy();
+      expect(getComputedStyle(screen.getByText(id)).color).toBe("rgb(84, 106, 128)");
+    });
+  });
+
+  it("shows a valid source's rows as valid, untinted and in the ink colour", async () => {
+    await renderTable([manual()]);
+
+    expect(within(rowOf("M01")).getByText("Válida")).toBeTruthy();
+    expect(getComputedStyle(rowOf("M01")).backgroundColor).not.toBe("rgb(253, 236, 235)");
+    expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
+  });
+});
+

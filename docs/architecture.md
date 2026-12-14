@@ -215,19 +215,78 @@ the rows still listed. An Excel (option 1) and a geo file read from its attribut
 issues and the mandatory attributes it lacks, and the other-country message when it
 names a country other than the selected one (one message per country). Deleting a
 row (`removedRows`) drops its problems, so deleting the rows with problems clears the
-file's notice and lets it upload, also after the file is read again. A repeated ID
+file's error and lets it upload, also after the file is read again. A repeated ID
 inside the file is not stored with the rows' problems: `rowMark` and `sourceErrors`
 compute it from the rows still listed, so deleting all but one of the rows that share
 an ID clears the others' marks. A geo file's
 missing data counts only its listed features (`sourceMissing`). Whole-file problems
-(a geo file the API rejected, an Excel without coordinates, an Excel with
-coordinates joined to a geo file) and a geo file joined to an Excel (option 3, whose
-join lists no row when anything fails) stay until the file is removed or fixed.
+(a geo file the API rejected, an Excel with coordinates joined to a geo file) and a
+geo file joined to an Excel (option 3, whose join lists no row when anything fails)
+stay until the file is removed or fixed.
 
-The list (`FarmRowsTable`) marks each row that has problems of its own (`rowMark` in
-`utils/uploadSources.ts`) with an icon in its ID cell: the file notice's warning icon
-when the row only lacks mandatory data, its error icon otherwise (a repeated ID is
-always an error). The icon's tooltip
+**An Excel without coordinates on option 1 is never listed.** When no row of an Excel
+dropped on option 1 has coordinates, the reader returns one file error naming it
+instead of a missing coordinate per row (`withoutCoordinates` on the source), and
+`useUploadSources().addExcelFiles` leaves it out: it resolves to
+`{ added, withoutCoordinates }`, the listed keys and the files it left out
+(`addGeoFiles` and `addGeoFileWithExcel` resolve to the listed keys). A short error
+notice, "fincas.xlsx no tiene coordenadas", closes by itself after 6 seconds, and the
+step shows, under option 1's drop zone, one warning line per such file with a button
+"Usarlo en «Archivo geográfico + Excel»". The button selects option 3, focuses it and
+puts the file in its Excel zone: it waits there for the geo file, or is joined at
+once when option 3 already has one. The lines belong to option 1's last drop and show
+only while option 1 is selected; "Quitar todos" and a change of country remove them. Such an Excel is almost always option 3's production
+data, so the step takes it there instead of rejecting it.
+
+**A file with any error uploads none of its farms.** The list keeps that rule and
+shows it (`utils/uploadSources.ts`):
+
+- `rowState` gives each listed row its state: `valid` when its file can be uploaded,
+  `error` when it has problems of its own (`rowMark`), `excluded` when it has none but
+  its file can't be uploaded. A drawn farm is always valid.
+- `rowCounts` gives a set of sources' listed farms and their valid ones (those of the
+  uploadable sources). The method cards' pill and the drop summary use it: "5
+  cargadas" in the success colour, or "0 de 5 válidas" in the warning colour when a
+  file of that method can't be uploaded. The step's summary counts only valid farms.
+- `sourceProblemLines` gives a source's problems in `sourceErrors`' order (the
+  file's own first, then its rows' in order), each marked with the template that fixes
+  it when it is a required column the file lacks (`missingColumnErrors`: the
+  coordinates template for option 1, the one without coordinates for an Excel joined
+  to a geo file).
+
+The list is one block per file (`SourceBlock`), in the order the files were added,
+and one "Dibujo" block for the drawn farms, after the files. A block's header names
+the file and its farms or its first problem, carries the file's actions ("Ver errores
+(N)", attach or remove the Excel, remove the file) and its non-blocking notices (a
+farm on the template's example row 3) in the warning colour. "Ver errores (N)" opens
+and closes the file's errors panel (`UploadErrorsPanel`) inside the block: one line
+per problem, up to 100 (`MAX_PANEL_LINES`), then "Y N problemas más". A missing column
+reads "Falta la columna obligatoria «X»." followed by a "Descargar plantilla" link that
+downloads the selected country's generated template, in the header and in the panel.
+Adding a file with errors (or attaching an Excel that leaves the source with errors)
+opens one notice, "N errores en <archivo>", which closes by itself after 6 seconds
+(the `autoClose` option of `openSnackbar`); a file without errors, a geo file whose
+only problem is missing data (`isOnlyMissingData`) and a re-read after a country
+change open none. Only the step's button keeps the old summary: an upload it refuses
+(an ID in two sources) shows at most 5 error notices plus a count of the rest.
+
+When a drop has been read, the method's drop zone summarizes it under its call to
+action ("03_fincas.xlsx · 5 parcelas" or "3 archivos · 12 parcelas" with a check, or
+"… · 0 de 5 válidas" in the warning colour), until those files leave the list or the next drop
+replaces it, and the page scrolls to the block of the first file the drop listed
+(`revealElement` in `utils/scroll.ts`: smooth, or a jump under reduced motion; the
+block's scroll margin keeps it clear of the sticky header). Opening the page with a
+list already there neither summarizes nor scrolls. "Quitar todos" asks first, in
+`DropAnalysisModal`'s warning style, when the list has more than one source (files or
+drawn farms); with one it removes it at once.
+
+Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
+Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
+no Origen column, since the block names the file (the results keep Origen). It marks
+each row that has problems of its own with an icon in its ID cell and a tint: the
+warning icon and background when the row only lacks mandatory data, the error ones
+otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
+text colour. The icon's tooltip
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
