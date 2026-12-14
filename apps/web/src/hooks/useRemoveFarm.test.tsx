@@ -26,6 +26,7 @@ const EXCEL: ExcelSource = {
   readWith: null,
   rows: ["F1", "F2", "F3"].map(row),
   errorMessages: [],
+  missingColumnErrors: [],
   rowProblems: [],
   withoutCoordinates: false,
   repeatedIdText: () => "",

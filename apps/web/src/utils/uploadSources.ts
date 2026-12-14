@@ -1,7 +1,9 @@
 import type { TFunction } from "i18next";
+import { sum } from "lodash";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { FarmData, FarmOrigin, ImportedFile } from "@/interfaces/Farm";
+import type { CountryFile } from "@/utils/countryFiles";
 import { COORDINATE_COLUMNS, loadExcelFileFarmsData } from "@/utils/excel";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
@@ -49,6 +51,8 @@ export interface ExcelSource extends SourceBase {
   rows: FarmRow[];
   /** The whole file's problems; each row's are in `rowProblems` */
   errorMessages: string[];
+  /** The part of `errorMessages` that is a required column the file lacks */
+  missingColumnErrors: string[];
   /** What is wrong with each of `rows`, in the same order */
   rowProblems: RowProblems[];
   /** No row has coordinates: it belongs with a geo file (option 3) */
@@ -86,6 +90,8 @@ export interface GeoSource extends SourceBase {
     file: File;
     rows: FarmRow[];
     errorMessages: string[];
+    /** The part of `errorMessages` that is a required column the file lacks */
+    missingColumnErrors: string[];
     unmatchedIds: number;
     notices: string[];
   } | null;
@@ -138,6 +144,7 @@ export const readExcelSource = async (
     errorMessages: hasNoCoordinates
       ? [t("common:farmsUpload:excelWithoutCoordinates")]
       : fileErrors,
+    missingColumnErrors: hasNoCoordinates ? [] : fileErrors,
     rowProblems: hasNoCoordinates ? data.map(() => NO_ROW_PROBLEMS) : rowProblems,
     withoutCoordinates: hasNoCoordinates,
     repeatedIdText: (id, indexes) =>
@@ -230,8 +237,14 @@ export const attachExcel = async (
   { t, language, selectedCountry, fields }: ReadContext
 ): Promise<GeoSource> => {
   if (!source.geoFile) return source;
-  const { data, errorMessages, rowsWithCoordinates, rowNumbers, notices } =
-    await loadExcelFileFarmsData(
+  const {
+    data,
+    errorMessages,
+    fileErrors,
+    rowsWithCoordinates,
+    rowNumbers,
+    notices,
+  } = await loadExcelFileFarmsData(
     file,
     t,
     language,
@@ -257,6 +270,7 @@ export const attachExcel = async (
         file,
         rows: [],
         errorMessages: rejection,
+        missingColumnErrors: rowsWithCoordinates > 0 ? [] : fileErrors,
         unmatchedIds: 0,
         notices,
       },
@@ -280,6 +294,7 @@ export const attachExcel = async (
       file,
       rows: joined.rows,
       errorMessages: joined.errorMessages,
+      missingColumnErrors: [],
       unmatchedIds: joined.unmatchedIds,
       notices,
     },
@@ -424,7 +439,8 @@ export const rowMark = (source: UploadSource, index: number): RowMark | null => 
   return { messages, tone: missingOnly ? "warn" : "bad" };
 };
 
-/** The farms the source contributes, when it can be uploaded. */
+/** Every farm of the source left in the list, whether or not the source can be
+ * uploaded: `uploadSummary` and `rowCounts` keep the uploadable ones. */
 export const sourceRows = (source: UploadSource): FarmRow[] =>
   sourceListedRows(source).map(({ row }) => row);
 
@@ -565,6 +581,42 @@ export const isReadForCountry = (
 
 export const isUploadable = (source: UploadSource) =>
   sourceErrors(source).length === 0 && sourceRows(source).length > 0;
+
+/** One problem of a source, for its errors panel: the text, and the template that
+ * fixes it when it is a required column the file lacks. */
+export interface ProblemLine {
+  text: string;
+  template: CountryFile | null;
+}
+
+/** The source's problems, one line each, in `sourceErrors`' order: the file's own
+ * first, then its rows' in order. */
+export const sourceProblemLines = (source: UploadSource): ProblemLine[] => {
+  const missingColumns =
+    source.kind === "excel"
+      ? source.missingColumnErrors
+      : source.kind === "geo"
+        ? (source.excel?.missingColumnErrors ?? [])
+        : [];
+  const template: CountryFile = source.kind === "excel" ? "template" : "templateGeo";
+  return sourceErrors(source).map((text) => ({
+    text,
+    template: missingColumns.includes(text) ? template : null,
+  }));
+};
+
+/** A listed row's state: valid, with a problem of its own, or left out because its
+ * file can't be uploaded (a file with any error uploads none of its farms). */
+export type RowState = "valid" | "error" | "excluded";
+
+export const rowState = (source: UploadSource, index: number): RowState =>
+  rowMark(source, index) ? "error" : isUploadable(source) ? "valid" : "excluded";
+
+/** The farms the sources list, and those of the sources that can be uploaded. */
+export const rowCounts = (sources: UploadSource[]) => ({
+  listed: sum(sources.map((source) => sourceRows(source).length)),
+  valid: sum(sources.filter(isUploadable).map((source) => sourceRows(source).length)),
+});
 
 /** How the source is named in messages: its file, or the manual farm's ID. */
 export const sourceLabel = (

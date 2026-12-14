@@ -25,7 +25,11 @@ const TYPE_COLORS: Record<SnackbarType, string> = {
 };
 
 interface SnackbarContextValue {
-  openSnackbar: (params: { message: string; type: SnackbarType }) => void;
+  openSnackbar: (params: {
+    message: string;
+    type: SnackbarType;
+    autoClose?: boolean;
+  }) => void;
 }
 
 export const SnackbarContext = createContext<SnackbarContextValue>({
@@ -43,6 +47,7 @@ interface SnackbarData {
   open: boolean;
   message: string;
   type: SnackbarType;
+  autoClose: boolean;
 }
 
 interface SnackbarProviderProps {
@@ -61,7 +66,16 @@ export const SnackbarProvider: React.FC<SnackbarProviderProps> = ({
   const [snackbarPool, setSnackbarPool] = useState<SnackbarData[]>([]);
 
   const openSnackbar = useCallback(
-    ({ message, type }: { message: string; type: SnackbarType }) => {
+    ({
+      message,
+      type,
+      autoClose,
+    }: {
+      message: string;
+      type: SnackbarType;
+      autoClose?: boolean;
+    }) => {
+      const closes = autoClose ?? (type === "success" || type === "info");
       setSnackbarPool((prev) => {
         // Find the first snackbar that is not open
         const index = prev.findIndex((snackbar) => !snackbar.open);
@@ -75,13 +89,14 @@ export const SnackbarProvider: React.FC<SnackbarProviderProps> = ({
               open: true,
               message,
               type,
+              autoClose: closes,
             },
           ];
         }
 
         // Update an existing snackbar that is not open
         return prev.map((snackbar, i) =>
-          i === index ? { ...snackbar, open: true, message, type } : snackbar
+          i === index ? { ...snackbar, open: true, message, type, autoClose: closes } : snackbar
         );
       });
     },
@@ -141,6 +156,7 @@ interface CustomSnackbarProps {
   handleClose: () => void;
   message: React.ReactNode;
   type: SnackbarType;
+  autoClose: boolean;
   closeLabel: string;
 }
 const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
@@ -148,6 +164,7 @@ const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
   handleClose,
   message,
   type,
+  autoClose,
   closeLabel,
 }) => {
   // The provider passes a new function on every render; the timer must not restart with it
@@ -158,10 +175,10 @@ const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    if (type !== "success" && type !== "info") return;
+    if (!autoClose) return;
     const timer = setTimeout(() => closeRef.current(), NOTICE_AUTO_CLOSE_MS);
     return () => clearTimeout(timer);
-  }, [open, type]);
+  }, [open, autoClose]);
 
   return (
     <Grow in={open} timeout={300} unmountOnExit>

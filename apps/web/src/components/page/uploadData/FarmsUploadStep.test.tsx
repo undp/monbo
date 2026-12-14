@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
@@ -50,6 +50,7 @@ const excel = (rows: FarmRow[]): ExcelSource => ({
   readWith: null,
   rows,
   errorMessages: [],
+  missingColumnErrors: [],
   rowProblems: rows.map(() => NO_ROW_PROBLEMS),
   withoutCoordinates: false,
   repeatedIdText: () => "",
@@ -434,6 +435,36 @@ describe("FarmsUploadStep", () => {
     ).toBe("Sube o dibuja al menos una parcela.");
   });
 
+  it("counts only the valid farms of a rejected file", async () => {
+    const rejected: ExcelSource = {
+      ...excel([row("F1"), row("F2"), row("F3"), row("F4"), row("F5")]),
+      errorMessages: ["Hay un error"],
+      rowProblems: [
+        NO_ROW_PROBLEMS,
+        { otherCountry: null, errors: ["Hay un error"], missing: [] },
+        NO_ROW_PROBLEMS,
+        NO_ROW_PROBLEMS,
+        NO_ROW_PROBLEMS,
+      ],
+    };
+    await renderStep(uploadState([rejected]));
+
+    expect(within(method(/Plantilla Excel/)).getByText("0 de 5 válidas")).toBeTruthy();
+
+    const valid: ExcelSource = {
+      ...excel([row("G1"), row("G2"), row("G3")]),
+      key: "excel-2",
+      name: "otras.xlsx",
+    };
+    cleanup();
+    await renderStep(uploadState([rejected, valid]));
+
+    expect(within(method(/Plantilla Excel/)).getByText("3 de 8 válidas")).toBeTruthy();
+    expect(
+      screen.getByText("3 parcelas: 3 polígonos · 1 fuente con problemas")
+    ).toBeTruthy();
+  });
+
   it("counts what each method loaded and submits every row", async () => {
     const upload = uploadState([
       excel([row("F1"), row("F2"), row("F3", "Point")]),
@@ -441,9 +472,9 @@ describe("FarmsUploadStep", () => {
     ]);
     const { onSubmit } = await renderStep(upload);
 
-    expect(within(method(/Plantilla Excel/)).getByText("3 cargados")).toBeTruthy();
-    expect(within(method(/Dibujar en el mapa/)).getByText("1 cargado")).toBeTruthy();
-    expect(within(method(/Archivo geográfico \+ Excel/)).queryByText(/cargado/)).toBeNull();
+    expect(within(method(/Plantilla Excel/)).getByText("3 cargadas")).toBeTruthy();
+    expect(within(method(/Dibujar en el mapa/)).getByText("1 cargada")).toBeTruthy();
+    expect(within(method(/Archivo geográfico \+ Excel/)).queryByText(/cargad/)).toBeNull();
     expect(screen.getByText("4 parcelas: 3 polígonos y 1 punto")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar todos" }));

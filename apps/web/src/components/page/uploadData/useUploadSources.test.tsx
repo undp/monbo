@@ -27,6 +27,7 @@ import {
   rereadSources,
   sourceErrors,
   sourceListedRows,
+  sourceNotices,
 } from "@/utils/uploadSources";
 import { useUploadSources } from "./useUploadSources";
 
@@ -194,8 +195,12 @@ beforeEach(() => {
 });
 
 describe("useUploadSources notices", () => {
+  type OpenParams = { message: string; type: SnackbarType; autoClose?: boolean };
+  const ROW_THREE_NOTICE =
+    "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
+
   const renderWithSnackbar = (
-    openSnackbar: (params: { message: string; type: SnackbarType }) => void,
+    openSnackbar: (params: OpenParams) => void,
     country = "CR"
   ) =>
     renderHookWithData(
@@ -211,38 +216,57 @@ describe("useUploadSources notices", () => {
       }
     );
 
-  it("warns once, when the file is added, that its row 3 isn't read", async () => {
-    const openSnackbar = vi.fn<(params: { message: string; type: SnackbarType }) => void>();
-    const { result, rerender } = await renderWithSnackbar(openSnackbar);
+  it("opens one self-closing summary notice for a file added with errors", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const { result } = await renderWithSnackbar(openSnackbar);
+    const file = toFile(
+      XLSX.write(invalidThenValidExcel(), { type: "array", bookType: "xlsx" }),
+      "datos.xlsx"
+    );
+
+    await act(() => result.current.addExcelFiles([file]));
+
+    expect(openSnackbar).toHaveBeenCalledTimes(1);
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "1 error en datos.xlsx",
+      type: "error",
+      autoClose: true,
+    });
+  });
+
+  it("opens no notice when the listed files are read again after a country change", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    vi.mocked(importGeoFile).mockResolvedValue(COLOMBIAN_FARM);
+    const { result, rerender } = await renderWithSnackbar(openSnackbar, "CO");
+    await act(() =>
+      result.current.addGeoFiles([toFile(new Uint8Array([1]), "fincas.geojson")])
+    );
+    expect(openSnackbar).not.toHaveBeenCalled();
+
+    rerender({ selectedCountry: "CR" });
+    await waitFor(() =>
+      expect(isUploadable(result.current.sources[0])).toBe(false)
+    );
+    await waitFor(() => expect(result.current.reading).toBe(false));
+
+    expect(openSnackbar).not.toHaveBeenCalled();
+  });
+
+  it("keeps the row 3 notice with the file instead of opening a warning", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const { result } = await renderWithSnackbar(openSnackbar);
 
     await act(() => result.current.addExcelFiles([farmOnRowThreeExcel()]));
 
-    const warnings = openSnackbar.mock.calls.filter(
-      ([params]) => params.type === "warning"
-    );
-    expect(warnings).toEqual([
-      [
-        {
-          message:
-            "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.",
-          type: "warning",
-        },
-      ],
-    ]);
+    expect(openSnackbar).not.toHaveBeenCalled();
+    expect(sourceNotices(result.current.sources[0])).toEqual([ROW_THREE_NOTICE]);
     expect(sourceListedRows(result.current.sources[0]).map(({ row }) => row.id)).toEqual(
       ["F-2"]
     );
-
-    // A country change reads the file again without warning again
-    rerender({ selectedCountry: "CO" });
-    await waitFor(() => expect(result.current.reading).toBe(false));
-    expect(
-      openSnackbar.mock.calls.filter(([params]) => params.type === "warning")
-    ).toHaveLength(1);
   });
 
-  it("warns that row 3 isn't read when an Excel is attached to a geo file", async () => {
-    const openSnackbar = vi.fn<(params: { message: string; type: SnackbarType }) => void>();
+  it("keeps the row 3 notice with the file when an Excel is attached to a geo file", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
     vi.mocked(importGeoFile).mockResolvedValue(COLOMBIAN_PLACEMARK);
     const { result } = await renderWithSnackbar(openSnackbar, "CO");
     await act(() =>
@@ -250,23 +274,27 @@ describe("useUploadSources notices", () => {
     );
     const [source] = result.current.sources;
     if (!canAttachExcel(source)) throw new Error("expected a geo source");
-    expect(openSnackbar).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: "warning" })
-    );
 
     await act(() => result.current.attach(source, farmOnRowThreeProductionExcel()));
 
-    expect(
-      openSnackbar.mock.calls.filter(([params]) => params.type === "warning")
-    ).toEqual([
-      [
-        {
-          message:
-            "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.",
-          type: "warning",
-        },
-      ],
-    ]);
+    expect(openSnackbar).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "warning" })
+    );
+    expect(sourceNotices(result.current.sources[0])).toEqual([ROW_THREE_NOTICE]);
+  });
+
+  it("keeps the sticky error notice of an Excel without coordinates, which isn't listed", async () => {
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const { result } = await renderWithSnackbar(openSnackbar);
+
+    await act(() => result.current.addExcelFiles([productionExcel()]));
+
+    expect(result.current.sources).toEqual([]);
+    expect(openSnackbar).toHaveBeenCalledTimes(1);
+    const [params] = openSnackbar.mock.calls[0];
+    expect(params.type).toBe("error");
+    expect(params.message).toContain("Este Excel no tiene coordenadas");
+    expect(params.autoClose).toBeUndefined();
   });
 });
 

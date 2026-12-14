@@ -11,6 +11,8 @@ interface MethodButtonProps {
   description: string;
   /** Farms already listed from this method */
   loaded: number;
+  /** Farms of this method's sources that can be uploaded */
+  valid: number;
   selected: boolean;
   onClick: () => void;
 }
@@ -21,10 +23,12 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
   title,
   description,
   loaded,
+  valid,
   selected,
   onClick,
 }) => {
   const { t } = useTranslation();
+  const rejected = valid < loaded;
   return (
     <ButtonBase
       onClick={onClick}
@@ -116,11 +120,15 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
             fontWeight: 600,
             lineHeight: 1.3,
             whiteSpace: "nowrap",
-            color: FLOW_COLORS.ok,
-            backgroundColor: FLOW_COLORS.okBackground,
+            color: rejected ? FLOW_COLORS.warn : FLOW_COLORS.ok,
+            backgroundColor: rejected
+              ? FLOW_COLORS.warnBackground
+              : FLOW_COLORS.okBackground,
           }}
         >
-          {t("common:farmsUpload:loadedCount", { count: loaded })}
+          {rejected
+            ? t("common:farmsUpload:validOfLoaded", { valid, count: loaded })
+            : t("common:farmsUpload:loadedCount", { count: loaded })}
         </Box>
       )}
     </ButtonBase>

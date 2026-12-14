@@ -30,6 +30,7 @@ const excel = (removedRows: number[]): ExcelSource => ({
   readWith: null,
   rows: [row("F01"), row("F02"), row("F03")],
   errorMessages: [ERROR],
+  missingColumnErrors: [],
   rowProblems: [
     NO_ROW_PROBLEMS,
     { otherCountry: null, errors: [ERROR], missing: [] },

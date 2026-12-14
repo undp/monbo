@@ -19,7 +19,6 @@ import {
   rereadSources,
   sourceErrors,
   sourceLabel,
-  sourceNotices,
   withoutRow,
 } from "@/utils/uploadSources";
 
@@ -62,11 +61,22 @@ export const useUploadSources = (
     [openSnackbar, t]
   );
 
-  /** Warns about what a file added now has, without blocking it. */
-  const notifyNotices = (source: UploadSource) =>
-    sourceNotices(source).forEach((message) =>
-      openSnackbar({ message, type: "warning" })
-    );
+  /** One notice for a file listed with errors: how many, in which file. It closes
+   * by itself: the list shows them. A geo file only missing its data waits for
+   * its Excel, which the list offers. */
+  const notifySummary = (source: UploadSource) => {
+    const count = sourceErrors(source).length;
+    if (count === 0 || isMissingData(source)) return;
+    openSnackbar({
+      message: t("common:farmsUpload:errorSummary", {
+        count,
+        name: sourceLabel(source, t),
+        interpolation: { escapeValue: false },
+      }),
+      type: "error",
+      autoClose: true,
+    });
+  };
 
   const replace = useCallback(
     (source: UploadSource) =>
@@ -105,11 +115,10 @@ export const useUploadSources = (
         const source = await settled(await read(file), context.selectedCountry);
         // Started over meanwhile: the file belongs to the list that was cleared
         if (readFlowGeneration() !== generation) continue;
-        if (keep(source)) setSources((current) => [...current, source]);
-        // A geo file missing the farms' data waits for its Excel: the list says
-        // so and how, and its errors are one click away
-        if (!isMissingData(source)) notifyErrors(source);
-        notifyNotices(source);
+        if (keep(source)) {
+          setSources((current) => [...current, source]);
+          notifySummary(source);
+        } else notifyErrors(source);
       } finally {
         setReading((count) => count - 1);
       }
@@ -143,8 +152,7 @@ export const useUploadSources = (
       );
       if (readFlowGeneration() !== generation) return;
       replace(joined);
-      notifyErrors(joined);
-      notifyNotices(joined);
+      notifySummary(joined);
     } finally {
       setReading((count) => count - 1);
     }
@@ -185,9 +193,7 @@ export const useUploadSources = (
             return index === -1 ? item : reread[index];
           })
         );
-        reread.forEach((source) => {
-          if (!isMissingData(source)) notifyErrors(source);
-        });
+        // The new reading notifies nothing: the file's block and the footer show it
       })
       .catch((error) => {
         console.error(error);
@@ -201,7 +207,6 @@ export const useUploadSources = (
     fieldsLoading,
     t,
     i18n.language,
-    notifyErrors,
   ]);
 
   const remove = (source: UploadSource) =>

@@ -19,7 +19,6 @@ import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
 import { RemoveButton } from "@/components/reusable/RemoveButton";
 import { Text } from "@/components/reusable/Text";
-import { sum } from "lodash";
 import { StepFooter } from "@/components/page/flow/StepFooter";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { SummaryStat } from "@/components/page/flow/SummaryStat";
@@ -40,6 +39,7 @@ import {
   canAttachExcel,
   collectUpload,
   isUploadable,
+  rowCounts,
   sourceRows,
   uploadSummary,
   uploadSummaryText,
@@ -154,12 +154,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             : "",
         })
       : undefined;
-  const loadedByMethod = (key: Method) =>
-    sum(
-      sources
-        .filter((source) => methodOf(source) === key)
-        .map((source) => sourceRows(source).length)
-    );
+  const countsByMethod = (key: Method) =>
+    rowCounts(sources.filter((source) => methodOf(source) === key));
   const dropTexts = {
     inactiveDragzoneCallToAction: t("common:farmsUpload:dropTitle"),
     activeDragzoneCallToAction: t("common:farmsUpload:dropzoneActive"),
@@ -338,17 +334,21 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           },
         }}
       >
-        {METHODS.map(({ key, icon }) => (
-          <MethodButton
-            key={key}
-            icon={icon}
-            title={t(`common:farmsUpload:cards:${key}:title`)}
-            description={t(`common:farmsUpload:cards:${key}:when`)}
-            loaded={loadedByMethod(key)}
-            selected={key === method}
-            onClick={() => setMethod(key)}
-          />
-        ))}
+        {METHODS.map(({ key, icon }) => {
+          const counts = countsByMethod(key);
+          return (
+            <MethodButton
+              key={key}
+              icon={icon}
+              title={t(`common:farmsUpload:cards:${key}:title`)}
+              description={t(`common:farmsUpload:cards:${key}:when`)}
+              loaded={counts.listed}
+              valid={counts.valid}
+              selected={key === method}
+              onClick={() => setMethod(key)}
+            />
+          );
+        })}
       </Box>
       <Box
         sx={{

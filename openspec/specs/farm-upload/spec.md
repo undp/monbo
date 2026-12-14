@@ -5,17 +5,41 @@ How farms are uploaded in "Polygon validation" and "Deforestation analysis". The
 ## Requirements
 ### Requirement: Upload errors are summarized
 
-When an uploaded farms file has validation errors, in "Polygon validation" or in "Deforestation analysis", the web SHALL show at most 5 error notices, one per error in file order. When there are more, it SHALL add one notice saying how many other errors there are, in the user's language. The upload SHALL still stop on any error, as today.
+When a farms file with errors is added to the upload list, in "Polygon validation" or in "Deforestation analysis", the web SHALL open **one** error notice for that file, saying how many errors it has and naming it ("3 errores en fincas.xlsx"), in the user's language. That notice SHALL close by itself after 6 seconds, since the list shows the file's errors. The same SHALL hold when an Excel is attached to a listed geo file and the joined source has errors. A file with no errors, and a geo file whose only problem is the farms' missing data, SHALL open no notice. Reading the listed files again, after the country or its upload fields changed, SHALL open no notice. A file's non-blocking notices, such as a farm on the template's example row 3, SHALL NOT open a notice either; the list shows them with the file.
+
+An Excel without coordinates dropped on method 1 is not listed: its error SHALL still be shown as an error notice with its message, which stays until closed.
+
+When the user presses the step's button and the upload is refused, for example for an ID in two sources, the web SHALL show at most 5 error notices, one per error in order, plus one notice saying how many other errors there are. The upload SHALL still stop on any error, as today.
 
 #### Scenario: Few errors
 
-- **WHEN** the uploaded file has 3 rows with errors
-- **THEN** 3 error notices are shown, one per row, and no summary notice
+- **WHEN** the user drops an Excel `fincas.xlsx` with 3 rows with errors
+- **THEN** one error notice reads "3 errores en fincas.xlsx", it closes by itself after 6 seconds, and no other notice opens
 
 #### Scenario: Many errors
 
-- **WHEN** the uploaded file has 1000 rows missing a mandatory column
-- **THEN** 5 error notices are shown for the first 5 rows, plus one notice saying there are 995 more errors, and the page stays responsive
+- **WHEN** the uploaded file has 1000 rows missing mandatory data
+- **THEN** one notice reads "1000 errores en <file>", and the page stays responsive
+
+#### Scenario: A file without errors
+
+- **WHEN** the user drops an Excel whose farms are all valid
+- **THEN** no notice opens
+
+#### Scenario: The country changes
+
+- **WHEN** the list has a GeoJSON whose farms are in Colombia and the user picks Costa Rica in the header
+- **THEN** the file is read again, can't be uploaded, and no notice opens
+
+#### Scenario: A farm on the example row
+
+- **WHEN** the user drops an Excel with a farm on row 3 and a valid farm on row 4
+- **THEN** no notice opens, and the source keeps the message that row 3 isn't read
+
+#### Scenario: An Excel without coordinates on method 1
+
+- **WHEN** the user drops on method 1 an Excel whose coordinate columns are empty
+- **THEN** it is not listed, and an error notice with its message stays until the user closes it
 
 ### Requirement: The upload is a list of farms from several sources
 
@@ -92,7 +116,9 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order. A method whose farms are in the list SHALL show how many it loaded.
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
+
+A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -112,7 +138,17 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: One method at a time
 
 - **WHEN** the user chooses "Dibujar en el mapa" after uploading an Excel with 3 polygons
-- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargados"
+- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargadas"
+
+#### Scenario: A rejected file on its method
+
+- **WHEN** the list has, from method 1, an Excel of 5 farms one of which has an error
+- **THEN** "Plantilla Excel" shows "0 de 5 válidas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
+
+#### Scenario: A rejected file next to a valid one
+
+- **WHEN** the list has, from method 1, an Excel of 3 valid farms and an Excel of 5 farms with an error
+- **THEN** "Plantilla Excel" shows "3 de 8 válidas" in the warning colour
 
 #### Scenario: No digits on stage 1
 
@@ -336,12 +372,12 @@ For a listed geo file, the step SHALL offer a second drop zone to attach the pro
 
 ### Requirement: Upload errors name their source
 
-When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from, and SHALL still be summarized as at most 5 notices plus a count of the rest.
+When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from. The notice opened when a file is added SHALL name the file. The errors refused on the step's button SHALL still be summarized as at most 5 notices plus a count of the rest.
 
 #### Scenario: Errors in a geo file
 
-- **WHEN** 3 features of `fincas.kmz` miss mandatory data
-- **THEN** 3 notices name `fincas.kmz`, the feature and the missing field
+- **WHEN** 3 features of `fincas.geojson` carry invalid values
+- **THEN** one notice reads "3 errores en fincas.geojson", and each of the 3 errors names `fincas.geojson`'s feature and its field
 
 ### Requirement: Each farm keeps its origin
 
