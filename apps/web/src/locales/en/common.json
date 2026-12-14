@@ -1,5 +1,13 @@
 {
   "validatedManually": "Validated manually",
+  "dropAnalysis": {
+    "title": "The analysis will be deleted",
+    "revalidate": "If you validate again, the analysis is deleted. Continue?",
+    "listChanged": "The list changed: if you continue, the validation and the analysis are deleted. Continue?",
+    "listChangedAnalysisOnly": "The list changed: if you continue, the analysis is deleted. Continue?",
+    "cancel": "Cancel",
+    "confirm": "Continue"
+  },
   "header": {
     "home": "Home",
     "analysis": "Analysis",

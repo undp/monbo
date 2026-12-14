@@ -1,5 +1,13 @@
 {
   "validatedManually": "Validado manualmente",
+  "dropAnalysis": {
+    "title": "Se borrará el análisis",
+    "revalidate": "Si validas de nuevo, se borra el análisis. ¿Continuar?",
+    "listChanged": "La lista cambió: si continúas, se borran la validación y el análisis. ¿Continuar?",
+    "listChangedAnalysisOnly": "La lista cambió: si continúas, se borra el análisis. ¿Continuar?",
+    "cancel": "Cancelar",
+    "confirm": "Continuar"
+  },
   "header": {
     "home": "Inicio",
     "analysis": "Análisis",
