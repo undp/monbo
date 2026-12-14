@@ -147,6 +147,21 @@ describe("categoryLayerName", () => {
   });
 });
 
+describe("categoryLayerName with a period", () => {
+  it("carries the coverage years of the layer", async () => {
+    const t = await tFor("es");
+    const layer = makeMap({
+      name: "Global Forest Watch",
+      alias: "GFW",
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+    });
+    expect(categoryLayerName(layer, deforestation, t, "es")).toBe(
+      "Deforestación · GFW 2021–2023"
+    );
+  });
+});
+
 describe("findingPercentCell", () => {
   it("is the finding in percent, without floating-point noise", async () => {
     const t = await tFor("es");

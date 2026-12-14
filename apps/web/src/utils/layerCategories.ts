@@ -87,7 +87,7 @@ export const layerResult = (
 
 /** "Category · Layer": a layer named with its category, for export headers. */
 export const categoryLayerName = (
-  layer: Pick<MapData, "id" | "name" | "alias">,
+  layer: Pick<MapData, "id" | "name" | "alias" | "periodStart" | "periodEnd">,
   category: LayerCategory | null,
   t: TFunction,
   language = "es"

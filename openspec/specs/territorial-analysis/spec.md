@@ -28,11 +28,14 @@ returns them. The section SHALL link "Cómo leer cada capa" to the methodology p
 tab. Each category SHALL be a card with its icon, color, name and description in the UI language,
 how many of its layers are ticked out of how many it has ("3 de 3 capas"), and a button that ticks
 all its layers ("Seleccionar todas") or, when all are ticked, unticks them ("Quitar todas"). Each
-layer SHALL be a card with a checkbox, its name and, when known, its source, its coverage
-period (as the requirement "Every layer is labelled with its coverage period" defines it) and
-its resolution. The resolution SHALL be shown short ("30 × 30
-m" for "30 x 30 metros (correspondiente a…)"), with the full text in a tooltip when it was
-shortened; no badge SHALL be in uppercase. A ticked layer's card SHALL be outlined in the flow's
+layer SHALL be a card with a checkbox, its name and, when known, its source (or else its short
+name, as the requirement "A layer's short name carries its coverage years" defines it), its
+coverage period (as the requirement "Every layer is labelled with its coverage period" defines it)
+and its resolution. The resolution SHALL be built from the layer's `pixelSize` in meters, as
+"30 × 30 m", with the UI language's decimal separator ("0,5 × 0,5 m" in Spanish, "0.5 × 0.5 m"
+in English), and SHALL NOT have a tooltip; no badge SHALL be in uppercase. The source SHALL be cut
+at two lines; when it is cut, hovering or focusing it SHALL show the full source in a tooltip, and
+a source that fits SHALL have no tooltip. A ticked layer's card SHALL be outlined in the flow's
 blue with a checked box; an unticked card SHALL stay neutral, also on hover. A category with no
 layer for the country SHALL NOT be shown. Ticking a layer, or a whole category, SHALL NOT start
 the analysis.
@@ -58,8 +61,14 @@ the analysis.
 
 #### Scenario: A long resolution
 
-- **WHEN** a layer's resolution is "30 x 30 metros (correspondiente a la resolución de Landsat)"
-- **THEN** its badge reads "30 × 30 m" and its tooltip the full text
+- **WHEN** GFW has `pixelSize` 30 and MOCUPP `pixelSize` 10
+- **THEN** their badges read "30 × 30 m" and "10 × 10 m", without a tooltip
+
+#### Scenario: A long source
+
+- **WHEN** TMF's source is longer than its card's two lines and GFW's fits
+- **THEN** TMF's source is cut and hovering it shows the whole source in a tooltip, and GFW's
+  source has no tooltip
 
 #### Scenario: Period of a layer card
 
@@ -388,8 +397,8 @@ result.
 
 ### Requirement: Analysed layer texts follow the UI language
 
-The texts of the analysed layers (name, alias, coverage, source, resolution, content date, update
-frequency, publish date and considerations) SHALL be shown in the current UI language in the
+The texts of the analysed layers (name, alias, coverage, source, update frequency and
+considerations) SHALL be shown in the current UI language in the
 "Detalles de las capas" modal and in the Excel and GeoJSON exports, also after the user switched
 the language with an analysis loaded. Switching the language SHALL NOT run the analysis again nor
 change a layer's calculation fields (version, pixel size, baseline, compared year, category).
@@ -704,7 +713,7 @@ years, "2021" when both fall in the same year, "Desde 2021" when only the start 
 category) and neither date SHALL read "no informado por la fuente", standing alone as "Período de
 cobertura: no informado por la fuente"; it SHALL NOT fall back to its `baseline` and
 `comparedAgainst` years. A layer without years and without coverage dates (a layer of a category that
-is not temporal) SHALL show its `contentDate`, as before, or nothing when it has none. The same rule
+is not temporal) SHALL show no period; no free-text content date SHALL stand in for it. The same rule
 SHALL apply in every place of the public app and the report that shows a layer's period, in Spanish
 and English.
 
@@ -726,8 +735,8 @@ and English.
 
 #### Scenario: A layer of a non-temporal category
 
-- **WHEN** a protected-areas layer has no years, no coverage dates and `contentDate` "2023"
-- **THEN** its period reads "2023"
+- **WHEN** Colombia's agricultural frontier layer has no years and no coverage dates
+- **THEN** no period is shown for it, and "2026" appears nowhere
 
 ### Requirement: The map legend states the layer's coverage period
 
@@ -948,4 +957,40 @@ evaluable a N m". The side list of farms and the PDF report SHALL keep their own
 
 - **WHEN** the user picks a polygon with 18% of its area outside the agricultural frontier
 - **THEN** its detail's result reads "18% del área · Fuera de la frontera agrícola"
+
+### Requirement: A layer's short name carries its coverage years
+
+A layer's short name SHALL be its alias followed by a space and the years of its coverage dates:
+"GFW 2021–2023" when `periodStart` and `periodEnd` are both known and fall in different years
+(joined by an en dash, in every language), and "GFW 2023" when both fall in the same year. When
+either date is unknown, the short name SHALL be the alias alone; a layer without alias SHALL be
+named by its name, without years, and else by its id. A layer's full label SHALL be "<name>
+(<short name>)" when the name and the alias differ, and the short name otherwise. The results
+table's column headers, the results map's layer selector, the farm's detail on the map, the
+report's farm list, the Excel and GeoJSON export headers, the methodology's layers table, the
+"Detalles de las capas" modal and the report SHALL use these labels, so a layer's years read the
+same wherever it is named and match its coverage period.
+
+#### Scenario: GFW in the results table
+
+- **WHEN** GFW has alias "GFW", `periodStart` "2021-01-01" and `periodEnd` "2023-12-31"
+- **THEN** its column in the results table reads "GFW 2021–2023", and "2020" appears in no label
+  of it
+
+#### Scenario: Two MAATE layers in Ecuador
+
+- **WHEN** Ecuador's two MAATE layers have the alias "MAATE" and the periods 2020–2022 and
+  2020–2023
+- **THEN** they are labelled "MAATE 2020–2022" and "MAATE 2020–2023"
+
+#### Scenario: Only one date known
+
+- **WHEN** a layer has alias "IDEAM", `periodStart` "2020-01-01" and `periodEnd` null
+- **THEN** its short name is "IDEAM"
+
+#### Scenario: Export headers
+
+- **WHEN** the user exports the Excel of an analysis with GFW (period 2021–2023) in Spanish
+- **THEN** GFW's headers read "Deforestación · GFW 2021–2023 — % hallazgo" and "Deforestación ·
+  GFW 2021–2023 — Resultado"
 

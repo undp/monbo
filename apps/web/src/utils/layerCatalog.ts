@@ -35,19 +35,25 @@ export type CoveragePeriod =
   | { kind: "from"; start: string }
   | { kind: "until"; end: string }
   | { kind: "unreported" }
-  | { kind: "content"; text: string }
   | { kind: "none" };
 
 const yearOf = (date: string | null): string | null =>
   date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 4) : null;
 
+/** The years a layer's coverage dates span ("2021–2023", "2023" in one year), or null unless both are known. */
+export const coverageYears = (map: Pick<MapData, "periodStart" | "periodEnd">): string | null => {
+  const start = yearOf(map.periodStart);
+  const end = yearOf(map.periodEnd);
+  if (!start || !end) return null;
+  return start === end ? start : `${start}–${end}`;
+};
+
 /**
  * The period a layer's raster really measures, from its coverage dates. A layer with
- * years but no usable dates is "unreported", never labelled with its analysis years;
- * a layer without years keeps its content date.
+ * years but no usable dates is "unreported", never labelled with its analysis years.
  */
 export const coveragePeriod = (
-  map: Pick<MapData, "periodStart" | "periodEnd" | "baseline" | "comparedAgainst" | "contentDate">
+  map: Pick<MapData, "periodStart" | "periodEnd" | "baseline" | "comparedAgainst">
 ): CoveragePeriod => {
   const start = yearOf(map.periodStart);
   const end = yearOf(map.periodEnd);
@@ -55,7 +61,7 @@ export const coveragePeriod = (
   if (start) return { kind: "from", start };
   if (end) return { kind: "until", end };
   if (map.baseline !== null || map.comparedAgainst !== null) return { kind: "unreported" };
-  return map.contentDate ? { kind: "content", text: map.contentDate } : { kind: "none" };
+  return { kind: "none" };
 };
 
 /**
@@ -89,8 +95,6 @@ export const coveragePeriodText = (
       return form === "cell"
         ? t("common:coveragePeriod:unreported")
         : t("common:coveragePeriod:unreportedLabelled");
-    case "content":
-      return period.text;
     case "none":
       return null;
   }
