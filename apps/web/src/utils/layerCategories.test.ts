@@ -134,6 +134,29 @@ describe("layerResultColumns", () => {
   });
 });
 
+describe("layerResultColumns with colliding headers", () => {
+  it("tells apart two layers with the same acronym and no period by their id", async () => {
+    const t = await tFor("es");
+    const columns = layerResultColumns(
+      [makeMapResults(1, { F: 0 }), makeMapResults(2, { F: 0 }), makeMapResults(3, { F: 0 })],
+      [
+        makeMap({ id: 1, alias: "MAATE" }),
+        makeMap({ id: 2, alias: "MAATE" }),
+        makeMap({ id: 3, alias: "GFW" }),
+      ],
+      [deforestation],
+      t,
+      "es"
+    );
+    expect(columns.map(({ findingHeader }) => findingHeader)).toEqual([
+      "Deforestación · MAATE #1 — % hallazgo",
+      "Deforestación · MAATE #2 — % hallazgo",
+      "Deforestación · GFW — % hallazgo",
+    ]);
+    expect(new Set(columns.map(({ resultHeader }) => resultHeader)).size).toBe(3);
+  });
+});
+
 describe("categoryLayerName", () => {
   it("names the category and the layer, unescaped", async () => {
     const t = await tFor("es");
