@@ -132,7 +132,14 @@ const LanguageFields: React.FC<{ language: AdminLanguage }> = ({ language }) => 
               name={`attributes.${language}.${key}`}
               label={labels.attributes[key]}
               required={required}
-              validate={required ? validators.required : undefined}
+              validate={
+                key === "alias"
+                  ? validators.alias
+                  : required
+                    ? validators.required
+                    : undefined
+              }
+              helperText={key === "alias" ? labels.attributeHelp.alias : undefined}
             />
           </Grid>
         );
@@ -300,6 +307,7 @@ export const LayerForm: React.FC<LayerFormProps> = ({ categories, layer }) => {
                   type="number"
                   required
                   validate={rules.baseline}
+                  helperText={t("admin:form:baselineHelp")}
                 />
               </Grid>
               <Grid size={{ xs: 6, md: 4 }}>
@@ -310,6 +318,7 @@ export const LayerForm: React.FC<LayerFormProps> = ({ categories, layer }) => {
                   required
                   validate={rules.comparedAgainst}
                   deps={["baseline"]}
+                  helperText={t("admin:form:comparedAgainstHelp")}
                 />
               </Grid>
             </>

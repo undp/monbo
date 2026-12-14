@@ -11,14 +11,7 @@ export type LayerAttributes = components["schemas"]["LayerAttributes"];
 
 export type OptionalAttributeKey = Exclude<keyof LayerAttributes, "name" | "alias">;
 
-export const OPTIONAL_ATTRIBUTE_KEYS: OptionalAttributeKey[] = [
-  "coverage",
-  "source",
-  "resolution",
-  "contentDate",
-  "updateFrequency",
-  "publishDate",
-];
+export const OPTIONAL_ATTRIBUTE_KEYS: OptionalAttributeKey[] = ["coverage", "source", "updateFrequency"];
 
 export type LayerInput = components["schemas"]["LayerInput"];
 // A layer's attributes as stored, possibly incomplete; null for a language whose

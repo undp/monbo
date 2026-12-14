@@ -10,8 +10,8 @@ const alias = (id: number, name: string, enabled: boolean, categoryId = "defores
     enabled,
     category_id: categoryId,
     attributes: {
-      en: { name, alias: name, coverage: null, source: null, resolution: null, contentDate: null, updateFrequency: null, publishDate: null },
-      es: { name, alias: name, coverage: null, source: null, resolution: null, contentDate: null, updateFrequency: null, publishDate: null },
+      en: { name, alias: name, coverage: null, source: null, updateFrequency: null },
+      es: { name, alias: name, coverage: null, source: null, updateFrequency: null },
     },
   });
 

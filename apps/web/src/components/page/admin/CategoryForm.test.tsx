@@ -142,8 +142,8 @@ describe("CategoryForm", () => {
     for (const radio of screen.getAllByRole("radio")) {
       expect((radio as HTMLInputElement).disabled).toBe(true);
     }
-    expect(screen.getByText(/while layers are published \(IDEAM 2020-2023\)/)).toBeTruthy();
-    expect(screen.getByText(/the category has layers \(IDEAM 2020-2023\)/)).toBeTruthy();
+    expect(screen.getByText(/while layers are published \(IDEAM\)/)).toBeTruthy();
+    expect(screen.getByText(/the category has layers \(IDEAM\)/)).toBeTruthy();
     expect((screen.getByRole("switch", { name: /compare two years/ }) as HTMLInputElement).disabled).toBe(
       true
     );

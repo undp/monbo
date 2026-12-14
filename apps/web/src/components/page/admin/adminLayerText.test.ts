@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { makeAdminCategory } from "@/test/factories";
-import { layerCategoryFor, rasterGuideKey } from "./adminLayerText";
+import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
+import { adminLayerText, layerCategoryFor, rasterGuideKey } from "./adminLayerText";
 
 const frontier = makeAdminCategory({
   id: "frontier",
@@ -33,5 +33,38 @@ describe("layerCategoryFor", () => {
       polarity: "required",
     });
     expect(layerCategoryFor(categories, "deforestation", "en")?.polarity).toBe("avoid");
+  });
+});
+
+describe("adminLayerText", () => {
+  const dated = { period_start: "2021-01-01", period_end: "2023-12-31" };
+  const attributes = (alias: string | null) => ({
+    en: { name: "Global forest", alias, coverage: null, source: null, updateFrequency: null },
+    es: null,
+  });
+
+  it("composes the alias with the coverage years", () => {
+    expect(adminLayerText(makeAdminLayer({ ...dated, attributes: attributes("GFW") }), "alias", "en")).toBe(
+      "GFW 2021–2023"
+    );
+  });
+
+  it("leaves the alias as is without dates", () => {
+    expect(adminLayerText(makeAdminLayer({ attributes: attributes("GFW") }), "alias", "en")).toBe("GFW");
+  });
+
+  it("never composes the name", () => {
+    expect(adminLayerText(makeAdminLayer({ ...dated, attributes: attributes("GFW") }), "name", "en")).toBe(
+      "Global forest"
+    );
+  });
+
+  it("falls back to the other language, then to the id", () => {
+    expect(adminLayerText(makeAdminLayer({ ...dated, attributes: attributes("GFW") }), "alias", "es")).toBe(
+      "GFW 2021–2023"
+    );
+    expect(
+      adminLayerText(makeAdminLayer({ id: 9, attributes: { en: null, es: null } }), "alias", "en")
+    ).toBe("#9");
   });
 });

@@ -12,15 +12,20 @@ const categories = {
 };
 
 describe("layerPeriod", () => {
-  it("gives the years of a layer that has both", () => {
-    expect(layerPeriod(makeAdminLayer(), categories)).toEqual({
-      kind: "years",
-      baseline: 2020,
-      comparedAgainst: 2023,
-    });
+  it("gives the coverage period of a layer that has dates, as the public app does", () => {
+    expect(
+      layerPeriod(
+        makeAdminLayer({ period_start: "2021-01-01", period_end: "2023-12-31" }),
+        categories
+      )
+    ).toEqual({ kind: "range", start: "2021", end: "2023" });
   });
 
-  it("is current for a layer without years in a category that is not temporal", () => {
+  it("is unreported for a layer with years and no dates", () => {
+    expect(layerPeriod(makeAdminLayer(), categories)).toEqual({ kind: "unreported" });
+  });
+
+  it("is current for a layer without years or dates in a category that is not temporal", () => {
     expect(
       layerPeriod(
         makeAdminLayer({ category_id: "protected_areas", baseline: null, compared_against: null }),
@@ -31,7 +36,6 @@ describe("layerPeriod", () => {
 
   it.each([
     ["a temporal layer without its years", { baseline: null, compared_against: null }],
-    ["a temporal layer with one year", { compared_against: null }],
     [
       "a layer whose category doesn't exist",
       { category_id: "wetlands", baseline: null, compared_against: null },
@@ -45,13 +49,13 @@ describe("layerPeriod", () => {
         compared_against: null,
       },
     ],
-  ])("is unknown for %s", (_, overrides) => {
-    expect(layerPeriod(makeAdminLayer(overrides), categories)).toEqual({ kind: "unknown" });
+  ])("is none for %s, never current", (_, overrides) => {
+    expect(layerPeriod(makeAdminLayer(overrides), categories)).toEqual({ kind: "none" });
   });
 
-  it("is unknown without a year while the categories haven't loaded", () => {
+  it("is none without a year while the categories haven't loaded", () => {
     expect(
       layerPeriod(makeAdminLayer({ baseline: null, compared_against: null }), null)
-    ).toEqual({ kind: "unknown" });
+    ).toEqual({ kind: "none" });
   });
 });

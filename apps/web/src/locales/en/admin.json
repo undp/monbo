@@ -375,8 +375,10 @@
     "datasetVersion": "Dataset version",
     "datasetReleaseDate": "Dataset release date",
     "pixelSize": "Pixel size (meters)",
-    "baseline": "Baseline year",
-    "comparedAgainst": "Comparison year",
+    "baseline": "Forest baseline year",
+    "baselineHelp": "Reference forest. For the EUDR it is 2020: only later loss counts.",
+    "comparedAgainst": "Last loss year",
+    "comparedAgainstHelp": "Last year with loss in the raster. The period the app shows comes from the period start and end.",
     "references": "References (URLs)",
     "addReference": "Add reference",
     "removeReference": "Remove reference",
@@ -389,10 +391,10 @@
       "alias": "Alias",
       "coverage": "Coverage",
       "source": "Source",
-      "resolution": "Resolution",
-      "contentDate": "Content date",
-      "updateFrequency": "Update frequency",
-      "publishDate": "Publish date"
+      "updateFrequency": "Update frequency"
+    },
+    "attributeHelp": {
+      "alias": "Only the acronym, without years (e.g. GFW). The app adds the period's years: GFW 2021–2023."
     },
     "considerations": "Considerations (Markdown)",
     "preview": "Preview",
@@ -405,24 +407,18 @@
       "value": "Example",
       "hints": {
         "name": "Full name of the layer.",
-        "alias": "Short name shown in the analysis and the reports.",
+        "alias": "Acronym, without years: the app adds the period's years.",
         "coverage": "Territory the map covers.",
         "source": "Institution or project that produces the map.",
-        "resolution": "Size of a pixel on the ground.",
-        "contentDate": "Period the data covers.",
         "updateFrequency": "How often a new version is published.",
-        "publishDate": "When it is usually published.",
         "considerations": "Definitions and limitations, in Markdown: ### for headings, - for lists, **text** for bold."
       },
       "values": {
         "name": "Deforestation by forest cover change of Colombia",
-        "alias": "IDEAM 2020-2023",
+        "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Institute of Hydrology, Meteorology and Environmental Studies (IDEAM) of Colombia",
-        "resolution": "30 x 30 meters",
-        "contentDate": "Data between 1990 and 2023",
         "updateFrequency": "Annual (January to December)",
-        "publishDate": "June-July of the following year, approximately",
         "considerations": "### IDEAM forest definition\n\n- Tree cover of at least 30% and a minimum height of 5 meters.\n- Minimum area of 1 hectare.\n\n**It does not distinguish** between primary and secondary forest."
       }
     },
@@ -444,13 +440,14 @@
       "date": "A valid date between the years 1900 and 2100",
       "periodStartAfterEnd": "The period start can't be after the period end",
       "datasetVersionLength": "At most 100 characters",
+      "aliasYear": "Write only the acronym: the years come from the period",
       "categoryInvalid": "Choose a valid category"
     },
     "category": "Category",
     "categoryHelp": "Decides what counts as a finding and how the layer's results read.",
     "categoryLocked": "A published layer can't change category: hide it first.",
     "categoryDisabledOption": "{{name}} (disabled)",
-    "noYears": "This category doesn't compare years: the layer has no baseline or comparison year.",
+    "noYears": "This category doesn't compare years: the layer has no forest baseline year or last loss year.",
     "categoriesLoadError": "The categories couldn't be loaded. Reload the page to choose the layer's category.",
     "categoriesUnreadable": "Your country's categories file can't be read. You won't be able to save the layer until operations fixes it.",
     "visibility": {

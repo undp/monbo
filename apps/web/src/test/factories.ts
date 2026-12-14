@@ -245,14 +245,14 @@ export const makeAdminLayer = (overrides: Partial<AdminLayer> = {}): AdminLayer 
   attributes: {
     en: {
       name: "IDEAM deforestation",
-      alias: "IDEAM 2020-2023",
+      alias: "IDEAM",
       coverage: null,
       source: null,
       updateFrequency: null,
     },
     es: {
       name: "Deforestación IDEAM",
-      alias: "IDEAM 2020-2023",
+      alias: "IDEAM",
       coverage: null,
       source: null,
       updateFrequency: null,

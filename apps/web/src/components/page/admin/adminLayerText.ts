@@ -3,18 +3,25 @@ import type {
   AdminLanguage,
   AdminLayer,
 } from "@/interfaces/AdminLayer";
+import { layerLabel } from "@/utils/layerLabel";
 import type { Polarity } from "@/utils/layerResults";
 import { localizedText } from "@/utils/localizedText";
 
-/** A layer's name or alias in `language`, else in the other one, else its id. */
+/**
+ * A layer's name or alias in `language`, else in the other one, else its id. The
+ * alias carries the coverage years, as the public app labels the layer.
+ */
 export const adminLayerText = (
-  layer: Pick<AdminLayer, "id" | "attributes">,
+  layer: Pick<AdminLayer, "id" | "attributes" | "period_start" | "period_end">,
   key: "name" | "alias",
   language: AdminLanguage
-) =>
-  layer.attributes[language]?.[key] ??
-  layer.attributes[language === "es" ? "en" : "es"]?.[key] ??
-  `#${layer.id}`;
+) => {
+  const text =
+    layer.attributes[language]?.[key] ??
+    layer.attributes[language === "es" ? "en" : "es"]?.[key];
+  if (text == null) return `#${layer.id}`;
+  return key === "alias" ? layerLabel({ id: layer.id, name: null, alias: text, periodStart: layer.period_start, periodEnd: layer.period_end }, "short") : text;
+};
 
 /** The admin's language from i18next's (Spanish unless English). */
 export const adminLanguage = (language: string): AdminLanguage =>
