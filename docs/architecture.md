@@ -63,7 +63,18 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`. That response also carries
+frontend reads them from `GET /config` (`config/runtime.ts`, which throws if a threshold
+is read before they load). Only the pages that read them wait for it:
+`RuntimeConfigBoundary`, a server wrapper around the client `RuntimeConfigGate`, shows a
+loading screen, or an error with a retry, in place of the body of every flow page
+(below the flow header), the methodology page (`/documentation`) and the whole admin
+(`/admin`, its login included). The root layout doesn't wait, so the start page and the
+flow header render on the server. In the flow, `FlowLayout.tsx` renders the header
+first, then `RequireCountry`, then the boundary around the page. The boundary gives its
+own loading and error states a `TranslationsProvider` that loads only `common`, so on
+`/documentation` and `/admin` it wraps the page's own `TranslationsProvider` and never
+sits inside it: the provider nearest the page must be the page's, with its namespaces.
+That response also carries
 `monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
 and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
 report prints it on its cover and as the PDF's creator. Settings that depend on the

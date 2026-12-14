@@ -1539,10 +1539,16 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
 
 **The Fields page** sits after Categories in the admin sidebar:
 
-- One row per field, in order: its label in the admin's language, its kind («Núcleo»,
-  «Predefinido» or «Nuevo» / Core, Predefined or New, and a new field's type and key),
+- Under the page's note, a legend «Tipos de campo» says what each kind allows: «Fijo:
+  la app lo necesita; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo;
+  puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos,
+  cambiar su nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o
+  eliminarlo.» The kinds are the same as before December 2026, when they were named
+  «Núcleo», «Predefinido» and «Nuevo»; what each allows didn't change (`fieldRules.ts`).
+- One row per field, in order: its label in the admin's language, its kind («Fijo»,
+  «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
   up and down arrows, switches for enabled, required and in the report, a pencil icon
-  to edit the field and, on a new field's row only, a trash icon to delete it. An
+  to edit the field and, on a custom field's row only, a trash icon to delete it. An
   arrow moves the field one place and sends the whole order. Each icon is named, as
   its accessible name and its tooltip, by the action and the field ("Edit
   Certificación RFA", "Delete Certificación RFA").
@@ -1562,7 +1568,7 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   explained) and an optional example, in both languages or neither. It says the key
   is made from the Spanish name and that the key and the type are permanent. At the
   limit it is off and says that the 10 count disabled fields.
-- The pencil offers a new field's names and example, and shows its type and key as
+- The pencil offers a custom field's names and example, and shows its type and key as
   fixed. On `region` and `association` it offers only the names.
 - When the API refuses to save the dialog with a coded refusal (see "Coded refusals"
   above), the dialog says «No se pudo guardar el campo.» followed by the code's own
@@ -1656,7 +1662,11 @@ The admin shows and changes only that country's layers. Then:
   list also publishes and hides layers.
 - **Delete it**: once hidden, from the layers list, with its rasters and texts (see
   [Deleting a layer](#deleting-a-layer)).
-- **Edit it**: fields and metadata can be changed at any time, and the change is live
+- **Edit it**: the editor is titled with the layer's name in the admin's language
+  ("Editar Global Forest Watch" / "Edit Global Forest Watch", falling back to the other
+  language, then to the id), with "ID de la capa: 0" / "Layer ID: 0" under it; while
+  the layer loads, or when it isn't found, it reads "Editar capa" / "Edit layer". Fields
+  and metadata can be changed at any time, and the change is live
   immediately. Changing `pixel_size` is rejected if it disagrees with the current
   raster. A published layer can't move to another category: hide it first. The id,
   raster, version and published state are not edited there. The admin shows a
