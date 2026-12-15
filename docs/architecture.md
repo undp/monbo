@@ -785,12 +785,22 @@ sequenceDiagram
 
 In the frontend:
 
+- the login form shows an error where it can be fixed. An empty passkey (checked
+  without calling the API) or a rejected one (401, or 422 when it is too long) shows
+  under the field, which takes the focus. Too many attempts (429), an admin that isn't
+  enabled (404), an origin that isn't allowed (403) or no answer shows as an alert above
+  the button, because the problem isn't what was typed;
+- the passkey can be shown while typing. It is hidden again when the form is sent, so
+  the browser doesn't keep it as form history, and the field asks for no spell check, so
+  a shown passkey doesn't reach a spelling service. It is never stored or logged;
 - the token lives in `sessionStorage` (closing the tab signs out), and it is checked
   again with `GET /admin/session` when the page loads;
 - any 401 goes back to the login;
 - a sidebar on every signed-in page shows the administered country, the sections
   (Layers, Categories, Fields, Usage) and "Log out"; below 900 px they move into the
-  header's menu. The header itself shows only "Methodology" and the language.
+  header's menu. On every admin page, the login included, the header itself shows only
+  "Back to home", "Methodology" and the language. "Back to home" opens the start page
+  without ending the session.
 
 ### What an admin can touch
 

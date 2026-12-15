@@ -231,7 +231,11 @@ pnpm test:watch   # re-runs the affected tests on save
   - `deferred`, to settle a mocked response when the test chooses;
   - `FakeWorker` / `installFakeWorker` and `stubObjectUrls`, for the browser APIs
     jsdom lacks;
-  - the upload-file helpers (`files.ts`).
+  - the upload-file helpers (`files.ts`);
+  - `focusByKeyboard` (`keyboardFocus.ts`), which focuses an MUI control as the Tab key
+    does, so it gets `Mui-focusVisible`. A plain `element.focus()` doesn't in jsdom;
+  - `sourceFiles` (`sourceFiles.ts`), the files of `src/` that the style guards scan
+    (`config/typeScale.test.ts`, `focusRing.test.tsx` and `theme.test.tsx`).
 - **What they cover:**
   - the formatting and domain helpers in `src/utils/`;
   - upload validation and the default upload templates, kept as fixtures in `src/test/fixtures/upload-templates/` (the downloadable ones are generated in the browser);

@@ -274,13 +274,37 @@ components/
 ├── page/flow/             #   The flow shell shared by the module pages: flow header and stepper, StepFooter, FlowDataTable and its column filters
 └── reusable/              #   Generic inputs, modals, tables
 config/env.ts              # Resolves API URLs and feature flags from NEXT_PUBLIC_* variables
-config/theme.ts            # MUI theme; every result color (ok / flagged / no data, map legend) lives in its `result` palette, exported as RESULT_COLORS for the PDF
+config/theme.ts            # MUI theme: the palette, the look of buttons and fields, and the focus ring; every result color (ok / flagged / no data, map legend) lives in its `result` palette, exported as RESULT_COLORS for the PDF
+config/colors.ts           # MONBO_COLORS: the shared colors, defined once (see "Colors, fields and keyboard focus" below)
+config/focusRing.ts        # The one keyboard focus ring; the theme gives it to every control
 config/typeScale.ts        # The six font sizes (12, 14, 16, 20, 28, 42 px); typeScale.test.ts fails on any other size in src/ (the PDF in utils/report/ is exempt)
 config/mapStyles.ts        # Farm, neighbour and overlap colours of every map built on components/reusable/Map.tsx
 hooks/ · interfaces/ · locales/{en,es}/ · utils/  # hooks, domain types, i18n dictionaries, utilities
 ```
 
 > 🔎 **Important configuration detail:** in `config/env.ts` **each endpoint has its own environment variable** (`NEXT_PUBLIC_FARMS_PARSER_URL`, `NEXT_PUBLIC_POLYGON_VALIDATION_URL`, `NEXT_PUBLIC_LAYER_ANALYSIS_URL`, …), each falling back to `${NEXT_PUBLIC_API_URL}/...`. In other words, **each module can point to a different backend**. In production, placeholders (`__NEXT_PUBLIC_API_URL__`) are used and replaced at container runtime — it is not pure build-time (see `docs/nextjs_production_start.md`).
+
+#### Colors, fields and keyboard focus
+
+A component that sets no style of its own already has Monbo's look, because the theme (`config/theme.ts`) gives it. The rules are in the `interface-style` spec (`openspec/specs/interface-style/spec.md`).
+
+**Color roles.** Blue operates: buttons, links, fields, checks and chosen options. Green reports: progress, completed stages, good states and the brand, which includes the chosen country. Red is for errors and destructive actions. The results (`RESULT_COLORS`) and the maps (`config/mapStyles.ts`) keep their own colors.
+
+**Where a color lives.** `MONBO_COLORS` (`config/colors.ts`) defines every color the start page and the flow share. `theme.palette.landing` (start page) and `FLOW_COLORS` (`components/page/flow/flowStyles.ts`) keep their own names and read the shared values from it, so the same color can have two names (`landing.blueTint` is `FLOW_COLORS.blue50`). Change a shared value only in `colors.ts`; a color that only one of them uses stays there.
+
+**What the theme gives:**
+
+- `primary` is the blue `#0d64a0`, `text.primary` the ink `#0b2545` and `text.secondary` the muted `#546a80`. Each has at least 4.5:1 contrast on the app's light backgrounds (`config/theme.test.tsx`, which also fails on the old `#03689E` and `#3A3541` outside the PDF).
+- Every outlined field has a white background, 10 px corners, a border that turns blue on focus, and red for an error, also while focused. A box drawn by hand to match a field uses `MONBO_COLORS.fieldLine` and `FIELD_RADIUS` (from `theme.ts`), as the considerations' preview in `LayerForm.tsx` does.
+- A disabled button, filled or outlined, has muted text on the hairline color (`line`).
+
+**Keyboard focus** is one ring: 3 px, blue, only for `:focus-visible` (or MUI's `Mui-focusVisible`), never for a click. MUI's focus pulse is hidden; the click's ripple stays. A text field shows its blue border instead. What Google Maps draws inside `.gm-style` keeps Google's own focus. A MUI control, a native link or button, and an element with `tabindex="0"` get the ring with no code; `config/focusRing.ts` has the variants for the cases the theme can't know:
+
+| Constant | Use it when |
+|---|---|
+| `FOCUS_RING` | a control the theme rings on the inside needs the ring outside, such as a checkbox with almost no padding |
+| `FOCUS_RING_INSET` | the container would cut the ring, or the ring would sit on a photo |
+| `FOCUS_RING_ON_DARK` | spread it on the root of a dark surface: every ring inside turns white (the start page's header and hero, and the flow header). A menu opened from there is drawn on the page, so its ring is blue |
 
 ---
 
@@ -410,6 +434,7 @@ Trace a single farm through the whole pipeline to internalize §2.2 and §2.3 �
 - 📄 **Row 3 of an uploaded Excel is never read.** It is the template's example row, so the reader drops it by position, even when it is empty or holds a farm; the farms go from row 4. A test Excel with a farm on row 3 loses that farm (with a warning when its production date is valid), and one with an empty row 3 keeps every farm from row 4. See "In the template and the Excel reader" in `docs/maps.md`.
 - 🗣️ **In Spanish the unit is a "parcela", never a "finca".** The Spanish interface, the in-app methodology (`src/content/documentation/es/`), the template's coordinates header ("Coordenadas parcela") and the Spanish example files (`ejemplo-parcelas-*`) say "parcela", the EUDR's own Spanish word; English keeps "farm", and code identifiers (`farm`, `farmId`, `manualFarm`) don't change. `src/locales/locales.test.ts` fails on "finca" in any `es/` locale and `utils/documentation.test.ts` on "finca" in the Spanish documentation. The Excel reader still accepts the old header "Coordenadas finca" (see "How farms come in" in `docs/architecture.md`).
 - 🔠 **A font size off the scale fails `pnpm test`.** `config/typeScale.test.ts` scans every `fontSize` and `font:` shorthand in `apps/web/src` (except the PDF report in `utils/report/` and the tests) and accepts only the six sizes of `config/typeScale.ts`. Use `FONT_SIZE` or a theme variant; size an illustration with `width`/`height`, not `fontSize`.
+- ⌨️ **A component with its own `outline` fails `pnpm test`.** `config/focusRing.test.tsx` scans `apps/web/src` (same exceptions as the font sizes) and names the file. Use the constants of `config/focusRing.ts` (see "Colors, fields and keyboard focus" in §3.3). The two exceptions are listed in the test: `StepCard.tsx`, where the card shows the ring for its button, and `CategoryForm.tsx`, where the outline marks the chosen color and not the focus.
 
 ### 4.8 Trying the layers admin locally
 
