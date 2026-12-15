@@ -15,7 +15,6 @@ import {
   STAGE_CARD,
   stagePageBackground,
 } from "@/components/page/flow/flowStyles";
-import { FIELD } from "@/components/reusable/inputs/fieldStyles";
 import { localizedPath } from "@/utils/languageChange";
 
 export const AdminLoginPageContent: React.FC = () => {
@@ -132,7 +131,6 @@ export const AdminLoginPageContent: React.FC = () => {
           onChange={(e) => setPasskey(e.target.value)}
           autoFocus
           fullWidth
-          sx={FIELD}
         />
         {error && (
           <Alert severity="error" sx={{ borderRadius: "10px" }}>

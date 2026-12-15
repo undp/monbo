@@ -129,10 +129,7 @@ export const MainNavigation: React.FC = () => {
               textDecoration: "none",
               transition: "opacity .15s, background-color .15s",
               "&:hover": { opacity: 1, backgroundColor: "rgba(127,160,190,.12)" },
-              "&:focus-visible": {
-                outline: "2px solid currentColor",
-                outlineOffset: 2,
-              },
+              "&:focus-visible": { opacity: 1 },
               ...(current &&
                 (startPage
                   ? { backgroundColor: "rgba(255,255,255,.12)" }

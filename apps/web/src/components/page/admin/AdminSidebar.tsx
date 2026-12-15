@@ -31,7 +31,6 @@ const ITEM = {
   textDecoration: "none",
   justifyContent: "flex-start",
   "&:hover": { backgroundColor: FLOW_COLORS.blue25 },
-  "&:focus-visible": { outline: `2px solid ${FLOW_COLORS.blue}`, outlineOffset: 2 },
 } as const;
 
 /**

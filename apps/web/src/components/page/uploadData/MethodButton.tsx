@@ -56,7 +56,6 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         "& .method-title": { color: FLOW_COLORS.ink },
         "& .method-description": { color: FLOW_COLORS.muted },
         "&:hover": { borderColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.blueLine },
-        "&.Mui-focusVisible": { outline: `2px solid ${FLOW_COLORS.blue}`, outlineOffset: 2 },
       }}
     >
       <Box

@@ -1,45 +1,46 @@
 import { keyframes } from "@mui/material/styles";
+import { MONBO_COLORS } from "@/config/colors";
 
 // Shared look of the flow header and the next-stage card (mockup v2).
 
 export const FLOW_COLORS = {
   /** Light green: completed stages and bars, on the dark header. */
-  leaf: "#5cc08a",
-  leafInk: "#06301f",
+  leaf: MONBO_COLORS.leafLight,
+  leafInk: MONBO_COLORS.onLeafLight,
   /** Dark green: section icons, on light backgrounds (they need 3:1). */
-  leafDark: "#2f8f5e",
+  leafDark: MONBO_COLORS.leaf,
   /**
    * The page eyebrow's 12 px text: 5.27:1 on white, 5.01:1 on the page background,
    * 4.98:1 on `blue25` and 4.82:1 on mint.
    */
   eyebrow: "#267a50",
-  mint: "#eef7f1",
-  forestInk: "#0e3b30",
-  white: "#ffffff",
+  mint: MONBO_COLORS.mint,
+  forestInk: MONBO_COLORS.forest,
+  white: MONBO_COLORS.white,
   /** Stage pages: blue accents, ink texts, hairlines and the page background. */
-  blue: "#0d64a0",
-  blue50: "#e8f1fa",
+  blue: MONBO_COLORS.blue,
+  blue50: MONBO_COLORS.blueTint,
   blue25: "#f4f9fd",
-  ink: "#0b2545",
-  ink2: "#3d5873",
+  ink: MONBO_COLORS.ink,
+  ink2: MONBO_COLORS.inkSecondary,
   /** Secondary text: 5.60:1 on white, 4.90:1 on `blue50`, the tightest it is drawn on. */
-  muted: "#546a80",
-  line: "#e2ecf5",
+  muted: MONBO_COLORS.muted,
+  line: MONBO_COLORS.line,
   /** A primary button's hover. */
-  blueDark: "#0a4f7e",
+  blueDark: MONBO_COLORS.blueDark,
   /** A hovered card's border, between the hairline and the blue. */
   blueLine: "#b9d3e8",
   /** A field's or a framed button's border: 1.74:1 on white, as MUI's default. */
-  fieldLine: "#b6c6d6",
-  fieldLineHover: "#8aa3bb",
-  pageBackground: "#f6faf8",
+  fieldLine: MONBO_COLORS.fieldLine,
+  fieldLineHover: MONBO_COLORS.fieldLineHover,
+  pageBackground: MONBO_COLORS.pageBackground,
   /** "Listo" text: 4.69:1 on `okBackground`. */
   ok: "#1e7a45",
   okBackground: "#e3f4ea",
   /** The overlap warning text: 6.00:1 on `warnBackground`. */
   warn: "#8a4d00",
   warnBackground: "#fff1dc",
-  bad: "#b83227",
+  bad: MONBO_COLORS.bad,
   badBackground: "#fdeceb",
 } as const;
 

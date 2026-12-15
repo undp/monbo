@@ -42,7 +42,6 @@ export const CountryPill: React.FC<CountryPillProps> = ({ code, name, selected, 
         "&:hover": selected
           ? {}
           : { backgroundColor: colors.mint, "& path": { fill: colors.leaf } },
-        "&:focus-visible": { outline: `3px solid ${colors.blue}`, outlineOffset: 2 },
       }}
     >
       {shape && (

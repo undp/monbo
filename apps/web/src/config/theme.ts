@@ -1,5 +1,10 @@
 "use client";
+import { outlinedInputClasses } from "@mui/material/OutlinedInput";
 import { alpha, createTheme } from "@mui/material/styles";
+import { MONBO_COLORS } from "./colors";
+import { FOCUS_RING, FOCUS_RING_INSET } from "./focusRing";
+
+const NOTCH = `.${outlinedInputClasses.notchedOutline}`;
 
 interface CategoryColors {
   main: string;
@@ -76,39 +81,40 @@ declare module "@mui/material/styles" {
 const theme = createTheme({
   palette: {
     primary: {
-      main: "#03689E",
+      main: MONBO_COLORS.blue,
+      dark: MONBO_COLORS.blueDark,
     },
     background: {
       default: "#F9F9F9",
     },
     text: {
-      primary: "#3A3541",
-      secondary: "#667085",
+      primary: MONBO_COLORS.ink,
+      secondary: MONBO_COLORS.muted,
     },
     result: RESULT_COLORS,
     landing: {
       navy: "#0a2440",
       // The hero gradient's middle stop, between navy and forest
       navyForest: "#0c2f3b",
-      forest: "#0e3b30",
-      leaf: "#2f8f5e",
-      leafLight: "#5cc08a",
+      forest: MONBO_COLORS.forest,
+      leaf: MONBO_COLORS.leaf,
+      leafLight: MONBO_COLORS.leafLight,
       // Text on leafLight, and the hero's eyebrow over the dark gradient
-      onLeafLight: "#06301f",
+      onLeafLight: MONBO_COLORS.onLeafLight,
       eyebrow: "#9fd8b6",
-      mint: "#eef7f1",
+      mint: MONBO_COLORS.mint,
       mintStrong: "#d6ecdf",
-      ink: "#0b2545",
-      inkSecondary: "#3d5873",
-      muted: "#546a80",
-      line: "#e2ecf5",
-      fieldLine: "#b6c6d6",
-      blue: "#0d64a0",
-      blueDark: "#0a4f7e",
-      blueTint: "#e8f1fa",
-      background: "#f6faf8",
+      ink: MONBO_COLORS.ink,
+      inkSecondary: MONBO_COLORS.inkSecondary,
+      muted: MONBO_COLORS.muted,
+      line: MONBO_COLORS.line,
+      fieldLine: MONBO_COLORS.fieldLine,
+      blue: MONBO_COLORS.blue,
+      blueDark: MONBO_COLORS.blueDark,
+      blueTint: MONBO_COLORS.blueTint,
+      background: MONBO_COLORS.pageBackground,
       // Country silhouettes in the start bar, before they are chosen
-      silhouette: "#8aa3bb",
+      silhouette: MONBO_COLORS.fieldLineHover,
       categories: {
         deforestation: { main: "#1f6e45", tint: "#e5f3ea" },
         protectedAreas: { main: "#0b646c", tint: "#e0f2f3" },
@@ -128,7 +134,19 @@ const theme = createTheme({
           fontWeight: 600,
           boxShadow: "none",
           "&:hover": { boxShadow: "none" },
+          "&:active, &.Mui-focusVisible": { boxShadow: "none" },
+          "&.Mui-disabled": { color: MONBO_COLORS.muted },
+          // A centered spinner replaces the label
+          "&.MuiButton-loading.MuiButton-loadingPositionCenter": { color: "transparent" },
           variants: [
+            {
+              props: { variant: "contained" },
+              style: { "&.Mui-disabled": { backgroundColor: MONBO_COLORS.line } },
+            },
+            {
+              props: { variant: "outlined" },
+              style: { "&.Mui-disabled": { borderColor: MONBO_COLORS.line } },
+            },
             {
               props: { variant: "contained", color: "primary" },
               style: {
@@ -154,8 +172,42 @@ const theme = createTheme({
             },
           ],
         }),
+        loadingIndicator: { color: MONBO_COLORS.muted },
       },
     },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 10,
+          backgroundColor: MONBO_COLORS.white,
+          [`& ${NOTCH}`]: { borderColor: MONBO_COLORS.fieldLine },
+          [`&:hover ${NOTCH}`]: { borderColor: MONBO_COLORS.fieldLineHover },
+          [`&.${outlinedInputClasses.focused} ${NOTCH}`]: { borderColor: MONBO_COLORS.blue },
+          // An error stays red, also while focused
+          [`&.${outlinedInputClasses.error} ${NOTCH}`]: { borderColor: MONBO_COLORS.bad },
+          [`&.${outlinedInputClasses.disabled} ${NOTCH}`]: { borderColor: MONBO_COLORS.fieldLine },
+        },
+      },
+    },
+    MuiFormLabel: { styleOverrides: { root: { "&.Mui-error": { color: MONBO_COLORS.bad } } } },
+    MuiFormHelperText: { styleOverrides: { root: { "&.Mui-error": { color: MONBO_COLORS.bad } } } },
+    MuiCssBaseline: {
+      styleOverrides: {
+        "a:focus-visible, button:focus-visible, summary:focus-visible": FOCUS_RING,
+        // `:where` keeps this under MUI's reset of an input's focus outline, so a Select keeps
+        // its border as its focus. tabindex="-1" (dialog containers) is left out on purpose.
+        ':where([tabindex="0"]):focus-visible': FOCUS_RING,
+      },
+    },
+    MuiButtonBase: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING } } },
+    MuiLink: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING } } },
+    MuiMenuItem: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiTab: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiAccordionSummary: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiToggleButton: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiCheckbox: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiRadio: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
   },
   typography: {
     fontFamily: "var(--font-roboto)",

@@ -5,6 +5,7 @@ import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
 import { useTranslation } from "react-i18next";
 import { DevEnvWarning } from "@/components/reusable/DevEnvWarning";
 import { SHOW_TESTING_ENVIRONMENT_WARNING } from "@/config/env";
+import { FOCUS_RING_ON_DARK } from "@/config/focusRing";
 import { FlowStepper } from "./FlowStepper";
 import {
   FLOW_COLORS,
@@ -24,6 +25,7 @@ export const FlowHeader: React.FC = () => {
       component="section"
       sx={{
         color: FLOW_COLORS.white,
+        ...FOCUS_RING_ON_DARK,
         background: flowHeaderBackground,
         paddingTop: { xs: 2, md: 2.75 },
         paddingBottom: { xs: 2.5, md: 3.25 },

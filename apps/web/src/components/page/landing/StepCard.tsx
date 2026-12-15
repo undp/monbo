@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, useTheme } from "@mui/material";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -72,10 +73,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         transition: "translate .18s, border-color .18s",
         ...(onOpen && {
           "&:hover": { translate: "0 -3px", borderColor: colors.mintStrong },
-          "&:has(.step-open:focus-visible)": {
-            outline: `3px solid ${colors.blue}`,
-            outlineOffset: 2,
-          },
+          "&:has(.step-open:focus-visible)": FOCUS_RING_INSET,
         }),
       }}
     >
@@ -137,6 +135,8 @@ export const StepCard: React.FC<StepCardProps> = ({
             sx={{
               all: "unset",
               cursor: "pointer",
+              // The card shows the ring for it, not twice
+              "&:focus-visible": { outline: "none" },
               "&::after": {
                 content: '""',
                 position: "absolute",

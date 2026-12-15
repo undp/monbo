@@ -266,6 +266,24 @@ describe("LandingPageContent", () => {
     for (const [duration, delay] of timings) expect(duration + delay).toBeLessThan(0.4);
   });
 
+  it("draws the focus ring in white on the hero and in blue on the step cards", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const ringOf = (element: Element) =>
+      getComputedStyle(element).getPropertyValue("--monbo-focus-ring");
+    expect(ringOf(screen.getByRole("link", { name: /Cómo funciona/ }))).toBe("#ffffff");
+    expect(ringOf(stepButton("Valida tus polígonos"))).toBe("");
+  });
+
+  it("rings a step card inside its edge when its button has the focus", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const rules = rulesOf(screen.getByTestId("step-1"));
+    expect(rules).toMatch(
+      /:has\(\.step-open:focus-visible\)\{outline:3px solid var\(--monbo-focus-ring, #0d64a0\);outline-offset:-3px/
+    );
+  });
+
   it("skips the entrance under reduced motion", async () => {
     await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
 

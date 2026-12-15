@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import { DevEnvWarning } from "@/components/reusable/DevEnvWarning";
 import { SHOW_TESTING_ENVIRONMENT_WARNING } from "@/config/env";
+import { FOCUS_RING_ON_DARK } from "@/config/focusRing";
 import { localizedPath } from "@/utils/languageChange";
 
 // A screen wide and tall enough for a larger title, where the hero has height to spare.
@@ -36,6 +37,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
         position: "relative",
         overflow: "hidden",
         color: "common.white",
+        ...FOCUS_RING_ON_DARK,
         // Grows into the screen's spare height, its content centered in it.
         flex: "1 0 auto",
         display: "flex",

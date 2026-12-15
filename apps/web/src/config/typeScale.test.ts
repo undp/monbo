@@ -1,25 +1,10 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SRC, sourceFiles } from "@/test/sourceFiles";
 import { offendingFontSizes } from "@/test/typeScaleScan";
 
 const SWEPT_PATHS = ["."];
-
-const EXCLUDED = ["utils/report", "test"];
-
-const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-const isSource = (file: string) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file);
-
-const isExcluded = (srcPath: string) =>
-  EXCLUDED.some((excluded) => srcPath === excluded || srcPath.startsWith(`${excluded}/`));
-
-const sourceFiles = (path: string): string[] => {
-  if (isExcluded(relative(SRC, path).split("\\").join("/"))) return [];
-  if (!statSync(path).isDirectory()) return isSource(path) ? [path] : [];
-  return readdirSync(path).flatMap((entry) => sourceFiles(join(path, entry)));
-};
 
 const offendersIn = (srcPath: string, source: string) =>
   offendingFontSizes(source).map(({ line, value }) => `${srcPath}:${line} ${value}`);

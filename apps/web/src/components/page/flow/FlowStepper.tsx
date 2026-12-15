@@ -209,7 +209,6 @@ export const FlowStepper: React.FC = () => {
                         "&:hover, &.Mui-focusVisible": {
                           backgroundColor: "rgba(255, 255, 255, 0.07)",
                         },
-                        "&.Mui-focusVisible": { outline: "2px solid rgba(255, 255, 255, 0.6)" },
                       }}
                     >
                       {content}
