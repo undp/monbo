@@ -1,8 +1,8 @@
 ## [Unreleased]
 
-## [3.0.0] - 2026-12-15
+## [2.1.0] - 2026-12-15
 
-A major version because it breaks compatibility with 2.0.1: the analysis routes move to `/layer_analysis` without aliases, the stage 2 pages change URL, `GET /maps` drops two fields and the deforestation threshold goes from 2 % to 0 %. It brings per-country layer categories, the EUDR report (undp/monbo#192), per-country upload fields (undp/monbo#236) and the design review of December 2026.
+It changes things that 2.0.1 users or API callers may depend on: the analysis routes move to `/layer_analysis` without aliases, the stage 2 pages change URL, `GET /maps` drops two fields and the deforestation threshold goes from 2 % to 0 %. It brings per-country layer categories, the EUDR report (undp/monbo#192), per-country upload fields (undp/monbo#236) and the design review of December 2026.
 
 Read the entries marked **Breaking**, **Numbers** and **Contract** before deploying. In the EUDR entries, the unit (EUDR-1 to EUDR-14) is named. On each environment's layer share, run `tools/layers-ops/layers-ops.sh <env> texts` **before** the deploy and `periods` after it (`docs/suggested_deployment.md`)
 
