@@ -4,7 +4,14 @@ import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { FarmData, FarmOrigin, ImportedFile } from "@/interfaces/Farm";
 import type { CountryFile } from "@/utils/countryFiles";
-import { COORDINATE_COLUMNS, loadExcelFileFarmsData } from "@/utils/excel";
+import {
+  COORDINATE_COLUMNS,
+  EmptyExcelError,
+  EmptyFirstSheetError,
+  loadExcelFileFarmsData,
+  type LoadExcelFileOptions,
+  type LoadExcelFileReturn,
+} from "@/utils/excel";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
   AS_TEXT,
@@ -115,21 +122,50 @@ interface ReadContext {
 let lastKey = 0;
 export const newSourceKey = () => `source-${++lastKey}`;
 
+const unreadableReason = (error: unknown, t: ReadContext["t"]): string => {
+  if (error instanceof EmptyExcelError) return t("common:parseFileError:emptyFile");
+  if (error instanceof EmptyFirstSheetError)
+    return t("common:parseFileError:emptyFirstSheet");
+  return t("common:parseFileError:unreadableFile");
+};
+
+/** The Excel's farms, or the reason it can't be read as its only problem. */
+const loadExcel = async (
+  file: File,
+  { t, language, selectedCountry, fields }: ReadContext,
+  options: Pick<LoadExcelFileOptions, "variant" | "ignoredColumns">
+): Promise<LoadExcelFileReturn & { readErrors: string[] }> => {
+  try {
+    const loaded = await loadExcelFileFarmsData(file, t, language, selectedCountry, {
+      fields,
+      ...options,
+    });
+    return { ...loaded, readErrors: [] };
+  } catch (error) {
+    console.error(error);
+    return {
+      data: [],
+      errorMessages: [],
+      fileErrors: [],
+      rowProblems: [],
+      rowsWithCoordinates: 0,
+      rowNumbers: [],
+      notices: [],
+      readErrors: [unreadableReason(error, t)],
+    };
+  }
+};
+
 /** The Excel template's farms, with their coordinates in a cell. An Excel without
  * any coordinates is meant to be joined to a geo file (option 3, which the step
  * offers): name it instead of listing a missing coordinate for every row. */
 export const readExcelSource = async (
   file: File,
-  { t, language, selectedCountry, fields }: ReadContext
+  context: ReadContext
 ): Promise<ExcelSource> => {
-  const { data, rowProblems, fileErrors, rowNumbers, notices } =
-    await loadExcelFileFarmsData(
-    file,
-    t,
-    language,
-    selectedCountry,
-    { fields, variant: "coordinates" }
-  );
+  const { t, selectedCountry, fields } = context;
+  const { data, rowProblems, fileErrors, readErrors, rowNumbers, notices } =
+    await loadExcel(file, context, { variant: "coordinates" });
   const hasNoCoordinates =
     data.length > 0 && data.every((row) => !row.farmCoordinates);
   return {
@@ -143,7 +179,7 @@ export const readExcelSource = async (
     rows: data,
     errorMessages: hasNoCoordinates
       ? [t("common:farmsUpload:excelWithoutCoordinates", { name: file.name, ...AS_TEXT })]
-      : fileErrors,
+      : [...readErrors, ...fileErrors],
     missingColumnErrors: hasNoCoordinates ? [] : fileErrors,
     rowProblems: hasNoCoordinates ? data.map(() => NO_ROW_PROBLEMS) : rowProblems,
     withoutCoordinates: hasNoCoordinates,
@@ -234,23 +270,22 @@ export const readFileSource = (file: File, context: ReadContext) =>
 export const attachExcel = async (
   source: GeoSource,
   file: File,
-  { t, language, selectedCountry, fields }: ReadContext
+  context: ReadContext
 ): Promise<GeoSource> => {
   if (!source.geoFile) return source;
+  const { t, language, selectedCountry, fields } = context;
   const {
     data,
     errorMessages,
     fileErrors,
+    readErrors,
     rowsWithCoordinates,
     rowNumbers,
     notices,
-  } = await loadExcelFileFarmsData(
-    file,
-    t,
-    language,
-    selectedCountry,
-    { fields, variant: "geo", ignoredColumns: COORDINATE_COLUMNS }
-  );
+  } = await loadExcel(file, context, {
+    variant: "geo",
+    ignoredColumns: COORDINATE_COLUMNS,
+  });
   const rejection =
     rowsWithCoordinates > 0
       ? [
@@ -258,7 +293,7 @@ export const attachExcel = async (
             count: rowsWithCoordinates,
           }),
         ]
-      : errorMessages;
+      : [...readErrors, ...errorMessages];
   if (rejection.length > 0) {
     return {
       ...source,

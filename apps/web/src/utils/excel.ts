@@ -248,15 +248,20 @@ export const readExcel = async (file: File): Promise<XLSX.WorkBook> => {
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = (event) => {
-      const binaryStr = event.target?.result;
-      const workbook = XLSX.read(binaryStr, {
-        type: "binary",
-        cellDates: true,
-        raw: true, // To prevent type conversion
-        cellText: true, // To get raw text values
-      });
+      // This runs in an event, outside the promise: an exception must be passed on
+      try {
+        const binaryStr = event.target?.result;
+        const workbook = XLSX.read(binaryStr, {
+          type: "binary",
+          cellDates: true,
+          raw: true, // To prevent type conversion
+          cellText: true, // To get raw text values
+        });
 
-      resolve(workbook);
+        resolve(workbook);
+      } catch (error) {
+        reject(error);
+      }
     };
     reader.onerror = (event) => {
       reject(event);
@@ -744,6 +749,19 @@ export const validateRows = ({
 export const validateData = (params: ValidateDataParams): string[] =>
   validateRows(params).flat();
 
+/** No sheet of the Excel has text in any cell. */
+export class EmptyExcelError extends Error {}
+
+/** The first sheet, the only one read, has no text, but another one does. */
+export class EmptyFirstSheetError extends Error {}
+
+const isBlankSheet = (sheet: XLSX.WorkSheet): boolean =>
+  !sheet["!ref"] ||
+  Object.entries(sheet).every(
+    ([address, cell]) =>
+      address.startsWith("!") || String(cell?.v ?? "").trim() === ""
+  );
+
 // SheetJS numbers rows from 0 and the template's example is its row 3.
 const EXAMPLE_ROW_NUM = 2;
 
@@ -790,7 +808,7 @@ const parseExcelData = (
     header: 1,
   });
 
-  const headers = headersData[1] as string[];
+  const headers = (headersData[1] ?? []) as string[];
 
   // Get all data
   const dataSheet = removeFirstNRow(worksheet, 1);
@@ -819,7 +837,7 @@ const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
     )
   );
 
-interface LoadExcelFileReturn {
+export interface LoadExcelFileReturn {
   data: MappedData[];
   errorMessages: string[];
   /** What is wrong with each row of `data`, in the same order */
@@ -834,7 +852,7 @@ interface LoadExcelFileReturn {
   notices: string[];
 }
 
-interface LoadExcelFileOptions {
+export interface LoadExcelFileOptions {
   /** The selected country's upload fields; null when they couldn't be loaded, and
    * then only the core columns are required and no custom column is read. */
   fields?: readonly UploadField[] | null;
@@ -878,6 +896,10 @@ interface LoadExcelFileOptions {
  * - Validates mandatory fields of every row and returns any validation errors,
  *   by row
  *
+ * @throws {EmptyExcelError} If every sheet is blank
+ * @throws {EmptyFirstSheetError} If the first sheet is blank and another isn't
+ * @throws {Error} If the file can't be opened as an Excel
+ *
  * @example
  * const result = await loadExcelFileFarmsData(file, t, 'en', 'CO');
  * if (result.errorMessages.length > 0) {
@@ -900,6 +922,11 @@ export const loadExcelFileFarmsData = async (
 ): Promise<LoadExcelFileReturn> => {
   const excel = await readExcel(file);
   const worksheet = getSheetDataById(excel, 0);
+  if (isBlankSheet(worksheet)) {
+    throw Object.values(excel.Sheets).every(isBlankSheet)
+      ? new EmptyExcelError("Every sheet is empty")
+      : new EmptyFirstSheetError("The first sheet is empty");
+  }
   const { data, headers, rowNumbers, exampleRow } = parseExcelData(worksheet);
 
   // Create a mapping from Excel header to our internal key
