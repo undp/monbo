@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
@@ -575,6 +575,89 @@ describe("uploadSummary", () => {
     expect(
       uploadSummaryText({ farms: 5, polygons: 5, points: 0, sourcesWithProblems: 0 }, ctx.t)
     ).toBe("5 parcelas: 5 polígonos");
+  });
+});
+
+describe("an Excel that can't be read", () => {
+  const UNREADABLE =
+    "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña";
+  const EMPTY = "El archivo está vacío";
+  const damaged = () => {
+    const bytes = readTemplateFixture("es");
+    return toFile(bytes.slice(0, bytes.length / 2), "datos.xlsx");
+  };
+  const sheetOf = (rows: unknown[][]) => {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "Hoja1");
+    return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+  };
+  const placemark = () =>
+    geoFile("poligonos.kmz", {
+      format: "kmz",
+      features: [feature(1, { Name: "F-1" })],
+    });
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it.each([
+    ["damaged", damaged, UNREADABLE],
+    ["blank", () => sheetOf([]), EMPTY],
+    ["blank but for spaces", () => sheetOf([[" ", ""], [null, "  "], [], ["", " "]]), EMPTY],
+    ["of 0 bytes", () => toFile(new Uint8Array(), "datos.xlsx"), EMPTY],
+  ])("lists a file %s with its error", async (_, file, error) => {
+    const ctx = await context();
+    const source = await readFileSource(file(), ctx);
+
+    expect(source).toMatchObject({ kind: "excel", withoutCoordinates: false });
+    expect(sourceProblemLines(source)).toEqual([{ text: error, template: null }]);
+    expect(sourceRows(source)).toEqual([]);
+    expect(isUploadable(source)).toBe(false);
+
+    const [reread] = await rereadSources([source], { ...ctx, selectedCountry: "CO" });
+    expect(sourceErrors(reread)).toEqual([error]);
+  });
+
+  it("uses the English texts", async () => {
+    const ctx = { ...(await context()), ...(await createTestI18n("en")), language: "en" };
+    expect(sourceErrors(await readFileSource(damaged(), ctx))).toEqual([
+      "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a password",
+    ]);
+    expect(sourceErrors(await readFileSource(sheetOf([]), ctx))).toEqual(["The file is empty"]);
+  });
+
+  it.each([
+    ["damaged", damaged, UNREADABLE],
+    ["blank", () => sheetOf([]), EMPTY],
+  ])("rejects a %s Excel joined to a geo file, and takes a valid one after", async (_, file, error) => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(placemark(), file(), ctx);
+    expect(sourceProblemLines(source)).toEqual([{ text: error, template: null }]);
+    expect(isUploadable(source)).toBe(false);
+    expect(source.geoFile?.features).toHaveLength(1);
+
+    const joined = await attachExcel(
+      source,
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+    expect(sourceErrors(joined)).toEqual([]);
+    expect(isUploadable(joined)).toBe(true);
+  });
+
+  it("doesn't call the template with only its header rows empty", async () => {
+    const source = await readFileSource(excel([]), await context());
+    expect(sourceErrors(source)).toEqual([]);
+  });
+
+  it("reports the missing columns of a sheet with only a title", async () => {
+    const source = await readFileSource(sheetOf([["Mis parcelas"]]), await context());
+    expect(sourceErrors(source)).toContain("Falta la columna obligatoria «Tipo de cultivo».");
+    expect(sourceErrors(source)).not.toContain(EMPTY);
   });
 });
 

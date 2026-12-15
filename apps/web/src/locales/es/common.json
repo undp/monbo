@@ -88,6 +88,8 @@
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"
   },
   "parseFileError": {
+    "emptyFile": "El archivo está vacío",
+    "unreadableFile": "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña",
     "mandatoryDataMissing": "Falta dato obligatorio ({{header}}) en la fila {{row}}",
     "invalidCoordinatesFormat": "Formato de coordenadas inválido en la fila {{row}}",
     "invalidGeometryType": "Tipo de geometría inválido en la fila {{row}}",

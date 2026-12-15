@@ -248,15 +248,20 @@ export const readExcel = async (file: File): Promise<XLSX.WorkBook> => {
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = (event) => {
-      const binaryStr = event.target?.result;
-      const workbook = XLSX.read(binaryStr, {
-        type: "binary",
-        cellDates: true,
-        raw: true, // To prevent type conversion
-        cellText: true, // To get raw text values
-      });
+      // This runs in an event, outside the promise: an exception must be passed on
+      try {
+        const binaryStr = event.target?.result;
+        const workbook = XLSX.read(binaryStr, {
+          type: "binary",
+          cellDates: true,
+          raw: true, // To prevent type conversion
+          cellText: true, // To get raw text values
+        });
 
-      resolve(workbook);
+        resolve(workbook);
+      } catch (error) {
+        reject(error);
+      }
     };
     reader.onerror = (event) => {
       reject(event);
@@ -744,6 +749,12 @@ export const validateRows = ({
 export const validateData = (params: ValidateDataParams): string[] =>
   validateRows(params).flat();
 
+/** The Excel's first sheet has no text in any cell. */
+export class EmptyExcelError extends Error {}
+
+const isBlankCell = (cell: unknown) =>
+  cell === null || cell === undefined || String(cell).trim() === "";
+
 // SheetJS numbers rows from 0 and the template's example is its row 3.
 const EXAMPLE_ROW_NUM = 2;
 
@@ -769,6 +780,8 @@ const EXAMPLE_ROW_NUM = 2;
  * - Drops row 3 by its position, whatever it holds, and returns it as `exampleRow`
  * - Returns the rest as an array of records, each with its row in the file
  * - Headers are taken from row 2 specifically, rows 1 and 3 are ignored
+ *
+ * @throws {EmptyExcelError} If no cell of the worksheet has text
  */
 const parseExcelData = (
   worksheet: XLSX.WorkSheet
@@ -780,7 +793,7 @@ const parseExcelData = (
   /** Row 3, which is never read as a farm */
   exampleRow: Record<string, string> | null;
 } => {
-  if (!worksheet["!ref"]) throw new Error("Sheet is empty");
+  if (!worksheet["!ref"]) throw new EmptyExcelError("Sheet is empty");
   const { s: start, e: end } = XLSX.utils.decode_range(worksheet["!ref"]);
   const headersData = sheetToJson(worksheet, {
     range: XLSX.utils.encode_range({
@@ -788,15 +801,20 @@ const parseExcelData = (
       e: { r: 2, c: end.c },
     }),
     header: 1,
-  });
+  }) as unknown[][];
 
-  const headers = headersData[1] as string[];
+  const headers = (headersData[1] ?? []) as string[];
 
   // Get all data
   const dataSheet = removeFirstNRow(worksheet, 1);
   const rows = sheetToJson(dataSheet) as (Record<string, string> & {
     __rowNum__: number;
   })[];
+  if (
+    headersData.flat().every(isBlankCell) &&
+    rows.every((row) => Object.values(row).every(isBlankCell))
+  )
+    throw new EmptyExcelError("Sheet is empty");
   const farms = rows.filter((row) => row.__rowNum__ !== EXAMPLE_ROW_NUM);
   return {
     data: farms,
@@ -819,7 +837,7 @@ const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
     )
   );
 
-interface LoadExcelFileReturn {
+export interface LoadExcelFileReturn {
   data: MappedData[];
   errorMessages: string[];
   /** What is wrong with each row of `data`, in the same order */
@@ -834,7 +852,7 @@ interface LoadExcelFileReturn {
   notices: string[];
 }
 
-interface LoadExcelFileOptions {
+export interface LoadExcelFileOptions {
   /** The selected country's upload fields; null when they couldn't be loaded, and
    * then only the core columns are required and no custom column is read. */
   fields?: readonly UploadField[] | null;
@@ -877,6 +895,9 @@ interface LoadExcelFileOptions {
  *   country than the selected one
  * - Validates mandatory fields of every row and returns any validation errors,
  *   by row
+ *
+ * @throws {EmptyExcelError} If the first sheet is blank
+ * @throws {Error} If the file can't be opened as an Excel
  *
  * @example
  * const result = await loadExcelFileFarmsData(file, t, 'en', 'CO');
