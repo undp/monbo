@@ -65,8 +65,8 @@ Then, for each language:
    layer (GFW, TMF and MOCUPP) and press "Analizar".
 4. Press "Ir al reporte" in the step footer. The report page starts with every polygon
    and every layer selected: keep them.
-5. Wait for the preview to render, press "Descargar reporte", keep "PDF" and "Un PDF con
-   todo", and press "Descargar".
+5. Wait for the preview to render, press "Descargar reporte", keep "Un PDF con todo"
+   and press "Descargar".
 6. Save the file as `es/ejemplo-reporte.pdf` (or `en/example-report.pdf`).
 7. Check that page 2 is the summary, that no farm map has a satellite photo behind it
    (they show a plain dark green background) and that no page mentions Google Maps: the

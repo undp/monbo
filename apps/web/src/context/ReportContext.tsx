@@ -47,8 +47,9 @@ import type {
 
 // The report page's images and renders, shared by the preview and the downloads:
 // - every PDF renders in a worker (src/workers/reportPdf.worker.tsx);
-// - the preview renders only when asked for (`requestPreview`), for the choice of
-//   that moment; a later change of choice leaves it stale, not rendered again;
+// - the preview renders on `requestPreview` (the page asks for it once on entry,
+//   `useAutoReportPreview`, then the user does), for the choice of that moment; a
+//   later change of choice leaves it stale, not rendered again;
 // - a report that isn't large fetches its images once per selection, and once its
 //   preview is shown, pre-renders the complete report (with links, which the
 //   preview hides), so "Download" doesn't wait for a render. The downloads always
@@ -554,7 +555,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
   }, [selection]);
 
   useEffect(() => {
-    // Nothing renders until the user asks for it.
+    // Nothing renders until a preview is requested.
     const selection = requested;
     if (!selection) return;
     let active = true;

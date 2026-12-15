@@ -19,31 +19,27 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { formatNumber } from "@/utils/numbers";
 import { AS_TEXT } from "@/utils/asText";
 
-type Format = "combined" | "separated";
-const FORMATS: Format[] = ["combined", "separated"];
-
-type FileType = "pdf" | "geojson";
-const FILE_TYPES: FileType[] = ["pdf", "geojson"];
+type PdfFormat = "combined" | "separated";
+type Option = PdfFormat | "single" | "geojson";
 
 interface CardProps {
   title: string;
   description: string;
   checked: boolean;
-  /** A radio of a group; a fixed card (the only format) is not. */
-  radio?: { tabIndex: number; onSelect: () => void };
+  onSelect: () => void;
 }
 
-const FormatCard: React.FC<CardProps> = ({ title, description, checked, radio }) => (
+const FormatCard: React.FC<CardProps> = ({ title, description, checked, onSelect }) => (
   <Box
-    role={radio ? "radio" : undefined}
-    aria-checked={radio ? checked : undefined}
-    tabIndex={radio?.tabIndex}
+    role="radio"
+    aria-checked={checked}
+    tabIndex={checked ? 0 : -1}
     data-format-card
-    onClick={radio?.onSelect}
+    onClick={onSelect}
     onKeyDown={(event) => {
-      if (radio && (event.key === " " || event.key === "Enter")) {
+      if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
-        radio.onSelect();
+        onSelect();
       }
     }}
     sx={{
@@ -55,7 +51,7 @@ const FormatCard: React.FC<CardProps> = ({ title, description, checked, radio })
       border: "1.5px solid",
       borderColor: checked ? FLOW_COLORS.blue : FLOW_COLORS.line,
       backgroundColor: checked ? FLOW_COLORS.blue25 : FLOW_COLORS.white,
-      cursor: radio ? "pointer" : "default",
+      cursor: "pointer",
       outline: "none",
       "&:focus-visible": { boxShadow: `0 0 0 3px ${FLOW_COLORS.blue50}` },
     }}
@@ -82,9 +78,9 @@ interface Props {
 }
 
 /**
- * "Formato": the file type first (PDF or the choice's GeoJSON), then, only for a
- * PDF, how to split it. Several farms choose one PDF or a PDF per farm; one farm
- * has no choice; a large report is a ZIP only, and says why.
+ * "Formato": one list with everything that can be downloaded. Several farms choose
+ * one PDF, a PDF per farm or the GeoJSON; one farm, its PDF or the GeoJSON; a large
+ * report, the ZIP of a PDF per farm (and says why it is the only PDF) or the GeoJSON.
  */
 export const DownloadFormatModal: React.FC<Props> = ({
   isOpen,
@@ -105,15 +101,27 @@ export const DownloadFormatModal: React.FC<Props> = ({
   const { downloadCompleteReport, downloadSeparatedReports } = useReportDownload();
   const downloadGeoJson = useGeoJsonDownload();
   const [isDownloading, setIsDownloading] = useState(false);
-  const [fileType, setFileType] = useState<FileType>("pdf");
+  const [isGeoJson, setIsGeoJson] = useState(false);
 
   const single = selectedFarms.length === 1;
-  const format: Format = downloadType ?? "combined";
-  const setFormat = useCallback(
-    (value: Format) =>
-      setReportGenerationParams((prev) => ({ ...prev, downloadType: value })),
-    [setReportGenerationParams]
-  );
+  const format: PdfFormat = downloadType ?? "combined";
+  const pdfOptions: Option[] = isLarge
+    ? ["separated"]
+    : single
+      ? ["single"]
+      : ["combined", "separated"];
+  const options: Option[] = [...pdfOptions, "geojson"];
+  const option: Option = isGeoJson
+    ? "geojson"
+    : pdfOptions.length > 1
+      ? format
+      : pdfOptions[0];
+  const choose = (value: Option) => {
+    setIsGeoJson(value === "geojson");
+    // A report with one PDF option leaves the split chosen for several polygons
+    if (pdfOptions.length > 1 && (value === "combined" || value === "separated"))
+      setReportGenerationParams((prev) => ({ ...prev, downloadType: value }));
+  };
 
   const onDownloadPdf = useCallback(async () => {
     if (isLarge) {
@@ -174,108 +182,59 @@ export const DownloadFormatModal: React.FC<Props> = ({
     fields,
   ]);
 
-  // Arrow keys move a group's choice, and the focus with it (one Tab stop).
-  const onGroupKeyDown =
-    <T extends string>(
-      values: T[],
-      current: T,
-      choose: (value: T) => void
-    ) =>
-    (event: React.KeyboardEvent) => {
-      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
-        event.key as "ArrowDown"
-      ];
-      if (!step) return;
-      event.preventDefault();
-      const next = values[(values.indexOf(current) + step + values.length) % values.length];
-      choose(next);
-      const cards = event.currentTarget.querySelectorAll<HTMLElement>("[data-format-card]");
-      cards?.[values.indexOf(next)]?.focus();
-    };
+  // Arrow keys move the choice, and the focus with it (one Tab stop).
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+      event.key as "ArrowDown"
+    ];
+    if (!step) return;
+    event.preventDefault();
+    const next = (options.indexOf(option) + step + options.length) % options.length;
+    choose(options[next]);
+    event.currentTarget.querySelectorAll<HTMLElement>("[data-format-card]")[next]?.focus();
+  };
 
   const text = (key: string, options?: Record<string, unknown>) =>
     t(`reportGeneration:downloadFormatModal.${key}`, options);
+
+  const description = (value: Option) =>
+    value === "separated" && isLarge
+      ? text("large", { amount: formatNumber(farmCount) })
+      : text(`${value}.description`, value === "single" ? { id: selectedFarms[0].id, ...AS_TEXT } : {});
 
   return (
     <BaseModal
       isOpen={isOpen}
       handleClose={handleClose}
-      onAfterClose={() => setFileType("pdf")}
+      onAfterClose={() => setIsGeoJson(false)}
       title={text("title")}
       icon={<DownloadRoundedIcon />}
       maxWidth="sm"
       actions={
         <Button
           variant="contained"
-          onClick={() => (fileType === "geojson" ? onDownloadGeoJson() : onDownloadPdf())}
+          onClick={() => (isGeoJson ? onDownloadGeoJson() : onDownloadPdf())}
           loading={isDownloading}
         >
           {text("download")}
         </Button>
       }
     >
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <Box
-          role="radiogroup"
-          aria-label={text("fileType.title")}
-          onKeyDown={onGroupKeyDown(FILE_TYPES, fileType, setFileType)}
-          sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
-        >
-          {FILE_TYPES.map((value) => (
-            <FormatCard
-              key={value}
-              title={text(`fileType.${value}.title`)}
-              description={text(`fileType.${value}.description`)}
-              checked={fileType === value}
-              radio={{
-                tabIndex: fileType === value ? 0 : -1,
-                onSelect: () => setFileType(value),
-              }}
-            />
-          ))}
-        </Box>
-        {fileType === "pdf" && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-            {isLarge ? (
-              <FormatCard
-                title={text("separated.title")}
-                description={text("large", { amount: formatNumber(farmCount) })}
-                checked
-              />
-            ) : single ? (
-              <FormatCard
-                title={text("single.title")}
-                description={text("single.description", {
-                  id: selectedFarms[0].id,
-                  ...AS_TEXT,
-                })}
-                checked
-              />
-            ) : (
-              <Box
-                role="radiogroup"
-                aria-label={text("pdfOptions")}
-                onKeyDown={onGroupKeyDown(FORMATS, format, setFormat)}
-                sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
-              >
-                {FORMATS.map((value) => (
-                  <FormatCard
-                    key={value}
-                    title={text(`${value}.title`)}
-                    description={text(`${value}.description`, {
-                      amount: formatNumber(selectedFarms.length),
-                    })}
-                    checked={format === value}
-                    radio={{
-                      tabIndex: format === value ? 0 : -1,
-                      onSelect: () => setFormat(value),
-                    }}
-                  />
-                ))}
-              </Box>
-            )}
-          </Box>
-        )}
+      <Box
+        role="radiogroup"
+        aria-label={text("title")}
+        onKeyDown={onKeyDown}
+        sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}
+      >
+        {options.map((value) => (
+          <FormatCard
+            key={value}
+            title={text(`${value}.title`)}
+            description={description(value)}
+            checked={option === value}
+            onSelect={() => choose(value)}
+          />
+        ))}
       </Box>
     </BaseModal>
   );

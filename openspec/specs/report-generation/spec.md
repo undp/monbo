@@ -489,47 +489,45 @@ choice of the shown preview SHALL remove the notice.
 "Descargar reporte" SHALL be on whenever at least one polygon and one layer are ticked, with or
 without a preview, and with a stale one, except while a large report's ZIP is being built: it SHALL
 be off until that job ends or is cancelled. It SHALL always download the current choice. It SHALL
-open a modal titled "Formato" that asks, in this order:
+open a modal titled "Formato" with one list of radio cards, one per file the user can download, and
+no other question. The list depends on the report:
 
-1. **The file type:** two radio cards, "PDF" and "GeoJSON", with "PDF" chosen each time the modal
-   opens.
-2. **Only when "PDF" is chosen, the PDF's options,** which depend on the report:
-   - **several polygons, not large:** two radio cards, "Un PDF con todo" (one file with every
-     polygon) and "Un PDF por polígono" (a `.zip`), with the first one chosen the first time;
-   - **one polygon:** no choice, one card naming its PDF;
-   - **a large report:** only the ZIP, with the reason (see "Large reports are a ZIP with one PDF
-     per farm").
-   With "GeoJSON" chosen, no PDF option SHALL show.
+- **several polygons, not large:** "Un PDF con todo" (one file with every polygon), "Un PDF por
+  polígono" (a `.zip`) and "GeoJSON". The PDF card chosen the last time SHALL be chosen each time
+  the modal opens, "Un PDF con todo" the first time;
+- **one polygon:** "Un PDF", which names that polygon, and "GeoJSON", with "Un PDF" chosen each time
+  the modal opens;
+- **a large report:** "Un PDF por polígono", with the reason it is the only PDF (see "Large reports
+  are a ZIP with one PDF per farm"), and "GeoJSON", with the first one chosen each time the modal
+  opens.
 
-The modal SHALL have one action, "Descargar", which downloads the choice: the chosen PDF (for a
-large report, it closes the modal and builds the ZIP farm by farm, with its progress), or the
-GeoJSON of the ticked polygons, each with the finding and the result of every ticked layer, as the
-stage 2 GeoJSON export writes them; after the GeoJSON the modal closes. Each group of radio cards
-SHALL be a radio group operable with the keyboard, one Tab stop each.
+The modal SHALL have one action, "Descargar", which downloads the chosen card: the PDF (for a large
+report, it closes the modal and builds the ZIP farm by farm, with its progress), or the GeoJSON of
+the ticked polygons, each with the finding and the result of every ticked layer, as the stage 2
+GeoJSON export writes them; after the GeoJSON the modal closes. The cards SHALL be a single radio
+group operable with the keyboard, with one Tab stop.
 
 #### Scenario: Several polygons
 
 - **WHEN** 8 polygons are ticked and the user presses "Descargar reporte"
-- **THEN** the "Formato" modal offers "PDF" (chosen) and "GeoJSON", then "Un PDF con todo" and
-  "Un PDF por polígono", and one "Descargar" button
+- **THEN** the "Formato" modal offers exactly "Un PDF con todo" (chosen), "Un PDF por polígono" and
+  "GeoJSON", and one "Descargar" button
 
-#### Scenario: GeoJSON hides the PDF options
+#### Scenario: GeoJSON
 
-- **WHEN** the user chooses "GeoJSON" in the modal
-- **THEN** "Un PDF con todo" and "Un PDF por polígono" are no longer shown, and "Descargar" saves
-  the GeoJSON and closes the modal, without rendering a PDF
+- **WHEN** the user chooses "GeoJSON" in the modal and presses "Descargar"
+- **THEN** the GeoJSON is saved and the modal closes, without rendering a PDF
 
 #### Scenario: One polygon
 
 - **WHEN** only one polygon is ticked and the user presses "Descargar reporte"
-- **THEN** the modal offers "PDF" and "GeoJSON", and with "PDF" one card naming that polygon's PDF,
-  with no split choice
+- **THEN** the modal offers exactly "Un PDF" (chosen), which names that polygon, and "GeoJSON"
 
 #### Scenario: A large report
 
 - **WHEN** the ticked polygons and layers make a large report and the user presses "Descargar reporte"
-- **THEN** with "PDF" chosen the modal offers only the ZIP with one PDF per polygon and says why,
-  and "Descargar" closes the modal and starts the ZIP with its progress
+- **THEN** the modal offers exactly "Un PDF por polígono" (chosen), which says why it is the only
+  PDF, and "GeoJSON", and "Descargar" closes the modal and starts the ZIP with its progress
 
 #### Scenario: Download without a preview
 
@@ -548,8 +546,8 @@ SHALL be a radio group operable with the keyboard, one Tab stop each.
 
 #### Scenario: Keyboard
 
-- **WHEN** the focus is on the "PDF" card and the user presses the down arrow
-- **THEN** "GeoJSON" is chosen and focused, and the PDF options are hidden
+- **WHEN** the focus is on "Un PDF por polígono" and the user presses the down arrow
+- **THEN** "GeoJSON" is chosen and focused
 
 ### Requirement: The report's layer texts follow the UI language
 

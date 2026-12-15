@@ -114,29 +114,28 @@ beforeEach(() => {
   vi.mocked(useGeoJsonDownload).mockReturnValue(saveGeoJson);
 });
 
-const pdfOptions = () => screen.queryByRole("radiogroup", { name: "Opciones del PDF" });
+/** The modal's only list, as "title+description", with the chosen one. */
+const options = () => {
+  const radios = within(screen.getByRole("radiogroup")).getAllByRole("radio");
+  return {
+    radios,
+    texts: radios.map((radio) => radio.textContent),
+    checked: radios
+      .filter((radio) => radio.getAttribute("aria-checked") === "true")
+      .map((radio) => radio.textContent),
+  };
+};
+const ALL_IN_ONE = "Un PDF con todoUn archivo con todos los polígonos.";
+const PER_POLYGON = "Un PDF por polígonoSe descargan en un .zip.";
+const GEOJSON = "GeoJSONLos polígonos con sus resultados, para abrir en un SIG.";
 
 describe("DownloadFormatModal", () => {
-  it("asks the file type first, then the PDF's options, with one Descargar button", async () => {
+  it("offers the three downloads in one list, with one Descargar button", async () => {
     await renderModal();
 
     expect(screen.getByRole("dialog", { name: "Formato" })).toBeTruthy();
-    const fileType = screen.getByRole("radiogroup", { name: "Tipo de archivo" });
-    const types = within(fileType).getAllByRole("radio");
-    expect(types.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(types.map((radio) => radio.textContent)).toEqual([
-      "PDFEl reporte con la ficha y los mapas de cada polígono.",
-      "GeoJSONLos polígonos con sus resultados, para abrir en un SIG.",
-    ]);
-    const options = within(pdfOptions() as HTMLElement).getAllByRole("radio");
-    expect(options.map((radio) => radio.textContent)).toEqual([
-      "Un PDF con todoUn archivo con todos los polígonos.",
-      "Un PDF por polígonoSe descargan en un .zip.",
-    ]);
-    expect(options.map((radio) => radio.getAttribute("aria-checked"))).toEqual([
-      "true",
-      "false",
-    ]);
+    expect(options().texts).toEqual([ALL_IN_ONE, PER_POLYGON, GEOJSON]);
+    expect(options().checked).toEqual([ALL_IN_ONE]);
     const buttons = within(screen.getByRole("dialog")).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).not.toContain("Descargar PDF");
     expect(buttons.map((b) => b.textContent)).not.toContain("Descargar GeoJSON");
@@ -160,12 +159,12 @@ describe("DownloadFormatModal", () => {
     expect(download.downloadCompleteReport).not.toHaveBeenCalled();
   });
 
-  it("hides the PDF options with GeoJSON, saves it once and closes", async () => {
+  it("saves the GeoJSON once, without a PDF, and closes", async () => {
     await renderModal();
 
     fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
 
-    expect(pdfOptions()).toBeNull();
+    expect(options().checked).toEqual([GEOJSON]);
     fireEvent.click(button("Descargar"));
 
     expect(saveGeoJson).toHaveBeenCalledOnce();
@@ -174,31 +173,27 @@ describe("DownloadFormatModal", () => {
     expect(handleClose).toHaveBeenCalledOnce();
   });
 
-  it("moves the choice, and the focus, with the arrow keys in both groups", async () => {
+  it("moves the choice, and the focus, with the arrow keys through the whole list", async () => {
     await renderModal();
-    const fileType = within(screen.getByRole("radiogroup", { name: "Tipo de archivo" }));
-    const [pdf, geojson] = fileType.getAllByRole("radio");
-    const [combined, separated] = within(pdfOptions() as HTMLElement).getAllByRole("radio");
-    expect(combined.tabIndex).toBe(0);
-    expect(separated.tabIndex).toBe(-1);
-    expect(pdf.tabIndex).toBe(0);
-    expect(geojson.tabIndex).toBe(-1);
+    const { radios } = options();
+    const [combined, separated, geojson] = radios;
+    expect(radios.map(({ tabIndex }) => tabIndex)).toEqual([0, -1, -1]);
 
     fireEvent.keyDown(combined, { key: "ArrowDown" });
-
-    expect(separated.getAttribute("aria-checked")).toBe("true");
-    expect(separated.tabIndex).toBe(0);
+    expect(options().checked).toEqual([PER_POLYGON]);
     expect(document.activeElement).toBe(separated);
 
-    fireEvent.keyDown(pdf, { key: "ArrowDown" });
-
-    expect(geojson.getAttribute("aria-checked")).toBe("true");
-    expect(geojson.tabIndex).toBe(0);
+    fireEvent.keyDown(separated, { key: "ArrowDown" });
+    expect(options().checked).toEqual([GEOJSON]);
+    expect(radios.map(({ tabIndex }) => tabIndex)).toEqual([-1, -1, 0]);
     expect(document.activeElement).toBe(geojson);
-    expect(pdfOptions()).toBeNull();
+
+    fireEvent.keyDown(geojson, { key: "ArrowDown" });
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+    expect(document.activeElement).toBe(combined);
   });
 
-  it("starts on PDF each time it opens", async () => {
+  it("starts on a PDF each time it opens", async () => {
     const i18n = await createTestI18n("es");
     const ui = (isOpen: boolean) => (
       <I18nextProvider i18n={i18n}>
@@ -232,35 +227,33 @@ describe("DownloadFormatModal", () => {
     );
     const { rerender } = render(ui(true));
     fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
-    expect(pdfOptions()).toBeNull();
+    expect(options().checked).toEqual([GEOJSON]);
 
     rerender(ui(false));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     rerender(ui(true));
 
-    expect(
-      screen.getByRole("radio", { name: /^PDF/ }).getAttribute("aria-checked")
-    ).toBe("true");
-    expect(pdfOptions()).not.toBeNull();
+    expect(options().checked).toEqual([ALL_IN_ONE]);
   });
 
-  it("has no PDF split choice for one polygon", async () => {
+  it("offers one PDF and the GeoJSON for one polygon", async () => {
     await renderModal([farms[0]]);
 
-    expect(pdfOptions()).toBeNull();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByText("El reporte del polígono F01.")).toBeTruthy();
+    expect(options().texts).toEqual(["Un PDFEl reporte del polígono F01.", GEOJSON]);
+    expect(options().checked).toEqual(["Un PDFEl reporte del polígono F01."]);
 
     await act(async () => fireEvent.click(button("Descargar")));
     expect(download.downloadCompleteReport).toHaveBeenCalledOnce();
   });
 
-  it("offers only the ZIP of a large report, and says why", async () => {
+  it("offers the ZIP, and why it is the only PDF, and the GeoJSON for a large report", async () => {
     await renderModal(farms, true);
 
-    expect(pdfOptions()).toBeNull();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByText(/demasiado grande para un solo PDF/)).toBeTruthy();
+    expect(options().texts).toEqual([
+      expect.stringMatching(/^Un PDF por polígono.*demasiado grande para un solo PDF/),
+      GEOJSON,
+    ]);
+    expect(options().checked).toEqual([options().texts[0]]);
 
     fireEvent.click(button("Descargar"));
 
