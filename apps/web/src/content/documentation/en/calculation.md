@@ -86,7 +86,7 @@ The report and the tables round each percentage and, in some cases, write it wit
 - **> 99.9%**: the finding is below 100% but rounds to 100%.
 - **0%**: nothing of the farm is a finding.
 
-Under what is allowed, a farm without findings shows the part inside the layer: **100%** if it is entirely inside, **> 99.9%** if it is just short of it, and **> X%**, where X is 100% minus the threshold, if it is barely above that minimum. In the GeoJSON download, which always carries the part inside, **< X%** means the farm falls just short of it: it counts as a farm with findings.
+Under what is allowed, a farm without findings shows the part inside the layer: **100%** if it is entirely inside, **> 99.9%** if it is just short of it, and **> X%**, where X is 100% minus the threshold, if it is barely above that minimum. In the GeoJSON download, which always carries the part inside, **< X%** means the farm falls just short of it: it counts as a farm with findings. There, **0%** and **< 0.1%** mean that nothing, or almost nothing, of the farm is inside.
 :::
 
 :::details[More detail: holes, several parts and the layer's coordinates]

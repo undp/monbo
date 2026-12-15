@@ -218,8 +218,9 @@ export const layerResultColumns = (
             text: farmResult.findingText,
           };
         return {
-          // Through the finding, so a fully covered farm is 100 here too
-          cell: Number(((1 - farmResult.finding) * 100).toPrecision(12)),
+          // No finding: the whole farm, whatever rounding left it below 1
+          cell:
+            farmResult.finding === 0 ? 100 : Number((value * 100).toPrecision(12)),
           text: formatInsideShare(value, insideCategory.thresholdPercentage, language),
         };
       },

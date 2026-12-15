@@ -270,6 +270,25 @@ describe("MethodologyDocument categories", () => {
   );
 });
 
+describe("MethodologyDocument percentages", () => {
+  it.each([
+    ["es", "0% y < 0,1% indican que nada, o casi nada, de la parcela está dentro"],
+    ["en", "0% and < 0.1% mean that nothing, or almost nothing, of the farm is inside"],
+  ] as const)(
+    "says what a zero means in the GeoJSON column of what is allowed (%s)",
+    async (locale, meaning) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      const calculation = document.getElementById("calculation")!;
+      fireEvent.click(
+        within(calculation).getByRole("button", {
+          name: /^(Más detalle: cómo se escriben|More detail: how the percentages)/,
+        })
+      );
+      expect((calculation.textContent ?? "").replace(/\s+/g, " ")).toContain(meaning);
+    }
+  );
+});
+
 describe("MethodologyDocument layers by country", () => {
   it("shows a tab per country, sorted by name, with its silhouette", async () => {
     await renderDocument();

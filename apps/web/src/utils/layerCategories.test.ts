@@ -176,7 +176,7 @@ describe("layerResultColumns share", () => {
   it("is the part inside for a required category, the finding for the rest", async () => {
     const t = await tFor("es");
     const columns = layerResultColumns(
-      [makeMapResults(1, { A: 1, B: 0.82, C: null, D: 1 - 5e-11 }), makeMapResults(2, { A: 0.18 })],
+      [makeMapResults(1, { A: 1, B: 0.82, C: null, D: 1 - 5e-11, E: 4e-7 }), makeMapResults(2, { A: 0.18 })],
       [
         makeMap({ id: 1, alias: "UPRA", categoryId: "agricultural_frontier" }),
         makeMap({ id: 2, alias: "GFW" }),
@@ -193,6 +193,8 @@ describe("layerResultColumns share", () => {
     expect(required.share(farm("B"))).toEqual({ cell: 82, text: "82%" });
     // Fully covered but for the rounding of its pixels' slivers
     expect(required.share(farm("D"))).toEqual({ cell: 100, text: "100%" });
+    // Without the noise of subtracting twice (0.0000400000000012)
+    expect(required.share(farm("E"))).toEqual({ cell: 0.00004, text: "< 0,1%" });
     expect(required.share(farm("C"))).toEqual({ cell: "Sin dato", text: "Sin dato" });
     expect(avoid.share(farm("A"))).toEqual({ cell: 18, text: "18%" });
   });
