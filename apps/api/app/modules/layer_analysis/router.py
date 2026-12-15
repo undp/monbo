@@ -13,6 +13,8 @@ from starlette.concurrency import run_in_threadpool
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.models.maps import COUNTRY_CODE_PATTERN, CountryCode
 from app.modules.layer_analysis.helpers import (
+    TILE_GREEN,
+    TILE_RED,
     get_loss_area_fraction,
     get_tile,
 )
@@ -21,6 +23,7 @@ from app.modules.layers.store import is_layer
 from app.modules.maps.helpers import get_country_maps, get_map_by_id, require_country
 from app.modules.usage.tracking import note_usage
 from app.utils.farms import build_farm_geometry
+from app.utils.image_generation.constants import MapColors
 from app.utils.image_generation.errors import NoRasterDataOverlapError
 from app.utils.image_generation.MapImageGenerator import MapImageGenerator
 from app.utils.maps import get_map_raster_path
@@ -28,6 +31,12 @@ from app.utils.maps import get_map_raster_path
 from .models import AnalyzeBody, LayerResults
 
 router = APIRouter()
+
+
+def _is_allowed_layer(map_data: dict) -> bool:
+    """Whether the layer marks what is allowed: the web reads it the same way (an
+    enabled `required` category), so the pixels and the legend agree."""
+    return map_data.get("category_polarity") == "required"
 
 
 @router.post("/analyze", response_model=list[LayerResults])
@@ -126,7 +135,13 @@ async def serve_tile(
         raise HTTPException(status_code=404, detail="Map raster not found")
 
     try:
-        img = await get_tile(asset_path, z, x, y)
+        img = await get_tile(
+            asset_path,
+            z,
+            x,
+            y,
+            TILE_GREEN if _is_allowed_layer(map) else TILE_RED,
+        )
         img_io = BytesIO()
         img.save(img_io, format="PNG", compress_level=1)
         img_io.seek(0)
@@ -190,6 +205,9 @@ async def generate_image(
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Map raster not found")
 
+    layer_color = (
+        MapColors.ALLOWED if _is_allowed_layer(map_data) else MapColors.DEFORESTATION
+    )
     try:
         geom = shape(body.feature["geometry"])
         # Pass the radius only for Point geometries
@@ -199,12 +217,14 @@ async def generate_image(
                 raster_path,
                 body.pointRadiusMeters,
                 include_satelital_background=include_satelital_background,
+                layer_color=layer_color,
             )
         else:  # For Polygon or other geometries
             img = await MapImageGenerator.generate(
                 geom,
                 raster_path,
                 include_satelital_background=include_satelital_background,
+                layer_color=layer_color,
             )
     except NoRasterDataOverlapError as e:
         raise HTTPException(status_code=404, detail=str(e))

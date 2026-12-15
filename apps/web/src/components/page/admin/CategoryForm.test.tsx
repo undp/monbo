@@ -361,8 +361,9 @@ describe("CategoryPreview", () => {
     await renderPreview("required");
     expect(preview().getByText("Farm with 18% on 0-pixels")).toBeTruthy();
     expect(preview().queryByText("Farm with 18% on 1-pixels")).toBeNull();
-    // The classifier, not the caption, picks the chip: 18% outside is still flagged.
-    expect(preview().getByText("18% · Outside")).toBeTruthy();
+    // The chip reads as the app does, in each language: the share inside.
+    expect(preview().getByText("82% inside · Outside")).toBeTruthy();
+    expect(preview().getByText("82% dentro · Fuera")).toBeTruthy();
   });
 
   it("keeps the example above the threshold, and says when nothing can be flagged", async () => {

@@ -39,6 +39,22 @@ describe("findingRatio", () => {
   });
 });
 
+describe("a required farm covered but for rounding", () => {
+  it("has no finding and is ok even with a threshold of 0", () => {
+    expect(findingRatio(1 - 5e-12, "required")).toBe(0);
+    expect(classifyResult(1 - 5e-12, required(0), null)).toBe("ok");
+  });
+
+  it("flags a farm that is really outside, however little", () => {
+    expect(classifyResult(1 - 1e-9, required(0), null)).toBe("flagged");
+  });
+
+  it("never rounds an avoid result: a tiny loss stays a finding", () => {
+    expect(findingRatio(5e-12, "avoid")).toBe(5e-12);
+    expect(classifyResult(5e-12, avoid(0), null)).toBe("flagged");
+  });
+});
+
 describe("classifyResult", () => {
   it("flags an avoid result above the threshold and not one below it", () => {
     expect(classifyResult(0.05, avoid(2), null)).toBe("flagged");

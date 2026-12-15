@@ -151,7 +151,7 @@ describe("LayerResultsTable", () => {
     ).toEqual(["GFW", "TMF", "UPRA"]);
   });
 
-  it("shows the finding of a required category", async () => {
+  it("shows the share inside a required category's layer", async () => {
     await renderTable({
       farmsData: [makePolygonFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
@@ -159,7 +159,7 @@ describe("LayerResultsTable", () => {
       availableCategories: [frontier],
     });
 
-    expect(screen.getByText("18% del área · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.getByText("82% dentro · Fuera de la frontera agrícola")).toBeTruthy();
     expect(screen.getByText("Dentro de la frontera agrícola")).toBeTruthy();
   });
 
@@ -189,7 +189,7 @@ describe("LayerResultsTable", () => {
     );
 
     expect(screen.getByText("Agricultural frontier")).toBeTruthy();
-    expect(screen.getByText("18% of the area · Outside the agricultural frontier")).toBeTruthy();
+    expect(screen.getByText("82% inside · Outside the agricultural frontier")).toBeTruthy();
   });
 
   it("shows the ID, the producer and the comment before the layers", async () => {
@@ -223,7 +223,7 @@ describe("LayerResultsTable", () => {
     });
 
     expect(screen.getAllByText("Fuera de la frontera agrícola")).toHaveLength(1);
-    expect(screen.getByText("18% del área · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.getByText("82% dentro · Fuera de la frontera agrícola")).toBeTruthy();
     expect(screen.queryByText(/< 0,1/)).toBeNull();
   });
 

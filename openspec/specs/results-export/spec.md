@@ -83,7 +83,7 @@ An Excel export SHALL be readable as a farms file in the same language and for t
 
 ### Requirement: Layer results are exported by category and layer
 
-The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: the finding percentage and the result label. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Frontera agrícola · UPRA 2023 — % hallazgo" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the finding, which in the Excel SHALL be a numeric cell in percent, so it can be sorted and filtered the same in any language. The finding cell SHALL keep the finding's precision, dropping only floating-point noise (12 significant digits): a finding above 0 SHALL never be written as `0`, so the cell never contradicts a flagged label. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the finding as formatted text ("18%", "< 2%"). When two analysed layers would get the same header (the same category, acronym and period), each of their names SHALL end with " #<layer id>" ("Deforestación · MAATE #2 — % hallazgo"), so no column is repeated and no GeoJSON property is overwritten; the headers of layers that do not collide SHALL NOT change.
+The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: a percentage and the result label. The percentage SHALL be the finding for an `avoid` category or a layer without one, and the share of the farm inside the layer (`value`) for a `required` category, whatever the result's class, so a column means the same in every row. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Deforestación · GFW 2021–2023 — % hallazgo", "Frontera agrícola · UPRA 2023 — % dentro de la capa" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the percentage, which in the Excel SHALL be a numeric cell in percent, so it can be sorted and filtered the same in any language. The percentage cell SHALL keep its precision, dropping only floating-point noise (12 significant digits): a finding above 0 SHALL never be written as `0`, so the cell never contradicts a flagged label. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the percentage as formatted text ("18%", "< 2%"). When two analysed layers would get the same header (the same category, acronym and period), each of their names SHALL end with " #<layer id>" ("Deforestación · MAATE #2 — % hallazgo"), so no column is repeated and no GeoJSON property is overwritten; the headers of layers that do not collide SHALL NOT change.
 
 #### Scenario: English Excel
 
@@ -93,7 +93,7 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 #### Scenario: Spanish GeoJSON
 
 - **WHEN** the layer results are exported to GeoJSON with the interface in Spanish
-- **THEN** each feature has, per layer, a property for the finding percentage and one for the result, named in Spanish with the category and the layer
+- **THEN** each feature has, per layer, a property for the percentage and one for the result, named in Spanish with the category and the layer
 
 #### Scenario: Null result
 
@@ -103,7 +103,8 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 #### Scenario: Required category
 
 - **WHEN** a farm's result for a `required` layer with threshold 5 is `0.82`
-- **THEN** its finding cell is the number 18 and its result cell the category's flagged label
+- **THEN** its "% dentro de la capa" cell is the number 82 and its result cell the category's flagged label
+- **AND** a farm with a result of `1` has the number 100 and the category's ok label
 
 #### Scenario: Tiny finding over a 0 % threshold
 

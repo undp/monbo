@@ -345,7 +345,9 @@
   "layerResults": {
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % finding",
+    "insideHeader": "{{- name}} — % inside the layer",
     "resultHeader": "{{- name}} — Result",
+    "insideShare": "{{share}} inside",
     "notAssessable": "Not assessable at {{size}} m",
     "findingOfArea": "{{finding}} of the area",
     "sheetName": "Territorial analysis",

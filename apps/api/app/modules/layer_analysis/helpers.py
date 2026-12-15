@@ -47,9 +47,14 @@ def create_empty_tile():
     return img
 
 
-async def get_tile(tif_path, z, x, y):
-    """The z/x/y tile (256x256, RGBA) with the layer's loss pixels in red: each
-    tile pixel takes the source pixel under its centre (see `render_loss_mask`)."""
+TILE_RED = (255, 0, 0, 255)
+TILE_GREEN = (0, 200, 83, 255)
+
+
+async def get_tile(tif_path, z, x, y, color=TILE_RED):
+    """The z/x/y tile (256x256, RGBA) with the layer's loss pixels in `color` (red
+    unless told otherwise): each tile pixel takes the source pixel under its centre
+    (see `render_loss_mask`)."""
     try:
         bounds = tuple(mercantile.xy_bounds(x, y, z))
         # Off the event loop, on a raster kept open between requests.
@@ -61,10 +66,10 @@ async def get_tile(tif_path, z, x, y):
         if loss is None:  # the tile is outside the raster
             return create_empty_tile()
 
-        alpha = loss.astype(np.uint8) * 255
+        mask_data = loss.astype(np.uint8)
         rgba_data = np.zeros((256, 256, 4), dtype=np.uint8)
-        rgba_data[..., 0] = alpha  # red
-        rgba_data[..., 3] = alpha
+        for channel, value in enumerate(color):
+            rgba_data[..., channel] = mask_data * value
         return Image.fromarray(rgba_data, mode="RGBA")
     except Exception as e:
         print(f"Error generating tile: {e}")

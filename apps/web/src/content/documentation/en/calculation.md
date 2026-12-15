@@ -78,13 +78,15 @@ Each layer also has its own definitions and dates, so the same farm can have dif
 :::
 
 :::details[More detail: how the percentages are written]
-The report and the tables round each percentage and, in some cases, write it with a sign instead of the figure. Each text says whether the farm counts as having findings on that layer:
+The report and the tables round each percentage and, in some cases, write it with a sign instead of the figure. Under what to avoid, each text says whether the farm counts as having findings on that layer:
 
 - **< X%**, where X is the category's threshold: the finding is at the threshold or below it. The farm counts as without findings on that layer and the exact figure is not shown.
 - **> X%**: the finding is above the threshold but rounds to it. It counts as a finding.
 - **< 0.1%**: the category's threshold is 0 and the finding is above 0 but rounds to 0. It counts as a finding.
 - **> 99.9%**: the finding is below 100% but rounds to 100%.
 - **0%**: nothing of the farm is a finding.
+
+Under what is allowed, the part inside the layer is always shown: **100%** if the farm is entirely inside and **> 99.9%** if it is just short of it. If X is 100% minus the threshold, **> X%** means it is barely above that minimum and **< X%** that it falls just short of it: it counts as a farm with findings. **0%** and **< 0.1%** mean that nothing, or almost nothing, of the farm is inside.
 :::
 
 :::details[More detail: holes, several parts and the layer's coordinates]

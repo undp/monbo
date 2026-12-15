@@ -15,6 +15,7 @@ from rasterio.transform import from_bounds
 
 from app.config.constants import FarmDefaults
 from app.main import app
+from app.utils.image_generation.constants import MapColors
 from app.utils.image_generation.errors import NoRasterDataOverlapError
 from app.utils.polygons import get_point_area_and_radius
 
@@ -315,7 +316,7 @@ def test_serve_tile(mock_get_map_by_id, mock_get_tile, mock_get_map_raster_path)
         "name": "Deforestation Map A",
         "raster_filename": "deforestation_map_a",
     }
-    mock_get_tile.side_effect = lambda a, b, c, d: Image.new(
+    mock_get_tile.side_effect = lambda *args: Image.new(
         "RGBA", (256, 256), (0, 0, 0, 0)
     )
     response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
@@ -329,6 +330,39 @@ def test_serve_tile(mock_get_map_by_id, mock_get_tile, mock_get_map_raster_path)
     response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
     assert response.status_code == 404
     assert response.json() == {"detail": "Tile not found"}
+
+
+def _layer_with(polarity, **extra):
+    layer = {"id": 1, "raster_filename": "a.tif", "version": 1, **extra}
+    if polarity is not ABSENT:
+        layer["category_polarity"] = polarity
+    return layer
+
+
+ABSENT = object()
+COLOR_CASES = [
+    pytest.param("required", True, id="required"),
+    pytest.param("avoid", False, id="avoid"),
+    pytest.param(None, False, id="disabled or unresolved category"),
+    pytest.param(ABSENT, False, id="layer without the tag"),
+]
+
+
+@pytest.mark.parametrize("polarity, allowed", COLOR_CASES)
+@patch("app.modules.layer_analysis.router.get_map_raster_path")
+@patch("app.modules.layer_analysis.router.get_tile")
+@patch("app.modules.layer_analysis.router.get_map_by_id")
+def test_serve_tile_paints_an_allowed_layer_green(
+    mock_get_map_by_id, mock_get_tile, _raster, polarity, allowed
+):
+    mock_get_map_by_id.return_value = _layer_with(polarity)
+    mock_get_tile.side_effect = lambda *args: Image.new("RGBA", (256, 256))
+
+    response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
+
+    assert response.status_code == 200
+    expected = (0, 200, 83, 255) if allowed else (255, 0, 0, 255)
+    assert mock_get_tile.call_args.args[4] == expected
 
 
 @pytest.mark.parametrize(
@@ -435,6 +469,23 @@ def test_generate_image_draws_the_analysed_radius_of_a_point(image_generate):
 
     assert response.status_code == 200
     assert image_generate.call_args.args[2] == 112.84
+
+
+@pytest.mark.parametrize("polarity, allowed", COLOR_CASES)
+def test_generate_image_paints_an_allowed_layer_green(
+    image_generate, polarity, allowed
+):
+    with patch(
+        "app.modules.layer_analysis.router.get_map_by_id",
+        return_value=_layer_with(polarity),
+    ):
+        response = client.post(
+            IMAGE_URL, json={"mapId": 1, "feature": GENERATE_IMAGE_FEATURE}
+        )
+
+    assert response.status_code == 200
+    expected = MapColors.ALLOWED if allowed else MapColors.DEFORESTATION
+    assert image_generate.call_args.kwargs["layer_color"] == expected
 
 
 def test_generate_image_requires_a_radius_for_a_point(image_generate):

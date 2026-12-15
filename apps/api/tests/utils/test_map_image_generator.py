@@ -6,7 +6,7 @@ import rasterio
 from rasterio.transform import from_bounds
 from shapely.geometry import MultiPolygon, Point, Polygon
 
-from app.utils.image_generation.constants import MapDefaults
+from app.utils.image_generation.constants import MapColors, MapDefaults
 from app.utils.image_generation.GeometryHelper import GeometryHelper
 from app.utils.image_generation.GoogleMapsAPIHelper import GoogleMapsAPIHelper
 from app.utils.image_generation.MapImageGenerator import MapImageGenerator
@@ -33,13 +33,14 @@ def all_loss_raster(tmp_path):
     return str(path)
 
 
-def _generate(geometry, tif_path, point_radius_meters=None):
+def _generate(geometry, tif_path, point_radius_meters=None, **kwargs):
     return asyncio.run(
         MapImageGenerator.generate(
             geometry,
             tif_path,
             point_radius_meters,
             include_satelital_background=False,
+            **kwargs,
         )
     )
 
@@ -58,6 +59,27 @@ def test_the_polygon_outline_is_drawn_over_the_deforestation(all_loss_raster):
         [(-0.002, -0.002), (-0.002, 0.002), (0.002, 0.002), (0.002, -0.002)]
     )
     image = _generate(square, all_loss_raster)
+    assert _outline_pixels(image) > 100
+
+
+SMALL_SQUARE = Polygon(
+    [(-0.002, -0.002), (-0.002, 0.002), (0.002, 0.002), (0.002, -0.002)]
+)
+
+
+def test_the_layer_is_red_unless_told_otherwise(all_loss_raster):
+    r, g, b = _generate(SMALL_SQUARE, all_loss_raster).convert("RGB").getpixel((2, 2))
+
+    assert r > 150 and g < 40 and b < 40
+
+
+def test_the_layer_takes_the_allowed_color_under_the_outline(all_loss_raster):
+    image = _generate(
+        SMALL_SQUARE, all_loss_raster, layer_color=MapColors.ALLOWED
+    ).convert("RGB")
+
+    r, g, b = image.getpixel((2, 2))
+    assert r < 10 and g > 140 and b < 80
     assert _outline_pixels(image) > 100
 
 

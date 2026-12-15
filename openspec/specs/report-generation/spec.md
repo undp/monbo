@@ -427,7 +427,8 @@ take the colour of the category's result for that polygon among its ticked layer
 
 The icon's tooltip SHALL show the category's name as its heading and then one row per ticked layer
 of the category, in two columns: the layer's short label and its finding, written as on the stage
-2 results table: the percentage, the ok label, or "Sin dato". For example, three rows "GFW |
+2 results table: the percentage (for a `required` category the share inside the layer, "82% dentro"),
+the ok label, or "Sin dato". For example, three rows "GFW |
 3,42 %", "TMF | 1,18 %" and "IDEAM | Libre de deforestación". The classes SHALL come from the
 category's rule (`classifyResult`), and the icon SHALL have an accessible name with the category,
 its result and each layer's finding.
@@ -447,6 +448,12 @@ its result and each layer's finding.
 
 - **WHEN** a polygon has no result on GFW nor on TMF
 - **THEN** its deforestation icon has the no-data colour
+
+#### Scenario: A layer that marks what is allowed
+
+- **WHEN** a polygon has 82% of its area inside a `required` layer with a threshold of 5
+- **THEN** that category's icon has the flagged colour, and its tooltip's row for the layer says
+  "82% dentro"
 
 #### Scenario: An unticked layer
 
@@ -898,4 +905,20 @@ Leaving the page SHALL drop the preview. Coming back SHALL render it again, with
 
 - **WHEN** the user leaves the report page and opens it again
 - **THEN** the preview of the kept choice renders again on its own
+
+### Requirement: The map page names the layer's color
+
+The caption under each map of the report SHALL name the color the layer's pixels have in that image:
+green for a layer of a `required` category, red for any other, also one without a category. It SHALL
+say the polygon is in yellow, in the report's language.
+
+#### Scenario: Agricultural frontier
+
+- **WHEN** a report in Spanish includes the map of a `required` layer
+- **THEN** its caption reads "Los píxeles de la capa se muestran en verde y el polígono, en amarillo."
+
+#### Scenario: Deforestation in English
+
+- **WHEN** a report in English includes the map of an `avoid` layer
+- **THEN** its caption reads "The layer's pixels are shown in red and the polygon in yellow."
 

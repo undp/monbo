@@ -249,6 +249,47 @@ describe("MethodologyDocument", () => {
   });
 });
 
+describe("MethodologyDocument categories", () => {
+  it.each([
+    ["es", "el porcentaje que se muestra es siempre la parte dentro de la capa, con observaciones o sin ellas", "una parcela toda dentro muestra 100%, no 0%, y la del ejemplo, 30%"],
+    ["en", "the percentage shown is always the part inside the layer, with findings or without them", "a farm entirely inside shows 100%, not 0%, and the one in the example, 30%"],
+  ] as const)(
+    "says that what is allowed always shows the part inside (%s)",
+    async (locale, shown, example) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      fireEvent.click(
+        within(document.getElementById("categories")!).getByRole("button", {
+          name: /^(Más detalle|More detail): (la misma parcela|the same farm)/,
+        })
+      );
+      const categories = (document.getElementById("categories")?.textContent ?? "")
+        .replace(/\s+/g, " ");
+      expect(categories.toLowerCase()).toContain(shown.toLowerCase());
+      expect(categories).toContain(example);
+      expect(categories).not.toMatch(/la parte fuera|the part outside/);
+    }
+  );
+});
+
+describe("MethodologyDocument percentages", () => {
+  it.each([
+    ["es", "0% y < 0,1% indican que nada, o casi nada, de la parcela está dentro"],
+    ["en", "0% and < 0.1% mean that nothing, or almost nothing, of the farm is inside"],
+  ] as const)(
+    "says what a zero means for what is allowed (%s)",
+    async (locale, meaning) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      const calculation = document.getElementById("calculation")!;
+      fireEvent.click(
+        within(calculation).getByRole("button", {
+          name: /^(Más detalle: cómo se escriben|More detail: how the percentages)/,
+        })
+      );
+      expect((calculation.textContent ?? "").replace(/\s+/g, " ")).toContain(meaning);
+    }
+  );
+});
+
 describe("MethodologyDocument layers by country", () => {
   it("shows a tab per country, sorted by name, with its silhouette", async () => {
     await renderDocument();

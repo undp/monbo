@@ -1,6 +1,7 @@
 import { getOverlapThreshold } from "@/config/runtime";
 import { isOverlapAboveThreshold } from "./overlap";
 import {
+  NEAR_FULL_TOLERANCE,
   classifyResult,
   findingRatio,
   type ClassificationRule,
@@ -114,11 +115,6 @@ export const formatPercentage = (
 
   return formatter.format(value);
 };
-
-// How far below 1 a value can be and still read "100%". A farm covered entirely
-// sums its pixels' slivers and comes back from the API up to ~1e-12 below 1, far
-// more than the classification's few ULPs, so those would read "> 99,9%".
-const NEAR_FULL_TOLERANCE = 1e-10;
 
 // The value as formatPercentage displays it, as a number: 0.9995 → 100.
 const shownPercent = (value: number, decimals: number): number =>
@@ -279,4 +275,24 @@ export const formatFindingPercentage = (
   if (below && shown >= thresholdPercentage)
     return `< ${formatThreshold(thresholdPercentage, language)}`;
   return formatBelowFull(finding, decimals, language);
+};
+
+/**
+ * The part of a farm inside a `required` layer as a percentage. The mirror of formatFindingPercentage: the share
+ * inside is compared with `100 − threshold`, the least the category asks for, so the
+ * text never reads the threshold when the farm is on the other side of it. A farm
+ * within NEAR_FULL_TOLERANCE of full coverage reads "100%".
+ *
+ * @param value - The layer result (0-1): the share of the farm inside the layer
+ * @param thresholdPercentage - The category's threshold on what lies outside, in percent
+ */
+export const formatInsideShare = (
+  value: number,
+  thresholdPercentage: number,
+  language = "es"
+): string => {
+  if (1 - value <= NEAR_FULL_TOLERANCE) return "100%";
+  if (thresholdPercentage === 0) return formatFindingPercentage(value, 0, language);
+  const leastInside = Number((100 - thresholdPercentage).toPrecision(12));
+  return formatFindingPercentage(value, leastInside, language);
 };

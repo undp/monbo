@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { GoogleMapsContext } from "@vis.gl/react-google-maps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext } from "@/context/DataContext";
-import { makeMap } from "@/test/factories";
+import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
 import { makeDataContext } from "@/test/renderWithData";
 import { LayerTilesOverlay } from "./LayerTilesOverlay";
 
@@ -40,14 +40,20 @@ const mapWith = (overlayMapTypes: object) =>
   ({ overlayMapTypes }) as unknown as google.maps.Map;
 
 /** The overlay for layer 7 of Colombia at `version`, on `map`. */
-const overlayOn = (map: google.maps.Map, version: number, opacity?: number) => {
+const overlayOn = (
+  map: google.maps.Map,
+  version: number,
+  opacity?: number,
+  categories = [makeCategory()]
+) => {
   const context = makeDataContext({
     selectedCountry: "CO",
+    availableCategories: categories,
     territorialAnalysisParams: {
       polygonsSubset: "all",
       excludedFarms: [],
       countryAlerts: [],
-      selectedMaps: [makeMap({ id: 7, version })],
+      selectedMaps: [makeMap({ id: 7, version, categoryId: categories[0].id })],
     },
   });
   return (
@@ -81,6 +87,19 @@ describe("LayerTilesOverlay", () => {
     unmount();
 
     expect(overlays).toHaveLength(0);
+  });
+
+  it("asks for a required layer's tiles with its polarity, and for the others' without", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    const map = mapWith(overlayMapTypes);
+    const tile = () =>
+      overlays[0].options.getTileUrl?.({ x: 1, y: 2 } as google.maps.Point, 12);
+    const { rerender } = render(overlayOn(map, 3));
+    expect(tile()).toMatch(/\.png\?v=3$/);
+
+    rerender(overlayOn(map, 3, undefined, [makeFrontierCategory()]));
+    expect(overlays).toHaveLength(1);
+    expect(tile()).toMatch(/\.png\?v=3&p=required$/);
   });
 
   it("draws the tiles at half opacity by default", () => {

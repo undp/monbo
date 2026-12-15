@@ -481,22 +481,23 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
         es: [
           "Deforestación · GFW — % hallazgo",
           "Deforestación · GFW — Resultado",
-          "Frontera agrícola · UPRA — % hallazgo",
+          "Frontera agrícola · UPRA — % dentro de la capa",
           "Frontera agrícola · UPRA — Resultado",
         ],
         en: [
           "Deforestation · GFW — % finding",
           "Deforestation · GFW — Result",
-          "Agricultural frontier · UPRA — % finding",
+          "Agricultural frontier · UPRA — % inside the layer",
           "Agricultural frontier · UPRA — Result",
         ],
       }[locale]
     );
-    // The finding is a number in percent, the same in both languages
+    // The finding of an avoid layer and the part inside a required one are numbers in
+    // percent, the same in both languages
     expect(results(firstFarm)).toEqual(
       {
-        es: [10, "Con deforestación", 18, "Fuera de la frontera agrícola"],
-        en: [10, "With deforestation", 18, "Outside the agricultural frontier"],
+        es: [10, "Con deforestación", 82, "Fuera de la frontera agrícola"],
+        en: [10, "With deforestation", 82, "Outside the agricultural frontier"],
       }[locale]
     );
     const sheet = workbook.Sheets[sheetName];
