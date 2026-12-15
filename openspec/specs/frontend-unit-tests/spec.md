@@ -59,7 +59,8 @@ Fake timers SHALL be enabled per test, only by the tests that need them.
 The suite SHALL cover the web's framework-independent logic:
 
 - percentage, number, area and coordinate formatting (`utils/numbers`, `utils/polygons`), in both supported languages;
-- threshold checks (`utils/deforestation`);
+- the overlap threshold check (`utils/overlap`);
+- the classification of layer results by polarity, threshold and missing data (`utils/layerResults`);
 - string and date helpers (`utils/strings`, `utils/dates`);
 - layer labels (`utils/layerLabel`);
 - the GeoJSON export (`utils/geojson`);
@@ -77,9 +78,14 @@ Formatting assertions SHALL state the expected text for each language, not repro
 - **WHEN** a row declares `GeoJSON` and `Polygon` but its coordinates are not a GeoJSON polygon
 - **THEN** `validateData` returns the invalid-coordinates message for that row
 
+#### Scenario: Classification covers both polarities and no data
+
+- **WHEN** the classification tests run
+- **THEN** they cover polarity `avoid` and `required`, a value exactly on the threshold, and a `null` value
+
 ### Requirement: The upload templates parse
 
-The suite SHALL read the upload templates served to users (`public/files/m1-upload-file-template-en.xlsx` and `-es.xlsx`) through `loadExcelFileFarmsData`, the same function the upload page uses. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
+The suite SHALL read the default upload templates, kept as test fixtures in `src/test/fixtures/upload-templates/` (`m1-upload-file-template-en.xlsx` and `-es.xlsx`, and option 3's `-geo-` ones), through `loadExcelFileFarmsData`, the same function the upload page uses. The templates generated from the default configuration SHALL equal these fixtures in rows 1 to 3. No upload template SHALL be served from `public/files/`. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
 
 #### Scenario: Empty template
 
@@ -96,6 +102,11 @@ The suite SHALL read the upload templates served to users (`public/files/m1-uplo
 - **WHEN** a header in a template is renamed so that no attribute recognizes it
 - **THEN** the template test fails
 
+#### Scenario: No template is served
+
+- **WHEN** the suite lists `public/files/`
+- **THEN** it holds no `m1-upload-file-template` file
+
 ### Requirement: Translation namespaces stay in parity
 
 For every translation namespace, the English and Spanish files SHALL define the same set of keys, nested keys included. The suite SHALL fail and name the missing keys when they differ.
@@ -107,12 +118,12 @@ For every translation namespace, the English and Spanish files SHALL define the 
 
 ### Requirement: Hooks that read the data context are covered
 
-The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForDeforestationPage`, `useValidFarmsDataForValidationPage`, `useDeforestationFreeResultsCountByMap`, `useCountryChange`, `useModuleRouter`, `useMapsForSelectedCountry`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
+The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForAnalysisPage`, `useValidFarmsDataForValidationPage`, `useNoObservationsCountByMap`, `useCountryChange`, `useModuleRouter`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
 
 #### Scenario: Invalid farms are hidden when the analysis covers valid polygons
 
 - **WHEN** the context has three farms, one of them `NOT_VALID`, deforestation results for them, and `polygonsSubset` is `"valid"`
-- **THEN** `useVisibleDataForDeforestationPage` returns the two other farms, and only their results
+- **THEN** `useVisibleDataForAnalysisPage` returns the two other farms, and only their results
 
 #### Scenario: Country change after an analysis waits for confirmation
 
@@ -267,4 +278,28 @@ The suite SHALL cover `ReportPdfClient` with a fake `Worker`:
 
 - **WHEN** the worker fires an error while two renders are pending, and a third render is requested afterwards
 - **THEN** both pending renders reject, and the third creates a new worker
+
+### Requirement: The test runner is pinned
+
+`apps/web/package.json` SHALL declare `vitest` at an exact version, the one `pnpm-lock.yaml`
+resolves, with no range operator, as `CLAUDE.md` requires for dependencies.
+
+#### Scenario: Frozen install with the pinned runner
+
+- **WHEN** `pnpm install --frozen-lockfile` runs in `apps/web`
+- **THEN** it succeeds without changing `pnpm-lock.yaml`, and the lockfile's importer declares
+  the same exact `vitest` version as `package.json`
+
+### Requirement: The result colours are covered
+
+The suite SHALL pin, for each result class, the colour and the background that
+`utils/styling` gives it (the ones the PDF report and the result chips paint with): `ok` the
+palette's `ok` pair, `flagged` its `flagged` pair, and `unknown` its `unknown` pair. It SHALL
+also cover that a `null` rule or a `null` value is painted as `unknown`.
+
+#### Scenario: Colours per class
+
+- **WHEN** the colour tests run
+- **THEN** `ok` is painted with the `ok` colour and background and `flagged` with the
+  `flagged` ones, never swapped, and a result with a `null` rule with the `unknown` ones
 

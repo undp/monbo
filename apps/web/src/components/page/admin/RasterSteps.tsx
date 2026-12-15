@@ -25,7 +25,12 @@ export const RasterSteps: React.FC<{ steps: RasterStep[] }> = ({ steps }) => {
       component="ol"
       sx={{
         display: "grid",
-        gridTemplateColumns: `repeat(${steps.length}, 1fr)`,
+        // Stacked on a phone: three columns don't fit 390 px. `minmax(0, …)` lets a
+        // column shrink below its longest word instead of overflowing the page.
+        gridTemplateColumns: {
+          xs: "minmax(0, 1fr)",
+          sm: `repeat(${steps.length}, minmax(0, 1fr))`,
+        },
         gap: 1.5,
         listStyle: "none",
         margin: 0,
@@ -73,12 +78,12 @@ export const RasterSteps: React.FC<{ steps: RasterStep[] }> = ({ steps }) => {
                     }),
               }}
             >
-              {status === "done" ? <CheckIcon sx={{ fontSize: 18 }} /> : index + 1}
+              {status === "done" ? <CheckIcon sx={{ fontSize: 20 }} /> : index + 1}
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Box
                 sx={{
-                  fontSize: 11,
+                  fontSize: 12,
                   letterSpacing: ".08em",
                   textTransform: "uppercase",
                   color: "text.secondary",
@@ -88,7 +93,7 @@ export const RasterSteps: React.FC<{ steps: RasterStep[] }> = ({ steps }) => {
               </Box>
               <Box
                 sx={{
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: 500,
                   color: status === "pending" ? "text.secondary" : "text.primary",
                 }}
@@ -97,7 +102,7 @@ export const RasterSteps: React.FC<{ steps: RasterStep[] }> = ({ steps }) => {
               </Box>
               <Box
                 sx={{
-                  fontSize: 13,
+                  fontSize: 14,
                   color: "text.secondary",
                   overflow: "hidden",
                   textOverflow: "ellipsis",

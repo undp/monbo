@@ -26,6 +26,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import env
+from app.modules.layers.categories import (
+    invalid_index_fields,
+    is_temporal,
+    is_tombstone,
+    layer_id_of,
+)
 from app.modules.layers.processing import (
     IngestionError,
     check_pixel_size,
@@ -53,14 +59,16 @@ class IngestionSlot:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.job_id: str | None = None
+        self.target: tuple[str, int] | None = None
         self._cancelled = False
         self._activating = False
 
-    def acquire(self, job_id: str) -> bool:
+    def acquire(self, job_id: str, country: str, layer_id: int) -> bool:
         with self._lock:
             if self.job_id is not None:
                 return False
             self.job_id = job_id
+            self.target = (country, layer_id)
             self._cancelled = self._activating = False
             return True
 
@@ -68,6 +76,7 @@ class IngestionSlot:
         with self._lock:
             if self.job_id == job_id:
                 self.job_id = None
+                self.target = None
                 self._cancelled = self._activating = False
 
     def cancel(self, job_id: str) -> str:
@@ -213,10 +222,46 @@ def ingestion_in_progress(store: LayerStore) -> bool:
     )
 
 
+def layer_upload_in_progress(country: str, layer_id: int) -> bool:
+    """Whether a raster upload for this layer is streaming, queued or running. The
+    slot covers a body still arriving (its job file isn't written yet); the job
+    files cover a previous revision that keeps ingesting during a deploy."""
+    if ingestion_slot.target == (country, layer_id):
+        return True
+    return any(
+        job.get("country") == country
+        and job.get("layerId") == layer_id
+        and is_in_progress(job)
+        for job in get_layers_root().flat.list_jobs()
+    )
+
+
 # --- Activation --------------------------------------------------------------------
 
+# The index fields the upload and the job read from the layer.
+INGESTION_NEEDS = ("version", "pixel_size", "raster_filename")
 
-def _raster_stem(entry: dict) -> str:
+
+def _ingestion_entry(index: list[dict] | None, layer_id: int) -> dict:
+    entry = next(
+        (e for e in index or [] if not is_tombstone(e) and layer_id_of(e) == layer_id),
+        None,
+    )
+    if entry is None:
+        raise IngestionError("layer_not_found", "The layer no longer exists")
+    stale_fields = [
+        field for field in invalid_index_fields(entry) if field in INGESTION_NEEDS
+    ]
+    if stale_fields:
+        raise IngestionError(
+            "invalid_fields",
+            f"The layer's index field '{stale_fields[0]}' is invalid",
+            field=stale_fields[0],
+        )
+    return entry
+
+
+def raster_stem(entry: dict) -> str:
     filename = entry.get("raster_filename")
     if not filename:
         return f"layer-{entry['id']}"
@@ -239,14 +284,12 @@ def activate(
     shutil.copyfile(cog, share_staging)
     try:
         with store.locked():
-            index = store.read_index()
-            entry = next((e for e in index or [] if e["id"] == layer_id), None)
-            if index is None or entry is None:
-                raise IngestionError("layer_not_found", "The layer no longer exists")
+            index = store.read_index_entries() or []
+            entry = _ingestion_entry(index, layer_id)
             # An admin may have edited pixel_size while the COG was converting.
             check_pixel_size(entry["pixel_size"], pixel_size)
             version = entry["version"] + 1
-            stem = _raster_stem(entry)
+            stem = raster_stem(entry)
             while store.raster_path(f"{stem}-v{version}.tif").exists():
                 version += 1
             target = store.raster_path(f"{stem}-v{version}.tif")
@@ -275,6 +318,18 @@ class IngestionCancelled(Exception):
 def _stop_if_cancelled(job_id: str) -> None:
     if ingestion_slot.is_cancelled(job_id):
         raise IngestionCancelled
+
+
+def _layer_is_temporal(store: LayerStore, layer_id: int) -> bool:
+    """Whether the layer's category is temporal, which only decides how year-like
+    values are reported. A missing layer is not: the job fails on it after
+    validation anyway."""
+    entry = next(
+        (e for e in store.read_index() or [] if layer_id_of(e) == layer_id), None
+    )
+    return entry is not None and is_temporal(
+        entry["category_id"], store.read_categories()
+    )
 
 
 class _ValidationProgress:
@@ -324,7 +379,10 @@ def run_ingestion(
         _stop_if_cancelled(job_id)
         _save(store, job, status="running", phase="validating", progress=0)
         validation = validate_raster(
-            staged, requested_nodata, on_window=_ValidationProgress(store, job)
+            staged,
+            requested_nodata,
+            temporal=_layer_is_temporal(country_store, layer_id),
+            on_window=_ValidationProgress(store, job),
         )
         _save(
             store,
@@ -335,9 +393,7 @@ def run_ingestion(
             progress=None,
         )
         index = country_store.read_index()
-        entry = next((e for e in index or [] if e["id"] == layer_id), None)
-        if entry is None:
-            raise IngestionError("layer_not_found", "The layer no longer exists")
+        entry = _ingestion_entry(index, layer_id)
         pixel_size = validation.pixel_size_range_m
         check_pixel_size(entry["pixel_size"], pixel_size)
         if validation.nodata is not None and validation.needs_nodata:

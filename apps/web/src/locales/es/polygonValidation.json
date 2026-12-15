@@ -1,64 +1,166 @@
 {
-  "title": "Validación de polígonos",
-  "validPolygons": "Polígonos validados",
+  "title": "Valida tus polígonos",
   "inconsistenciesTypes": {
     "overlap": "Traslape",
     "empty_polygon": "Polígono vacío",
-    "invalid_geometry": "Geometría inválida"
+    "invalid_geometry": "Geometría inválida",
+    "polygon_with_holes": "Polígono con huecos",
+    "point_area_over_limit": "Punto de más de 4 ha"
   },
-  "inconsistentPolygons": {
-    "singular": "polígono inconsistente",
-    "plural": "polígonos inconsistentes"
+  "countryAlert": {
+    "outside": "Fuera del país declarado (detectado: {{country}})",
+    "outsideNone": "Fuera del país declarado (ningún país)",
+    "crosses": "Cruza la frontera ({{countries}})",
+    "approximate": "Límite aproximado (Natural Earth 1:50m)"
   },
-  "inconsistentPolygonsFound": {
-    "singular": "Se encontró {{count}} polígono inconsistente",
-    "plural": "Se encontraron {{count}} polígonos inconsistentes"
-  },
-  "errorPolygons": "Polígonos con error",
   "searchPlaceholder": "Buscar polígono o productor",
-  "analize": "Analizar Deforestación",
   "noResults": "No se encontraron resultados",
-  "noInconsistencies": "No hay inconsistencias",
-  "manualValidation": {
-    "snackbarAlert": {
-      "included": "incluido en la validación manual",
-      "excluded": "excluido de la validación manual"
-    },
-    "tableHeader": "Validación manual"
+  "export": {
+    "validSheet": "Polígonos válidos",
+    "inconsistentSheet": "Polígonos inconsistentes"
   },
-  "deforestationModal": {
-    "title": "Análisis deforestación",
-    "polygonSelection": "Selecciona los polígonos a considerar",
-    "all": "Todos",
-    "valid": "Polígonos validados",
-    "mapsSelection": "Selecciona capas de mapas",
-    "continue": "Continuar"
+  "validationDone": {
+    "allReady": "Validación lista: {{ready}}",
+    "someToReview": "Validación lista: {{ready}}, {{review}}",
+    "readyCount_one": "{{count}} listo",
+    "readyCount_other": "{{count}} listos",
+    "reviewCount_one": "{{count}} por revisar",
+    "reviewCount_other": "{{count}} por revisar"
+  },
+  "manualValidation": {
+    "movedToReady": "{{id}} pasó a Listos",
+    "movedToOverlap": "{{id}} volvió a Superpuestos"
+  },
+  "removeFarm": {
+    "button": "Quitar",
+    "buttonFor": "Quitar {{id}}",
+    "title": "¿Quitar {{id}}?",
+    "description": "Se quita de la lista y de los resultados. Sus superposiciones con otros polígonos dejan de contar.",
+    "confirm": "Quitar",
+    "commentDiscarded": "También se descarta su comentario.",
+    "done": "{{id}} se quitó de la lista"
   },
   "uploadDataPage": {
     "loadingText": "Cargando los datos",
-    "title": "Carga de polígonos o puntos",
+    "title": "Valida tus polígonos",
     "uploadStep": {
-      "stepTitle": "Agrega tus fincas",
       "submit": "Validar polígonos"
-    }
+    },
+    "subtitle": "Súbelos como prefieras. Puedes combinar métodos: todo se suma en la misma lista."
   },
   "overlapModal": {
-    "title": "Análisis de traslape",
-    "producers": "productores",
-    "area": "Superficie en conflicto",
     "headers": {
       "producer": "Productor",
       "producerId": "ID Productor",
       "type": "Tipo",
       "id": "ID",
       "area": "Superficie (ha)"
-    },
-    "callToAction": "Guardar Cambios"
+    }
   },
   "geometryInconsistencyModal": {
     "title": "Inconsistencia de geometría",
     "tableTitle": "Información del polígono",
     "contentTitle": "Información de la inconsistencia",
-    "systemFeedback": "Feedback del sistema"
+    "systemFeedback": "Mensaje del sistema",
+    "fixAndUpload": "Corregir y volver a subir",
+    "farmDetails": "Detalles de la parcela {{id}}",
+    "pointAreaOverLimit": "Este punto declara {{area}} ha. Una parcela de más de {{max}} ha debe declararse como polígono (Reglamento (UE) 2023/1115, art. 2(28))."
+  },
+  "subtitle": "Revisamos tus polígonos y puntos. Corrige los que tienen observaciones o continúa con los que están listos.",
+  "kpis": {
+    "ready": "listos para analizar",
+    "overlap": "se superponen: puedes validarlos manualmente",
+    "error": "con error de geometría: corrígelos en tu archivo"
+  },
+  "results": {
+    "estimatedArea": "{{area}} (estimado)",
+    "estimatedAreaRule": "El archivo no trae la superficie de este punto: se usa {{area}} por defecto.",
+    "title": "Resultado de la validación",
+    "items_one": "{{count}} elemento",
+    "items_other": "{{count}} elementos",
+    "itemsOf_one": "{{shown}} de {{count}} elemento",
+    "itemsOf_other": "{{shown}} de {{count}} elementos",
+    "tabs": {
+      "ready": "Listos ({{amount}})",
+      "overlap": "Superpuestos ({{amount}})",
+      "error": "Con error de geometría ({{amount}})"
+    },
+    "empty": {
+      "ready": "No hay polígonos listos.",
+      "overlap": "No hay polígonos superpuestos.",
+      "error": "No hay polígonos con error de geometría."
+    },
+    "addMore": "Agregar más polígonos",
+    "drawn": "Dibujo",
+    "columns": {
+      "id": "ID",
+      "producer": "Productor",
+      "crop": "Cultivo",
+      "production": "Producción",
+      "area": "Área",
+      "type": "Tipo",
+      "origin": "Origen",
+      "status": "Estado"
+    },
+    "status": {
+      "ready": "Listo",
+      "validatedManually": "Validado manualmente",
+      "overlapWith": "Se superpone con {{id}}",
+      "overlapMany_one": "Se superpone con {{count}} polígono",
+      "overlapMany_other": "Se superpone con {{count}} polígonos",
+      "emptyPolygon": "El polígono no tiene vértices",
+      "selfIntersection": "El polígono se cruza consigo mismo",
+      "tooFewPoints": "El polígono tiene menos de 3 vértices",
+      "holeOutside": "Un hueco queda fuera del polígono",
+      "invalidGeometry": "La geometría no es válida",
+      "hasHoles": "El polígono tiene huecos",
+      "selfIntersectionAt": "Los bordes se cruzan en lat. {{lat}}; long. {{lng}}.",
+      "errorAt": "Revisa el punto lat. {{lat}}; long. {{lng}}.",
+      "pointAreaOverLimit": "Punto de {{area}} ha: más de 4 ha se declara como polígono"
+    },
+    "actions": {
+      "validateManually": "Validar manualmente",
+      "seeError": "Ver error",
+      "undo": "Deshacer"
+    },
+    "actionsFor": {
+      "validateManually": "Validar manualmente {{id}}",
+      "seeError": "Ver el error de {{id}}",
+      "undo": "Deshacer la validación manual de {{id}}"
+    },
+    "statusKinds": {
+      "overlap": "Superposición",
+      "geometryError": "Error de geometría"
+    }
+  },
+  "farmOverlapsModal": {
+    "title": "Superposiciones de {{id}}",
+    "summary_one": "Se superpone con {{count}} polígono",
+    "summary_other": "Se superpone con {{count}} polígonos",
+    "headers": {
+      "id": "Se superpone con",
+      "producer": "Productor",
+      "area": "Superficie superpuesta",
+      "percentage": "% del más pequeño",
+      "criticality": "Criticidad"
+    },
+    "criticality": {
+      "HIGH": "Alta",
+      "MEDIUM": "Media"
+    },
+    "validate": "Validar {{id}} manualmente",
+    "validateHint": "Lo incluye en el análisis aunque se superponga con estos polígonos. Cada vecino se valida desde su propia fila."
+  },
+  "manualValidationsDropped_one": "Se quitó {{count}} validación manual: el polígono cambió o sus superposiciones ya no son las mismas. Revísalo de nuevo.",
+  "manualValidationsDropped_other": "Se quitaron {{count}} validaciones manuales: los polígonos cambiaron o sus superposiciones ya no son las mismas. Revísalos de nuevo.",
+  "footer": {
+    "ready_one": "listo",
+    "ready_other": "listos",
+    "review": "por revisar",
+    "error": "con error",
+    "editUpload": "Editar carga",
+    "analyze_one": "Analizar {{count}} polígono",
+    "analyze_other": "Analizar {{count}} polígonos",
+    "toAnalysis": "Ir al análisis"
   }
 }

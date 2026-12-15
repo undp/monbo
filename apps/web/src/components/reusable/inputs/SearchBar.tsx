@@ -12,13 +12,20 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { debounce } from "lodash";
 import { Theme } from "@emotion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 interface SearchBarProps {
   placeholder: string;
+  ariaLabel?: string;
   style?: SxProps<Theme>;
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({ placeholder, style }) => {
+export const SearchBar: React.FC<SearchBarProps> = ({
+  placeholder,
+  ariaLabel,
+  style,
+}) => {
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { replace } = useRouter();
@@ -71,9 +78,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({ placeholder, style }) => {
 
   return (
     <OutlinedInput
-      sx={{ backgroundColor: "white", ...style }}
+      sx={style}
       size="small"
       placeholder={placeholder}
+      inputProps={{ "aria-label": ariaLabel ?? placeholder }}
       startAdornment={
         <InputAdornment position="start">
           <SearchIcon />
@@ -82,7 +90,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ placeholder, style }) => {
       endAdornment={
         searchTerm ? (
           <InputAdornment position="end">
-            <IconButton onClick={handleClear} edge="end">
+            <IconButton onClick={handleClear} edge="end" aria-label={t("common:clearSearch")}>
               <ClearIcon />
             </IconButton>
           </InputAdornment>

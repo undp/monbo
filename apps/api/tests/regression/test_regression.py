@@ -27,15 +27,18 @@ from tests.regression.pipeline import (
     EXCEL_PATH,
     EXPECTED_PATH,
     FIXTURE_MAPS_ROOT,
+    HEADER_KEYWORDS,
     differences,
     read_farm_rows,
     run_pipeline,
 )
 
-# The frontend's upload template, found from the repository root. It is missing when
+# The frontend's default upload template (a test fixture), found from the repository root. It is missing when
 # only apps/api is available, e.g. in the API dev container (source bind-mounted at
 # /app): that test is then skipped instead of breaking collection.
-_TEMPLATE = Path("apps/web/public/files/m1-upload-file-template-es.xlsx")
+_TEMPLATE = Path(
+    "apps/web/src/test/fixtures/upload-templates/m1-upload-file-template-es.xlsx"
+)
 TEMPLATE_PATH = next(
     (root / _TEMPLATE for root in EXCEL_PATH.parents if (root / _TEMPLATE).is_file()),
     None,
@@ -69,6 +72,24 @@ def test_excel_is_still_a_valid_upload_file():
     assert [row["id"] for row in rows] == [f"F{i:02d}" for i in range(1, 11)]
 
 
+@pytest.mark.skipif(TEMPLATE_PATH is None, reason="apps/web is not available")
+def test_pipeline_headers_cover_every_template_header():
+    """The pipeline's header list reads every column the template declares."""
+    template = openpyxl.load_workbook(TEMPLATE_PATH).worksheets[0]
+    unmatched = []
+    for cell in template[2]:
+        if not cell.value:
+            continue
+        parts = [part.strip().lower() for part in str(cell.value).splitlines()]
+        if not any(
+            keyword in parts
+            for keywords in HEADER_KEYWORDS.values()
+            for keyword in keywords
+        ):
+            unmatched.append(str(cell.value))
+    assert not unmatched, f"Template headers the pipeline does not read: {unmatched}"
+
+
 def test_parse_response_keeps_the_full_farm_shape():
     """The summary fixture below only retains type and area from /farms/parse."""
     row = next(row for row in read_farm_rows() if row["id"] == "F04")
@@ -80,10 +101,10 @@ def test_parse_response_keeps_the_full_farm_shape():
             "producer": "Caso 04 · Punto con superficie",
             "producerId": "",
             "cropType": "Café",
-            "productionDate": "2025-01-15",
+            "productionPeriod": {"start": "2025-01-15", "end": "2025-01-15"},
             "production": 100.0,
             "productionQuantityUnit": "kg",
-            "country": "EC",
+            "country": "CO",
             "region": "Caquetá",
             "association": None,
             "documents": [],
@@ -94,7 +115,10 @@ def test_parse_response_keeps_the_full_farm_shape():
                     "radius": 112.84,
                 },
                 "area": 40000.0,
+                "areaEstimated": False,
             },
+            "origin": None,
+            "attributes": {},
         }
     ]
 

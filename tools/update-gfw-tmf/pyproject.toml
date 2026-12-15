@@ -16,3 +16,9 @@ dependencies = [
 [tool.uv]
 # This is a runnable standalone script, not a distributable package.
 package = false
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

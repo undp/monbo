@@ -25,24 +25,29 @@ Invariants that decide what counts as a bug:
 
 - **No farm data is kept on the server, and there is no database.** The session state lives in
   the browser's `DataContext` (`apps/web/src/context/DataContext.tsx`), so a refresh drops the
-  flow by design. The server writes only the layers (through the admin) and anonymous usage
+  flow by design. The server writes only each country's layers, layer categories and upload
+  fields (`index.json`, `categories.json`, `fields.json`, through the admin) and anonymous usage
   events: `modules/usage/` appends one JSON line per step under `USAGE_DIR`. An event carries a
   per-tab session ID, the country and counts, **never farm data, file names or IPs**. See
-  `docs/maps.md`, "Usage events".
+  `docs/maps.md`, "Usage events". The user's result comments (`resultComments`, free text per
+  farm) never leave the browser except in the PDF and the Excel and GeoJSON downloads: never
+  in an API request (not even the PDF's per-farm `GET /download-geojson` link) or an event.
 - **Per-farm and per-map failures are swallowed on purpose.** `value: null` (area `-1`) means
   "could not be computed". The sentinel must never reach arithmetic or a report as a real value.
-- **`analize` is the contract spelling** (`POST /deforestation_analysis/analize`, `AnalizeBody`).
-  "Fixing" it on one side only breaks the contract.
+- **The analysis contract is `POST /layer_analysis/analyze`** (`AnalyzeBody` → `LayerResults`).
+  The old `/deforestation_analysis/*` routes were removed without aliases: don't call them.
 - **Rasters are Git LFS files** under `apps/api/app/maps/layers/rasters/`, catalogued in
   `apps/api/app/maps/index.json`. Without `git lfs pull`, module 2 fails.
-- **The ratio** is `min(1.0, deforested_pixels × pixel_size² / geodesic_area)`, with
-  `rasterio.mask.mask(..., all_touched=True)` and the area from
-  `app/helpers/GeometryCalculator.py`. See `docs/deforestation_calculation.md` and
+- **The ratio** is `Σ area(layer pixel ∩ farm) / area(farm)`, both measured in the raster's
+  CRS: the pixels come from `rasterio.mask.mask(..., all_touched=True)` and each one counts
+  only by its part inside the farm (`get_loss_area_fraction` in
+  `modules/layer_analysis/helpers.py`). The hectares shown to users are geodesic
+  (`app/helpers/GeometryCalculator.py`). See `docs/deforestation_calculation.md` and
   `docs/polygon_area_calculation.md`.
 - **The PDF report is built in the browser.** The API only produces images and tiles.
 - **The admin (`/admin`) is opt-in.** It needs `ADMIN_SESSION_SECRET` and the per-country
-  layout. Its routes reach only the session's country, except `GET /admin/usage`, which shows
-  every country's usage to any admin by design. See `docs/architecture.md`.
+  layout. Its routes reach only the session's country, except `GET /admin/usage` and
+  `GET /admin/usage/events`, which show every country's usage to any admin by design. See `docs/architecture.md`.
 
 ## Commands
 
@@ -106,25 +111,60 @@ CI runs these per app (`.github/workflows/ci.yml`):
   so they need none of this.
 - Product settings owned by the API (the overlap and deforestation thresholds) come from
   `GET /config` through `config/runtime.ts`. Never duplicate them as `NEXT_PUBLIC_*` variables.
+- A country's upload fields come from `GET /fields?country=` into `DataContext`
+  (`hooks/useUploadFields.ts`): the template, the readers, the manual form, the farm details, the
+  report and the exports read them. The web reads a country's configuration only from
+  `GET /fields`; the default is defined in the API (`DEFAULT_FIELDS`, `modules/layers/fields.py`)
+  and `src/test/fixtures/defaultUploadFields.json` is its generated copy. While the fields are
+  `null`, each reader falls back to the default behaviour (`upload-fields`).
 - **All user-facing text goes through i18next**, with every key in both `locales/es/` and
-  `locales/en/` (`es` is the default). The upload templates in `public/files/` exist per locale.
+  `locales/en/` (`es` is the default). The upload templates are generated in the browser from the selected country's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
+  The Excel and GeoJSON upload examples are generated the same way, with the defaults as fixtures
+  in `src/test/fixtures/upload-examples/`; only the KML and Shapefile examples stay static in
+  `public/files/examples/`.
 - Flow state belongs in `DataContext`. Components go in `components/page/<module>/` when
   screen-specific and in `components/reusable/` when generic. Hooks go one per file in `hooks/`.
 - Component files are PascalCase (`MapComponent.tsx`), and hooks are camelCase with a `use`
   prefix. Styling is MUI (`sx` and the theme in `config/theme.ts`).
+- Text uses only the six sizes of `config/typeScale.ts` (12, 14, 16, 20, 28, 42 px, through
+  `FONT_SIZE` or a theme variant). `config/typeScale.test.ts` fails on any other `fontSize` or
+  `font:` size in `src/`, except the PDF report (`utils/report/`). Map colours live in
+  `config/mapStyles.ts`.
+- Blue operates (buttons, links, fields, checks, chosen options) and green reports (progress, good
+  states, the brand). Shared colors are defined once, in `config/colors.ts` (`MONBO_COLORS`). The
+  theme gives every field its look and every control its keyboard focus ring, so a component never
+  writes an `outline`: it uses `config/focusRing.ts` (`config/focusRing.test.tsx` fails otherwise).
+  See `docs/onboarding.md` §3.3.
+- A flow page moves forward through `StepFooter` (`components/page/flow/`): one primary button,
+  and a visible reason when it is off. Results tables use `FlowDataTable`. See
+  `docs/onboarding.md` §2.2.
 
 ### Map layers
 
 A new or changed layer touches these together:
 
 - its entry in `app/maps/index.json`: a unique `id`, `pixel_size` in meters, `baseline`,
-  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`;
+  `compared_against` and ISO 3166-1 alpha-2 `available_countries_codes`. An entry also carries
+  `period_start`, `period_end`, `dataset_version` and `dataset_release_date` (`null` when
+  unknown);
+- its category: `category_id` (missing means `deforestation`, the only category of the
+  flat layout) must name a category of its country (`<CC>/categories.json` in the
+  per-country layout), or the layer is hidden from the public app;
 - the raster, as an LFS file;
 - the attribute (`.json`) and consideration (`.md`) metadata in both
   `metadata/*/es/` and `metadata/*/en/`.
 
 See `docs/maps.md`. A layer `id` is part of the contract with the web and appears in results:
-never renumber or reuse one.
+never renumber or reuse one. A hidden layer can be deleted (`DELETE /admin/layers/{id}`):
+the index keeps a tombstone that reserves its id (`admin-deletion`), and its rasters and
+metadata are removed.
+
+An upload field's key and type never change; a builtin field is only turned off, and a custom
+field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`
+spec). A category is deleted the same way, only when it has no layers and is not
+`deforestation`, and its tombstone reserves its id. A fixed header or GeoJSON export property
+is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`,
+`GEOJSON_EXPORT_PROPERTIES`), mirrored by `readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
 
 ### Repo-wide
 
@@ -141,16 +181,17 @@ never renumber or reuse one.
 
 - **Public routes have no authentication.** CORS is open, without credentials. Treat every
   public request body as hostile: path traversal from `map_id` or filenames, oversized uploads
-  or polygons, URLs in documents. `POST /events` is public and has no rate limit: it accepts a
-  closed list of events with a size cap, and its figures are labeled browser-reported because
-  anyone can fake them.
+  or polygons, URLs in documents and in `link` fields, and `attributes` (at most 10 keys).
+  `POST /events` is public and has no rate limit: it accepts a closed list of events with a size
+  cap, and its figures are labeled browser-reported because anyone can fake them.
 - **`/admin` requires a per-country session token.**
   - Login is by passkey: only its SHA-256 hash is stored, compared in constant time, and failed
     logins are rate-limited.
   - The token is HMAC-signed with `ADMIN_SESSION_SECRET` (at least 32 bytes) and rechecked
     against `countries.json` on every call.
   - `ADMIN_ALLOWED_ORIGIN` restricts the admin's origin. A new admin route stays scoped to the
-    token's country unless its spec says otherwise, as `GET /admin/usage` does.
+    token's country unless its spec says otherwise, as `GET /admin/usage` and
+    `GET /admin/usage/events` do.
   - Passkeys never go in `.env` or in the repo. See `docs/architecture.md` and `docs/maps.md`.
 - **Secrets reach the app only through environment variables.**
   - These are secrets: `GCP_MAPS_PLATFORM_SIGNATURE_SECRET`, `ADMIN_SESSION_SECRET` and
@@ -168,6 +209,12 @@ never renumber or reuse one.
   with `uv run pytest <path>` from `apps/api`.
 - **Regression suite:** `regression/` pins the results of the 10 farms in `regression_farms.xlsx`.
   Regenerate (`uv run python -m tests.regression.generate`) only for an intended change.
+- **EUDR acceptance:** the same 10 farms are the EUDR test cases, whose meaning is stated in
+  words: `regression/test_acceptance.py` (what the API answers) and the web's
+  `src/utils/reportAcceptance.test.tsx` (what the PDF report prints). The web reads
+  `src/test/fixtures/regressionResults.json`, a copy that `generate` writes next to
+  `expected_results.json`, and `test_acceptance.py` fails when they differ. A regeneration that
+  changes a case's meaning fails these tests: update them only when the meaning truly changes.
 - **Numeric baseline:** `tests/test_numeric_baseline.py` guards the deforestation numbers against
   `tests/numeric_baseline/`. Changes to the math, masking, reprojection or area, and upgrades of
   numpy, rasterio, shapely, pyproj or geopandas must keep it green. **Regenerating the baseline

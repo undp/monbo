@@ -5,14 +5,16 @@ import {
   Alert,
   Box,
   CircularProgress,
-  Paper,
+  MenuItem,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  SxProps,
   TextField,
+  Theme,
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
@@ -25,9 +27,11 @@ import { useTranslation } from "react-i18next";
 import { AdminApiError } from "@/api/adminLayers";
 import { getAdminUsage, UsageBlock, UsageReport } from "@/api/adminUsage";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
+import { FLOW_COLORS, HEADING_FONT, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import { Text } from "@/components/reusable/Text";
 import { getCountryName } from "@/utils/countries";
 import { AdminPageContainer } from "./AdminPageContainer";
+import { UsageDownloads } from "./UsageDownloads";
 import {
   CountryShareDonut,
   UsageFunnelChart,
@@ -66,8 +70,8 @@ type Load =
   | { state: "loaded"; report: UsageReport }
   | { state: "notConfigured" }
   | { state: "error" };
-// What came back for a range ("from/to"); any other range is still loading.
-type LoadedRange = Exclude<Load, { state: "loading" }> & { range: string };
+// What came back for a query ("from/to/country"); any other query is still loading.
+type LoadedRange = Exclude<Load, { state: "loading" }> & { key: string };
 
 export const AdminUsagePageContent: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -75,6 +79,8 @@ export const AdminUsagePageContent: React.FC = () => {
   const { session, withToken } = useContext(AdminSessionContext);
   const [preset, setPreset] = useState<Preset>("last30");
   const [custom, setCustom] = useState(() => presetRange("last30", todayUtc()));
+  const [country, setCountry] = useState<string | null>(null);
+  const [countryOptions, setCountryOptions] = useState<string[]>([]);
   const [loaded, setLoaded] = useState<LoadedRange | null>(null);
 
   const range = preset === "custom" ? custom : presetRange(preset, todayUtc());
@@ -83,27 +89,28 @@ export const AdminUsagePageContent: React.FC = () => {
     /^\d{4}-\d{2}-\d{2}$/.test(range.to) &&
     range.from <= range.to &&
     rangeDays(range.from, range.to) <= MAX_RANGE_DAYS;
-  const rangeKey = `${range.from}/${range.to}`;
-  const load: Load =
-    loaded && loaded.range === rangeKey ? loaded : { state: "loading" };
+  const queryKey = `${range.from}/${range.to}/${country ?? ""}`;
+  const load: Load = loaded && loaded.key === queryKey ? loaded : { state: "loading" };
 
   useEffect(() => {
     if (!session || !validRange) return;
-    const [from, to] = rangeKey.split("/");
+    const [from, to] = queryKey.split("/");
     let current = true;
-    withToken((token) => getAdminUsage(token, from, to))
+    withToken((token) => getAdminUsage(token, from, to, country))
       .then((report) => {
-        if (current) setLoaded({ state: "loaded", report, range: rangeKey });
+        if (!current) return;
+        setCountryOptions(report.countries);
+        setLoaded({ state: "loaded", report, key: queryKey });
       })
       .catch((error) => {
         if (!current) return;
         const notConfigured = error instanceof AdminApiError && error.status === 503;
-        setLoaded({ state: notConfigured ? "notConfigured" : "error", range: rangeKey });
+        setLoaded({ state: notConfigured ? "notConfigured" : "error", key: queryKey });
       });
     return () => {
       current = false;
     };
-  }, [session, withToken, rangeKey, validRange]);
+  }, [session, withToken, queryKey, country, validRange]);
 
   const format = useMemo(() => {
     const integer = new Intl.NumberFormat(i18n.language);
@@ -121,6 +128,7 @@ export const AdminUsagePageContent: React.FC = () => {
 
   const okErrors = (ok: number, errors: number) =>
     t("admin:usage:countries:okErrors", {
+      count: errors,
       ok: format.count(ok),
       errors: format.count(errors),
     });
@@ -130,17 +138,23 @@ export const AdminUsagePageContent: React.FC = () => {
       ? t("admin:usage:countries:unknown")
       : (getCountryName(code, language) ?? code);
 
+  const selectableCountries =
+    country === null || countryOptions.includes(country)
+      ? countryOptions
+      : [...countryOptions, country];
+
   return (
     <AdminPageContainer
       title={t("admin:usage:title")}
       subtitle={t("admin:usage:subtitle")}
       countryInTitle={false}
     >
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center", marginBottom: 3 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
         <ToggleButtonGroup
           exclusive
           size="small"
           value={preset}
+          sx={RANGE_TOGGLE}
           aria-label={t("admin:usage:range:label")}
           onChange={(_, value: Preset | null) => {
             if (!value) return;
@@ -175,6 +189,32 @@ export const AdminUsagePageContent: React.FC = () => {
             />
           </>
         )}
+        <TextField
+          select
+          size="small"
+          label={t("admin:usage:country:label")}
+          value={country ?? ""}
+          onChange={(e) => setCountry(e.target.value || null)}
+          sx={{ minWidth: 200 }}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          <MenuItem value="">{t("admin:usage:country:all")}</MenuItem>
+          {selectableCountries.map((code) => (
+            <MenuItem key={code} value={code}>
+              {countryName(code)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Box sx={{ marginLeft: "auto" }}>
+          <UsageDownloads
+            from={range.from}
+            to={range.to}
+            country={country}
+            disabled={!validRange || load.state === "notConfigured"}
+            report={validRange && load.state === "loaded" ? load.report : null}
+            countryName={countryName}
+          />
+        </Box>
       </Box>
 
       {!validRange && <Alert severity="warning">{t("admin:usage:range:invalid")}</Alert>}
@@ -195,11 +235,41 @@ export const AdminUsagePageContent: React.FC = () => {
           format={format}
           okErrors={okErrors}
           countryName={countryName}
+          showCountryBreakdown={country === null}
         />
       )}
     </AdminPageContainer>
   );
 };
+
+/** The range presets as the stage pages' segmented control. */
+const RANGE_TOGGLE: SxProps<Theme> = (theme) => ({
+  "& .MuiToggleButton-root": {
+    paddingX: 1.75,
+    textTransform: "none",
+    fontWeight: 600,
+    color: FLOW_COLORS.ink2,
+    borderColor: FLOW_COLORS.line,
+    backgroundColor: FLOW_COLORS.white,
+  },
+  "& .MuiToggleButton-root:first-of-type": { borderRadius: "10px 0 0 10px" },
+  "& .MuiToggleButton-root:last-of-type": { borderRadius: "0 10px 10px 0" },
+  "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": {
+    color: FLOW_COLORS.blue,
+    backgroundColor: FLOW_COLORS.blue50,
+  },
+  // Joined, the four options are wider than a phone: below 600 px they wrap as
+  // separate pills.
+  [theme.breakpoints.down("sm")]: {
+    flexWrap: "wrap",
+    gap: 0.75,
+    "& .MuiToggleButtonGroup-grouped.MuiToggleButtonGroup-grouped": {
+      borderRadius: "10px",
+      marginLeft: 0,
+      borderLeft: `1px solid ${FLOW_COLORS.line}`,
+    },
+  },
+});
 
 interface ViewProps {
   report: UsageReport;
@@ -210,25 +280,37 @@ interface ViewProps {
   };
   okErrors: (ok: number, errors: number) => string;
   countryName: (code: string) => string;
+  showCountryBreakdown: boolean;
 }
 
-/** A white card holding one chart or table, with its title. */
+/** A white card holding one chart or table, with its title (the stage pages' card). */
 const Card: React.FC<{
   title: string;
   subtitle?: string;
   children: React.ReactNode;
 }> = ({ title, subtitle, children }) => (
-  <Paper variant="outlined" sx={{ padding: 2.5, borderRadius: 2 }}>
-    <Text variant="h6" component="h2" bold>
+  <Box component="section" aria-label={title} sx={{ ...STAGE_CARD, padding: { xs: 2, md: "20px 24px" } }}>
+    <Box
+      component="h2"
+      sx={{
+        margin: 0,
+        fontFamily: HEADING_FONT,
+        fontSize: 20,
+        fontWeight: 700,
+        lineHeight: 1.25,
+        letterSpacing: "-0.015em",
+        color: FLOW_COLORS.ink,
+      }}
+    >
       {title}
-    </Text>
+    </Box>
     {subtitle && (
-      <Text color="secondary" variant="body2">
+      <Box component="p" sx={{ margin: 0, marginTop: 0.5, fontSize: 14, color: FLOW_COLORS.muted }}>
         {subtitle}
-      </Text>
+      </Box>
     )}
-    <Box sx={{ marginTop: 1.5 }}>{children}</Box>
-  </Paper>
+    <Box sx={{ marginTop: 2 }}>{children}</Box>
+  </Box>
 );
 
 const Tile: React.FC<{
@@ -240,11 +322,10 @@ const Tile: React.FC<{
   trend: number[];
   trendLabel: string;
 }> = ({ label, value, detail, source, icon, trend, trendLabel }) => (
-  <Paper
-    variant="outlined"
+  <Box
     role="group"
     aria-label={label}
-    sx={{ padding: 2, borderRadius: 2, display: "flex", flexDirection: "column" }}
+    sx={{ ...STAGE_CARD, padding: 2.25, display: "flex", flexDirection: "column" }}
   >
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
       <Box
@@ -253,8 +334,8 @@ const Tile: React.FC<{
           display: "flex",
           padding: 1,
           borderRadius: "50%",
-          color: "#1c5cab",
-          backgroundColor: "#e6f0fc",
+          color: FLOW_COLORS.blue,
+          backgroundColor: FLOW_COLORS.blue50,
         }}
       >
         {icon}
@@ -263,9 +344,18 @@ const Tile: React.FC<{
         {label}
       </Text>
     </Box>
-    <Text bold boldWeight={700} sx={{ fontSize: 40, lineHeight: 1.2, marginTop: 1.5 }}>
+    <Box
+      sx={{
+        fontFamily: HEADING_FONT,
+        fontSize: 42,
+        fontWeight: 800,
+        lineHeight: 1.2,
+        marginTop: 1.5,
+        color: FLOW_COLORS.ink,
+      }}
+    >
       {value}
-    </Text>
+    </Box>
     {detail && <Text variant="body2">{detail}</Text>}
     {/* At least two weeks, or there is no trend to draw */}
     {trend.length > 1 && (
@@ -278,13 +368,19 @@ const Tile: React.FC<{
         {source}
       </Text>
     )}
-  </Paper>
+  </Box>
 );
 
 const errorTotal = (block: { errors: UsageBlock["upload"]["errors"] }) =>
   block.errors.invalid_input + block.errors.server_error;
 
-const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countryName }) => {
+const UsageReportView: React.FC<ViewProps> = ({
+  report,
+  format,
+  okErrors,
+  countryName,
+  showCountryBreakdown,
+}) => {
   const { t } = useTranslation();
   const { totals, weekly } = report;
   const server = t("admin:usage:sources:server");
@@ -314,6 +410,7 @@ const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countr
           label={t("admin:usage:tiles:uploads")}
           value={format.count(totals.upload.ok)}
           detail={t("admin:usage:tiles:avgFarms", {
+            count: totals.upload.avgFarmsPerUpload ?? 0,
             value: format.average(totals.upload.avgFarmsPerUpload),
           })}
           source={server}
@@ -324,6 +421,7 @@ const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countr
           label={t("admin:usage:tiles:analyses")}
           value={format.count(totals.analysis.ok)}
           detail={t("admin:usage:tiles:analysisSessions", {
+            count: totals.analysis.sessions,
             value: format.count(totals.analysis.sessions),
           })}
           source={server}
@@ -334,6 +432,7 @@ const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countr
           label={t("admin:usage:tiles:reportsRequested")}
           value={format.count(totals.reports.requested)}
           detail={t("admin:usage:tiles:requestedSessions", {
+            count: totals.reports.requestedSessions,
             value: format.count(totals.reports.requestedSessions),
           })}
           source={browser}
@@ -353,9 +452,14 @@ const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countr
         />
       </Box>
 
-      <Card title={t("admin:usage:shares:title")} subtitle={t("admin:usage:shares:subtitle")}>
-        <CountryShares report={report} format={format} countryName={countryName} />
-      </Card>
+      {showCountryBreakdown && (
+        <Card
+          title={t("admin:usage:shares:title")}
+          subtitle={t("admin:usage:shares:subtitle")}
+        >
+          <CountryShares report={report} format={format} countryName={countryName} />
+        </Card>
+      )}
 
       <Box
         sx={{
@@ -379,57 +483,59 @@ const UsageReportView: React.FC<ViewProps> = ({ report, format, okErrors, countr
         <UsageWeeklyChart weekly={weekly} />
       </Card>
 
-      <Card title={t("admin:usage:countries:title")} subtitle={t("admin:usage:countries:sources")}>
-        <TableContainer>
-          <Table size="small" aria-label={t("admin:usage:countries:title")}>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("admin:usage:countries:country")}</TableCell>
-                <TableCell align="right">{t("admin:usage:countries:uploads")}</TableCell>
-                <TableCell align="right">{t("admin:usage:countries:avgFarms")}</TableCell>
-                <TableCell align="right">
-                  {t("admin:usage:countries:validations")}
-                </TableCell>
-                <TableCell align="right">{t("admin:usage:countries:analyses")}</TableCell>
-                <TableCell align="right">
-                  {t("admin:usage:countries:reportsRequested")}
-                </TableCell>
-                <TableCell align="right">
-                  {t("admin:usage:countries:reportsDownloaded")}
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {report.byCountry.length === 0 && (
+      {showCountryBreakdown && (
+        <Card title={t("admin:usage:countries:title")} subtitle={t("admin:usage:countries:sources")}>
+          <TableContainer>
+            <Table size="small" aria-label={t("admin:usage:countries:title")}>
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={7}>{t("admin:usage:countries:empty")}</TableCell>
-                </TableRow>
-              )}
-              {report.byCountry.map((row) => (
-                <TableRow key={row.country} hover>
-                  <TableCell>{countryName(row.country)}</TableCell>
+                  <TableCell>{t("admin:usage:countries:country")}</TableCell>
+                  <TableCell align="right">{t("admin:usage:countries:uploads")}</TableCell>
+                  <TableCell align="right">{t("admin:usage:countries:avgFarms")}</TableCell>
                   <TableCell align="right">
-                    {okErrors(row.upload.ok, errorTotal(row.upload))}
+                    {t("admin:usage:countries:validations")}
+                  </TableCell>
+                  <TableCell align="right">{t("admin:usage:countries:analyses")}</TableCell>
+                  <TableCell align="right">
+                    {t("admin:usage:countries:reportsRequested")}
                   </TableCell>
                   <TableCell align="right">
-                    {format.average(row.upload.avgFarmsPerUpload)}
-                  </TableCell>
-                  <TableCell align="right">
-                    {okErrors(row.validation.ok, errorTotal(row.validation))}
-                  </TableCell>
-                  <TableCell align="right">
-                    {okErrors(row.analysis.ok, errorTotal(row.analysis))}
-                  </TableCell>
-                  <TableCell align="right">{format.count(row.reports.requested)}</TableCell>
-                  <TableCell align="right">
-                    {okErrors(downloaded(row), row.reports.downloadErrors)}
+                    {t("admin:usage:countries:reportsDownloaded")}
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Card>
+              </TableHead>
+              <TableBody>
+                {report.byCountry.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7}>{t("admin:usage:countries:empty")}</TableCell>
+                  </TableRow>
+                )}
+                {report.byCountry.map((row) => (
+                  <TableRow key={row.country} hover>
+                    <TableCell>{countryName(row.country)}</TableCell>
+                    <TableCell align="right">
+                      {okErrors(row.upload.ok, errorTotal(row.upload))}
+                    </TableCell>
+                    <TableCell align="right">
+                      {format.average(row.upload.avgFarmsPerUpload)}
+                    </TableCell>
+                    <TableCell align="right">
+                      {okErrors(row.validation.ok, errorTotal(row.validation))}
+                    </TableCell>
+                    <TableCell align="right">
+                      {okErrors(row.analysis.ok, errorTotal(row.analysis))}
+                    </TableCell>
+                    <TableCell align="right">{format.count(row.reports.requested)}</TableCell>
+                    <TableCell align="right">
+                      {okErrors(downloaded(row), row.reports.downloadErrors)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      )}
     </Box>
   );
 };

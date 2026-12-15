@@ -39,6 +39,8 @@ export interface DrawingMapProps {
   // A point farm's circle, in meters
   radius: number;
   selectedVertex: VertexRef | null;
+  // The other listed farms: outlines under the drawing, neither editable nor clickable
+  references: { drawing: Drawing; radius: number }[];
   // Where the map opens; the world when null
   initialBounds: google.maps.LatLngBoundsLiteral | null;
   // Pans there whenever `key` changes, and zooms in unless `keepZoom`
@@ -97,7 +99,7 @@ const DrawingLayer: React.FC<Omit<DrawingMapProps, "initialBounds">> = (
   props
 ) => {
   const map = useMap();
-  const { drawing, radius, selectedVertex, focus } = props;
+  const { drawing, radius, selectedVertex, focus, references } = props;
   // The latest callbacks, for the listeners added once per overlay
   const latest = useRef(props);
   useEffect(() => {
@@ -131,6 +133,35 @@ const DrawingLayer: React.FC<Omit<DrawingMapProps, "initialBounds">> = (
     if (!focus.keepZoom) map.setZoom(FOCUS_ZOOM);
     map.panTo(focus.center);
   }, [map, focus]);
+
+  useEffect(() => {
+    if (!map) return;
+    const style = {
+      map,
+      strokeColor: "#FFFFFF",
+      strokeOpacity: 0.85,
+      strokeWeight: 1.5,
+      fillOpacity: 0,
+      clickable: false,
+      zIndex: 0,
+    };
+    const overlays = references.map(({ drawing: reference, radius: meters }) =>
+      reference.type === "point"
+        ? new google.maps.Circle({
+            ...style,
+            center: reference.center,
+            radius: meters,
+          })
+        : new google.maps.Polygon({
+            ...style,
+            paths: reference.parts.flatMap(({ exterior, holes }) => [
+              exterior,
+              ...holes,
+            ]),
+          })
+    );
+    return () => overlays.forEach((overlay) => overlay.setMap(null));
+  }, [map, references]);
 
   useEffect(() => {
     if (!map || drawing?.type !== "polygon") return;

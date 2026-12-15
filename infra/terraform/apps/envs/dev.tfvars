@@ -10,7 +10,7 @@ api_size = { cpu = 1, memory = "2Gi" }
 web_size = { cpu = 0.5, memory = "1Gi" }
 
 overlap_threshold_percentage          = 1
-deforestation_threshold_percentage    = 2
+deforestation_threshold_percentage    = 0
 show_testing_environment_warning      = true
 max_requests_for_satellite_background = 90
 contact_url                           = "mailto:contact@monbo.org"

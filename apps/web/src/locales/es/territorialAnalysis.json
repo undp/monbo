@@ -1,0 +1,126 @@
+{
+  "searchPlaceholder": "Buscar por polígono o productor",
+  "uploadDataPage": {
+    "loadingText": "Cargando los datos",
+    "recalculatingText": "Cambió una capa. Estamos recalculando el análisis…",
+    "analysisUpdated": "Recalculamos el análisis con la capa actualizada.",
+    "title": "Análisis territorial",
+    "subtitle": "Elige con qué capas de {{country}} quieres cruzar tus polígonos.",
+    "uploadSubtitle": "Súbelos como prefieras. Puedes combinar métodos: todo se suma en la misma lista.",
+    "uploadSubtitleEmpty": "Sube polígonos ya validados para cruzarlos con capas.",
+    "noFarmsToAnalyze": "Ningún polígono se puede analizar: todos tienen errores de geometría.",
+    "chooseLayers": "Elegir capas",
+    "analyze": "Analizar",
+    "noLayerReason": "Elige al menos una capa.",
+    "discardComments": {
+      "title": "Se descartarán los comentarios",
+      "description_one": "Hay {{count}} polígono con comentario. Un análisis nuevo cambia los resultados que justifican, así que se borrarán.",
+      "description_other": "Hay {{count}} polígonos con comentario. Un análisis nuevo cambia los resultados que justifican, así que se borrarán.",
+      "cancel": "Cancelar",
+      "confirm": "Analizar y descartar"
+    },
+    "mapSelectionStep": {
+      "stepTitle": "Capas para el análisis",
+      "subtitle": "Agrupadas por categoría. Las definió el equipo de {{country}}.",
+      "howToRead": "Cómo leer cada capa",
+      "noMapsAvailable": "No hay capas disponibles para {{country}}",
+      "mapsLoadError": "No se pudieron cargar las capas de {{country}}. Recarga la página para intentarlo de nuevo."
+    },
+    "subset": {
+      "label": "Polígonos que se analizan",
+      "message_one": "Usarás {{count}} polígono de la validación.",
+      "message_other": "Usarás {{count}} polígonos de la validación.",
+      "unvalidated_one": "Usarás {{count}} polígono. No pasó por la validación.",
+      "unvalidated_other": "Usarás {{count}} polígonos. No pasaron por la validación.",
+      "leftOut_one": "{{ids}} queda fuera porque no pasó la validación.",
+      "leftOut_other": "{{ids}} quedan fuera porque no pasaron la validación.",
+      "leftOutGeometry_one": "{{ids}} queda fuera por un error de geometría.",
+      "leftOutGeometry_other": "{{ids}} quedan fuera por errores de geometría.",
+      "unvalidatedGeometry": "Los que tengan errores de geometría quedarán fuera del análisis.",
+      "idsAndMore_one": "{{ids}} y {{count}} más",
+      "idsAndMore_other": "{{ids}} y {{count}} más",
+      "valid": "Solo los válidos ({{count}})",
+      "all": "Todos ({{count}})",
+      "seePolygons": "Ver polígonos",
+      "validateLeftOut_one": "Validarlo ahora",
+      "validateLeftOut_other": "Validarlos ahora"
+    },
+    "polygonsLabel_one": "polígono",
+    "polygonsLabel_other": "polígonos",
+    "layersInLabel_one": "capa en",
+    "layersInLabel_other": "capas en",
+    "categoriesLabel_one": "categoría",
+    "categoriesLabel_other": "categorías"
+  },
+  "noDataShortText": "Sin dato",
+  "map": "Mapa",
+  "mapsInfoModal": {
+    "title": "Detalles de las capas",
+    "coverage": "Cobertura",
+    "source": "Fuente",
+    "resolution": "Resolución",
+    "updateFrequency": "Frecuencia de actualización",
+    "references": "Referencias",
+    "considerations": "Consideraciones"
+  },
+  "satelliteImageryDisclaimer": "La imagen satelital de Google Maps es referencial y no muestra el resultado de la capa.",
+  "categories": {
+    "uncategorized": "Sin categoría"
+  },
+  "results": {
+    "totalNoObservations": "Total sin observaciones",
+    "layerCount_one": "{{count}} capa",
+    "layerCount_other": "{{count}} capas",
+    "title": "Resultados del análisis territorial",
+    "subtitle": "{{polygons}} cruzados con {{layers}} de {{country}}.",
+    "polygonCount_one": "{{count}} polígono",
+    "polygonCount_other": "{{count}} polígonos",
+    "changeLayers": "Cambiar capas",
+    "flagged": "Con observaciones",
+    "ok": "Sin observaciones",
+    "layerResult": "Resultado",
+    "byPolygonTitle": "Resultado por polígono y capa",
+    "byPolygonSubtitle": "Porcentaje del polígono que coincide con cada capa.",
+    "seeOnMap": "Ver en el mapa",
+    "seeTable": "Ver tabla",
+    "comment": {
+      "column": "Comentario",
+      "add": "+ Agregar",
+      "addLabel": "Agregar comentario al polígono {{id}}",
+      "editLabel": "Editar comentario del polígono {{id}}",
+      "withComment": "Con comentario",
+      "withoutComment": "Sin comentario",
+      "modalTitle": "Comentario · Polígono {{id}}",
+      "modalSubtitle": "{{producer}} — saldrá en la ficha de este polígono del informe",
+      "resultsTitle": "Resultados de este polígono",
+      "fieldLabel": "Comentario",
+      "placeholder": "Escribe aquí tu comentario",
+      "helper": "Justifica o da contexto al resultado.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Eliminar comentario",
+      "cancel": "Cancelar",
+      "save": "Guardar"
+    }
+  },
+  "layerPicker": {
+    "tickedOfTotal_one": "{{ticked}} de {{count}} capa",
+    "tickedOfTotal_other": "{{ticked}} de {{count}} capas",
+    "selectAll": "Seleccionar todas",
+    "clearAll": "Quitar todas",
+    "selectAllIn": "Seleccionar todas las capas de {{category}}",
+    "clearAllIn": "Quitar todas las capas de {{category}}"
+  },
+  "mapLegend": "Leyenda de la capa",
+  "mapLegendHide": "Ocultar leyenda",
+  "mapLegendShow": "Mostrar leyenda",
+  "layerOpacity": "Opacidad de la capa",
+  "farmDetails": {
+    "title": "Detalle del polígono",
+    "close": "Cerrar detalle",
+    "document": "Documento {{number}}"
+  },
+  "mapFilters": "Filtrar por resultado",
+  "footer": {
+    "toReport": "Ir al reporte"
+  }
+}

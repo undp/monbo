@@ -1,21 +1,34 @@
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCountries } from "@/api/countries";
-import { getMaps } from "@/api/deforestationAnalysis";
+import { getMaps } from "@/api/layerAnalysis";
+import { getLayerCategories } from "@/api/layerCategories";
+import { getUploadFields } from "@/api/uploadFields";
 import {
   AVAILABLE_MAPS_POLLING_INTERVAL,
   ON_DEMAND_REFRESH_MIN_GAP,
 } from "@/config/constants";
-import type { MapData } from "@/interfaces/DeforestationAnalysis";
+import type { MapData } from "@/interfaces/LayerAnalysis";
+import type { UploadField } from "@/interfaces/UploadField";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { deferred } from "@/test/deferred";
 import { createTestI18n } from "@/test/i18n";
-import { makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import {
+  makeAnalysisRun,
+  makeCategory,
+  makeFarm,
+  makeFrontierCategory,
+  makeMap,
+  makeMapResults,
+} from "@/test/factories";
 import { renderWithDataProvider } from "@/test/renderWithDataProvider";
 import { readFlowGeneration } from "./DataContext";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
-vi.mock("@/api/deforestationAnalysis", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/deforestationAnalysis")>()),
+vi.mock("@/api/layerCategories", () => ({ getLayerCategories: vi.fn() }));
+vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
+vi.mock("@/api/layerAnalysis", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/layerAnalysis")>()),
   getMaps: vi.fn(),
 }));
 
@@ -42,6 +55,11 @@ const changeVisibility = (state: DocumentVisibilityState = "visible") => {
 const mapsByCountry = (lists: Record<string, MapData[]> = { CR: [gfw], PE: [tmf] }) =>
   vi.mocked(getMaps).mockImplementation(async (_language, country) => lists[country ?? ""] ?? []);
 
+/** A country's upload fields: the default's, told apart by the first one's label. */
+const fieldsOf = (country: string): UploadField[] => [
+  { ...(defaultFields[0] as UploadField), label: { es: country, en: country } },
+];
+
 beforeEach(async () => {
   // Translations load with real timers (see createTestI18n).
   await createTestI18n("es");
@@ -52,6 +70,10 @@ beforeEach(async () => {
   });
   vi.mocked(getCountries).mockResolvedValue([{ code: "CR" }, { code: "PE" }]);
   mapsByCountry();
+  vi.mocked(getUploadFields).mockReset().mockResolvedValue(fieldsOf("CR"));
+  vi.mocked(getLayerCategories).mockImplementation(async (country) =>
+    country === "PE" ? [makeCategory(), makeFrontierCategory()] : [makeCategory()]
+  );
 });
 
 /** A mounted provider with the countries loaded and `country` selected. */
@@ -185,6 +207,30 @@ describe("DataProvider layers", () => {
     expect(result.current.availableMaps).toEqual([gfw]);
   });
 
+  it("loads the country's categories with its layers", async () => {
+    const { result } = await withCountry("CR");
+    expect(getLayerCategories).toHaveBeenCalledWith("CR");
+    expect(result.current.availableCategories).toEqual([makeCategory()]);
+
+    act(() => result.current.setSelectedCountry("PE"));
+    await flush();
+    expect(result.current.availableMaps).toEqual([tmf]);
+    expect(result.current.availableCategories).toEqual([
+      makeCategory(),
+      makeFrontierCategory(),
+    ]);
+  });
+
+  it("shows no layers when the categories can't be loaded", async () => {
+    vi.mocked(getLayerCategories).mockRejectedValue(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = await withCountry("CR");
+
+    expect(result.current.availableMaps).toEqual([]);
+    expect(result.current.availableCategories).toEqual([]);
+    expect(result.current.availableMapsError).toBe(true);
+  });
+
   it("ignores a response for the previous country", async () => {
     const cr = deferred<MapData[]>();
     vi.mocked(getMaps).mockReturnValueOnce(cr.promise);
@@ -207,11 +253,11 @@ describe("DataProvider polling with a selected layer", () => {
     act(() => {
       const { current } = provider.result;
       current.setFarmsData([farm]);
-      current.setDeforestationAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw] });
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] });
       if (withResults) {
-        current.setDeforestationAnalysisResults([makeMapResults(1, { F01: 0.1 })]);
+        current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0.1 })]);
         current.setReportGenerationParams({
-          initialFarmSelection: "select",
+          seeded: true,
           selectedMaps: [gfw],
           selectedFarms: [farm],
           downloadType: "combined",
@@ -233,15 +279,66 @@ describe("DataProvider polling with a selected layer", () => {
 
     await poll();
 
-    expect(result.current.deforestationAnalysisResults).toBeNull();
+    expect(result.current.territorialAnalysisResults).toBeNull();
     expect(result.current.analysisOutdated).toBe(true);
     expect(result.current.reportGenerationParams).toMatchObject({
+      seeded: false,
       selectedMaps: [],
       selectedFarms: [],
       downloadType: null,
     });
-    expect(result.current.deforestationAnalysisParams.selectedMaps).toEqual([changed]);
+    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([changed]);
     expect(result.current.farmsData).toHaveLength(1);
+  });
+
+  it("invalidates the analysis when the layer moves to another category", async () => {
+    const { result } = await withSelectedLayer(true);
+    const moved = { ...gfw, categoryId: "agricultural_frontier" };
+    mapsByCountry({ CR: [moved] });
+    vi.mocked(getLayerCategories).mockResolvedValue([makeCategory(), makeFrontierCategory()]);
+
+    await poll();
+
+    expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisOutdated).toBe(true);
+    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([moved]);
+  });
+
+  it("invalidates the analysis when the layer's category flips its polarity", async () => {
+    const { result } = await withSelectedLayer(true);
+    vi.mocked(getLayerCategories).mockResolvedValue([makeCategory({ polarity: "required" })]);
+
+    await poll();
+
+    expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisOutdated).toBe(true);
+  });
+
+  it("invalidates the analysis when the category comes back with another reading", async () => {
+    const { result } = await withSelectedLayer(true);
+    // The admin hides the layer and its category, then republishes both with the
+    // category no longer temporal.
+    mapsByCountry({ CR: [] });
+    vi.mocked(getLayerCategories).mockResolvedValue([]);
+    await poll();
+    expect(result.current.territorialAnalysisResults).not.toBeNull();
+
+    mapsByCountry({ CR: [gfw] });
+    vi.mocked(getLayerCategories).mockResolvedValue([makeCategory({ temporal: false })]);
+    await poll();
+
+    expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisOutdated).toBe(true);
+  });
+
+  it("keeps the analysis when only the category's threshold changes", async () => {
+    const { result } = await withSelectedLayer(true);
+    vi.mocked(getLayerCategories).mockResolvedValue([makeCategory({ thresholdPercentage: 5 })]);
+
+    await poll();
+
+    expect(result.current.territorialAnalysisResults).not.toBeNull();
+    expect(result.current.analysisOutdated).toBe(false);
   });
 
   it("refreshes a renamed layer without invalidating", async () => {
@@ -250,9 +347,9 @@ describe("DataProvider polling with a selected layer", () => {
 
     await poll();
 
-    expect(result.current.deforestationAnalysisResults).not.toBeNull();
+    expect(result.current.territorialAnalysisResults).not.toBeNull();
     expect(result.current.analysisOutdated).toBe(false);
-    expect(result.current.deforestationAnalysisParams.selectedMaps[0].name).toBe(
+    expect(result.current.territorialAnalysisParams.selectedMaps[0].name).toBe(
       "GFW (Hansen)"
     );
   });
@@ -263,8 +360,8 @@ describe("DataProvider polling with a selected layer", () => {
 
     await poll();
 
-    expect(result.current.deforestationAnalysisParams.selectedMaps).toEqual([gfw]);
-    expect(result.current.deforestationAnalysisResults).not.toBeNull();
+    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([gfw]);
+    expect(result.current.territorialAnalysisResults).not.toBeNull();
   });
 
   it("invalidates the analysis on an on-demand refresh, as on a poll", async () => {
@@ -276,9 +373,9 @@ describe("DataProvider polling with a selected layer", () => {
     act(() => result.current.refreshAvailableMaps());
     await flush();
 
-    expect(result.current.deforestationAnalysisResults).toBeNull();
+    expect(result.current.territorialAnalysisResults).toBeNull();
     expect(result.current.analysisOutdated).toBe(true);
-    expect(result.current.deforestationAnalysisParams.selectedMaps).toEqual([changed]);
+    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([changed]);
   });
 
   it("deselects a hidden layer without an analysis", async () => {
@@ -287,7 +384,7 @@ describe("DataProvider polling with a selected layer", () => {
 
     await poll();
 
-    expect(result.current.deforestationAnalysisParams.selectedMaps).toEqual([]);
+    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([]);
   });
 });
 
@@ -379,12 +476,237 @@ describe("DataProvider on-demand refresh", () => {
   });
 });
 
+describe("DataProvider layer texts across a language change", () => {
+  const layerEs = makeMap({ id: 1, alias: "GFW es", source: "Fuente ES", version: 1 });
+  const layerEn = { ...layerEs, alias: "GFW en", source: "Source EN" };
+  const areasEs = makeMap({ id: 2, alias: "Áreas test", source: "Fuente ES", version: 4 });
+  const areasEn = { ...areasEs, alias: "Test areas", source: "Source EN" };
+
+  /** `/maps` answers each language's list from `lists`; a language not in it fails. */
+  const mapsByLanguage = (lists: Partial<Record<"es" | "en", MapData[]>>) =>
+    vi.mocked(getMaps).mockImplementation(async (language) => {
+      const list = lists[language as "es" | "en"];
+      if (!list) throw new Error("offline");
+      return list;
+    });
+
+  /** CR selected and `maps` analysed in `es`, with results and a report choice. */
+  const analysedInEs = async (maps: MapData[]) => {
+    const provider = await withCountry("CR");
+    const farm = makeFarm();
+    act(() => {
+      const { current } = provider.result;
+      current.setFarmsData([farm]);
+      current.setTerritorialAnalysisParams({ polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] });
+      current.setTerritorialAnalysisResults(
+        maps.map(({ id }) => makeMapResults(id, { F01: 0.1 }))
+      );
+      current.setReportGenerationParams({
+        seeded: true,
+        selectedMaps: maps,
+        selectedFarms: [farm],
+        downloadType: "combined",
+      });
+    });
+    await flush();
+    return provider;
+  };
+
+  const englishCalls = () =>
+    vi.mocked(getMaps).mock.calls.filter(([language]) => language === "en");
+
+  it("refreshes the report's layers with the new language, keeping its choice", async () => {
+    mapsByLanguage({ es: [layerEs], en: [layerEn] });
+    const provider = await analysedInEs([layerEs]);
+
+    await provider.remount("en");
+    await flush();
+
+    const { result } = provider;
+    expect(result.current.reportGenerationParams.selectedMaps[0].alias).toBe("GFW en");
+    expect(result.current.reportGenerationParams.seeded).toBe(true);
+    expect(result.current.territorialAnalysisParams.selectedMaps[0].alias).toBe("GFW en");
+  });
+
+  it("shows a hidden layer's texts in the new language, keeping its analysis", async () => {
+    mapsByLanguage({ es: [layerEs, areasEs], en: [layerEn, areasEn] });
+    const provider = await analysedInEs([layerEs, areasEs]);
+    mapsByLanguage({ es: [layerEs], en: [layerEn] });
+    await poll();
+
+    await provider.remount("en");
+    await flush();
+
+    const { result } = provider;
+    const hidden = result.current.territorialAnalysisParams.selectedMaps.find(
+      ({ id }) => id === 2
+    );
+    expect(hidden).toMatchObject({
+      alias: "Test areas",
+      source: "Source EN",
+      version: 4,
+      categoryId: areasEs.categoryId,
+    });
+    expect(result.current.territorialAnalysisResults).toHaveLength(2);
+    expect(result.current.analysisOutdated).toBe(false);
+    expect(
+      result.current.reportGenerationParams.selectedMaps.find(({ id }) => id === 2)?.alias
+    ).toBe("Test areas");
+  });
+
+  it("fetches the other language once while its texts are kept", async () => {
+    mapsByLanguage({ es: [layerEs], en: [layerEn] });
+    const provider = await analysedInEs([layerEs]);
+    expect(englishCalls()).toEqual([["en", "CR"]]);
+
+    await poll();
+    await provider.remount("en");
+    await flush();
+    await provider.remount("es");
+    await flush();
+
+    // Only the provider mounted in `en` asks for its own list.
+    expect(englishCalls()).toEqual([
+      ["en", "CR"],
+      ["en", "CR"],
+    ]);
+  });
+
+  it("keeps a hidden layer's last texts when the other language can't be fetched", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mapsByLanguage({ es: [layerEs, areasEs] });
+    const provider = await analysedInEs([layerEs, areasEs]);
+    mapsByLanguage({ es: [layerEs], en: [layerEn] });
+    await poll();
+
+    await provider.remount("en");
+    await flush();
+
+    const hidden = provider.result.current.territorialAnalysisParams.selectedMaps.find(
+      ({ id }) => id === 2
+    );
+    expect(hidden).toMatchObject({ alias: "Áreas test", source: "Fuente ES" });
+    expect(provider.result.current.territorialAnalysisResults).toHaveLength(2);
+  });
+});
+
+describe("DataProvider upload fields", () => {
+  it("requests nothing without a country", async () => {
+    const { result } = await renderWithDataProvider();
+    await flush();
+
+    expect(getUploadFields).not.toHaveBeenCalled();
+    expect(result.current.uploadFields).toBeNull();
+    expect(result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("loads the selected country's fields once", async () => {
+    const { result } = await withCountry("CR");
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(getUploadFields).toHaveBeenCalledWith("CR");
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("loads the country restored from the session storage", async () => {
+    sessionStorage.setItem(COUNTRY_KEY, "PE");
+    vi.mocked(getUploadFields).mockResolvedValue(fieldsOf("PE"));
+    const { result } = await renderWithDataProvider();
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledWith("PE");
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+  });
+
+  it("clears the fields at once on a country change and ignores the previous country's late response", async () => {
+    const cr = deferred<UploadField[]>();
+    vi.mocked(getUploadFields).mockImplementation((country) =>
+      country === "CR" ? cr.promise : Promise.resolve(fieldsOf(country))
+    );
+    const { result } = await withCountry("CR");
+    expect(result.current.uploadFields).toBeNull();
+
+    act(() => result.current.setSelectedCountry("PE"));
+    expect(result.current.uploadFields).toBeNull();
+    await flush();
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+
+    cr.resolve(fieldsOf("CR"));
+    await flush();
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+  });
+
+  it("drops the previous country's fields while the new country's are pending", async () => {
+    const { result } = await withCountry("CR");
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    vi.mocked(getUploadFields).mockReturnValue(deferred<UploadField[]>().promise);
+
+    act(() => result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(result.current.uploadFields).toBeNull();
+  });
+
+  it("flags a failed fetch, keeps the fields null and still loads the layers", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(getUploadFields).mockRejectedValue(new Error("boom"));
+    const { result } = await withCountry("CR");
+
+    expect(result.current.uploadFields).toBeNull();
+    expect(result.current.uploadFieldsError).toBe(true);
+    expect(result.current.availableMaps).toEqual([gfw]);
+  });
+
+  it("does not fetch the fields again on a language change", async () => {
+    const provider = await withCountry("CR");
+
+    await provider.remount("en");
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(provider.result.current.uploadFieldsError).toBe(false);
+  });
+
+  it("fetches again for another country after a language change", async () => {
+    const provider = await withCountry("CR");
+    await provider.remount("en");
+    await flush();
+
+    act(() => provider.result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(2);
+    expect(getUploadFields).toHaveBeenLastCalledWith("PE");
+  });
+
+  it("does not poll", async () => {
+    await withCountry("CR");
+
+    await poll();
+    await poll();
+
+    expect(getUploadFields).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the fields when the analysis starts over", async () => {
+    const { result } = await withCountry("CR");
+
+    act(() => result.current.resetAnalysis());
+
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+  });
+});
+
 describe("DataProvider analysis flow", () => {
   it("starts over on resetAnalysis", async () => {
     const { result } = await withCountry("CR");
     act(() => {
       result.current.setFarmsData([makeFarm()]);
-      result.current.setDeforestationAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
       result.current.setAnalysisOutdated(true);
     });
     const generation = readFlowGeneration();
@@ -394,10 +716,16 @@ describe("DataProvider analysis flow", () => {
     expect(result.current).toMatchObject({
       farmsData: null,
       polygonsValidationResults: null,
-      deforestationAnalysisResults: null,
+      territorialAnalysisResults: null,
+      analysisRun: null,
       analysisOutdated: false,
-      deforestationAnalysisParams: { polygonsSubset: "valid", selectedMaps: [] },
-      reportGenerationParams: { selectedMaps: [], selectedFarms: [], downloadType: null },
+      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [], excludedFarms: [], countryAlerts: [] },
+      reportGenerationParams: {
+        seeded: false,
+        selectedMaps: [],
+        selectedFarms: [],
+        downloadType: null,
+      },
     });
     expect(readFlowGeneration()).toBe(generation + 1);
     // The country is not part of the flow.
@@ -408,13 +736,15 @@ describe("DataProvider analysis flow", () => {
     const { result } = await withCountry("CR");
     act(() => {
       result.current.setFarmsData([makeFarm()]);
-      result.current.setDeforestationAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setTerritorialAnalysisResults([makeMapResults(1, { F01: 0 })]);
+      result.current.setAnalysisRun(makeAnalysisRun());
     });
 
     act(() => result.current.invalidateAnalysis());
 
     expect(result.current.farmsData).toHaveLength(1);
-    expect(result.current.deforestationAnalysisResults).toBeNull();
+    expect(result.current.territorialAnalysisResults).toBeNull();
+    expect(result.current.analysisRun).toBeNull();
     expect(result.current.analysisOutdated).toBe(true);
   });
 
@@ -422,13 +752,15 @@ describe("DataProvider analysis flow", () => {
     const { result } = await withCountry("CR");
 
     act(() =>
-      result.current.setDeforestationAnalysisParams({
+      result.current.setTerritorialAnalysisParams({
         polygonsSubset: "all",
+        excludedFarms: [],
+        countryAlerts: [],
         selectedMaps: [makeMap({ id: 3 }), makeMap({ id: 1 }), makeMap({ id: 2 })],
       })
     );
 
-    expect(result.current.deforestationAnalysisParams.selectedMaps.map(({ id }) => id)).toEqual([
+    expect(result.current.territorialAnalysisParams.selectedMaps.map(({ id }) => id)).toEqual([
       1, 2, 3,
     ]);
   });
@@ -443,6 +775,29 @@ describe("DataProvider analysis flow", () => {
     expect(provider.result.current.farmsData).toHaveLength(1);
     expect(provider.result.current.selectedCountry).toBe("CR");
     expect(getMaps).toHaveBeenLastCalledWith("en", "CR");
+  });
+
+  it("keeps the result comments across a language change and drops them on resetAnalysis", async () => {
+    const provider = await withCountry("CR");
+    act(() => provider.result.current.setResultComments({ F01: "Renovación del cafetal." }));
+
+    await provider.remount("en");
+    await flush();
+    expect(provider.result.current.resultComments).toEqual({ F01: "Renovación del cafetal." });
+
+    act(() => provider.result.current.resetAnalysis());
+    expect(provider.result.current.resultComments).toEqual({});
+  });
+
+  it("keeps the analysis run across a language change", async () => {
+    const provider = await withCountry("CR");
+    const run = makeAnalysisRun();
+    act(() => provider.result.current.setAnalysisRun(run));
+
+    await provider.remount("en");
+    await flush();
+
+    expect(provider.result.current.analysisRun).toEqual(run);
   });
 
   it("loads a flow in one test…", async () => {

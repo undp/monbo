@@ -77,8 +77,44 @@ def test_default_root_reads_the_git_tracked_layers():
         set_layers_root(None)
 
 
+def test_the_git_tracked_layers_serve_their_coverage():
+    set_layers_root(None)
+    try:
+        listed = {entry["id"]: entry for entry in client.get("/maps").json()}
+    finally:
+        set_layers_root(None)
+
+    fields = ("periodStart", "periodEnd", "datasetVersion", "datasetReleaseDate")
+    assert [listed[0][field] for field in fields] == [
+        "2021-01-01",
+        "2023-12-31",
+        "GFC-2023-v1.11",
+        None,
+    ]
+    assert [listed[1][field] for field in fields] == [
+        "2021-01-01",
+        "2023-12-31",
+        "TMF v1_2023",
+        None,
+    ]
+    national_periods = {
+        2: ("2020-01-01", "2022-12-31"),
+        3: ("2020-01-01", "2023-12-31"),
+        4: ("2020-01-01", "2023-12-31"),
+        5: ("2021-01-01", "2022-12-31"),
+    }
+    for national, (start, end) in national_periods.items():
+        assert [listed[national][field] for field in fields] == [
+            start,
+            end,
+            None,
+            None,
+        ]
+
+
 def test_custom_root_serves_only_its_enabled_layers(maps_root):
     maps_root.write_index([GFW, DISABLED])
+    maps_root.write_raster("gfw-v1.tif")
     maps_root.write_attributes(
         "en", "gfw.json", {"name": "Global Forest Watch", "alias": "GFW"}
     )
@@ -122,7 +158,7 @@ def test_analysis_includes_disabled_layers(maps_root):
     }
 
     response = client.post(
-        "/deforestation_analysis/analize", json={"maps": [7], "farms": [farm]}
+        "/layer_analysis/analyze", json={"maps": [7], "farms": [farm]}
     )
 
     # No raster file exists, so the value is None, but the disabled layer is analyzed.
@@ -338,3 +374,61 @@ def test_health_reports_a_missing_root_as_not_writable(tmp_path):
         assert client.get("/health").json()["mapsRootWritable"] is False
     finally:
         set_layers_root(None)
+
+
+# --- Tombstones ----------------------------------------------------------------
+
+TOMBSTONE = {"id": 4, "deleted": True}
+
+
+def test_read_index_leaves_out_tombstones_and_their_reused_ids(maps_root, caplog):
+    invalid = {**GFW, "id": 5, "deleted": "true"}
+    reused = {**GFW, "id": 4}
+    maps_root.write_index([GFW, TOMBSTONE, invalid, reused])
+
+    with caplog.at_level("ERROR"):
+        index = maps_root.store.read_index()
+
+    assert [entry["id"] for entry in index] == [0]
+    assert "position 2 of" in caplog.text and "invalid tombstone" in caplog.text
+    assert "position 3 of" in caplog.text and "id of a deleted layer" in caplog.text
+
+
+def test_read_index_entries_keeps_a_tombstone_verbatim_at_its_position(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE, DISABLED])
+
+    entries = maps_root.store.read_index_entries()
+
+    assert entries[1] == {"id": 4, "deleted": True}
+    assert [entry["id"] for entry in entries] == [0, 4, 7]
+    assert entries[0]["enabled"] is True
+
+
+def test_write_index_refuses_a_list_without_a_stored_tombstone(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE])
+    before = maps_root.store.index_path.read_bytes()
+
+    with pytest.raises(store_module.TombstoneDropped):
+        maps_root.store.write_index([GFW])
+
+    assert maps_root.store.index_path.read_bytes() == before
+    assert [entry["id"] for entry in maps_root.store.read_index_entries()] == [0, 4]
+
+
+def test_write_index_accepts_what_read_index_entries_gives_back(maps_root):
+    maps_root.write_index([GFW, TOMBSTONE])
+    store = maps_root.store
+
+    entries = store.read_index_entries()
+    store.write_index(entries)
+
+    assert json.loads(store.index_path.read_text())[1] == {"id": 4, "deleted": True}
+
+
+def test_layers_listings_do_not_return_a_tombstone(country_root):
+    country_root.register("CO")
+    country_root.country("CO").write_index([GFW, TOMBSTONE])
+    root = country_root.layers_root
+
+    assert [layer["id"] for layer in root.country_layers("CO")] == [0]
+    assert [layer["id"] for layer in root.layers()] == [0]

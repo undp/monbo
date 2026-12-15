@@ -22,6 +22,21 @@ const flattenKeys = (value: unknown, prefix = ""): string[] =>
       )
     : [prefix];
 
+/** Every string value with its dotted path: { a: { b: "x" } } → [["a.b", "x"]]. */
+const flattenValues = (value: unknown, prefix = ""): [string, string][] =>
+  typeof value === "string"
+    ? [[prefix, value]]
+    : value !== null && typeof value === "object"
+      ? Object.entries(value).flatMap(([key, child]) =>
+          flattenValues(child, prefix ? `${prefix}.${key}` : key)
+        )
+      : [];
+
+const readNamespace = (language: string, namespace: string): unknown =>
+  JSON.parse(
+    readFileSync(path.join(LOCALES_DIR, language, `${namespace}.json`), "utf8")
+  );
+
 const keys = (language: string, namespace: string) =>
   new Set(
     flattenKeys(
@@ -43,5 +58,18 @@ describe("translations", () => {
       en: [...es].filter((key) => !en.has(key)).map((key) => `${namespace}: ${key}`),
     };
     expect(missing).toEqual({ es: [], en: [] });
+  });
+
+  it.each(namespaces("es"))("es/%s never calls the unit a finca", (namespace) => {
+    const offending = flattenValues(readNamespace("es", namespace))
+      .filter(([, value]) => /\bfincas?\b/i.test(value))
+      .map(([key]) => `${namespace}: ${key}`);
+    expect(offending).toEqual([]);
+  });
+
+  it("keeps 'farm' in the English manual form", () => {
+    expect(readNamespace("en", "manualFarm")).toMatchObject({
+      addTitle: "Add a farm manually",
+    });
   });
 });

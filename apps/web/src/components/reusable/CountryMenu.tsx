@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useState } from "react";
-import { Button, Menu, MenuItem } from "@mui/material";
+import { Box, Button, Menu, MenuItem } from "@mui/material";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { useTranslation } from "react-i18next";
@@ -12,7 +12,8 @@ import { getCountryName } from "@/utils/countries";
 import { RestartAnalysisModal } from "./Modals/RestartAnalysisModal";
 
 // The analysis country, in the header. Changes go through useCountryChange, which
-// asks for a restart once an analysis exists.
+// asks for a restart once an analysis exists. It takes the header's colour, dark or
+// white, and shows on every page.
 export const CountryMenu: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedCountry } = useContext(DataContext);
@@ -34,10 +35,24 @@ export const CountryMenu: React.FC = () => {
         aria-haspopup="menu"
         startIcon={<PlaceOutlinedIcon />}
         endIcon={<ArrowDropDownIcon />}
-        sx={{ color: "#3A3541" }}
+        sx={{
+          color: "inherit",
+          minWidth: 0,
+          "& .MuiButton-startIcon": { marginRight: { xs: 0, sm: 1 } },
+        }}
         onClick={(event) => setAnchorEl(event.currentTarget)}
       >
-        {selectedName}
+        <Box
+          component="span"
+          sx={{
+            maxWidth: { xs: 96, sm: 200 },
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {selectedName}
+        </Box>
       </Button>
       <Menu
         anchorEl={anchorEl}

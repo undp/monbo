@@ -1,6 +1,7 @@
 import random
 import string
 from collections import Counter
+from datetime import date
 from typing import Literal
 
 import pycountry
@@ -13,12 +14,18 @@ from app.models.farms import (
     Document,
     InputFarmData,
     PreProcessedFarmData,
+    ProductionPeriod,
 )
+from app.modules.farms.fields import validate_farm_fields
+from app.modules.layers.fields import FieldsFile
+from app.modules.layers.store import get_layers_root
+from app.utils.dates import parse_production_day
 from app.utils.farms import GeometryType, parse_farm_coordinates_string
 from app.utils.numbers import parse_float_string
 from app.utils.url import is_valid_url
 
 MAX_RANDOM_ID_BATCH = 10_000
+MAX_ECHOED_DATE = 40
 
 
 """
@@ -127,13 +134,43 @@ def ensure_farm_ids(farms_data: list[InputFarmData]) -> None:
         farm_data.id = random_ids_list[idx]
 
 
-def validate_production_date(production_date: str) -> str:
+def validate_production_period(
+    farm_id: str, start_text: str, end_text: str | None
+) -> ProductionPeriod:
     """
-    Validates production date string.
-    Currently a placeholder as the string is only shown to users.
+    Validates a farm's production date and optional end date.
+    A blank or missing end date means a single date (`end == start`).
+    Raises HTTPException (400) naming the farm if a date is invalid or the end
+    date is before the start date.
     """
-    # Not needed for now. The string is not used by the backend, just shown to the user
-    return production_date
+
+    def read(value: str, label: str) -> date:
+        try:
+            return parse_production_day(value)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Farm {farm_id}: invalid {label} "
+                    f"'{value[:MAX_ECHOED_DATE]}'. Use yyyy-mm-dd or dd/mm/yyyy."
+                ),
+            ) from exc
+
+    start = read(start_text, "production date")
+    end = (
+        read(end_text, "production end date")
+        if end_text and end_text.strip()
+        else start
+    )
+    if end < start:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Farm {farm_id}: the production end date {end} is before "
+                f"the start date {start}."
+            ),
+        )
+    return ProductionPeriod(start=start, end=end)
 
 
 def validate_production_quantity(
@@ -196,7 +233,7 @@ def validate_farm_coordinates(
         )
 
 
-def validate_area(area: str | int | float | None, locale: str) -> float:
+def validate_area(area: str | int | float | None, locale: str) -> float | None:
     """
     Validates and parses farm area value based on locale.
 
@@ -205,22 +242,23 @@ def validate_area(area: str | int | float | None, locale: str) -> float:
         locale: Locale string for number parsing (e.g. 'en', 'es')
 
     Returns:
-        float: Parsed area value in hectares. If area is None or empty, returns default
-        point area
+        float | None: Parsed area value in hectares, or None when the area is
+        missing, blank or zero (a point then gets the default point area)
 
     Raises:
         HTTPException: If area value cannot be parsed as a valid number for the given
         locale
     """
-    if not area:
-        return FarmDefaults.DEFAULT_POINT_AREA_HECTARES
+    if area is None or area == "":
+        return None
     try:
-        return parse_float_string(area, locale)
+        parsed = parse_float_string(area, locale)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
             detail=f"Area must be a valid number: {e}",
-        )
+        ) from e
+    return parsed if parsed != 0 else None
 
 
 def validate_documents(documents: list[Document]) -> list[Document]:
@@ -254,11 +292,14 @@ def parse_farms_validation(
     Raises:
         HTTPException: If validation fails for any of the following:
             - Duplicate farm IDs (if IDs are provided)
+            - Invalid production date or end date, or an end date before the start
             - Invalid production quantity number format for the given locale
             - Invalid country code (must be ISO 3166-1 alpha-2)
             - Invalid farm coordinates format
             - Invalid area number format for the given locale
             - Invalid document URLs
+            - A field the farm's country made required that is empty, an unknown or
+              too many `attributes`, or a custom value of the wrong type or too long
     """
     validate_unique_ids(body)
 
@@ -266,29 +307,48 @@ def parse_farms_validation(
     ensure_farm_ids(body)
 
     data = []
+    fields_by_country: dict[str, FieldsFile] = {}
 
     for farm in body:
         farm_coordinates = validate_farm_coordinates(
             farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
+        area = validate_area(farm.area, locale)
+        country = validate_country_code(farm.country)
+        country_key = country.upper()
+        if country_key not in fields_by_country:
+            fields_by_country[country_key] = get_layers_root().country_fields_file(
+                country_key
+            )
+        country_fields = fields_by_country[country_key]
+        farm_fields = validate_farm_fields(
+            farm, country_fields.fields, locale, country_fields.deleted_keys
+        )
         data.append(
             PreProcessedFarmData(
                 id=str(farm.id),
                 producerName=farm.producerName,
-                productionDate=validate_production_date(farm.productionDate),
+                productionPeriod=validate_production_period(
+                    str(farm.id), farm.productionDate, farm.productionDateEnd
+                ),
                 productionQuantity=validate_production_quantity(
                     farm.productionQuantity, locale
                 ),
                 productionQuantityUnit=farm.productionQuantityUnit,
-                country=validate_country_code(farm.country),
-                region=farm.region,
+                country=country,
+                region=farm_fields.region,
                 coordinatesFormat=farm.coordinatesFormat,
                 geometryType=farm.geometryType,
                 farmCoordinates=farm_coordinates,
                 cropType=farm.cropType,
-                association=farm.association,
-                area=validate_area(farm.area, locale),
-                documents=validate_documents(farm.documents),
+                association=farm_fields.association,
+                area=(
+                    FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area
+                ),
+                areaEstimated=area is None,
+                documents=validate_documents(farm_fields.documents),
+                origin=farm.origin,
+                attributes=farm_fields.attributes,
             )
         )
 

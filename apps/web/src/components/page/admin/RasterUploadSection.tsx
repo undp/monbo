@@ -37,13 +37,19 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { Text } from "@/components/reusable/Text";
 import { AdminLayer, JobIssue } from "@/interfaces/AdminLayer";
+import type { Polarity } from "@/utils/layerResults";
 import { formatNumber } from "@/utils/numbers";
+import { AS_TEXT } from "@/utils/asText";
 import {
   dropKept,
   keepForLanguageChange,
   settleLanguageChange,
   takeOverOnLanguageChange,
 } from "@/utils/languageChange";
+import { apiRefusalReason } from "./adminErrors";
+import { rasterGuideKey } from "./adminLayerText";
+import { layerBlocker } from "./layerVisibility";
+import { blockerFix, blockerReason } from "./LayerVisibilityNotice";
 import { RasterDropZone } from "./RasterDropZone";
 import { RasterStep, RasterSteps } from "./RasterSteps";
 import { rasterButtonSx } from "./rasterStyles";
@@ -63,10 +69,15 @@ const issueText = (t: TFunction, issue: JobIssue) =>
       ])
     ),
     defaultValue: issue.message,
+    ...AS_TEXT,
   });
 
 const uploadErrorText = (t: TFunction, error: unknown) => {
   const status = error instanceof AdminApiError ? error.status : 0;
+  if (status === 400) {
+    const reason = apiRefusalReason(error);
+    if (reason) return t("admin:layers:refused", { detail: reason, ...AS_TEXT });
+  }
   return t(
     status === 413
       ? "admin:raster:uploadErrors:tooLarge"
@@ -238,10 +249,19 @@ interface HandedOver {
 
 interface Props {
   layer: AdminLayer;
+  /** The layer's category as the admin knows it, to explain why it can't be published. */
+  categoryName: string;
+  /** The layer's saved category, to say what its raster's 1s must mark. */
+  category?: { name: string; polarity: Polarity } | null;
   onLayerChanged: () => void;
 }
 
-export const RasterUploadSection: React.FC<Props> = ({ layer, onLayerChanged }) => {
+export const RasterUploadSection: React.FC<Props> = ({
+  layer,
+  categoryName,
+  category,
+  onLayerChanged,
+}) => {
   const { t, i18n } = useTranslation();
   const { withToken } = useContext(AdminSessionContext);
   const { openSnackbar } = useContext(SnackbarContext);
@@ -414,13 +434,33 @@ export const RasterUploadSection: React.FC<Props> = ({ layer, onLayerChanged }) 
   };
 
   const publish = async () => {
+    // Its category or its years stop it: say so instead of asking the API. The raster
+    // was just validated, so a stale "missing raster" doesn't count.
+    const blocker = layerBlocker(layer);
+    if (blocker && blocker !== "missing_raster") {
+      openSnackbar({
+        message: t("admin:layers:cannotPublish", {
+          reason: blockerReason(blocker, categoryName, t),
+          fix: blockerFix(blocker, false, t),
+          ...AS_TEXT,
+        }),
+        type: "warning",
+      });
+      return;
+    }
     setPublishing(true);
     try {
       await withToken((token) => setAdminLayerEnabled(token, layer.id, true));
       dispatch({ type: "published" });
       onLayerChanged();
-    } catch {
-      openSnackbar({ message: t("admin:raster:publishError"), type: "error" });
+    } catch (e) {
+      const reason = apiRefusalReason(e);
+      openSnackbar({
+        message: reason
+          ? `${t("admin:raster:publishError")} ${t("admin:layers:refused", { detail: reason, ...AS_TEXT })}`
+          : t("admin:raster:publishError"),
+        type: "error",
+      });
     } finally {
       setPublishing(false);
     }
@@ -430,9 +470,14 @@ export const RasterUploadSection: React.FC<Props> = ({ layer, onLayerChanged }) 
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Text color="secondary" sx={{ fontSize: 15, maxWidth: 760, marginTop: -1 }}>
+      <Text color="secondary" sx={{ fontSize: 14, maxWidth: 760, marginTop: -1 }}>
         {t("admin:raster:intro")}
       </Text>
+      {category && (
+        <Text color="secondary" sx={{ fontSize: 14, maxWidth: 760, marginTop: -1 }}>
+          {t(rasterGuideKey(category.polarity), { category: category.name, ...AS_TEXT })}
+        </Text>
+      )}
       <RasterSteps steps={stepsFor(t, state)} />
 
       {flow.kind === "none" && (
@@ -578,7 +623,7 @@ export const RasterUploadSection: React.FC<Props> = ({ layer, onLayerChanged }) 
                 : t("admin:raster:done:updated")}
             </Text>
             <Text color="secondary" variant="body2">
-              {t("admin:raster:done:text", { filename: flow.filename })}
+              {t("admin:raster:done:text", { filename: flow.filename, ...AS_TEXT })}
             </Text>
           </Box>
           <Button variant="outlined" onClick={replace} sx={rasterButtonSx}>
@@ -645,7 +690,7 @@ const FileCard: React.FC<{
           borderRadius: "8px",
           backgroundColor: alpha(theme.palette.primary.main, 0.1),
           color: "primary.main",
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 700,
           display: "flex",
           alignItems: "center",
@@ -666,7 +711,7 @@ const FileCard: React.FC<{
         >
           {file.name}
         </Text>
-        <Text color="secondary" sx={{ fontSize: 13 }}>
+        <Text color="secondary" sx={{ fontSize: 14 }}>
           {status}
         </Text>
       </Box>
@@ -740,11 +785,11 @@ const ValidatedNotice: React.FC<{ filename: string }> = ({ filename }) => {
     >
       <CheckCircleIcon sx={{ color: "primary.main", marginTop: "1px" }} />
       <Box>
-        <Text bold sx={{ color: "primary.main", fontSize: 15 }}>
+        <Text bold sx={{ color: "primary.main", fontSize: 14 }}>
           {t("admin:raster:validated:title")}
         </Text>
         <Text sx={{ fontSize: 14 }}>
-          {t("admin:raster:validated:text", { filename })}
+          {t("admin:raster:validated:text", { filename, ...AS_TEXT })}
         </Text>
       </Box>
     </Box>

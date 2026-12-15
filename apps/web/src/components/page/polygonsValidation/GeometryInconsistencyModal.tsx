@@ -3,25 +3,36 @@
 import React, { useCallback, useContext, useState } from "react";
 import { CircleObject, PolygonObject } from "@/components/reusable/Map";
 import { RowData, Header } from "@/components/reusable/Table";
+import { MapSwatch } from "@/components/reusable/MapSwatch";
 import { Text } from "@/components/reusable/Text";
 import { BasePolygonModal } from "./BasePolygonModal";
+import { RemoveFarmButton } from "./RemoveFarmButton";
 import { InconsistentPolygonData } from "@/interfaces/PolygonValidation";
-import { multipleObjectsMapColors } from "@/config/theme";
+import { MAP_ISSUE_COLOR, mapColorAt } from "@/config/mapStyles";
+import {
+  errorPointRadius,
+  geometryErrorDetail,
+  geometryErrorPoint,
+} from "@/utils/geometryErrors";
+import { localizedPath } from "@/utils/languageChange";
+import { useRouter } from "next/navigation";
 import {
   getPolygonVertices,
   parseLatitude,
   parseLongitude,
+  knownArea,
   parseAreaToHectares,
 } from "@/utils/polygons";
 import { IconButton, SxProps, Box, Button } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import { useTranslation } from "react-i18next";
 import { TFunction } from "i18next";
 import { DataContext } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
+import { formatNumber } from "@/utils/numbers";
 import { PolygonTypeIcon } from "@/components/reusable/PolygonTypeIcon";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 
 const generateHeaders = (t: TFunction<"translation", undefined>) => {
   const headers: Header[] = [
@@ -126,6 +137,7 @@ const generateRows = (
   return data.farmIds.map((farmId, idx) => {
     const farm = farmsData.find((farm) => farm.id === farmId);
     if (!farm) return null;
+    const area = knownArea(farm.polygon.area);
 
     return {
       haveActions: true,
@@ -133,13 +145,7 @@ const generateRows = (
         producer: {
           value: (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <FiberManualRecordIcon
-                sx={{
-                  width: 15,
-                  height: 15,
-                  color: multipleObjectsMapColors[idx % 2],
-                }}
-              />
+              <MapSwatch color={mapColorAt(idx)} />
               {farm.producer}
             </Box>
           ),
@@ -150,9 +156,11 @@ const generateRows = (
         },
         id: { value: farm.id },
         area: {
-          value: farm.polygon.area
-            ? parseAreaToHectares(farm.polygon.area, 2, false, language)
-            : t("common:na"),
+          // 0 is a computed area; only a failed one is unknown
+          value:
+            area !== null
+              ? parseAreaToHectares(area, 2, false, language)
+              : t("common:na"),
         },
       },
       data,
@@ -189,7 +197,7 @@ const generateMapObjects = (
           type: "circle",
           center: farm.polygon.details.center,
           radius: farm.polygon.details.radius,
-          color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+          color: mapColorAt(i),
           showPoints: true,
         };
       }
@@ -197,13 +205,25 @@ const generateMapObjects = (
         id: farmId,
         type: "polygon",
         parts: farm.polygon.details?.parts ?? [],
-        color: multipleObjectsMapColors[i % multipleObjectsMapColors.length],
+        color: mapColorAt(i),
         showPoints: true,
       };
     }
   );
 
-  return [...objects];
+  const point = geometryErrorPoint(inconsistency);
+  const farm = farmsData.find(({ id }) => id === inconsistency.farmIds[0]);
+  if (point && farm)
+    objects.push({
+      id: "error-point",
+      type: "circle",
+      center: point,
+      color: MAP_ISSUE_COLOR,
+      fill: true,
+      radius: errorPointRadius(farm),
+    });
+
+  return objects;
 };
 
 interface Props {
@@ -219,7 +239,8 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [openedRows, setOpenedRows] = useState<string[]>([]);
-  const { farmsData } = useContext(DataContext);
+  const { farmsData, uploadSources, farmsSourcesRevision } = useContext(DataContext);
+  const router = useRouter();
 
   const headers = generateHeaders(t);
 
@@ -231,11 +252,9 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
   return (
     <BasePolygonModal
       size="xl"
-      title={
-        <Text variant="h6" bold>
-          {t("polygonValidation:geometryInconsistencyModal.title")}
-        </Text>
-      }
+      title={t("polygonValidation:geometryInconsistencyModal.title")}
+      icon={<ErrorOutlineRoundedIcon />}
+      tone="bad"
       hideCloseButton
       isOpen={isOpen}
       row={row}
@@ -254,6 +273,12 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         headers,
         actions: (item, idx) => (
           <IconButton
+            // Icon only: named by its farm, and saying whether its row is open
+            aria-label={t("polygonValidation:geometryInconsistencyModal.farmDetails", {
+              id: item.data?.farmIds[idx],
+              interpolation: { escapeValue: false },
+            })}
+            aria-expanded={openedRows.includes(item.data!.farmIds[idx])}
             onClick={() =>
               setOpenedRows((prev) => {
                 if (!item.data) return prev;
@@ -273,19 +298,30 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         ),
       }}
       footer={
-        <Box
-          sx={{
-            marginTop: 3,
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 2,
-            backgroundColor: "white",
-          }}
-        >
+        <>
+          {row?.data && (
+            <RemoveFarmButton
+              farmId={row.data.farmIds[0]}
+              onRemoved={handleModalClose}
+            />
+          )}
+          {/* Only when the farms came from the flow's upload list */}
+          {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
+            <Button
+              variant="outlined"
+              onClick={() =>
+                router.push(
+                  localizedPath("/polygons-validation/upload-data", i18n.language)
+                )
+              }
+            >
+              {t("polygonValidation:geometryInconsistencyModal.fixAndUpload")}
+            </Button>
+          )}
           <Button variant="contained" onClick={handleModalClose}>
             {t("common:close")}
           </Button>
-        </Box>
+        </>
       }
     >
       <Box
@@ -303,11 +339,31 @@ export const GeometryInconsistencyModal: React.FC<Props> = ({
         <Text variant="body2">
           {t(`polygonValidation:inconsistenciesTypes:${row?.data?.type}`)}
         </Text>
-        {!!row?.data?.data?.reason && (
+        {row?.data?.type === "point_area_over_limit" ? (
           <Text variant="body2">
-            {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}:{" "}
-            {row?.data?.data?.reason}
+            {t("polygonValidation:geometryInconsistencyModal.pointAreaOverLimit", {
+              area: formatNumber(row.data.data.areaHectares, 2, i18n.language),
+              max: formatNumber(row.data.data.maxAreaHectares, 2, i18n.language),
+            })}
           </Text>
+        ) : (
+          row?.data && (
+            <Text variant="body2">
+              {geometryErrorDetail(row.data, t, i18n.language)}
+            </Text>
+          )
+        )}
+        {row?.data?.type === "invalid_geometry" && !!row.data.data.reason && (
+          <Box component="details">
+            <Box component="summary" sx={{ cursor: "pointer" }}>
+              <Text variant="body2" component="span">
+                {t("polygonValidation:geometryInconsistencyModal.systemFeedback")}
+              </Text>
+            </Box>
+            <Text variant="body2" component="code">
+              {row.data.data.reason}
+            </Text>
+          </Box>
         )}
       </Box>
     </BasePolygonModal>

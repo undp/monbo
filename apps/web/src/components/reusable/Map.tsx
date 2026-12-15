@@ -18,7 +18,11 @@ import {
 import { GCP_MAPS_PLATFORM_API_KEY } from "@/config/env";
 import { Coordinates, PolygonPart } from "@/interfaces/Map";
 import { isEqual } from "lodash";
-import { Box, Button, ButtonGroup } from "@mui/material";
+import { Box, IconButton } from "@mui/material";
+import { useTranslation } from "react-i18next";
+import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
+import { haloOptions, shapeOptions } from "@/config/mapStyles";
 
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
@@ -46,6 +50,7 @@ export interface CircleObject extends MapObject {
 interface MapProps {
   mapType?: "satellite" | "roadmap" | "hybrid" | "terrain";
   center?: Coordinates;
+  defaultBounds?: google.maps.LatLngBoundsLiteral | null;
   objects?: (PolygonObject | CircleObject)[];
   autoZoom?: boolean;
   zoom?: number;
@@ -55,8 +60,9 @@ interface MapProps {
 
 export const Map: React.FC<MapProps> = ({
   center,
+  defaultBounds,
   objects = [],
-  mapType = "roadmap",
+  mapType = "satellite",
   zoom,
   autoZoom,
   onMapClick,
@@ -66,9 +72,10 @@ export const Map: React.FC<MapProps> = ({
     <APIProvider apiKey={GCP_MAPS_PLATFORM_API_KEY}>
       <GoogleMap
         mapId={"test"}
-        defaultZoom={zoom || 15}
+        {...(defaultBounds
+          ? { defaultBounds }
+          : { defaultZoom: zoom || 15, defaultCenter: center })}
         disableDefaultUI={true}
-        defaultCenter={center}
         mapTypeId={mapType}
       >
         <MapControl position={ControlPosition.RIGHT_BOTTOM}>
@@ -80,7 +87,7 @@ export const Map: React.FC<MapProps> = ({
           switch (obj.type) {
             case "polygon":
               return obj.parts.map((part, partIdx) => (
-                <Polygon
+                <MapPolygon
                   key={`${idx}-${partIdx}`}
                   part={part}
                   color={obj.color}
@@ -130,10 +137,27 @@ const centerMap = (
   map.fitBounds(bounds);
 };
 
+// The map's own controls: white cards with an ink icon, as Google Maps draws its own
+const CONTROL_CARD = {
+  backgroundColor: FLOW_COLORS.white,
+  border: `1px solid ${FLOW_COLORS.line}`,
+  borderRadius: "8px",
+  boxShadow: "0 1px 4px rgba(11, 37, 69, 0.18)",
+} as const;
+const CONTROL_ICON = {
+  width: 36,
+  height: 36,
+  color: FLOW_COLORS.ink2,
+  "&:hover": { backgroundColor: FLOW_COLORS.blue25, color: FLOW_COLORS.blue },
+  "&.Mui-focusVisible": FOCUS_RING_INSET,
+} as const;
+const CONTROL = { ...CONTROL_CARD, ...CONTROL_ICON } as const;
+
 interface CustomMapControlsProps {
   objects: (PolygonObject | CircleObject)[];
 }
-const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
+export const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
+  const { t } = useTranslation();
   const map = useMap();
 
   const onZoomIn = useCallback(() => {
@@ -157,22 +181,28 @@ const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
   }, [map, objects]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, padding: 1 }}>
-      <Button
-        sx={{ padding: 1, minWidth: 0 }}
-        variant="contained"
-        onClick={onCenter}
-      >
-        <CropFreeIcon />
-      </Button>
-      <ButtonGroup variant="contained" orientation="vertical">
-        <Button sx={{ padding: 1, minWidth: 0 }} onClick={onZoomIn}>
-          <AddIcon />
-        </Button>
-        <Button sx={{ padding: 1, minWidth: 0 }} onClick={onZoomOut}>
-          <RemoveIcon />
-        </Button>
-      </ButtonGroup>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 1, padding: 1.25 }}>
+      <IconButton aria-label={t("common:mapControls:center")} onClick={onCenter} sx={CONTROL}>
+        <CropFreeIcon fontSize="small" />
+      </IconButton>
+      {/* Zoom in and out, as one white card */}
+      <Box sx={{ ...CONTROL_CARD, display: "flex", flexDirection: "column" }}>
+        <IconButton
+          aria-label={t("common:mapControls:zoomIn")}
+          onClick={onZoomIn}
+          sx={{ ...CONTROL_ICON, borderRadius: "8px 8px 0 0" }}
+        >
+          <AddIcon fontSize="small" />
+        </IconButton>
+        <Box sx={{ height: "1px", backgroundColor: FLOW_COLORS.line }} />
+        <IconButton
+          aria-label={t("common:mapControls:zoomOut")}
+          onClick={onZoomOut}
+          sx={{ ...CONTROL_ICON, borderRadius: "0 0 8px 8px" }}
+        >
+          <RemoveIcon fontSize="small" />
+        </IconButton>
+      </Box>
     </Box>
   );
 };
@@ -199,34 +229,65 @@ const generateCircle = (
   obj: google.maps.Circle,
   center: Coordinates,
   radius: number,
-  color: string,
-  fillOpacity: number = 0
+  options: google.maps.CircleOptions
 ) => (
-  obj.setOptions({
-    strokeColor: color,
-    fillColor: color,
-    strokeWeight: 2,
-    fillOpacity: fillOpacity,
-  }),
+  obj.setOptions(options),
   obj.setCenter(center),
   obj.setRadius(radius)
 );
 
+const dotOptions = (color: string): google.maps.CircleOptions => ({
+  strokeColor: color,
+  fillColor: color,
+  strokeWeight: 2,
+  fillOpacity: 1,
+});
+
 interface AutoZoomMapProps {
   objects: (PolygonObject | CircleObject)[];
 }
-const AutoZoomMap = ({ objects }: AutoZoomMapProps) => {
+const hasSize = (map: google.maps.Map) => {
+  const div = map.getDiv();
+  return div.clientWidth > 0 && div.clientHeight > 0;
+};
+
+export const AutoZoomMap = ({ objects }: AutoZoomMapProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const previousObjectsRef = useRef<string[]>([]);
+  const sizedRef = useRef(false);
+  const objectsRef = useRef(objects);
 
+  useEffect(() => {
+    objectsRef.current = objects;
+  }, [objects]);
+
+  // A map whose box has no size yet can't be fitted: fitBounds would land on a
+  // world zoom and the ids would count as done
   useEffect(() => {
     if (!map) return;
     if (!objects.length) return;
+    if (!hasSize(map)) return;
     const objsIds = objects.map((o) => o.id);
     if (isEqual(previousObjectsRef.current, objsIds)) return;
     previousObjectsRef.current = objsIds;
+    sizedRef.current = true;
     centerMap(map, objects);
   }, [map, objects]);
+
+  // The box can get its size after the map was created (a flex layout)
+  useEffect(() => {
+    if (!map || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (sizedRef.current || !hasSize(map)) return;
+      const current = objectsRef.current;
+      if (!current.length) return;
+      sizedRef.current = true;
+      previousObjectsRef.current = current.map((o) => o.id);
+      centerMap(map, current);
+    });
+    observer.observe(map.getDiv());
+    return () => observer.disconnect();
+  }, [map]);
 
   return null;
 };
@@ -250,12 +311,15 @@ const CircleMarker = ({
 }: CircleMarkerProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const circle = useRef(new google.maps.Circle()).current;
+  const haloCircle = useRef(new google.maps.Circle()).current;
   const centerCircle = useRef(new google.maps.Circle()).current;
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
-  generateCircle(circle, center, radius, color, fill ? 0.2 : 0);
+  generateCircle(circle, center, radius, shapeOptions(color, fill));
+  generateCircle(haloCircle, center, radius, haloOptions());
 
   useEffect(() => {
     if (map) {
+      haloCircle.setMap(map);
       circle.setMap(map);
       if (clickListenerRef.current) {
         google.maps.event.removeListener(clickListenerRef.current);
@@ -264,15 +328,16 @@ const CircleMarker = ({
       clickListenerRef.current = circle.addListener("click", () => onClick?.());
 
       if (showPoints) {
-        generateCircle(centerCircle, center, 3, color, 1);
+        generateCircle(centerCircle, center, 3, dotOptions(color));
         centerCircle.setMap(map);
       }
     }
     return () => {
+      haloCircle.setMap(null);
       circle.setMap(null);
       centerCircle.setMap(null);
     };
-  }, [center, centerCircle, circle, color, map, onClick, showPoints]);
+  }, [center, centerCircle, circle, haloCircle, color, map, onClick, showPoints]);
 
   return null;
 };
@@ -284,25 +349,24 @@ interface PolygonProps {
   showPoints?: boolean;
   onClick?: () => void;
 }
-const Polygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
+export const MapPolygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
   const map = useContext(GoogleMapsContext)?.map;
   const polygon = useRef(new google.maps.Polygon()).current;
+  const halo = useRef(new google.maps.Polygon()).current;
   // The exterior, then the holes
   const paths = useMemo(() => [part.exterior, ...part.holes], [part]);
   const vertices = useMemo(() => paths.flat(), [paths]);
   const points = useRef(vertices.map(() => new google.maps.Circle())).current;
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
 
-  polygon.setOptions({
-    fillOpacity: fill ? 0.2 : 0,
-    fillColor: color,
-    strokeColor: color,
-    strokeWeight: 2,
-  });
+  polygon.setOptions(shapeOptions(color, fill));
   polygon.setPaths(paths);
+  halo.setOptions(haloOptions());
+  halo.setPaths(paths);
 
   useEffect(() => {
     if (map) {
+      halo.setMap(map);
       polygon.setMap(map);
       if (clickListenerRef.current) {
         google.maps.event.removeListener(clickListenerRef.current);
@@ -314,17 +378,18 @@ const Polygon = ({ part, color, fill, showPoints, onClick }: PolygonProps) => {
 
       if (showPoints) {
         vertices.forEach((point, idx) => {
-          generateCircle(points[idx], point, 3, color, 1);
+          generateCircle(points[idx], point, 3, dotOptions(color));
           points[idx].setMap(map);
         });
       }
     }
 
     return () => {
+      halo.setMap(null);
       polygon.setMap(null);
       points.forEach((point) => point.setMap(null));
     };
-  }, [color, map, onClick, vertices, points, polygon, showPoints]);
+  }, [color, map, onClick, vertices, points, polygon, halo, showPoints]);
 
   return null;
 };

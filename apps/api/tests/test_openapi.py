@@ -28,6 +28,21 @@ def test_export_includes_the_admin_and_config():
         assert name in schemas
 
 
+def test_the_analysis_contract_is_named_after_layers():
+    """Change layer-analysis-contract: /layer_analysis, no /deforestation_analysis."""
+    document = json.loads(openapi.render())
+    paths = document["paths"]
+    assert "/layer_analysis/analyze" in paths
+    assert "/layer_analysis/generate-image" in paths
+    assert "/layer_analysis/tiles/{country}/{map_id}/dynamic/{z}/{x}/{y}.png" in paths
+    assert not [path for path in paths if path.startswith("/deforestation_analysis")]
+    schemas = document["components"]["schemas"]
+    for name in ("AnalyzeBody", "LayerResults", "FarmLayerResult"):
+        assert name in schemas
+    for name in ("AnalizeBody", "MapData", "FarmDeforestation"):
+        assert name not in schemas
+
+
 def test_committed_openapi_is_up_to_date():
     """CI runs `python -m app.openapi --check`; this keeps the suite honest too."""
     assert openapi.main(["--check"]) == 0
@@ -52,7 +67,13 @@ def test_polygon_inconsistency_is_discriminated_by_type():
     schemas = json.loads(openapi.render())["components"]["schemas"]
     items = schemas["PolygonInconsistenciesResponse"]["properties"]["inconsistencies"]
     mapping = items["items"]["discriminator"]["mapping"]
-    assert set(mapping) == {"overlap", "invalid_geometry", "empty_polygon"}
+    assert set(mapping) == {
+        "overlap",
+        "invalid_geometry",
+        "empty_polygon",
+        "polygon_with_holes",
+        "point_area_over_limit",
+    }
 
 
 def _schema_refs(node, found):
@@ -66,6 +87,19 @@ def _schema_refs(node, found):
         for value in node:
             _schema_refs(value, found)
     return found
+
+
+def test_upload_fields_are_discriminated_by_kind():
+    document = json.loads(openapi.render())
+    items = document["paths"]["/fields"]["get"]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]["items"]
+    assert items["discriminator"]["propertyName"] == "kind"
+    assert {variant["$ref"].rsplit("/", 1)[-1] for variant in items["oneOf"]} == {
+        "CoreUploadField",
+        "BuiltinUploadField",
+        "CustomUploadField",
+    }
 
 
 def test_response_fields_are_all_required():
@@ -112,3 +146,13 @@ def test_job_saved_by_an_earlier_release_still_validates():
         }
     )
     assert job.phase is None and job.progress is None and job.warnings == []
+
+
+def test_category_fields_name_the_default_category():
+    schemas = json.loads(openapi.render())["components"]["schemas"]
+    descriptions = [
+        schemas["BaseMapData"]["properties"]["categoryId"]["description"],
+        schemas["AdminLayer"]["properties"]["category_id"]["description"],
+    ]
+    for description in descriptions:
+        assert 'built-in "deforestation"' in description

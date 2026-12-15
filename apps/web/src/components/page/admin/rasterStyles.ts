@@ -5,7 +5,7 @@ export const rasterButtonSx: SxProps<Theme> = {
   textTransform: "none",
   borderRadius: "10px",
   padding: "10px 22px",
-  fontSize: 15,
+  fontSize: 14,
   fontWeight: 500,
   boxShadow: "none",
 };

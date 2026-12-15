@@ -1,6 +1,6 @@
 {
   "name": "monbo-front",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "packageManager": "pnpm@10.26.1",
   "engines": {
@@ -29,6 +29,7 @@
     "@mui/material-nextjs": "^7.3.10",
     "@mui/x-charts": "^9.17.0",
     "@react-pdf/renderer": "^4.9.0",
+    "@tanstack/react-virtual": "^3.14.26",
     "@vis.gl/react-google-maps": "^1.10.2",
     "date-fns": "^4.4.0",
     "exceljs": "^4.4.0",
@@ -67,7 +68,7 @@
     "remark-parse": "^11.0.0",
     "typescript": "^6.0.3",
     "unified": "^11.0.5",
-    "vitest": "^5.1.0"
+    "vitest": "5.1.0"
   },
   "pnpm": {
     "overrides": {

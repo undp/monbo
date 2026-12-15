@@ -1,0 +1,11 @@
+[
+  {
+    "id": "cert_rfa",
+    "type": "text",
+    "label": { "es": "Certificación RFA", "en": "RFA certification" },
+    "example": { "es": "RFA-0001", "en": "RFA-0001" },
+    "required": true,
+    "in_report": true
+  },
+  { "id": "region", "enabled": false }
+]

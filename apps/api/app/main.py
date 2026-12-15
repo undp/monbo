@@ -15,8 +15,8 @@ from app.config.logger import configure_logging, get_logger
 from app.modules import (
     admin_router,
     config_router,
-    deforestation_analysis_router,
     farms_router,
+    layer_analysis_router,
     maps_router,
     polygons_validation_router,
     usage_router,
@@ -176,7 +176,7 @@ def create_app(include_admin: bool | None = None) -> FastAPI:
     get_layers_root().is_per_country()
     # The API is not installed as a package (`tool.uv.package = false`), so
     # importlib.metadata.version("monbo-api") is unavailable in production.
-    app = FastAPI(title="Monbo API", version="2.0.1", lifespan=lifespan)
+    app = FastAPI(title="Monbo API", version="2.1.0", lifespan=lifespan)
     # Records the usage events of uploads, validations and analyses, and caps
     # POST /events bodies. Added before CORS, so CORS wraps its responses too.
     app.add_middleware(UsageMiddleware)
@@ -191,7 +191,7 @@ def create_app(include_admin: bool | None = None) -> FastAPI:
     )
     app.include_router(router)
     app.include_router(polygons_validation_router)
-    app.include_router(deforestation_analysis_router)
+    app.include_router(layer_analysis_router)
     app.include_router(maps_router)
     app.include_router(config_router)
     app.include_router(farms_router)

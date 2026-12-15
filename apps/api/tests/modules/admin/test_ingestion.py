@@ -13,6 +13,8 @@ from app.main import create_app
 from app.modules.admin import ingestion
 from app.modules.admin.ingestion import ingestion_slot, new_job
 from tests.modules.admin.support import COUNTRY_PASSKEYS, bearer, login
+from tests.modules.admin.test_layers import MISSING
+from tests.modules.layers.test_categories import category, write_categories
 
 GFW = {
     "id": 0,
@@ -151,7 +153,7 @@ def test_valid_upload_is_converted_and_activated(
     )
     public = TestClient(create_app()).get("/maps").json()
     assert next(layer for layer in public if layer["id"] == 6)["version"] == 1
-    tile = client.get("/deforestation_analysis/tiles/CO/6/dynamic/14/4710/8201.png")
+    tile = client.get("/layer_analysis/tiles/CO/6/dynamic/14/4710/8201.png")
     assert tile.status_code == 200
 
 
@@ -241,7 +243,9 @@ def test_declared_nodata_wins_over_the_requested_one(
 
 
 @pytest.mark.parametrize("declared", [True, False])
-def test_loss_value_cannot_be_nodata(layers, client, admin_headers, tmp_path, declared):
+def test_the_value_inside_the_layer_cannot_be_nodata(
+    layers, client, admin_headers, tmp_path, declared
+):
     content = write_tif(tmp_path / "in.tif", binary(), nodata=1 if declared else None)
     params = {} if declared else {"nodata": 1}
 
@@ -250,7 +254,7 @@ def test_loss_value_cannot_be_nodata(layers, client, admin_headers, tmp_path, de
     )
 
     assert job["status"] == "failed"
-    assert job["error"]["code"] == "nodata_is_loss"
+    assert job["error"]["code"] == "nodata_is_positive"
     assert entry(layers, 6)["raster_filename"] is None
 
 
@@ -299,7 +303,7 @@ def test_all_zeros_succeeds_with_a_warning(layers, client, admin_headers, tmp_pa
     job = job_for(client, admin_headers, upload(client, admin_headers, content))
 
     assert job["status"] == "succeeded"
-    assert [w["code"] for w in job["warnings"]] == ["no_loss_pixels"]
+    assert [w["code"] for w in job["warnings"]] == ["no_positive_pixels"]
 
 
 # --- Rejected rasters --------------------------------------------------------------
@@ -381,7 +385,7 @@ def test_only_the_gtiff_driver_parses_uploads(tmp_path, monkeypatch):
     monkeypatch.setattr(processing.rasterio, "open", spy)
 
     with pytest.raises(processing.IngestionError, match="GeoTIFF"):
-        processing.validate_raster(path, None)
+        processing.validate_raster(path, None, temporal=True)
     assert opened == ["GTiff"]
 
 
@@ -395,7 +399,8 @@ def test_loss_years_message_explains_what_to_do(
         upload(client, admin_headers, write_tif(tmp_path / "in.tif", data)),
     )
 
-    assert "look like loss years" in job["error"]["message"]
+    assert "look like years" in job["error"]["message"]
+    assert "baseline year" in job["error"]["message"]
 
 
 def test_verification_mismatch_leaves_the_layer_unchanged(
@@ -480,7 +485,7 @@ def test_oversized_upload_is_413(
 
 
 def test_only_one_ingestion_at_a_time(layers, client, admin_headers, tmp_path):
-    assert ingestion_slot.acquire("a" * 32)
+    assert ingestion_slot.acquire("a" * 32, "CO", 1)
     try:
         response = upload(
             client, admin_headers, write_tif(tmp_path / "in.tif", binary())
@@ -493,7 +498,7 @@ def test_only_one_ingestion_at_a_time(layers, client, admin_headers, tmp_path):
 
 def test_a_busy_slot_does_not_name_the_other_country(layers, client, tmp_path):
     """A CO job holds the slot; an EC admin is told to retry, nothing more."""
-    assert ingestion_slot.acquire("a" * 32)
+    assert ingestion_slot.acquire("a" * 32, "CO", 1)
     try:
         response = upload(
             client,
@@ -711,7 +716,7 @@ def test_cancelling_once_activation_began_is_too_late(
 def running_job(layers, job_id, country="CO"):
     """A job holding the slot, as while the background task runs."""
     layers.jobs.write_job({**new_job(job_id, country, 6, None), "status": "running"})
-    assert ingestion_slot.acquire(job_id)
+    assert ingestion_slot.acquire(job_id, country, 6)
 
 
 def test_cancel_endpoint(layers, client, admin_headers):
@@ -839,3 +844,289 @@ def test_an_upload_whose_client_left_starts_no_job(
     assert entry(layers, 6)["raster_filename"] is None
     assert_no_staging_left(layers, staging)
     assert ingestion_slot.job_id is None
+
+
+# --- Messages by category ----------------------------------------------------------
+
+# Layer 6 (no category_id) is `deforestation`, which is temporal.
+PROTECTED = {**NEW, "id": 8, "category_id": "protected_areas", "baseline": None}
+UNKNOWN = {**NEW, "id": 9, "category_id": "missing"}
+
+
+@pytest.fixture
+def categorized(layers, country_root):
+    """Colombia with a non-temporal category, a layer of it and a layer whose
+    category doesn't exist."""
+    layers.write_index([GFW, NEW, PROTECTED, UNKNOWN])
+    write_categories(country_root, "CO", [category("protected_areas")])
+    return layers
+
+
+def years(path):
+    return write_tif(
+        path, np.array([[0, 2021], [2022, 2023]] * 32, "uint16").repeat(32, 1)
+    )
+
+
+def failed_job(client, admin_headers, content, layer_id):
+    job = job_for(
+        client, admin_headers, upload(client, admin_headers, content, layer_id)
+    )
+    assert job["status"] == "failed"
+    return job["error"]
+
+
+def test_year_values_are_loss_years_only_in_a_temporal_category(
+    categorized, client, admin_headers, tmp_path
+):
+    temporal = failed_job(client, admin_headers, years(tmp_path / "a.tif"), 6)
+    assert temporal["code"] == "loss_years"
+    assert temporal["params"]["values"] == [2021, 2022, 2023]
+    assert "look like years" in temporal["message"]
+
+
+@pytest.mark.parametrize("layer_id", [8, 9], ids=["not-temporal", "unknown"])
+def test_year_values_are_not_binary_outside_a_temporal_category(
+    categorized, client, admin_headers, tmp_path, layer_id
+):
+    error = failed_job(client, admin_headers, years(tmp_path / "a.tif"), layer_id)
+
+    assert error["code"] == "not_binary"
+    assert error["params"]["values"] == [2021, 2022, 2023]
+    assert "0 = outside the layer, 1 = inside the layer" in error["message"]
+    for word in ("year", "baseline", "loss", "deforest"):
+        assert word not in error["message"].lower()
+
+
+@pytest.mark.parametrize("layer_id", [6, 8], ids=["temporal", "not-temporal"])
+def test_messages_describe_a_mask_whatever_the_category(
+    categorized, client, admin_headers, tmp_path, layer_id
+):
+    empty = job_for(
+        client,
+        admin_headers,
+        upload(
+            client,
+            admin_headers,
+            write_tif(tmp_path / "empty.tif", np.zeros((64, 64), "uint8")),
+            layer_id,
+        ),
+    )
+    assert empty["status"] == "succeeded"
+    [warning] = empty["warnings"]
+    assert warning["code"] == "no_positive_pixels"
+    assert warning["message"] == "No pixels inside the layer (value 1) were found"
+
+    nodata = failed_job(
+        client,
+        admin_headers,
+        write_tif(tmp_path / "nodata.tif", binary(), nodata=1),
+        layer_id,
+    )
+    assert nodata["code"] == "nodata_is_positive"
+
+    stray = failed_job(
+        client,
+        admin_headers,
+        write_tif(tmp_path / "s.tif", stray_value(binary())),
+        layer_id,
+    )
+    assert stray["code"] == "not_binary"
+
+    not_integer = failed_job(
+        client,
+        admin_headers,
+        write_tif(tmp_path / "f.tif", binary().astype("float32")),
+        layer_id,
+    )
+    for error in (nodata, stray, not_integer):
+        for word in ("loss", "deforest"):
+            assert word not in error["message"].lower()
+
+
+# --- Invalid index entries -----------------------------------------------------------
+
+
+def set_entry(country, layer_id, field, value):
+    index = json.loads(country.store.index_path.read_text())
+    for item in index:
+        if item["id"] == layer_id:
+            if value is MISSING:
+                del item[field]
+            else:
+                item[field] = value
+    country.write_index(index)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("version", "abc"),
+        ("version", "3"),
+        ("pixel_size", MISSING),
+        ("raster_filename", 5),
+    ],
+)
+def test_upload_to_a_layer_with_an_invalid_field_is_refused(
+    layers, staging, client, admin_headers, tmp_path, field, value
+):
+    set_entry(layers, 6, field, value)
+    index_before = layers.store.index_path.read_bytes()
+    content = write_tif(tmp_path / "in.tif", binary(), tiled=False)
+
+    response = upload(client, admin_headers, content)
+
+    assert response.status_code == 400
+    assert f"'{field}'" in response.json()["detail"]
+    assert "Layer 6" in response.json()["detail"]
+    assert layers.jobs.list_jobs() == []
+    assert_no_staging_left(layers, staging)
+    assert layers.store.index_path.read_bytes() == index_before
+    assert ingestion_slot.acquire("probe", "CO", 1)
+    ingestion_slot.release("probe")
+
+
+def test_upload_skips_an_entry_without_an_id(
+    layers, staging, client, admin_headers, tmp_path
+):
+    without_id = {key: value for key, value in NEW.items() if key != "id"}
+    index = json.loads(layers.store.index_path.read_text())
+    layers.write_index([without_id, *index])
+    content = write_tif(tmp_path / "in.tif", binary(), tiled=False)
+
+    job = job_for(client, admin_headers, upload(client, admin_headers, content))
+
+    assert job["status"] == "succeeded"
+    assert job["rasterFilename"] == "layer-6-v1.tif"
+
+
+def test_activate_refuses_a_layer_whose_version_became_invalid(
+    layers, staging, tmp_path
+):
+    set_entry(layers, 6, "version", "3")
+    index_before = layers.store.index_path.read_bytes()
+    cog = tmp_path / "cog.tif"
+    write_tif(cog, binary())
+    root = ingestion.get_layers_root()
+
+    with pytest.raises(ingestion.IngestionError) as refused:
+        ingestion.activate(
+            root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0)
+        )
+
+    assert refused.value.code == "invalid_fields"
+    assert refused.value.params["field"] == "version"
+    assert layers.store.index_path.read_bytes() == index_before
+    assert_no_staging_left(layers, staging)
+    assert cog.exists()
+
+
+def test_the_job_fails_with_invalid_fields_when_the_layer_changed_meanwhile(
+    layers, staging, client, admin_headers, tmp_path, monkeypatch
+):
+    real_validate = ingestion.validate_raster
+
+    def validate_then_break(*args, **kwargs):
+        result = real_validate(*args, **kwargs)
+        set_entry(layers, 6, "pixel_size", "abc")
+        return result
+
+    monkeypatch.setattr(ingestion, "validate_raster", validate_then_break)
+    content = write_tif(tmp_path / "in.tif", binary(), tiled=False)
+
+    job = job_for(client, admin_headers, upload(client, admin_headers, content))
+
+    assert job["status"] == "failed"
+    assert job["error"]["code"] == "invalid_fields"
+    assert job["error"]["params"] == {"field": "pixel_size"}
+    assert_no_staging_left(layers, staging)
+
+
+# --- Tombstones and uploads in progress ----------------------------------------------
+
+TOMBSTONE = {"id": 9, "deleted": True}
+
+
+def test_an_activation_keeps_a_tombstone_in_place_and_verbatim(
+    layers, staging, tmp_path
+):
+    layers.write_index([GFW, TOMBSTONE, NEW])
+    cog = tmp_path / "cog.tif"
+    write_tif(cog, binary())
+    root = ingestion.get_layers_root()
+
+    ingestion.activate(root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0))
+
+    stored = json.loads(layers.store.index_path.read_text())
+    assert [e["id"] for e in stored] == [0, 9, 6]
+    assert stored[1] == {"id": 9, "deleted": True}
+    assert stored[2]["raster_filename"] == "layer-6-v1.tif"
+
+
+def test_an_activation_for_a_layer_deleted_meanwhile_fails_without_a_raster(
+    layers, staging, tmp_path
+):
+    layers.write_index([GFW, {"id": 6, "deleted": True}])
+    index_before = layers.store.index_path.read_bytes()
+    cog = tmp_path / "cog.tif"
+    write_tif(cog, binary())
+    root = ingestion.get_layers_root()
+
+    with pytest.raises(ingestion.IngestionError) as refused:
+        ingestion.activate(
+            root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0)
+        )
+
+    assert refused.value.code == "layer_not_found"
+    assert layers.store.index_path.read_bytes() == index_before
+    assert sorted(p.name for p in layers.store.rasters_dir.iterdir()) == ["gfw.tif"]
+    assert_no_staging_left(layers, staging)
+
+
+def test_the_slot_target_counts_as_an_upload_in_progress(layers):
+    assert ingestion_slot.acquire("a" * 32, "CO", 6)
+    try:
+        assert ingestion.layer_upload_in_progress("CO", 6)
+        assert not ingestion.layer_upload_in_progress("CO", 0)
+        assert not ingestion.layer_upload_in_progress("EC", 6)
+    finally:
+        ingestion_slot.release("a" * 32)
+    assert not ingestion.layer_upload_in_progress("CO", 6)
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_a_fresh_job_file_counts_as_an_upload_in_progress(layers, status):
+    layers.jobs.write_job({**new_job("b" * 32, "CO", 6, None), "status": status})
+
+    assert ingestion.layer_upload_in_progress("CO", 6)
+    assert not ingestion.layer_upload_in_progress("CO", 0)
+    assert not ingestion.layer_upload_in_progress("EC", 6)
+
+
+def test_a_stale_or_ended_job_file_is_not_an_upload_in_progress(layers):
+    stale = {**new_job("c" * 32, "CO", 6, None), "status": "running"}
+    stale["updatedAt"] = "2020-01-01T00:00:00Z"
+    ended = {**new_job("d" * 32, "CO", 6, None), "status": "succeeded"}
+    layers.jobs.write_job(stale)
+    layers.jobs.write_job(ended)
+
+    assert not ingestion.layer_upload_in_progress("CO", 6)
+
+
+def test_an_upload_records_its_layer_in_the_slot(
+    layers, staging, client, admin_headers, tmp_path, monkeypatch
+):
+    seen = {}
+    real_validate = ingestion.validate_raster
+
+    def validate_and_look(*args, **kwargs):
+        seen["target"] = ingestion_slot.target
+        return real_validate(*args, **kwargs)
+
+    monkeypatch.setattr(ingestion, "validate_raster", validate_and_look)
+    content = write_tif(tmp_path / "in.tif", binary(), tiled=False)
+
+    job_for(client, admin_headers, upload(client, admin_headers, content))
+
+    assert seen["target"] == ("CO", 6)
+    assert ingestion_slot.target is None

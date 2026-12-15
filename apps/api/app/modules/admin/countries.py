@@ -27,6 +27,7 @@ from app.modules.layers.store import (
     SUPPORTED_LANGUAGES,
     LayersRoot,
     is_country_folder_name,
+    is_enabled,
 )
 
 from .auth import hash_passkey
@@ -89,7 +90,7 @@ def add_country(root: LayersRoot, code: str) -> str:
         store = root.country_store(code)
         # An empty index is what an earlier `add` leaves when it fails before
         # registering the country: resume it. Any layer means real data.
-        if store.index_path.exists() and store.read_index() != []:
+        if store.index_path.exists() and store.read_index_entries() != []:
             raise CountryError(
                 f"{store.root} already has an index.json but {code} is not "
                 "registered; check the folder before adding it"
@@ -140,7 +141,8 @@ def list_countries(root: LayersRoot) -> list[dict]:
                 "name": country_name(country["code"]),
                 "enabled": country["enabled"],
                 "layers": len(index),
-                "enabled_layers": sum(1 for entry in index if entry["enabled"]),
+                # Like the admin and GET /maps: only the boolean true is published.
+                "enabled_layers": sum(1 for entry in index if is_enabled(entry)),
             }
         )
     return rows

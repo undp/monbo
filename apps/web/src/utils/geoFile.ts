@@ -1,14 +1,26 @@
 import { TFunction } from "i18next";
+import { AS_TEXT } from "@/utils/asText";
 import { uniq } from "lodash";
 import { Accept } from "react-dropzone";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { ImportedFeature, ImportedFile, ImportIssue } from "@/interfaces/Farm";
 import { getCountryName } from "@/utils/countries";
+import { readProductionDay } from "@/utils/productionDate";
+import { RowProblems, problemMessages } from "@/utils/rowProblems";
+import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
+import {
+  AMBIGUOUS_CORE_COLUMNS,
+  echoFieldValue,
+  isAmbiguousNumber,
+  readCustomValue,
+} from "@/utils/fieldValues";
 import {
   GeoAttributeKey,
   geoAttributeAcceptedNames,
+  geoAttributeColumns,
   geoAttributeMappings,
-} from "@/utils/excel";
+} from "@/utils/geoAttributes";
+import { CUSTOM_PREFIX, normalizeHeader } from "@/utils/templateHeaders";
 
 // A geo file (GeoJSON, KML, KMZ or zipped Shapefile) is read by /farms/import: each
 // feature is a farm. Its data comes from its attributes (geoFeaturesToFarmRows), or
@@ -72,8 +84,8 @@ export const geoFeatureId = (
 };
 
 // The messages are shown as text, not HTML: names and ids from the file must not be
-// escaped (a "/" would show as "&#x2F;").
-export const AS_TEXT = { interpolation: { escapeValue: false } };
+// escaped (a "/" would show as "&#x2F;"). Re-exported for the geo file modules.
+export { AS_TEXT };
 
 /** How a feature is named in messages: its position, and its ID when it has one. */
 export const featureLabel = (
@@ -103,16 +115,23 @@ export const geoIssueText = (
     defaultValue: feature ? `${feature}: ${issue.message}` : issue.message,
   });
 
+/** The problems /farms/import found in one feature, naming it. */
+const featureIssuesOf = (
+  t: TFunction,
+  geoFile: ImportedFile,
+  feature: ImportedFeature
+): string[] => {
+  const label = featureLabel(
+    t,
+    feature,
+    geoFeatureId(feature.properties, usesNameAsId(geoFile))
+  );
+  return feature.errors.map((issue) => geoIssueText(t, issue, label));
+};
+
 /** The problems /farms/import found in the features, each naming its feature. */
 export const featureIssues = (t: TFunction, geoFile: ImportedFile): string[] =>
-  geoFile.features.flatMap((feature) => {
-    const label = featureLabel(
-      t,
-      feature,
-      geoFeatureId(feature.properties, usesNameAsId(geoFile))
-    );
-    return feature.errors.map((issue) => geoIssueText(t, issue, label));
-  });
+  geoFile.features.flatMap((feature) => featureIssuesOf(t, geoFile, feature));
 
 /** The farms' countries in an EUDR GeoJSON's `ProducerCountry`, other than the
  * analysis country: the report would state the wrong country, as with the old
@@ -144,21 +163,27 @@ const cleanValue = (value: PropertyValue): string | number | boolean | null => {
 
 // Geo files hold machine-written numbers ("1200.5"), not the user's locale format:
 // /farms/parse would read "1200.5" as 12005 in Spanish, so plain decimals are sent
-// as numbers. Anything else is left for /farms/parse to read in the user's locale.
+// as numbers. An ambiguous one ("1.200") stays text and is an error of its feature.
+// Anything else is left for /farms/parse to read in the user's locale.
 const MACHINE_NUMBER = /^-?\d+(\.\d+)?$/;
 const toNumberIfMachineFormatted = (value: unknown) =>
-  typeof value === "string" && MACHINE_NUMBER.test(value) ? Number(value) : value;
+  typeof value === "string" && MACHINE_NUMBER.test(value) && !isAmbiguousNumber(value)
+    ? Number(value)
+    : value;
 
 type CleanProperties = Map<string, ReturnType<typeof cleanValue>>;
 
-/** The feature's attributes by lowercased, trimmed name. */
-const cleanProperties = (properties: Properties): CleanProperties =>
-  new Map(
-    Object.entries(properties).map(([name, value]) => [
-      name.trim().toLowerCase(),
-      cleanValue(value),
-    ])
-  );
+/** The feature's attributes by normalized name (lowercased, trimmed, inner spaces
+ * collapsed). */
+const cleanProperties = (properties: Properties): CleanProperties => {
+  const cleaned: CleanProperties = new Map();
+  for (const [name, value] of Object.entries(properties)) {
+    const key = normalizeHeader(name);
+    if (cleaned.get(key) != null) continue;
+    cleaned.set(key, cleanValue(value));
+  }
+  return cleaned;
+};
 
 /** The value of the first accepted name the feature has a value for. */
 const readAttribute = (properties: CleanProperties, names: string[]) => {
@@ -180,70 +205,191 @@ export const geoFeatureCountry = (properties: Properties): string | null => {
   return typeof country === "string" ? country : null;
 };
 
-// The ID is read by geoFeatureId (with the KML name), the country only checked
-const DATA_KEYS = (Object.keys(geoAttributeMappings) as GeoAttributeKey[]).filter(
+// The ID is read by geoFeatureId (with the KML name), the country only checked. Kept
+// for compatibility: the reader follows geoAttributeColumns.
+export const DATA_KEYS = (Object.keys(geoAttributeMappings) as GeoAttributeKey[]).filter(
   (key) => key !== "id" && key !== "country"
 );
 
+const DOCUMENT_SLOTS = [1, 2, 3] as const;
+
+/** The documents a feature carries in `documentNameN` / `documentUrlN`, which are
+ * removed from the row (the farm takes them as a `documents` list). */
+const takeDocuments = (row: Record<string, unknown>) => {
+  const documents = DOCUMENT_SLOTS.flatMap((slot) => {
+    const url = row[`documentUrl${slot}`];
+    return url ? [{ name: String(row[`documentName${slot}`] ?? ""), url: String(url) }] : [];
+  });
+  DOCUMENT_SLOTS.forEach((slot) => {
+    delete row[`documentName${slot}`];
+    delete row[`documentUrl${slot}`];
+  });
+  return documents;
+};
+
 /** Which mandatory attributes the features miss, and how many features miss any. */
 export interface MissingAttributes {
-  attributes: GeoAttributeKey[];
+  /** Column ids: a GeoAttributeKey, or `attr:<key>` for a custom field */
+  attributes: string[];
   features: number;
 }
 
 interface FarmRowsResult {
   rows: FarmRow[];
   errorMessages: string[];
-  missing: MissingAttributes;
+  /** What is wrong with each feature, in the order of `rows` */
+  rowProblems: RowProblems[];
 }
 
 /**
  * Turns a geo file's features into the rows /farms/parse takes, as
  * loadExcelFileFarmsData does with the template's rows: each farm's data comes from
- * its feature's attributes (geoAttributeMappings), its geometry from the file.
+ * its feature's attributes (geoAttributeColumns for the country's `fields`), its
+ * geometry from the file.
  */
 export const geoFeaturesToFarmRows = (
   geoFile: ImportedFile,
   t: TFunction,
   language: string,
   // The analysis country: every farm gets it, so a file can't list another one.
-  selectedCountry: string | null
+  selectedCountry: string | null,
+  fields: readonly UploadField[] | null = null
 ): FarmRowsResult => {
-  const errorMessages = featureIssues(t, geoFile);
-  const countries: string[] = [];
   const nameIsId = usesNameAsId(geoFile);
-  const missingAttributes = new Set<GeoAttributeKey>();
-  let featuresMissingData = 0;
+  const columns = geoAttributeColumns(fields);
+  const fieldLanguage = language === "en" ? "en" : "es";
+  const rowProblems: RowProblems[] = [];
 
   const rows = geoFile.features.map((feature) => {
     const properties = cleanProperties(feature.properties);
     const id = geoFeatureId(feature.properties, nameIsId);
     const row: Record<string, unknown> = { id, documents: [] };
-    DATA_KEYS.forEach((key) => {
-      row[key] = readAttribute(properties, geoAttributeAcceptedNames(key));
+    const customValues: Record<string, string | number> = {};
+    const label = featureLabel(t, feature, id);
+    const customProblems: string[] = [];
+    const emptyCustom = new Set<string>();
+    columns.forEach((column) => {
+      const raw = readAttribute(properties, column.names);
+      if (!column.column.startsWith(CUSTOM_PREFIX)) {
+        row[column.column] = raw;
+        return;
+      }
+      const field = column.field as CustomUploadField;
+      const read = readCustomValue(
+        field.type === "number" ? toNumberIfMachineFormatted(raw) : raw,
+        field.type,
+        language
+      );
+      if (read.kind === "value") customValues[field.id] = read.value;
+      else if (read.kind === "empty") emptyCustom.add(field.id);
+      else if (read.kind === "tooLong")
+        customProblems.push(
+          t("common:geoFile:fieldTooLong", {
+            field: field.label[fieldLanguage],
+            max: read.max,
+            feature: label,
+            ...AS_TEXT,
+          })
+        );
+      else if (read.kind === "ambiguous")
+        customProblems.push(
+          t("common:geoFile:ambiguousNumber", {
+            field: field.label[fieldLanguage],
+            value: echoFieldValue(raw),
+            feature: label,
+            ...AS_TEXT,
+          })
+        );
+      else if (read.kind === "invalid")
+        customProblems.push(
+          t("common:geoFile:invalidFieldValue", {
+            field: field.label[fieldLanguage],
+            value: echoFieldValue(raw),
+            feature: label,
+            ...AS_TEXT,
+          })
+        );
+    });
+    (["productionDate", "productionDateEnd"] as const).forEach((key) => {
+      const value = row[key];
+      if (value !== null && value !== undefined) {
+        row[key] = readProductionDay(value) ?? String(value);
+      }
     });
     row.productionQuantity = toNumberIfMachineFormatted(row.productionQuantity);
     row.area = toNumberIfMachineFormatted(row.area);
-    // Monbo's GeoJSON download writes "Area": "0" for every farm
+    // Exports made before the area was written carry "Area": "0" for every farm
     if (row.area === 0 || row.area === "0") row.area = null;
+    row.documents = takeDocuments(row);
+    if (Object.keys(customValues).length > 0) row.attributes = customValues;
 
     const country = geoFeatureCountry(feature.properties);
-    if (country) countries.push(country);
 
-    const label = featureLabel(t, feature, id);
-    const missingHere = DATA_KEYS.filter(
-      (key) => geoAttributeMappings[key].mandatory && row[key] === null
+    const missingColumns = columns.filter((column) =>
+      column.required
+        ? column.column.startsWith(CUSTOM_PREFIX)
+          ? emptyCustom.has((column.field as CustomUploadField).id)
+          : column.column === "documentUrl1"
+            ? (row.documents as unknown[]).length === 0
+            : row[column.column] === null
+        : false
     );
-    if (missingHere.length > 0) featuresMissingData++;
-    missingHere.forEach((key) => {
-      missingAttributes.add(key);
-      errorMessages.push(
-        t("common:geoFile:mandatoryAttributeMissing", {
-          attribute: `${geoAttributeMappings[key].geoFile} / ${geoAttributeMappings[key].shapefile}`,
-          feature: label,
-          ...AS_TEXT,
-        })
-      );
+    const missingHere = missingColumns.map(({ column }) => column);
+    const start = readProductionDay(row.productionDate);
+    const end = readProductionDay(row.productionDateEnd);
+    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
+      isAmbiguousNumber(row[key])
+    );
+    const ambiguousErrors = ambiguousCore.map((key) => {
+      const column = columns.find((candidate) => candidate.column === key);
+      return t("common:geoFile:ambiguousNumber", {
+        field: column ? `${column.geoFile} / ${column.shapefile}` : key,
+        value: echoFieldValue(row[key]),
+        feature: label,
+        ...AS_TEXT,
+      });
+    });
+    const dateErrors = [
+      ...(row.productionDate && !start
+        ? [
+            t("common:geoFile:invalidProductionDate", {
+              feature: label,
+              value: String(row.productionDate),
+              ...AS_TEXT,
+            }),
+          ]
+        : []),
+      ...(row.productionDateEnd && !end
+        ? [
+            t("common:geoFile:invalidProductionDateEnd", {
+              feature: label,
+              value: String(row.productionDateEnd),
+              ...AS_TEXT,
+            }),
+          ]
+        : []),
+      ...(start && end && end < start
+        ? [t("common:geoFile:productionDateRange", { feature: label, ...AS_TEXT })]
+        : []),
+    ];
+    rowProblems.push({
+      otherCountry: country
+        ? otherCountryError([country], t, language, selectedCountry)
+        : null,
+      errors: [
+        ...featureIssuesOf(t, geoFile, feature),
+        ...missingColumns.map((column) =>
+          t("common:geoFile:mandatoryAttributeMissing", {
+            attribute: `${column.geoFile} / ${column.shapefile}`,
+            feature: label,
+            ...AS_TEXT,
+          })
+        ),
+        ...dateErrors,
+        ...ambiguousErrors,
+        ...customProblems,
+      ],
+      missing: missingHere,
     });
 
     return {
@@ -254,12 +400,5 @@ export const geoFeaturesToFarmRows = (
     } as FarmRow;
   });
 
-  const missing = {
-    attributes: DATA_KEYS.filter((key) => missingAttributes.has(key)),
-    features: featuresMissingData,
-  };
-  const countryError = otherCountryError(countries, t, language, selectedCountry);
-  if (countryError) return { rows, errorMessages: [countryError], missing };
-
-  return { rows, errorMessages, missing };
+  return { rows, errorMessages: problemMessages(rowProblems), rowProblems };
 };

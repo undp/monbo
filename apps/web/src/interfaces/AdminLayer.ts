@@ -11,20 +11,21 @@ export type LayerAttributes = components["schemas"]["LayerAttributes"];
 
 export type OptionalAttributeKey = Exclude<keyof LayerAttributes, "name" | "alias">;
 
-export const OPTIONAL_ATTRIBUTE_KEYS: OptionalAttributeKey[] = [
-  "coverage",
-  "source",
-  "resolution",
-  "contentDate",
-  "updateFrequency",
-  "publishDate",
-];
+export const OPTIONAL_ATTRIBUTE_KEYS: OptionalAttributeKey[] = ["coverage", "source", "resolution", "updateFrequency"];
 
 export type LayerInput = components["schemas"]["LayerInput"];
 // A layer's attributes as stored, possibly incomplete; null for a language whose
 // metadata file doesn't exist
 export type StoredAttributes = components["schemas"]["StoredAttributes"];
 export type AdminLayer = components["schemas"]["AdminLayer"];
+// Why a layer's category doesn't resolve in its country (the layer is then hidden)
+export type LayerCategoryIssue = NonNullable<AdminLayer["category_issue"]>;
+
+// A country's categories as the admin sees them (camelCase, like GET /categories)
+export type AdminCategories = components["schemas"]["AdminCategories"];
+export type AdminCategory = components["schemas"]["AdminCategory"];
+export type CategoryInput = components["schemas"]["CategoryInput"];
+export type CategoryCreate = components["schemas"]["CategoryCreate"];
 export type AdminSession = components["schemas"]["SessionData"];
 
 // Errors and warnings carry a stable code; the UI translates them by code.

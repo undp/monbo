@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FarmRow } from "@/interfaces/FarmRow";
+import type { UploadField } from "@/interfaces/UploadField";
 import { Drawing } from "@/utils/drawing";
 import {
   FieldErrors,
@@ -14,7 +15,10 @@ import {
  * The manual farm modal's fields: their values, their errors (a field's clears as
  * it is edited) and the validation that builds the farm's row with the drawing.
  */
-export const useManualFarmForm = (initial: ManualFarmValues) => {
+export const useManualFarmForm = (
+  initial: ManualFarmValues,
+  fields: readonly UploadField[] | null = null
+) => {
   const { t, i18n } = useTranslation();
   const [values, setValues] = useState<ManualFarmValues>(initial);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -25,6 +29,14 @@ export const useManualFarmForm = (initial: ManualFarmValues) => {
     setFieldErrors((current) => withoutError(current, field));
   };
 
+  const setAttribute = (key: string, value: string) => {
+    setValues((current) => ({
+      ...current,
+      attributes: { ...current.attributes, [key]: value },
+    }));
+    setFieldErrors((current) => withoutError(current, `attr.${key}`));
+  };
+
   const setDocument = (index: number, key: "name" | "url", value: string) => {
     setValues((current) => ({
       ...current,
@@ -32,14 +44,18 @@ export const useManualFarmForm = (initial: ManualFarmValues) => {
         i === index ? { ...document, [key]: value } : document
       ),
     }));
-    setFieldErrors((current) => withoutError(current, `documentUrl.${index}`));
+    setFieldErrors((current) =>
+      withoutError(withoutError(current, `documentUrl.${index}`), "documents")
+    );
   };
 
-  const addDocument = () =>
+  const addDocument = () => {
     setValues((current) => ({
       ...current,
       documents: [...current.documents, { name: "", url: "" }],
     }));
+    setFieldErrors((current) => withoutError(current, "documents"));
+  };
 
   const removeDocument = (index: number) => {
     setValues((current) => ({
@@ -61,6 +77,7 @@ export const useManualFarmForm = (initial: ManualFarmValues) => {
       drawing,
       t,
       language: i18n.language,
+      fields,
     });
     setFieldErrors(result.fieldErrors);
     setRowErrors(result.rowErrors);
@@ -72,6 +89,7 @@ export const useManualFarmForm = (initial: ManualFarmValues) => {
     fieldErrors,
     rowErrors,
     setField,
+    setAttribute,
     setDocument,
     addDocument,
     removeDocument,

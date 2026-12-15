@@ -1,55 +1,76 @@
 {
-  "title": "Select the polygons you want to include in the report",
+  "page": {
+    "title": "Report",
+    "subtitle": "Choose the polygons and the layers to include, and check the preview before downloading."
+  },
   "searchPlaceholder": "Search by polygon or producer",
-  "paramsSelectionModal": {
-    "title": "Report generation",
-    "selectFarmsTitle": "Select the polygons to include",
-    "allFarms": "All ({{amount}})",
-    "selectFarms": "Select",
-    "selectMapsTitle": "Select map layers to consider",
-    "button": "Continue"
+  "sidebar": {
+    "title": "Report options",
+    "farmsTitle": "Polygons",
+    "farmsSubtitle": "{{selected}} of {{total}} selected",
+    "selectAll": "Select all ({{amount}})",
+    "noMatches": "No polygon matches the search.",
+    "categoryResult": "{{category}}: {{result}}. {{findings}}",
+    "layersTitle": "Report layers",
+    "layersSubtitle": "{{selected}} of {{total}} analysed layers"
+  },
+  "actions": {
+    "barLabel": "Report actions",
+    "updatePreview": "Update preview",
+    "noFarms": "Choose at least one polygon.",
+    "noLayers": "Choose at least one layer.",
+    "upToDate": "The preview is up to date.",
+    "download": "Download report",
+    "polygonsLabel_one": "polygon",
+    "polygonsLabel_other": "polygons",
+    "layersLabel_one": "layer",
+    "layersLabel_other": "layers"
   },
   "words": {
     "association": "Association",
     "polygon": "Polygon",
-    "product": "Product",
-    "deforestation": "Deforestation",
-    "map": "Map",
     "coordinates": "Coordinates",
-    "documentation": "Documentation"
+    "documentation": "Documentation",
+    "category": "Category",
+    "layer": "Layer"
   },
   "phrases": {
-    "deforestationAnalysis": "Deforestation Analysis",
-    "deforestationFree": "Deforestation Free",
     "downloadGeojson": "Download GeoJSON",
-    "analysisPerformedBy": "Analysis performed by",
-    "originCountry": "Origin country",
-    "reportDate": "Report date",
-    "noDocumentation": "Not available"
-  },
-  "buttons": {
-    "generateReport": "Generate report",
-    "download": "Download",
-    "downloadZip": "Download ZIP ({{count}} PDFs)"
+    "originCountry": "Origin country"
   },
   "preview": {
     "title": "Report preview",
     "error": "There was an error generating the report preview",
     "retry": "Retry",
-    "largeReport": "This report has {{count}} farms: it is downloaded as a ZIP with one PDF per farm. The preview shows the first farm.",
-    "largeReportWithoutSatellite": "This report has {{count}} farms: it is downloaded as a ZIP with one PDF per farm, and the maps are generated without the satellite background image. The preview shows the first farm.",
-    "withoutSatellite": "This report has more than {{limit}} farms: the maps are generated without the satellite background image."
+    "largeReport": "This report has {{count}} polygons: it is downloaded as a ZIP with one PDF per polygon. The preview shows the first polygon.",
+    "largeReportWithoutSatellite": "This report has {{count}} polygons: it is downloaded as a ZIP with one PDF per polygon, and the maps are generated without the satellite background image. The preview shows the first polygon.",
+    "withoutSatellite": "This report has more than {{limit}} polygons: the maps are generated without the satellite background image.",
+    "stale": "The preview doesn't show the latest changes.",
+    "emptyTitle": "Choose what to include",
+    "emptyDescription": "The preview is generated on its own once you choose at least one polygon and one layer.",
+    "loading": "Generating the preview…",
+    "imagesProgress": "Preparing the maps: {{done}} of {{total}}"
   },
-  "downloadTypeSelectionModal": {
-    "title": "How do you want to download the report?",
-    "combinedOptionText": "1 single PDF with the {{amount}} selected polygons",
-    "separatedOptionText": "{{amount}} PDFs, one document per polygon",
-    "button": "Download"
-  },
-  "emptyFarmsSelectionModal": {
-    "title": "Report generation",
-    "description": "Please select at least one farm to generate a report",
-    "button": "Accept"
+  "downloadFormatModal": {
+    "title": "Format",
+    "combined": {
+      "title": "One PDF with everything",
+      "description": "One file with every polygon."
+    },
+    "separated": {
+      "title": "One PDF per polygon",
+      "description": "Downloaded in a .zip."
+    },
+    "single": {
+      "title": "One PDF",
+      "description": "The report of polygon {{id}}."
+    },
+    "large": "This report has {{amount}} polygons: it is too large for a single PDF, so it is downloaded as a .zip with one PDF per polygon.",
+    "geojson": {
+      "title": "GeoJSON",
+      "description": "The polygons with their results, to open in a GIS."
+    },
+    "download": "Download"
   },
   "attributes": {
     "id": "ID",
@@ -58,33 +79,113 @@
     "production": "Production",
     "productionQuantity": "Production (q)",
     "productionDate": "Production Date",
+    "productionPeriodRange": "{{start}} to {{end}}",
     "country": "Country",
     "region": "Region",
-    "totalArea": "Total Area (ha)"
+    "totalArea": "Total area"
   },
   "coverPage": {
-    "titleFirstLine": "Deforestation",
-    "titleSecondLine": "Analysis Report"
-  },
-  "appendixPages": {
-    "deforestationExplanation": {
-      "title": "Deforestation Calculation",
-      "formulaSubtitle": "Formula used",
-      "formulaText": "The formula for calculating the deforestation percentage considers the ratio between the deforested area according to the reference map and the total area of the polygon.",
-      "deforestationStatesSubtitle": "Deforestation States",
-      "deforestationFreeText": "DEFORESTATION FREE",
-      "deforestationFreeExplanation": "Indicates that there has been no intervention that has caused the reduction of natural forest within the evaluated polygon, according to official maps or recognized methodologies.",
-      "withDeforestationText": "% DEFORESTATION",
-      "withDeforestationExplanation": "Quantifies the degree of deforestation or loss of forest cover of the evaluated polygon, according to the used reference map."
-    },
-    "mapsExplanation": {
-      "title": "Maps used for deforestation analysis",
-      "mapsText": "The maps used for deforestation analysis are:"
-    }
+    "titleFirstLine": "Territorial",
+    "titleSecondLine": "analysis report",
+    "includesTitle": "This report includes",
+    "layerCount_one": "{{count}} layer",
+    "layerCount_other": "{{count}} layers"
   },
   "zipProgress": {
     "title": "Generating the ZIP",
-    "count": "{{done}} of {{total}} farms",
+    "count": "{{done}} of {{total}} polygons",
     "hint": "You can stay on this page. Leaving it cancels the download."
+  },
+  "footer": {
+    "page": "Page {{pageNumber}} of {{totalPages}}"
+  },
+  "farmSheet": {
+    "eyebrow": "Polygon sheet",
+    "resultsTitle": "Results by category",
+    "finding": "Finding",
+    "shareInside": "Inside the layer",
+    "comment": "Comment",
+    "categoriesWithoutFindings_one": "{{ok}} of {{count}} category without findings",
+    "categoriesWithoutFindings_other": "{{ok}} of {{count}} categories without findings",
+    "document": "Document {{number}}",
+    "assumedArea": "Assumed area: {{area}} ha, not declared"
+  },
+  "mapPage": {
+    "eyebrow": "Layer map",
+    "legend": {
+      "avoid": "The layer's pixels are shown in red and the polygon in yellow.",
+      "required": "The layer's pixels are shown in green and the polygon in yellow."
+    },
+    "satelliteDisclaimer": "The satellite image from Google Maps is for reference only and does not show the layer's result."
+  },
+  "methodology": {
+    "title": "Methodology",
+    "subtitle": "How the result is calculated",
+    "formulaText": "For each layer, Monbo measures how much of the polygon's area coincides with the layer's pixels.",
+    "formulaLabel": "% of the polygon",
+    "formulaNumerator": "Area of the polygon that coincides with the layer",
+    "formulaDenominator": "Total area of the polygon",
+    "findingTitle": "Finding and threshold",
+    "findingAvoid": "In a category to avoid (for example, deforestation or protected areas), the finding is the part of the polygon that coincides with the layer.",
+    "findingRequired": "In a category to comply with (for example, the agricultural frontier), the finding is the part of the polygon that does not coincide with the layer. The report always shows the part inside.",
+    "thresholdText": "A polygon has findings in a layer when its finding is above the category's threshold. Otherwise, the category's result without findings is shown.",
+    "noDataText": "“No data” means that a layer's result could not be calculated, for example because the polygon lies outside the layer's coverage. A layer with no data never counts as without findings on its own, but a category without findings counts as without observations when at least one of its layers has a result; it stays “No data” only if no layer has a result.",
+    "categoriesTitle": "How each category reads",
+    "findingColumn": "What a finding is",
+    "thresholdColumn": "Threshold",
+    "resultsColumn": "Results",
+    "polarityAvoid": "Coinciding with the layer",
+    "polarityRequired": "Not coinciding with the layer",
+    "noCategoryText": "This layer's category is no longer available: its results are shown as “No data”.",
+    "layersTitle": "Layers used",
+    "periodColumn": "Period",
+    "operatorText": "This report gives a technical finding about what the layers detected in their period. It does not conclude that the plot's risk is negligible: that conclusion belongs to the operator in their due diligence."
+  },
+  "scope": {
+    "title": "Scope and limits of the layers"
+  },
+  "categoryCoverage": {
+    "incomplete_one": "Incomplete coverage in {{layers}}: up to {{coverageEnd}}, {{count}} month before production ended ({{productionEnd}}).",
+    "incomplete_other": "Incomplete coverage in {{layers}}: up to {{coverageEnd}}, {{count}} months before production ended ({{productionEnd}}).",
+    "unknown": "Coverage not reported by the source in {{layers}}: it can't be compared with the production date.",
+    "allLayers": "all {{count}} layers"
+  },
+  "summary": {
+    "eyebrow": "Summary",
+    "title": "Analysis summary",
+    "fileName": "00-summary.pdf",
+    "analysed": "Polygons analysed",
+    "flagged": "With findings",
+    "ok": "Without findings",
+    "unknown": "No data or not assessable",
+    "definitions": "With findings: at least one category with findings. Without findings: every category without findings (none with findings, \"No data\" or \"Not assessable\"). No data or not assessable: no category with findings and at least one \"No data\" or \"Not assessable\".",
+    "production": "Total production",
+    "undeclared_one": "{{count}} polygon without declared production",
+    "undeclared_other": "{{count}} polygons without declared production",
+    "coverage": {
+      "incomplete_one": "{{category}}: incomplete coverage in {{layers}}, up to {{coverageEnd}}; production ends later for {{count}} of {{total}} polygons.",
+      "incomplete_other": "{{category}}: incomplete coverage in {{layers}}, up to {{coverageEnd}}; production ends later for {{count}} of {{total}} polygons.",
+      "unknown": "{{category}}: coverage not reported by the source in {{layers}}."
+    },
+    "columns": {
+      "polygon": "Polygon",
+      "producer": "Producer",
+      "production": "Production"
+    }
+  },
+  "traceability": {
+    "analysisId": "Analysis ID",
+    "analysisDate": "Analysis date",
+    "monboVersion": "Monbo version",
+    "datasetVersion": "Dataset version",
+    "datasetReleaseDate": "Dataset release date",
+    "notReported": "Not reported by the source",
+    "satelliteSource": "Background image: Google Maps. Google does not report when this image was captured.",
+    "pdfTitle": "Territorial analysis report"
+  },
+  "subPixel": {
+    "category": "Not assessable",
+    "rowNote": "The plot is smaller than one pixel of this layer ({{size}} × {{size}} m). Verify it with higher-resolution imagery.",
+    "methodText": "A plot smaller than one pixel of a layer (for example, under 900 m² with 30 m pixels) is \"Not assessable\" in that layer: the layer cannot tell where in the pixel the loss is. It counts as missing data, never as no loss, and should be verified with higher-resolution imagery."
   }
 }

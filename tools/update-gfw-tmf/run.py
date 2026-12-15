@@ -3,9 +3,11 @@ import ee
 from typing import List
 import os
 import geemap
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import glob
-from osgeo import gdal
+from dataclasses import dataclass
+from osgeo import gdal, osr
+import numpy as np
 import logging
 from abc import ABC, abstractmethod
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -13,6 +15,135 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 # Suppress geemap logging
 logging.getLogger('geemap').setLevel(logging.ERROR)
+
+CHECK_BLOCK_ROWS = 1024
+
+
+def gfw_loss(ee, asset_id, baseline):
+    """The loss's native projection and the loss after the baseline, as a self-masked 1"""
+    raw = ee.Image(asset_id).select("lossyear")
+    return raw.projection(), raw.gt(baseline).selfMask()
+
+
+def tmf_loss(ee, asset_id, baseline):
+    """The loss's native projection and the loss after the baseline, as a self-masked 1.
+
+    A mosaic has Earth Engine's default projection (WGS84 at 1 degree), not the tiles' own,
+    so the native projection comes from the collection's first image.
+    """
+    collection = ee.ImageCollection(asset_id)
+    raw = collection.mosaic()
+    return collection.first().projection(), raw.gt(baseline).selfMask()
+
+
+def apply_forest_mask(ee, loss_projection, binary, forest_asset_id):
+    forest = (
+        ee.Image(forest_asset_id).select("Map").eq(1).unmask(0)
+        .reduceResolution(reducer=ee.Reducer.max(), maxPixels=1024)
+        .reproject(loss_projection)
+    )
+    return binary.updateMask(forest)
+
+
+@dataclass(frozen=True)
+class GridReference:
+    crs: str
+    geotransform: tuple
+    width: int
+    height: int
+
+    @classmethod
+    def from_raster(cls, path: str) -> "GridReference":
+        dataset = gdal.Open(path)
+        if dataset is None:
+            raise FileNotFoundError(f"Cannot open reference raster: {path}")
+        srs = osr.SpatialReference(wkt=dataset.GetProjection())
+        authority, code = srs.GetAuthorityName(None), srs.GetAuthorityCode(None)
+        crs = f"{authority}:{code}" if authority and code else srs.ExportToWkt()
+        return cls(crs, dataset.GetGeoTransform(), dataset.RasterXSize, dataset.RasterYSize)
+
+    @property
+    def crs_transform(self) -> List[float]:
+        gt = self.geotransform
+        return [gt[1], 0, gt[0], 0, gt[5], gt[3]]
+
+    @property
+    def proj_win(self) -> List[float]:
+        gt = self.geotransform
+        return [gt[0], gt[3], gt[0] + self.width * gt[1], gt[3] + self.height * gt[5]]
+
+
+class OutputCheckError(Exception):
+    pass
+
+
+def _same_grid(a, b) -> bool:
+    return (
+        a.RasterXSize == b.RasterXSize
+        and a.RasterYSize == b.RasterYSize
+        and osr.SpatialReference(wkt=a.GetProjection()).IsSame(
+            osr.SpatialReference(wkt=b.GetProjection())
+        )
+        and np.allclose(a.GetGeoTransform(), b.GetGeoTransform(), rtol=0, atol=1e-12)
+    )
+
+
+def verify_output(path: str, reference_path: str):
+    """Check a masked raster against its reference, in row blocks.
+
+    Returns the count of 1 pixels of the output and of the reference.
+    """
+    logger = logging.getLogger("verify_output")
+    logger.setLevel(logging.INFO)
+    if not logger.handlers:
+        logger.addHandler(logging.StreamHandler())
+    masked_ds = gdal.Open(path)
+    reference_ds = gdal.Open(reference_path)
+    if masked_ds is None or reference_ds is None:
+        raise OutputCheckError("grid check failed: cannot open the output or the reference")
+    if not _same_grid(masked_ds, reference_ds):
+        raise OutputCheckError(
+            "grid check failed: CRS, geotransform or size differ from the reference "
+            f"({masked_ds.RasterXSize}x{masked_ds.RasterYSize} {masked_ds.GetGeoTransform()} "
+            f"vs {reference_ds.RasterXSize}x{reference_ds.RasterYSize} "
+            f"{reference_ds.GetGeoTransform()})"
+        )
+
+    masked_band = masked_ds.GetRasterBand(1)
+    reference_band = reference_ds.GetRasterBand(1)
+    width, height = masked_ds.RasterXSize, masked_ds.RasterYSize
+    masked_ones = 0
+    reference_ones = 0
+    for row in range(0, height, CHECK_BLOCK_ROWS):
+        rows = min(CHECK_BLOCK_ROWS, height - row)
+        values = masked_band.ReadAsArray(0, row, width, rows)
+        reference = reference_band.ReadAsArray(0, row, width, rows)
+        if values is None or reference is None:
+            raise OutputCheckError(
+                f"read check failed: cannot read rows {row}-{row + rows - 1} "
+                "of the output or the reference"
+            )
+
+        invalid = ~np.isin(values, (0, 1))
+        if np.any(invalid):
+            r, c = np.argwhere(invalid)[0]
+            raise OutputCheckError(
+                f"binary check failed at (row {row + r}, col {c}): value {values[r, c]} is not 0 or 1"
+            )
+
+        offending = (values == 1) & (reference != 1)
+        if np.any(offending):
+            r, c = np.argwhere(offending)[0]
+            raise OutputCheckError(
+                f"subset check failed at (row {row + r}, col {c}): "
+                f"the output has 1 where the reference has {reference[r, c]}"
+            )
+
+        masked_ones += int(np.count_nonzero(values == 1))
+        reference_ones += int(np.count_nonzero(reference == 1))
+
+    logger.info(f"Output checks passed: {masked_ones} pixels with 1, reference has {reference_ones}")
+    return masked_ones, reference_ones
 
 
 class EarthEngineDownloader(ABC):
@@ -35,6 +166,7 @@ class EarthEngineDownloader(ABC):
         self.output_filename: str = os.path.join(self.output_dir, output_filename)
         self.countries: ee.FeatureCollection = None  # to be set when calling get_countries()
         self.data: ee.Image = None  # to be set when calling load_and_clip_data()
+        self.grid: GridReference = None  # set by the forest-masked downloaders
 
         # Initialize logging
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -73,15 +205,52 @@ class EarthEngineDownloader(ABC):
         )
         self.logger.info("✅ Done")
 
+    def restrict(self, loss_projection, binary):
+        """Hook for subclasses that restrict the binarized loss before clipping"""
+        return binary
+
     @abstractmethod
     def load_process_and_clip_data(self):
         """Load dataset and clip to specified countries - to be implemented by child classes"""
         pass
 
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=4, max=10),
+        reraise=True
+    )
+    def export_tile(self, tile_list, i):
+        try:
+            tile = ee.Feature(tile_list.get(i))
+
+            if self.grid is None:
+                geemap.ee_export_image(
+                    self.data,
+                    filename=self.get_download_part_filename(i),
+                    scale=30,
+                    region=tile.geometry(),
+                    file_per_band=False,
+                )
+            else:
+                geemap.ee_export_image(
+                    self.data,
+                    filename=self.get_download_part_filename(i),
+                    crs=self.grid.crs,
+                    crs_transform=self.grid.crs_transform,
+                    region=tile.geometry(),
+                    file_per_band=False,
+                )
+            if not os.path.exists(self.get_download_part_filename(i)):
+                raise RuntimeError(f"Tile {i} was not downloaded")
+        except Exception as e:
+            self.logger.error(f"Failed to export tile {i}: {str(e)}")
+            raise
+
     def download_tiles(self):
         """
         Download image in tiles using multiple threads.
-        There is no retries, so if the download fails, the function will raise an error.
+        Each tile is retried up to 3 times. A tile that still fails cancels the queued
+        ones and the function raises, naming the failed tiles.
         """
 
         self.logger.info("Downloading tiles...")
@@ -101,41 +270,25 @@ class EarthEngineDownloader(ABC):
 
         tile_list = grid.toList(num_tiles)
 
-        @retry(
-            stop=stop_after_attempt(3),
-            wait=wait_exponential(multiplier=1, min=4, max=10),
-            reraise=True
+        pool = ThreadPoolExecutor(max_workers=self.max_threads)
+        futures = {
+            pool.submit(self.export_tile, tile_list, i): i for i in range(num_tiles)
+        }
+        try:
+            for future in as_completed(futures):
+                if future.exception() is not None:
+                    break
+        finally:
+            # Once a tile has failed for good (or on Ctrl-C), queued tiles are cancelled
+            # instead of downloaded for nothing; the running ones finish.
+            pool.shutdown(wait=True, cancel_futures=True)
+        failed = sorted(
+            i
+            for future, i in futures.items()
+            if not future.cancelled() and future.exception() is not None
         )
-        def export_tile(i):
-            try:
-                tile = ee.Feature(tile_list.get(i))
-
-                geemap.ee_export_image(
-                    self.data,
-                    filename=self.get_download_part_filename(i),
-                    scale=30,
-                    region=tile.geometry(),
-                    file_per_band=False,
-                )
-            except Exception as e:
-                self.logger.error(f"Failed to export tile {i}: {str(e)}")
-                raise
-
-        # Handle threading
-        threads = []
-        for i in range(num_tiles):
-            thread = threading.Thread(target=export_tile, args=(i,))
-            threads.append(thread)
-            thread.start()
-
-            if len(threads) >= self.max_threads:
-                for t in threads:
-                    t.join()
-                threads = []
-
-        # Wait for remaining threads
-        for t in threads:
-            t.join()
+        if failed:
+            raise RuntimeError(f"Failed to download tiles: {failed}")
         self.logger.info("✅ All exports completed.")
 
     def merge_and_compress_tiles(self):
@@ -157,11 +310,15 @@ class EarthEngineDownloader(ABC):
                 raise RuntimeError("Failed to build VRT dataset")
 
             # Create the merged file with compression
+            translate_options = {}
+            if self.grid is not None:
+                translate_options["projWin"] = self.grid.proj_win
             result = gdal.Translate(
                 self.output_filename,
                 vrt,
                 format="GTiff",
                 creationOptions=[f"COMPRESS={self.compression}"],
+                **translate_options,
             )
             if result is None:
                 raise RuntimeError("Failed to create output file")
@@ -226,11 +383,9 @@ class GFWDownloader(EarthEngineDownloader):
     def load_process_and_clip_data(self):
         """Load GFW dataset and clip to specified countries"""
         self.logger.info(f"Loading GFW dataset from: {self.gee_asset_id}")
-        gfw_deforestation = ee.Image(self.gee_asset_id)
-        self.data = gfw_deforestation.select("lossyear")
-
         self.logger.info(f"Binarizing deforestation for baseline year: {self.baseline_year}")
-        self.data = self.data.gt(self.baseline_year).selfMask()
+        loss_projection, binary = gfw_loss(ee, self.gee_asset_id, self.baseline_year)
+        self.data = self.restrict(loss_projection, binary)
 
         self.logger.info(f"Clipping to countries: {self.countries_names}")
         self.data = self.data.clip(self.countries)
@@ -246,15 +401,53 @@ class TMFDownloader(EarthEngineDownloader):
     def load_process_and_clip_data(self):
         """Load TMF dataset, process and clip to specified countries"""
         self.logger.info(f"Loading TMF dataset from: {self.gee_asset_id}")
-        tmf_data = ee.ImageCollection(self.gee_asset_id)
-        self.data = tmf_data.mosaic()
-
         self.logger.info(f"Binarizing deforestation for baseline year: {self.baseline_year}")
-        self.data = self.data.gt(self.baseline_year).selfMask()
+        loss_projection, binary = tmf_loss(ee, self.gee_asset_id, self.baseline_year)
+        self.data = self.restrict(loss_projection, binary)
 
         self.logger.info(f"Clipping to countries: {self.countries_names}")
         self.data = self.data.clip(self.countries)
         self.logger.info("✅ Done")
+
+
+class ForestMaskMixin:
+    """Masks the loss with the 2020 forest, exports on the reference grid and checks the output"""
+
+    def __init__(self, project_id: str, countries_names: List[str], output_filename: str,
+                 asset_id: str, forest_asset_id: str, reference_raster: str):
+        super().__init__(project_id, countries_names, output_filename, asset_id)
+        self.forest_asset_id: str = forest_asset_id
+        self.reference_raster: str = reference_raster
+        self.grid = GridReference.from_raster(reference_raster)
+
+    def restrict(self, loss_projection, binary):
+        self.logger.info(f"Masking with the 2020 forest from: {self.forest_asset_id}")
+        return apply_forest_mask(ee, loss_projection, binary, self.forest_asset_id)
+
+    def merge_and_compress_tiles(self):
+        final_filename = self.output_filename
+        stem, extension = os.path.splitext(final_filename)
+        self.output_filename = f"{stem}.unverified{extension}"
+        try:
+            super().merge_and_compress_tiles()
+            verify_output(self.output_filename, self.reference_raster)
+            os.replace(self.output_filename, final_filename)
+        except BaseException as e:
+            if isinstance(e, OutputCheckError):
+                self.logger.error(f"❌ {e}")
+            if os.path.exists(self.output_filename):
+                os.remove(self.output_filename)
+            raise
+        finally:
+            self.output_filename = final_filename
+
+
+class GFWForestMaskDownloader(ForestMaskMixin, GFWDownloader):
+    pass
+
+
+class TMFForestMaskDownloader(ForestMaskMixin, TMFDownloader):
+    pass
 
 
 def main():
@@ -263,25 +456,41 @@ def main():
     except ImportError:
         raise ImportError("Please create a config.py file with your settings. See config_example.py for reference.")
 
-    if CONFIG["EXECUTE_FOR"] == "GFW":
-        gfw_downloader = GFWDownloader(
-            project_id=CONFIG["PROJECT_ID"],
-            countries_names=CONFIG["COUNTRIES"],
-            output_filename="gfw.tif",
-            asset_id=CONFIG["GFW_ASSET_ID"]
-        )
-        gfw_downloader.run()
+    target = CONFIG["EXECUTE_FOR"]
+    common = dict(project_id=CONFIG["PROJECT_ID"], countries_names=CONFIG["COUNTRIES"])
 
-    elif CONFIG["EXECUTE_FOR"] == "TMF":
-        tmf_downloader = TMFDownloader(
-            project_id=CONFIG["PROJECT_ID"],
-            countries_names=CONFIG["COUNTRIES"],
-            output_filename="tmf.tif",
-            asset_id=CONFIG["TMF_ASSET_ID"]
-        )
-        tmf_downloader.run()
+    if target == "GFW":
+        GFWDownloader(
+            output_filename="gfw.tif", asset_id=CONFIG["GFW_ASSET_ID"], **common
+        ).run()
+
+    elif target == "TMF":
+        TMFDownloader(
+            output_filename="tmf.tif", asset_id=CONFIG["TMF_ASSET_ID"], **common
+        ).run()
+
+    elif target == "GFW_GFC2020":
+        GFWForestMaskDownloader(
+            output_filename="gfw_gfc2020.tif",
+            asset_id=CONFIG["GFW_ASSET_ID"],
+            forest_asset_id=CONFIG["FOREST_MASK_ASSET_ID"],
+            reference_raster=CONFIG["GFW_REFERENCE_RASTER"],
+            **common,
+        ).run()
+
+    elif target == "TMF_GFC2020":
+        TMFForestMaskDownloader(
+            output_filename="tmf_gfc2020.tif",
+            asset_id=CONFIG["TMF_ASSET_ID"],
+            forest_asset_id=CONFIG["FOREST_MASK_ASSET_ID"],
+            reference_raster=CONFIG["TMF_REFERENCE_RASTER"],
+            **common,
+        ).run()
     else:
-        raise ValueError(f"Invalid execution for: '{CONFIG['EXECUTE_FOR']}'. Must be 'GFW' or 'TMF'")
+        raise ValueError(
+            f"Invalid execution for: '{target}'. "
+            "Must be 'GFW', 'TMF', 'GFW_GFC2020' or 'TMF_GFC2020'"
+        )
 
 
 if __name__ == "__main__":

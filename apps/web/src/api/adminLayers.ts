@@ -53,6 +53,19 @@ export const request = async <T>(
   return response.json();
 };
 
+export const requestBlob = async (
+  path: string,
+  { token }: { token?: string }
+): Promise<Blob> => {
+  const response = await fetch(`${ADMIN_API_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw await toError(response);
+  }
+  return response.blob();
+};
+
 export const createAdminSession = (passkey: string) =>
   request<AdminSession>("/session", {
     method: "POST",
@@ -81,6 +94,13 @@ export const setAdminLayerEnabled = (
     method: "PATCH",
     body: { enabled } satisfies Schemas["EnabledInput"],
   });
+
+/**
+ * Deletes a hidden layer and returns the country's remaining layers. 404: the
+ * layer does not exist; 409: it is published, or a raster is being uploaded.
+ */
+export const deleteAdminLayer = (token: string, id: number) =>
+  request<AdminLayer[]>(`/layers/${id}`, { token, method: "DELETE" });
 
 export const getIngestionJob = (token: string, jobId: string) =>
   request<IngestionJob>(`/jobs/${jobId}`, { token });

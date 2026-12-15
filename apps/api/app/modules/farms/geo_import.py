@@ -18,6 +18,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pyogrio
+import pyogrio.raw
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -59,6 +60,11 @@ KML_NOISE_COLUMNS = {
 }
 
 WGS84 = "EPSG:4326"
+
+# GDAL types a GeoJSON attribute with values of more than one JSON type as text with
+# this subtype, and pyogrio then runs `json.loads` on each value, so "1.200" turns
+# into 1.2 before the web can see it.
+JSON_SUBTYPE = "OFSTJSON"
 
 
 class GeoImportError(Exception):
@@ -229,6 +235,7 @@ def _read_layer(
         raise _unreadable() from exc
     if frame.empty:
         return []
+    frame = _with_raw_json_text(frame, layer)
 
     if frame.crs is None:
         # Without a .prj the coordinates could be in any system: assuming WGS84
@@ -257,6 +264,45 @@ def _read_layer(
         ({str(column): _json_safe(value) for column, value in record.items()}, geometry)
         for record, geometry in zip(records, frame.geometry)
     ]
+
+
+def _with_raw_json_text(frame: gpd.GeoDataFrame, layer: _Layer) -> gpd.GeoDataFrame:
+    """Puts back, in the columns pyogrio parsed as JSON, the text written in the file.
+    A value that is a list or an object keeps its parsed form."""
+    try:
+        info = pyogrio.read_info(layer.dataset, layer=layer.name)
+        names = [
+            str(name)
+            for name, subtype in zip(info["fields"], info["ogr_subtypes"])
+            if subtype == JSON_SUBTYPE and name in frame.columns
+        ]
+        if not names:
+            return frame
+        raw = pyogrio.raw.read(
+            layer.dataset, layer=layer.name, columns=names, read_geometry=False
+        )[3]
+    except Exception as exc:
+        logger.info("Could not read an uploaded layer (%s): %s", layer.label, exc)
+        raise _unreadable() from exc
+    frame = frame.copy()
+    for name, values in zip(names, raw):
+        if len(values) != len(frame):
+            raise _unreadable()
+        frame[name] = pd.Series(
+            [
+                _raw_json_value(value, parsed)
+                for value, parsed in zip(values, frame[name])
+            ],
+            index=frame.index,
+            dtype=object,
+        )
+    return frame
+
+
+def _raw_json_value(raw: Any, parsed: Any) -> Any:
+    if raw is None:
+        return None
+    return parsed if isinstance(parsed, (list, dict)) else raw
 
 
 def _json_safe(value: Any) -> str | int | float | bool | None:

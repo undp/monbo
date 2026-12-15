@@ -1,55 +1,76 @@
 {
-  "title": "Selecciona los polígonos que quieres incluir en el reporte",
+  "page": {
+    "title": "Reporte",
+    "subtitle": "Elige los polígonos y las capas que quieres incluir, y revisa la vista previa antes de descargar."
+  },
   "searchPlaceholder": "Buscar por polígono o productor",
-  "paramsSelectionModal": {
-    "title": "Generación del reporte",
-    "selectFarmsTitle": "Selecciona los polígonos a incluir",
-    "allFarms": "Todos ({{amount}})",
-    "selectFarms": "Seleccionar",
-    "selectMapsTitle": "Selecciona capas de mapas a considerar",
-    "button": "Continuar"
+  "sidebar": {
+    "title": "Opciones del reporte",
+    "farmsTitle": "Polígonos",
+    "farmsSubtitle": "{{selected}} de {{total}} seleccionados",
+    "selectAll": "Seleccionar todos ({{amount}})",
+    "noMatches": "Ningún polígono coincide con la búsqueda.",
+    "categoryResult": "{{category}}: {{result}}. {{findings}}",
+    "layersTitle": "Capas del reporte",
+    "layersSubtitle": "{{selected}} de {{total}} capas analizadas"
+  },
+  "actions": {
+    "barLabel": "Acciones del reporte",
+    "updatePreview": "Actualizar vista previa",
+    "noFarms": "Elige al menos un polígono.",
+    "noLayers": "Elige al menos una capa.",
+    "upToDate": "La vista previa está al día.",
+    "download": "Descargar reporte",
+    "polygonsLabel_one": "polígono",
+    "polygonsLabel_other": "polígonos",
+    "layersLabel_one": "capa",
+    "layersLabel_other": "capas"
   },
   "words": {
     "association": "Asociación",
     "polygon": "Polígono",
-    "product": "Producto",
-    "deforestation": "Deforestación",
-    "map": "Mapa",
     "coordinates": "Coordenadas",
-    "documentation": "Documentación"
+    "documentation": "Documentación",
+    "category": "Categoría",
+    "layer": "Capa"
   },
   "phrases": {
-    "deforestationAnalysis": "Análisis de deforestación",
-    "deforestationFree": "Libre de deforestación",
     "downloadGeojson": "Descargar GeoJSON",
-    "analysisPerformedBy": "Análisis realizado por",
-    "originCountry": "País de origen",
-    "reportDate": "Fecha reporte",
-    "noDocumentation": "No disponible"
-  },
-  "buttons": {
-    "generateReport": "Generar reporte",
-    "download": "Descargar",
-    "downloadZip": "Descargar ZIP ({{count}} PDFs)"
+    "originCountry": "País de origen"
   },
   "preview": {
     "title": "Vista previa del reporte",
-    "error": "Ocurrió un error al generar la vista previa del reporte",
+    "error": "No se pudo generar la vista previa del reporte",
     "retry": "Reintentar",
-    "largeReport": "Este reporte tiene {{count}} fincas: se descarga como un ZIP con un PDF por finca. La vista previa muestra la primera finca.",
-    "largeReportWithoutSatellite": "Este reporte tiene {{count}} fincas: se descarga como un ZIP con un PDF por finca y los mapas se generan sin la imagen satelital de fondo. La vista previa muestra la primera finca.",
-    "withoutSatellite": "Este reporte tiene más de {{limit}} fincas: los mapas se generan sin la imagen satelital de fondo."
+    "largeReport": "Este reporte tiene {{count}} polígonos: se descarga como un ZIP con un PDF por polígono. La vista previa muestra el primer polígono.",
+    "largeReportWithoutSatellite": "Este reporte tiene {{count}} polígonos: se descarga como un ZIP con un PDF por polígono y los mapas se generan sin la imagen satelital de fondo. La vista previa muestra el primer polígono.",
+    "withoutSatellite": "Este reporte tiene más de {{limit}} polígonos: los mapas se generan sin la imagen satelital de fondo.",
+    "stale": "La vista previa no refleja los últimos cambios.",
+    "emptyTitle": "Elige qué incluir",
+    "emptyDescription": "La vista previa se genera sola cuando eliges al menos un polígono y una capa.",
+    "loading": "Generando la vista previa…",
+    "imagesProgress": "Preparando los mapas: {{done}} de {{total}}"
   },
-  "downloadTypeSelectionModal": {
-    "title": "¿Cómo quieres descargar el reporte?",
-    "combinedOptionText": "1 solo PDF con los {{amount}} polígonos seleccionados",
-    "separatedOptionText": "{{amount}} PDFs, un documento por polígono",
-    "button": "Descargar"
-  },
-  "emptyFarmsSelectionModal": {
-    "title": "Generación del reporte",
-    "description": "Por favor selecciona al menos un polígono para generar un reporte",
-    "button": "Aceptar"
+  "downloadFormatModal": {
+    "title": "Formato",
+    "combined": {
+      "title": "Un PDF con todo",
+      "description": "Un archivo con todos los polígonos."
+    },
+    "separated": {
+      "title": "Un PDF por polígono",
+      "description": "Se descargan en un .zip."
+    },
+    "single": {
+      "title": "Un PDF",
+      "description": "El reporte del polígono {{id}}."
+    },
+    "large": "Este reporte tiene {{amount}} polígonos: es demasiado grande para un solo PDF, así que se descarga como un .zip con un PDF por polígono.",
+    "geojson": {
+      "title": "GeoJSON",
+      "description": "Los polígonos con sus resultados, para abrir en un SIG."
+    },
+    "download": "Descargar"
   },
   "attributes": {
     "id": "ID",
@@ -58,33 +79,113 @@
     "production": "Producción",
     "productionQuantity": "Producción (q)",
     "productionDate": "Fecha de producción",
+    "productionPeriodRange": "{{start}} a {{end}}",
     "country": "País",
     "region": "Región",
-    "totalArea": "Superficie total (ha)"
+    "totalArea": "Superficie total"
   },
   "coverPage": {
-    "titleFirstLine": "Reporte Análisis",
-    "titleSecondLine": "Deforestación"
-  },
-  "appendixPages": {
-    "deforestationExplanation": {
-      "title": "Cálculo de deforestación",
-      "formulaSubtitle": "Fórmula utilizada",
-      "formulaText": "La fórmula para calcular el porcentaje de deforestación considera la razón entre el área deforestada según el mapa de referencia y el área total del polígono.",
-      "deforestationStatesSubtitle": "Estados de deforestación",
-      "deforestationFreeText": "LIBRE DEFORESTACIÓN",
-      "deforestationFreeExplanation": "Indica que no ha habido intervención que haya provocado la reducción del bosque natural dentro del polígono evaluado, de acuerdo con los mapas oficiales o metodologías reconocidas.",
-      "withDeforestationText": "% DEFORESTACIÓN",
-      "withDeforestationExplanation": "Cuantifica el grado de deforestación o pérdida de cobertura boscosa del polígono evaluado, de acuerdo con el mapa de referencia utilizado"
-    },
-    "mapsExplanation": {
-      "title": "Mapas utilizados para el análisis de deforestación",
-      "mapsText": "Los mapas utilizados para el análisis de deforestación son:"
-    }
+    "titleFirstLine": "Reporte de análisis",
+    "titleSecondLine": "territorial",
+    "includesTitle": "Este reporte incluye",
+    "layerCount_one": "{{count}} capa",
+    "layerCount_other": "{{count}} capas"
   },
   "zipProgress": {
     "title": "Generando el ZIP",
-    "count": "{{done}} de {{total}} fincas",
+    "count": "{{done}} de {{total}} polígonos",
     "hint": "Puedes seguir en esta página. Si sales de ella, la descarga se cancela."
+  },
+  "footer": {
+    "page": "Página {{pageNumber}} de {{totalPages}}"
+  },
+  "farmSheet": {
+    "eyebrow": "Ficha del polígono",
+    "resultsTitle": "Resultados por categoría",
+    "finding": "Hallazgo",
+    "shareInside": "Dentro de la capa",
+    "comment": "Comentario",
+    "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
+    "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
+    "document": "Documento {{number}}",
+    "assumedArea": "Área supuesta: {{area}} ha, no declarada"
+  },
+  "mapPage": {
+    "eyebrow": "Mapa de la capa",
+    "legend": {
+      "avoid": "Los píxeles de la capa se muestran en rojo y el polígono, en amarillo.",
+      "required": "Los píxeles de la capa se muestran en verde y el polígono, en amarillo."
+    },
+    "satelliteDisclaimer": "La imagen satelital de Google Maps es referencial y no muestra el resultado de la capa."
+  },
+  "methodology": {
+    "title": "Metodología",
+    "subtitle": "Cómo se calcula el resultado",
+    "formulaText": "Para cada capa, Monbo mide qué parte del área del polígono coincide con los píxeles de la capa.",
+    "formulaLabel": "% del polígono",
+    "formulaNumerator": "Área del polígono que coincide con la capa",
+    "formulaDenominator": "Área total del polígono",
+    "findingTitle": "Hallazgo y umbral",
+    "findingAvoid": "En una categoría que se debe evitar (por ejemplo, deforestación o áreas protegidas), el hallazgo es la parte del polígono que coincide con la capa.",
+    "findingRequired": "En una categoría que se debe cumplir (por ejemplo, frontera agrícola), el hallazgo es la parte del polígono que no coincide con la capa. El informe muestra siempre la parte que queda dentro.",
+    "thresholdText": "Un polígono tiene observaciones en una capa cuando su hallazgo supera el umbral de la categoría. Si no lo supera, se muestra el resultado sin observaciones de la categoría.",
+    "noDataText": "«Sin dato» significa que el resultado de una capa no se pudo calcular, por ejemplo porque el polígono queda fuera de la cobertura de la capa. Una capa sin dato nunca cuenta como sin observaciones por sí sola, pero una categoría sin hallazgos se considera sin observaciones cuando al menos una de sus capas tiene resultado; queda «Sin dato» sólo si ninguna capa tiene resultado.",
+    "categoriesTitle": "Cómo se lee cada categoría",
+    "findingColumn": "Qué es un hallazgo",
+    "thresholdColumn": "Umbral",
+    "resultsColumn": "Resultados",
+    "polarityAvoid": "Coincidir con la capa",
+    "polarityRequired": "No coincidir con la capa",
+    "noCategoryText": "La categoría de esta capa ya no está disponible: sus resultados se muestran como «Sin dato».",
+    "layersTitle": "Capas utilizadas",
+    "periodColumn": "Período",
+    "operatorText": "Este reporte entrega un hallazgo técnico sobre lo que detectaron las capas en su período. No concluye que el riesgo de la parcela sea despreciable: esa conclusión le corresponde al operador en su diligencia debida."
+  },
+  "scope": {
+    "title": "Alcances y límites de las capas"
+  },
+  "categoryCoverage": {
+    "incomplete_one": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura no informada por la fuente en {{layers}}: no se puede comparar con la fecha de producción.",
+    "allLayers": "las {{count}} capas"
+  },
+  "summary": {
+    "eyebrow": "Resumen",
+    "title": "Resumen del análisis",
+    "fileName": "00-resumen.pdf",
+    "analysed": "Polígonos analizados",
+    "flagged": "Con observaciones",
+    "ok": "Sin observaciones",
+    "unknown": "Sin dato o no evaluables",
+    "definitions": "Con observaciones: al menos una categoría con observaciones. Sin observaciones: todas las categorías sin observaciones (ninguna con observaciones, «Sin dato» ni «No evaluable»). Sin dato o no evaluables: ninguna categoría con observaciones y al menos una «Sin dato» o «No evaluable».",
+    "production": "Producción total",
+    "undeclared_one": "{{count}} polígono sin producción declarada",
+    "undeclared_other": "{{count}} polígonos sin producción declarada",
+    "coverage": {
+      "incomplete_one": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "incomplete_other": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "unknown": "{{category}}: cobertura no informada por la fuente en {{layers}}."
+    },
+    "columns": {
+      "polygon": "Polígono",
+      "producer": "Productor",
+      "production": "Producción"
+    }
+  },
+  "traceability": {
+    "analysisId": "ID de análisis",
+    "analysisDate": "Fecha del análisis",
+    "monboVersion": "Versión de Monbo",
+    "datasetVersion": "Versión del dataset",
+    "datasetReleaseDate": "Fecha de publicación del dataset",
+    "notReported": "No informada por la fuente",
+    "satelliteSource": "Imagen de fondo: Google Maps. Google no informa la fecha de captura de esta imagen.",
+    "pdfTitle": "Reporte de análisis territorial"
+  },
+  "subPixel": {
+    "category": "No evaluable",
+    "rowNote": "La parcela es más chica que un píxel de esta capa ({{size}} × {{size}} m). Verifícala con imágenes de mayor resolución.",
+    "methodText": "Una parcela más chica que un píxel de una capa (por ejemplo, menos de 900 m² con píxeles de 30 m) queda «No evaluable» en esa capa: la capa no puede decir en qué parte del píxel está la pérdida. Cuenta como dato faltante, nunca como sin pérdida, y conviene verificarla con imágenes de mayor resolución."
   }
 }
