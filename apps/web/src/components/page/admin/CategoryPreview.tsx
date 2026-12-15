@@ -111,7 +111,7 @@ export const CategoryPreview: React.FC<Props> = ({ values, globalThreshold }) =>
             // The chip follows the class the classifier returns, not the example's intent.
             return result.resultClass === "flagged" ? (
               <ResultChip key={language} kind="flagged">
-                {`${result.findingText} · ${result.label}`}
+                {`${result.shareLabel} · ${result.label}`}
               </ResultChip>
             ) : (
               <ResultChip key={language} kind="ok">

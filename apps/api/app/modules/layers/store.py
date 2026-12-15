@@ -967,6 +967,8 @@ class LayersRoot:
           (`unknown_category`, `invalid_category`, `unreadable_categories`);
         - `category_enabled`: whether the resolved category is enabled (False when
           it doesn't resolve);
+        - `category_polarity`: the resolved category's polarity while it is
+          enabled, else None (the tiles and report images are painted from it);
         - `layer_issue`: `invalid_fields` when an index field has the wrong type,
           else `years_mismatch` when the category resolves but the layer's years
           don't fit its `temporal`, else None (`is_public` adds `missing_raster`,
@@ -980,6 +982,9 @@ class LayersRoot:
             )
             layer["category_issue"] = issue
             layer["category_enabled"] = bool(category and category["enabled"])
+            layer["category_polarity"] = (
+                category["polarity"] if category and category["enabled"] else None
+            )
             fields_problem = index_fields_problem(layer)
             if fields_problem is not None:
                 layer["layer_issue"] = "invalid_fields"

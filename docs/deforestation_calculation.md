@@ -6,7 +6,7 @@ The code is `get_loss_area_fraction` in `apps/api/app/modules/layer_analysis/hel
 
 The user-facing explanation is the web's methodology page (`/documentation#calculation`). Its text is in `apps/web/src/content/documentation/{es,en}/calculation.md`, with how categories read the percentage in `categories.md`: update them whenever this calculation changes.
 
-The web rounds each percentage, and writes some with a sign instead of the figure so the text never contradicts the farm's classification: "< X%" (at or below the category's threshold X), "> X%" (above it but rounding to it), "< 0.1%" (above a threshold of 0 but rounding to 0) and "> 99.9%" (below 100% but rounding to it). The code is `apps/web/src/utils/numbers.ts`. The methodology page explains these texts to users in the "More detail" block of `calculation.md`: update it whenever the formatting changes.
+The web rounds each percentage, and writes some with a sign instead of the figure so the text never contradicts the farm's classification: "< X%" (at or below the category's threshold X), "> X%" (above it but rounding to it), "< 0.1%" (above a threshold of 0 but rounding to 0) and "> 99.9%" (below 100% but rounding to it). The part inside a `required` layer (see "From the ratio to a result" below) follows the same idea with X = 100% minus the threshold, the least the category asks for (`formatInsideShare`). The code is `apps/web/src/utils/numbers.ts`. The methodology page explains these texts to users in the "More detail" block of `calculation.md`: update it whenever the formatting changes.
 
 ## The formula
 
@@ -60,6 +60,8 @@ Only farms without a geometry error reach this calculation. Stage 1's validation
 The API returns the ratio; the web decides what it means (`classifyResult` in `apps/web/src/utils/layerResults.ts`), with the rule of the layer's category:
 
 - **Threshold.** A ratio above the category's threshold is a finding ("Requiere verificación" / "Requires verification"); at or below it, "Sin pérdida detectada" / "No loss detected". A category without its own threshold uses the global one, `DEFORESTATION_THRESHOLD_PERCENTAGE`, which the web reads from `GET /config`. Dev and prod set it to **0 %** (`deforestation_threshold_percentage` in `infra/terraform/apps/envs/*.tfvars`), so any loss inside a farm, even the sliver of one pixel, is a finding. A ratio above 0 that rounds to 0 is written "< 0.1%".
+- **What is allowed.** The threshold applies to the *finding*, which depends on the category's polarity (see "Categories" in `docs/maps.md`): the ratio itself for `avoid`, and 1 − ratio, the part outside the layer, for `required` (an agricultural frontier). A `required` ratio within 1e-10 of 1 has a finding of 0 (`NEAR_FULL_TOLERANCE` in `layerResults.ts`): adding up the pieces of a fully covered farm can leave the ratio a few 1e-12 below 1, and with a threshold of 0 that would put the farm outside. On a 1,000 ha farm, 1e-10 is 10 cm². An `avoid` ratio has no such tolerance: a tiny loss stays a finding.
+- **Which part is shown.** The percentage shown is always the part of the farm inside the layer, whatever the result: the polarity decides only its name (`layerResult` in `apps/web/src/utils/layerCategories.ts`). For an `avoid` layer that part is the finding. For a `required` layer it is the part that complies, and it is always named: a farm with 18% outside reads "82% dentro" / "82% inside" on the screens and "Dentro de la capa 82%" in the PDF, although its finding, the figure compared with the threshold, is 18%. The Excel and GeoJSON downloads carry the same part (see "In the exports" in `docs/maps.md`).
 - **No ratio.** A `null` ratio is "Sin dato" / "No data", never 0 %. So is a farm smaller than one pixel of the layer, whatever its ratio (see "Farms smaller than one pixel" below).
 - **The category's result.** Each category card on the PDF's farm sheet combines the farm's results on that category's layers (`classifyFarmInCategory` in `utils/layerResults.ts`): flagged if any layer flags it, even when the layers disagree; otherwise the category's label without findings if at least one layer has a result without findings; otherwise "Sin dato". A layer without a result (or a not-assessable one) never hides the others' result: the card reads "Sin dato" only when no layer of the category has a result, and that layer's own row on the sheet still reads "Sin dato". The report page's category icons use the same rule. The PDF has no plot verdict across categories (see `docs/onboarding.md` §2.3). A result states what the layers detected: concluding that the plot's risk is negligible belongs to the operator, as the methodology's "Hallazgo y umbral" section says (§2.4 of the onboarding guide).
 - **The coverage period.** GFW and TMF mark the loss of 2021 to 2023 (loss year after the 2020 baseline, up to 2023; `period_start` 2021-01-01 and `period_end` 2023-12-31 in `apps/api/app/maps/index.json`). The national layers cover 1 January of their baseline year to 31 December of their comparison year (IDEAM: 2020-01-01 to 2023-12-31), an approximation from their years that a country's admin can replace. Every release fills a period missing on a share with the same rule and never overwrites one already set (see "Filling coverage periods from the years" in `docs/maps.md`). Every layer is labelled with its coverage period, "2021–2023", never with its `baseline`–`compared_against` years; a layer with years and no period (one created in the admin since the last release, say) reads "período no informado por la fuente" / "period not reported by the source". When a farm's production ends after a layer's `period_end`, the report says "Cobertura incompleta" / "Incomplete coverage" once per category on the farm's sheet and once on the summary page of a report with two or more polygons: loss after that date can't be in that layer. The notice changes no result.
@@ -97,8 +99,9 @@ The details are in the archived OpenSpec change `openspec/changes/archive/2026-1
 
 The map and the report's images draw each loss pixel where the raster puts it, within
 one image or tile pixel (see `docs/architecture.md`, "Map tiles"). So, at a zoom where
-the raster's pixels are drawn at full resolution, the share of a farm drawn red is its
-ratio. The farm `F-VALIDACION` of the tests (a rectangle along the centres of a 5 × 4
+the raster's pixels are drawn at full resolution, the share of a farm painted with the
+layer's color is its ratio: red for most layers, green for one of a `required`
+category. The farm `F-VALIDACION` of the tests (a rectangle along the centres of a 5 × 4
 block of real GFW pixels in Orellana) reads 25%, and on the map its edges cut two loss
 pixels in four and one in half. Before October 2026 the drawing was off by up to a
 pixel, so a check by eye could disagree with a correct ratio.
@@ -107,7 +110,7 @@ The check only holds at those zooms. The ratio is always computed from the raste
 native pixels, but the map and the report's images read one of the raster's overviews
 when an output pixel is at least twice the raster's: on the map, zoom 11 and below
 for a 30 m layer; in a report image, a farm more than about 10 km across (zoom 11
-or lower). An overview keeps one source pixel out of 2, 4, 8… per axis, so the red
+or lower). An overview keeps one source pixel out of 2, 4, 8… per axis, so the painted
 share it shows is an approximation of the ratio, and the smaller the farm looks, the
 coarser it is.
 

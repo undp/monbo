@@ -144,10 +144,9 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
     features: farmsData.map((farm) => {
       const feature = generateGeoJsonFeature(farm, fields);
       const results: Record<string, string> = {};
-      columns.forEach(({ findingHeader, resultHeader, result }) => {
-        const { findingText, label } = result(farm);
-        results[findingHeader] = findingText;
-        results[resultHeader] = label;
+      columns.forEach(({ shareHeader, resultHeader, result, share }) => {
+        results[shareHeader] = share(farm).text;
+        results[resultHeader] = result(farm).label;
       });
       return {
         ...feature,

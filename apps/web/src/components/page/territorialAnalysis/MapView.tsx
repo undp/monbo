@@ -285,8 +285,10 @@ export const MapView: React.FC = () => {
                       height: 12,
                       flex: "none",
                       borderRadius: "3px",
-                      // The API paints the tiles red whatever the category
-                      backgroundColor: "result.layerTile",
+                      backgroundColor:
+                        category?.polarity === "required"
+                          ? "result.layerTileAllowed"
+                          : "result.layerTile",
                     }}
                   />
                   <Box

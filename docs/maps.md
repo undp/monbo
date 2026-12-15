@@ -132,7 +132,8 @@ Each country's `index.json` is a list with one entry per layer:
   layers. A disabled layer still resolves by id, so analyses and tiles that
   reference it keep working (a deleted one doesn't). Missing means `true`.
 - **version**: Goes up by one with every successful raster upload. The frontend adds
-  it to tile URLs (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
+  it to tile URLs (`?v=<version>`), so a new raster isn't hidden behind cached tiles
+  (see "Map tiles" in `docs/architecture.md`).
   If a version or calculation field changes during an open analysis, the browser
   discards the old results and recalculates them before showing the map or report.
   A layer created in the admin starts at `0`, before it has a raster. Missing means
@@ -453,14 +454,29 @@ the layer's `1` pixels. The category tells the web what that means:
   is `1 - value`, the part of the farm on `0` pixels. The raster is painted the same
   way under both: `1` where the layer's subject is (the loss, the protected area, the
   area where production is allowed), `0` elsewhere. The polarity alone decides
-  whether lying on the `1`s is good or bad.
+  whether lying on the `1`s is good or bad. It also decides two things the user sees:
+  - the **color** of the `1` pixels on the map, its legend and the report's images:
+    green under `required`, red under `avoid`. The category's own `color` doesn't
+    paint pixels;
+  - the **name of the percentage** shown with a result. The percentage is always the
+    part of the farm inside the layer, with findings or without them. Under `avoid`
+    that part is the finding. Under `required` it is the part that complies, so it is
+    named ("82% dentro" / "82% inside"; "Dentro de la capa" in the PDF), while the
+    threshold still applies to the part outside, 18% here. The downloads carry the same
+    part (see [In the exports](#in-the-exports)).
 - **threshold**: a farm has findings when `100 × finding > threshold_percentage`.
+  Under `required`, a `value` within 1e-10 of 1 counts as full coverage, with no
+  finding (see "From the ratio to a result" in `docs/deforestation_calculation.md`).
   Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies. Dev and prod
   set it to 0 (`infra/terraform/apps/envs/*.tfvars`), so such a category flags any
   finding: give a category its own threshold when it should tolerate some, as CO's
   agricultural frontier should (it used to inherit the former global 2).
 - **result labels**: the wording of a result without findings (`ok`) and with
-  findings (`flagged`), in both languages.
+  findings (`flagged`), in both languages. They are the category's data, edited in the
+  admin, and a change applies at once, without recalculating. The `flagged` label reads
+  next to the percentage, so under `required` word it to agree with the part inside:
+  "58,9% dentro · Con área fuera de la frontera agrícola" is clear, while "58,9% dentro
+  · Fuera de la frontera agrícola" reads as a contradiction.
 
 **Nodata and the area outside the raster count as `0`.** The analysis counts only the
 pixels equal to `1` (`get_loss_area_fraction` in
@@ -634,7 +650,9 @@ is chosen they name no pixels). The preview adds a 6×6 pixel grid
 (`PixelGridPreview.tsx`, geometry in `pixelGridExample.ts`) with a farm outline over
 it: the part that counts as a finding is hatched, with its percentage and the result
 chip the classifier gives it under the form's threshold, and switching the polarity
-moves the hatching from the `1`s to the `0`s. The Categories page's cards state each
+moves the hatching from the `1`s to the `0`s. A chip with findings reads as a result
+does in the app: under `required` it names the part inside the layer, while the
+hatched part is what lies outside it. The Categories page's cards state each
 polarity the same way. Below its generic "0 outside, 1 inside" text, a layer's Raster
 section says, for the layer's saved category, what to paint with `1` and how nodata
 counts under its polarity; when the category doesn't resolve, only the generic text
@@ -1435,9 +1453,17 @@ farm columns of the country's generated method 1 template: `exportColumns` in
 - **The columns only the export has** come after the template's, as before: the
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
-  analysed layer, headed "<category> · <short name> — % hallazgo" and
-  "… — Resultado" ("Deforestación · GFW 2021–2023 — % hallazgo"; the short name is
-  the [alias with the coverage years](#the-index)). When two layers would get the same
+  analysed layer, a percentage and the result. The percentage's header says what it
+  measures: "<category> · <short name> — % hallazgo" ("… — % finding") for an `avoid`
+  category, and "… — % dentro de la capa" ("… — % inside the layer") for a `required`
+  one ("Deforestación · GFW 2021–2023 — % hallazgo", "Frontera agrícola · UPRA 2023 —
+  % dentro de la capa"; the short name is the [alias with the coverage
+  years](#the-index)). The result's header is "… — Resultado". The part inside the
+  layer is written whether the farm complies or not, so the column means the same in
+  every row: a farm 82% inside reads `82` beside its `flagged` label. Before December
+  2026 that column was "% hallazgo" and held the part outside (`18`), so whoever reads
+  it by name must update it. A layer whose category is no longer listed keeps
+  "% hallazgo", with "Sin dato" in every row. When two layers would get the same
   header (the same category, acronym and period), each name ends with " #<layer id>"
   ("Deforestación · MAATE #2 — % hallazgo"), so no column repeats and no GeoJSON
   property is overwritten; the other layers' headers don't change
@@ -1473,6 +1499,9 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **`production` is a JSON number**, never text: a quantity written as `"12.345"`
   would read back as an ambiguous text number (one separator and three digits), so
   the export writes `12.345` and the file uploads again.
+- **The layer results** of the stage 2, report and per-farm GeoJSON are the Excel's two
+  values per layer, under the same names, with the percentage as text ("18%", "< 2%",
+  and for a `required` layer the part inside: "82%", "> 99,9%").
 - **The results comment** of a farm that has one is one more property of the stage 2
   and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
   results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A

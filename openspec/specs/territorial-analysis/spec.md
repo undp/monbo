@@ -241,13 +241,17 @@ in that order (see "A polygon's result can carry a comment"). It SHALL show
 a header row that groups the layer columns by category, with the category's icon, color and name
 over its layers, and layer columns ordered by category. Each cell SHALL be a pill with the result
 of its layer for the farm: a check and the category's `ok` label when `ok`; when `flagged`, in the
-flagged color, the finding percentage as a share of the polygon's area followed by the category's
-`flagged` label ("<finding> del área · <flagged label>" / "<finding> of the area · <flagged
-label>") for a polygon, and only the category's `flagged` label for a point, whose percentage
+flagged color, a percentage followed by the category's `flagged` label for a polygon: the finding as
+a share of its area for `avoid` ("<finding> del área · <flagged label>" / "<finding> of the area ·
+<flagged label>") and the share inside the layer for `required` ("<share> dentro · <flagged label>" /
+"<share> inside · <flagged label>"); and only the category's `flagged` label for a point, whose percentage
 means nothing; "Sin dato" when `unknown`.
 The finding SHALL be `value` for `avoid` and `1 − value` for `required`. A flagged finding SHALL
 never read as "0%" nor as the threshold itself: with a threshold of 0, a finding under 0.1% reads
-"< 0,1%"; with a threshold of 5, a finding of 5.04% reads "> 5%".
+"< 0,1%"; with a threshold of 5, a finding of 5.04% reads "> 5%". A flagged share inside SHALL
+never read as "100%" nor as the least the category asks for (100% minus the threshold): with a
+threshold of 0, a share of 99.96% reads "> 99,9%"; with a threshold of 5, one of 94.96% reads
+"< 95%".
 
 The ID, Productor and layer columns SHALL sort: ID (as numbers when every ID is a number),
 Productor (ignoring accents), and each layer by its finding. The Comentario column SHALL NOT sort.
@@ -262,7 +266,7 @@ search or any column filter narrows the rows, since the counters count every far
 
 - **WHEN** Frontera agrícola is `required` with a threshold of 5 and its labels are "Dentro de la
   frontera agrícola" / "Fuera de la frontera agrícola", and a farm's value for its layer is `0.82`
-- **THEN** the cell reads "18% del área · Fuera de la frontera agrícola" in the flagged color
+- **THEN** the cell reads "82% dentro · Fuera de la frontera agrícola" in the flagged color
 
 #### Scenario: A point outside the agricultural frontier
 
@@ -272,7 +276,7 @@ search or any column filter narrows the rows, since the counters count every far
 #### Scenario: English
 
 - **WHEN** the table is in English and a polygon's finding under the same rule is 18%
-- **THEN** the cell reads "18% of the area · Outside the agricultural frontier"
+- **THEN** the cell reads "82% inside · Outside the agricultural frontier"
 
 #### Scenario: Under the threshold
 
@@ -323,7 +327,9 @@ of farms without findings SHALL show the category's icon in white on the theme's
 (green), never on the category's color, so it doesn't read as a finding. The icon SHALL be white
 wherever the counter is shown: in the layer selector, open or closed, and in the results table's
 footer. A farm with no data SHALL read "Sin dato" in its group, its chip and the counters alike.
-Layer tiles SHALL keep their current color.
+The layer's tiles and the legend's swatch SHALL share one color: green for a `required` category, red
+for any other and for a layer without a category. Tiles cached before a layer's color changed SHALL
+NOT be reused.
 
 #### Scenario: Selecting a frontier layer on the map
 
@@ -336,6 +342,16 @@ Layer tiles SHALL keep their current color.
 - **WHEN** the user opens "Ver mapa" after viewing the results table, and the selector shows the
   chosen layer with its counter
 - **THEN** the counter's category icon is white on the green, as in the table's footer
+
+#### Scenario: The color of an allowed layer
+
+- **WHEN** the user selects UPRA, of a `required` category
+- **THEN** its tiles and the legend's swatch are green
+
+#### Scenario: The color of a layer to avoid
+
+- **WHEN** the user selects GFW, of an `avoid` category
+- **THEN** its tiles and the legend's swatch are red
 
 ### Requirement: Stage 2 texts are translated
 
@@ -957,8 +973,9 @@ new farms, on stage 1's or stage 2's upload, SHALL drop every comment together w
 ### Requirement: The farm's detail reads a result like the table
 
 The selected layer's result in the farm's detail (side panel of the map view) SHALL read exactly as
-that farm's pill in the results table: for a flagged polygon, "<finding> del área · <flagged
-label>"; for a flagged point, only the flagged label; otherwise the `ok` label, "Sin dato" or "No
+that farm's pill in the results table: for a flagged polygon, the percentage and the
+flagged label ("<finding> del área · <flagged label>" for `avoid`, "<share> dentro · <flagged label>"
+for `required`); for a flagged point, only the flagged label; otherwise the `ok` label, "Sin dato" or "No
 evaluable a N m". The side list of farms and the PDF report SHALL keep their own texts.
 
 #### Scenario: A flagged point on the map
@@ -969,7 +986,7 @@ evaluable a N m". The side list of farms and the PDF report SHALL keep their own
 #### Scenario: A flagged polygon on the map
 
 - **WHEN** the user picks a polygon with 18% of its area outside the agricultural frontier
-- **THEN** its detail's result reads "18% del área · Fuera de la frontera agrícola"
+- **THEN** its detail's result reads "82% dentro · Fuera de la frontera agrícola"
 
 ### Requirement: A layer's short name carries its coverage years
 
@@ -1033,4 +1050,25 @@ free-text publication date. Its layer chips SHALL use the layer's full label ("G
   `datasetReleaseDate` "2024-04-15"
 - **THEN** it shows "Período de cobertura" "2021–2023" and "Fecha de publicación del dataset" "15
   abr 2024"
+
+### Requirement: The map's farm list names the side of its percentage
+
+In the map view's farm list, each farm's pill and the row's accessible name SHALL show, for a
+`required` layer, the share inside the layer, named: "<share> dentro" / "<share> inside", whatever
+the farm's class. For an `avoid` layer they SHALL show the finding alone. The list SHALL stay ordered by finding, largest first.
+
+#### Scenario: Fully inside the frontier
+
+- **WHEN** the map shows a `required` layer and a farm's value is `1`
+- **THEN** its pill reads "100% dentro" in the ok color
+
+#### Scenario: Partly outside the frontier
+
+- **WHEN** the layer's threshold is 5 and a farm's value is `0.82`
+- **THEN** its pill reads "82% dentro" in the flagged color
+
+#### Scenario: Deforestation
+
+- **WHEN** the map shows an `avoid` layer and a farm's value is `0.18`
+- **THEN** its pill reads "18%"
 

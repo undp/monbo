@@ -60,6 +60,7 @@ class MapImageGenerator:
         point_radius_meters: float | None = None,
         output_size: Tuple[int, int] = MapDefaults.OUTPUT_SIZE,
         include_satelital_background: bool = True,
+        layer_color: Tuple[int, int, int, int] = MapColors.DEFORESTATION,
     ) -> Image.Image:
         """
         Generate a composite map with Google Maps satellite imagery as base,
@@ -118,6 +119,7 @@ class MapImageGenerator:
                         tif_path,
                         zoom_level,
                         output_size,
+                        layer_color,
                     )
                 )
             )

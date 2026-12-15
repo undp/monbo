@@ -4,6 +4,7 @@ import type { ClassificationRule } from "./layerResults";
 import {
   formatResultPercentage,
   formatFindingPercentage,
+  formatInsideShare,
   formatDeclaredNumber,
   formatNumber,
   formatOverlapPercentage,
@@ -201,6 +202,32 @@ describe("formatFindingPercentage", () => {
     expect(formatFindingPercentage(1, 5, "es")).toBe("100%");
     expect(formatFindingPercentage(1 - 1e-12, 5, "es")).toBe("100%");
     expect(formatFindingPercentage(1 - 1e-12, 2.25, "en")).toBe("100%");
+  });
+});
+
+describe("formatInsideShare", () => {
+  it("reads the whole farm as 100%, floating-point noise included", () => {
+    expect(formatInsideShare(1, 5, "es")).toBe("100%");
+    expect(formatInsideShare(1 - 5e-12, 0, "es")).toBe("100%");
+    expect(formatInsideShare(1 - 5e-12, 5, "en")).toBe("100%");
+  });
+
+  it("compares the share inside with 100 minus the threshold", () => {
+    expect(formatInsideShare(0.97, 5, "es")).toBe("97%");
+    expect(formatInsideShare(0.9496, 5, "es")).toBe("< 95%");
+    expect(formatInsideShare(0.9504, 5, "es")).toBe("> 95%");
+    expect(formatInsideShare(0.95, 5, "es")).toBe("95%");
+  });
+
+  it("never reads a share below the whole farm as 100% with a threshold of 0", () => {
+    expect(formatInsideShare(0.99996, 0, "es")).toBe("> 99,9%");
+    expect(formatInsideShare(0, 0, "es")).toBe("0%");
+    expect(formatInsideShare(0.0004, 0, "es")).toBe("< 0,1%");
+  });
+
+  it("uses the decimals of the threshold and the language's separators", () => {
+    expect(formatInsideShare(0.9801, 2.25, "es")).toBe("98,01%");
+    expect(formatInsideShare(0.9801, 2.25, "en")).toBe("98.01%");
   });
 });
 

@@ -4,6 +4,7 @@ import { GoogleMapsContext } from "@vis.gl/react-google-maps";
 import { useContext, useEffect, useRef } from "react";
 import { LAYER_ANALYSIS_TILES_URL } from "@/config/env";
 import { DataContext } from "@/context/DataContext";
+import { useLayerReading } from "@/hooks/useLayerRules";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 
 export const LAYER_TILE_OPACITY = 0.5;
@@ -18,6 +19,8 @@ export const LayerTilesOverlay = ({
   const { id, version } = useSelectedMap();
   // Layer ids are numbered within each country.
   const { selectedCountry } = useContext(DataContext);
+  // The API paints a `required` layer green
+  const required = useLayerReading(id).category?.polarity === "required";
   const map = useContext(GoogleMapsContext)?.map;
   const overlayRef = useRef<google.maps.ImageMapType | null>(null);
   const opacityRef = useRef(opacity);
@@ -32,11 +35,12 @@ export const LayerTilesOverlay = ({
 
     const overlay = new google.maps.ImageMapType({
       name: "Layer tiles",
-      // `v` changes when the layer's raster is replaced, so cached tiles aren't reused
+      // `v` changes when the layer's raster is replaced, and `p` when its color
+      // follows its category, so cached tiles aren't reused
       getTileUrl: (coord, zoom) =>
         zoom < 12
           ? null
-          : `${LAYER_ANALYSIS_TILES_URL}/${selectedCountry}/${id}/dynamic/${zoom}/${coord.x}/${coord.y}.png?v=${version}`,
+          : `${LAYER_ANALYSIS_TILES_URL}/${selectedCountry}/${id}/dynamic/${zoom}/${coord.x}/${coord.y}.png?v=${version}${required ? "&p=required" : ""}`,
       tileSize: new google.maps.Size(256, 256),
       maxZoom: 20,
       minZoom: 12,
@@ -55,7 +59,7 @@ export const LayerTilesOverlay = ({
         map.overlayMapTypes.removeAt(idx);
       }
     };
-  }, [id, version, selectedCountry, map]);
+  }, [id, version, required, selectedCountry, map]);
 
   // The Maps API is disabled when Google rejects the key: its methods may be no-ops
   useEffect(() => {

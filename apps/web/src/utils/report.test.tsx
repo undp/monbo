@@ -558,8 +558,8 @@ describe("a farm's sheet", () => {
       (name) => sheet.indexOf(name, sheet.indexOf("Resultados por categoría"))
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    // 18% outside the agricultural frontier (required, threshold 5)
-    expect(sheet).toMatch(/UPRA\) Hallazgo 18% FUERA DE LA FRONTERA AGRÍCOLA/);
+    // 82% inside the agricultural frontier (required, threshold 5)
+    expect(sheet).toMatch(/UPRA\) Dentro de la capa 82% FUERA DE LA FRONTERA AGRÍCOLA/);
     expect(sheet).toContain("2 de 3 categorías sin observaciones");
   });
 
@@ -631,6 +631,63 @@ describe("a farm's sheet", () => {
   });
 });
 
+describe("the share a required layer shows", () => {
+  const sheetOf = (pages: string[], farmId: string, title: string) =>
+    pages.find((page) => page.startsWith(title) && titled(page, farmId))!;
+  const layer = {
+    id: 4,
+    categoryId: "agricultural_frontier",
+    map: upra,
+    category: frontier,
+    results: makeMapResults(4, { F01: 0.82, F02: 1 }),
+  };
+  const mapPageLines = async (farm: FarmData, locale: TestLocale) =>
+    printedLines(
+      await layoutPages(
+        MapPage({
+          farm,
+          layer,
+          t: await tFor(locale),
+          language: locale,
+          runId: RUN.id,
+          imageBlobUrl: null,
+          satelliteBackground: false,
+        })
+      )
+    ).map(({ text }) => text.trim());
+
+  it.each([
+    ["es", "FICHA DEL POLÍGONO", "Dentro de la capa", "Hallazgo"],
+    ["en", "POLYGON SHEET", "Inside the layer", "Finding"],
+  ] as const)(
+    "names the part inside, whether the farm complies or not, in %s",
+    async (locale, title, inside, finding) => {
+      const pages = pagesText(await renderReport({ locale }));
+      const complies = sheetOf(pages, "F02", title);
+      expect(complies).toMatch(new RegExp(`UPRA\\) ${inside} 100%`));
+      const fails = sheetOf(pages, "F01", title);
+      expect(fails).toMatch(new RegExp(`UPRA\\) ${inside} 82%`));
+      // An avoid layer keeps its finding
+      expect(complies).toMatch(new RegExp(`fuente ${finding} 5% CON|source ${finding} 5% WITH`));
+    }
+  );
+
+  it.each([
+    ["es", F02, "Dentro de la capa", "100%"],
+    ["es", F01, "Dentro de la capa", "82%"],
+    ["en", F02, "Inside the layer", "100%"],
+    ["en", F01, "Inside the layer", "82%"],
+  ] as const)(
+    "prints its name on one line on the map page (%s)",
+    async (locale, farm, name, share) => {
+      const lines = await mapPageLines(farm, locale);
+      expect(lines).toContain(name);
+      expect(lines).toContain(share);
+      expect(lines).not.toContain(locale === "es" ? "Hallazgo" : "Finding");
+    }
+  );
+});
+
 describe("a farm sheet has no verdict", () => {
   const methodologyOf = async (locale: TestLocale) =>
     pagesText(await renderReport({ locale }))
@@ -647,6 +704,13 @@ describe("a farm sheet has no verdict", () => {
     ["es", "queda «Sin dato» sólo si ninguna capa tiene resultado"],
     ["en", "stays “No data” only if no layer has a result"],
   ] as const)("explains how a category takes its result from its layers in %s", async (locale, text) => {
+    expect(await methodologyOf(locale)).toContain(text);
+  });
+
+  it.each([
+    ["es", "El informe muestra siempre la parte que queda dentro."],
+    ["en", "The report always shows the part inside."],
+  ] as const)("says which part a required category shows in %s", async (locale, text) => {
     expect(await methodologyOf(locale)).toContain(text);
   });
 
@@ -1691,6 +1755,48 @@ describe("the satellite source note on the map pages", () => {
     const pages = pagesText(await renderReport());
     for (const page of pages)
       expect(page).not.toContain("fecha de captura");
+  });
+});
+
+describe("the color named in the map page's caption", () => {
+  const captions = {
+    es: {
+      required: "Los píxeles de la capa se muestran en verde y el polígono, en amarillo.",
+      avoid: "Los píxeles de la capa se muestran en rojo y el polígono, en amarillo.",
+    },
+    en: {
+      required: "The layer's pixels are shown in green and the polygon in yellow.",
+      avoid: "The layer's pixels are shown in red and the polygon in yellow.",
+    },
+  } as const;
+
+  const mapPageOf = async (locale: TestLocale, map: MapData) => {
+    const pages = pagesText(
+      await renderReport({
+        locale,
+        farms: [F01],
+        maps: [map],
+        results: [makeMapResults(map.id, { F01: 0.5 })],
+      })
+    );
+    return pages.find((page) => /^(MAPA DE LA CAPA|LAYER MAP)/.test(page))!;
+  };
+
+  it.each(["es", "en"] as const)("is green for a required layer in %s", async (locale) => {
+    const page = await mapPageOf(locale, upra);
+    expect(page).toContain(captions[locale].required);
+    expect(page).not.toContain(captions[locale].avoid);
+  });
+
+  it.each(["es", "en"] as const)("is red for a layer to avoid in %s", async (locale) => {
+    const page = await mapPageOf(locale, gfw);
+    expect(page).toContain(captions[locale].avoid);
+    expect(page).not.toContain(captions[locale].required);
+  });
+
+  it("is red for a layer whose category isn't listed", async () => {
+    const page = await mapPageOf("es", makeMap({ id: 8, categoryId: "gone" }));
+    expect(page).toContain(captions.es.avoid);
   });
 });
 

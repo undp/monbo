@@ -15,7 +15,8 @@ import {
   type ResultClass,
   type ResultScale,
 } from "./layerResults";
-import { formatNumber, formatResultPercentage } from "./numbers";
+import { formatInsideShare, formatNumber, formatResultPercentage } from "./numbers";
+import { AS_TEXT } from "./asText";
 import { layerLabel } from "./layerLabel";
 import { localizedText } from "./localizedText";
 
@@ -23,12 +24,22 @@ import { localizedText } from "./localizedText";
 // the three say the same thing. The class, the grouping by category and the
 // formatting come from the shared modules (layerResults, numbers, localizedText).
 
+export type ShareSide = "finding" | "inside";
+
 export interface LayerResult {
   resultClass: ResultClass;
   /** The share of the farm that is a finding (0-1), or null with no data. */
   finding: number | null;
-  /** The finding as a percentage ("18%", "< 2%"), or "No data". */
-  findingText: string;
+  /**
+   * What the percentage shown is called. It is always the part of the farm inside
+   * the layer: the finding for an `avoid` layer, and for a `required` one the part
+   * that complies, whatever the result.
+   */
+  shareSide: ShareSide;
+  /** The percentage shown ("18%", "< 2%"), or "No data". */
+  shareText: string;
+  /** `shareText` naming its side when it isn't the finding: "82% inside". */
+  shareLabel: string;
   /** The category's ok or flagged label, or "No data". */
   label: string;
   /** The layer's pixel size in meters when the farm is smaller than one pixel. */
@@ -37,7 +48,7 @@ export interface LayerResult {
 
 /**
  * A farm's result for a layer, read with the layer's category: the class from its
- * rule, the finding and the category's label in `language`. A `null` or missing
+ * rule, the finding, the percentage shown and the category's label in `language`. A `null` or missing
  * value, or a layer without a known category, is "No data". A farm smaller than one
  * pixel of the layer (`scale`) is "Not assessable at N m", with no finding.
  */
@@ -53,7 +64,9 @@ export const layerResult = (
     return {
       resultClass: "unknown",
       finding: null,
-      findingText: noData,
+      shareSide: "finding",
+      shareText: noData,
+      shareLabel: noData,
       label: noData,
       notAssessableAt: null,
     };
@@ -66,7 +79,9 @@ export const layerResult = (
     return {
       resultClass: "unknown",
       finding: null,
-      findingText: text,
+      shareSide: "finding",
+      shareText: text,
+      shareLabel: text,
       label: text,
       notAssessableAt: size,
     };
@@ -76,10 +91,22 @@ export const layerResult = (
   // classifyResult is "unknown" only for a null value or a not-assessable farm,
   // both handled above
   const labelClass = resultClass === "flagged" ? "flagged" : "ok";
+  const required = rule.polarity === "required";
+  const shareText = required
+    ? formatInsideShare(value, rule.thresholdPercentage, language)
+    : formatResultPercentage(value, language, rule);
   return {
     resultClass,
     finding: findingRatio(value, rule.polarity),
-    findingText: formatResultPercentage(value, language, rule),
+    shareSide: required ? "inside" : "finding",
+    shareText,
+    shareLabel: required
+      ? t("common:layerResults:insideShare", {
+          share: shareText,
+          lng: language,
+          ...AS_TEXT,
+        })
+      : shareText,
     label: localizedText(category.resultLabels[labelClass], language),
     notAssessableAt: null,
   };
@@ -101,10 +128,20 @@ export const categoryLayerName = (
 
 /** One analysed layer in an export: its two localized headers and its results. */
 export interface LayerResultColumns {
-  findingHeader: string;
+  /** "% finding", or "% inside the layer" for a `required` category. */
+  shareHeader: string;
   resultHeader: string;
   /** A farm's result for the layer, read with its category (see `layerResult`). */
   result: (farm: Pick<FarmData, "id" | "polygon">) => LayerResult;
+  /**
+   * The farm's percentage column: the finding, or for a `required` category always
+   * the part inside the layer, so the column has one meaning in every row. `cell` is
+   * the Excel value and `text` the GeoJSON one.
+   */
+  share: (farm: Pick<FarmData, "id" | "polygon">) => {
+    cell: number | string;
+    text: string;
+  };
 }
 
 /**
@@ -115,9 +152,9 @@ export interface LayerResultColumns {
  */
 export const findingPercentCell = ({
   finding,
-  findingText,
+  shareText,
 }: LayerResult): number | string =>
-  finding === null ? findingText : Number((finding * 100).toPrecision(12));
+  finding === null ? shareText : Number((finding * 100).toPrecision(12));
 
 /**
  * The export columns of the analysed layers, two per layer (finding and result), in
@@ -157,17 +194,39 @@ export const layerResultColumns = (
     const valueByFarm = new Map(
       layerResults.farmResults.map(({ farmId, value }) => [farmId, value])
     );
+    const result = (farm: Pick<FarmData, "id" | "polygon">) =>
+      layerResult(
+        valueByFarm.get(farm.id),
+        category,
+        t,
+        language,
+        resultScale(farm, map)
+      );
+    const insideCategory = category?.polarity === "required" ? category : null;
     return {
-      findingHeader: t("common:layerResults:findingHeader", { name }),
+      shareHeader: t(
+        insideCategory
+          ? "common:layerResults:insideHeader"
+          : "common:layerResults:findingHeader",
+        { name }
+      ),
       resultHeader: t("common:layerResults:resultHeader", { name }),
-      result: (farm: Pick<FarmData, "id" | "polygon">) =>
-        layerResult(
-          valueByFarm.get(farm.id),
-          category,
-          t,
-          language,
-          resultScale(farm, map)
-        ),
+      result,
+      share: (farm: Pick<FarmData, "id" | "polygon">) => {
+        const farmResult = result(farm);
+        const value = valueByFarm.get(farm.id);
+        if (!insideCategory || farmResult.finding === null || value == null)
+          return {
+            cell: findingPercentCell(farmResult),
+            text: farmResult.shareText,
+          };
+        return {
+          // No finding: the whole farm, whatever rounding left it below 1
+          cell:
+            farmResult.finding === 0 ? 100 : Number((value * 100).toPrecision(12)),
+          text: farmResult.shareText,
+        };
+      },
     };
   });
 };

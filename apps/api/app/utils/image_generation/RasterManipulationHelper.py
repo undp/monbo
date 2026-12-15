@@ -25,6 +25,7 @@ class RasterManipulationHelper:
         tif_path: str,
         zoom_level: int,
         output_size: Tuple[int, int] = MapDefaults.OUTPUT_SIZE,
+        color: Tuple[int, int, int, int] = MapColors.DEFORESTATION,
     ) -> Image.Image:
         """
         Generate a deforestation mask image aligned with Google Maps viewport bounds.
@@ -35,10 +36,12 @@ class RasterManipulationHelper:
                 the viewport bounds
             output_size: Tuple of (width, height) for the output image size.
                 Defaults to MapDefaults.OUTPUT_SIZE.
+            color: RGBA color of the layer's pixels. Defaults to
+                MapColors.DEFORESTATION.
 
         Returns:
             PIL Image containing the deforestation mask with RGBA color values
-                defined in MapColors.DEFORESTATION
+                of `color`
 
         Raises:
             NoRasterDataOverlapError: If the requested viewport bounds do not
@@ -81,10 +84,10 @@ class RasterManipulationHelper:
         # Create deforestation mask using the defined colors
         mask_data = loss.astype(np.uint8)
         rgba_data = np.zeros((output_size[1], output_size[0], 4), dtype=np.uint8)
-        rgba_data[..., 0] = mask_data * MapColors.DEFORESTATION[0]
-        rgba_data[..., 1] = mask_data * MapColors.DEFORESTATION[1]
-        rgba_data[..., 2] = mask_data * MapColors.DEFORESTATION[2]
-        rgba_data[..., 3] = mask_data * MapColors.DEFORESTATION[3]
+        rgba_data[..., 0] = mask_data * color[0]
+        rgba_data[..., 1] = mask_data * color[1]
+        rgba_data[..., 2] = mask_data * color[2]
+        rgba_data[..., 3] = mask_data * color[3]
 
         mask_img = Image.fromarray(rgba_data, mode="RGBA")
         return mask_img

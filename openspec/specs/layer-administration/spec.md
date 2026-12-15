@@ -579,7 +579,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Preview follows the polarity
 
 - **WHEN** an admin chooses `avoid` and then `required` in the editor
-- **THEN** the preview's polygon with findings changes from one that overlaps the layer to one that falls outside it, and the "with findings" chip keeps showing the finding and the "with findings" text
+- **THEN** the preview's polygon with findings changes from one that overlaps the layer to one that falls outside it, and the "with findings" chip changes from the finding to the share inside the layer, with the "with findings" text
 
 #### Scenario: The API makes the id
 
@@ -801,7 +801,8 @@ finding.
 
 Under the grid the preview SHALL show the example farm's finding as a percentage, worked from the
 share of the farm on 1-pixels (for `required`, 100% minus it), and the result chip of that
-finding. The chip SHALL come from the same classification the analysis uses, with the form's
+finding, which for `required` shows the share inside the layer ("<share> dentro" / "<share> inside"),
+as the app does. The chip SHALL come from the same classification the analysis uses, with the form's
 threshold (its own when valid, otherwise the global one), so it changes with the threshold. The
 percentages SHALL be the true shares of the drawn farm's area, not illustrative numbers.
 

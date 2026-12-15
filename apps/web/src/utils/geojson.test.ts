@@ -411,9 +411,29 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       "en"
     );
     expect(data.features[0].properties).toMatchObject({
-      "Agricultural frontier · UPRA — % finding": "18%",
+      "Agricultural frontier · UPRA — % inside the layer": "82%",
       "Agricultural frontier · UPRA — Result": "Outside the agricultural frontier",
     });
+  });
+
+  it("writes the part inside a required layer, whatever the result", async () => {
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      [makeMapResults(5, { F01: 1, F02: 0.82 })],
+      [makeMap({ id: 5, alias: "UPRA", categoryId: "agricultural_frontier" })],
+      categories,
+      await tFor("es"),
+      "es"
+    );
+    const property = (key: string) => data.features.map((f) => f.properties[key]);
+    expect(property("Frontera agrícola · UPRA — % dentro de la capa")).toEqual([
+      "100%",
+      "82%",
+    ]);
+    expect(property("Frontera agrícola · UPRA — Resultado")).toEqual([
+      "Dentro de la frontera agrícola",
+      "Fuera de la frontera agrícola",
+    ]);
   });
 
   it("adds the comment, under its localized name, only to the farm that has one", async () => {
