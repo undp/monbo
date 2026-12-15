@@ -24,7 +24,7 @@ The header SHALL show, on every page, the Monbo logo followed by a thin separato
 
 ### Requirement: Header navigation links
 
-The header SHALL show the links "Inicio", "Análisis" and "Metodología" ("Home", "Analysis", "Methodology" in English) after the brand, on the light and the dark header. On the admin pages, "Inicio" and "Análisis" SHALL be replaced by the admin sections, as today, and "Metodología" SHALL still be shown. The link of the current section SHALL be marked as active (`aria-current="page"`).
+The header SHALL show the links "Inicio", "Análisis" and "Metodología" ("Home", "Analysis", "Methodology" in English) after the brand, on the light and the dark header. On the admin pages, the login included, the header SHALL show "Volver al inicio" ("Back to home" in English) and "Metodología" instead: "Volver al inicio" SHALL open the start page in the current language, and "Inicio" and "Análisis" SHALL NOT be shown. The link of the current section SHALL be marked as active (`aria-current="page"`).
 
 - "Inicio" SHALL open the start page. It SHALL be active on the start page.
 - "Análisis" SHALL resume the flow: it SHALL open the last flow page the user opened in this flow, while that page still has what it shows (the validation results need validation results, the analysis results and the report need analysis results, the layers page needs loaded farms; an upload page always qualifies). Otherwise it SHALL open the territorial analysis page when an analysis result exists, the polygon validation page when validation results exist, and the stage 1 upload page otherwise. The remembered page SHALL be dropped with the rest of the flow. It SHALL be active on every page under `/polygons-validation`, `/territorial-analysis` and `/report-generation`.
@@ -60,7 +60,12 @@ The header SHALL NOT show the former module buttons ("Validación polígonos", "
 #### Scenario: Admin pages
 
 - **WHEN** a logged-in admin is on `/admin/layers`
-- **THEN** the header shows the admin sections and "Metodología", and not "Inicio" or "Análisis"
+- **THEN** the header shows "Volver al inicio" and "Metodología", and not "Inicio" or "Análisis"
+
+#### Scenario: Back to home from the admin
+
+- **WHEN** a user on `/en/admin` clicks "Back to home"
+- **THEN** the browser opens `/en`
 
 ### Requirement: Navigation on narrow screens
 

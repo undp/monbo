@@ -6,7 +6,10 @@
     "subtitle": "Ingresa la clave de administración para gestionar las capas y categorías de tu país.",
     "passkeyLabel": "Clave de administración",
     "submit": "Ingresar",
+    "show": "Mostrar clave",
+    "hide": "Ocultar clave",
     "errors": {
+      "required": "Ingresa la clave.",
       "invalid": "La clave no es correcta.",
       "tooManyAttempts": "Demasiados intentos fallidos. Vuelve a intentarlo en {{minutes}} minutos.",
       "notEnabled": "La administración de capas no está habilitada en este servidor.",

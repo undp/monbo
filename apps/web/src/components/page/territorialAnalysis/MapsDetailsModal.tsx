@@ -113,8 +113,6 @@ export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
                   // MUI's focus darkens a default Chip to gray, under white text
                   "&.Mui-focusVisible": {
                     backgroundColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.white,
-                    outline: `2px solid ${FLOW_COLORS.blue}`,
-                    outlineOffset: 2,
                   },
                 }}
               />

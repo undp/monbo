@@ -78,7 +78,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   return (
     <OutlinedInput
-      sx={{ backgroundColor: "white", ...style }}
+      sx={style}
       size="small"
       placeholder={placeholder}
       inputProps={{ "aria-label": ariaLabel ?? placeholder }}

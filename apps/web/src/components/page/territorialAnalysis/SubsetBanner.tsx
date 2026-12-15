@@ -185,10 +185,6 @@ const SubsetOption: React.FC<{
       color: checked ? FLOW_COLORS.white : FLOW_COLORS.ink2,
       backgroundColor: checked ? FLOW_COLORS.blue : "transparent",
       transition: "background-color 120ms, color 120ms",
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: 2,
-      },
     }}
   >
     {label}

@@ -370,6 +370,20 @@ describe("layer form", () => {
     }
   });
 
+  it("frames the considerations' preview like the text field beside it", async () => {
+    mockApi([makeAdminLayer({ id: 6 })], [makeAdminCategory()]);
+    await withProviders(<AdminLayerEditorPageContent layerId={6} />);
+    const [panel] = await screen.findAllByRole("tabpanel");
+    const preview = within(panel).getByRole("region", { name: /^Vista previa/ });
+
+    const frame = preview.previousElementSibling as HTMLElement;
+    expect(frame.tagName).toBe("FIELDSET");
+    const style = getComputedStyle(frame);
+    expect(style.borderTopColor).toBe("rgb(182, 198, 214)");
+    expect(style.borderRadius).toBe("10px");
+    expect(style.backgroundColor).toBe("rgb(255, 255, 255)");
+  });
+
   it("refuses an alias with a year without calling the API", async () => {
     const layer = makeAdminLayer({ id: 6, enabled: false });
     mockApi([layer], [makeAdminCategory()]);

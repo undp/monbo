@@ -6,7 +6,10 @@
     "subtitle": "Enter the admin passkey to manage your country's layers and categories.",
     "passkeyLabel": "Admin passkey",
     "submit": "Log in",
+    "show": "Show passkey",
+    "hide": "Hide passkey",
     "errors": {
+      "required": "Enter the passkey.",
       "invalid": "The passkey is not correct.",
       "tooManyAttempts": "Too many failed attempts. Try again in {{minutes}} minutes.",
       "notEnabled": "The layers admin is not enabled on this server.",

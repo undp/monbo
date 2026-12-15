@@ -52,8 +52,6 @@ const FormatCard: React.FC<CardProps> = ({ title, description, checked, onSelect
       borderColor: checked ? FLOW_COLORS.blue : FLOW_COLORS.line,
       backgroundColor: checked ? FLOW_COLORS.blue25 : FLOW_COLORS.white,
       cursor: "pointer",
-      outline: "none",
-      "&:focus-visible": { boxShadow: `0 0 0 3px ${FLOW_COLORS.blue50}` },
     }}
   >
     <Box aria-hidden sx={{ color: checked ? FLOW_COLORS.blue : FLOW_COLORS.muted, lineHeight: 0 }}>

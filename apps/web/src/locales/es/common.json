@@ -19,7 +19,8 @@
       "usage": "Uso",
       "navigation": "Administración",
       "session": "Sesión de administración",
-      "logout": "Cerrar sesión"
+      "logout": "Cerrar sesión",
+      "backHome": "Volver al inicio"
     },
     "navigation": "Navegación principal",
     "menu": "Abrir el menú de navegación",

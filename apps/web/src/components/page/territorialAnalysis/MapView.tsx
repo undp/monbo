@@ -173,10 +173,6 @@ export const MapView: React.FC = () => {
                       backgroundColor: selected
                         ? FLOW_RESULT_PILL[id].backgroundColor
                         : FLOW_COLORS.white,
-                      "&.Mui-focusVisible": {
-                        outline: `2px solid ${FLOW_COLORS.blue}`,
-                        outlineOffset: 2,
-                      },
                     }}
                   >
                     {label}

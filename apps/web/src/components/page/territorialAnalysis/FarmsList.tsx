@@ -1,6 +1,7 @@
 "use client";
 
 import { DataContext } from "@/context/DataContext";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { useSearch } from "@/hooks/useSearch";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { FarmData } from "@/interfaces/Farm";
@@ -245,10 +246,7 @@ const Row: React.FC<{
       backgroundColor: checked ? FLOW_COLORS.blue50 : "transparent",
       transition: "background-color 120ms",
       "&:hover": { backgroundColor: checked ? FLOW_COLORS.blue50 : FLOW_COLORS.blue25 },
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: -2,
-      },
+      "&.Mui-focusVisible": FOCUS_RING_INSET,
     }}
   >
     {children}

@@ -12,6 +12,7 @@ import { useIsClamped } from "@/hooks/useIsClamped";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
+import { FOCUS_RING } from "@/config/focusRing";
 import { FONT_SIZE } from "@/config/typeScale";
 import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
 
@@ -285,6 +286,7 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                       sx={{
                         paddingY: 0.25,
                         "&.Mui-checked": { color: FLOW_COLORS.blue },
+                        "&.Mui-focusVisible": FOCUS_RING,
                       }}
                     />
                     <Box sx={{ minWidth: 0 }}>

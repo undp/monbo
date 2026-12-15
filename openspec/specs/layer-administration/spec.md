@@ -198,7 +198,7 @@ within the country of the admin's session.
 
 The frontend SHALL provide admin pages under `/[locale]/admin`:
 
-- a login page that asks only for the passkey;
+- a login page that asks only for the passkey (see "The login form explains its errors" in `admin-authentication`);
 - a layers list showing id, name with its alias under it, category, period, raster presence, version and enabled state, with an enable/disable control;
 - a create/edit form for the index fields and the layer's category, with en/es tabs for attributes and considerations and a rendered markdown preview of the considerations, and with no countries field; each tab labels its fields in the tab's language, and an info button next to the texts section opens an example of a filled-in layer;
 - a raster section on the edit page that guides the upload in steps (see "Raster upload in steps");
@@ -211,7 +211,7 @@ The layer form SHALL require choosing the layer's category: a new layer SHALL st
 
 The layers list and the layer editor SHALL say why a layer that is enabled is not public, and how to fix it: its category doesn't exist, is invalid in the categories file, or the file can't be read (`category_issue`); its category is disabled; an index field has an invalid type, which the operations team fixes in the index (`layer_issue: invalid_fields`); its years don't fit the category (`layer_issue: years_mismatch`); or it has no raster (`layer_issue: missing_raster`). The layers list SHALL show "—" as the version of a layer whose version can't be read, and the layer form SHALL start with an empty, required pixel size when the stored one can't be read. When an admin tries to publish a layer that one of these reasons blocks, the UI SHALL show that reason instead of a generic error.
 
-Every signed-in admin page SHALL show a sidebar at its left with the name of the country the session administers, under "Admin session"; a navigation with four items, "Layers", "Categories", "Fields" and "Usage", that marks the current one; and "Log out", at the sidebar's bottom. Logging out SHALL end the session and open the admin login. The layer, category and fields pages SHALL show the administered country in their eyebrow, "Admin · {country}", above their title; the usage page covers every country, so its eyebrow SHALL be "Admin" alone. On the admin pages the header SHALL show only the language selector and the "Methodology" link of the site navigation (`site-navigation`). It SHALL NOT show the other public links ("Home", "Analysis"), the country selector, the admin sections or the administered country. Below 900 px wide, the sidebar SHALL be hidden and the header's menu SHALL show the administered country and the four items before "Methodology", and "Log out" after it, so the admin pages fit a 390 px screen without horizontal scrolling. All UI text SHALL be translated in `en` and `es`. The admin pages SHALL NOT be linked from the public home page or header.
+Every signed-in admin page SHALL show a sidebar at its left with the name of the country the session administers, under "Admin session"; a navigation with four items, "Layers", "Categories", "Fields" and "Usage", that marks the current one; and "Log out", at the sidebar's bottom. Logging out SHALL end the session and open the admin login. The layer, category and fields pages SHALL show the administered country in their eyebrow, "Admin · {country}", above their title; the usage page covers every country, so its eyebrow SHALL be "Admin" alone. On the admin pages, the login included, the header SHALL show only the language selector and two links of the site navigation (`site-navigation`): "Back to home" ("Volver al inicio"), which opens the start page without ending the session, and "Methodology". It SHALL NOT show the public "Home" and "Analysis" links, the country selector, the admin sections or the administered country. Below 900 px wide, the sidebar SHALL be hidden and the header's menu SHALL show the administered country and the four items before "Back to home" and "Methodology", and "Log out" after them, so the admin pages fit a 390 px screen without horizontal scrolling. All UI text SHALL be translated in `en` and `es`. The admin pages SHALL NOT be linked from the public home page or header.
 
 #### Scenario: Create and publish a layer from the UI
 
@@ -286,7 +286,7 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: Minimal header
 
 - **WHEN** a logged-in CO admin opens the layers page on a wide screen
-- **THEN** the header shows only "Methodology" and the language selector, without the admin sections, "Colombia" or the country selector
+- **THEN** the header shows only "Back to home", "Methodology" and the language selector, without "Analysis", the admin sections, "Colombia" or the country selector
 
 #### Scenario: Log out from the sidebar
 
@@ -296,7 +296,7 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: Navigation on a phone
 
 - **WHEN** a logged-in CO admin opens the categories page on a 390 px wide screen and opens the header's menu
-- **THEN** there is no sidebar, the menu shows "Colombia", then "Layers", "Categories" (marked as current), "Fields", "Usage", "Methodology" and "Log out", and the page doesn't scroll horizontally
+- **THEN** there is no sidebar, the menu shows "Colombia", then "Layers", "Categories" (marked as current), "Fields", "Usage", "Back to home", "Methodology" and "Log out", and the page doesn't scroll horizontally
 
 #### Scenario: Layer editor on a phone
 
@@ -306,7 +306,12 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: No navigation before login
 
 - **WHEN** a visitor opens the admin login page
-- **THEN** the page has no sidebar, and the header shows no "Layers", "Categories", "Usage" or "Log out" items
+- **THEN** the page has no sidebar, and the header shows "Back to home" and "Methodology", and no "Layers", "Categories", "Usage" or "Log out" items
+
+#### Scenario: Back to the start page and in again
+
+- **WHEN** a logged-in admin on `/en/admin/layers` clicks "Back to home" and then opens `/en/admin` in the same tab
+- **THEN** the start page opens in English, and the admin goes straight to the layers list, still logged in
 
 ### Requirement: Raster upload in steps
 

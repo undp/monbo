@@ -14,6 +14,7 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { focusByKeyboard } from "@/test/keyboardFocus";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
@@ -210,6 +211,30 @@ describe("MapView", () => {
         .getByRole("button", { name: "Con deforestación (1)" })
         .getAttribute("aria-pressed")
     ).toBe("true");
+  });
+
+  it("draws a row's focus ring inside the row, where the scrolling list would cut it", async () => {
+    await renderMapView();
+    const row = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getAllByRole(
+      "radio"
+    )[0];
+
+    focusByKeyboard(row);
+
+    const style = getComputedStyle(row);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("-3px");
+  });
+
+  it("draws the opacity slider's focus ring around its thumb", async () => {
+    await renderMapView();
+    const slider = screen.getByRole("slider", { name: /opacidad/i });
+
+    focusByKeyboard(slider);
+
+    const style = getComputedStyle(slider.parentElement as HTMLElement);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("2px");
   });
 
   it("announces each farm's result, and moves the choice with the arrow keys", async () => {

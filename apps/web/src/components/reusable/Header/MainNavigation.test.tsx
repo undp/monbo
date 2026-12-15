@@ -35,6 +35,24 @@ const hrefOf = (name: string) => link(name).getAttribute("href");
 const currentOf = (name: string) => link(name).getAttribute("aria-current");
 
 describe("MainNavigation", () => {
+  it("shows a link at full opacity while it has the keyboard focus, as under the pointer", async () => {
+    setPathname("/");
+    await renderNavigation("es");
+    const other = link("Metodología");
+
+    expect(getComputedStyle(other).opacity).toBe("0.75");
+    const focusRules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          rule.selectorText.includes(":focus-visible") &&
+          Array.from(other.classList).some((name) => rule.selectorText.includes(`.${name}`))
+      );
+    expect(focusRules.length).toBeGreaterThan(0);
+    for (const rule of focusRules) expect(rule.style.opacity).toBe("1");
+  });
+
   it("links home, the analysis and the methodology in Spanish", async () => {
     setPathname("/");
     await renderNavigation("es");
@@ -117,14 +135,45 @@ describe("MainNavigation", () => {
     expect(currentOf("Methodology")).toBe("page");
   });
 
-  it("shows only the methodology on the admin pages", async () => {
-    setPathname("/en/admin/layers");
-    await renderNavigation("en");
+  it.each(["/en/admin/layers", "/en/admin"])(
+    "shows Back to home and the methodology on the admin page %s",
+    async (pathname) => {
+      setPathname(pathname);
+      await renderNavigation("en");
 
-    expect(navigation().queryByRole("link", { name: "Home", hidden: true })).toBeNull();
-    expect(navigation().queryByRole("link", { name: "Analysis", hidden: true })).toBeNull();
-    expect(hrefOf("Methodology")).toBe("/en/documentation");
+      expect(
+        navigation()
+          .getAllByRole("link", { hidden: true })
+          .map((item) => [item.textContent, item.getAttribute("href")])
+      ).toEqual([
+        ["Back to home", "/en"],
+        ["Methodology", "/en/documentation"],
+      ]);
+      expect(currentOf("Back to home")).toBeNull();
+      expect(currentOf("Methodology")).toBeNull();
+    }
+  );
+
+  it("takes the Spanish admin's Back to home to the start page", async () => {
+    setPathname("/admin");
+    await renderNavigation("es");
+
+    expect(hrefOf("Volver al inicio")).toBe("/");
   });
+
+  it.each(["/", "/documentation"])(
+    "keeps Home, Analysis and Methodology, without Back to home, on %s",
+    async (pathname) => {
+      setPathname(pathname);
+      await renderNavigation("es");
+
+      expect(
+        navigation()
+          .getAllByRole("link", { hidden: true })
+          .map((item) => item.textContent)
+      ).toEqual(["Inicio", "Análisis", "Metodología"]);
+    }
+  );
 
   it("lists the links in the narrow-screen menu", async () => {
     setPathname("/");
@@ -177,6 +226,7 @@ describe("MainNavigation", () => {
       "Categorías",
       "Campos",
       "Uso",
+      "Volver al inicio",
       "Metodología",
       "Cerrar sesión",
     ]);
