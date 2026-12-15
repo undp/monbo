@@ -649,8 +649,13 @@ the tiles that cover a farm are read from the share, not the whole file.
   under its centre, so a loss pixel's edges are drawn where the raster puts them.
 - At low zoom it reads the coarsest of the COG's overviews whose pixel is still
   finer than a tile pixel, instead of the full resolution.
-- It paints the loss pixels red on a transparent PNG. A tile outside the raster is
-  an empty PNG.
+- It paints the layer's `1` pixels on a transparent PNG: **green** when the layer's
+  category is enabled and marks what is allowed (polarity `required`, such as an
+  agricultural frontier), **red** in any other case, also when the category is
+  disabled or doesn't resolve. The color comes from the stored category
+  (`category_polarity`, an internal tag `LayersRoot` sets on each layer and no
+  response carries), never from the request, and changes neither which pixels are
+  painted nor the ratio. A tile outside the raster is an empty PNG.
 - The rasters stay open between requests, shared with the report images (see
   below).
 
@@ -660,14 +665,17 @@ Resampling twice drew the loss pixels up to one pixel (about 13 m around a test 
 in Ecuador) away from where they are.
 
 Tiles are cached by the browser for a day. The frontend adds the layer's `version`
-to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
+to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles. For a
+layer of a `required` category it also adds `&p=required`, so a browser that cached the
+layer's red tiles asks for the green ones. The API ignores both: they only change the
+cache key.
 
 ### 4. Report images
 
 `POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
 `pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
-its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
+its outline stays visible over the layer. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
@@ -677,14 +685,16 @@ the report embeds as is.
   a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
-  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is
+  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its painted share is
   an approximation of the ratio `/layer_analysis/analyze` computes from the native pixels.
 - **One satellite call per farm.** The satellite image depends only on the farm's
   center and zoom, not on the layer, so the API caches it in memory: bounded (256
   images), for 10 minutes, and shared by concurrent requests. A report's images for
   several layers make one Google call per farm. Failed calls aren't cached.
 - **The loss is drawn as on the map tiles.** It is reprojected in one step onto the
-  image's grid (the satellite image's), with `render_loss_mask`.
+  image's grid (the satellite image's), with `render_loss_mask`. It takes the same
+  color as the tiles, green or red by the layer's category (`MapColors.ALLOWED` and
+  `MapColors.DEFORESTATION`), and the caption under each of the PDF's maps names it.
 - **Rasters stay open.** The rasters, and the overviews read so far, are kept open
   between requests for the tiles and the report images (an LRU of 16,
   keyed by the versioned filename and checked against the file's mtime and size, so
