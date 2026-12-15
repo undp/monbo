@@ -89,6 +89,7 @@
   },
   "parseFileError": {
     "emptyFile": "El archivo está vacío",
+    "emptyFirstSheet": "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel",
     "unreadableFile": "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña",
     "mandatoryDataMissing": "Falta dato obligatorio ({{header}}) en la fila {{row}}",
     "invalidCoordinatesFormat": "Formato de coordenadas inválido en la fila {{row}}",

@@ -89,6 +89,7 @@
   },
   "parseFileError": {
     "emptyFile": "The file is empty",
+    "emptyFirstSheet": "The first sheet is empty. Put your farms in the Excel's first sheet",
     "unreadableFile": "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a password",
     "mandatoryDataMissing": "Missing mandatory data ({{header}}) in row {{row}}",
     "invalidCoordinatesFormat": "Invalid coordinates format in row {{row}}",

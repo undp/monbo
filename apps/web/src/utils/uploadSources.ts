@@ -7,6 +7,7 @@ import type { CountryFile } from "@/utils/countryFiles";
 import {
   COORDINATE_COLUMNS,
   EmptyExcelError,
+  EmptyFirstSheetError,
   loadExcelFileFarmsData,
   type LoadExcelFileOptions,
   type LoadExcelFileReturn,
@@ -121,6 +122,13 @@ interface ReadContext {
 let lastKey = 0;
 export const newSourceKey = () => `source-${++lastKey}`;
 
+const unreadableReason = (error: unknown, t: ReadContext["t"]): string => {
+  if (error instanceof EmptyExcelError) return t("common:parseFileError:emptyFile");
+  if (error instanceof EmptyFirstSheetError)
+    return t("common:parseFileError:emptyFirstSheet");
+  return t("common:parseFileError:unreadableFile");
+};
+
 /** The Excel's farms, or the reason it can't be read as its only problem. */
 const loadExcel = async (
   file: File,
@@ -143,11 +151,7 @@ const loadExcel = async (
       rowsWithCoordinates: 0,
       rowNumbers: [],
       notices: [],
-      readErrors: [
-        error instanceof EmptyExcelError
-          ? t("common:parseFileError:emptyFile")
-          : t("common:parseFileError:unreadableFile"),
-      ],
+      readErrors: [unreadableReason(error, t)],
     };
   }
 };

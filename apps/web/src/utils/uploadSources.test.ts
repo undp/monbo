@@ -582,15 +582,25 @@ describe("an Excel that can't be read", () => {
   const UNREADABLE =
     "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña";
   const EMPTY = "El archivo está vacío";
+  const EMPTY_FIRST_SHEET =
+    "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel";
   const damaged = () => {
     const bytes = readTemplateFixture("es");
     return toFile(bytes.slice(0, bytes.length / 2), "datos.xlsx");
   };
-  const sheetOf = (rows: unknown[][]) => {
+  const sheetsOf = (...sheets: unknown[][][]) => {
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "Hoja1");
+    sheets.forEach((rows, index) =>
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(rows),
+        `Hoja${index + 1}`
+      )
+    );
     return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
   };
+  const sheetOf = (rows: unknown[][]) => sheetsOf(rows);
+  const onSecondSheet = () => sheetsOf([[" "]], [["Mis parcelas"], ["ID"], [], ["F-1"]]);
   const placemark = () =>
     geoFile("poligonos.kmz", {
       format: "kmz",
@@ -609,6 +619,8 @@ describe("an Excel that can't be read", () => {
     ["blank", () => sheetOf([]), EMPTY],
     ["blank but for spaces", () => sheetOf([[" ", ""], [null, "  "], [], ["", " "]]), EMPTY],
     ["of 0 bytes", () => toFile(new Uint8Array(), "datos.xlsx"), EMPTY],
+    ["with every sheet blank", () => sheetsOf([], [[" "]]), EMPTY],
+    ["with its data on the second sheet", onSecondSheet, EMPTY_FIRST_SHEET],
   ])("lists a file %s with its error", async (_, file, error) => {
     const ctx = await context();
     const source = await readFileSource(file(), ctx);
@@ -628,11 +640,15 @@ describe("an Excel that can't be read", () => {
       "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a password",
     ]);
     expect(sourceErrors(await readFileSource(sheetOf([]), ctx))).toEqual(["The file is empty"]);
+    expect(sourceErrors(await readFileSource(onSecondSheet(), ctx))).toEqual([
+      "The first sheet is empty. Put your farms in the Excel's first sheet",
+    ]);
   });
 
   it.each([
     ["damaged", damaged, UNREADABLE],
     ["blank", () => sheetOf([]), EMPTY],
+    ["misplaced", onSecondSheet, EMPTY_FIRST_SHEET],
   ])("rejects a %s Excel joined to a geo file, and takes a valid one after", async (_, file, error) => {
     const ctx = await context();
     const source = await readGeoFileWithExcel(placemark(), file(), ctx);
