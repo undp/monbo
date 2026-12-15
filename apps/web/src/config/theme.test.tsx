@@ -143,6 +143,7 @@ describe("theme result colors", () => {
       unknownBackground: "#D5D5D5",
       neutralBackground: "#eef2f6",
       layerTile: "#ff0000",
+      layerTileAllowed: "#00c853",
     });
   });
 });

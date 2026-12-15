@@ -756,7 +756,11 @@ export const MapPage = ({
             cache={false}
           />
           <Text style={styles.captionText}>
-            {t("reportGeneration:mapPage:legend")}
+            {t(
+              layer.category?.polarity === "required"
+                ? "reportGeneration:mapPage:legend:required"
+                : "reportGeneration:mapPage:legend:avoid"
+            )}
           </Text>
           {satelliteBackground && (
             <>

@@ -1694,6 +1694,48 @@ describe("the satellite source note on the map pages", () => {
   });
 });
 
+describe("the color named in the map page's caption", () => {
+  const captions = {
+    es: {
+      required: "Los píxeles de la capa se muestran en verde y el polígono, en amarillo.",
+      avoid: "Los píxeles de la capa se muestran en rojo y el polígono, en amarillo.",
+    },
+    en: {
+      required: "The layer's pixels are shown in green and the polygon in yellow.",
+      avoid: "The layer's pixels are shown in red and the polygon in yellow.",
+    },
+  } as const;
+
+  const mapPageOf = async (locale: TestLocale, map: MapData) => {
+    const pages = pagesText(
+      await renderReport({
+        locale,
+        farms: [F01],
+        maps: [map],
+        results: [makeMapResults(map.id, { F01: 0.5 })],
+      })
+    );
+    return pages.find((page) => /^(MAPA DE LA CAPA|LAYER MAP)/.test(page))!;
+  };
+
+  it.each(["es", "en"] as const)("is green for a required layer in %s", async (locale) => {
+    const page = await mapPageOf(locale, upra);
+    expect(page).toContain(captions[locale].required);
+    expect(page).not.toContain(captions[locale].avoid);
+  });
+
+  it.each(["es", "en"] as const)("is red for a layer to avoid in %s", async (locale) => {
+    const page = await mapPageOf(locale, gfw);
+    expect(page).toContain(captions[locale].avoid);
+    expect(page).not.toContain(captions[locale].required);
+  });
+
+  it("is red for a layer whose category isn't listed", async () => {
+    const page = await mapPageOf("es", makeMap({ id: 8, categoryId: "gone" }));
+    expect(page).toContain(captions.es.avoid);
+  });
+});
+
 describe("the PDF's properties", () => {
   beforeEach(() => {
     setRuntimeConfig(makeRuntimeConfig({ monboVersion: "2.1.0" }));

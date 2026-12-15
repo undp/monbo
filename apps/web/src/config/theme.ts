@@ -54,6 +54,7 @@ interface ResultPalette {
   unknownBackground: string;
   neutralBackground: string;
   layerTile: string;
+  layerTileAllowed: string;
 }
 
 /**
@@ -69,6 +70,7 @@ export const RESULT_COLORS: ResultPalette = {
   unknownBackground: "#D5D5D5",
   neutralBackground: "#eef2f6",
   layerTile: "#ff0000",
+  layerTileAllowed: "#00c853",
 };
 
 declare module "@mui/material/styles" {

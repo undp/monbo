@@ -111,7 +111,10 @@
   },
   "mapPage": {
     "eyebrow": "Layer map",
-    "legend": "The layer's pixels are shown in red and the polygon in yellow.",
+    "legend": {
+      "avoid": "The layer's pixels are shown in red and the polygon in yellow.",
+      "required": "The layer's pixels are shown in green and the polygon in yellow."
+    },
     "satelliteDisclaimer": "The satellite image from Google Maps is for reference only and does not show the layer's result."
   },
   "methodology": {

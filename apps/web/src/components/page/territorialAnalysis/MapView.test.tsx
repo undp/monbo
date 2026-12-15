@@ -259,20 +259,40 @@ describe("MapView", () => {
     expect(document.activeElement).toBe(rows[0]);
   });
 
-  it("paints the legend's swatch with the theme's layer tile color", async () => {
+  it("paints the swatch of a required layer with the theme's allowed tile color", async () => {
     setSearchParams({ selectedMap: "5" });
-    await renderMapView(themeWithResultColor("layerTile"));
+    await renderMapView(themeWithResultColor("layerTileAllowed"));
 
     const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
     expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
   });
 
-  it("keeps the legend's swatch red", async () => {
-    setSearchParams({ selectedMap: "5" });
-    await renderMapView();
+  it("paints the swatch of a layer to avoid with the theme's layer tile color", async () => {
+    setSearchParams({ selectedMap: "1" });
+    await renderMapView(themeWithResultColor("layerTile"));
 
-    const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
-    expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(255, 0, 0)");
+    const swatch = screen.getByText("Deforestación").previousElementSibling!;
+    expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
+  });
+
+  it("keeps the swatch green for a required layer and red for the others", async () => {
+    setSearchParams({ selectedMap: "5" });
+    const frontier = await renderMapView();
+    expect(
+      getComputedStyle(
+        screen.getByText("Frontera agrícola").previousElementSibling!
+      ).backgroundColor
+    ).toBe("rgb(0, 200, 83)");
+    frontier.unmount();
+
+    // A layer whose category is no longer listed is painted red by the API
+    setSearchParams({ selectedMap: "9" });
+    await renderMapView();
+    expect(
+      getComputedStyle(
+        screen.getByText("Sin categoría").previousElementSibling!
+      ).backgroundColor
+    ).toBe("rgb(255, 0, 0)");
   });
 
   it("names the list's first row after the active result filter", async () => {

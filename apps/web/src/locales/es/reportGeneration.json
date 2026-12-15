@@ -111,7 +111,10 @@
   },
   "mapPage": {
     "eyebrow": "Mapa de la capa",
-    "legend": "Los píxeles de la capa se muestran en rojo y el polígono, en amarillo.",
+    "legend": {
+      "avoid": "Los píxeles de la capa se muestran en rojo y el polígono, en amarillo.",
+      "required": "Los píxeles de la capa se muestran en verde y el polígono, en amarillo."
+    },
     "satelliteDisclaimer": "La imagen satelital de Google Maps es referencial y no muestra el resultado de la capa."
   },
   "methodology": {

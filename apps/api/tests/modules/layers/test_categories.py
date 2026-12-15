@@ -316,6 +316,37 @@ def test_an_unparseable_file_resolves_nothing(co):
     assert listed("EC") == {0: "snap"}
 
 
+def polarities(root, code):
+    return {
+        entry["id"]: entry["category_polarity"]
+        for entry in root.layers_root.country_layers(code)
+    }
+
+
+def test_a_layer_carries_the_polarity_of_its_enabled_category(co):
+    write_categories(co, "CO", [category("protected_areas", polarity="required")])
+
+    assert polarities(co, "CO") == {0: "avoid", 1: "required"}
+    # The flat lookup the routes use sees the same tag.
+    assert get_map_by_id(1, "CO")["category_polarity"] == "required"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        [category("protected_areas", polarity="required", enabled=False)],
+        [category("other", polarity="required")],
+        [category("protected_areas", polarity="inside")],
+        "{ not json",
+    ],
+    ids=["disabled", "unknown", "invalid", "unreadable"],
+)
+def test_a_layer_has_no_polarity_unless_its_category_is_enabled(co, content):
+    write_categories(co, "CO", content)
+
+    assert polarities(co, "CO")[1] is None
+
+
 def test_tags_are_never_written_back(co):
     store = co.store("CO")
     with store.locked():
@@ -323,7 +354,10 @@ def test_tags_are_never_written_back(co):
 
     on_disk = json.loads((co.root / "CO" / "index.json").read_text())
     assert all(
-        "category_issue" not in e and "category_enabled" not in e for e in on_disk
+        "category_issue" not in e
+        and "category_enabled" not in e
+        and "category_polarity" not in e
+        for e in on_disk
     )
     assert [e["category_id"] for e in on_disk] == ["deforestation", "protected_areas"]
 
