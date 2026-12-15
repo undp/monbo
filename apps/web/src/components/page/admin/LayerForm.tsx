@@ -29,6 +29,8 @@ import {
   useWatch,
   Validate,
 } from "react-hook-form";
+import { MONBO_COLORS } from "@/config/colors";
+import { FIELD_RADIUS } from "@/config/theme";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { ClassicTabs } from "@/components/reusable/ClassicTabs";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
@@ -171,9 +173,9 @@ const LanguageFields: React.FC<{ language: AdminLanguage }> = ({ language }) => 
                   margin: 0,
                   padding: "0 8px",
                   border: 1,
-                  // MUI's outlined input border, which isn't a palette color.
-                  borderColor: "rgba(0, 0, 0, 0.23)",
-                  borderRadius: 1,
+                  borderColor: MONBO_COLORS.fieldLine,
+                  borderRadius: `${FIELD_RADIUS}px`,
+                  backgroundColor: MONBO_COLORS.white,
                   pointerEvents: "none",
                 }}
               >

@@ -1,8 +1,11 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { GoogleMapsContext } from "@vis.gl/react-google-maps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAP_HALO_COLOR } from "@/config/mapStyles";
-import { AutoZoomMap, MapPolygon, type PolygonObject } from "./Map";
+import theme from "@/config/theme";
+import { focusByKeyboard } from "@/test/keyboardFocus";
+import { AutoZoomMap, CustomMapControls, MapPolygon, type PolygonObject } from "./Map";
 
 class FakeBounds {
   extend = vi.fn();
@@ -157,5 +160,24 @@ describe("MapPolygon", () => {
 
     unmount();
     expect(FakePolygon.instances.every((p) => p.map === null)).toBe(true);
+  });
+});
+
+describe("CustomMapControls", () => {
+  it("draws the focus ring inside each control, where the map doesn't cut it", () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <CustomMapControls objects={[]} />
+      </ThemeProvider>
+    );
+
+    const controls = screen.getAllByRole("button");
+    expect(controls).toHaveLength(3);
+    for (const control of controls) {
+      focusByKeyboard(control);
+      const style = getComputedStyle(control);
+      expect(style.outline).toContain("3px solid");
+      expect(style.outlineOffset).toBe("-3px");
+    }
   });
 });

@@ -1,9 +1,13 @@
 "use client";
 import { outlinedInputClasses } from "@mui/material/OutlinedInput";
+import { touchRippleClasses } from "@mui/material/ButtonBase";
 import { alpha, createTheme } from "@mui/material/styles";
 import { MONBO_COLORS } from "./colors";
 import { FOCUS_RING, FOCUS_RING_INSET } from "./focusRing";
 
+const OUTSIDE_GOOGLE_MAPS = ":where(:not(.gm-style, .gm-style *))";
+/** A text field's corner radius, in px. */
+export const FIELD_RADIUS = 10;
 const NOTCH = `.${outlinedInputClasses.notchedOutline}`;
 
 interface CategoryColors {
@@ -145,7 +149,12 @@ const theme = createTheme({
             },
             {
               props: { variant: "outlined" },
-              style: { "&.Mui-disabled": { borderColor: MONBO_COLORS.line } },
+              style: {
+                "&.Mui-disabled": {
+                  borderColor: MONBO_COLORS.line,
+                  backgroundColor: MONBO_COLORS.line,
+                },
+              },
             },
             {
               props: { variant: "contained", color: "primary" },
@@ -178,7 +187,7 @@ const theme = createTheme({
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: `${FIELD_RADIUS}px`,
           backgroundColor: MONBO_COLORS.white,
           [`& ${NOTCH}`]: { borderColor: MONBO_COLORS.fieldLine },
           [`&:hover ${NOTCH}`]: { borderColor: MONBO_COLORS.fieldLineHover },
@@ -193,11 +202,20 @@ const theme = createTheme({
     MuiFormHelperText: { styleOverrides: { root: { "&.Mui-error": { color: MONBO_COLORS.bad } } } },
     MuiCssBaseline: {
       styleOverrides: {
-        "a:focus-visible, button:focus-visible, summary:focus-visible": FOCUS_RING,
+        // Google Maps draws its own focus on what it puts inside `.gm-style`. `:where` adds no
+        // specificity, so the rules below keep their place.
+        [`a${OUTSIDE_GOOGLE_MAPS}:focus-visible, button${OUTSIDE_GOOGLE_MAPS}:focus-visible, summary:focus-visible`]:
+          FOCUS_RING,
         // `:where` keeps this under MUI's reset of an input's focus outline, so a Select keeps
         // its border as its focus. tabindex="-1" (dialog containers) is left out on purpose.
-        ':where([tabindex="0"]):focus-visible': FOCUS_RING,
+        [`:where([tabindex="0"]${OUTSIDE_GOOGLE_MAPS}):focus-visible`]: FOCUS_RING,
       },
+    },
+    // The pulsing blotch MUI adds on keyboard focus: the ring is the focus. The click's
+    // ripple stays. `focusRipple` is passed by Button, IconButton and others, so a default
+    // prop would not reach it.
+    MuiTouchRipple: {
+      styleOverrides: { root: { [`& .${touchRippleClasses.ripplePulsate}`]: { display: "none" } } },
     },
     MuiButtonBase: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING } } },
     MuiLink: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING } } },
@@ -207,6 +225,7 @@ const theme = createTheme({
     MuiToggleButton: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
     MuiCheckbox: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
     MuiRadio: { styleOverrides: { root: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
+    MuiSlider: { styleOverrides: { thumb: { "&.Mui-focusVisible": FOCUS_RING } } },
     MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-focusVisible": FOCUS_RING_INSET } } },
   },
   typography: {

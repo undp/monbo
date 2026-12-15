@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminCategory, updateAdminCategory } from "@/api/adminCategories";
@@ -7,6 +8,8 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminCategory } from "@/interfaces/AdminLayer";
 import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
+import theme from "@/config/theme";
+import { focusByKeyboard } from "@/test/keyboardFocus";
 import { createTestI18n } from "@/test/i18n";
 import { CATEGORY_ICON_NAMES } from "@/components/reusable/LayerCategoryIcon";
 import { CategoryForm } from "./CategoryForm";
@@ -29,27 +32,29 @@ const renderForm = async (
 ) => {
   const i18n = await createTestI18n("en");
   render(
-    <I18nextProvider i18n={i18n}>
-      <AdminSessionContext.Provider
-        value={{
-          session,
-          ready: true,
-          login: vi.fn(),
-          logout: vi.fn(),
-          withToken: (call) => call("token"),
-        }}
-      >
-        <SnackbarContext.Provider value={{ openSnackbar }}>
-          <CategoryForm
-            category={category}
-            locks={categoryLocks(category, layers, true, "en")}
-            globalThreshold={0}
-            onCancel={vi.fn()}
-            onSaved={onSaved}
-          />
-        </SnackbarContext.Provider>
-      </AdminSessionContext.Provider>
-    </I18nextProvider>
+    <ThemeProvider theme={theme}>
+      <I18nextProvider i18n={i18n}>
+        <AdminSessionContext.Provider
+          value={{
+            session,
+            ready: true,
+            login: vi.fn(),
+            logout: vi.fn(),
+            withToken: (call) => call("token"),
+          }}
+        >
+          <SnackbarContext.Provider value={{ openSnackbar }}>
+            <CategoryForm
+              category={category}
+              locks={categoryLocks(category, layers, true, "en")}
+              globalThreshold={0}
+              onCancel={vi.fn()}
+              onSaved={onSaved}
+            />
+          </SnackbarContext.Provider>
+        </AdminSessionContext.Provider>
+      </I18nextProvider>
+    </ThemeProvider>
   );
 };
 
@@ -88,6 +93,17 @@ describe("CategoryForm", () => {
     ).toBeTruthy();
     expect(createAdminCategory).not.toHaveBeenCalled();
   }, SLOW_HOST_TIMEOUT);
+
+  it("draws a polarity radio's focus ring outside it, over the option's frame", async () => {
+    await renderForm(null);
+    const radio = screen.getByRole("radio", { name: /What is allowed/ });
+
+    focusByKeyboard(radio);
+
+    const style = getComputedStyle(radio.parentElement as HTMLElement);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("2px");
+  });
 
   it("creates a category with the global threshold, leaving its id to the API", async () => {
     await renderForm(null);

@@ -35,6 +35,24 @@ const hrefOf = (name: string) => link(name).getAttribute("href");
 const currentOf = (name: string) => link(name).getAttribute("aria-current");
 
 describe("MainNavigation", () => {
+  it("shows a link at full opacity while it has the keyboard focus, as under the pointer", async () => {
+    setPathname("/");
+    await renderNavigation("es");
+    const other = link("Metodología");
+
+    expect(getComputedStyle(other).opacity).toBe("0.75");
+    const focusRules = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          rule.selectorText.includes(":focus-visible") &&
+          Array.from(other.classList).some((name) => rule.selectorText.includes(`.${name}`))
+      );
+    expect(focusRules.length).toBeGreaterThan(0);
+    for (const rule of focusRules) expect(rule.style.opacity).toBe("1");
+  });
+
   it("links home, the analysis and the methodology in Spanish", async () => {
     setPathname("/");
     await renderNavigation("es");

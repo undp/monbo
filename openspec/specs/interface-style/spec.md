@@ -481,7 +481,8 @@ while it is focused.
 ### Requirement: A disabled button is legible
 
 A disabled button SHALL use Monbo's colors, not the framework's gray: muted text, on the hairline
-color when the button is filled and with a hairline border when it is outlined. Its text SHALL have
+color whether the button is filled or outlined, and a hairline border when it is outlined, so it
+never looks pressable. Its text SHALL have
 at least 4.5:1 contrast against its background. A button that shows a spinner in its center while it
 loads SHALL keep its text hidden under it.
 

@@ -39,10 +39,11 @@ describe("theme buttons", () => {
     expect(style.color).toBe("rgb(84, 106, 128)");
   });
 
-  it("paint a disabled outlined button in muted text, with a hairline border", () => {
+  it("paint a disabled outlined button in muted text on the hairline, with a hairline border", () => {
     renderButton({ variant: "outlined", disabled: true });
     const style = getComputedStyle(screen.getByRole("button", { name: "Validar polígonos" }));
     expect(style.color).toBe("rgb(84, 106, 128)");
+    expect(style.backgroundColor).toBe("rgb(226, 236, 245)");
     expect(style.borderColor).toBe("rgb(226, 236, 245)");
   });
 

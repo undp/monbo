@@ -156,7 +156,7 @@ const CONTROL = { ...CONTROL_CARD, ...CONTROL_ICON } as const;
 interface CustomMapControlsProps {
   objects: (PolygonObject | CircleObject)[];
 }
-const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
+export const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
   const { t } = useTranslation();
   const map = useMap();
 
