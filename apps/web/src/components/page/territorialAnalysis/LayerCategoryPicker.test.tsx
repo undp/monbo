@@ -82,6 +82,19 @@ describe("LayerCategoryPicker", () => {
     }
   });
 
+  it("moves the count and the button under the description when they don't fit beside it", async () => {
+    await renderPicker([1]);
+
+    const actions = screen.getByText("1 de 3 capas").parentElement as HTMLElement;
+    expect(within(actions).getByRole("button", { name: /Seleccionar todas/ })).toBeTruthy();
+    const header = actions.parentElement as HTMLElement;
+    expect(getComputedStyle(header).flexWrap).toBe("wrap");
+    const [text] = Array.from(header.children);
+    expect(text.textContent).toContain("Deforestación");
+    // Without a width of its own the description would shrink instead of wrapping
+    expect(parseInt(getComputedStyle(text).flexBasis)).toBeGreaterThanOrEqual(200);
+  });
+
   it("ticks every layer of a category at once, and clears them", async () => {
     const onChange = await renderPicker([1]);
 
