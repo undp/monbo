@@ -46,7 +46,8 @@ const Harness: React.FC<{
   selectedFarms: FarmData[];
   isLarge: boolean;
   comments: Record<string, string>;
-}> = ({ selectedFarms, isLarge, comments }) => {
+  isOpen?: boolean;
+}> = ({ selectedFarms, isLarge, comments, isOpen = true }) => {
   const [params, setParams] = useState<DataContextValue["reportGenerationParams"]>({
     seeded: true,
     selectedFarms,
@@ -85,7 +86,7 @@ const Harness: React.FC<{
         }}
       >
         <DownloadFormatModal
-          isOpen
+          isOpen={isOpen}
           handleClose={handleClose}
           onDownloadLargeReport={onDownloadLargeReport}
         />
@@ -100,11 +101,19 @@ const renderModal = async (
   comments: Record<string, string> = {}
 ) => {
   const i18n = await createTestI18n("es");
-  render(
+  const ui = (props: { isOpen?: boolean; isLarge?: boolean } = {}) => (
     <I18nextProvider i18n={i18n}>
-      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} />
+      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} {...props} />
     </I18nextProvider>
   );
+  const { rerender } = render(ui());
+  /** Closes the modal and opens it again, over the same flow state. */
+  const reopen = async (props: { isLarge?: boolean } = {}) => {
+    rerender(ui({ isOpen: false }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rerender(ui(props));
+  };
+  return { reopen };
 };
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -193,45 +202,25 @@ describe("DownloadFormatModal", () => {
     expect(document.activeElement).toBe(combined);
   });
 
-  it("starts on a PDF each time it opens", async () => {
-    const i18n = await createTestI18n("es");
-    const ui = (isOpen: boolean) => (
-      <I18nextProvider i18n={i18n}>
-        <DataContext.Provider value={makeDataContext({ reportGenerationParams: { seeded: true, selectedFarms: farms, selectedMaps: [gfw], downloadType: null } })}>
-          <ReportContext.Provider
-            value={{
-              previewUrl: null,
-              previewState: "idle",
-              isPreviewStale: false,
-              isPreviewCurrent: false,
-              previewInfo: null,
-              previewProgress: null,
-              requestPreview: vi.fn(),
-              retryPreview: vi.fn(),
-              getCompleteReport: vi.fn(),
-              getSeparatedReports: vi.fn(),
-              isLarge: false,
-              farmCount: farms.length,
-              satelliteLimit: null,
-              buildLargeReportZip: vi.fn(),
-            }}
-          >
-            <DownloadFormatModal
-              isOpen={isOpen}
-              handleClose={handleClose}
-              onDownloadLargeReport={onDownloadLargeReport}
-            />
-          </ReportContext.Provider>
-        </DataContext.Provider>
-      </I18nextProvider>
-    );
-    const { rerender } = render(ui(true));
-    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
-    expect(options().checked).toEqual([GEOJSON]);
+  it("opens again on the last PDF option, never on GeoJSON", async () => {
+    const { reopen } = await renderModal();
 
-    rerender(ui(false));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    rerender(ui(true));
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    await reopen();
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+
+    fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    await reopen();
+    expect(options().checked).toEqual([PER_POLYGON]);
+  });
+
+  it("keeps the option of several polygons when a large report's only PDF is chosen", async () => {
+    const { reopen } = await renderModal(farms, true);
+
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
+    await reopen({ isLarge: false });
 
     expect(options().checked).toEqual([ALL_IN_ONE]);
   });
