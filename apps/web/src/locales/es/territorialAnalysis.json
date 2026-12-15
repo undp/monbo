@@ -52,6 +52,10 @@
     "categoriesLabel_one": "categoría",
     "categoriesLabel_other": "categorías"
   },
+  "farmShare": {
+    "inside": "{{share}} dentro",
+    "outside": "{{share}} fuera"
+  },
   "noDataShortText": "Sin dato",
   "map": "Mapa",
   "mapsInfoModal": {

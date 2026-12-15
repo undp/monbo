@@ -362,6 +362,12 @@ const MISSING = "—";
 const polygonTitle = (farm: FarmData, t: TFunction) =>
   `${t("reportGeneration:words:polygon")} ${farm.id}`;
 
+const SHARE_NAME = {
+  finding: "reportGeneration:farmSheet:finding",
+  inside: "reportGeneration:farmSheet:shareInside",
+  outside: "reportGeneration:farmSheet:shareOutside",
+} as const;
+
 const LayerResultRow = ({
   layer,
   result,
@@ -385,9 +391,9 @@ const LayerResultRow = ({
           {result.finding !== null && (
             <>
               <Text style={styles.smallLightText}>
-                {t("reportGeneration:farmSheet:finding")}
+                {t(SHARE_NAME[result.shareSide])}
               </Text>
-              <Text style={styles.boldText}>{result.findingText}</Text>
+              <Text style={styles.boldText}>{result.shareText}</Text>
             </>
           )}
         </View>

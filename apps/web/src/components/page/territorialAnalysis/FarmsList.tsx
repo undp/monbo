@@ -5,7 +5,7 @@ import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { useSearch } from "@/hooks/useSearch";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { FarmData } from "@/interfaces/Farm";
-import { formatResultPercentage, formatNumber } from "@/utils/numbers";
+import { formatNumber } from "@/utils/numbers";
 import { Box, ButtonBase } from "@mui/material";
 import { orderBy } from "lodash";
 import { useLayerReading } from "@/hooks/useLayerRules";
@@ -15,7 +15,9 @@ import {
   notAssessableAt,
   resultScale,
 } from "@/utils/layerResults";
+import { layerResult, type LayerResult } from "@/utils/layerCategories";
 import { layerResultText } from "@/utils/resultLabels";
+import { AS_TEXT } from "@/utils/asText";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,7 +34,8 @@ interface FarmsListProps {
 
 /**
  * The map's farms, largest finding first: one row each with its ID, its producer
- * and its finding for the selected layer, and a first row named after the
+ * and its share for the selected layer (the finding, or for a required layer the part
+ * inside or outside it, named), and a first row named after the
  * result filter above them (unless searching). Choosing a row shows that farm alone on the map.
  */
 export const FarmsList: React.FC<FarmsListProps> = ({
@@ -49,6 +52,11 @@ export const FarmsList: React.FC<FarmsListProps> = ({
   const filteredData = useSearch<FarmData>(farmsData || [], searchValue, {
     keys: ["producer", "id"],
   });
+
+  const farmShareText = ({ shareSide, shareText }: LayerResult) =>
+    shareSide === "finding"
+      ? shareText
+      : t(`territorialAnalysis:farmShare:${shareSide}`, { share: shareText, ...AS_TEXT });
 
   const { id: selectedMapId } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);
@@ -144,7 +152,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
               )
             : value === null || !rule
               ? t("territorialAnalysis:noDataShortText")
-              : formatResultPercentage(value, i18n.language, rule);
+              : farmShareText(layerResult(value, category, t, i18n.language, scale));
         return (
           <Row
             key={farm.id}

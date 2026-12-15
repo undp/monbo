@@ -23,9 +23,22 @@ export interface ClassificationRule {
 /** `unknown`: the API could not compute the result (`null`), or there is none. */
 export type ResultClass = "ok" | "flagged" | "unknown";
 
-/** The share of the farm that counts as a finding, between 0 and 1. */
-export const findingRatio = (value: number, polarity: Polarity): number =>
-  polarity === "avoid" ? value : 1 - value;
+// How far below 1 a value can be and still count as the whole farm. A farm covered
+// entirely sums its pixels' slivers and comes back from the API up to ~5e-12 below 1,
+// far more than the classification's few ULPs: with a threshold of 0 it would be
+// flagged as outside. 1e-10 of a 1,000 ha farm is 10 cm².
+export const NEAR_FULL_TOLERANCE = 1e-10;
+
+/**
+ * The share of the farm that counts as a finding, between 0 and 1. A `required`
+ * result within NEAR_FULL_TOLERANCE of 1 has none; an `avoid` one is never rounded,
+ * so a tiny loss stays a finding.
+ */
+export const findingRatio = (value: number, polarity: Polarity): number => {
+  if (polarity === "avoid") return value;
+  const outside = 1 - value;
+  return outside <= NEAR_FULL_TOLERANCE ? 0 : outside;
+};
 
 // Floating point puts a finding that is exactly on the threshold a hair above it:
 // 100 × 0.07 is 7.000000000000001 and 100 × (1 − 0.58) is 42.00000000000001, which

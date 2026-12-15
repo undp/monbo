@@ -37,6 +37,38 @@ describe("layerResult", () => {
     });
   });
 
+  it("shows the share that agrees with the label of a required layer", async () => {
+    const t = await tFor("es");
+    expect(layerResult(1, frontier, t, "es", null)).toMatchObject({
+      shareSide: "inside",
+      shareText: "100%",
+    });
+    expect(layerResult(1 - 5e-12, frontier, t, "es", null)).toMatchObject({
+      resultClass: "ok",
+      shareSide: "inside",
+      shareText: "100%",
+    });
+    expect(layerResult(0.82, frontier, t, "es", null)).toMatchObject({
+      shareSide: "outside",
+      shareText: "18%",
+    });
+  });
+
+  it("shows the finding for an avoid layer and keeps the no data texts", async () => {
+    const t = await tFor("es");
+    expect(layerResult(0.18, deforestation, t, "es", null)).toMatchObject({
+      shareSide: "finding",
+      shareText: "18%",
+    });
+    expect(layerResult(null, frontier, t, "es", null)).toMatchObject({
+      shareSide: "finding",
+      shareText: "Sin dato",
+    });
+    expect(
+      layerResult(1, frontier, t, "es", { farmArea: 40, pixelSize: 30 })
+    ).toMatchObject({ shareSide: "finding", shareText: "No evaluable a 30 m" });
+  });
+
   it("uses the category's labels in the report's language", async () => {
     const t = await tFor("en");
     expect(layerResult(0.01, deforestation, t, "en", null)).toMatchObject({
@@ -66,6 +98,8 @@ describe("layerResult", () => {
         resultClass: "unknown",
         finding: null,
         findingText: "Sin dato",
+        shareSide: "finding",
+        shareText: "Sin dato",
         label: "Sin dato",
         notAssessableAt: null,
       });
@@ -78,6 +112,8 @@ describe("layerResult", () => {
       resultClass: "unknown",
       finding: null,
       findingText: "No data",
+      shareSide: "finding",
+      shareText: "No data",
       label: "No data",
       notAssessableAt: null,
     });
@@ -91,6 +127,8 @@ describe("layerResult", () => {
         resultClass: "unknown",
         finding: null,
         findingText: "No evaluable a 30 m",
+        shareSide: "finding",
+        shareText: "No evaluable a 30 m",
         label: "No evaluable a 30 m",
         notAssessableAt: 30,
       });
@@ -134,6 +172,48 @@ describe("layerResultColumns", () => {
   });
 });
 
+describe("layerResultColumns share", () => {
+  it("is the part inside for a required category, the finding for the rest", async () => {
+    const t = await tFor("es");
+    const columns = layerResultColumns(
+      [makeMapResults(1, { A: 1, B: 0.82, C: null, D: 1 - 5e-11 }), makeMapResults(2, { A: 0.18 })],
+      [
+        makeMap({ id: 1, alias: "UPRA", categoryId: "agricultural_frontier" }),
+        makeMap({ id: 2, alias: "GFW" }),
+      ],
+      [deforestation, frontier],
+      t,
+      "es"
+    );
+    const [avoid, required] = columns;
+    expect(avoid.shareHeader).toBe("Deforestación · GFW — % hallazgo");
+    expect(required.shareHeader).toBe("Frontera agrícola · UPRA — % dentro de la capa");
+    const farm = (id: string) => makeFarm({ id });
+    expect(required.share(farm("A"))).toEqual({ cell: 100, text: "100%" });
+    expect(required.share(farm("B"))).toEqual({ cell: 82, text: "82%" });
+    // Fully covered but for the rounding of its pixels' slivers
+    expect(required.share(farm("D"))).toEqual({ cell: 100, text: "100%" });
+    expect(required.share(farm("C"))).toEqual({ cell: "Sin dato", text: "Sin dato" });
+    expect(avoid.share(farm("A"))).toEqual({ cell: 18, text: "18%" });
+  });
+
+  it("keeps the finding for a layer without a known category", async () => {
+    const t = await tFor("es");
+    const [column] = layerResultColumns(
+      [makeMapResults(1, { A: 0.5 })],
+      [makeMap({ id: 1, alias: "X", categoryId: "gone" })],
+      [deforestation],
+      t,
+      "es"
+    );
+    expect(column.shareHeader).toBe("Sin categoría · X — % hallazgo");
+    expect(column.share(makeFarm({ id: "A" }))).toEqual({
+      cell: "Sin dato",
+      text: "Sin dato",
+    });
+  });
+});
+
 describe("layerResultColumns with colliding headers", () => {
   it("tells apart two layers with the same acronym and no period by their id", async () => {
     const t = await tFor("es");
@@ -148,7 +228,7 @@ describe("layerResultColumns with colliding headers", () => {
       t,
       "es"
     );
-    expect(columns.map(({ findingHeader }) => findingHeader)).toEqual([
+    expect(columns.map(({ shareHeader }) => shareHeader)).toEqual([
       "Deforestación · MAATE #1 — % hallazgo",
       "Deforestación · MAATE #2 — % hallazgo",
       "Deforestación · GFW — % hallazgo",

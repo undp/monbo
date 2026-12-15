@@ -249,6 +249,27 @@ describe("MethodologyDocument", () => {
   });
 });
 
+describe("MethodologyDocument categories", () => {
+  it.each([
+    ["es", "sin observaciones, la parte dentro de la capa (una parcela toda dentro muestra 100%, no 0%); con observaciones, la parte fuera", "llevan siempre la parte dentro"],
+    ["en", "without findings, the part inside the layer (a farm entirely inside shows 100%, not 0%); with findings, the part outside", "always carry the part inside"],
+  ] as const)(
+    "says which part is shown for what is allowed, and what the exports carry (%s)",
+    async (locale, shown, exports) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      fireEvent.click(
+        within(document.getElementById("categories")!).getByRole("button", {
+          name: /^(Más detalle|More detail): (la misma parcela|the same farm)/,
+        })
+      );
+      const categories = (document.getElementById("categories")?.textContent ?? "")
+        .replace(/\s+/g, " ");
+      expect(categories.toLowerCase()).toContain(shown.toLowerCase());
+      expect(categories).toContain(exports);
+    }
+  );
+});
+
 describe("MethodologyDocument layers by country", () => {
   it("shows a tab per country, sorted by name, with its silhouette", async () => {
     await renderDocument();

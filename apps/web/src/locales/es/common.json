@@ -342,6 +342,7 @@
   "layerResults": {
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % hallazgo",
+    "insideHeader": "{{- name}} — % dentro de la capa",
     "resultHeader": "{{- name}} — Resultado",
     "notAssessable": "No evaluable a {{size}} m",
     "findingOfArea": "{{finding}} del área",

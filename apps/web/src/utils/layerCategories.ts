@@ -15,7 +15,7 @@ import {
   type ResultClass,
   type ResultScale,
 } from "./layerResults";
-import { formatNumber, formatResultPercentage } from "./numbers";
+import { formatInsideShare, formatNumber, formatResultPercentage } from "./numbers";
 import { layerLabel } from "./layerLabel";
 import { localizedText } from "./localizedText";
 
@@ -23,12 +23,22 @@ import { localizedText } from "./localizedText";
 // the three say the same thing. The class, the grouping by category and the
 // formatting come from the shared modules (layerResults, numbers, localizedText).
 
+export type ShareSide = "finding" | "inside" | "outside";
+
 export interface LayerResult {
   resultClass: ResultClass;
   /** The share of the farm that is a finding (0-1), or null with no data. */
   finding: number | null;
   /** The finding as a percentage ("18%", "< 2%"), or "No data". */
   findingText: string;
+  /**
+   * Which part of the farm `shareText` is, the one that agrees with `label`: the
+   * finding, the part inside a `required` layer (the farm complies) or the part
+   * outside it (the farm doesn't).
+   */
+  shareSide: ShareSide;
+  /** The part of the farm named by `shareSide` as a percentage, or "No data". */
+  shareText: string;
   /** The category's ok or flagged label, or "No data". */
   label: string;
   /** The layer's pixel size in meters when the farm is smaller than one pixel. */
@@ -54,6 +64,8 @@ export const layerResult = (
       resultClass: "unknown",
       finding: null,
       findingText: noData,
+      shareSide: "finding",
+      shareText: noData,
       label: noData,
       notAssessableAt: null,
     };
@@ -67,6 +79,8 @@ export const layerResult = (
       resultClass: "unknown",
       finding: null,
       findingText: text,
+      shareSide: "finding",
+      shareText: text,
       label: text,
       notAssessableAt: size,
     };
@@ -76,10 +90,20 @@ export const layerResult = (
   // classifyResult is "unknown" only for a null value or a not-assessable farm,
   // both handled above
   const labelClass = resultClass === "flagged" ? "flagged" : "ok";
+  const findingText = formatResultPercentage(value, language, rule);
+  const inside = rule.polarity === "required" && resultClass === "ok";
   return {
     resultClass,
     finding: findingRatio(value, rule.polarity),
-    findingText: formatResultPercentage(value, language, rule),
+    findingText,
+    shareSide: inside
+      ? "inside"
+      : rule.polarity === "required"
+        ? "outside"
+        : "finding",
+    shareText: inside
+      ? formatInsideShare(value, rule.thresholdPercentage, language)
+      : findingText,
     label: localizedText(category.resultLabels[labelClass], language),
     notAssessableAt: null,
   };
@@ -101,10 +125,20 @@ export const categoryLayerName = (
 
 /** One analysed layer in an export: its two localized headers and its results. */
 export interface LayerResultColumns {
-  findingHeader: string;
+  /** "% finding", or "% inside the layer" for a `required` category. */
+  shareHeader: string;
   resultHeader: string;
   /** A farm's result for the layer, read with its category (see `layerResult`). */
   result: (farm: Pick<FarmData, "id" | "polygon">) => LayerResult;
+  /**
+   * The farm's percentage column: the finding, or for a `required` category always
+   * the part inside the layer, so the column has one meaning in every row. `cell` is
+   * the Excel value and `text` the GeoJSON one.
+   */
+  share: (farm: Pick<FarmData, "id" | "polygon">) => {
+    cell: number | string;
+    text: string;
+  };
 }
 
 /**
@@ -157,17 +191,38 @@ export const layerResultColumns = (
     const valueByFarm = new Map(
       layerResults.farmResults.map(({ farmId, value }) => [farmId, value])
     );
+    const result = (farm: Pick<FarmData, "id" | "polygon">) =>
+      layerResult(
+        valueByFarm.get(farm.id),
+        category,
+        t,
+        language,
+        resultScale(farm, map)
+      );
+    const insideCategory = category?.polarity === "required" ? category : null;
     return {
-      findingHeader: t("common:layerResults:findingHeader", { name }),
+      shareHeader: t(
+        insideCategory
+          ? "common:layerResults:insideHeader"
+          : "common:layerResults:findingHeader",
+        { name }
+      ),
       resultHeader: t("common:layerResults:resultHeader", { name }),
-      result: (farm: Pick<FarmData, "id" | "polygon">) =>
-        layerResult(
-          valueByFarm.get(farm.id),
-          category,
-          t,
-          language,
-          resultScale(farm, map)
-        ),
+      result,
+      share: (farm: Pick<FarmData, "id" | "polygon">) => {
+        const farmResult = result(farm);
+        const value = valueByFarm.get(farm.id);
+        if (!insideCategory || farmResult.finding === null || value == null)
+          return {
+            cell: findingPercentCell(farmResult),
+            text: farmResult.findingText,
+          };
+        return {
+          // Through the finding, so a fully covered farm is 100 here too
+          cell: Number(((1 - farmResult.finding) * 100).toPrecision(12)),
+          text: formatInsideShare(value, insideCategory.thresholdPercentage, language),
+        };
+      },
     };
   });
 };

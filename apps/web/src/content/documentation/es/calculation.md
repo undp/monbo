@@ -85,6 +85,8 @@ El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escrib
 - **< 0,1%**: el umbral de la categoría es 0 y la observación es mayor que 0, pero al redondear queda en 0. Cuenta como observación.
 - **> 99,9%**: la observación es menor que 100%, pero al redondear queda en 100%.
 - **0%**: nada de la parcela es una observación.
+
+En lo permitido, una parcela sin observaciones muestra la parte dentro de la capa: **100%** si está toda dentro, **> 99,9%** si le falta muy poco y **> X%**, donde X es 100% menos el umbral, si apenas supera ese mínimo. En el GeoJSON, que lleva siempre la parte dentro, **< X%** indica que la parcela no alcanza ese mínimo por muy poco: cuenta como parcela con observaciones.
 :::
 
 :::details[Más detalle: huecos, varias partes y coordenadas de la capa]

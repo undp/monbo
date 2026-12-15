@@ -213,6 +213,40 @@ describe("MapView", () => {
     ).toBe("true");
   });
 
+  it("names the side of a required layer's percentage, largest finding first", async () => {
+    setSearchParams({ selectedMap: "5" });
+    await renderMapView();
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+
+    const rowsOf = () =>
+      within(screen.getByRole("radiogroup", { name: "Polígonos" }))
+        .getAllByRole("radio")
+        .slice(1)
+        .map((row) => row.getAttribute("aria-label")?.replace(/\s/g, " "));
+    expect(rowsOf()).toEqual(["F02 Ana: 18% fuera"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dentro de la frontera agrícola (4)" }));
+    expect(rowsOf()).toEqual([
+      "F03 Ana: 96% dentro",
+      "F01 Ana: 100% dentro",
+      "F04 Ana: 100% dentro",
+      "F05 Ana: 100% dentro",
+    ]);
+    expect(
+      within(within(list).getByRole("radio", { name: /^F01/ })).getByText("100% dentro")
+    ).toBeTruthy();
+  });
+
+  it("keeps the bare finding on an avoid layer", async () => {
+    await renderMapView();
+    const f04 = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByRole(
+      "radio",
+      { name: /^F04 Ana: / }
+    );
+    expect(f04.getAttribute("aria-label")).not.toMatch(/dentro|fuera/);
+    expect(within(f04).getByText(/^5\s?%$/)).toBeTruthy();
+  });
+
   it("draws a row's focus ring inside the row, where the scrolling list would cut it", async () => {
     await renderMapView();
     const row = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getAllByRole(
