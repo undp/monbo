@@ -41,6 +41,14 @@ La plantilla no incluye el país: se elige al comienzo, en la página de inicio,
 
 La fila 1 marca las columnas obligatorias, la fila 2 tiene los encabezados y la fila 3 es un ejemplo. La fila 3 nunca se lee, aunque esté vacía o tenga una parcela: las parcelas van desde la fila 4. Si la fila 3 tiene una fecha de producción válida, al cargar el archivo aparece el aviso «La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.», que no impide subirlo. Los mensajes sobre una parcela indican la fila del archivo en que está, contando las filas vacías que haya sobre ella.
 
+Solo se lee la primera hoja del archivo. Un Excel que no se puede leer queda en la lista con su motivo, no agrega parcelas y no se puede subir:
+
+- **«No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña»**: el archivo está dañado, incompleto o protegido con contraseña.
+- **«El archivo está vacío»**: ninguna hoja tiene texto. La plantilla sin parcelas no cuenta como vacía, porque tiene sus encabezados.
+- **«La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel»**: los datos están en otra hoja. Una primera hoja con otro contenido, como una portada, no cuenta como vacía: se lee como si fuera la de las parcelas.
+
+En el método 3, el mismo motivo aparece en el bloque del archivo geográfico, que conserva sus geometrías: basta cambiar el Excel por uno válido.
+
 Cada ID puede aparecer una sola vez en el archivo. Si dos filas tienen el mismo ID, el archivo no se puede subir y el mensaje «El ID … se repite en el Excel (filas …)» indica sus filas. En la plantilla con coordenadas, cada una de esas filas queda marcada en la lista, y basta quitar todas menos una para poder subir el archivo.
 
 Este método asegura una integración organizada y eficiente de los datos proporcionados por los productores, incluyendo la ubicación de sus parcelas, información sobre producción y detalles adicionales necesarios para el uso de los módulos disponibles en la plataforma.
