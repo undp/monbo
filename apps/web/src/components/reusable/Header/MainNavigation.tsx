@@ -55,7 +55,7 @@ const useAnalysisPath = () => {
 
 /**
  * The header's main links: Home, Analysis and Methodology. The admin pages show
- * only Methodology: their sidebar holds the sections. Below 900 px the links move
+ * "Back to home" and Methodology: their sidebar holds the sections. Below 900 px the links move
  * into a menu, which on the admin pages also holds the admin's country, sections
  * and "Log out", since the sidebar is hidden there.
  */
@@ -83,7 +83,14 @@ export const MainNavigation: React.FC = () => {
 
   const links: NavLink[] = [
     ...(isAdminPath(pathname)
-      ? []
+      ? [
+          {
+            key: "back-home",
+            label: t("common:header:admin:backHome"),
+            href: localizedPath("/", locale),
+            current: false,
+          },
+        ]
       : [
           {
             key: "home",

@@ -19,7 +19,8 @@
       "usage": "Usage",
       "navigation": "Admin",
       "session": "Admin session",
-      "logout": "Log out"
+      "logout": "Log out",
+      "backHome": "Back to home"
     },
     "navigation": "Main navigation",
     "menu": "Open the navigation menu",
