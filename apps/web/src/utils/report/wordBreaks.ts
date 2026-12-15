@@ -19,7 +19,7 @@ const LONGEST_PART = 24;
  * when it can (never after a "-" or "_", which a break could double), so the parts
  * read naturally. The parts, joined, give `word`.
  */
-const splitAtSeparators = (word: string, maxLength: number): string[] => {
+export const splitAtSeparators = (word: string, maxLength: number): string[] => {
   const chunks = new RegExp(`.{1,${maxLength}}`, "g");
   const pieces = (word.match(/[^/?#&;=.]*[/?#&;=.]?/g) ?? [])
     .filter(Boolean)

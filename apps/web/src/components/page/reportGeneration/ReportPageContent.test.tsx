@@ -10,7 +10,8 @@ import { makeDataContext } from "@/test/renderWithData";
 import { setParams, setPathname, setSearchParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
 import { makeAnalysisRun, makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
-import { fetchLayerImages } from "@/utils/layerImages";
+import { fetchFarmImages, fetchLayerImages, type LayerImageBlob } from "@/utils/layerImages";
+import { deferred } from "@/test/deferred";
 import type { FarmData } from "@/interfaces/Farm";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { ReportPageContent } from "./ReportPageContent";
@@ -27,6 +28,7 @@ vi.mock("@/workers/reportPdfClient", async (importOriginal) => ({
 vi.mock("@/utils/layerImages", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/layerImages")>()),
   fetchLayerImages: vi.fn(),
+  fetchFarmImages: vi.fn(),
 }));
 vi.mock("@/api/usageEvents", () => ({ sendUsageEvent: vi.fn() }));
 
@@ -98,8 +100,16 @@ const layerBox = (name: RegExp) =>
   within(screen.getByRole("region", { name: "Capas del reporte" })).getByRole("checkbox", {
     name,
   }) as HTMLInputElement;
-const previewButton = () =>
-  screen.getByRole("button", { name: /vista previa/ }) as HTMLButtonElement;
+const footer = () => screen.getByRole("region", { name: "Acciones del reporte" });
+const updateButton = () =>
+  within(footer()).getByRole("button", {
+    name: "Actualizar vista previa",
+  }) as HTMLButtonElement;
+const downloadButton = () =>
+  within(footer()).getByRole("button", {
+    name: "Descargar reporte",
+  }) as HTMLButtonElement;
+const shown = () => screen.findByTitle("Vista previa del reporte");
 
 beforeEach(() => {
   setPathname("/report-generation");
@@ -107,6 +117,7 @@ beforeEach(() => {
   setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 0 }));
   stubObjectUrls();
   vi.mocked(fetchLayerImages).mockResolvedValue([]);
+  vi.mocked(fetchFarmImages).mockResolvedValue([]);
   client.render.mockImplementation(async () => new Blob(["pdf"]));
 });
 
@@ -118,9 +129,9 @@ describe("ReportPageContent", () => {
     expect(screen.getByRole("heading", { name: "Reporte" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Polígonos" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Capas del reporte" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Generar vista previa" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Actualizar vista previa" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Descargar reporte" })).toBeTruthy();
-    expect(screen.getByText("Aún no hay vista previa")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Generar vista previa" })).toBeNull();
   });
 
   it("ticks every polygon and every analysed layer on the first visit", async () => {
@@ -234,48 +245,65 @@ describe("ReportPageContent", () => {
     });
 
     const bar = screen.getByRole("region", { name: "Acciones del reporte" });
-    expect(within(bar).getByRole("button", { name: "Generar vista previa" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Actualizar vista previa" })).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Descargar reporte" })).toBeTruthy();
     expect(getComputedStyle(bar).position).toBe("fixed");
     expect(bar.textContent).toMatch(/1\s*polígono/);
     expect(bar.textContent).toMatch(/1\s*capa/);
 
     const sidebar = screen.getByRole("complementary", { name: "Opciones del reporte" });
-    expect(within(sidebar).queryByRole("button", { name: "Generar vista previa" })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: "Actualizar vista previa" })).toBeNull();
     expect(within(sidebar).queryByRole("button", { name: "Descargar reporte" })).toBeNull();
   });
 
-  it("fills the preview button until the preview is current, then the download", async () => {
+  it("keeps the download filled at the right in every state", async () => {
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchLayerImages).mockReturnValue(pending.promise);
     await renderPage();
     await waitFor(() => expect(selectAll().checked).toBe(true));
-    const download = () =>
-      screen.getByRole("button", { name: "Descargar reporte" }) as HTMLButtonElement;
 
-    expect(previewButton().className).toContain("MuiButton-contained");
-    expect(download().className).toContain("MuiButton-outlined");
+    // Rendering: the download is on, the update is off
+    await waitFor(() => expect(fetchLayerImages).toHaveBeenCalled());
+    expect(downloadButton().className).toContain("MuiButton-contained");
+    expect(downloadButton().disabled).toBe(false);
+    expect(updateButton().className).toContain("MuiButton-outlined");
+    expect(updateButton().disabled).toBe(true);
 
-    await act(async () => fireEvent.click(previewButton()));
-    await waitFor(() => expect(screen.getByTitle("Vista previa del reporte")).toBeTruthy());
-
-    expect(download().className).toContain("MuiButton-contained");
-    expect(previewButton().className).toContain("MuiButton-outlined");
-    expect(previewButton().disabled).toBe(true);
-    expect(previewButton().getAttribute("aria-describedby")).toBe("step-footer-reason");
+    // Shown: the update is off, saying why
+    pending.resolve([]);
+    await shown();
+    expect(downloadButton().className).toContain("MuiButton-contained");
+    expect(downloadButton().disabled).toBe(false);
+    expect(updateButton().className).toContain("MuiButton-outlined");
+    expect(updateButton().disabled).toBe(true);
+    expect(updateButton().getAttribute("aria-describedby")).toBe("step-footer-reason");
     expect(document.getElementById("step-footer-reason")?.textContent).toBe(
       "La vista previa está al día."
     );
+
+    // Stale: the update is on
+    fireEvent.click(farmBox(/F01/));
+    expect(downloadButton().className).toContain("MuiButton-contained");
+    expect(downloadButton().disabled).toBe(false);
+    expect(updateButton().className).toContain("MuiButton-outlined");
+    expect(updateButton().disabled).toBe(false);
+
+    // The download is the rightmost button, and nothing offers "Generar vista previa"
+    const buttons = within(footer()).getAllByRole("button");
+    expect(buttons[buttons.length - 1]).toBe(downloadButton());
+    expect(screen.queryByRole("button", { name: "Generar vista previa" })).toBeNull();
   });
 
   it("keeps the preview panel's bottom edge above the step footer", () => {
     expect(PREVIEW_PANEL_HEIGHT).toContain(`${STEP_FOOTER_HEIGHT}px`);
   });
 
-  it("turns the preview button off, and says why, without polygons", async () => {
+  it("turns the update button off, and says why, without polygons", async () => {
     await renderPage({
       initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [], downloadType: null },
     });
 
-    expect(previewButton().disabled).toBe(true);
+    expect(updateButton().disabled).toBe(true);
     expect(
       within(screen.getByRole("region", { name: "Acciones del reporte" })).getByText(
         "Elige al menos un polígono."
@@ -286,28 +314,29 @@ describe("ReportPageContent", () => {
     );
   });
 
-  it("renders the preview only when asked, and marks it stale after a change", async () => {
+  it("renders the preview on entry, once, and marks it stale after a change", async () => {
     await renderPage();
     await waitFor(() => expect(selectAll().checked).toBe(true));
 
-    expect(sendUsageEvent).not.toHaveBeenCalled();
-    expect(client.render).not.toHaveBeenCalled();
-
-    await act(async () => fireEvent.click(previewButton()));
-
+    await shown();
+    expect(client.render).toHaveBeenCalledTimes(2);
+    expect(client.render.mock.calls[0][0]).toMatchObject({
+      kind: "complete",
+      showLinks: false,
+    });
+    expect(sendUsageEvent).toHaveBeenCalledOnce();
     expect(sendUsageEvent).toHaveBeenCalledWith(
       { type: "report_requested", outcome: "ok", farms: 2 },
       "CR"
     );
-    await waitFor(() => expect(screen.getByTitle("Vista previa del reporte")).toBeTruthy());
-    expect(previewButton().disabled).toBe(true);
+    expect(updateButton().disabled).toBe(true);
     expect(screen.getByText("La vista previa está al día.")).toBeTruthy();
     const renders = client.render.mock.calls.length;
     // The notice's status region is in the page, empty, before the notice
     const announcer = screen.getByTestId("stale-announcer");
     expect(announcer.textContent).toBe("");
 
-    fireEvent.click(farmBox(/F01/));
+    fireEvent.click(layerBox(/Tropical Moist Forests/));
 
     expect(screen.getByTestId("stale-notice")).toBeTruthy();
     // Announced through the status region that was already in the page
@@ -316,19 +345,79 @@ describe("ReportPageContent", () => {
     expect(announcer.textContent).toBe("La vista previa no refleja los últimos cambios.");
     expect(screen.getByTitle("Vista previa del reporte")).toBeTruthy();
     expect(client.render).toHaveBeenCalledTimes(renders);
+    expect(sendUsageEvent).toHaveBeenCalledOnce();
 
     // Back to the previewed choice: the notice goes, and nothing renders again
-    fireEvent.click(farmBox(/F01/));
+    fireEvent.click(layerBox(/Tropical Moist Forests/));
 
     expect(screen.queryByTestId("stale-notice")).toBeNull();
     expect(client.render).toHaveBeenCalledTimes(renders);
+    expect(sendUsageEvent).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a polygon and a layer, then renders", async () => {
+    await renderPage({
+      initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [], downloadType: null },
+    });
+
+    expect(screen.getByText("Elige qué incluir")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "La vista previa se genera sola cuando eliges al menos un polígono y una capa."
+      )
+    ).toBeTruthy();
+    expect(fetchLayerImages).not.toHaveBeenCalled();
+    expect(client.render).not.toHaveBeenCalled();
+    expect(sendUsageEvent).not.toHaveBeenCalled();
+
+    fireEvent.click(farmBox(/F01/));
+
+    await shown();
+    expect(sendUsageEvent).toHaveBeenCalledOnce();
+    expect(sendUsageEvent).toHaveBeenCalledWith(
+      { type: "report_requested", outcome: "ok", farms: 1 },
+      "CR"
+    );
+    expect(client.render.mock.calls[0][0]).toMatchObject({ kind: "complete", showLinks: false });
+  });
+
+  it("shows the maps' progress, then the assembly, while the preview loads", async () => {
+    const images = deferred<LayerImageBlob[]>();
+    const assembly = deferred<Blob>();
+    let report: (done: number, total: number) => void = () => {};
+    vi.mocked(fetchLayerImages).mockImplementation(
+      (_country, _maps, _farms, _results, onProgress) => {
+        report = onProgress ?? report;
+        onProgress?.(3, 10);
+        return images.promise;
+      }
+    );
+    client.render.mockImplementation(() => assembly.promise);
+    await renderPage();
+
+    const bar = await screen.findByRole("progressbar");
+    expect(bar.getAttribute("aria-valuenow")).toBe("30");
+    expect(screen.getByText("Preparando los mapas: 3 de 10")).toBeTruthy();
+
+    act(() => report(1000, 2500));
+    expect(screen.getByText("Preparando los mapas: 1.000 de 2.500")).toBeTruthy();
+
+    await act(async () => {
+      report(10, 10);
+      images.resolve([]);
+    });
+    await waitFor(() => expect(screen.getByText("Generando la vista previa…")).toBeTruthy());
+    expect(screen.queryByText(/Preparando los mapas/)).toBeNull();
+    expect(screen.getByRole("progressbar").hasAttribute("aria-valuenow")).toBe(false);
+
+    await act(async () => assembly.resolve(new Blob(["pdf"])));
+    await shown();
   });
 
   it("turns the stale notice's update off, and says why, without polygons or layers", async () => {
     await renderPage();
     await waitFor(() => expect(selectAll().checked).toBe(true));
-    await act(async () => fireEvent.click(previewButton()));
-    await waitFor(() => expect(screen.getByTitle("Vista previa del reporte")).toBeTruthy());
+    await shown();
     vi.mocked(sendUsageEvent).mockClear();
 
     // Every polygon unticked after the preview

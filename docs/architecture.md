@@ -349,7 +349,7 @@ date or an end before the start. It returns `FarmData.productionPeriod` as
 `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
 `utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
-The sheet and the map pages also compare `productionPeriod.end` with each temporal
+The sheet and the summary page also compare `productionPeriod.end` with each temporal
 layer's `periodEnd`, as days read from the text and never through `Date`
 (`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
@@ -699,6 +699,10 @@ The PDF itself is rendered by the frontend in a Web Worker (see
 1000 farm pages) is a ZIP with one PDF per farm, whose images are requested farm by
 farm while it's built: for 1000 farms × 5 layers, about 5000 requests over a few
 minutes, from one browser.
+
+The report page renders its preview on its own when it opens, so **every visit to it
+requests images**, not only the visits that download: one per farm and layer with a
+result, or only the first farm's for a large report.
 
 ### Raster versions and concurrency
 

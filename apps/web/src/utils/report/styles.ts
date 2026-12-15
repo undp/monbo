@@ -251,6 +251,11 @@ export const styles = StyleSheet.create({
     fontWeight: 500,
     alignSelf: "flex-start",
   },
+  resultChipCompact: {
+    borderRadius: 8,
+    padding: "3px 4px",
+    fontSize: 7,
+  },
   blueLink: {
     color: "#0D6EFD",
     textDecoration: "underline",
@@ -442,5 +447,27 @@ export const styles = StyleSheet.create({
     color: "#000000",
     fontWeight: 400,
     opacity: 0.6,
+  },
+  summaryStats: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 6,
+  },
+  summaryStat: {
+    flex: 1,
+    backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: "#DEDEDE",
+    borderRadius: 5,
+    padding: "8px 10px",
+  },
+  summaryStatValue: {
+    fontSize: 20,
+    fontWeight: 500,
+  },
+  summaryCell: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
 });

@@ -829,7 +829,7 @@ breaks. The icon SHALL be a button named "Editar comentario del polígono <ID>",
 button SHALL be named "Agregar comentario al polígono <ID>", so each row's button is told apart by
 its polygon.
 
-Pressing "+ Agregar" or the icon SHALL open a modal titled "Comentario · Polígono n°<ID>" with the
+Pressing "+ Agregar" or the icon SHALL open a modal titled "Comentario · Polígono <ID>" ("Comment · Polygon <ID>" in English, with no "n°" or "no." before the ID) with the
 producer, the note that the comment goes in the polygon's sheet of the report, the polygon's class
 in each analysed category (as the report's sheet reads it), and a multi-line field labelled
 "Comentario" with the polygon's current comment. The field SHALL accept at most 500 characters and
@@ -898,6 +898,11 @@ filter.
 
 - **WHEN** the user starts a new flow, or confirms a change of country
 - **THEN** no polygon has a comment
+
+#### Scenario: The modal's title
+
+- **WHEN** the user opens the comment modal of polygon QA-G-101, in Spanish and then in English
+- **THEN** it is titled "Comentario · Polígono QA-G-101", and then "Comment · Polygon QA-G-101"
 
 ### Requirement: A new analysis discards the comments
 

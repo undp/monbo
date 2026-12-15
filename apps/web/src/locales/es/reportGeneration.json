@@ -16,7 +16,6 @@
   },
   "actions": {
     "barLabel": "Acciones del reporte",
-    "generatePreview": "Generar vista previa",
     "updatePreview": "Actualizar vista previa",
     "noFarms": "Elige al menos un polígono.",
     "noLayers": "Elige al menos una capa.",
@@ -37,11 +36,7 @@
   },
   "phrases": {
     "downloadGeojson": "Descargar GeoJSON",
-    "originCountry": "País de origen",
-    "noDocumentation": "No disponible"
-  },
-  "buttons": {
-    "downloadZip": "Descargar ZIP ({{count}} PDFs)"
+    "originCountry": "País de origen"
   },
   "preview": {
     "title": "Vista previa del reporte",
@@ -51,9 +46,10 @@
     "largeReportWithoutSatellite": "Este reporte tiene {{count}} polígonos: se descarga como un ZIP con un PDF por polígono y los mapas se generan sin la imagen satelital de fondo. La vista previa muestra el primer polígono.",
     "withoutSatellite": "Este reporte tiene más de {{limit}} polígonos: los mapas se generan sin la imagen satelital de fondo.",
     "stale": "La vista previa no refleja los últimos cambios.",
-    "emptyTitle": "Aún no hay vista previa",
-    "emptyDescription": "Genera la vista previa para revisar el reporte antes de descargarlo.",
-    "loading": "Generando la vista previa…"
+    "emptyTitle": "Elige qué incluir",
+    "emptyDescription": "La vista previa se genera sola cuando eliges al menos un polígono y una capa.",
+    "loading": "Generando la vista previa…",
+    "imagesProgress": "Preparando los mapas: {{done}} de {{total}}"
   },
   "downloadFormatModal": {
     "title": "Formato",
@@ -70,8 +66,11 @@
       "description": "El reporte del polígono {{id}}."
     },
     "large": "Este reporte tiene {{amount}} polígonos: es demasiado grande para un solo PDF, así que se descarga como un .zip con un PDF por polígono.",
-    "downloadPdf": "Descargar PDF",
-    "downloadGeoJson": "Descargar GeoJSON"
+    "geojson": {
+      "title": "GeoJSON",
+      "description": "Los polígonos con sus resultados, para abrir en un SIG."
+    },
+    "download": "Descargar"
   },
   "attributes": {
     "id": "ID",
@@ -141,10 +140,34 @@
   "scope": {
     "title": "Alcances y límites de las capas"
   },
-  "productionCoverage": {
-    "incomplete_one": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
-    "incomplete_other": "Cobertura incompleta: la capa cubre hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
-    "unknown": "Cobertura de la capa no informada por la fuente: no se puede comparar con la fecha de producción."
+  "categoryCoverage": {
+    "incomplete_one": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} mes antes del fin de la producción ({{productionEnd}}).",
+    "incomplete_other": "Cobertura incompleta en {{layers}}: hasta el {{coverageEnd}}, {{count}} meses antes del fin de la producción ({{productionEnd}}).",
+    "unknown": "Cobertura no informada por la fuente en {{layers}}: no se puede comparar con la fecha de producción.",
+    "allLayers": "las {{count}} capas"
+  },
+  "summary": {
+    "eyebrow": "Resumen",
+    "title": "Resumen del análisis",
+    "fileName": "00-resumen.pdf",
+    "analysed": "Polígonos analizados",
+    "flagged": "Con observaciones",
+    "ok": "Sin observaciones",
+    "unknown": "Sin dato o no evaluables",
+    "definitions": "Con observaciones: al menos una categoría con observaciones. Sin observaciones: todas las categorías sin observaciones (ninguna con observaciones, «Sin dato» ni «No evaluable»). Sin dato o no evaluables: ninguna categoría con observaciones y al menos una «Sin dato» o «No evaluable».",
+    "production": "Producción total",
+    "undeclared_one": "{{count}} polígono sin producción declarada",
+    "undeclared_other": "{{count}} polígonos sin producción declarada",
+    "coverage": {
+      "incomplete_one": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "incomplete_other": "{{category}}: cobertura incompleta en {{layers}}, hasta el {{coverageEnd}}; la producción de {{count}} de {{total}} polígonos termina después.",
+      "unknown": "{{category}}: cobertura no informada por la fuente en {{layers}}."
+    },
+    "columns": {
+      "polygon": "Polígono",
+      "producer": "Productor",
+      "production": "Producción"
+    }
   },
   "traceability": {
     "analysisId": "ID de análisis",

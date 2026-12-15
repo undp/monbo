@@ -269,12 +269,12 @@ large report, neither for the preview nor ahead of the download.
 
 ### Requirement: A large report's ZIP is built farm by farm
 
-The web SHALL build a large report's ZIP one farm at a time: fetch that farm's images, render its PDF off the main thread, add it to the ZIP, and release that farm's images and object URLs before moving on. It MAY fetch the images of a bounded number of upcoming farms ahead, but the images held in memory SHALL NOT grow with the number of farms. While the ZIP is built, the page SHALL show progress as farms done out of the total, and SHALL stay responsive. Leaving the page or changing the selection SHALL cancel the job. A transient failure of one image request SHALL be retried before the job fails. A layer that changed after the analysis SHALL still invalidate the analysis (`MapLayerChangedError`).
+The web SHALL build a large report's ZIP one farm at a time: fetch that farm's images, render its PDF off the main thread, add it to the ZIP, and release that farm's images and object URLs before moving on. Once every farm is in, it SHALL add the summary file (see `category-report`, "The ZIP of one PDF per polygon carries the summary"), from a summary the page computes once and sends with the job's start; a cancelled job SHALL NOT render it. It MAY fetch the images of a bounded number of upcoming farms ahead, but the images held in memory SHALL NOT grow with the number of farms. While the ZIP is built, the page SHALL show progress as farms done out of the total, and SHALL stay responsive. Leaving the page or changing the selection SHALL cancel the job. A transient failure of one image request SHALL be retried before the job fails. A layer that changed after the analysis SHALL still invalidate the analysis (`MapLayerChangedError`).
 
 #### Scenario: 1000 farms × 5 layers
 
 - **WHEN** the user downloads the ZIP of a report with 1000 farms × 5 layers
-- **THEN** the ZIP is saved with 1000 PDFs, the tab doesn't crash, and the progress went from 0 to 1000
+- **THEN** the ZIP is saved with 1000 farm PDFs and `00-resumen.pdf`, the tab doesn't crash, and the progress went from 0 to 1000
 
 #### Scenario: Progress
 
@@ -338,11 +338,11 @@ footer:
 - **The preview panel:** the PDF, or the state that stands in for it. Its bottom edge SHALL NOT be
   hidden behind the footer.
 - **The footer, "Acciones del reporte":** the flow's step footer, fixed at the bottom of the
-  viewport, with how many polygons and layers are ticked and, when "Generar vista previa" is off,
-  why, at its left; "Generar vista previa" and "Descargar reporte" at its right. Exactly one of the
-  two SHALL be filled: "Descargar reporte" once the preview of the current choice is shown,
-  "Generar vista previa" (or "Actualizar vista previa") otherwise. A large report's ZIP progress
-  SHALL show over the page as before.
+  viewport, with how many polygons and layers are ticked and, when a button is off, why, at its
+  left; "Actualizar vista previa" and "Descargar reporte" at its right. "Descargar reporte" SHALL
+  always be the filled button, in the rightmost place, whatever the state of the preview, and
+  "Actualizar vista previa" SHALL always be the outlined one beside it. A large report's ZIP
+  progress SHALL show over the page as before.
 
 On a narrow screen the sidebar SHALL come before the preview panel, and the footer SHALL put
 the counts and the reason above its two buttons. Only the layers of the current analysis SHALL be offered: a
@@ -356,18 +356,18 @@ and as unticked when none is.
 
 - **WHEN** the user opens `/report-generation` with analysis results
 - **THEN** the page shows "Etapa 3 de 3", the "Polígonos" and "Capas del reporte" sections, the
-  preview panel, and a footer with "Generar vista previa" and "Descargar reporte"
+  preview panel, and a footer with "Actualizar vista previa" and "Descargar reporte"
 
 #### Scenario: The actions stay in view
 
 - **WHEN** the report lists 500 polygons and the user scrolls the page to the middle of the list
-- **THEN** "Generar vista previa" and "Descargar reporte" are still on screen, in the footer
+- **THEN** "Actualizar vista previa" and "Descargar reporte" are still on screen, in the footer
 
 #### Scenario: Why the preview is off
 
 - **WHEN** the user unticks every polygon
-- **THEN** the footer says "Elige al menos un polígono." at its left, next to the disabled
-  "Generar vista previa"
+- **THEN** the footer says "Elige al menos un polígono." at its left, and "Actualizar vista
+  previa" and "Descargar reporte" are off
 
 #### Scenario: Select all within a search
 
@@ -382,8 +382,15 @@ and as unticked when none is.
 #### Scenario: Download is the filled action once the preview is shown
 
 - **WHEN** the preview of the current choice is shown
-- **THEN** "Descargar reporte" is the filled button and "Generar vista previa" is outlined and off,
-  with "La vista previa está al día." at the footer's left
+- **THEN** "Descargar reporte" is the filled button and "Actualizar vista previa" is outlined and
+  off, with "La vista previa está al día." at the footer's left
+
+#### Scenario: Download is always the filled action
+
+- **WHEN** the preview of the current choice is rendering, is shown, or is stale
+- **THEN** "Descargar reporte" is the filled button at the right, on, and "Actualizar vista
+  previa" is the outlined one: off while the current choice renders, off with "La vista previa
+  está al día." at the footer's left once it is shown, and on when it is stale
 
 ### Requirement: The report starts with every polygon and every layer
 
@@ -446,42 +453,14 @@ its result and each layer's finding.
 - **WHEN** the user unticks the only flagged layer of a category
 - **THEN** the icon is recomputed without it, and its tooltip has no row for that layer
 
-### Requirement: The preview is rendered on request
-
-The page SHALL render no PDF until the user presses "Generar vista previa". Until then the preview
-panel SHALL show an empty state that explains what the button does. Pressing it SHALL render the
-preview of the current choice. The panel SHALL show progress while it renders, then the PDF, or the
-error with "Reintentar" (see "A failed preview can be retried").
-
-"Generar vista previa" SHALL be off while no polygon or no layer is ticked, and the page SHALL say
-which is missing. It SHALL also be off while the shown preview matches the current choice.
-
-Leaving the page SHALL drop the preview. Coming back SHALL show the empty state again, with the
-choice kept.
-
-#### Scenario: Nothing is rendered on entry
-
-- **WHEN** the user opens the report page
-- **THEN** no report images are requested and no PDF is rendered, and the preview panel shows the
-  empty state
-
-#### Scenario: Generate the preview
-
-- **WHEN** the user presses "Generar vista previa" with 5 polygons and 2 layers ticked
-- **THEN** the preview of those 5 polygons and 2 layers is rendered and shown
-
-#### Scenario: No polygon ticked
-
-- **WHEN** the user unticks every polygon
-- **THEN** "Generar vista previa" is off and the page says that at least one polygon is needed
-
 ### Requirement: A changed choice leaves the preview stale
 
 After a preview was shown, a change to the ticked polygons or layers SHALL NOT render it again on
 its own. The panel SHALL keep the shown PDF with a notice that it doesn't match the current choice,
-and an "Actualizar vista previa" button that renders the preview of the current choice. That button
-SHALL follow "Generar vista previa": it SHALL be off while no polygon or no layer is ticked, with the
-notice saying which is missing, and pressing it SHALL send the same usage event. Going back to the
+and an "Actualizar vista previa" button that renders the preview of the current choice, as the
+footer's "Actualizar vista previa" does. Both SHALL be off while no polygon or no layer is ticked,
+with the notice saying which is missing, and pressing either SHALL send the `report_requested`
+usage event. Going back to the
 choice of the shown preview SHALL remove the notice.
 
 #### Scenario: A layer unticked after the preview
@@ -507,41 +486,52 @@ choice of the shown preview SHALL remove the notice.
 
 ### Requirement: The download asks for the format
 
-"Descargar" SHALL be on whenever at least one polygon and one layer are ticked, with or without a
-preview, and with a stale one, except while a large report's ZIP is being built: it SHALL be off
-until that job ends or is cancelled. It SHALL always download the current choice. It SHALL open a modal
-titled "Formato", which depends on the report:
-- **several polygons, not large:** two radio cards, "Un PDF con todo" (one file with every
-  polygon) and "Un PDF por polígono" (a `.zip`), with the first one chosen. "Descargar PDF"
-  downloads the chosen format.
-- **one polygon:** no format choice. "Descargar PDF" downloads its PDF.
-- **a large report:** only the ZIP, with the reason (see "Large reports are a ZIP with one PDF per
-  farm"). Its button downloads the ZIP built farm by farm, with its progress.
+"Descargar reporte" SHALL be on whenever at least one polygon and one layer are ticked, with or
+without a preview, and with a stale one, except while a large report's ZIP is being built: it SHALL
+be off until that job ends or is cancelled. It SHALL always download the current choice. It SHALL
+open a modal titled "Formato" with one list of radio cards, one per file the user can download, and
+no other question. The list depends on the report:
 
-Every variant SHALL also offer "Descargar GeoJSON". It downloads the ticked polygons, each with the
-finding and the result of every ticked layer, as the stage 2 GeoJSON export writes them. The radio
-cards SHALL be a radio group operable with the keyboard.
+- **several polygons, not large:** "Un PDF con todo" (one file with every polygon), "Un PDF por
+  polígono" (a `.zip`) and "GeoJSON". The PDF card chosen the last time SHALL be chosen each time
+  the modal opens, "Un PDF con todo" the first time;
+- **one polygon:** "Un PDF", which names that polygon, and "GeoJSON", with "Un PDF" chosen each time
+  the modal opens;
+- **a large report:** "Un PDF por polígono", with the reason it is the only PDF (see "Large reports
+  are a ZIP with one PDF per farm"), and "GeoJSON", with the first one chosen each time the modal
+  opens.
+
+The modal SHALL have one action, "Descargar", which downloads the chosen card: the PDF (for a large
+report, it closes the modal and builds the ZIP farm by farm, with its progress), or the GeoJSON of
+the ticked polygons, each with the finding and the result of every ticked layer, as the stage 2
+GeoJSON export writes them; after the GeoJSON the modal closes. The cards SHALL be a single radio
+group operable with the keyboard, with one Tab stop.
 
 #### Scenario: Several polygons
 
-- **WHEN** 8 polygons are ticked and the user presses "Descargar"
-- **THEN** the "Formato" modal offers "Un PDF con todo" and "Un PDF por polígono", with
-  "Descargar PDF" and "Descargar GeoJSON"
+- **WHEN** 8 polygons are ticked and the user presses "Descargar reporte"
+- **THEN** the "Formato" modal offers exactly "Un PDF con todo" (chosen), "Un PDF por polígono" and
+  "GeoJSON", and one "Descargar" button
+
+#### Scenario: GeoJSON
+
+- **WHEN** the user chooses "GeoJSON" in the modal and presses "Descargar"
+- **THEN** the GeoJSON is saved and the modal closes, without rendering a PDF
 
 #### Scenario: One polygon
 
-- **WHEN** only one polygon is ticked and the user presses "Descargar"
-- **THEN** the modal offers "Descargar PDF" and "Descargar GeoJSON", with no format choice
+- **WHEN** only one polygon is ticked and the user presses "Descargar reporte"
+- **THEN** the modal offers exactly "Un PDF" (chosen), which names that polygon, and "GeoJSON"
 
 #### Scenario: A large report
 
-- **WHEN** the ticked polygons and layers make a large report and the user presses "Descargar"
-- **THEN** the modal offers only the ZIP with one PDF per polygon, says why, and offers
-  "Descargar GeoJSON"
+- **WHEN** the ticked polygons and layers make a large report and the user presses "Descargar reporte"
+- **THEN** the modal offers exactly "Un PDF por polígono" (chosen), which says why it is the only
+  PDF, and "GeoJSON", and "Descargar" closes the modal and starts the ZIP with its progress
 
 #### Scenario: Download without a preview
 
-- **WHEN** the user presses "Descargar" before generating a preview and downloads "Un PDF con todo"
+- **WHEN** the user presses "Descargar reporte" before the preview has rendered and downloads "Un PDF con todo"
 - **THEN** the complete report of the current choice is rendered and saved
 
 #### Scenario: Download with a stale preview
@@ -551,8 +541,13 @@ cards SHALL be a radio group operable with the keyboard.
 
 #### Scenario: GeoJSON of the choice
 
-- **WHEN** 3 polygons and 1 layer are ticked and the user presses "Descargar GeoJSON"
+- **WHEN** 3 polygons and 1 layer are ticked, the user chooses "GeoJSON" and presses "Descargar"
 - **THEN** a GeoJSON with those 3 polygons and that layer's finding and result is saved
+
+#### Scenario: Keyboard
+
+- **WHEN** the focus is on "Un PDF por polígono" and the user presses the down arrow
+- **THEN** "GeoJSON" is chosen and focused
 
 ### Requirement: The report's layer texts follow the UI language
 
@@ -862,4 +857,45 @@ NOT print a content date or a free-text publication date.
   considerations, an empty `resolution` and `pixelSize` 30
 - **THEN** its scope page shows each of them, with "Resolución 30 × 30 m" and "Período de
   cobertura 2021–2023"
+
+### Requirement: The preview renders on entry
+
+The report page SHALL render the preview of the current choice on its own when the user opens
+it, once per visit, without a button press. When the page opens with no polygon or no layer
+ticked, it SHALL render nothing and show an empty state saying that the preview is generated on
+its own once at least one polygon and one layer are ticked, and SHALL render the preview as soon
+as they are. After that first preview, a change of choice SHALL NOT render it again on its own
+(see "A changed choice leaves the preview stale").
+
+While the preview renders, the panel SHALL show its progress: while the map images are fetched,
+a progress bar with the images done out of the total ("Preparando los mapas: 12 de 40"), then an
+indicator while the PDF is assembled; then the PDF, or the error with "Reintentar" (see "A
+failed preview can be retried").
+
+Leaving the page SHALL drop the preview. Coming back SHALL render it again, with the choice kept.
+
+#### Scenario: Rendered on entry
+
+- **WHEN** the user opens the report page with 5 polygons and 2 layers ticked
+- **THEN** the preview of those 5 polygons and 2 layers is rendered and shown, without pressing any button
+
+#### Scenario: Progress of the maps
+
+- **WHEN** the preview's map images are being fetched and 12 of 40 are done
+- **THEN** the panel shows a progress bar at 30% and "Preparando los mapas: 12 de 40"
+
+#### Scenario: Nothing ticked on entry
+
+- **WHEN** the user opens the report page with no polygon ticked
+- **THEN** no report images are requested, the panel shows the empty state, and when the user ticks a polygon the preview renders
+
+#### Scenario: Only once per visit
+
+- **WHEN** the preview rendered on entry and the user unticks a layer
+- **THEN** no new render starts, and the preview shows the stale notice
+
+#### Scenario: Coming back
+
+- **WHEN** the user leaves the report page and opens it again
+- **THEN** the preview of the kept choice renders again on its own
 

@@ -14,10 +14,10 @@ import { ZipProgress } from "./ZipProgress";
 import { DownloadFormatModal } from "./DownloadFormatModal";
 
 /**
- * The page's step footer: "Generar vista previa" renders the preview of the current
- * choice (and is off, saying why, when there is nothing to render or it is already
- * shown), and "Descargar reporte" opens the format modal for the current choice, with
- * or without a preview. The filled one is the download once the preview is current.
+ * The page's step footer: "Descargar reporte" opens the format modal for the current
+ * choice, with or without a preview, and is always the filled button at the right;
+ * "Actualizar vista previa" renders the preview of the current choice again (and is
+ * off, saying why, when there is nothing to render or it is already shown).
  * The ZIP progress and the format modal sit outside the footer: its stacking context
  * would cap the progress card under the app header.
  */
@@ -66,10 +66,7 @@ export const ReportActions: React.FC = () => {
     icon: "download",
   };
   const preview: StepFooterAction = {
-    label:
-      previewState === "idle"
-        ? t("reportGeneration:actions.generatePreview")
-        : t("reportGeneration:actions.updatePreview"),
+    label: t("reportGeneration:actions.updatePreview"),
     onClick: onPreview,
     disabled: !!reason || rendering,
     icon: "preview",
@@ -98,8 +95,8 @@ export const ReportActions: React.FC = () => {
           </>
         }
         reason={reasonText}
-        primary={previewReady ? download : preview}
-        secondary={previewReady ? preview : download}
+        primary={download}
+        secondary={preview}
       />
       {progress && (
         <ZipProgress

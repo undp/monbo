@@ -13,17 +13,18 @@ import {
   LayerScopePages,
   MapPage,
   MethodologyPage,
-  type ReportLayer,
+  SummaryPage,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
 import type { UploadField } from "@/interfaces/UploadField";
 import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
-import { groupLayersByCategory, layerCategory } from "./layerResults";
+import { reportLayerGroups } from "./reportLayers";
 import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
 import { reportWordParts } from "./report/wordBreaks";
+import { reportSummary, type ReportSummary } from "./reportSummary";
 
 export interface ReportImage {
   mapId: number;
@@ -57,30 +58,6 @@ export const registerReportFonts = () => {
       },
     ],
   });
-};
-
-/**
- * The report's layers, grouped by category: one per layer with results, with its
- * metadata from `mapsData` and its category from `categories` (null when unknown).
- */
-export const reportLayerGroups = (
-  results: LayerAnalysisMapResults[],
-  mapsData: MapData[],
-  categories: LayerCategory[]
-) => {
-  const layers: ReportLayer[] = results.map((layerResults) => {
-    const map = mapsData.find((m) => m.id === layerResults.mapId);
-    if (!map)
-      throw new Error(`Map data not found for map ${layerResults.mapId}`);
-    return {
-      id: map.id,
-      categoryId: map.categoryId,
-      map,
-      category: layerCategory(map, categories),
-      results: layerResults,
-    };
-  });
-  return groupLayersByCategory(layers, categories);
 };
 
 export const ReportDocument = ({
@@ -146,6 +123,22 @@ export const ReportDocument = ({
         uploadFields={uploadFields}
       />
 
+      {farmsData.length > 1 && (
+        <SummaryPage
+          summary={reportSummary(
+            farmsData,
+            territorialAnalysisResults,
+            mapsData,
+            categories
+          )}
+          maps={mapsData}
+          categories={categories}
+          t={t}
+          language={language}
+          runId={run.id}
+        />
+      )}
+
       {/* Each farm: its sheet (every layer, "No data" included), then a map page
           per layer with a result. A farm is never left out. */}
       {farmsData.flatMap((farm) => [
@@ -203,3 +196,38 @@ export const ReportDocument = ({
     </Document>
   );
 };
+
+/** A PDF with only the summary page: the file a ZIP of one PDF per polygon adds. */
+export const SummaryDocument = ({
+  summary,
+  maps,
+  categories,
+  t,
+  language = "es",
+  run,
+}: {
+  summary: ReportSummary;
+  maps: MapData[];
+  categories: LayerCategory[];
+  t: TFunction;
+  language?: string;
+  run: AnalysisRun;
+}) => (
+  <Document
+    style={styles.document}
+    title={t("reportGeneration:traceability:pdfTitle")}
+    subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
+    keywords={run.id}
+    creator={`Monbo ${getRuntimeConfig().monboVersion}`}
+    producer={`Monbo ${getRuntimeConfig().monboVersion}`}
+  >
+    <SummaryPage
+      summary={summary}
+      maps={maps}
+      categories={categories}
+      t={t}
+      language={language}
+      runId={run.id}
+    />
+  </Document>
+);

@@ -90,7 +90,7 @@
       "editLabel": "Edit the comment of polygon {{id}}",
       "withComment": "With comment",
       "withoutComment": "Without comment",
-      "modalTitle": "Comment · Polygon no. {{id}}",
+      "modalTitle": "Comment · Polygon {{id}}",
       "modalSubtitle": "{{producer}} — it goes in this polygon's sheet of the report",
       "resultsTitle": "Results for this polygon",
       "fieldLabel": "Comment",

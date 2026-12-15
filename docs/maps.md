@@ -61,6 +61,12 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
   requested or downloaded), its outcome, an anonymous browser-tab session ID, the
   country and counts. Never farm data: no IDs, producers, coordinates, result
   comments, file names or IP addresses.
+- **What counts as a report requested:** the preview the report page renders on its
+  own, once per visit with a polygon and a layer ticked, and each "Actualizar vista
+  previa". So on the Usage page "Reportes pedidos" goes up just by opening the report
+  page, and "Pidieron un reporte" means that the session reached the report. Until
+  December 2026 the preview waited for a click: don't compare those two figures across
+  that change. A report downloaded is a PDF or a ZIP, never the GeoJSON.
 - **Backup:** it is on the share, so it is in the share's snapshots (and in the daily
   backup, where `share_backup_enabled` is on). The API also writes every event to
   stdout, so Log Analytics keeps a copy for its retention (30 days by default).
@@ -235,14 +241,16 @@ from the period"), and the admin form refuses it first ("Escribe solo la sigla: 
 años salen del período"). Aliases saved before this rule are cleaned by the
 [layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys).
 
-The report also compares `period_end` with the production date. For each layer of a
-temporal category, the farm sheet and the map pages compare it with the last day of the farm's production period
-and print "Cobertura incompleta" with the gap in calendar months when production ends
-later, or "Cobertura de la capa no informada por la fuente" when `period_end` is
-`null`. A temporal layer without `period_end` on a share therefore prints the "no
-informada" line on every farm sheet until its country's admin fills it in the layer
-form or the next release fills it from the years. The line never changes a result or
-a verdict (see `docs/onboarding.md`, step 8).
+The report also compares `period_end` with the production date. In each temporal
+category, the farm sheet compares its layers' `period_end` with the last day of the
+farm's production period and says it once, at the end of the category's card:
+"Cobertura incompleta" with the layers and the gap in calendar months when production
+ends later, or "Cobertura no informada por la fuente" with the layers whose
+`period_end` is `null`. The summary page says it once for the whole report, and the map
+pages don't say it. A temporal layer without `period_end` on a share therefore shows
+as "no informada" on every farm sheet and on the summary until its country's admin
+fills it in the layer form or the next release fills it from the years. The notice
+never changes a result or a verdict (see `docs/onboarding.md`, step 8).
 
 The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
 `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
@@ -1354,9 +1362,8 @@ by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan`
   label>" / "Country / <region label>" with the country and the region (or the
   country alone when the farm has none). Otherwise it reads "País" / "Country" with
   the country alone. The country alert note stays under it either way.
-- **Documents:** the Documentation block shows only when `documents` is in the report.
-  When it shows, a farm without documents still reads "No disponible" / "Not
-  available", as before.
+- **Documents:** the Documentation block shows only when `documents` is in the report
+  and the farm has at least one document. A farm without documents gets no block.
 - **Custom fields:** each custom field in the report for which the farm has a value is
   one more cell of the sheet's data, after "Superficie total" / "Total area", in the
   country's order and under its label in the report's language. A field the farm left

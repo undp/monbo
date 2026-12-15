@@ -16,8 +16,13 @@ const categoryResults = [
 ];
 const COMMENT = "Renovación del cafetal en 2022.";
 
-const renderModal = async (initial = "", open = true, modalFarm = farm) => {
-  const i18n = await createTestI18n("es");
+const renderModal = async (
+  initial = "",
+  open = true,
+  modalFarm = farm,
+  locale: "es" | "en" = "es"
+) => {
+  const i18n = await createTestI18n(locale);
   const handlers = { onSave: vi.fn(), onDelete: vi.fn(), onClose: vi.fn() };
   const element = (isOpen: boolean) => (
     <I18nextProvider i18n={i18n}>
@@ -40,17 +45,23 @@ describe("ResultCommentModal", () => {
   it("shows an id and a producer with markup characters as they are", async () => {
     await renderModal("", true, makeFarm({ id: "A&B", producer: "D'Ávila & Hijos" }));
 
-    expect(screen.getByText("Comentario · Polígono n°A&B")).toBeTruthy();
+    expect(screen.getByText("Comentario · Polígono A&B")).toBeTruthy();
     expect(screen.getByText(/D'Ávila & Hijos/)).toBeTruthy();
   });
 
   it("names the polygon and its producer and reads its result in each category", async () => {
     await renderModal();
 
-    expect(screen.getByText("Comentario · Polígono n°CO-0002")).toBeTruthy();
+    expect(screen.getByText("Comentario · Polígono CO-0002")).toBeTruthy();
     expect(screen.getByText(/Finca La Esperanza/)).toBeTruthy();
     expect(screen.getByText("Deforestación: Con deforestación")).toBeTruthy();
     expect(screen.getByText("Áreas protegidas: Sin dato")).toBeTruthy();
+  });
+
+  it("titles the modal without \"n°\" in English", async () => {
+    await renderModal("", true, farm, "en");
+
+    expect(screen.getByText("Comment · Polygon CO-0002")).toBeTruthy();
   });
 
   it("counts the characters and caps the field at 500", async () => {
