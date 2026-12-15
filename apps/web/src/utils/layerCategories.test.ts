@@ -27,21 +27,21 @@ describe("layerResult", () => {
     const result = layerResult(0.82, frontier, t, "es", null);
     expect(result.resultClass).toBe("flagged");
     expect(result.finding).toBeCloseTo(0.18);
-    expect(result.findingText).toBe("18%");
     expect(result.label).toBe("Fuera de la frontera agrícola");
 
     expect(layerResult(1, frontier, t, "es", null)).toMatchObject({
       resultClass: "ok",
-      findingText: "0%",
+      finding: 0,
       label: "Dentro de la frontera agrícola",
     });
   });
 
-  it("shows the share that agrees with the label of a required layer", async () => {
+  it("shows the share inside a required layer whatever the result", async () => {
     const t = await tFor("es");
     expect(layerResult(1, frontier, t, "es", null)).toMatchObject({
       shareSide: "inside",
       shareText: "100%",
+      shareLabel: "100% dentro",
     });
     expect(layerResult(1 - 5e-12, frontier, t, "es", null)).toMatchObject({
       resultClass: "ok",
@@ -49,9 +49,34 @@ describe("layerResult", () => {
       shareText: "100%",
     });
     expect(layerResult(0.82, frontier, t, "es", null)).toMatchObject({
-      shareSide: "outside",
-      shareText: "18%",
+      resultClass: "flagged",
+      shareSide: "inside",
+      shareText: "82%",
+      shareLabel: "82% dentro",
     });
+    expect(layerResult(0, frontier, t, "es", null)).toMatchObject({
+      resultClass: "flagged",
+      shareLabel: "0% dentro",
+    });
+  });
+
+  it("never reads a flagged share inside as enough", async () => {
+    const t = await tFor("es");
+    const strict = makeFrontierCategory({ thresholdPercentage: 0 });
+    // 94.96% inside, when at least 95% is asked for
+    expect(layerResult(0.9496, frontier, t, "es", null)).toMatchObject({
+      resultClass: "flagged",
+      shareLabel: "< 95% dentro",
+    });
+    expect(layerResult(0.9996, strict, t, "es", null)).toMatchObject({
+      resultClass: "flagged",
+      shareLabel: "> 99,9% dentro",
+    });
+  });
+
+  it("names the share in the result's language, not the interface's", async () => {
+    const t = await tFor("es");
+    expect(layerResult(0.825, frontier, t, "en", null).shareLabel).toBe("82.5% inside");
   });
 
   it("shows the finding for an avoid layer and keeps the no data texts", async () => {
@@ -59,6 +84,7 @@ describe("layerResult", () => {
     expect(layerResult(0.18, deforestation, t, "es", null)).toMatchObject({
       shareSide: "finding",
       shareText: "18%",
+      shareLabel: "18%",
     });
     expect(layerResult(null, frontier, t, "es", null)).toMatchObject({
       shareSide: "finding",
@@ -73,12 +99,12 @@ describe("layerResult", () => {
     const t = await tFor("en");
     expect(layerResult(0.01, deforestation, t, "en", null)).toMatchObject({
       resultClass: "ok",
-      findingText: "< 2%",
+      shareText: "< 2%",
       label: "Deforestation-free",
     });
     expect(layerResult(0.05, deforestation, t, "en", null)).toMatchObject({
       resultClass: "flagged",
-      findingText: "5%",
+      shareText: "5%",
       label: "With deforestation",
     });
   });
@@ -87,7 +113,7 @@ describe("layerResult", () => {
     const t = await tFor("es");
     expect(layerResult(0.9995, deforestation, t, "es", null)).toMatchObject({
       resultClass: "flagged",
-      findingText: "> 99,9%",
+      shareText: "> 99,9%",
     });
   });
 
@@ -97,9 +123,9 @@ describe("layerResult", () => {
       expect(layerResult(value, deforestation, t, "es", null)).toEqual({
         resultClass: "unknown",
         finding: null,
-        findingText: "Sin dato",
         shareSide: "finding",
         shareText: "Sin dato",
+        shareLabel: "Sin dato",
         label: "Sin dato",
         notAssessableAt: null,
       });
@@ -111,9 +137,9 @@ describe("layerResult", () => {
     expect(layerResult(0.5, null, t, "en", null)).toEqual({
       resultClass: "unknown",
       finding: null,
-      findingText: "No data",
       shareSide: "finding",
       shareText: "No data",
+      shareLabel: "No data",
       label: "No data",
       notAssessableAt: null,
     });
@@ -126,9 +152,9 @@ describe("layerResult", () => {
       expect(layerResult(value, deforestation, es, "es", scale)).toEqual({
         resultClass: "unknown",
         finding: null,
-        findingText: "No evaluable a 30 m",
         shareSide: "finding",
         shareText: "No evaluable a 30 m",
+        shareLabel: "No evaluable a 30 m",
         label: "No evaluable a 30 m",
         notAssessableAt: 30,
       });

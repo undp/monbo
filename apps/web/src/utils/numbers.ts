@@ -278,8 +278,7 @@ export const formatFindingPercentage = (
 };
 
 /**
- * The part of a farm inside a `required` layer as a percentage, for a farm that
- * complies and for the exports. The mirror of formatFindingPercentage: the share
+ * The part of a farm inside a `required` layer as a percentage. The mirror of formatFindingPercentage: the share
  * inside is compared with `100 − threshold`, the least the category asks for, so the
  * text never reads the threshold when the farm is on the other side of it. A farm
  * within NEAR_FULL_TOLERANCE of full coverage reads "100%".

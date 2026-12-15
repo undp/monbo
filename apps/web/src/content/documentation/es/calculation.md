@@ -78,7 +78,7 @@ Cada capa tiene además sus propias definiciones y fechas, así que una misma pa
 :::
 
 :::details[Más detalle: cómo se escriben los porcentajes]
-El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escriben con un signo en lugar de la cifra. Cada texto dice si la parcela cuenta como parcela con observaciones en esa capa:
+El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escriben con un signo en lugar de la cifra. En lo que se debe evitar, cada texto dice si la parcela cuenta como parcela con observaciones en esa capa:
 
 - **< X%**, donde X es el umbral de la categoría: la observación está en el umbral o por debajo. La parcela cuenta como sin observaciones en esa capa y no se muestra la cifra exacta.
 - **> X%**: la observación supera el umbral, pero al redondear queda en el umbral. Cuenta como observación.
@@ -86,7 +86,7 @@ El informe y las tablas redondean cada porcentaje y, en algunos casos, lo escrib
 - **> 99,9%**: la observación es menor que 100%, pero al redondear queda en 100%.
 - **0%**: nada de la parcela es una observación.
 
-En lo permitido, una parcela sin observaciones muestra la parte dentro de la capa: **100%** si está toda dentro, **> 99,9%** si le falta muy poco y **> X%**, donde X es 100% menos el umbral, si apenas supera ese mínimo. En el GeoJSON, que lleva siempre la parte dentro, **< X%** indica que la parcela no alcanza ese mínimo por muy poco: cuenta como parcela con observaciones. Ahí **0%** y **< 0,1%** indican que nada, o casi nada, de la parcela está dentro.
+En lo permitido se muestra siempre la parte dentro de la capa: **100%** si la parcela está toda dentro y **> 99,9%** si le falta muy poco. Si X es 100% menos el umbral, **> X%** indica que apenas supera ese mínimo y **< X%**, que no lo alcanza por muy poco: cuenta como parcela con observaciones. **0%** y **< 0,1%** indican que nada, o casi nada, de la parcela está dentro.
 :::
 
 :::details[Más detalle: huecos, varias partes y coordenadas de la capa]

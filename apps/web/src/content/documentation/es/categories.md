@@ -9,7 +9,7 @@
 Cada categoría tiene nombre, ícono, color, umbral y los textos de sus dos resultados, y marca una de dos cosas:
 
 - **Lo que se debe evitar** (pérdida de bosque, áreas protegidas): la observación es el porcentaje de la parcela que coincide con la capa.
-- **Lo permitido** (frontera agrícola): la observación es lo que queda fuera. Sin observaciones, se muestra la parte dentro.
+- **Lo permitido** (frontera agrícola): la observación es lo que queda fuera, pero siempre se muestra la parte dentro.
 
 ### ¿Cuándo una parcela tiene observaciones?
 
@@ -27,7 +27,7 @@ lo permitido:           observación = 100% − 30% = 70% → con observaciones
 
 Si la parcela coincidiera en un 100%, en la primera tendría una observación de 100% y en la segunda de 0%: quedaría sin observaciones solo en la segunda.
 
-En lo permitido, el porcentaje que se muestra calza con el resultado: sin observaciones, la parte dentro de la capa (una parcela toda dentro muestra 100%, no 0%); con observaciones, la parte fuera. El Excel y el GeoJSON llevan siempre la parte dentro, para ordenar y filtrar.
+En lo permitido, el porcentaje que se muestra es siempre la parte dentro de la capa, con observaciones o sin ellas, en la app, el informe y las descargas: una parcela toda dentro muestra 100%, no 0%, y la del ejemplo, 30%.
 :::
 
 :::details[Más detalle: los 0 y 1 de la capa]

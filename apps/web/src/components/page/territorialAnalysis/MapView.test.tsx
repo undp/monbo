@@ -213,7 +213,7 @@ describe("MapView", () => {
     ).toBe("true");
   });
 
-  it("names the side of a required layer's percentage, largest finding first", async () => {
+  it("shows the share inside a required layer, largest finding first", async () => {
     setSearchParams({ selectedMap: "5" });
     await renderMapView();
     const list = screen.getByRole("radiogroup", { name: "Polígonos" });
@@ -223,7 +223,7 @@ describe("MapView", () => {
         .getAllByRole("radio")
         .slice(1)
         .map((row) => row.getAttribute("aria-label")?.replace(/\s/g, " "));
-    expect(rowsOf()).toEqual(["F02 Ana: 18% fuera"]);
+    expect(rowsOf()).toEqual(["F02 Ana: 82% dentro"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Dentro de la frontera agrícola (4)" }));
     expect(rowsOf()).toEqual([

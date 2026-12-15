@@ -365,7 +365,6 @@ const polygonTitle = (farm: FarmData, t: TFunction) =>
 const SHARE_NAME = {
   finding: "reportGeneration:farmSheet:finding",
   inside: "reportGeneration:farmSheet:shareInside",
-  outside: "reportGeneration:farmSheet:shareOutside",
 } as const;
 
 const LayerResultRow = ({

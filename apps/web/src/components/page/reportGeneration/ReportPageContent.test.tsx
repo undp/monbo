@@ -9,10 +9,11 @@ import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import { setParams, setPathname, setSearchParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
-import { makeAnalysisRun, makeCategory, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
+import { makeAnalysisRun, makeCategory, makeFarm, makeFrontierCategory, makeMap, makeMapResults, makeRuntimeConfig } from "@/test/factories";
 import { fetchFarmImages, fetchLayerImages, type LayerImageBlob } from "@/utils/layerImages";
 import { deferred } from "@/test/deferred";
 import type { FarmData } from "@/interfaces/Farm";
+import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { ReportPageContent } from "./ReportPageContent";
 import { PREVIEW_PANEL_HEIGHT } from "./ReportPreviewPanel";
@@ -70,11 +71,13 @@ const renderPage = async ({
   maps = [gfw, tmf],
   results = [makeMapResults(1, { F01: 0.05, F02: 0 }), makeMapResults(2, { F01: 0, F02: null })],
   initial = UNSEEDED,
+  categories = [deforestation],
 }: {
   farms?: FarmData[];
   maps?: typeof gfw[];
   results?: ReturnType<typeof makeMapResults>[];
   initial?: ReportParams;
+  categories?: LayerCategory[];
 } = {}) => {
   const i18n = await createTestI18n("es");
   render(
@@ -87,7 +90,7 @@ const renderPage = async ({
           farmsData: farms,
           territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] },
           territorialAnalysisResults: results,
-          availableCategories: [deforestation],
+          availableCategories: categories,
         }}
       />
     </I18nextProvider>
@@ -213,6 +216,22 @@ describe("ReportPageContent", () => {
 
     expect(
       screen.getByRole("img", { name: "Deforestación: Libre de deforestación. TMF Libre de deforestación" })
+    ).toBeTruthy();
+  });
+
+  it("shows the share inside a layer that marks what is allowed", async () => {
+    await renderPage({
+      farms: [f1],
+      maps: [makeMap({ id: 5, alias: "UPRA", categoryId: "agricultural_frontier" })],
+      results: [makeMapResults(5, { F01: 0.82 })],
+      categories: [makeFrontierCategory()],
+    });
+    await waitFor(() => expect(selectAll().checked).toBe(true));
+
+    expect(
+      screen.getByRole("img", {
+        name: "Frontera agrícola: Fuera de la frontera agrícola. UPRA 82% dentro",
+      })
     ).toBeTruthy();
   });
 

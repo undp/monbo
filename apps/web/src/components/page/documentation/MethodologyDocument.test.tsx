@@ -251,11 +251,11 @@ describe("MethodologyDocument", () => {
 
 describe("MethodologyDocument categories", () => {
   it.each([
-    ["es", "sin observaciones, la parte dentro de la capa (una parcela toda dentro muestra 100%, no 0%); con observaciones, la parte fuera", "llevan siempre la parte dentro"],
-    ["en", "without findings, the part inside the layer (a farm entirely inside shows 100%, not 0%); with findings, the part outside", "always carry the part inside"],
+    ["es", "el porcentaje que se muestra es siempre la parte dentro de la capa, con observaciones o sin ellas", "una parcela toda dentro muestra 100%, no 0%, y la del ejemplo, 30%"],
+    ["en", "the percentage shown is always the part inside the layer, with findings or without them", "a farm entirely inside shows 100%, not 0%, and the one in the example, 30%"],
   ] as const)(
-    "says which part is shown for what is allowed, and what the exports carry (%s)",
-    async (locale, shown, exports) => {
+    "says that what is allowed always shows the part inside (%s)",
+    async (locale, shown, example) => {
       await renderDocument(locale, {}, await readDocumentation(locale));
       fireEvent.click(
         within(document.getElementById("categories")!).getByRole("button", {
@@ -265,7 +265,8 @@ describe("MethodologyDocument categories", () => {
       const categories = (document.getElementById("categories")?.textContent ?? "")
         .replace(/\s+/g, " ");
       expect(categories.toLowerCase()).toContain(shown.toLowerCase());
-      expect(categories).toContain(exports);
+      expect(categories).toContain(example);
+      expect(categories).not.toMatch(/la parte fuera|the part outside/);
     }
   );
 });
@@ -275,7 +276,7 @@ describe("MethodologyDocument percentages", () => {
     ["es", "0% y < 0,1% indican que nada, o casi nada, de la parcela está dentro"],
     ["en", "0% and < 0.1% mean that nothing, or almost nothing, of the farm is inside"],
   ] as const)(
-    "says what a zero means in the GeoJSON column of what is allowed (%s)",
+    "says what a zero means for what is allowed (%s)",
     async (locale, meaning) => {
       await renderDocument(locale, {}, await readDocumentation(locale));
       const calculation = document.getElementById("calculation")!;

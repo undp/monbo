@@ -9,7 +9,7 @@
 Each category has a name, icon, color, threshold and the texts of its two results, and marks one of two things:
 
 - **What to avoid** (forest loss, protected areas): the finding is the percentage of the farm that coincides with the layer.
-- **What is allowed** (agricultural frontier): the finding is what falls outside. Without findings, the part inside is shown.
+- **What is allowed** (agricultural frontier): the finding is what falls outside, but the part inside is always shown.
 
 ### When does a farm have findings?
 
@@ -27,7 +27,7 @@ what is allowed:   finding = 100% − 30% = 70% → with findings
 
 If the farm coincided 100%, it would have a 100% finding in the first and 0% in the second: it would be without findings only in the second.
 
-Under what is allowed, the percentage shown matches the result: without findings, the part inside the layer (a farm entirely inside shows 100%, not 0%); with findings, the part outside. The Excel and GeoJSON downloads always carry the part inside, to sort and filter it.
+Under what is allowed, the percentage shown is always the part inside the layer, with findings or without them, in the app, the report and the downloads: a farm entirely inside shows 100%, not 0%, and the one in the example, 30%.
 :::
 
 :::details[More detail: the layer's 0s and 1s]

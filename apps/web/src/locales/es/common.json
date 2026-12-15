@@ -344,6 +344,7 @@
     "findingHeader": "{{- name}} — % hallazgo",
     "insideHeader": "{{- name}} — % dentro de la capa",
     "resultHeader": "{{- name}} — Resultado",
+    "insideShare": "{{share}} dentro",
     "notAssessable": "No evaluable a {{size}} m",
     "findingOfArea": "{{finding}} del área",
     "sheetName": "Análisis territorial",

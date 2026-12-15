@@ -558,8 +558,8 @@ describe("a farm's sheet", () => {
       (name) => sheet.indexOf(name, sheet.indexOf("Resultados por categoría"))
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    // 18% outside the agricultural frontier (required, threshold 5)
-    expect(sheet).toMatch(/UPRA\) Fuera de la capa 18% FUERA DE LA FRONTERA AGRÍCOLA/);
+    // 82% inside the agricultural frontier (required, threshold 5)
+    expect(sheet).toMatch(/UPRA\) Dentro de la capa 82% FUERA DE LA FRONTERA AGRÍCOLA/);
     expect(sheet).toContain("2 de 3 categorías sin observaciones");
   });
 
@@ -657,17 +657,16 @@ describe("the share a required layer shows", () => {
     ).map(({ text }) => text.trim());
 
   it.each([
-    ["es", "FICHA DEL POLÍGONO", "Dentro de la capa", "Fuera de la capa", "Hallazgo"],
-    ["en", "POLYGON SHEET", "Inside the layer", "Outside the layer", "Finding"],
+    ["es", "FICHA DEL POLÍGONO", "Dentro de la capa", "Hallazgo"],
+    ["en", "POLYGON SHEET", "Inside the layer", "Finding"],
   ] as const)(
-    "names the part inside when the farm complies and the part outside when not, in %s",
-    async (locale, title, inside, outside, finding) => {
+    "names the part inside, whether the farm complies or not, in %s",
+    async (locale, title, inside, finding) => {
       const pages = pagesText(await renderReport({ locale }));
       const complies = sheetOf(pages, "F02", title);
       expect(complies).toMatch(new RegExp(`UPRA\\) ${inside} 100%`));
       const fails = sheetOf(pages, "F01", title);
-      expect(fails).toMatch(new RegExp(`UPRA\\) ${outside} 18%`));
-      expect(fails).not.toContain(`UPRA) ${finding} 18%`);
+      expect(fails).toMatch(new RegExp(`UPRA\\) ${inside} 82%`));
       // An avoid layer keeps its finding
       expect(complies).toMatch(new RegExp(`fuente ${finding} 5% CON|source ${finding} 5% WITH`));
     }
@@ -675,9 +674,9 @@ describe("the share a required layer shows", () => {
 
   it.each([
     ["es", F02, "Dentro de la capa", "100%"],
-    ["es", F01, "Fuera de la capa", "18%"],
+    ["es", F01, "Dentro de la capa", "82%"],
     ["en", F02, "Inside the layer", "100%"],
-    ["en", F01, "Outside the layer", "18%"],
+    ["en", F01, "Inside the layer", "82%"],
   ] as const)(
     "prints its name on one line on the map page (%s)",
     async (locale, farm, name, share) => {
@@ -709,8 +708,8 @@ describe("a farm sheet has no verdict", () => {
   });
 
   it.each([
-    ["es", "Un polígono sin hallazgos muestra la parte que queda dentro de la capa."],
-    ["en", "A polygon without findings shows the part inside the layer."],
+    ["es", "El informe muestra siempre la parte que queda dentro."],
+    ["en", "The report always shows the part inside."],
   ] as const)("says which part a required category shows in %s", async (locale, text) => {
     expect(await methodologyOf(locale)).toContain(text);
   });

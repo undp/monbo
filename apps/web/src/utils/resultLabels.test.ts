@@ -44,31 +44,31 @@ describe("layerResultText", () => {
     expect(layerResultText(undefined, deforestation, t, "es", null, false)).toBe("Sin dato");
   });
 
-  it("shows the finding of a required category, not its coverage", async () => {
+  it("shows how much of the farm is inside a required category's layer", async () => {
     const t = await tFor("es");
     expect(layerResultText(0.82, frontier, t, "es", null, false)).toBe(
-      "18% del área · Fuera de la frontera agrícola"
+      "82% dentro · Fuera de la frontera agrícola"
     );
     expect(layerResultText(0.96, frontier, t, "es", null, false)).toBe(
       "Dentro de la frontera agrícola"
     );
   });
 
-  it("never shows a flagged finding as the threshold", async () => {
+  it("never shows a flagged share inside as the least the category asks for", async () => {
     const t = await tFor("es");
-    // 1 − 0.9496 = 5.04% outside the frontier: above 5, but 5% with one decimal.
+    // 94.96% inside the frontier, which asks for 95: it would round to 95%.
     expect(layerResultText(0.9496, frontier, t, "es", null, false)).toBe(
-      "> 5% del área · Fuera de la frontera agrícola"
+      "< 95% dentro · Fuera de la frontera agrícola"
     );
     expect(layerResultText(0.94, frontier, t, "es", null, false)).toBe(
-      "6% del área · Fuera de la frontera agrícola"
+      "94% dentro · Fuera de la frontera agrícola"
     );
   });
 
   it("uses the category's English texts", async () => {
     const t = await tFor("en");
     expect(layerResultText(0.82, frontier, t, "en", null, false)).toBe(
-      "18% of the area · Outside the agricultural frontier"
+      "82% inside · Outside the agricultural frontier"
     );
     expect(layerResultText(null, frontier, t, "en", null, false)).toBe("No data");
   });
@@ -82,9 +82,9 @@ describe("layerResultText", () => {
     expect(layerResultText(0.00049, strict, t, "es", null, false)).toBe(
       "< 0,1% del área · Con deforestación"
     );
-    // Its required mirror: 0.04% of the farm outside the frontier.
+    // Its required mirror: all but 0.04% of the farm inside the frontier.
     expect(layerResultText(0.9996, strictFrontier, t, "es", null, false)).toBe(
-      "< 0,1% del área · Fuera de la frontera agrícola"
+      "> 99,9% dentro · Fuera de la frontera agrícola"
     );
     // At the display resolution and above, the percentage itself.
     expect(layerResultText(0.001, strict, t, "es", null, false)).toBe("0,1% del área · Con deforestación");

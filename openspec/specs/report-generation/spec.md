@@ -427,7 +427,8 @@ take the colour of the category's result for that polygon among its ticked layer
 
 The icon's tooltip SHALL show the category's name as its heading and then one row per ticked layer
 of the category, in two columns: the layer's short label and its finding, written as on the stage
-2 results table: the percentage, the ok label, or "Sin dato". For example, three rows "GFW |
+2 results table: the percentage (for a `required` category the share inside the layer, "82% dentro"),
+the ok label, or "Sin dato". For example, three rows "GFW |
 3,42 %", "TMF | 1,18 %" and "IDEAM | Libre de deforestación". The classes SHALL come from the
 category's rule (`classifyResult`), and the icon SHALL have an accessible name with the category,
 its result and each layer's finding.
@@ -447,6 +448,12 @@ its result and each layer's finding.
 
 - **WHEN** a polygon has no result on GFW nor on TMF
 - **THEN** its deforestation icon has the no-data colour
+
+#### Scenario: A layer that marks what is allowed
+
+- **WHEN** a polygon has 82% of its area inside a `required` layer with a threshold of 5
+- **THEN** that category's icon has the flagged colour, and its tooltip's row for the layer says
+  "82% dentro"
 
 #### Scenario: An unticked layer
 
