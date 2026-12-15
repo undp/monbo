@@ -10,7 +10,7 @@ const ringColorAt = (pathname: string) => {
   render(
     <ThemeProvider theme={theme}>
       <HeaderBar>
-        <a href="/">Inicio</a>
+        <button type="button">Inicio</button>
       </HeaderBar>
     </ThemeProvider>
   );
