@@ -14,13 +14,12 @@ import {
   MapPage,
   MethodologyPage,
   SummaryPage,
-  type ReportLayer,
 } from "./report/sections";
 import type { AnalysisRun } from "./analysisRun";
 import type { UploadField } from "@/interfaces/UploadField";
 import { commentOf, type ResultComments } from "./resultComments";
 import { countryAlertOf } from "./countryAlerts";
-import { groupLayersByCategory, layerCategory } from "./layerResults";
+import { reportLayerGroups } from "./reportLayers";
 import { getRuntimeConfig } from "@/config/runtime";
 import { styles } from "./report/styles";
 import { assetUrl } from "./report/assets";
@@ -59,30 +58,6 @@ export const registerReportFonts = () => {
       },
     ],
   });
-};
-
-/**
- * The report's layers, grouped by category: one per layer with results, with its
- * metadata from `mapsData` and its category from `categories` (null when unknown).
- */
-export const reportLayerGroups = (
-  results: LayerAnalysisMapResults[],
-  mapsData: MapData[],
-  categories: LayerCategory[]
-) => {
-  const layers: ReportLayer[] = results.map((layerResults) => {
-    const map = mapsData.find((m) => m.id === layerResults.mapId);
-    if (!map)
-      throw new Error(`Map data not found for map ${layerResults.mapId}`);
-    return {
-      id: map.id,
-      categoryId: map.categoryId,
-      map,
-      category: layerCategory(map, categories),
-      results: layerResults,
-    };
-  });
-  return groupLayersByCategory(layers, categories);
 };
 
 export const ReportDocument = ({

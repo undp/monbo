@@ -81,6 +81,22 @@ export const categoryCoverage = (
   return { incomplete, unknown, layerCount: layers.length };
 };
 
+/**
+ * How a coverage notice names some of a category's layers: "las N capas" when they
+ * are all of them, otherwise their short labels.
+ */
+export const coverageLayerNames = (
+  layers: MapData[],
+  categoryLayerCount: number,
+  t: TFunction,
+  language: string
+): string =>
+  layers.length > 1 && layers.length === categoryLayerCount
+    ? t("reportGeneration:categoryCoverage:allLayers", { count: layers.length })
+    : new Intl.ListFormat(language, { type: "conjunction" }).format(
+        layers.map((layer) => layerLabel(layer, "short"))
+      );
+
 /** The lines the report prints for a category: incomplete groups, then the unknown one. */
 export const categoryCoverageLines = (
   coverage: CategoryCoverage,
@@ -88,11 +104,7 @@ export const categoryCoverageLines = (
   language: string
 ): string[] => {
   const names = (layers: MapData[]) =>
-    layers.length > 1 && layers.length === coverage.layerCount
-      ? t("reportGeneration:categoryCoverage:allLayers", { count: layers.length })
-      : new Intl.ListFormat(language, { type: "conjunction" }).format(
-          layers.map((layer) => layerLabel(layer, "short"))
-        );
+    coverageLayerNames(layers, coverage.layerCount, t, language);
   const lines = coverage.incomplete.map((group) =>
     t("reportGeneration:categoryCoverage:incomplete", {
       count: group.months,

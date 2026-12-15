@@ -399,6 +399,9 @@ describe("ReportPageContent", () => {
     expect(bar.getAttribute("aria-valuenow")).toBe("30");
     expect(screen.getByText("Preparando los mapas: 3 de 10")).toBeTruthy();
 
+    act(() => report(1000, 2500));
+    expect(screen.getByText("Preparando los mapas: 1.000 de 2.500")).toBeTruthy();
+
     await act(async () => {
       report(10, 10);
       images.resolve([]);

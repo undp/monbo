@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
@@ -235,6 +235,7 @@ describe("DownloadFormatModal", () => {
     expect(pdfOptions()).toBeNull();
 
     rerender(ui(false));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     rerender(ui(true));
 
     expect(

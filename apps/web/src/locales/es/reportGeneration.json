@@ -162,7 +162,7 @@
     "flagged": "Con observaciones",
     "ok": "Sin observaciones",
     "unknown": "Sin dato o no evaluables",
-    "definitions": "Con observaciones: al menos una categoría con observaciones. Sin observaciones: ninguna categoría con observaciones. Sin dato o no evaluables: ninguna categoría con observaciones y al menos una «Sin dato» o «No evaluable».",
+    "definitions": "Con observaciones: al menos una categoría con observaciones. Sin observaciones: todas las categorías sin observaciones (ninguna con observaciones, «Sin dato» ni «No evaluable»). Sin dato o no evaluables: ninguna categoría con observaciones y al menos una «Sin dato» o «No evaluable».",
     "production": "Producción total",
     "undeclared_one": "{{count}} polígono sin producción declarada",
     "undeclared_other": "{{count}} polígonos sin producción declarada",

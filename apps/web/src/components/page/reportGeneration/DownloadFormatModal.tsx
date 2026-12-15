@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 import { Box, Button } from "@mui/material";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
@@ -107,10 +107,6 @@ export const DownloadFormatModal: React.FC<Props> = ({
   const [isDownloading, setIsDownloading] = useState(false);
   const [fileType, setFileType] = useState<FileType>("pdf");
 
-  useEffect(() => {
-    if (isOpen) setFileType("pdf");
-  }, [isOpen]);
-
   const single = selectedFarms.length === 1;
   const format: Format = downloadType ?? "combined";
   const setFormat = useCallback(
@@ -204,6 +200,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
     <BaseModal
       isOpen={isOpen}
       handleClose={handleClose}
+      onAfterClose={() => setFileType("pdf")}
       title={text("title")}
       icon={<DownloadRoundedIcon />}
       maxWidth="sm"

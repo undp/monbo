@@ -162,7 +162,7 @@
     "flagged": "With findings",
     "ok": "Without findings",
     "unknown": "No data or not assessable",
-    "definitions": "With findings: at least one category with findings. Without findings: no category with findings. No data or not assessable: no category with findings and at least one \"No data\" or \"Not assessable\".",
+    "definitions": "With findings: at least one category with findings. Without findings: every category without findings (none with findings, \"No data\" or \"Not assessable\"). No data or not assessable: no category with findings and at least one \"No data\" or \"Not assessable\".",
     "production": "Total production",
     "undeclared_one": "{{count}} polygon without declared production",
     "undeclared_other": "{{count}} polygons without declared production",

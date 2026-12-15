@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TFunction } from "i18next";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { layoutPages, printedLines, type PrintedLine } from "@/test/pdfLayout";
+import {
+  layoutPages,
+  overflowingLines,
+  printedLines,
+  type PrintedLine,
+} from "@/test/pdfLayout";
 import {
   makeAnalysisRun,
   makeCategory,
@@ -28,7 +33,9 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { ReportDocument, reportLayerGroups } from "./report";
+import { ReportDocument } from "./report";
+import { reportLayerGroups } from "./reportLayers";
+import { reportSummary } from "./reportSummary";
 import {
   LONGEST_WHOLE_WORD,
   referenceLines,
@@ -40,6 +47,7 @@ import {
   LayerScopePages,
   MapPage,
   MethodologyPage,
+  SummaryPage,
 } from "./report/sections";
 import { Considerations } from "./report/considerations";
 import { REPORT_COVER_IMAGE } from "./report/assets";
@@ -1763,6 +1771,54 @@ describe("the summary page", () => {
     expect(summary).toContain("31 dic 2023");
     expect(summary).toContain("2 de 3 polígonos");
   });
+
+  it("defines each count so that no polygon fits two of them", async () => {
+    expect(summaryOf(pagesText(await renderReport()))).toContain(
+      "Sin observaciones: todas las categorías sin observaciones (ninguna con observaciones, «Sin dato» ni «No evaluable»)."
+    );
+    expect(summaryOf(pagesText(await renderReport({ locale: "en" })))).toContain(
+      'Without findings: every category without findings (none with findings, "No data" or "Not assessable").'
+    );
+  });
+
+  it.each([1, 2, 3, 4, 5])(
+    "keeps every text of the table inside its column with %i categories",
+    async (count) => {
+      const categories = Array.from({ length: count }, (_, i) =>
+        makeCategory({
+          id: `category_${i}`,
+          name: { es: "Deforestación", en: "Deforestation" },
+          resultLabels: {
+            ok: { es: "Libre de deforestación", en: "Deforestation-free" },
+            flagged: { es: "Requiere verificación", en: "Requires verification" },
+          },
+        })
+      );
+      const maps = categories.map(({ id }, i) => makeMap({ id: i + 1, categoryId: id }));
+      const farms = [
+        makeFarm({ id: "F01" }),
+        makeFarm({ id: "CR-FINCA-00123", producer: "Hernández-Villalobos" }),
+      ];
+      const results = maps.map(({ id }) =>
+        makeMapResults(id, { F01: 0.5, "CR-FINCA-00123": 0 })
+      );
+      const layout = await layoutPages(
+        SummaryPage({
+          summary: reportSummary(farms, results, maps, categories),
+          maps,
+          categories,
+          t: await tFor("es"),
+          language: "es",
+          runId: RUN.id,
+        })
+      );
+      expect(overflowingLines(layout)).toEqual([]);
+      const lines = printedLines(layout).map(({ text }) => text);
+      const idLines = lines.filter((text) => /^CR-|^\d+$/.test(text.trim()));
+      expect(idLines.join("")).toContain("CR-FINCA-00123");
+      if (count <= 4) expect(lines.join(" ")).toContain("VERIFICACIÓN");
+    }
+  );
 
   it("reads in English", async () => {
     const summary = summaryOf(pagesText(await renderReport({ locale: "en" })))!;

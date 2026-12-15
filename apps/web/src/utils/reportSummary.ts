@@ -9,12 +9,11 @@ import {
   categoryRule,
   classifyFarmInCategory,
   classifyResult,
-  groupLayersByCategory,
-  layerCategory,
   notAssessableAt,
   resultScale,
   type ResultClass,
 } from "./layerResults";
+import { reportLayerGroups } from "./reportLayers";
 
 // The report's summary page: what the PDF, the separated ZIP and the large report's
 // ZIP print once for the whole report. Pure and structured-cloneable (no @react-pdf,
@@ -93,19 +92,7 @@ export const reportSummary = (
   maps: MapData[],
   categories: LayerCategory[]
 ): ReportSummary => {
-  const layers = results.map((layerResults) => {
-    const map = maps.find((m) => m.id === layerResults.mapId);
-    if (!map)
-      throw new Error(`Map data not found for map ${layerResults.mapId}`);
-    return {
-      id: map.id,
-      categoryId: map.categoryId,
-      map,
-      category: layerCategory(map, categories),
-      results: layerResults,
-    };
-  });
-  const groups = groupLayersByCategory(layers, categories);
+  const groups = reportLayerGroups(results, maps, categories);
 
   const rows: SummaryRow[] = farms.map((farm) => ({
     farmId: farm.id,

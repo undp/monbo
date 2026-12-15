@@ -10,6 +10,7 @@ import { useAutoReportPreview } from "@/hooks/useAutoReportPreview";
 import { useReportPreviewRequest } from "@/hooks/useReportPreviewRequest";
 import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
+import { formatNumber } from "@/utils/numbers";
 
 // Read by screen readers, not shown
 const VISUALLY_HIDDEN = {
@@ -36,7 +37,7 @@ export const PREVIEW_PANEL_HEIGHT = `calc(100vh - ${PREVIEW_PANEL_TOP}px - ${STE
  * error with a retry, and a notice when the choice changed since.
  */
 export const ReportPreviewPanel: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     previewUrl,
     previewState,
@@ -182,7 +183,10 @@ export const ReportPreviewPanel: React.FC = () => {
                   sx={{ width: 240 }}
                 />
                 <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
-                  {t("reportGeneration:preview.imagesProgress", previewProgress)}
+                  {t("reportGeneration:preview.imagesProgress", {
+                    done: formatNumber(previewProgress.done, 0, i18n.language),
+                    total: formatNumber(previewProgress.total, 0, i18n.language),
+                  })}
                 </Box>
               </>
             ) : (
