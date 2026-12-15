@@ -135,7 +135,8 @@ describe("keyboard focus without MUI's pulsing ripple", () => {
       expect(found).not.toBeNull();
       return found as Element;
     });
-    expect(getComputedStyle(ripple).display).toBe("block");
+    // The theme hides the pulse on the child's parent, so that is where a click's would go
+    expect(getComputedStyle(ripple.parentElement as Element).display).not.toBe("none");
   });
 });
 
@@ -213,7 +214,7 @@ describe("focus ring contrast", () => {
 });
 
 const LITERAL_OUTLINE = /\boutline:\s*["'`](?!none|0)/;
-const TERNARY_OUTLINE = /\boutline:\s*[^,\n]*?\s\?\s/;
+const TERNARY_OUTLINE = /\boutline:\s*[^,;{}]*?\s\?\s/;
 
 describe("no component draws its own outline", () => {
   const withSource = () =>
@@ -243,6 +244,7 @@ describe("no component draws its own outline", () => {
       'outline: selected ? "2px solid" : "none"',
       'outline: focused ? "none" : "1px solid"',
       "outline: hidden ? 0 : 1",
+      'outline: selected\n  ? "2px solid"\n  : "none"',
     ]) {
       expect(LITERAL_OUTLINE.test(written) || TERNARY_OUTLINE.test(written), written).toBe(true);
     }
