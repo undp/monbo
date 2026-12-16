@@ -126,6 +126,9 @@ export interface DataContextValue {
   setSelectedCountry: (code: string | null) => void;
   // False until `selectedCountry` has been read from sessionStorage.
   countryHydrated: boolean;
+  // Whether the "choose your country first" explanation is showing.
+  countryPromptOpen: boolean;
+  setCountryPromptOpen: (open: boolean) => void;
   /** The flow's upload list: both stages' upload pages show and edit it, so it
    * is still there when the user comes back to add or remove polygons. */
   uploadSources: UploadSource[];
@@ -237,6 +240,8 @@ export const DataContext = createContext<DataContextValue>({
   selectedCountry: null,
   setSelectedCountry: () => {},
   countryHydrated: false,
+  countryPromptOpen: false,
+  setCountryPromptOpen: () => {},
   uploadSources: [],
   setUploadSources: () => {},
   uploadSourcesRevision: 0,
@@ -430,6 +435,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     () => true,
     () => false
   );
+  const [countryPromptOpen, setCountryPromptOpen] = useState(false); // country prompt
 
   useEffect(() => {
     try {
@@ -819,6 +825,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       selectedCountry,
       setSelectedCountry: writeSelectedCountry,
       countryHydrated,
+      countryPromptOpen,
+      setCountryPromptOpen,
       uploadSources,
       setUploadSources,
       uploadSourcesRevision,
@@ -862,6 +870,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     availableCountriesError,
     selectedCountry,
     countryHydrated,
+    countryPromptOpen,
     uploadSources,
     setUploadSources,
     uploadSourcesRevision,

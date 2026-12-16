@@ -10,7 +10,7 @@ The frontend SHALL serve the start page at `/[locale]`. It SHALL show, in this o
 #### Scenario: First visit
 
 - **WHEN** a user in a new tab opens `/`
-- **THEN** the page shows the hero, the three step cards and the start bar, with Colombia preselected
+- **THEN** the page shows the hero, the three step cards and the start bar, with no country selected
 
 #### Scenario: English
 
@@ -60,21 +60,21 @@ The "Así funciona" band SHALL show the subtitle "Te recomendamos partir por el 
 
 Format chips SHALL be neutral; only category chips SHALL be coloured. The three cards' links SHALL line up at the bottom of the cards.
 
-When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as the module cards did, whether to continue with the same data or upload new data. Every card action SHALL be reachable and usable with the keyboard.
+When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as the module cards did, whether to continue with the same data or upload new data. Without a selected country, pressing card 1, card 2 or "Descargar plantilla" SHALL NOT open a stage or save a file: it SHALL open the country explanation (requirement "Country explanation before starting"). "Descargar plantilla" SHALL be enabled then. Every card action SHALL be reachable and usable with the keyboard.
 
 #### Scenario: Open stage 1 without data
 
-- **WHEN** no farms are loaded and the user presses step card 1
+- **WHEN** a country is selected, no farms are loaded and the user presses step card 1
 - **THEN** the browser navigates to `/polygons-validation/upload-data`
 
 #### Scenario: Open stage 2 directly
 
-- **WHEN** no farms are loaded and the user presses step card 2
+- **WHEN** a country is selected, no farms are loaded and the user presses step card 2
 - **THEN** the browser navigates to `/territorial-analysis/upload-data`
 
 #### Scenario: Open a stage with data loaded
 
-- **WHEN** farms are loaded and the user presses step card 1
+- **WHEN** a country is selected, farms are loaded and the user presses step card 1
 - **THEN** a modal offers "Continuar con los mismos datos" and "Subir nuevos datos"
 
 #### Scenario: Download the template
@@ -112,9 +112,14 @@ When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as 
 - **WHEN** `GET /fields` fails for the selected country
 - **THEN** "Descargar plantilla" is disabled and a message under it says the template can't be downloaded now
 
+#### Scenario: No country selected
+
+- **WHEN** no country is selected and the user presses step card 1, step card 2 or "Descargar plantilla"
+- **THEN** the country explanation opens, the page does not change and no file is saved
+
 ### Requirement: Start bar with country pills
 
-Under the step cards the page SHALL show a start bar with the label "¿Dónde produces?", one pill per country from `GET /countries` showing the country's name in the current language and its silhouette, a "Empezar en {país}" button, and a "¿Tu país no está? Escríbenos" link. The silhouettes SHALL be bundled with the app and SHALL NOT be fetched from a third party at run time. The selected pill SHALL be highlighted, and exactly one pill SHALL be selected at a time. "Empezar en {país}" SHALL open stage 1 exactly as step card 1 does. The "¿Tu país no está? Escríbenos" link SHALL open the value of `NEXT_PUBLIC_CONTACT_URL` and SHALL NOT be shown when it is empty or unset.
+Under the step cards the page SHALL show a start bar with the label "¿Dónde produces?", one pill per country from `GET /countries` showing the country's name in the current language and its silhouette, a start button, and a "¿Tu país no está? Escríbenos" link. The silhouettes SHALL be bundled with the app and SHALL NOT be fetched from a third party at run time. The selected pill SHALL be highlighted, and at most one pill SHALL be selected at a time: none until the user chooses a country. The start button SHALL read "Empezar en {país}" with a country selected and "Empezar" ("Start" in English) without one. "Empezar en {país}" SHALL open stage 1 exactly as step card 1 does. "Empezar" SHALL open the country explanation; it SHALL be disabled while there is no country to choose (the list is loading, failed or is empty). The "¿Tu país no está? Escríbenos" link SHALL open the value of `NEXT_PUBLIC_CONTACT_URL` and SHALL NOT be shown when it is empty or unset.
 
 #### Scenario: Start in Ecuador
 
@@ -125,6 +130,16 @@ Under the step cards the page SHALL show a start bar with the label "¿Dónde pr
 
 - **WHEN** `NEXT_PUBLIC_CONTACT_URL` is not set
 - **THEN** the start bar shows no "¿Tu país no está? Escríbenos" link
+
+#### Scenario: Start without a country
+
+- **WHEN** no country is selected, the countries are listed and the user presses "Empezar"
+- **THEN** the country explanation opens and the browser stays on the start page
+
+#### Scenario: No country to choose yet
+
+- **WHEN** the list of countries is still loading and no country is selected
+- **THEN** the button reads "Empezar" and is disabled
 
 ### Requirement: Trust row
 
@@ -146,12 +161,12 @@ Choosing another country on the start page SHALL update only the pills, the star
 
 ### Requirement: Fits a 1366×768 screen and adapts to phones
 
-At a 1366×768 viewport the hero, the three step cards and the "Empezar en {país}" button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the step cards SHALL stack in one column and the start bar SHALL wrap so that no content overflows horizontally. The entrance animation SHALL be skipped when the user prefers reduced motion.
+At a 1366×768 viewport the hero, the three step cards and the start button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the step cards SHALL stack in one column and the start bar SHALL wrap so that no content overflows horizontally. The entrance animation SHALL be skipped when the user prefers reduced motion.
 
 #### Scenario: Laptop screen
 
 - **WHEN** the start page is opened at a 1366×768 viewport
-- **THEN** the three step cards and the "Empezar en …" button are visible without scrolling
+- **THEN** the three step cards and the start button are visible without scrolling
 
 #### Scenario: Tall screen
 
@@ -259,4 +274,25 @@ keep "↓". The arrows SHALL be hidden from assistive technology.
 
 - **WHEN** the start page renders
 - **THEN** "Ver ejemplo de reporte ↗" is the only link with "↗", and it opens in a new tab
+
+### Requirement: Country explanation before starting
+
+When the user tries to start without a selected country, the start page SHALL show a modal titled "Primero elige el país de producción" ("Choose your country of production first" in English). It SHALL say that the country sets the analysis layers and the data to upload, and that it is chosen under "¿Dónde produces?" on the same page. It SHALL only explain: it SHALL NOT list countries, and its only action SHALL be "Entendido" ("Got it"), which closes it. The close button, Escape and a click outside SHALL do the same.
+
+Once closed, the page SHALL bring the start bar into view, without a smooth scroll when the user prefers reduced motion, and SHALL move the keyboard focus to the first country pill when there is one. Closing SHALL NOT select a country or resume the action that opened the modal: the user chooses a pill and presses the step again. The modal SHALL NOT show while a country is selected.
+
+#### Scenario: Explain, choose and start
+
+- **WHEN** no country is selected, the user presses step card 2, closes the modal with "Entendido", chooses the Ecuador pill and presses step card 2 again
+- **THEN** the modal does not open the second time and the browser opens `/territorial-analysis/upload-data`
+
+#### Scenario: Focus after closing
+
+- **WHEN** the user closes the modal with Escape and the countries are listed
+- **THEN** the start bar is in view and the first country pill has the focus
+
+#### Scenario: English
+
+- **WHEN** the user on `/en` without a country presses "Start"
+- **THEN** the modal is titled "Choose your country of production first" and its button reads "Got it"
 
