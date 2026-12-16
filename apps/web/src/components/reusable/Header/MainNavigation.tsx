@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext, useState, type MouseEvent } from "react";
 import {
   Box,
   IconButton,
@@ -65,6 +65,8 @@ export const MainNavigation: React.FC = () => {
   const startPage = useIsStartPage();
   const colors = useTheme().palette.landing;
   const analysisPath = useAnalysisPath();
+  const { selectedCountry, countryHydrated, setCountryPromptOpen } =
+    useContext(DataContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const locale = i18n.language;
   const { session } = useContext(AdminSessionContext);
@@ -113,6 +115,20 @@ export const MainNavigation: React.FC = () => {
     },
   ];
 
+  const explainCountryFirst = (key: string, event: MouseEvent) => {
+    const modified = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+    if (
+      key !== "analysis" ||
+      modified ||
+      !startPage ||
+      !(countryHydrated && !selectedCountry)
+    )
+      return false;
+    event.preventDefault();
+    setCountryPromptOpen(true);
+    return true;
+  };
+
   return (
     <>
       <Box
@@ -126,6 +142,7 @@ export const MainNavigation: React.FC = () => {
             component={Link}
             href={href}
             aria-current={current ? "page" : undefined}
+            onClick={(event) => explainCountryFirst(key, event)}
             sx={{
               color: "inherit",
               opacity: current ? 1 : 0.75,
@@ -173,7 +190,10 @@ export const MainNavigation: React.FC = () => {
               href={href}
               selected={current}
               aria-current={current ? "page" : undefined}
-              onClick={() => setAnchorEl(null)}
+              onClick={(event) => {
+                explainCountryFirst(key, event);
+                setAnchorEl(null);
+              }}
             >
               {label}
             </MenuItem>

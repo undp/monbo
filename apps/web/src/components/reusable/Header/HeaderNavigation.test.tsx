@@ -43,9 +43,21 @@ describe("header navigation", () => {
     }
   );
 
-  it("keeps the country selector outside the admin", async () => {
-    setPathname("/en/polygons-validation");
-    await renderNavigation(true);
-    expect(screen.getByText("country selector")).toBeTruthy();
-  });
+  it.each(["/en/polygons-validation", "/documentation"])(
+    "keeps the country selector outside the admin, on %s",
+    async (path) => {
+      setPathname(path);
+      await renderNavigation(true);
+      expect(screen.getByText("country selector")).toBeTruthy();
+    }
+  );
+
+  it.each(["/", "/en", "/es"])(
+    "shows no country selector on the start page (%s)",
+    async (path) => {
+      setPathname(path);
+      await renderNavigation(false);
+      expect(screen.queryByText("country selector")).toBeNull();
+    }
+  );
 });

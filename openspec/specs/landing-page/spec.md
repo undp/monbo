@@ -19,12 +19,12 @@ The frontend SHALL serve the start page at `/[locale]`. It SHALL show, in this o
 
 ### Requirement: Dark header on the start page only
 
-On the start page the header SHALL be drawn over the hero, without a solid background, with the white version of the logo and its navigation, country selector and language menu in white. Once a country is selected the header SHALL show the country selector on the start page too. Every other page SHALL keep the light header with its country selector.
+On the start page the header SHALL be drawn over the hero, without a solid background, with the white version of the logo and its navigation and language menu in white. The header SHALL NOT show the country selector on the start page, with or without a selected country: the start bar is where the country is chosen there. Every other page SHALL keep the light header with its country selector.
 
 #### Scenario: Start page header
 
 - **WHEN** the user is on `/` and has chosen Colombia
-- **THEN** the header shows the white logo, the PNUD mark, the navigation links, "Colombia" and the language menu over the hero, in white
+- **THEN** the header shows the white logo, the PNUD mark, the navigation links and the language menu over the hero, in white, and no country selector
 
 #### Scenario: Start page before choosing a country
 
