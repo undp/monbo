@@ -123,10 +123,9 @@ export const MainNavigation: React.FC = () => {
       !startPage ||
       !(countryHydrated && !selectedCountry)
     )
-      return false;
+      return;
     event.preventDefault();
     setCountryPromptOpen(true);
-    return true;
   };
 
   return (

@@ -435,7 +435,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     () => true,
     () => false
   );
-  const [countryPromptOpen, setCountryPromptOpen] = useState(false); // country prompt
+  const [countryPromptOpen, setCountryPromptOpen] = useState(false);
 
   useEffect(() => {
     try {
