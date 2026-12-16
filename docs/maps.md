@@ -1043,8 +1043,10 @@ template file either (see [In the exports](#in-the-exports)).
 `components/reusable/CountryFileDownloadButton.tsx`, shared with the generated examples
 of [In the upload examples](#in-the-upload-examples)) is offered in methods 1 and 3 and
 on the start page's step 1 card (method 1's template), for the country selected in the
-header or with the start page's pills. It is off, and marked busy, without a country
-or while `GET /fields` loads. When the fields fail to load it stays off and says so:
+header or with the start page's pills. Without a country (the `noCountry` status, only
+possible on the start page) it stays on, and pressing it downloads nothing: it opens the
+modal that asks to choose the country first. It is off, and marked busy, until the tab's
+stored country has been read and while `GET /fields` loads. When the fields fail to load it stays off and says so:
 "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la
 plantilla." on the start page, and in the upload step one message per method for all
 its generated files: "No pudimos cargar los campos de {{country}}. Recarga la página
