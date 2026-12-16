@@ -167,7 +167,7 @@ The frontend SHALL provide `/[locale]/admin/usage`, behind the admin login like 
 - **with "All countries" selected, a donut chart per metric with each country's percentage:** sessions, uploads, analyses and reports downloaded. A country SHALL keep the same color in every donut, with one shared legend. Past five named countries, the rest and the unknown country SHALL fold into "Other". Each percentage SHALL be of the metric's sum over the country rows: a session with events in several countries counts in each, and the page SHALL say so. Each donut SHALL also list its countries with their count and percentage as text;
 - **a usage funnel:** sessions, sessions that uploaded, that analyzed and that requested a report, each with its percentage of all sessions;
 - **successes and errors by step,** stacked: successful, invalid input and failed, for upload, validation, analysis and report download;
-- **a weekly line chart** of sessions, analyses and reports downloaded;
+- **a weekly line chart** of sessions, analyses and reports downloaded, with what each of the three counts as visible text beside it, also when the range has no events: a session is a browser tab that used Monbo that week; an analysis is a territorial analysis that finished, and one session can run several, so there can be more analyses than sessions; a report downloaded is each download, as one PDF or as a ZIP;
 - **with "All countries" selected, a table with one row per country:** the country's name (`unknown` shown as "Unknown country"), and its uploads, average farms per upload, validations, analyses, reports requested and reports downloaded, with successes and errors side by side.
 
 The page SHALL say the figures count browser sessions, not people. Report figures SHALL be labelled "Reported by the browser"; upload, validation and analysis figures "Recorded by the server". All text SHALL be in `en` and `es`, with numbers and percentages formatted for the UI language.
@@ -203,6 +203,11 @@ With a country selected, the page SHALL hide the donuts and the country table; t
 
 - **WHEN** the admin looks at the reports downloaded
 - **THEN** they are labelled "Reported by the browser", and the uploads "Recorded by the server"
+
+#### Scenario: More analyses than sessions
+
+- **WHEN** a week has 3 sessions and 5 analyses and the admin looks at the weekly chart
+- **THEN** the text beside it defines sessions, analyses and reports downloaded, and says that one session can run several analyses
 
 #### Scenario: Pick a country
 
