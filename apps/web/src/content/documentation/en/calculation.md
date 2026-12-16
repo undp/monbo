@@ -1,8 +1,8 @@
 ## How we calculate
 
 :::summary
-- Each polygon is crossed with each layer. The result is **what percentage of its area coincides with the layer**.
-- A pixel the polygon only partly covers counts only by that part.
+- Each farm is crossed with each layer. The result is **what percentage of its area coincides with the layer**.
+- A pixel the farm only partly covers counts only by that part.
 - The layer's category says whether that percentage is a finding (see [Layer categories](#categories)).
 :::
 
@@ -13,32 +13,21 @@ A grid of **pixels**, for example of 30 × 30 m, in which each pixel marks or do
 ### How is the percentage calculated?
 
 ```
-% of the polygon = area that coincides with the layer / total area of the polygon × 100
+% = area of the farm that coincides with the layer ÷ total area of the farm × 100
 ```
 
-Each marked pixel **counts only by the part of it inside the polygon**.
+If the farm's boundary cuts a pixel, **only the part inside counts**.
 
-For example, on a deforestation layer, a 1 ha farm (10,000 m²) on 30 m pixels (900 m²) fully covers 2 pixels with loss, and its boundary leaves 300 m² of a third one inside:
+For example, on a deforestation layer with 30 × 30 m pixels (900 m² each), a 1 ha farm (10,000 m²) fully covers 2 pixels with loss, and its boundary leaves 300 m² of a third one inside:
 
-![A 900 m² pixel with loss cut by the farm's boundary: 300 m² lie inside the farm](/images/documentation/loss_pixel_partial.svg)
+![A 1 ha farm on the layer's pixels: it fully covers two 900 m² pixels with loss and, of a third one cut by its boundary, 300 m² lie inside](/images/documentation/farm_percentage_example.svg)
 
 ```
-% of the farm = (2 × 900 + 300) / 10,000 × 100 = 21%
+900 + 900 + 300 = 2,100 m² with loss
+2,100 of 10,000 m² = 21%
 ```
 
 In a category such as Deforestation, a farm above its category's threshold is shown as **"Requires verification"** on that layer; at the threshold or less, as **"No loss detected"**. Each category's threshold is in [Layers by country](#layers); a category without its own uses the general one, {{deforestationThreshold}}.
-
-### How is each area measured?
-
-Each piece of a pixel inside the polygon, and the polygon itself, is a polygon given by its corners. Its area is calculated with **Gauss's area formula** (or shoelace formula):
-
-```
-A = ½ · | Σ (xᵢ · yᵢ₊₁ − xᵢ₊₁ · yᵢ) |
-```
-
-The corners are taken in order. Each edge forms a triangle with the origin (0, 0), which adds when the edge goes one way and subtracts when it comes back the other way. What lies outside the polygon is added and subtracted, so it cancels out: only the area inside remains. That is why it works for any shape, like the irregular piece of a cut pixel.
-
-![The 300 m² piece split into the triangles its edges form with the origin: 75 m² and 225 m²](/images/documentation/gauss_area_formula.svg)
 
 ### Why does N/A appear?
 
@@ -54,8 +43,20 @@ On the analysis map it is listed in its own tab, **No data**, with N/A, and the 
 A farm smaller than one pixel (under 900 m² with 30 m pixels) is **Not assessable**: it counts as no data and should be verified with higher-resolution imagery.
 :::
 
-:::details[More detail: Gauss's formula step by step]
-The 300 m² piece of the example has its corners at (0, 0), (30, 0), (30, 5) and (0, 15), in metres. Each edge adds one term:
+:::details[More detail: how the area of each piece is measured]
+The farm and each piece of a pixel inside it are polygons: they are given by their corners. Their area is calculated with **Gauss's area formula** (or shoelace formula):
+
+```
+A = ½ · | Σ (xᵢ · yᵢ₊₁ − xᵢ₊₁ · yᵢ) |
+```
+
+The corners are taken in order. Each edge forms a triangle with the origin (0, 0), which adds when the edge goes one way and subtracts when it comes back the other way. What lies outside is added and subtracted, so it cancels out: only the area inside remains. That is why it works for any shape, like the irregular piece of a cut pixel.
+
+The 300 m² piece of the example has its corners at (0, 0), (30, 0), (30, 5) and (0, 15), in metres:
+
+![A 900 m² pixel with loss cut by the farm's boundary: the 300 m² piece inside, with its corners' coordinates](/images/documentation/loss_pixel_partial.svg)
+
+Each edge adds one term:
 
 ```
 edge                xᵢ · yᵢ₊₁ − xᵢ₊₁ · yᵢ
@@ -68,7 +69,11 @@ edge                xᵢ · yᵢ₊₁ − xᵢ₊₁ · yᵢ
 A = ½ · 600 = 300 m²
 ```
 
-The two edges through the origin form no triangle and add 0. The other two give the triangles in the drawing: ½ · 150 = 75 m² and ½ · 450 = 225 m². The farm's area is calculated the same way, one closed outline at a time: the formula gives the area of each part's outer boundary and of each hole, the holes are subtracted from their part and the parts are added up. A 10 ha farm with a 1 ha hole measures 9 ha.
+The two edges through the origin form no triangle and add 0. The other two give the triangles in the drawing: ½ · 150 = 75 m² and ½ · 450 = 225 m².
+
+![The 300 m² piece split into the triangles its edges form with the origin: 75 m² and 225 m²](/images/documentation/gauss_area_formula.svg)
+
+The farm's area is calculated the same way, one closed outline at a time: the formula gives the area of each part's outer boundary and of each hole, the holes are subtracted from their part and the parts are added up. A 10 ha farm with a 1 ha hole measures 9 ha.
 :::
 
 :::details[More detail: the limit of the method]

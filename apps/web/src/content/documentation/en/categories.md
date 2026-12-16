@@ -8,8 +8,13 @@
 
 Each category has a name, icon, color, threshold and the texts of its two results, and marks one of two things:
 
-- **What to avoid** (forest loss, protected areas): the finding is the percentage of the farm that coincides with the layer.
-- **What is allowed** (agricultural frontier): the finding is what falls outside, but the part inside is always shown.
+| The category marks… | What to avoid | What is allowed |
+| --- | --- | --- |
+| Examples | Forest loss, protected areas | Agricultural frontier |
+| What a finding is | The part of the farm inside the layer | The part of the farm outside the layer |
+| Which percentage is shown | The part inside | The part inside |
+
+For example, 80% of a farm is inside the agricultural frontier. Monbo shows that **80%**; the finding is the **20%** that falls outside. With a threshold of 0%, the farm has findings.
 
 ### When does a farm have findings?
 
