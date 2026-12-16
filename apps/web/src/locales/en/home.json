@@ -12,6 +12,11 @@
     "sameData": "Continue with the same data"
   },
   "landing": {
+    "countryPrompt": {
+      "title": "Choose your country of production first",
+      "description": "The country sets the analysis layers and the data you have to upload. Choose it under “{{where}}” on this page.",
+      "close": "Got it"
+    },
     "badges": {
       "free": "Free and open access",
       "noSignUp": "No sign-up",
