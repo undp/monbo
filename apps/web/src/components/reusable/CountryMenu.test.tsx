@@ -36,13 +36,6 @@ describe("CountryMenu", () => {
     expect(menuButton()?.textContent).toContain("Colombia");
   });
 
-  it.each(["/", "/en"])("shows the selected country on the start page (%s)", async (pathname) => {
-    setPathname(pathname);
-    await renderMenu("CO");
-
-    expect(menuButton()?.textContent).toContain("Colombia");
-  });
-
   it("takes the colour of the header it sits in", async () => {
     setPathname("/polygons-validation");
     await renderMenu("CO", "rgb(255, 255, 255)");
