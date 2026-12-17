@@ -394,3 +394,33 @@ def test_maps_say_which_country_each_layer_belongs_to(countries):
     listed = {(entry["country"], entry["id"]) for entry in public("/maps").json()}
 
     assert ("CO", 0) in listed and ("CR", 0) in listed and ("EC", 0) in listed
+
+
+def test_maps_serve_the_coverage_period_and_dataset(country_root):
+    country_root.register("CO")
+    country_root.country("CO").write_index(
+        [
+            layer(
+                0,
+                "gfw.tif",
+                period_start="2021-01-01",
+                period_end="2023-12-31",
+                dataset_version="GFC-2023-v1.11",
+                dataset_release_date=None,
+            ),
+            layer(1, "ideam.tif"),
+        ]
+    )
+    for raster in ("gfw.tif", "ideam.tif"):
+        country_root.country("CO").write_raster(raster)
+
+    listed = {entry["id"]: entry for entry in public("/maps?country=CO").json()}
+
+    fields = ("periodStart", "periodEnd", "datasetVersion", "datasetReleaseDate")
+    assert [listed[0][field] for field in fields] == [
+        "2021-01-01",
+        "2023-12-31",
+        "GFC-2023-v1.11",
+        None,
+    ]
+    assert [listed[1][field] for field in fields] == [None] * 4

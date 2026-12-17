@@ -18,11 +18,13 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import TipsAndUpdatesOutlinedIcon from "@mui/icons-material/TipsAndUpdatesOutlined";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import {
   areaToRadius,
   drawingBounds,
   drawingToGeometryFields,
   farmRowToDrawing,
+  unionBounds,
 } from "@/utils/drawing";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { CoordinatesInput } from "./CoordinatesInput";
@@ -30,13 +32,22 @@ import { DrawingCoordinates } from "./DrawingCoordinates";
 import { DrawingMap, DrawingMapProps } from "./DrawingMap";
 import { DrawingToolbar } from "./DrawingToolbar";
 import { HowToDraw } from "./HowToDraw";
+import { MyLocationButton, MyLocationNotice } from "./MyLocation";
 import { ManualFarmFields } from "./ManualFarmFields";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
 import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 import { PRIMARY_BUTTON, TEXT_BUTTON } from "./manualFarmStyles";
-import { emptyValues, parseLocaleNumber, rowToValues } from "./ManualFarmModalForm";
+import {
+  emptyValues,
+  fieldLabel,
+  missingFields,
+  parseLocaleNumber,
+  rowToValues,
+} from "./ManualFarmModalForm";
+import { FONT_SIZE } from "@/config/typeScale";
 import { useFarmDrawing } from "./useFarmDrawing";
 import { useManualFarmForm } from "./useManualFarmForm";
+import { useMyLocation } from "./useMyLocation";
 
 interface ManualFarmModalProps {
   open: boolean;
@@ -44,17 +55,22 @@ interface ManualFarmModalProps {
   country: string | null;
   // Edit mode when given
   initialRow?: FarmRow | null;
+  // The farms already listed: the map opens on them and draws them as outlines
+  referenceRows?: FarmRow[];
   onCancel: () => void;
   // A validated row
   onSave: (row: FarmRow) => void;
 }
 
-// The API's area for a point without one: the circle shows it until the field has a
-// valid area
-const DEFAULT_POINT_AREA_HECTARES = 1;
+// A good fix doesn't zoom closer than 300 m across, about the "Go" zoom
+const MIN_LOCATION_RADIUS = 150;
+
+// The API's default for a point without an area (FarmDefaults.DEFAULT_POINT_AREA_HECTARES):
+// the circle shows it until the field has a valid area
+const DEFAULT_POINT_AREA_HECTARES = 4;
 
 /**
- * Adds a farm by drawing it on a satellite map (a polygon, with holes and several
+ * Adds a farm by drawing it on a satellite map (a polygon with one or several
  * parts, or a point with its area) and filling in the template's fields. The
  * values live only while the modal is open: its content mounts on open.
  */
@@ -97,9 +113,24 @@ export const ManualFarmModal: React.FC<ManualFarmModalProps> = ({
   );
 };
 
+const MissingLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+    <InfoOutlinedIcon aria-hidden sx={{ fontSize: FONT_SIZE.md }} />
+    {children}
+  </Box>
+);
+
 const ManualFarmModalContent: React.FC<
   Omit<ManualFarmModalProps, "open"> & { mapReady: boolean; subtitleId: string }
-> = ({ country, initialRow, onCancel, onSave, mapReady, subtitleId }) => {
+> = ({
+  country,
+  initialRow,
+  referenceRows = [],
+  onCancel,
+  onSave,
+  mapReady,
+  subtitleId,
+}) => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const editing = !!initialRow;
@@ -115,23 +146,64 @@ const ManualFarmModalContent: React.FC<
     };
   });
   const farm = useFarmDrawing(initial.drawing);
-  const form = useManualFarmForm(initial.values);
+  const { fields } = useUploadFields();
+  const form = useManualFarmForm(initial.values, fields);
   // "How to draw?" opens a larger animation on demand
   const [howToOpen, setHowToOpen] = useState(false);
   const [focus, setFocus] = useState<DrawingMapProps["focus"]>(null);
   const { drawing, polygon } = farm;
+  const myLocation = useMyLocation();
+  const location =
+    myLocation.state.status === "found" ? myLocation.state.location : null;
+  // The position only moves the map: it never touches the drawing
+  const goToMyLocation = () =>
+    myLocation.locate(({ center, accuracy }) => {
+      const bounds = drawingBounds(
+        { type: "point", center },
+        Math.max(accuracy, MIN_LOCATION_RADIUS)
+      );
+      if (bounds) setFocus({ key: Date.now(), bounds });
+    });
 
   const area = parseLocaleNumber(form.values.area.trim(), language);
   const radius = areaToRadius(
     area && area > 0 ? area : DEFAULT_POINT_AREA_HECTARES
   );
-  // Where the map opens: the farm being edited, else the selected country
+  // The listed farms, read once when the modal opens; a point gets the circle of its area
+  const [references] = useState(() =>
+    referenceRows.flatMap((row) => {
+      const listed = farmRowToDrawing(row);
+      if (!listed.editable) return [];
+      const hectares =
+        typeof row.area === "number"
+          ? row.area
+          : parseLocaleNumber(String(row.area ?? "").trim(), language);
+      return [
+        {
+          drawing: listed.drawing,
+          radius: areaToRadius(
+            hectares && hectares > 0 ? hectares : DEFAULT_POINT_AREA_HECTARES
+          ),
+        },
+      ];
+    })
+  );
+  // Where the map opens: the farm being edited, else the listed farms, else the country
   const [initialBounds] = useState(() =>
     initial.drawing
       ? drawingBounds(initial.drawing, radius)
-      : getCountryBounds(country)
+      : (unionBounds(
+          references.map((reference) =>
+            drawingBounds(reference.drawing, reference.radius)
+          )
+        ) ?? getCountryBounds(country))
   );
   const hasGeometry = !!drawing && !!drawingToGeometryFields(drawing);
+  const missing = {
+    geometry: !hasGeometry,
+    fields: missingFields(form.values, farm.mode === "point", fields),
+  };
+  const footerId = useId();
 
   const submit = () => {
     const row = form.validate(drawing);
@@ -185,7 +257,9 @@ const ManualFarmModalContent: React.FC<
                   radius={radius}
                   selectedVertex={farm.selectedVertex}
                   initialBounds={initialBounds}
+                  references={references}
                   focus={focus}
+                  location={location}
                   onMapClick={farm.onMapClick}
                   onVertexClick={farm.onVertexClick}
                   onVertexRightClick={farm.removeVertex}
@@ -193,7 +267,14 @@ const ManualFarmModalContent: React.FC<
                   onPointMove={farm.movePoint}
                 />
               )}
+              {mapReady && (
+                <MyLocationButton
+                  state={myLocation.state}
+                  onClick={goToMyLocation}
+                />
+              )}
             </Box>
+            <MyLocationNotice state={myLocation.state} />
             <Box
               sx={{
                 display: "flex",
@@ -203,14 +284,14 @@ const ManualFarmModalContent: React.FC<
                 borderRadius: "10px",
                 backgroundColor: FLOW_COLORS.blue25,
                 border: `1px solid ${FLOW_COLORS.line}`,
-                fontSize: 13.5,
+                fontSize: 14,
                 lineHeight: 1.5,
                 color: FLOW_COLORS.ink2,
               }}
             >
               <TipsAndUpdatesOutlinedIcon
                 aria-hidden
-                sx={{ fontSize: 18, marginTop: "1px", color: FLOW_COLORS.leafDark }}
+                sx={{ fontSize: 20, marginTop: "1px", color: FLOW_COLORS.leafDark }}
               />
               {t(`manualFarm:instructions:${farm.instructionsKey}`)}
             </Box>
@@ -260,7 +341,11 @@ const ManualFarmModalContent: React.FC<
               },
             }}
           >
-            <ManualFarmFields form={form} showArea={farm.mode === "point"} />
+            <ManualFarmFields
+              form={form}
+              showArea={farm.mode === "point"}
+              fields={fields}
+            />
           </Box>
         </Box>
       </DialogContent>
@@ -273,25 +358,37 @@ const ManualFarmModalContent: React.FC<
           borderTop: `1px solid ${FLOW_COLORS.line}`,
         }}
       >
-        {!hasGeometry && (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.75,
-              marginRight: "auto",
-              fontSize: 13,
-              color: FLOW_COLORS.muted,
-            }}
-          >
-            <InfoOutlinedIcon aria-hidden sx={{ fontSize: 16 }} />
-            {t(
-              polygon?.open && polygon.parts.length
-                ? `manualFarm:openRing:${polygon.open.kind}`
-                : "manualFarm:missingGeometry"
-            )}
-          </Box>
-        )}
+        <Box
+          id={footerId}
+          role="status"
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 0.5,
+            marginRight: "auto",
+            fontSize: FONT_SIZE.sm,
+            color: FLOW_COLORS.muted,
+          }}
+        >
+          {missing.geometry && (
+            <MissingLine>
+              {t(
+                polygon?.open && polygon.parts.length
+                  ? "manualFarm:openRing"
+                  : "manualFarm:missingGeometry"
+              )}
+            </MissingLine>
+          )}
+          {missing.fields.length > 0 && (
+            <MissingLine>
+              {t("manualFarm:missingFields", {
+                fields: missing.fields
+                  .map((field) => fieldLabel(field, fields, t, language))
+                  .join(", "),
+              })}
+            </MissingLine>
+          )}
+        </Box>
         <Button onClick={onCancel} sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}>
           {t("manualFarm:actions:cancel")}
         </Button>
@@ -299,6 +396,9 @@ const ManualFarmModalContent: React.FC<
           variant="contained"
           onClick={submit}
           disabled={!hasGeometry}
+          aria-describedby={
+            missing.geometry || missing.fields.length > 0 ? footerId : undefined
+          }
           sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
         >
           {editing ? t("manualFarm:actions:save") : t("manualFarm:actions:add")}

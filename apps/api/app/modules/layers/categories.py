@@ -6,6 +6,10 @@ doesn't take the others down; an id that appears more than once is rejected in e
 copy, because which one is meant (and so which polarity applies) can't be told. A
 file that is not JSON or not a list resolves nothing.
 
+A deleted category stays in the file as a tombstone, `{"id": ..., "deleted": true}`,
+so its id is never given again (see the `admin-deletion` spec). Readers list nothing
+for it; its id goes to `CategoriesFile.deleted_ids`.
+
 Every country has a `deforestation` category: when the file is missing, or readable
 without an entry with that id, the built-in one below is used. When the stored one is
 rejected, or the file is unreadable, the built-in one is not used either: the
@@ -16,8 +20,10 @@ of the public listings, and the admin shows the code so the country can fix it.
 """
 
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -31,6 +37,9 @@ CATEGORY_ID_PATTERN = r"^[a-z][a-z0-9_]{0,49}$"
 # them of the index (`years_fit`).
 YEAR_MIN = 1900
 YEAR_MAX = 2100
+# A layer's coverage dates and dataset version, as the index stores them.
+ISO_DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+DATASET_VERSION_MAX_LENGTH = 100
 # Limits of a stored category, shared with the admin's input models.
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 NAME_MAX_LENGTH = 100
@@ -88,6 +97,11 @@ class StoredCategory(_Stored):
     enabled: bool = True
 
 
+class _StoredDeletedCategory(_Stored):
+    id: str = Field(pattern=CATEGORY_ID_PATTERN)
+    deleted: Literal[True]
+
+
 @dataclass(frozen=True)
 class CategoriesFile:
     """A country's `categories.json`, as read. A missing file is readable and empty."""
@@ -99,6 +113,8 @@ class CategoriesFile:
     invalid_ids: frozenset[str] = frozenset()
     # One message per problem, for the logs and the admin.
     errors: list[str] = field(default_factory=list)
+    # Ids of deleted categories (tombstones): reserved, never listed.
+    deleted_ids: frozenset[str] = frozenset()
 
 
 def parse_categories(content: Any) -> CategoriesFile:
@@ -114,12 +130,33 @@ def parse_categories(content: Any) -> CategoriesFile:
     )
     categories: list[dict] = []
     invalid_ids: set[str] = set()
+    deleted_ids: set[str] = set()
     errors: list[str] = []
     for position, entry in enumerate(content):
         raw_id = entry.get("id") if isinstance(entry, dict) else None
         where = f"entry {position}" + (
             f" ('{raw_id}')" if isinstance(raw_id, str) else ""
         )
+        if isinstance(entry, dict) and "deleted" in entry:
+            if raw_id == DEFAULT_CATEGORY_ID:
+                errors.append(
+                    f"{where}: the {DEFAULT_CATEGORY_ID} category can't be deleted"
+                )
+                invalid_ids.add(DEFAULT_CATEGORY_ID)
+                continue
+            try:
+                tombstone = _StoredDeletedCategory.model_validate(entry)
+            except ValidationError as error:
+                errors.append(f"{where}: {_describe(error)}")
+                if isinstance(raw_id, str):
+                    invalid_ids.add(raw_id)
+                continue
+            if ids[tombstone.id] > 1:
+                errors.append(f"{where}: the id is repeated")
+                invalid_ids.add(tombstone.id)
+                continue
+            deleted_ids.add(tombstone.id)
+            continue
         try:
             category = StoredCategory.model_validate(entry)
         except ValidationError as error:
@@ -133,7 +170,10 @@ def parse_categories(content: Any) -> CategoriesFile:
             continue
         categories.append(category.model_dump())
     return CategoriesFile(
-        categories=categories, invalid_ids=frozenset(invalid_ids), errors=errors
+        categories=categories,
+        invalid_ids=frozenset(invalid_ids),
+        errors=errors,
+        deleted_ids=frozenset(deleted_ids),
     )
 
 
@@ -156,8 +196,8 @@ DEFAULT_CATEGORY: dict = StoredCategory(
     polarity="avoid",
     threshold_percentage=None,
     result_labels=_ResultLabels(
-        ok=_Label(es="Libre de deforestación", en="Deforestation-free"),
-        flagged=_Label(es="Con deforestación", en="With deforestation"),
+        ok=_Label(es="Sin pérdida detectada", en="No loss detected"),
+        flagged=_Label(es="Requiere verificación", en="Requires verification"),
     ),
     temporal=True,
     enabled=True,
@@ -199,6 +239,17 @@ def is_temporal(category_id: Any, file: CategoriesFile) -> bool:
     return bool(category and category["temporal"])
 
 
+ALIAS_YEAR = re.compile(r"(?<!\d)(?:19\d{2}|20\d{2}|2100)(?!\d)")
+
+
+def alias_year_problem(alias: str) -> str | None:
+    """Why an alias can't be stored, or None: it is the acronym alone, and the app
+    adds the coverage period's years ("GFW" is shown "GFW 2021–2023")."""
+    if ALIAS_YEAR.search(alias):
+        return "alias must not contain a year: the years come from the period"
+    return None
+
+
 def years_problem(baseline: int | None, compared_against: int | None) -> str | None:
     """Why a layer's pair of years is not valid, or None: they go together, and the
     baseline is not after the comparison year. Each year's range is checked on its
@@ -226,6 +277,27 @@ def stored_year(value: Any) -> int | None:
     if not YEAR_MIN <= year <= YEAR_MAX:
         raise ValueError(f"{year} is out of range")
     return year
+
+
+def stored_date(value: Any) -> date | None:
+    """An ISO date as the index stores it ("2021-01-01"), or None when missing or
+    null. Raises `ValueError` when it isn't a string in that form, isn't a calendar
+    date, or its year is outside `YEAR_MIN`..`YEAR_MAX`."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(ISO_DATE_PATTERN, value):
+        raise ValueError(f"{value!r} is not an ISO date")
+    parsed = date.fromisoformat(value)  # ValueError for "2023-02-30"
+    if not YEAR_MIN <= parsed.year <= YEAR_MAX:
+        raise ValueError(f"{parsed.year} is out of range")
+    return parsed
+
+
+def period_problem(start: date | None, end: date | None) -> str | None:
+    """Why a coverage period is not valid, or None: the start is not after the end."""
+    if start is not None and end is not None and start > end:
+        return "period_start must not be later than period_end"
+    return None
 
 
 def years_fit(entry: dict, temporal: bool) -> bool:
@@ -257,6 +329,23 @@ def layer_id_of(entry: dict) -> int | None:
     return layer_id if _is_int(layer_id) else None
 
 
+def is_tombstone(entry: dict) -> bool:
+    """Whether the entry stands for a deleted layer: it has the key `deleted`,
+    whatever its value (`admin-deletion`). It is never a layer."""
+    return "deleted" in entry
+
+
+def tombstone_problem(entry: dict) -> str | None:
+    """Why a tombstone is invalid (`deleted` isn't the boolean true, or its id isn't
+    a non-negative integer); None when it is valid."""
+    if entry.get("deleted") is not True:
+        return "'deleted' is not true"
+    layer_id = layer_id_of(entry)
+    if layer_id is None or layer_id < 0:
+        return "'id' is not a non-negative integer"
+    return None
+
+
 def invalid_index_fields(entry: dict) -> list[str]:
     """Every index field the listings read whose value has the wrong type (a hand
     edit), by the rules of creating a layer, in the order they are checked. Strict
@@ -286,6 +375,27 @@ def invalid_index_fields(entry: dict) -> list[str]:
     for filename_field in ("attributes_filename", "considerations_filename"):
         if not isinstance(entry.get(filename_field), str):
             problems.append(filename_field)
+    period_start = period_end = None
+    try:
+        period_start = stored_date(entry.get("period_start"))
+    except ValueError:
+        problems.append("period_start")
+    try:
+        period_end = stored_date(entry.get("period_end"))
+        if period_problem(period_start, period_end) is not None:
+            problems.append("period_end")
+    except ValueError:
+        problems.append("period_end")
+    dataset_version = entry.get("dataset_version")
+    if dataset_version is not None and not (
+        isinstance(dataset_version, str)
+        and 1 <= len(dataset_version) <= DATASET_VERSION_MAX_LENGTH
+    ):
+        problems.append("dataset_version")
+    try:
+        stored_date(entry.get("dataset_release_date"))
+    except ValueError:
+        problems.append("dataset_release_date")
     return problems
 
 

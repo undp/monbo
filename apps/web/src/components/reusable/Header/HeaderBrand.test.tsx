@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
@@ -18,26 +19,41 @@ const renderBrand = async (locale: TestLocale) => {
   );
 };
 
-const logo = () => screen.getByRole("link").querySelector("img");
+const images = () =>
+  Array.from(screen.getByRole("link").querySelectorAll("img")).map(
+    (img) => img.getAttribute("src") ?? ""
+  );
+
+const svg = (name: string) => readFileSync(`${process.cwd()}/public/images/${name}`, "utf8");
 
 describe("HeaderBrand", () => {
-  it("links to the Spanish start page with the PNUD mark", async () => {
+  it("links to the Spanish start page with the PNUD logo", async () => {
     setPathname("/polygons-validation");
     await renderBrand("es");
 
     const link = screen.getByRole("link", { name: "Monbo, del PNUD: ir al inicio" });
     expect(link.getAttribute("href")).toBe("/");
-    expect(link.textContent).toBe("PNUD");
-    expect(logo()?.getAttribute("src")).toContain("Logo.svg");
+    expect(link.textContent).toBe("");
+    const [monbo, undp] = images();
+    expect(monbo).toContain("Logo.svg");
+    expect(undp).toContain("pnud-logo-es.png");
   });
 
-  it("uses the white logo and the UNDP mark on the English start page", async () => {
+  it("uses the white logo and the UNDP logo on the English start page", async () => {
     setPathname("/en");
     await renderBrand("en");
 
     const link = screen.getByRole("link", { name: "Monbo, by UNDP: go to the start page" });
     expect(link.getAttribute("href")).toBe("/en");
-    expect(link.textContent).toBe("UNDP");
-    expect(logo()?.getAttribute("src")).toContain("Logo-white.svg");
+    expect(link.textContent).toBe("");
+    const [monbo, undp] = images();
+    expect(monbo).toContain("Logo-white.svg");
+    expect(undp).toContain("undp-logo-en.png");
+  });
+
+  it.each(["Logo.svg", "Logo-white.svg"])("%s shows the wordmark without By UNDP", (name) => {
+    const content = svg(name);
+    expect(content).toContain('viewBox="0 0 106 30"');
+    expect(content).not.toContain("M106.477");
   });
 });

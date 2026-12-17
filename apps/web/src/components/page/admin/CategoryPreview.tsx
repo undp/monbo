@@ -17,6 +17,7 @@ import { layerResult } from "@/utils/layerCategories";
 import type { Polarity } from "@/utils/layerResults";
 import { formatThreshold } from "@/utils/numbers";
 import type { CategoryFormValues } from "./categoryFormState";
+import { PixelGridPreview } from "./PixelGridPreview";
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 // The mockup's example finding, in percent
@@ -104,12 +105,13 @@ export const CategoryPreview: React.FC<Props> = ({ values, globalThreshold }) =>
               coverage(finding, category.polarity),
               category,
               t,
-              language
+              language,
+              null
             );
             // The chip follows the class the classifier returns, not the example's intent.
             return result.resultClass === "flagged" ? (
               <ResultChip key={language} kind="flagged">
-                {`${result.findingText} · ${result.label}`}
+                {`${result.shareLabel} · ${result.label}`}
               </ResultChip>
             ) : (
               <ResultChip key={language} kind="ok">
@@ -143,6 +145,7 @@ export const CategoryPreview: React.FC<Props> = ({ values, globalThreshold }) =>
       </Box>
       {category ? (
         <>
+          <PixelGridPreview category={category} />
           {example(0)}
           {flaggedFinding === null ? (
             <Text variant="body2" color="secondary">

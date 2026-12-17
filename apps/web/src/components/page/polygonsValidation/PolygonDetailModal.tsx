@@ -6,7 +6,7 @@ import { RowData } from "@/components/reusable/Table";
 import { BasePolygonModal } from "./BasePolygonModal";
 import { Text } from "@/components/reusable/Text";
 import { FarmData } from "@/interfaces/Farm";
-import { baseMapColor } from "@/config/theme";
+import { MAP_FARM_COLOR } from "@/config/mapStyles";
 import {
   getPolygonVertices,
   knownArea,
@@ -49,6 +49,8 @@ const generateRows = (
   );
 };
 
+const FARM_STYLE = { color: MAP_FARM_COLOR, fill: true } as const;
+
 const generateMapObjects = (
   farm: FarmData
 ): (CircleObject | PolygonObject)[] => {
@@ -59,7 +61,7 @@ const generateMapObjects = (
         type: "circle",
         center: farm.polygon.details.center,
         radius: farm.polygon.details.radius,
-        color: baseMapColor,
+        ...FARM_STYLE,
         showPoints: true,
       },
     ];
@@ -69,7 +71,7 @@ const generateMapObjects = (
       id: farm.id,
       type: "polygon",
       parts: farm.polygon.details?.parts ?? [],
-      color: baseMapColor,
+      ...FARM_STYLE,
       showPoints: true,
     },
   ];

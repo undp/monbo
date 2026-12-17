@@ -14,12 +14,14 @@ import {
   type FlowStage,
   type FlowStageView,
 } from "@/utils/flowStages";
-import { FLOW_COLORS, HEADING_FONT, REDUCED_MOTION, fill, rise } from "./flowStyles";
-
-// Entrance delays, in seconds: the stages one after another, each bar after the
-// stage before it.
-const STAGE_DELAYS = [0.05, 0.35, 0.65];
-const BAR_DELAYS = [0.25, 0.55];
+import {
+  FLOW_COLORS,
+  HEADING_FONT,
+  REDUCED_MOTION,
+  STEPPER_ENTRANCE,
+  fill,
+  rise,
+} from "./flowStyles";
 
 const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = ({
   stage,
@@ -37,7 +39,7 @@ const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = 
       placeItems: "center",
       fontFamily: HEADING_FONT,
       fontWeight: 800,
-      fontSize: 15,
+      fontSize: 14,
       lineHeight: 1,
       border: "2px solid rgba(255, 255, 255, 0.35)",
       color: "rgba(255, 255, 255, 0.75)",
@@ -82,7 +84,7 @@ const ProgressBar: React.FC<{ value: number; delay: number }> = ({ value, delay 
         width: `${value * 100}%`,
         backgroundColor: FLOW_COLORS.leaf,
         transformOrigin: "left",
-        animation: `${fill} 0.5s ease ${delay}s both`,
+        animation: `${fill} ${STEPPER_ENTRANCE.seconds}s ease-out ${delay}s both`,
         [REDUCED_MOTION]: { animation: "none" },
       }}
     />
@@ -132,8 +134,8 @@ export const FlowStepper: React.FC = () => {
             gap: { xs: 0.75, md: 0 },
             padding: { xs: "12px 14px", md: "14px 22px" },
             backgroundColor: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.14)",
             backdropFilter: "blur(6px)",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
             borderRadius: 4,
           }}
         >
@@ -148,7 +150,7 @@ export const FlowStepper: React.FC = () => {
                       display: "block",
                       fontFamily: HEADING_FONT,
                       fontWeight: 700,
-                      fontSize: 15,
+                      fontSize: 14,
                       lineHeight: 1.2,
                       opacity: state === "locked" ? 0.55 : 1,
                     }}
@@ -157,7 +159,12 @@ export const FlowStepper: React.FC = () => {
                   </Box>
                   <Box
                     component="span"
-                    sx={{ display: "block", fontSize: 12, opacity: 0.7, marginTop: 0.25 }}
+                    sx={{
+                      display: "block",
+                      fontSize: 12,
+                      opacity: 0.7,
+                      marginTop: 0.25,
+                    }}
                   >
                     {t(`flow:${labelKey}`)}
                   </Box>
@@ -176,12 +183,12 @@ export const FlowStepper: React.FC = () => {
             return (
               <Fragment key={stage}>
                 {index > 0 && (
-                  <ProgressBar value={progress[index - 1]} delay={BAR_DELAYS[index - 1]} />
+                  <ProgressBar value={progress[index - 1]} delay={STEPPER_ENTRANCE.barDelays[index - 1]} />
                 )}
                 <Box
                   component="li"
                   sx={{
-                    animation: `${rise} 0.45s ease ${STAGE_DELAYS[index]}s both`,
+                    animation: `${rise} ${STEPPER_ENTRANCE.seconds}s ease-out ${STEPPER_ENTRANCE.stageDelays[index]}s both`,
                     [REDUCED_MOTION]: { animation: "none" },
                   }}
                 >
@@ -202,7 +209,6 @@ export const FlowStepper: React.FC = () => {
                         "&:hover, &.Mui-focusVisible": {
                           backgroundColor: "rgba(255, 255, 255, 0.07)",
                         },
-                        "&.Mui-focusVisible": { outline: "2px solid rgba(255, 255, 255, 0.6)" },
                       }}
                     >
                       {content}

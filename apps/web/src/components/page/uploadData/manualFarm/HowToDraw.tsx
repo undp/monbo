@@ -67,7 +67,7 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
             rowGap: 1.25,
           }}
         >
-          {(["1", "2", "3", "4", "5", "6"] as const).map((step) => (
+          {(["1", "2", "3", "4", "5"] as const).map((step) => (
             <Box
               component="li"
               key={step}
@@ -82,7 +82,7 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
             >
               <ChevronRightRoundedIcon
                 aria-hidden
-                sx={{ fontSize: 18, marginTop: "2px", color: FLOW_COLORS.leafDark }}
+                sx={{ fontSize: 20, marginTop: "2px", color: FLOW_COLORS.leafDark }}
               />
               {t(`manualFarm:howTo:steps:${step}`)}
             </Box>

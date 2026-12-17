@@ -22,6 +22,8 @@ export const CategoryBlock: React.FC<{ category: LayerCategory | null; layers: M
   // The grey of a missing category for "Otras capas", as in the territorial analysis.
   const tints = categoryTints(category?.color);
   const threshold = category ? formatThreshold(category.thresholdPercentage, language) : "";
+  // A share can't be below 0: "0%", not "0% or less".
+  const okRule = category?.thresholdPercentage === 0 ? "okAtZero" : "ok";
   const name = category ? localizedText(category.name, language) : t("methodology:category:others");
 
   return (
@@ -56,7 +58,7 @@ export const CategoryBlock: React.FC<{ category: LayerCategory | null; layers: M
           <Typography component="h3" sx={{ font: `700 16px/1.2 ${HEADING_FONT}`, color: colors.ink }}>
             {name}
           </Typography>
-          <Typography sx={{ color: colors.muted, fontSize: 13, mt: 0.25 }}>
+          <Typography sx={{ color: colors.muted, fontSize: 14, mt: 0.25 }}>
             {category
               ? localizedText(category.description, language)
               : t("methodology:category:othersDescription")}
@@ -74,7 +76,7 @@ export const CategoryBlock: React.FC<{ category: LayerCategory | null; layers: M
             <ResultChip kind="ok">
               <CheckIcon aria-hidden sx={{ fontSize: 14 }} />
               {localizedText(category.resultLabels.ok, language)} ·{" "}
-              {t(`methodology:category:rules:${category.polarity}:ok`, { threshold })}
+              {t(`methodology:category:rules:${category.polarity}:${okRule}`, { threshold })}
             </ResultChip>
             <ResultChip kind="flagged">
               {localizedText(category.resultLabels.flagged, language)} ·{" "}

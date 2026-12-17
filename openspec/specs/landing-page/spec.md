@@ -10,7 +10,7 @@ The frontend SHALL serve the start page at `/[locale]`. It SHALL show, in this o
 #### Scenario: First visit
 
 - **WHEN** a user in a new tab opens `/`
-- **THEN** the page shows the hero, the three step cards and the start bar, with Colombia preselected
+- **THEN** the page shows the hero, the three step cards and the start bar, with no country selected
 
 #### Scenario: English
 
@@ -19,12 +19,17 @@ The frontend SHALL serve the start page at `/[locale]`. It SHALL show, in this o
 
 ### Requirement: Dark header on the start page only
 
-On the start page the header SHALL be drawn over the hero, without a solid background, with the white version of the logo and its navigation and language menu in white. It SHALL NOT show the country selector on the start page. Every other page SHALL keep the light header with its country selector.
+On the start page the header SHALL be drawn over the hero, without a solid background, with the white version of the logo and its navigation and language menu in white. The header SHALL NOT show the country selector on the start page, with or without a selected country: the start bar is where the country is chosen there. Every other page SHALL keep the light header with its country selector.
 
 #### Scenario: Start page header
 
-- **WHEN** the user is on `/`
-- **THEN** the header shows the white logo, the PNUD mark, the navigation links and the language menu over the hero, and no country selector
+- **WHEN** the user is on `/` and has chosen Colombia
+- **THEN** the header shows the white logo, the PNUD mark, the navigation links and the language menu over the hero, in white, and no country selector
+
+#### Scenario: Start page before choosing a country
+
+- **WHEN** the user is on `/` and no country is selected
+- **THEN** the header shows no country selector
 
 #### Scenario: Other pages unchanged
 
@@ -33,7 +38,7 @@ On the start page the header SHALL be drawn over the hero, without a solid backg
 
 ### Requirement: Hero stresses free access
 
-The hero SHALL show, under the header, three badges: "Gratis y de libre acceso" (highlighted), "Sin registro" and "No guardamos tus polígonos". It SHALL show the eyebrow "Monbo · Producción sostenible", the title "Revisa tu producción en 3 pasos." and a lead sentence that ends, on the same line when the width allows it, with a "Cómo funciona ↗" link to the methodology page (`/documentation`). The hero background SHALL combine a dark navy-to-forest gradient with an aerial image of forest, a river and farm plots bundled with the app. The image is decorative: it SHALL have no accessible name. The page SHALL NOT mention "mapas disponibles".
+The hero SHALL show, under the header, three badges: "Gratis y de libre acceso" (highlighted), "Sin registro" and "No guardamos tus datos". It SHALL show the eyebrow "Monbo · Producción sostenible", the title "Revisa tu producción en 3 pasos." and a lead sentence that ends, on the same line when the width allows it, with a "Cómo funciona →" link to the methodology page (`/documentation`), which opens in the same tab. The hero background SHALL combine a dark navy-to-forest gradient with an aerial image of forest, a river and farm plots bundled with the app. The image is decorative: it SHALL have no accessible name. The page SHALL NOT mention "mapas disponibles".
 
 #### Scenario: Badges and title
 
@@ -42,38 +47,40 @@ The hero SHALL show, under the header, three badges: "Gratis y de libre acceso" 
 
 #### Scenario: How it works
 
-- **WHEN** the user clicks "Cómo funciona ↗"
-- **THEN** the browser navigates to the methodology page in the current language
+- **WHEN** the user clicks "Cómo funciona →"
+- **THEN** the browser navigates, in the same tab, to the methodology page in the current language
 
 ### Requirement: Three step cards
 
-The "Así funciona" band SHALL show the subtitle "Empieza por el paso 1. Si ya tienes tus polígonos validados, puedes ir directo al 2." and three numbered cards joined by arrows:
+The "Así funciona" band SHALL show the subtitle "Te recomendamos partir por el paso 1. Si ya tienes tus polígonos validados, puedes ir directo al 2." and three numbered cards joined by arrows:
 
-1. "Valida tus polígonos": pressing the card SHALL open stage 1 (polygon validation). The card SHALL also offer "Descargar plantilla", which SHALL download the upload template for the current language without leaving the page.
+1. "Valida tus polígonos": pressing the card SHALL open stage 1 (polygon validation). The card SHALL show the neutral chips "Excel", "GeoJSON · KML", "Shapefile" and "Dibujo en mapa". The card SHALL also offer "Descargar plantilla", which SHALL download the selected country's upload template (method 1's) for the current language without leaving the page, generated from that country's fields. While those fields load the download SHALL be disabled, and if they can't be loaded it SHALL stay disabled with a message saying so.
 2. "Análisis territorial": pressing the card SHALL open stage 2 (layer analysis). The card SHALL show the chips "Deforestación", "Áreas protegidas" and "Frontera agrícola", which SHALL NOT depend on the selected country, and a "Ver capas por país" link to the methodology page.
-3. "Descarga tu reporte": the card SHALL NOT be pressable. It SHALL offer "Ver ejemplo de reporte", which SHALL open, in a new tab, a sample PDF report in the current language, generated by the app from the example farms in `public/files/examples/` without the satellite background (no third-party imagery), and served as a static file.
+3. "Descarga tu reporte": the card SHALL NOT be pressable. It SHALL show the neutral chips "PDF" and "GeoJSON". It SHALL offer "Ver ejemplo de reporte", which SHALL open, in a new tab, a sample PDF report in the current language, generated by the app from the farms of card 1's Excel example under the default configuration, without the satellite background (no third-party imagery), and served as a static file.
 
-When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as the module cards did, whether to continue with the same data or upload new data. Every card action SHALL be reachable and usable with the keyboard.
+Format chips SHALL be neutral; only category chips SHALL be coloured. The three cards' links SHALL line up at the bottom of the cards.
+
+When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as the module cards did, whether to continue with the same data or upload new data. Without a selected country, pressing card 1, card 2 or "Descargar plantilla" SHALL NOT open a stage or save a file: it SHALL open the country explanation (requirement "Country explanation before starting"). "Descargar plantilla" SHALL be enabled then. Every card action SHALL be reachable and usable with the keyboard.
 
 #### Scenario: Open stage 1 without data
 
-- **WHEN** no farms are loaded and the user presses step card 1
+- **WHEN** a country is selected, no farms are loaded and the user presses step card 1
 - **THEN** the browser navigates to `/polygons-validation/upload-data`
 
 #### Scenario: Open stage 2 directly
 
-- **WHEN** no farms are loaded and the user presses step card 2
+- **WHEN** a country is selected, no farms are loaded and the user presses step card 2
 - **THEN** the browser navigates to `/territorial-analysis/upload-data`
 
 #### Scenario: Open a stage with data loaded
 
-- **WHEN** farms are loaded and the user presses step card 1
+- **WHEN** a country is selected, farms are loaded and the user presses step card 1
 - **THEN** a modal offers "Continuar con los mismos datos" and "Subir nuevos datos"
 
 #### Scenario: Download the template
 
-- **WHEN** the language is English and the user activates "Descargar plantilla" ("Download template")
-- **THEN** the browser downloads `/files/m1-upload-file-template-en.xlsx` and stays on the start page
+- **WHEN** the language is English, Colombia is selected and the user activates "Descargar plantilla" ("Download template")
+- **THEN** the browser saves `m1-upload-file-template-co-en.xlsx`, generated from Colombia's fields, and stays on the start page
 
 #### Scenario: Example report
 
@@ -90,9 +97,29 @@ When farms are already loaded, opening stage 1 or 2 from its card SHALL ask, as 
 - **WHEN** the user switches the country from Colombia to Costa Rica
 - **THEN** step card 2 still shows the same three chips
 
+#### Scenario: Chips on every card
+
+- **WHEN** the user opens the start page on a wide screen
+- **THEN** card 1 shows "Excel", "GeoJSON · KML", "Shapefile" and "Dibujo en mapa", card 3 shows "PDF" and "GeoJSON", and the three links are at the same height
+
+#### Scenario: Download the template of the selected country
+
+- **WHEN** CO requires the custom field `rfa` and the user picks the Colombia pill and activates "Descargar plantilla"
+- **THEN** the saved template has the "Certificación RFA" column marked mandatory
+
+#### Scenario: The country's fields can't be loaded
+
+- **WHEN** `GET /fields` fails for the selected country
+- **THEN** "Descargar plantilla" is disabled and a message under it says the template can't be downloaded now
+
+#### Scenario: No country selected
+
+- **WHEN** no country is selected and the user presses step card 1, step card 2 or "Descargar plantilla"
+- **THEN** the country explanation opens, the page does not change and no file is saved
+
 ### Requirement: Start bar with country pills
 
-Under the step cards the page SHALL show a start bar with the label "¿Dónde produces?", one pill per country from `GET /countries` showing the country's name in the current language and its silhouette, a "Empezar en {país}" button, and a "¿Tu país no está? Escríbenos" link. The silhouettes SHALL be bundled with the app and SHALL NOT be fetched from a third party at run time. The selected pill SHALL be highlighted, and exactly one pill SHALL be selected at a time. "Empezar en {país}" SHALL open stage 1 exactly as step card 1 does. The "¿Tu país no está? Escríbenos" link SHALL open the value of `NEXT_PUBLIC_CONTACT_URL` and SHALL NOT be shown when it is empty or unset.
+Under the step cards the page SHALL show a start bar with the label "¿Dónde produces?", one pill per country from `GET /countries` showing the country's name in the current language and its silhouette, a start button, and a "¿Tu país no está? Escríbenos" link. The silhouettes SHALL be bundled with the app and SHALL NOT be fetched from a third party at run time. The selected pill SHALL be highlighted, and at most one pill SHALL be selected at a time: none until the user chooses a country. The start button SHALL read "Empezar en {país}" with a country selected and "Empezar" ("Start" in English) without one. "Empezar en {país}" SHALL open stage 1 exactly as step card 1 does. "Empezar" SHALL open the country explanation; it SHALL be disabled while there is no country to choose (the list is loading, failed or is empty). The "¿Tu país no está? Escríbenos" link SHALL open the value of `NEXT_PUBLIC_CONTACT_URL` and SHALL NOT be shown when it is empty or unset.
 
 #### Scenario: Start in Ecuador
 
@@ -103,6 +130,16 @@ Under the step cards the page SHALL show a start bar with the label "¿Dónde pr
 
 - **WHEN** `NEXT_PUBLIC_CONTACT_URL` is not set
 - **THEN** the start bar shows no "¿Tu país no está? Escríbenos" link
+
+#### Scenario: Start without a country
+
+- **WHEN** no country is selected, the countries are listed and the user presses "Empezar"
+- **THEN** the country explanation opens and the browser stays on the start page
+
+#### Scenario: No country to choose yet
+
+- **WHEN** the list of countries is still loading and no country is selected
+- **THEN** the button reads "Empezar" and is disabled
 
 ### Requirement: Trust row
 
@@ -115,7 +152,7 @@ Under the start bar the page SHALL show three short statements, each with a chec
 
 ### Requirement: Changing the country leaves the steps alone
 
-Choosing another country on the start page SHALL update only the pills and the start button's label. The step cards SHALL NOT re-render and SHALL NOT replay their entrance animation.
+Choosing another country on the start page SHALL update only the pills, the start button's label and card 1's template download, which follows the selected country's fields. The step cards SHALL NOT otherwise re-render and SHALL NOT replay their entrance animation.
 
 #### Scenario: Switch country
 
@@ -124,12 +161,12 @@ Choosing another country on the start page SHALL update only the pills and the s
 
 ### Requirement: Fits a 1366×768 screen and adapts to phones
 
-At a 1366×768 viewport the hero, the three step cards and the "Empezar en {país}" button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the step cards SHALL stack in one column and the start bar SHALL wrap so that no content overflows horizontally. The entrance animation SHALL be skipped when the user prefers reduced motion.
+At a 1366×768 viewport the hero, the three step cards and the start button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the step cards SHALL stack in one column and the start bar SHALL wrap so that no content overflows horizontally. The entrance animation SHALL be skipped when the user prefers reduced motion.
 
 #### Scenario: Laptop screen
 
 - **WHEN** the start page is opened at a 1366×768 viewport
-- **THEN** the three step cards and the "Empezar en …" button are visible without scrolling
+- **THEN** the three step cards and the start button are visible without scrolling
 
 #### Scenario: Tall screen
 
@@ -164,4 +201,98 @@ The sample reports the start page opens (`/files/examples/es/ejemplo-reporte.pdf
 
 - **WHEN** the web unit tests run with `CI` set and `SAMPLE_REPORTS_API_URL` unset
 - **THEN** they fail, naming the missing variable
+
+### Requirement: The sample reports show the current report
+
+The sample reports the start page opens SHALL be generated by the version of the app that serves them whenever the report's content changes, following `apps/web/public/files/examples/README.md`. Each sample SHALL carry the analysis run the report names in its PDF properties (the analysis ID as its subject and keywords, and "Monbo <version>" as its creator and producer), and the web unit tests SHALL check that both samples have them.
+
+#### Scenario: The samples after the EUDR report
+
+- **WHEN** the web unit tests read `/files/examples/es/ejemplo-reporte.pdf` and `/files/examples/en/example-report.pdf`
+- **THEN** each one's PDF properties hold an analysis ID (a UUID) in its keywords and "Monbo" followed by a version in its producer
+
+#### Scenario: A sample from before the traceability
+
+- **WHEN** a sample PDF has no keywords in its properties, as those generated before EUDR-7
+- **THEN** the test fails and points to the README's regeneration steps
+
+### Requirement: The step cards rise in under 400 ms, in CSS only
+
+The start page's three step cards and the two arrows between them SHALL enter with a CSS animation
+only, one after another, and the last of them SHALL finish within 400 ms of the animation's start
+(each rise lasts 0.25 s; the delays go from 0 to 0.12 s). Their base style SHALL NOT hide them: a
+card or an arrow SHALL be hidden only while its own animation is pending, so that if animations
+don't run the cards are simply visible. Users who ask the system for reduced motion SHALL get the
+cards and arrows in their final state, with no animation.
+
+#### Scenario: Every card is in place within 400 ms
+
+- **WHEN** the start page is painted
+- **THEN** the third card, the last to rise, is in its final place 0.37 s later
+
+#### Scenario: Animations don't run
+
+- **WHEN** the browser doesn't run CSS animations
+- **THEN** the three cards and the arrows are visible, not left at opacity 0
+
+#### Scenario: Reduced motion
+
+- **WHEN** the browser reports `prefers-reduced-motion: reduce`
+- **THEN** the cards and the arrows show in their final state, with no entrance animation
+
+### Requirement: The start page comes from the server
+
+The start page (`/` and `/en`) SHALL be rendered on the server: the HTML the server sends SHALL hold
+the hero, the three step cards with their titles and links, and the start bar, without waiting for
+`GET /config`, for the selected country or for scripts to load. What depends on the browser (the
+selected country's pill, the countries list) MAY fill in after hydration.
+
+#### Scenario: The cards are in the HTML
+
+- **WHEN** the server's HTML for `/` is fetched without running scripts
+- **THEN** it contains "Valida tus polígonos" and the titles of the other two step cards
+
+#### Scenario: A slow configuration
+
+- **WHEN** `GET /config` takes 5 s to answer and the user opens `/`
+- **THEN** the step cards are shown without waiting for it
+
+### Requirement: A link's arrow says where it opens
+
+On the start page, a link that opens a page of the app in the same tab ("Cómo funciona", "Ver capas
+por país") SHALL end in "→"; only a link that opens a new tab ("Ver ejemplo de reporte") SHALL end
+in "↗", and it SHALL also tell assistive technology that it opens in a new tab. A download SHALL
+keep "↓". The arrows SHALL be hidden from assistive technology.
+
+#### Scenario: Card 2's link
+
+- **WHEN** the start page renders in English
+- **THEN** card 2's link reads "See layers by country →" and opens `/en/documentation#layers` in the
+  same tab
+
+#### Scenario: The sample report
+
+- **WHEN** the start page renders
+- **THEN** "Ver ejemplo de reporte ↗" is the only link with "↗", and it opens in a new tab
+
+### Requirement: Country explanation before starting
+
+When the user tries to start without a selected country, the start page SHALL show a modal titled "Primero elige el país de producción" ("Choose your country of production first" in English). It SHALL say that the country sets the analysis layers and the data to upload, and that it is chosen under "¿Dónde produces?" on the same page. It SHALL only explain: it SHALL NOT list countries, and its only action SHALL be "Entendido" ("Got it"), which closes it. The close button, Escape and a click outside SHALL do the same.
+
+Once closed, the page SHALL bring the start bar into view, without a smooth scroll when the user prefers reduced motion, and SHALL move the keyboard focus to the first country pill when there is one. Closing SHALL NOT select a country or resume the action that opened the modal: the user chooses a pill and presses the step again. The modal SHALL NOT show while a country is selected.
+
+#### Scenario: Explain, choose and start
+
+- **WHEN** no country is selected, the user presses step card 2, closes the modal with "Entendido", chooses the Ecuador pill and presses step card 2 again
+- **THEN** the modal does not open the second time and the browser opens `/territorial-analysis/upload-data`
+
+#### Scenario: Focus after closing
+
+- **WHEN** the user closes the modal with Escape and the countries are listed
+- **THEN** the start bar is in view and the first country pill has the focus
+
+#### Scenario: English
+
+- **WHEN** the user on `/en` without a country presses "Start"
+- **THEN** the modal is titled "Choose your country of production first" and its button reads "Got it"
 

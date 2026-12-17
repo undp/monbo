@@ -1,7 +1,7 @@
 {
   "eyebrow": "Metodología",
   "title": "Cómo funciona Monbo",
-  "subtitle": "Qué capas usamos en cada país, cómo calculamos los resultados, qué límites tiene cada fuente y cómo cargamos, validamos y medimos las fincas.",
+  "subtitle": "Qué capas usamos en cada país, cómo calculamos los resultados, qué límites tiene cada fuente y cómo cargamos, validamos y medimos las parcelas.",
   "contents": "En esta página",
   "summary": "En resumen",
   "countries": {
@@ -23,10 +23,12 @@
     "rules": {
       "avoid": {
         "ok": "dentro de la capa: {{threshold}} o menos",
+        "okAtZero": "dentro de la capa: {{threshold}}",
         "flagged": "dentro de la capa: más de {{threshold}}"
       },
       "required": {
         "ok": "fuera de la capa: {{threshold}} o menos",
+        "okAtZero": "fuera de la capa: {{threshold}}",
         "flagged": "fuera de la capa: más de {{threshold}}"
       }
     },

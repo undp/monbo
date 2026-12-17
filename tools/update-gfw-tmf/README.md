@@ -106,6 +106,15 @@ CONFIG = {
 }
 ```
 
+The real keys live in `config_example.py`. `EXECUTE_FOR` picks the target:
+`GFW`, `TMF`, `GFW_GFC2020` or `TMF_GFC2020`. The forest-masked targets
+(see "Forest-masked targets") also read:
+
+- `FOREST_MASK_ASSET_ID`: the forest map, `JRC/GFC2020/V4` by default
+- `GFW_REFERENCE_RASTER`, `TMF_REFERENCE_RASTER`: the rasters whose grid the masked
+  output copies, by default the Git-tracked `gfw.tif` and `tmf.tif` under
+  `apps/api/app/maps/layers/rasters/`
+
 ### Important Configuration Notes:
 
 - `PROJECT_ID`: Your Google Earth Engine project ID
@@ -160,10 +169,59 @@ CONFIG = {
 
 The script will generate:
 
-- A GeoTIFF file (`gfw.tif` or `tmf.tif`) containing the deforestation mask
+- A GeoTIFF file (`gfw.tif` or `tmf.tif`, or `gfw_gfc2020.tif` or `tmf_gfc2020.tif`
+  for the forest-masked targets) containing the deforestation mask
 - The output is a binary mask where:
   - 1 = Areas deforested after the baseline year
   - 0/NoData = All other areas
+
+## Forest-masked targets
+
+`GFW_GFC2020` and `TMF_GFC2020` compute the same binary loss as `GFW` and `TMF` (loss
+year after the 2020 baseline, from the same loss dataset), kept only where the JRC
+Global Forest Cover 2020 map (GFC2020 V4, `JRC/GFC2020/V4`, band `Map`, `1` = forest)
+was forest in 2020. The EUDR counts conversion of *forest*, which GFW and TMF alone
+don't separate from other tree cover.
+
+**Any-forest rule.** The 10 m forest map is brought to the loss dataset's native grid
+with the `max` reducer: a loss pixel counts as forest when any part of it was forest in
+2020. The mask is applied on that native grid, before the export resamples to the
+output grid. The rule never drops real forest loss because of resampling, so when it is
+wrong it over-flags, the safe direction with a 0 % threshold. The loss datasets stay
+the ones of `GFW` and `TMF`: the masked raster differs from its sibling only by the mask.
+
+**Reference grid.** The output has the CRS, pixel size, origin and size of the reference
+raster, so each masked pixel lines up with one pixel of `gfw.tif` or `tmf.tif`. Every
+tile is exported with that `crs` and `crs_transform`, and the merge cuts to its bounds.
+
+**Self-checks.** After merging, the job reads the output in blocks of 1024 rows and
+fails, deleting the output, when:
+
+1. the grid (CRS, geotransform, size) differs from the reference;
+2. a value is not `0` or `1`;
+3. a pixel is `1` where the reference raster isn't (the masked loss must be a subset).
+
+The error names the check and the first offending `(row, col)`. On success the log
+reports the count of `1` pixels of the output next to the reference's. If the subset
+check fails, the reference was probably made from another loss version than
+`GFW_ASSET_ID` / `TMF_ASSET_ID`: don't relax the check, regenerate one of them.
+
+**Terms.** GFC2020 V4 is free to use with attribution: Bourgoin et al. (2026), "Global
+map of forest cover 2020 - version 4", Joint Research Centre,
+DOI 10.2905/JRC.3KATEH8, https://forobs.jrc.ec.europa.eu/GFC.
+
+### Publishing a masked raster
+
+Generating and publishing the masked rasters is up to each country's admin. A masked
+raster is created as a **new** layer in the `deforestation` category from `/admin`, never
+replacing GFW or TMF (see
+[`docs/maps.md`](../../docs/maps.md#managing-layers-in-the-admin)). Fill in:
+
+- the coverage period of its loss dataset;
+- a `dataset_version` that names both datasets, for example
+  `GFC-2023-v1.11, masked with JRC GFC2020 V4`;
+- in its considerations, a reference to `https://forobs.jrc.ec.europa.eu/GFC` and the JRC
+  citation above.
 
 ## Processing Details
 
@@ -171,6 +229,17 @@ The script will generate:
 2. Applies LZW compression to reduce file size
 3. Automatically cleans up temporary files
 4. Includes error handling and retry mechanisms
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+They stub Earth Engine and run the self-checks on small GeoTIFFs, with no network. They
+are not part of CI: the GDAL bindings must match the runner's system libgdal (see
+"GDAL version matching"), and nothing this job writes reaches users without an admin
+upload, which has its own binary and pixel-size checks. Run them before changing `run.py`.
 
 ## Troubleshooting
 
@@ -248,6 +317,14 @@ RuntimeError: Insufficient disk space for download
 - Updates: Annual
 - Asset ID: `projects/JRC/TMF/v1_2023/DeforestationYear`
 
+### Global Forest Cover 2020 (GFC2020)
+
+- Source: Joint Research Centre (JRC), follows the EUDR forest definition
+- Resolution: 10m
+- Coverage: Global
+- Used only by the forest-masked targets
+- Asset ID: `JRC/GFC2020/V4`
+
 ## Example Directory Structure
 
 ```
@@ -257,10 +334,13 @@ your-project/
 ├── pyproject.toml
 ├── uv.lock
 ├── run.py
+├── tests/
 ├── .venv/
 └── output/
     ├── gfw.tif
-    └── tmf.tif
+    ├── tmf.tif
+    ├── gfw_gfc2020.tif
+    └── tmf_gfc2020.tif
 ```
 
 ## Dependency updates

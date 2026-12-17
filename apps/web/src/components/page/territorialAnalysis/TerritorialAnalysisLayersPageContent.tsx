@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { analyzeLayers } from "@/api/layerAnalysis";
+import { validatePolygons } from "@/api/polygonValidation";
 import {
   type AnalysisDraft,
   DataContext,
@@ -27,18 +28,20 @@ import { MessageBox } from "@/components/reusable/MessageBox";
 import { FlowPage } from "@/components/page/flow/FlowPage";
 import { FlowPageHead } from "@/components/page/flow/FlowPageHead";
 import { FlowSection } from "@/components/page/flow/FlowSection";
-import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
-import { SummaryStat } from "@/components/page/flow/SummaryStat";
+import { StepFooter } from "@/components/page/flow/StepFooter";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { Box, Button, Link } from "@mui/material";
+import { Link } from "@mui/material";
 import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
-import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { getCountryName } from "@/utils/countries";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
 import { SubsetBanner } from "./SubsetBanner";
+import { AnalysisScopeStats } from "./AnalysisScopeStats";
 import { groupLayersByCategory } from "@/utils/layerResults";
+import { analysisExclusions } from "@/utils/analysisExclusions";
+import { newAnalysisRun } from "@/utils/analysisRun";
+import { ActionModal } from "@/components/reusable/Modals/ActionModal";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -78,11 +81,14 @@ export function TerritorialAnalysisLayersPageContent() {
     analysisDraft,
     setAnalysisDraft,
     setTerritorialAnalysisResults,
+    setAnalysisRun,
     selectedCountry,
     analysisOutdated,
     setAnalysisOutdated,
     setReportGenerationParams,
     refreshAvailableMaps,
+    resultComments,
+    setResultComments,
   } = useContext(DataContext);
   const { t, i18n } = useTranslation();
 
@@ -205,13 +211,26 @@ export function TerritorialAnalysisLayersPageContent() {
         .map(({ id }) => id) ?? [],
     [farmsData, polygonsValidationResults]
   );
-  const validFarmsCount = (farmsData?.length ?? 0) - notValidIds.length;
+  // The farms no subset can analyse, in upload order.
+  const geometryErrorIds = useMemo(
+    () =>
+      farmsData
+        ? analysisExclusions(farmsData, polygonsValidationResults, "all").map(
+            ({ farmId }) => farmId
+          )
+        : [],
+    [farmsData, polygonsValidationResults]
+  );
+  const farmsCount = farmsData?.length ?? 0;
+  const validFarmsCount = farmsCount - notValidIds.length;
+  const allFarmsCount = farmsCount - geometryErrorIds.length;
   const hasValidation = !!farmsData && !!polygonsValidationResults;
   const subset = draft.polygonsSubset;
-  const analysedFarmsCount =
-    hasValidation && subset === "valid"
+  const analysedFarmsCount = !hasValidation
+    ? farmsCount
+    : subset === "valid"
       ? validFarmsCount
-      : (farmsData?.length ?? 0);
+      : allFarmsCount;
 
   // What the next request analyses: the draft, or (to recalculate) the analysed
   // choices. Either way, only layers that are offered now.
@@ -233,17 +252,18 @@ export function TerritorialAnalysisLayersPageContent() {
   );
 
   const onMapSelectionChange = useCallback(
-    (layer: MapData, checked: boolean) => {
+    (layers: MapData[], checked: boolean) => {
       // The form only shows while loading when a recalculation had no layer to
       // run: leaving it, nothing is pending, so the loading screen must not come
       // back.
       setLoading(false);
       setAnalysisMode(null);
       updateDraft((prev) => {
-        const others = prev.selectedMapIds.filter((id) => id !== layer.id);
+        const ids = new Set(layers.map(({ id }) => id));
+        const others = prev.selectedMapIds.filter((id) => !ids.has(id));
         return {
           ...prev,
-          selectedMapIds: checked ? [...others, layer.id] : others,
+          selectedMapIds: checked ? [...others, ...layers.map(({ id }) => id)] : others,
         };
       });
     },
@@ -266,19 +286,55 @@ export function TerritorialAnalysisLayersPageContent() {
       };
       setLoading(true);
       try {
-        const response = await analyzeLayers(data, maps, selectedCountry!);
+        // A direct entry has no validation: its geometry errors are only known
+        // by validating now (overlaps don't matter there), and that validation is
+        // not kept as stage 1's.
+        const validation =
+          polygonsValidationResults ??
+          (await validatePolygons(data, selectedCountry, "deforestation-analysis"));
+        if (!isCurrent()) return settleStale();
+        const excludedFarms = analysisExclusions(
+          data,
+          validation,
+          polygonsValidationResults ? polygonsSubset : "all"
+        );
+        const excludedIds = new Set(excludedFarms.map(({ farmId }) => farmId));
+        const toAnalyse = data.filter((farm) => !excludedIds.has(farm.id));
+        if (toAnalyse.length === 0) {
+          openSnackbar({
+            message: t("territorialAnalysis:uploadDataPage:noFarmsToAnalyze"),
+            type: "error",
+          });
+          setLoading(false);
+          setAnalysisMode(null);
+          return;
+        }
+        const response = await analyzeLayers(toAnalyse, maps, selectedCountry!);
         // A newer request (another country, or a layer that changed again)
         // supersedes this one.
         if (!isCurrent()) return settleStale();
         // The results and the choices they were analysed with change together.
         setTerritorialAnalysisResults(response);
-        setTerritorialAnalysisParams({ polygonsSubset, selectedMaps: maps });
+        setAnalysisRun(newAnalysisRun());
+        setTerritorialAnalysisParams({
+          polygonsSubset,
+          selectedMaps: maps,
+          excludedFarms,
+          countryAlerts: validation.countryAlerts.filter(
+            (alert) => !excludedIds.has(alert.farmId)
+          ),
+        });
         // A report choice of the earlier analysis may name other farms or layers:
         // the report page starts again from all of the new ones.
         setReportGenerationParams(initialReportGenerationParams);
         // The draft was analysed: the page now starts from the results. A
         // recalculation re-ran the analysed choices, so a pending draft stays.
-        if (mode === "draft") setAnalysisDraft(null);
+        // The comments justified the results that were just replaced; a
+        // recalculation keeps them: the choices are the same.
+        if (mode === "draft") {
+          setAnalysisDraft(null);
+          setResultComments({});
+        }
         setAnalysisOutdated(false);
         router.push(localizedPath("/territorial-analysis", i18n.language));
         openSnackbar({
@@ -300,11 +356,14 @@ export function TerritorialAnalysisLayersPageContent() {
     },
     [
       selectedCountry,
+      polygonsValidationResults,
       router,
       setTerritorialAnalysisResults,
+      setAnalysisRun,
       setTerritorialAnalysisParams,
       setReportGenerationParams,
       setAnalysisDraft,
+      setResultComments,
       setAnalysisOutdated,
       analysisOutdated,
       openSnackbar,
@@ -323,6 +382,11 @@ export function TerritorialAnalysisLayersPageContent() {
       country: selectedCountry,
       farms: farmsData.map((farm) => [farm.id, farm.country]),
       subset: requestedSubset,
+      // A manual validation changed since the last request re-runs it.
+      statuses: polygonsValidationResults?.farmResults.map(({ farmId, status }) => [
+        farmId,
+        status,
+      ]),
       // A layer whose calculation inputs change while the request is pending
       // (e.g. replaced again during a recalculation) re-runs it.
       calculationInputs: requestedMaps.map((map) => [
@@ -355,10 +419,21 @@ export function TerritorialAnalysisLayersPageContent() {
     selectedCountry,
     requestedMaps,
     requestedSubset,
+    polygonsValidationResults,
     performAnalysis,
   ]);
 
-  const onAnalyze = useCallback(() => setAnalysisMode("draft"), []);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const commentCount = Object.keys(resultComments).length;
+  const onAnalyze = useCallback(
+    () => (commentCount > 0 ? setConfirmingDiscard(true) : setAnalysisMode("draft")),
+    [commentCount]
+  );
+  const onConfirmDiscard = useCallback(() => {
+    setConfirmingDiscard(false);
+    setAnalysisMode("draft");
+  }, []);
+  const onCancelDiscard = useCallback(() => setConfirmingDiscard(false), []);
 
   // After a validation the polygons are seen with their status; uploaded here,
   // in the list they came from.
@@ -412,8 +487,9 @@ export function TerritorialAnalysisLayersPageContent() {
                 subset,
                 onSubsetChange,
                 validCount: validFarmsCount,
-                allCount: farmsData.length,
+                allCount: allFarmsCount,
                 notValidIds,
+                geometryErrorIds,
               }
             : null
         }
@@ -436,7 +512,7 @@ export function TerritorialAnalysisLayersPageContent() {
               display: "inline-flex",
               alignItems: "center",
               gap: 0.5,
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: 500,
               color: FLOW_COLORS.blue,
               whiteSpace: "nowrap",
@@ -466,43 +542,51 @@ export function TerritorialAnalysisLayersPageContent() {
         )}
       </FlowSection>
 
-      <FlowBottomBar
-        action={
-          <Button
-            variant="contained"
-            endIcon={<ArrowForwardRoundedIcon />}
-            disabled={!canAnalyze}
-            onClick={onAnalyze}
-          >
-            {t("territorialAnalysis:uploadDataPage:analyze")}
-          </Button>
+      <StepFooter
+        label={t("flow:stepFooter.label")}
+        counters={
+          <AnalysisScopeStats
+            polygons={analysedFarmsCount}
+            layers={draftLayers.length}
+            categories={selectedCategoriesCount}
+          />
         }
-      >
-        <SummaryStat
-          icon={<PentagonOutlinedIcon fontSize="small" />}
-          count={analysedFarmsCount}
-          label={t("territorialAnalysis:uploadDataPage:polygonsLabel", {
-            count: analysedFarmsCount,
-          })}
-        />
-        <SummaryStat
-          icon={<LayersOutlinedIcon fontSize="small" />}
-          count={draftLayers.length}
-          label={
-            <span>
-              {t("territorialAnalysis:uploadDataPage:layersInLabel", {
-                count: draftLayers.length,
-              })}{" "}
-              <Box component="b" sx={{ color: FLOW_COLORS.ink, fontSize: 16 }}>
-                {selectedCategoriesCount}
-              </Box>{" "}
-              {t("territorialAnalysis:uploadDataPage:categoriesLabel", {
-                count: selectedCategoriesCount,
-              })}
-            </span>
-          }
-        />
-      </FlowBottomBar>
+        reason={
+          canAnalyze ? null : t("territorialAnalysis:uploadDataPage:noLayerReason")
+        }
+        back={{ label: t("flow:stepFooter.back"), onClick: onSeePolygons }}
+        primary={{
+          label: t("territorialAnalysis:uploadDataPage:analyze"),
+          onClick: onAnalyze,
+          disabled: !canAnalyze,
+          icon: "forward",
+        }}
+      />
+
+      <ActionModal
+        isOpen={confirmingDiscard}
+        handleClose={onCancelDiscard}
+        maxWidth="sm"
+        icon={<WarningAmberRoundedIcon />}
+        tone="warn"
+        title={t("territorialAnalysis:uploadDataPage:discardComments:title")}
+        description={t("territorialAnalysis:uploadDataPage:discardComments:description", {
+          count: commentCount,
+        })}
+        actions={[
+          {
+            title: t("territorialAnalysis:uploadDataPage:discardComments:cancel"),
+            handler: onCancelDiscard,
+            variant: "outlined",
+          },
+          {
+            title: t("territorialAnalysis:uploadDataPage:discardComments:confirm"),
+            handler: onConfirmDiscard,
+            variant: "contained",
+            color: "error",
+          },
+        ]}
+      />
     </FlowPage>
   );
 }

@@ -6,7 +6,6 @@ import { Box, Button, TextField } from "@mui/material";
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { Coordinates } from "@/interfaces/Map";
-import { FIELD } from "@/components/reusable/inputs/fieldStyles";
 import { EYEBROW, SECONDARY_BUTTON } from "./manualFarmStyles";
 
 interface CoordinatesInputProps {
@@ -68,7 +67,7 @@ export const CoordinatesInput: React.FC<CoordinatesInputProps> = ({
       size="small"
       slotProps={{ htmlInput: { inputMode: "decimal" } }}
       // On a phone both fields share the first row, and the buttons the second
-      sx={{ ...FIELD, flex: { xs: "1 1 calc(50% - 4px)", sm: 1 }, minWidth: 0 }}
+      sx={{ flex: { xs: "1 1 calc(50% - 4px)", sm: 1 }, minWidth: 0 }}
     />
   );
 
@@ -110,7 +109,7 @@ export const CoordinatesInput: React.FC<CoordinatesInputProps> = ({
       {typed.invalid && (
         <Box
           component="p"
-          sx={{ margin: "6px 0 0", fontSize: 12.5, color: FLOW_COLORS.bad }}
+          sx={{ margin: "6px 0 0", fontSize: 12, color: FLOW_COLORS.bad }}
         >
           {t("manualFarm:goTo:invalid")}
         </Box>

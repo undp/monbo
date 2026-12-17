@@ -1,8 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import type { IFuseOptions } from "fuse.js";
 import { describe, expect, it } from "vitest";
 import { useSearch } from "./useSearch";
-import { useSortedTable } from "./useSortedTable";
 
 interface Producer {
   name: string;
@@ -42,30 +41,5 @@ describe("useSearch", () => {
     );
 
     expect(result.current).toEqual([{ name: "Ana Pérez" }]);
-  });
-});
-
-describe("useSortedTable", () => {
-  it("cycles a column through ascending, descending and unsorted", () => {
-    const { result } = renderHook(useSortedTable);
-    const sortBy = (attr: string) => act(() => result.current[1](attr));
-
-    expect(result.current[0]).toBeNull();
-    sortBy("producer");
-    expect(result.current[0]).toEqual({ attr: "producer", order: "asc" });
-    sortBy("producer");
-    expect(result.current[0]).toEqual({ attr: "producer", order: "desc" });
-    sortBy("producer");
-    expect(result.current[0]).toBeNull();
-  });
-
-  it("starts another column ascending", () => {
-    const { result } = renderHook(useSortedTable);
-
-    act(() => result.current[1]("producer"));
-    act(() => result.current[1]("producer"));
-    act(() => result.current[1]("area"));
-
-    expect(result.current[0]).toEqual({ attr: "area", order: "asc" });
   });
 });

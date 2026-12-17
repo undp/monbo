@@ -1,16 +1,143 @@
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
+import type { FarmRow } from "@/interfaces/FarmRow";
+import type { UploadField } from "@/interfaces/UploadField";
+import { makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { inTimeZone, TIME_ZONES } from "@/test/timeZone";
-import { shortFormatDateByLanguage } from "@/utils/dates";
-import { emptyValues, validateManualFarm } from "./ManualFarmModalForm";
+import {
+  emptyValues,
+  fieldLabel,
+  formLayout,
+  missingFields,
+  rowToValues,
+  unitChoiceOf,
+  validateManualFarm,
+} from "./ManualFarmModalForm";
 
-describe.each(TIME_ZONES)("a manual farm's production date in %s", (zone) => {
+describe.each(TIME_ZONES)("a manual farm's production dates in %s", (zone) => {
   inTimeZone(zone);
 
-  it("is the day picked in the date input", async () => {
+  const validate = async (dates: {
+    productionDate: string;
+    productionDateEnd?: string;
+  }) => {
     const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
-    const { row, fieldErrors } = validateManualFarm({
+    return validateManualFarm({
+      values: {
+        ...emptyValues(),
+        producerName: "Ana Pérez",
+        productionQuantity: "100",
+        productionQuantityUnit: "kg",
+        cropType: "Café",
+        area: "1",
+        ...dates,
+      },
+      drawing: { type: "point", center: { lat: 10.1, lng: -84.3 } },
+      t,
+      language: "es",
+    });
+  };
+
+  it("is the day picked in the date input, with no end", async () => {
+    const { row, fieldErrors } = await validate({
+      productionDate: "2025-01-15",
+    });
+
+    expect(fieldErrors).toEqual({});
+    expect(row!.productionDate).toBe("2025-01-15");
+    expect(row!.productionDateEnd).toBeNull();
+  });
+
+  it("keeps both days of a range", async () => {
+    const { row } = await validate({
+      productionDate: "2024-01-01",
+      productionDateEnd: "2024-06-30",
+    });
+
+    expect(row!.productionDate).toBe("2024-01-01");
+    expect(row!.productionDateEnd).toBe("2024-06-30");
+  });
+
+  it("marks an end before the start and makes no row", async () => {
+    const { row, fieldErrors } = await validate({
+      productionDate: "2024-06-30",
+      productionDateEnd: "2024-01-01",
+    });
+
+    expect(fieldErrors.productionDateEnd).toBe("beforeStart");
+    expect(row).toBeNull();
+  });
+
+  it("loads a row's days into the form, and an ISO instant as its local day", () => {
+    const base = { documents: [] } as unknown as FarmRow;
+    expect(
+      rowToValues(
+        {
+          ...base,
+          productionDate: "2025-01-15",
+          productionDateEnd: "2025-03-01",
+        },
+        "es"
+      )
+    ).toMatchObject({
+      productionDate: "2025-01-15",
+      productionDateEnd: "2025-03-01",
+    });
+    expect(
+      rowToValues(
+        { ...base, productionDate: new Date(2024, 4, 1).toISOString() },
+        "es"
+      )
+    ).toMatchObject({ productionDate: "2024-05-01", productionDateEnd: "" });
+  });
+});
+
+describe("missingFields", () => {
+  it("lists the five mandatory fields, in order, for an empty form", () => {
+    expect(missingFields(emptyValues(), false)).toEqual([
+      "producerName",
+      "productionDate",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ]);
+  });
+
+  it("ends with the area for a point", () => {
+    expect(missingFields(emptyValues(), true).at(-1)).toBe("area");
+    expect(missingFields({ ...emptyValues(), area: "2" }, true)).not.toContain(
+      "area"
+    );
+  });
+
+  it("counts a field of spaces as missing", () => {
+    expect(
+      missingFields({ ...emptyValues(), producerName: "   " }, false)
+    ).toContain("producerName");
+  });
+
+  it("leaves out the fields that are filled", () => {
+    expect(
+      missingFields({ ...emptyValues(), producerName: "Ana", cropType: "Café" }, false)
+    ).toEqual(["productionDate", "productionQuantity", "productionQuantityUnit"]);
+  });
+});
+
+describe("unitChoiceOf", () => {
+  it("maps an empty unit to no choice, a listed one to itself and any other to Other", () => {
+    expect(unitChoiceOf("")).toBe("");
+    expect(unitChoiceOf("kg")).toBe("kg");
+    expect(unitChoiceOf("qq")).toBe("qq");
+    expect(unitChoiceOf("toneladas")).toBe("other");
+  });
+});
+
+describe("a manual farm's document links", () => {
+  const validate = async (url: string) => {
+    const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
+    return validateManualFarm({
       values: {
         ...emptyValues(),
         producerName: "Ana Pérez",
@@ -19,15 +146,256 @@ describe.each(TIME_ZONES)("a manual farm's production date in %s", (zone) => {
         productionQuantityUnit: "kg",
         cropType: "Café",
         area: "1",
+        documents: [{ name: "Certificado", url }],
       },
       drawing: { type: "point", center: { lat: 10.1, lng: -84.3 } },
       t,
       language: "es",
     });
+  };
+
+  it("keeps an https link", async () => {
+    const { row, fieldErrors } = await validate("https://example.org/cert.pdf");
 
     expect(fieldErrors).toEqual({});
-    expect(shortFormatDateByLanguage(row!.productionDate!, "es")).toBe(
-      "15-01-2025"
+    expect(row!.documents).toEqual([
+      { name: "Certificado", url: "https://example.org/cert.pdf" },
+    ]);
+  });
+
+  it.each(["javascript:alert(1)", "ftp://example.org/cert.pdf", "example.org"])(
+    "rejects %s and makes no row",
+    async (url) => {
+      const { row, fieldErrors } = await validate(url);
+
+      expect(fieldErrors["documentUrl.0"]).toBe("url");
+      expect(row).toBeNull();
+    }
+  );
+});
+
+const POINT = { type: "point", center: { lat: 10.1, lng: -84.3 } } as const;
+const baseValues = () => ({
+  ...emptyValues(),
+  producerName: "Ana Pérez",
+  productionDate: "2025-01-15",
+  productionQuantity: "100",
+  productionQuantityUnit: "kg",
+  cropType: "Café",
+  area: "1",
+});
+
+const validateWith = async (
+  fields: readonly UploadField[] | null,
+  values = baseValues(),
+  language: "es" | "en" = "es"
+) => {
+  const t = (await createTestI18n(language)).getFixedT(language) as TFunction;
+  return validateManualFarm({ values, drawing: POINT, t, language, fields });
+};
+
+const withFields = (...changes: UploadField[]): UploadField[] => [
+  ...defaultUploadFields.map(
+    (field) =>
+      changes.find((c) => c.kind !== "custom" && c.id === field.id) ?? field
+  ),
+  ...changes.filter((c) => c.kind === "custom"),
+];
+const named = (id: "region" | "association" | "documents") =>
+  defaultUploadFields.find((field) => field.id === id) as UploadField;
+const ids = (items: ReturnType<typeof formLayout>["mandatory"]) =>
+  items.map((item) =>
+    item.kind === "core"
+      ? item.name
+      : item.kind === "documents"
+        ? "documents"
+        : item.field.id
+  );
+
+describe("formLayout", () => {
+  const TODAY = {
+    mandatory: [
+      "producerName",
+      "productionDate",
+      "productionDateEnd",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ],
+    optional: ["id", "region", "association", "documents"],
+  };
+
+  it.each([
+    ["the default fields", defaultUploadFields],
+    ["no fields", null],
+  ])("is today's form with %s", async (_, fields) => {
+    const { mandatory, optional } = formLayout(fields, false);
+    expect({ mandatory: ids(mandatory), optional: ids(optional) }).toEqual(TODAY);
+    expect(ids(formLayout(fields, true).mandatory).at(-1)).toBe("area");
+
+    const { row } = await validateWith(fields);
+    expect(row).not.toHaveProperty("attributes");
+    expect(row).toMatchObject({ region: null, association: null, documents: [] });
+  });
+
+  it("puts a custom field where the country's order says", () => {
+    const custom = makeCustomField({ required: true });
+    const fields = defaultUploadFields.flatMap((field) =>
+      field.id === "cropType" ? [custom, field] : [field]
     );
+    const { mandatory } = formLayout(fields, false);
+    expect(ids(mandatory).slice(-2)).toEqual(["certificac", "cropType"]);
+  });
+
+  it("keeps documents last of their section and hides the disabled", () => {
+    const fields = withFields(
+      { ...named("association"), enabled: false } as UploadField,
+      makeCustomField({ id: "zeta" })
+    );
+    const { optional } = formLayout(fields, false);
+    expect(ids(optional)).toEqual(["id", "region", "zeta", "documents"]);
+  });
+});
+
+describe("a custom field in the form", () => {
+  const required = makeCustomField({ id: "cert_rfa", required: true });
+  const fields = [...defaultUploadFields, required];
+
+  it("is required: it marks, lists and makes no row when empty", async () => {
+    const { row, fieldErrors } = await validateWith(fields);
+    expect(row).toBeNull();
+    expect(fieldErrors["attr.cert_rfa"]).toBe("required");
+    expect(missingFields(baseValues(), false, fields).at(-1)).toBe("attr.cert_rfa");
+  });
+
+  it("is sent in attributes once filled", async () => {
+    const values = { ...baseValues(), attributes: { cert_rfa: " RFA-123 " } };
+    const { row, fieldErrors } = await validateWith(fields, values);
+    expect(fieldErrors).toEqual({});
+    expect(row!.attributes).toEqual({ cert_rfa: "RFA-123" });
+    expect(missingFields(values, false, fields)).toEqual([]);
+  });
+
+  it("is labelled in the page's language", async () => {
+    const t = (await createTestI18n("en")).getFixedT("en") as TFunction;
+    expect(fieldLabel("attr.cert_rfa", fields, t, "en")).toBe("RFA certification");
+    expect(fieldLabel("attr.cert_rfa", fields, t, "es")).toBe("Certificación RFA");
+  });
+
+  describe("by its type, as the Excel reader checks it", () => {
+    const optionalField = (type: "number" | "link" | "text") =>
+      [...defaultUploadFields, makeCustomField({ id: "x", type })];
+    const check = (type: "number" | "link" | "text", text: string) =>
+      validateWith(optionalField(type), {
+        ...baseValues(),
+        attributes: { x: text },
+      });
+
+    it("sends a number as a number, read in the page's locale", async () => {
+      expect((await check("number", "1.234,5")).row!.attributes).toEqual({
+        x: 1234.5,
+      });
+    });
+
+    it("reads an ambiguous number in the page's locale instead of rejecting it", async () => {
+      expect((await check("number", "1.200")).row!.attributes).toEqual({ x: 1200 });
+    });
+
+    it.each([
+      ["number", "abc", "number"],
+      ["link", "javascript:alert(1)", "url"],
+      ["text", "a".repeat(501), "tooLong"],
+    ] as const)("rejects a %s of %j as %s", async (type, text, error) => {
+      const { row, fieldErrors } = await check(type, text);
+      expect(fieldErrors["attr.x"]).toBe(error);
+      expect(row).toBeNull();
+    });
+
+    it("sends no attributes for an empty optional one", async () => {
+      expect((await check("text", "  ")).row).not.toHaveProperty("attributes");
+    });
+  });
+});
+
+describe("the configurable builtin fields in the form", () => {
+  it("requires a required region", async () => {
+    const fields = withFields({ ...named("region"), required: true } as UploadField);
+    const { row, fieldErrors } = await validateWith(fields);
+    expect(fieldErrors.region).toBe("required");
+    expect(row).toBeNull();
+    expect(missingFields(baseValues(), false, fields)).toContain("region");
+  });
+
+  it("does not send a disabled association", async () => {
+    const fields = withFields({ ...named("association"), enabled: false } as UploadField);
+    const { row } = await validateWith(fields, {
+      ...baseValues(),
+      association: "Coop",
+    });
+    expect(row!.association).toBeNull();
+  });
+
+  it("requires a document link when documents are required", async () => {
+    const fields = withFields({ ...named("documents"), required: true } as UploadField);
+    expect((await validateWith(fields)).fieldErrors.documents).toBe("required");
+    expect(missingFields(baseValues(), false, fields)).toContain("documents");
+
+    const withLink = {
+      ...baseValues(),
+      documents: [{ name: "", url: "https://example.org/a.pdf" }],
+    };
+    const { row, fieldErrors } = await validateWith(fields, withLink);
+    expect(fieldErrors).toEqual({});
+    expect(row!.documents).toHaveLength(1);
+  });
+
+  it("sends no documents when they are disabled", async () => {
+    const fields = withFields({ ...named("documents"), enabled: false } as UploadField);
+    const { row } = await validateWith(fields, {
+      ...baseValues(),
+      documents: [{ name: "", url: "https://example.org/a.pdf" }],
+    });
+    expect(row!.documents).toEqual([]);
+  });
+
+  it("labels region with the country's label", async () => {
+    const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
+    const fields = withFields({
+      ...named("region"),
+      label: { es: "Departamento", en: "Department" },
+    } as UploadField);
+    expect(fieldLabel("region", fields, t, "es")).toBe("Departamento");
+    expect(fieldLabel("region", null, t, "es")).toBe("Región");
+  });
+});
+
+describe("rowToValues with custom values", () => {
+  it("round-trips the attributes through the form", async () => {
+    const fields = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "cert_rfa" }),
+      makeCustomField({ id: "arboles", type: "number" }),
+    ];
+    const attributes = { cert_rfa: "RFA-123", arboles: 1234.5 };
+    const values = rowToValues(
+      {
+        producerName: "Ana",
+        productionQuantity: 1,
+        productionQuantityUnit: "kg",
+        cropType: "Café",
+        productionDate: "2025-01-15",
+        coordinatesFormat: "GeoJSON",
+        geometryType: "Point",
+        farmCoordinates: "[-84.3,10.1]",
+        area: 1,
+        documents: [],
+        attributes,
+      } as FarmRow,
+      "es"
+    );
+    expect(values.attributes).toEqual({ cert_rfa: "RFA-123", arboles: "1234,5" });
+
+    const { row } = await validateWith(fields, values);
+    expect(row!.attributes).toEqual(attributes);
   });
 });

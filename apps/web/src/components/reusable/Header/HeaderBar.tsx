@@ -1,6 +1,7 @@
 "use client";
 
 import { AppBar, useTheme } from "@mui/material";
+import { FOCUS_RING_ON_DARK } from "@/config/focusRing";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
 
 /**
@@ -24,6 +25,7 @@ export const HeaderBar: React.FC<{ children: React.ReactNode }> = ({
           ? {
               backgroundColor: "transparent",
               color: "common.white",
+              ...FOCUS_RING_ON_DARK,
               borderBottom: "1px solid rgba(255,255,255,.1)",
             }
           : {

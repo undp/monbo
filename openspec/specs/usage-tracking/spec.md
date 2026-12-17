@@ -98,7 +98,7 @@ On an error, the counts SHALL be absent.
 ### Requirement: The browser reports report requests and downloads
 
 The web SHALL send events to `POST /events`:
-- **`report_requested`:** when the user presses "Generar vista previa" or "Actualizar vista previa" on the report page, with `farms` set to the number of ticked farms. The button is off with no farm ticked, so no event is sent for an empty choice.
+- **`report_requested`:** when the report page renders its preview on its own (once per visit, see `report-generation`, "The preview renders on entry"), or when the user presses "Actualizar vista previa", with `farms` set to the number of ticked farms. Nothing renders for an empty choice, so no event is sent for one.
 - **`report_downloaded`, outcome `ok`:** after a report is saved. `format` SHALL be `pdf` for the complete report (one PDF) and `zip` for the separated or large report (one PDF per farm), and `farms` the number of farms in it. Saving the GeoJSON SHALL NOT send it.
 - **`report_downloaded`, outcome `error`:** when a download fails with the error message shown to the user, with the same `format` and `farms`.
 
@@ -106,13 +106,23 @@ Every event SHALL carry the session ID and the selected country. The web SHALL N
 
 #### Scenario: Generate the preview
 
-- **WHEN** a user ticks 5 farms and presses "Generar vista previa"
-- **THEN** a `report_requested` event with `farms` 5 is sent
+- **WHEN** a user opens the report page with 5 farms and 2 layers ticked
+- **THEN** one `report_requested` event with `farms` 5 is sent, and no other until the user presses "Actualizar vista previa"
 
 #### Scenario: Opening the report page
 
-- **WHEN** the user opens the report page
-- **THEN** no `report_requested` event is sent
+- **WHEN** the user opens the report page with a choice that has a farm and a layer
+- **THEN** the preview renders on its own and one `report_requested` event is sent, as in "Generate the preview"
+
+#### Scenario: Opening the report page with nothing ticked
+
+- **WHEN** the user opens the report page with no farm ticked
+- **THEN** no `report_requested` event is sent until a farm and a layer are ticked
+
+#### Scenario: Update the preview
+
+- **WHEN** the preview is stale and the user presses "Actualizar vista previa" with 4 farms ticked
+- **THEN** a `report_requested` event with `farms` 4 is sent
 
 #### Scenario: One PDF
 

@@ -12,10 +12,12 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkDirective from "remark-directive";
+import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
 import { isWebUrl } from "@/utils/layerCatalog";
 import remarkDocumentationBlocks from "@/utils/remarkDocumentationBlocks";
 import { alpha } from "@mui/material/styles";
+import { FONT_SIZE } from "@/config/typeScale";
 import { PageEyebrow } from "@/components/page/flow/PageEyebrow";
 import {
   FLOW_COLORS,
@@ -27,7 +29,8 @@ import {
 // and "More detail" blocks, and the layers' considerations. No raw HTML: without
 // rehype-raw, react-markdown shows an HTML tag as text.
 
-const REMARK_PLUGINS = [remarkDirective, remarkDocumentationBlocks];
+// remark-gfm adds tables to the page's own sections only.
+const REMARK_PLUGINS = [remarkGfm, remarkDirective, remarkDocumentationBlocks];
 
 /** A section's "In short" box (`:::summary`). */
 const SummaryBox: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -83,7 +86,7 @@ const DetailsBlock: React.FC<{ label: string; children: ReactNode }> = ({
 /** A section's title: the heading font, as the stage pages' titles. */
 const SECTION_HEADING = {
   fontFamily: HEADING_FONT,
-  fontSize: { xs: 24, md: 28 },
+  fontSize: 28,
   fontWeight: 700,
   lineHeight: 1.2,
   letterSpacing: "-0.02em",
@@ -117,7 +120,7 @@ const markdownComponents: Components = {
       variant="h3"
       sx={{
         fontFamily: HEADING_FONT,
-        fontSize: 19,
+        fontSize: 20,
         fontWeight: 700,
         lineHeight: 1.3,
         letterSpacing: "-0.01em",
@@ -147,6 +150,38 @@ const markdownComponents: Components = {
       {children}
     </Box>
   ),
+  table: ({ children }) => (
+    <Box
+      sx={{
+        border: `1px solid ${FLOW_COLORS.line}`,
+        borderRadius: "12px",
+        overflowX: "auto",
+        mb: 2,
+      }}
+    >
+      <Box
+        component="table"
+        sx={{
+          width: "100%",
+          borderCollapse: "collapse",
+          fontSize: FONT_SIZE.sm,
+          lineHeight: 1.5,
+          color: FLOW_COLORS.ink2,
+          "& th, & td": {
+            px: { xs: 1, sm: 2 },
+            py: 1.25,
+            textAlign: "left",
+            verticalAlign: "top",
+          },
+          "& th": { backgroundColor: FLOW_COLORS.blue25, color: FLOW_COLORS.ink },
+          "& td": { borderTop: `1px solid ${FLOW_COLORS.line}` },
+          "& td:first-of-type": { fontWeight: 600, color: FLOW_COLORS.ink },
+        }}
+      >
+        {children}
+      </Box>
+    </Box>
+  ),
   // Fenced blocks hold the formulas: plain text, set apart.
   pre: ({ children }) => (
     <Box
@@ -161,7 +196,7 @@ const markdownComponents: Components = {
         mt: 0,
         mb: 2,
         overflowX: "auto",
-        fontSize: 14.5,
+        fontSize: 14,
         color: FLOW_COLORS.ink,
         whiteSpace: "pre-wrap",
       }}
@@ -239,7 +274,7 @@ const ConsiderationHeading = ({ children }: { children?: ReactNode }) => (
   <Typography
     variant="h4"
     component="h4"
-    sx={{ fontWeight: 700, fontSize: 15, mt: 2, mb: 1, color: FLOW_COLORS.ink }}
+    sx={{ fontWeight: 700, fontSize: 14, mt: 2, mb: 1, color: FLOW_COLORS.ink }}
   >
     {children}
   </Typography>

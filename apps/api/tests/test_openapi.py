@@ -67,7 +67,13 @@ def test_polygon_inconsistency_is_discriminated_by_type():
     schemas = json.loads(openapi.render())["components"]["schemas"]
     items = schemas["PolygonInconsistenciesResponse"]["properties"]["inconsistencies"]
     mapping = items["items"]["discriminator"]["mapping"]
-    assert set(mapping) == {"overlap", "invalid_geometry", "empty_polygon"}
+    assert set(mapping) == {
+        "overlap",
+        "invalid_geometry",
+        "empty_polygon",
+        "polygon_with_holes",
+        "point_area_over_limit",
+    }
 
 
 def _schema_refs(node, found):
@@ -81,6 +87,19 @@ def _schema_refs(node, found):
         for value in node:
             _schema_refs(value, found)
     return found
+
+
+def test_upload_fields_are_discriminated_by_kind():
+    document = json.loads(openapi.render())
+    items = document["paths"]["/fields"]["get"]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]["items"]
+    assert items["discriminator"]["propertyName"] == "kind"
+    assert {variant["$ref"].rsplit("/", 1)[-1] for variant in items["oneOf"]} == {
+        "CoreUploadField",
+        "BuiltinUploadField",
+        "CustomUploadField",
+    }
 
 
 def test_response_fields_are_all_required():

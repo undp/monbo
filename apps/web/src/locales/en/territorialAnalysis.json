@@ -1,6 +1,5 @@
 {
   "searchPlaceholder": "Search by polygon or producer",
-  "mapFooter": "{{baselineYear}} baseline compared to {{comparedToYear}} data",
   "uploadDataPage": {
     "loadingText": "Loading the data",
     "recalculatingText": "A layer changed. Recalculating the analysis…",
@@ -8,8 +7,18 @@
     "title": "Territorial analysis",
     "subtitle": "Choose which {{country}} layers to cross your polygons with.",
     "uploadSubtitle": "Upload them however you like. You can combine methods: everything goes into the same list.",
-    "continue": "Continue",
+    "uploadSubtitleEmpty": "Upload already validated polygons to cross them with layers.",
+    "noFarmsToAnalyze": "No polygon can be analyzed: all of them have geometry errors.",
+    "chooseLayers": "Choose layers",
     "analyze": "Analyze",
+    "noLayerReason": "Choose at least one layer.",
+    "discardComments": {
+      "title": "Justifications will be discarded",
+      "description_one": "{{count}} polygon has a justification. A new analysis changes the results it explains, so it will be deleted.",
+      "description_other": "{{count}} polygons have a justification. A new analysis changes the results they explain, so they will be deleted.",
+      "cancel": "Cancel",
+      "confirm": "Analyze and discard"
+    },
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",
@@ -25,11 +34,16 @@
       "unvalidated_other": "You will use {{count}} polygons. They weren't validated.",
       "leftOut_one": "{{ids}} is left out because it didn't pass the validation.",
       "leftOut_other": "{{ids}} are left out because they didn't pass the validation.",
+      "leftOutGeometry_one": "{{ids}} is left out because of a geometry error.",
+      "leftOutGeometry_other": "{{ids}} are left out because of geometry errors.",
+      "unvalidatedGeometry": "Polygons with geometry errors will be left out of the analysis.",
       "idsAndMore_one": "{{ids}} and {{count}} more",
       "idsAndMore_other": "{{ids}} and {{count}} more",
       "valid": "Valid only ({{count}})",
       "all": "All ({{count}})",
-      "seePolygons": "See polygons"
+      "seePolygons": "See polygons",
+      "validateLeftOut_one": "Validate it now",
+      "validateLeftOut_other": "Validate them now"
     },
     "polygonsLabel_one": "polygon",
     "polygonsLabel_other": "polygons",
@@ -45,9 +59,7 @@
     "coverage": "Coverage",
     "source": "Source",
     "resolution": "Resolution",
-    "contentDate": "Content date",
     "updateFrequency": "Update frequency",
-    "publishDate": "Publication date",
     "references": "References",
     "considerations": "Considerations"
   },
@@ -56,11 +68,11 @@
     "uncategorized": "No category"
   },
   "results": {
-    "summaryLabel": "Summary by category",
+    "total": "Total",
+    "noDataCount": "{{value}} no data",
+    "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
-    "okOfTotal": "{{ok}} of {{total}}",
-    "flaggedAndNoData": "{{flagged}} with findings · {{unknown}} no data",
     "title": "Territorial analysis results",
     "subtitle": "{{polygons}} crossed with {{layers}} of {{country}}.",
     "polygonCount_one": "{{count}} polygon",
@@ -72,12 +84,45 @@
     "byPolygonTitle": "Result by polygon and layer",
     "byPolygonSubtitle": "Share of the polygon that falls in each layer.",
     "seeOnMap": "See on the map",
-    "seeTable": "See table"
+    "seeTable": "See table",
+    "comment": {
+      "column": "Justification",
+      "add": "+ Add",
+      "addLabel": "Add a justification to polygon {{id}}",
+      "editLabel": "Edit the justification of polygon {{id}}",
+      "withComment": "With justification",
+      "withoutComment": "Without justification",
+      "modalTitle": "Justification · Polygon {{id}}",
+      "modalSubtitle": "{{producer}} — it goes in this polygon's sheet of the report",
+      "resultsTitle": "Results for this polygon",
+      "fieldLabel": "Justification",
+      "placeholder": "Write your justification here",
+      "helper": "Explain or give context to the result.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Delete justification",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",
-    "tickedOfTotal_other": "{{ticked}} of {{count}} layers"
+    "tickedOfTotal_other": "{{ticked}} of {{count}} layers",
+    "selectAll": "Select all",
+    "clearAll": "Clear all",
+    "selectAllIn": "Select all {{category}} layers",
+    "clearAllIn": "Clear all {{category}} layers"
   },
   "mapLegend": "Layer legend",
-  "mapFilters": "Filter by result"
+  "mapLegendHide": "Hide legend",
+  "mapLegendShow": "Show legend",
+  "layerOpacity": "Layer opacity",
+  "farmDetails": {
+    "title": "Polygon details",
+    "close": "Close details",
+    "document": "Document {{number}}"
+  },
+  "mapFilters": "Filter by result",
+  "footer": {
+    "toReport": "Go to the report"
+  }
 }

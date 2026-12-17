@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 
 # Passkeys of the countries registered by the `country_root` fixture's `register`.
 COUNTRY_PASSKEYS = {
@@ -35,3 +36,36 @@ def write_categories(country, content):
     # A rewrite in the same mtime tick as a cached read must still be seen.
     stat = path.stat()
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+
+
+TODAY = "2026-11-09"
+S1 = "11111111-1111-4111-8111-111111111111"
+S2 = "22222222-2222-4222-8222-222222222222"
+
+
+def event(day, type, outcome="ok", session=None, country="CR", **fields) -> dict:
+    source = "browser" if type.startswith("report") else "server"
+    return {
+        "v": 1,
+        "at": f"{day}T12:00:00Z",
+        "type": type,
+        "outcome": outcome,
+        "source": source,
+        "session": session,
+        "country": country,
+        **fields,
+    }
+
+
+def write_events(usage_dir: Path, events: list[dict], name="r1-1.jsonl") -> Path:
+    by_month: dict[str, list[dict]] = {}
+    for item in events:
+        by_month.setdefault(item["at"][:7], []).append(item)
+    path = usage_dir
+    for month, items in by_month.items():
+        path = usage_dir / month / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as file:
+            for item in items:
+                file.write(json.dumps(item) + "\n")
+    return path

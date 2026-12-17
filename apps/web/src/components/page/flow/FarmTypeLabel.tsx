@@ -21,7 +21,7 @@ export const FarmTypeLabel: React.FC<{ point: boolean }> = ({ point }) => {
         color: FLOW_COLORS.ink2,
       }}
     >
-      <Icon aria-hidden sx={{ fontSize: 17, color: FLOW_COLORS.muted }} />
+      <Icon aria-hidden sx={{ fontSize: 16, color: FLOW_COLORS.muted }} />
       {t(point ? "common:point" : "common:polygon")}
     </Box>
   );

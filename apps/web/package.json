@@ -1,6 +1,6 @@
 {
   "name": "monbo-front",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "packageManager": "pnpm@10.26.1",
   "engines": {
@@ -49,6 +49,7 @@
     "react-i18next": "^17.1.13",
     "react-markdown": "^10.1.0",
     "remark-directive": "^4.0.0",
+    "remark-gfm": "^4.0.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {

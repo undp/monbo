@@ -4,6 +4,7 @@ import { useContext, useEffect } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { DataContext } from "@/context/DataContext";
+import { localizedPath } from "@/utils/languageChange";
 
 interface Props {
   locale: string;
@@ -20,7 +21,7 @@ export const AnalysisOutdatedGuard = ({ locale, children }: Props) => {
 
   useEffect(() => {
     if (analysisOutdated) {
-      router.replace(`/${locale}/territorial-analysis/layers`);
+      router.replace(localizedPath("/territorial-analysis/layers", locale));
     }
   }, [analysisOutdated, locale, router]);
 

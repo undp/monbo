@@ -10,7 +10,7 @@ import { MapsDetailsModal } from "./MapsDetailsModal";
 
 const contextWith = (selectedMaps: MapData[]): DataContextValue =>
   makeDataContext({
-    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps },
+    territorialAnalysisParams: { polygonsSubset: "all", selectedMaps, excludedFarms: [], countryAlerts: [] },
   });
 
 const renderModal = async (selectedMaps: MapData[]) => {
@@ -73,5 +73,52 @@ describe("MapsDetailsModal", () => {
     rerenderWith([first]);
 
     expect(screen.getByText("Fuente ES")).toBeTruthy();
+  });
+
+  it("shows the admin's resolution text whole, and the pixel size only when it is empty", async () => {
+    const text = "30 x 30 metros (correspondiente a la resolución de Landsat)";
+    const { rerenderWith } = await renderModal([makeMap({ id: 1, name: "Uno", pixelSize: 10, resolution: text })]);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText("10 × 10 m")).toBeNull();
+
+    rerenderWith([makeMap({ id: 1, name: "Uno", pixelSize: 10, resolution: " " })]);
+
+    expect(screen.getByText("10 × 10 m")).toBeTruthy();
+  });
+
+  it("shows only what is known of a layer, with the dataset rows as not reported", async () => {
+    const frontier = makeMap({
+      id: 3,
+      name: "Frontera agrícola",
+      alias: "UPRA",
+      coverage: "Colombia",
+      source: "  ",
+      baseline: null,
+      comparedAgainst: null,
+    });
+    await renderModal([frontier]);
+
+    expect(screen.getByText("Cobertura")).toBeTruthy();
+    expect(screen.getByText("Colombia")).toBeTruthy();
+    expect(screen.getByText("Resolución")).toBeTruthy();
+    expect(screen.getByText("30 × 30 m")).toBeTruthy();
+    expect(screen.getByText("Versión del dataset")).toBeTruthy();
+    expect(screen.getByText("Fecha de publicación del dataset")).toBeTruthy();
+    expect(screen.getAllByText("No informada por la fuente")).toHaveLength(2);
+    for (const absent of [
+      "Fuente",
+      "Referencias",
+      "Consideraciones",
+      "Fecha del contenido",
+      "Período de cobertura",
+      "N/D",
+    ])
+      expect(screen.queryByText(absent)).toBeNull();
+  });
+
+  it("shows the release date in the language of the interface", async () => {
+    await renderModal([makeMap({ datasetReleaseDate: "2024-04-15" })]);
+
+    expect(screen.getByText("15 abr 2024")).toBeTruthy();
   });
 });

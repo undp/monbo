@@ -1,39 +1,44 @@
 "use client";
 
-import React, { useContext, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
   CircularProgress,
   Divider,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
 import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { Accept } from "react-dropzone";
 import { useTranslation } from "react-i18next";
 import { DropZone } from "@/components/reusable/DropZone";
+import { ActionModal } from "@/components/reusable/Modals/ActionModal";
+import { RemoveButton } from "@/components/reusable/RemoveButton";
 import { Text } from "@/components/reusable/Text";
-import { sum } from "lodash";
-import { FlowBottomBar } from "@/components/page/flow/FlowBottomBar";
+import { StepFooter } from "@/components/page/flow/StepFooter";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { SummaryStat } from "@/components/page/flow/SummaryStat";
 import {
   FLOW_COLORS,
 } from "@/components/page/flow/flowStyles";
 import { getUploadExamples } from "@/config/uploadExamples";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { getCountryName } from "@/utils/countries";
+import { shapefileExampleUploads } from "@/utils/countryFiles";
+import { AS_TEXT } from "@/utils/asText";
+import { revealElement } from "@/utils/scroll";
 import { notifyUploadErrors } from "@/utils/uploadErrors";
-import {
-  getGeoUploadTemplatePath,
-  getUploadFileTemplatePath,
-} from "@/utils/excel";
 import { EXCEL_ACCEPT, UPLOAD_FILE_ACCEPT } from "@/utils/geoFile";
 import {
   ManualSource,
@@ -41,19 +46,20 @@ import {
   canAttachExcel,
   collectUpload,
   isUploadable,
+  rowCounts,
+  sourceLabel,
   sourceRows,
   uploadSummary,
   uploadSummaryText,
 } from "@/utils/uploadSources";
-import { FarmRowsTable } from "./FarmRowsTable";
 import { DrawArea } from "./DrawArea";
-import { FileNotice } from "./FileNotice";
 import { GeoFileFieldsHelp } from "./GeoFileFieldsHelp";
 import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
-import { HOW_TO_LINK, HowToLink } from "./uploadStepStyles";
+import { SourceBlock, sourceBlockId } from "./SourceBlock";
+import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
 
 const EXCEL_EXTENSIONS = Object.values(EXCEL_ACCEPT).flat().join(",");
@@ -78,6 +84,71 @@ const methodOf = (source: UploadSource): Method => {
   return source.excel ? "geoExcel" : "geoData";
 };
 
+/** Every listed farm of every source but the drawn one being edited. */
+const referenceRowsFor = (
+  sources: UploadSource[],
+  editingKey: string | undefined
+): FarmRow[] =>
+  sources
+    .filter((source) => source.key !== editingKey)
+    .flatMap((source) => sourceRows(source));
+
+/** The line a drop zone shows under its call to action for the last drop. */
+const DropSummary: React.FC<{ text: string; valid: boolean }> = ({ text, valid }) => (
+  <Box
+    role="status"
+    sx={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 0.75,
+      fontSize: 14,
+      fontWeight: 700,
+      wordBreak: "break-word",
+      color: valid ? FLOW_COLORS.ok : FLOW_COLORS.warn,
+    }}
+  >
+    {valid ? (
+      <CheckCircleRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+    ) : (
+      <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+    )}
+    {text}
+  </Box>
+);
+
+/** The line under method 1's drop zone for an Excel without coordinates, with the
+ * button that takes it to method 3. */
+const WithoutCoordinatesLine: React.FC<{
+  name: string;
+  disabled?: boolean;
+  onMove: () => void;
+}> = ({ name, disabled, onMove }) => {
+  const { t } = useTranslation();
+  return (
+    <Box
+      role="status"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexWrap: "wrap",
+        gap: 0.75,
+        fontSize: 14,
+        fontWeight: 700,
+        wordBreak: "break-word",
+        color: FLOW_COLORS.warn,
+      }}
+    >
+      <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 20 }} />
+      {t("common:farmsUpload:cards:excel:withoutCoordinates", { name, ...AS_TEXT })}
+      <Button size="small" variant="text" disabled={disabled} onClick={onMove}>
+        {t("common:farmsUpload:cards:excel:useInGeoExcel")}
+      </Button>
+    </Box>
+  );
+};
+
 interface FarmsUploadStepProps {
   upload: UploadSourcesState;
   country: string | null;
@@ -86,17 +157,11 @@ interface FarmsUploadStepProps {
   onSubmit: (rows: FarmRow[]) => void;
   disabled?: boolean;
   /**
-   * "page": the methods and the list as two cards, and a bar at the bottom with
+   * "page": the methods and the list as two cards, and the step footer with
    * the counts and the button (both stages' upload pages). "embedded": all of it
    * inside the card of a page that has its own bar.
    */
   variant?: "page" | "embedded";
-  /**
-   * Keep the bottom bar when the list is emptied: farms were loaded from it, and
-   * an emptied list must not look confirmed. The button stays off until the list
-   * has a farm again.
-   */
-  keepBar?: boolean;
 }
 
 /**
@@ -112,11 +177,22 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   onSubmit,
   disabled,
   variant = "embedded",
-  keepBar = false,
 }) => {
   const { t, i18n } = useTranslation();
   const { openSnackbar } = useContext(SnackbarContext);
-  const [method, setMethod] = useState<Method>("excel");
+  const { fields } = useUploadFields();
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  // On a phone the owner is likely on the farm: drawing comes first
+  const methods = isPhone
+    ? [...METHODS].sort(
+        (a, b) => Number(b.key === "manual") - Number(a.key === "manual")
+      )
+    : METHODS;
+  // Until the user chooses or uses one, the first one shown; then it survives a
+  // change of width
+  const [chosen, setMethod] = useState<Method | null>(null);
+  const method = chosen ?? methods[0].key;
   const [manualFarm, setManualFarm] = useState<{
     open: boolean;
     editing: ManualSource | null;
@@ -125,20 +201,48 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   // Option 3: its two files, until both are there
   const [pairGeo, setPairGeo] = useState<File | null>(null);
   const [pairExcel, setPairExcel] = useState<File | null>(null);
+  // The files the last drop listed, and the method that got them
+  const [lastDrop, setLastDrop] = useState<{ method: Method; keys: string[] } | null>(
+    null
+  );
+  // The Excel files without coordinates the last drop on method 1 left out
+  const [excelWithoutCoordinates, setExcelWithoutCoordinates] = useState<File[]>([]);
+  const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
+  // The lines belong to the country they were read for
+  const [linesCountry, setLinesCountry] = useState(country);
+  if (linesCountry !== country) {
+    setLinesCountry(country);
+    setExcelWithoutCoordinates([]);
+  }
   const excelInput = useRef<HTMLInputElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const attachingTo = useRef<UploadSource | null>(null);
 
   const { sources, reading, addGeoFileWithExcel } = upload;
   const summary = uploadSummary(sources);
   const canSubmit =
     !disabled && !reading && sources.length > 0 && sources.every(isUploadable);
+  const footerReason =
+    sources.length === 0 && !reading
+      ? t("common:farmsUpload:summary:emptyReason")
+      : summary.sourcesWithProblems > 0
+        ? t("common:farmsUpload:summary:sourcesWithProblems", {
+            count: summary.sourcesWithProblems,
+          })
+        : null;
   const examples = getUploadExamples(i18n.language);
-  const loadedByMethod = (key: Method) =>
-    sum(
-      sources
-        .filter((source) => methodOf(source) === key)
-        .map((source) => sourceRows(source).length)
-    );
+  const shapefileUploads = fields !== null && shapefileExampleUploads(fields);
+  const shapefileNote =
+    fields !== null && !shapefileUploads
+      ? t("common:farmsUpload:cards:geoData:shapefileExampleHidden", {
+          country: country
+            ? (getCountryName(country, i18n.language === "en" ? "en" : "es") ??
+              country)
+            : "",
+        })
+      : undefined;
+  const countsByMethod = (key: Method) =>
+    rowCounts(sources.filter((source) => methodOf(source) === key));
   const dropTexts = {
     inactiveDragzoneCallToAction: t("common:farmsUpload:dropTitle"),
     activeDragzoneCallToAction: t("common:farmsUpload:dropzoneActive"),
@@ -146,18 +250,55 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     buttonText: t("common:farmsUpload:browse"),
   };
 
+  const remember = (key: Method) => (keys: string[]) => {
+    if (keys.length > 0) setLastDrop({ method: key, keys });
+  };
+
+  // Once the drop is read and its blocks are drawn, the page goes to the first one
+  useEffect(() => {
+    if (!lastDrop) return;
+    const block = document.getElementById(sourceBlockId(lastDrop.keys[0]));
+    if (block) revealElement(block);
+  }, [lastDrop]);
+
+  const dropSummary = (key: Method): React.ReactNode => {
+    if (lastDrop?.method !== key) return null;
+    const dropped = sources.filter((source) => lastDrop.keys.includes(source.key));
+    if (dropped.length === 0) return null;
+    const { listed, valid } = rowCounts(dropped);
+    const text = [
+      dropped.length === 1
+        ? sourceLabel(dropped[0], t)
+        : t("common:farmsUpload:fileCount", { count: dropped.length }),
+      valid === listed
+        ? t("common:farmsUpload:farmCount", { count: listed })
+        : t("common:farmsUpload:validOfLoaded", { valid, count: listed }),
+    ].join(" · ");
+    return <DropSummary text={text} valid={valid === listed} />;
+  };
+
   /** Option 3: once both files are there, they go to the list as one source. */
   const choosePairFile = (kind: "geo" | "excel", file: File | null) => {
     const geo = kind === "geo" ? file : pairGeo;
     const excel = kind === "excel" ? file : pairExcel;
     if (geo && excel) {
-      addGeoFileWithExcel(geo, excel);
+      void addGeoFileWithExcel(geo, excel).then(remember("geoExcel"));
       setPairGeo(null);
       setPairExcel(null);
       return;
     }
     setPairGeo(geo);
     setPairExcel(excel);
+  };
+
+  /** Takes an Excel without coordinates from method 1 to method 3's Excel zone. */
+  const moveToGeoExcel = (moved: File) => {
+    setExcelWithoutCoordinates((current) => current.filter((item) => item !== moved));
+    setMethod("geoExcel");
+    groupRef.current
+      ?.querySelectorAll<HTMLElement>('[role="radio"]')
+      [methods.findIndex(({ key }) => key === "geoExcel")]?.focus();
+    choosePairFile("excel", moved);
   };
 
   const submit = () => {
@@ -183,42 +324,67 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const links: Record<Method, HowToLink[]> = {
     excel: [
-      { label: t("common:farmsUpload:cards:template"), href: getUploadFileTemplatePath(i18n.language), template: true },
-      { label: t("common:farmsUpload:cards:example"), href: examples.excel },
+      { label: t("common:farmsUpload:cards:template"), file: "template" },
+      { label: t("common:farmsUpload:cards:example"), file: "example" },
     ],
     geoData: [
-      { label: t("common:farmsUpload:cards:exampleGeojson"), href: examples.geojson },
-      { label: t("common:farmsUpload:cards:exampleShapefile"), href: examples.shapefile },
+      { label: t("common:farmsUpload:cards:exampleGeojson"), file: "exampleGeojson" },
+      ...(shapefileUploads
+        ? [
+            {
+              label: t("common:farmsUpload:cards:exampleShapefile"),
+              href: examples.shapefile,
+            },
+          ]
+        : []),
     ],
     geoExcel: [
-      { label: t("common:farmsUpload:cards:template"), href: getGeoUploadTemplatePath(i18n.language), template: true },
+      { label: t("common:farmsUpload:cards:template"), file: "templateGeo" },
       { label: t("common:farmsUpload:cards:exampleKml"), href: examples.kml },
-      { label: t("common:farmsUpload:cards:exampleExcel"), href: examples.geoExcel },
+      { label: t("common:farmsUpload:cards:exampleExcel"), file: "exampleGeo" },
     ],
     manual: [],
   };
 
   const controls: Record<Method, React.ReactNode> = {
     excel: (
-      <DropZone
-        appearance="flow"
-        multiple
-        disabled={disabled}
-        onDrop={upload.addExcelFiles}
-        accept={EXCEL_ACCEPT}
-        invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
-        texts={{
-          ...dropTexts,
-          allowedExtensions: t("common:farmsUpload:cards:excel:extensions"),
-        }}
-      />
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flexGrow: 1 }}>
+        <DropZone
+          appearance="flow"
+          multiple
+          disabled={disabled}
+          onDrop={(files) => {
+            setMethod("excel");
+            void upload.addExcelFiles(files).then(({ added, withoutCoordinates }) => {
+              remember("excel")(added);
+              setExcelWithoutCoordinates(withoutCoordinates);
+            });
+          }}
+          summary={dropSummary("excel")}
+          accept={EXCEL_ACCEPT}
+          invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
+          texts={{
+            ...dropTexts,
+            allowedExtensions: t("common:farmsUpload:cards:excel:extensions"),
+          }}
+        />
+        {excelWithoutCoordinates.map((file, index) => (
+          <WithoutCoordinatesLine
+            key={index}
+            name={file.name}
+            disabled={disabled}
+            onMove={() => moveToGeoExcel(file)}
+          />
+        ))}
+      </Box>
     ),
     geoData: (
       <DropZone
         appearance="flow"
         multiple
         disabled={disabled}
-        onDrop={upload.addGeoFiles}
+        onDrop={(files) => void upload.addGeoFiles(files).then(remember("geoData"))}
+        summary={dropSummary("geoData")}
         accept={GEO_ACCEPT}
         invalidTypeMessage={t("common:farmsUpload:cards:geoData:wrongType")}
         texts={{
@@ -256,7 +422,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             invalidTypeMessage={t("common:farmsUpload:cards:geoExcel:wrongExcelType")}
           />
         </Box>
-        {(pairGeo || pairExcel) && (
+        {pairGeo || pairExcel ? (
           <Text variant="body2" color="secondary">
             {t(
               pairGeo
@@ -264,25 +430,47 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
                 : "common:farmsUpload:cards:geoExcel:waitingGeo"
             )}
           </Text>
+        ) : (
+          dropSummary("geoExcel")
         )}
       </Box>
     ),
     manual: (
       <DrawArea
         disabled={disabled}
-        onClick={() => setManualFarm({ open: true, editing: null })}
+        onClick={() => {
+          setMethod("manual");
+          setManualFarm({ open: true, editing: null });
+        }}
       />
     ),
   };
 
-  const current = METHODS.find(({ key }) => key === method) ?? METHODS[0];
+  const current = methods.find(({ key }) => key === method) ?? methods[0];
   const methodKey = `common:farmsUpload:cards:${method}`;
+
+  const handleMethodKeyDown = (event: React.KeyboardEvent) => {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const index = methods.findIndex(({ key }) => key === method);
+    const next = (index + step + methods.length) % methods.length;
+    setMethod(methods[next].key);
+    groupRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+  };
 
   const picker = (
     <Box sx={{ opacity: disabled ? 0.5 : 1 }}>
       <Box
-        role="group"
+        ref={groupRef}
+        role="radiogroup"
         aria-label={t("common:farmsUpload:methodsTitle")}
+        onKeyDown={handleMethodKeyDown}
         sx={{
           display: "grid",
           gap: 1.5,
@@ -293,17 +481,21 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           },
         }}
       >
-        {METHODS.map(({ key, icon }) => (
-          <MethodButton
-            key={key}
-            icon={icon}
-            title={t(`common:farmsUpload:cards:${key}:title`)}
-            description={t(`common:farmsUpload:cards:${key}:when`)}
-            loaded={loadedByMethod(key)}
-            selected={key === method}
-            onClick={() => setMethod(key)}
-          />
-        ))}
+        {methods.map(({ key, icon }) => {
+          const counts = countsByMethod(key);
+          return (
+            <MethodButton
+              key={key}
+              icon={icon}
+              title={t(`common:farmsUpload:cards:${key}:title`)}
+              description={t(`common:farmsUpload:cards:${key}:when`)}
+              loaded={counts.listed}
+              valid={counts.valid}
+              selected={key === method}
+              onClick={() => setMethod(key)}
+            />
+          );
+        })}
       </Box>
       <Box
         sx={{
@@ -322,6 +514,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
             t(`${methodKey}:steps:${index + 1}`)
           )}
           links={links[method]}
+          note={method === "geoData" ? shapefileNote : undefined}
           onFieldsHelp={method === "geoData" ? () => setFieldsHelpOpen(true) : undefined}
         />
         <Box sx={{ display: "flex", minWidth: 0 }}>{controls[method]}</Box>
@@ -329,22 +522,31 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     </Box>
   );
 
+  const removeEverything = () => {
+    setExcelWithoutCoordinates([]);
+    upload.removeAll();
+  };
+
+  const askRemoveAll = () =>
+    sources.length > 1 ? setConfirmRemoveAll(true) : removeEverything();
+
   const removeAll =
     sources.length > 0 ? (
-      <Box
-        component="button"
-        type="button"
-        onClick={upload.removeAll}
-        sx={HOW_TO_LINK}
-      >
+      <RemoveButton onClick={askRemoveAll}>
         {t("common:farmsUpload:removeAll")}
-      </Box>
+      </RemoveButton>
     ) : null;
 
   const fileSources = sources.filter(
     (source): source is Exclude<UploadSource, ManualSource> =>
       source.kind !== "manual"
   );
+
+  const drawnSources = sources.filter(
+    (source): source is ManualSource => source.kind === "manual"
+  );
+  const editManual = (source: ManualSource) =>
+    setManualFarm({ open: true, editing: source });
 
   const list =
     sources.length === 0 && !reading ? (
@@ -361,22 +563,27 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         {t("common:farmsUpload:emptyHint")}
       </Box>
     ) : (
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {fileSources.map((source) => (
-          <FileNotice
+          <SourceBlock
             key={source.key}
+            kind="file"
             source={source}
             onRemove={() => upload.remove(source)}
-            onShowErrors={() => upload.notifyErrors(source)}
             onAttachExcel={() => chooseExcelFor(source)}
             onDetachExcel={() => canAttachExcel(source) && upload.detach(source)}
+            onRemoveRow={upload.removeRow}
+            onEdit={editManual}
           />
         ))}
-        <FarmRowsTable
-          sources={sources}
-          onRemoveRow={upload.removeRow}
-          onEdit={(source) => setManualFarm({ open: true, editing: source })}
-        />
+        {drawnSources.length > 0 && (
+          <SourceBlock
+            kind="drawn"
+            sources={drawnSources}
+            onRemoveRow={upload.removeRow}
+            onEdit={editManual}
+          />
+        )}
         {reading && (
           <Box
             role="status"
@@ -413,11 +620,39 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         open={fieldsHelpOpen}
         onClose={() => setFieldsHelpOpen(false)}
       />
+      <ActionModal
+        maxWidth="sm"
+        icon={<WarningAmberRoundedIcon />}
+        tone="warn"
+        isOpen={confirmRemoveAll}
+        handleClose={() => setConfirmRemoveAll(false)}
+        title={t("common:farmsUpload:removeAllConfirm:title")}
+        description={t("common:farmsUpload:removeAllConfirm:description", {
+          count: sources.length,
+        })}
+        actions={[
+          {
+            title: t("common:farmsUpload:removeAllConfirm:cancel"),
+            handler: () => setConfirmRemoveAll(false),
+            variant: "outlined",
+          },
+          {
+            title: t("common:farmsUpload:removeAllConfirm:confirm"),
+            handler: () => {
+              setConfirmRemoveAll(false);
+              removeEverything();
+            },
+            variant: "contained",
+            color: "error",
+          },
+        ]}
+      />
       {manualFarm.open && (
         <ManualFarmModal
           open={manualFarm.open}
           country={country}
           initialRow={manualFarm.editing?.row ?? null}
+          referenceRows={referenceRowsFor(sources, manualFarm.editing?.key)}
           onCancel={() => setManualFarm({ open: false, editing: null })}
           onSave={(row) => {
             upload.saveManual(row, manualFarm.editing?.key);
@@ -446,47 +681,34 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         >
           {list}
         </FlowSection>
-        {(sources.length > 0 || reading || keepBar) && (
-          <FlowBottomBar
-            action={
-              <Button
-                variant="contained"
-                onClick={submit}
-                disabled={!canSubmit}
-                endIcon={<ArrowForwardRoundedIcon />}
-              >
-                {submitLabel}
-              </Button>
-            }
-          >
-            <SummaryStat
-              icon={<PentagonOutlinedIcon fontSize="small" />}
-              count={summary.polygons}
-              label={t("common:farmsUpload:summary:polygonsLabel", {
-                count: summary.polygons,
-              })}
-            />
-            <SummaryStat
-              icon={<PlaceOutlinedIcon fontSize="small" />}
-              count={summary.points}
-              label={t("common:farmsUpload:summary:pointsLabel", {
-                count: summary.points,
-              })}
-            />
-            {sources.length === 0 && !reading && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
-                {t("common:farmsUpload:summary:emptyList")}
-              </Box>
-            )}
-            {summary.sourcesWithProblems > 0 && (
-              <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.warn }}>
-                {t("common:farmsUpload:summary:sourcesWithProblems", {
-                  count: summary.sourcesWithProblems,
+        <StepFooter
+          label={t("flow:stepFooter.label")}
+          counters={
+            <>
+              <SummaryStat
+                icon={<PentagonOutlinedIcon fontSize="small" />}
+                count={summary.polygons}
+                label={t("common:farmsUpload:summary:polygonsLabel", {
+                  count: summary.polygons,
                 })}
-              </Box>
-            )}
-          </FlowBottomBar>
-        )}
+              />
+              <SummaryStat
+                icon={<PlaceOutlinedIcon fontSize="small" />}
+                count={summary.points}
+                label={t("common:farmsUpload:summary:pointsLabel", {
+                  count: summary.points,
+                })}
+              />
+            </>
+          }
+          reason={footerReason}
+          primary={{
+            label: submitLabel,
+            onClick: submit,
+            disabled: !canSubmit,
+            icon: "forward",
+          }}
+        />
         {hidden}
       </>
     );

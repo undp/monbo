@@ -83,16 +83,16 @@ export const ZipProgress: React.FC<ZipProgressProps> = ({
         >
           <Box
             component="span"
-            sx={{ fontFamily: HEADING_FONT, fontSize: 26, fontWeight: 700, color: FLOW_COLORS.ink }}
+            sx={{ fontFamily: HEADING_FONT, fontSize: 28, fontWeight: 700, color: FLOW_COLORS.ink }}
           >
             {`${percent}%`}
           </Box>
         </Box>
       </Box>
-      <Box component="p" sx={{ margin: 0, fontSize: 15, color: FLOW_COLORS.ink }}>
+      <Box component="p" sx={{ margin: 0, fontSize: 14, color: FLOW_COLORS.ink }}>
         {t("reportGeneration:zipProgress:count", { done, total })}
       </Box>
-      <Box component="p" sx={{ margin: 0, fontSize: 13.5, color: FLOW_COLORS.ink2 }}>
+      <Box component="p" sx={{ margin: 0, fontSize: 14, color: FLOW_COLORS.ink2 }}>
         {t("reportGeneration:zipProgress:hint")}
       </Box>
       <Button variant="outlined" onClick={onCancel}>

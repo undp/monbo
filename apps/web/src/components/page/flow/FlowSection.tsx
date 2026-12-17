@@ -47,7 +47,7 @@ export const FlowSection: React.FC<Props> = ({
           sx={{
             margin: 0,
             fontFamily: HEADING_FONT,
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: 700,
             lineHeight: 1.2,
             letterSpacing: "-0.015em",
@@ -59,7 +59,7 @@ export const FlowSection: React.FC<Props> = ({
         {subtitle && (
           <Box
             component="p"
-            sx={{ margin: 0, fontSize: 13.5, color: FLOW_COLORS.muted }}
+            sx={{ margin: 0, fontSize: 14, color: FLOW_COLORS.muted }}
           >
             {subtitle}
           </Box>

@@ -1,10 +1,10 @@
 // Records public/images/manual-farm-drawing-{es,en}.gif, the "How to draw" animation
 // of the manual farm modal: clicks on the satellite map add the vertices, "Close
-// polygon" closes it, and a vertex is dragged; then "Add hole" draws a hole inside
-// the farm, and "Add part" a second plot beside it. It drives the real modal with
-// Playwright, saves a screenshot of the map and its buttons per frame, and
-// record-drawing-gif.py assembles them with Pillow (with a drawn cursor: headless
-// screenshots have none). Re-run it when the modal's look changes.
+// polygon" closes it, and a vertex is dragged; then "Add part" draws a second plot
+// beside it. It drives the real modal with Playwright, saves a screenshot of the map
+// and its buttons per frame, and record-drawing-gif.py assembles them with Pillow
+// (with a drawn cursor: headless screenshots have none). Re-run it when the modal's
+// look changes.
 //
 // It needs:
 // - the app running with a Google Maps key (the API isn't used), e.g. from the repo
@@ -47,13 +47,7 @@ const VERTICES = [
 ];
 // The vertex dragged once the polygon is closed, and where to
 const DRAG = { vertex: 2, to: [92, 52] };
-// A hole inside the polygon, and a second part beside it
-const HOLE = [
-  [-90, -50],
-  [-10, -55],
-  [0, 10],
-  [-80, 20],
-];
+// A second part beside the polygon
 const PART = [
   [160, -80],
   [300, -70],
@@ -183,8 +177,6 @@ const record = async (browser, language, framesDir) => {
   await page.waitForTimeout(300);
   await frame({ kind: "arrow", duration: 900 });
 
-  await press(actions.addHole, 500);
-  await drawRing(HOLE);
   await press(actions.addPart, 500);
   await drawRing(PART);
   await moveTo(onMap([120, 160]), "crosshair");

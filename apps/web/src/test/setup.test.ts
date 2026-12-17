@@ -6,6 +6,7 @@ import {
   setRuntimeConfig,
 } from "@/config/runtime";
 import { router } from "./navigation";
+import { makeRuntimeConfig } from "@/test/factories";
 
 // The shared setup itself: if these fail, every other test is suspect.
 
@@ -19,10 +20,10 @@ describe("test setup", () => {
   });
 
   it("loads a runtime config for one test…", () => {
-    setRuntimeConfig({
+    setRuntimeConfig(makeRuntimeConfig({
       deforestationThresholdPercentage: 1,
       overlapThresholdPercentage: 1,
-    });
+    }));
     expect(getDeforestationThreshold()).toBe(1);
   });
 

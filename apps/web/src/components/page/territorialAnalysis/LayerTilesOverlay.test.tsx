@@ -2,13 +2,14 @@ import { render } from "@testing-library/react";
 import { GoogleMapsContext } from "@vis.gl/react-google-maps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext } from "@/context/DataContext";
-import { makeMap } from "@/test/factories";
+import { makeCategory, makeFrontierCategory, makeMap } from "@/test/factories";
 import { makeDataContext } from "@/test/renderWithData";
 import { LayerTilesOverlay } from "./LayerTilesOverlay";
 
 /** Stand-in for google.maps.ImageMapType: keeps the options it was built with. */
 class FakeImageMapType {
   options: google.maps.ImageMapTypeOptions;
+  setOpacity = vi.fn();
   constructor(options: google.maps.ImageMapTypeOptions) {
     this.options = options;
   }
@@ -39,18 +40,26 @@ const mapWith = (overlayMapTypes: object) =>
   ({ overlayMapTypes }) as unknown as google.maps.Map;
 
 /** The overlay for layer 7 of Colombia at `version`, on `map`. */
-const overlayOn = (map: google.maps.Map, version: number) => {
+const overlayOn = (
+  map: google.maps.Map,
+  version: number,
+  opacity?: number,
+  categories = [makeCategory()]
+) => {
   const context = makeDataContext({
     selectedCountry: "CO",
+    availableCategories: categories,
     territorialAnalysisParams: {
       polygonsSubset: "all",
-      selectedMaps: [makeMap({ id: 7, version })],
+      excludedFarms: [],
+      countryAlerts: [],
+      selectedMaps: [makeMap({ id: 7, version, categoryId: categories[0].id })],
     },
   });
   return (
     <DataContext.Provider value={context}>
       <GoogleMapsContext.Provider value={{ map }}>
-        <LayerTilesOverlay />
+        <LayerTilesOverlay opacity={opacity} />
       </GoogleMapsContext.Provider>
     </DataContext.Provider>
   );
@@ -78,6 +87,39 @@ describe("LayerTilesOverlay", () => {
     unmount();
 
     expect(overlays).toHaveLength(0);
+  });
+
+  it("asks for a required layer's tiles with its polarity, and for the others' without", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    const map = mapWith(overlayMapTypes);
+    const tile = () =>
+      overlays[0].options.getTileUrl?.({ x: 1, y: 2 } as google.maps.Point, 12);
+    const { rerender } = render(overlayOn(map, 3));
+    expect(tile()).toMatch(/\.png\?v=3$/);
+
+    rerender(overlayOn(map, 3, undefined, [makeFrontierCategory()]));
+    expect(overlays).toHaveLength(1);
+    expect(tile()).toMatch(/\.png\?v=3&p=required$/);
+  });
+
+  it("draws the tiles at half opacity by default", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    render(overlayOn(mapWith(overlayMapTypes), 3));
+
+    expect(overlays[0].options.opacity).toBe(0.5);
+  });
+
+  it("changes the opacity of the same overlay without rebuilding it", () => {
+    const { overlays, overlayMapTypes } = workingOverlays();
+    const map = mapWith(overlayMapTypes);
+    const { rerender } = render(overlayOn(map, 3));
+    const first = overlays[0];
+
+    rerender(overlayOn(map, 3, 0.8));
+
+    expect(overlays).toHaveLength(1);
+    expect(overlays[0]).toBe(first);
+    expect(first.setOpacity).toHaveBeenCalledWith(0.8);
   });
 
   it("replaces the overlay when the layer changes", () => {

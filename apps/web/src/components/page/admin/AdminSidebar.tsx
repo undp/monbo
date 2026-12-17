@@ -25,13 +25,12 @@ const ITEM = {
   width: "100%",
   padding: "10px 14px",
   borderRadius: "10px",
-  fontSize: 15,
+  fontSize: 14,
   fontWeight: 500,
   color: FLOW_COLORS.ink,
   textDecoration: "none",
   justifyContent: "flex-start",
   "&:hover": { backgroundColor: FLOW_COLORS.blue25 },
-  "&:focus-visible": { outline: `2px solid ${FLOW_COLORS.blue}`, outlineOffset: 2 },
 } as const;
 
 /**
@@ -86,7 +85,7 @@ export const AdminSidebar: React.FC = () => {
             gap: 1,
             marginTop: 0.5,
             fontFamily: HEADING_FONT,
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 700,
           }}
         >

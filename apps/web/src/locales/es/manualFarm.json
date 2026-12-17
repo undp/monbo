@@ -1,8 +1,8 @@
 {
-  "addTitle": "Agregar finca manualmente",
-  "editTitle": "Editar finca",
-  "addSubtitle": "Dibuja la finca en el mapa satelital y completa sus datos de producción.",
-  "editSubtitle": "Ajusta el dibujo de la finca o sus datos de producción.",
+  "addTitle": "Agregar parcela manualmente",
+  "editTitle": "Editar parcela",
+  "addSubtitle": "Dibuja la parcela en el mapa satelital y completa sus datos de producción.",
+  "editSubtitle": "Ajusta el dibujo de la parcela o sus datos de producción.",
   "close": "Cerrar",
   "geometry": {
     "label": "Dibujar",
@@ -11,22 +11,20 @@
   },
   "instructions": {
     "polygon": "Haz clic en el mapa para marcar cada vértice, o escribe su latitud y longitud y presiona «Agregar punto». Termina con «Cerrar polígono» o con un clic en el primer vértice.",
-    "polygonClosed": "Arrastra un vértice para moverlo o el punto medio de un borde para agregar uno. Para borrar un vértice, haz clic derecho sobre él, o selecciónalo y usa «Borrar vértice». Usa «Agregar parte» para otro lote de la finca y «Agregar hueco» para dejar fuera una zona.",
-    "point": "Haz clic en el mapa para ubicar la finca, o escribe su latitud y longitud y presiona «Agregar punto». El círculo tiene la superficie indicada y puedes arrastrarlo.",
-    "newPart": "Dibuja la nueva parte fuera de las otras, o dentro de un hueco: haz clic en cada vértice y termina con «Cerrar polígono».",
-    "newHole": "Dibuja el hueco dentro de una parte, sin tocar su borde: haz clic en cada vértice y termina con «Cerrar polígono»."
+    "polygonClosed": "Arrastra un vértice para moverlo o el punto medio de un borde para agregar uno. Para borrar un vértice, haz clic derecho sobre él, o selecciónalo y usa «Borrar vértice». Usa «Agregar parte» para otro lote de la parcela.",
+    "point": "Haz clic en el mapa para ubicar la parcela, o escribe su latitud y longitud y presiona «Agregar punto». El círculo tiene la superficie indicada y puedes arrastrarlo.",
+    "newPart": "Dibuja la nueva parte fuera de las otras: haz clic en cada vértice y termina con «Cerrar polígono»."
   },
   "howTo": {
     "button": "¿Cómo dibujar?",
-    "title": "Cómo dibujar la finca",
-    "alt": "Animación: se hace clic en el mapa satelital para marcar cada vértice de la finca, luego en «Cerrar polígono», y se arrastra un vértice para ajustar el borde. Después se agrega un hueco dentro de la finca y una segunda parte al lado.",
+    "title": "Cómo dibujar la parcela",
+    "alt": "Animación: se hace clic en el mapa satelital para marcar cada vértice de la parcela, luego en «Cerrar polígono», y se arrastra un vértice para ajustar el borde. Después se agrega una segunda parte al lado.",
     "steps": {
-      "1": "Escribe la latitud y longitud de la finca y presiona «Ir», o mueve el mapa hasta ella.",
-      "2": "Haz clic en el mapa para marcar cada vértice del borde de la finca. Si conoces sus coordenadas, escríbelas y presiona «Agregar punto».",
+      "1": "Presiona «Mi ubicación» si estás en la parcela, escribe su latitud y longitud y presiona «Ir», o mueve el mapa hasta ella.",
+      "2": "Haz clic en el mapa para marcar cada vértice del borde de la parcela. Si conoces sus coordenadas, escríbelas y presiona «Agregar punto».",
       "3": "Presiona «Cerrar polígono», o haz clic en el primer vértice.",
       "4": "Para ajustar el borde, arrastra un vértice; para borrarlo, haz clic derecho sobre él.",
-      "5": "Para dejar fuera una zona (una casa, un río), presiona «Agregar hueco» y dibújala dentro de la finca, sin tocar su borde.",
-      "6": "Si la finca tiene otro lote, presiona «Agregar parte» y dibújalo aparte."
+      "5": "Si la parcela tiene otro lote, presiona «Agregar parte» y dibújalo aparte."
     }
   },
   "actions": {
@@ -41,13 +39,9 @@
     "add": "Agregar",
     "save": "Guardar",
     "addPart": "Agregar parte",
-    "addHole": "Agregar hueco",
     "deletePart": "Borrar parte",
-    "deleteHole": "Borrar hueco",
-    "discard": {
-      "part": "Descartar parte",
-      "hole": "Descartar hueco"
-    }
+    "finishHint": "Un polígono necesita al menos {{min}} vértices ({{count}} de {{min}})",
+    "discardPart": "Descartar parte"
   },
   "goTo": {
     "title": "Ir a coordenadas",
@@ -56,39 +50,44 @@
     "invalid": "Usa una latitud entre -90 y 90 y una longitud entre -180 y 180."
   },
   "coordinates": {
-    "polygonTitle": "Vértices de la finca ({{count}})",
+    "polygonTitle": "Vértices de la parcela ({{count}})",
     "pointTitle": "Centro del punto",
     "number": "N°",
     "selectHint": "Haz clic en una fila para seleccionar ese vértice.",
     "part": "Parte {{number}}",
-    "hole": "Parte {{part}} · Hueco {{number}}",
-    "newHole": "Hueco nuevo"
+    "hole": "Parte {{part}} · Hueco {{number}}"
   },
   "drawingErrors": {
     "crossing": "Ese vértice haría que los bordes del polígono se crucen.",
     "minVertices": "El polígono necesita al menos 3 vértices.",
     "cannotClose": "Al cerrarlo, los bordes del polígono se cruzarían. Mueve o borra un vértice.",
-    "ringsTouch": "Los bordes no pueden tocarse ni cruzarse: cada hueco debe quedar dentro de su parte sin tocar el borde, y cada parte separada de las otras.",
-    "holeOutside": "El hueco debe quedar dentro de una parte de la finca, sin tocar su borde.",
+    "ringsTouch": "Los bordes no pueden tocarse ni cruzarse: cada parte debe quedar separada de las otras.",
+    "holeOutside": "El hueco debe quedar dentro de una parte de la parcela, sin tocar su borde.",
     "holeInHole": "Un hueco no puede quedar dentro de otro hueco. Para un lote dentro de un hueco, usa «Agregar parte».",
-    "partOverlaps": "Una parte no puede quedar encima de otra. Sí puede quedar dentro de un hueco.",
-    "lastPart": "La finca necesita al menos una parte. Para empezar de nuevo, usa «Empezar de nuevo»."
+    "partOverlaps": "Una parte no puede quedar encima de otra.",
+    "lastPart": "La parcela necesita al menos una parte. Para empezar de nuevo, usa «Empezar de nuevo»."
   },
   "notEditable": {
-    "format": "Esta finca no tiene coordenadas GeoJSON: dibújala de nuevo para cambiar su geometría.",
-    "invalid": "No se pudo leer la geometría de esta finca: dibújala de nuevo."
+    "format": "Esta parcela no tiene coordenadas GeoJSON: dibújala de nuevo para cambiar su geometría.",
+    "invalid": "No se pudo leer la geometría de esta parcela: dibújala de nuevo."
   },
-  "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la finca.",
-  "openRing": {
-    "part": "Cierra o descarta la parte para agregar la finca.",
-    "hole": "Cierra o descarta el hueco para agregar la finca."
+  "myLocation": {
+    "button": "Mi ubicación",
+    "locating": "Buscando tu ubicación… Si el navegador te pide permiso, acéptalo: se usa solo para centrar el mapa. Monbo no la recibe ni la guarda.",
+    "found": "Estás cerca de la marca azul (precisión ± {{accuracy}}). La marca no es parte de la parcela: dibújala sobre la imagen.",
+    "denied": "El navegador no tiene permiso para usar tu ubicación. Actívalo en la configuración del navegador o del teléfono y prueba de nuevo, o mueve el mapa hasta tu parcela.",
+    "unavailable": "No pudimos obtener tu ubicación. Prueba de nuevo al aire libre, o mueve el mapa hasta tu parcela."
   },
+  "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la parcela.",
+  "openRing": "Cierra o descarta la parte para agregar la parcela.",
+  "missingFields": "Faltan datos: {{fields}}.",
   "fields": {
     "mandatoryTitle": "Datos de producción",
     "optionalTitle": "Opcionales",
     "id": "ID",
     "producerName": "Nombre productor",
-    "productionDate": "Fecha producción",
+    "productionDate": "Fecha producción (inicio)",
+    "productionDateEnd": "Fecha producción (fin, solo si es un rango)",
     "productionQuantity": "Cantidad producción",
     "productionQuantityUnit": "Unidad cantidad producción",
     "cropType": "Tipo de cultivo",
@@ -97,12 +96,32 @@
     "association": "Asociación",
     "documents": "Documentos",
     "documentName": "Nombre documento {{number}}",
-    "documentUrl": "Enlace documento {{number}}"
+    "documentUrl": "Enlace documento {{number}}",
+    "unitOptions": {
+      "kg": "kg (kilogramos)",
+      "t": "t (toneladas)",
+      "qq": "qq (quintales)",
+      "other": "Otra"
+    },
+    "otherUnit": "Otra unidad"
   },
   "fieldErrors": {
     "required": "Dato obligatorio",
     "number": "Escribe un número, por ejemplo 1.200,5",
     "positive": "Debe ser mayor que 0",
-    "url": "Escribe un enlace que empiece con http:// o https://"
+    "url": "Escribe un enlace que empiece con http:// o https://",
+    "beforeStart": "No puede ser anterior a la fecha de inicio",
+    "date": "Escribe una fecha válida",
+    "tooLong": "Máximo {{max}} caracteres",
+    "documentsRequired": "Agrega al menos un documento con su enlace"
+  },
+  "crops": {
+    "cocoa": "Cacao",
+    "coffee": "Café",
+    "oilPalm": "Palma aceitera",
+    "soy": "Soya",
+    "rubber": "Caucho",
+    "wood": "Madera",
+    "cattle": "Ganado"
   }
 }

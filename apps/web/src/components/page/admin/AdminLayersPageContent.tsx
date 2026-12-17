@@ -17,9 +17,11 @@ import AddIcon from "@mui/icons-material/Add";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { coveragePeriodText } from "@/utils/layerCatalog";
 import { listAdminCategories } from "@/api/adminCategories";
 import {
   AdminApiError,
+  deleteAdminLayer,
   listAdminLayers,
   setAdminLayerEnabled,
 } from "@/api/adminLayers";
@@ -33,6 +35,8 @@ import { AS_TEXT } from "@/utils/asText";
 import { localizedPath } from "@/utils/languageChange";
 import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
+import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
+import { DeleteIconButton, EditIconButton } from "./AdminIconButtons";
 import { adminLanguage, adminLayerText as layerText, categoryName } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { layerPeriod } from "./layerPeriod";
@@ -56,23 +60,22 @@ const PILL = {
   display: "inline-block",
   padding: "3px 10px",
   borderRadius: "999px",
-  fontSize: 12.5,
+  fontSize: 12,
   fontWeight: 700,
   whiteSpace: "nowrap",
   color: FLOW_COLORS.warn,
   backgroundColor: FLOW_COLORS.warnBackground,
 } as const;
 
-/** A layer's period: "2020 → 2023", "Current", or "—" when it can't be told. */
+/** A layer's period as the public app shows it ("2021–2023"), "Current", or "—" when it can't be told. */
 const PeriodText: React.FC<{ layer: AdminLayer; categories: AdminCategories | null }> = ({
   layer,
   categories,
 }) => {
   const { t } = useTranslation();
   const period = layerPeriod(layer, categories);
-  if (period.kind === "years") return <>{`${period.baseline} → ${period.comparedAgainst}`}</>;
   if (period.kind === "current") return <>{t("admin:layers:period:current")}</>;
-  return <>—</>;
+  return <>{coveragePeriodText(period, t, "cell") ?? "—"}</>;
 };
 
 /** A layer's category: its chip, or its raw id in grey when it doesn't resolve. */
@@ -107,6 +110,8 @@ const LayerCategoryCell: React.FC<{
   );
 };
 
+const CATEGORY_CELL_SX = { whiteSpace: "nowrap" } as const;
+
 export const AdminLayersPageContent: React.FC = () => {
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
@@ -118,6 +123,8 @@ export const AdminLayersPageContent: React.FC = () => {
   const [categories, setCategories] = useState<AdminCategories | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [updating, setUpdating] = useState<number | null>(null);
+  const [toDelete, setToDelete] = useState<AdminLayer | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -183,6 +190,34 @@ export const AdminLayersPageContent: React.FC = () => {
     [withToken, openSnackbar, t, language, categories]
   );
 
+  const confirmDelete = async () => {
+    const layer = toDelete;
+    if (!layer) return;
+    setDeleting(true);
+    try {
+      const remaining = await withToken((token) => deleteAdminLayer(token, layer.id));
+      setLayers(remaining);
+      openSnackbar({
+        message: t("admin:layers:deletedDone", {
+          alias: layerText(layer, "alias", language),
+          ...AS_TEXT,
+        }),
+        type: "success",
+      });
+    } catch (e) {
+      const reason = apiRefusalReason(e);
+      openSnackbar({
+        message: reason
+          ? `${t("admin:layers:deleteError")} ${t("admin:layers:refused", { detail: reason, ...AS_TEXT })}`
+          : t("admin:layers:deleteError"),
+        type: "error",
+      });
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  };
+
   return (
     <AdminPageContainer
       title={t("admin:layers:title")}
@@ -241,12 +276,12 @@ export const AdminLayersPageContent: React.FC = () => {
                         </Box>
                         <Box
                           component="span"
-                          sx={{ display: "block", fontSize: 13, color: FLOW_COLORS.muted }}
+                          sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
                         >
                           {layerText(layer, "alias", language)}
                         </Box>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={CATEGORY_CELL_SX}>
                         <LayerCategoryCell layer={layer} categories={categories} />
                       </TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>
@@ -275,16 +310,29 @@ export const AdminLayersPageContent: React.FC = () => {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Button
-                          size="small"
-                          onClick={() =>
-                            router.push(
-                              localizedPath(`/admin/layers/${layer.id}`, i18n.language)
-                            )
-                          }
-                        >
-                          {t("admin:layers:edit")}
-                        </Button>
+                        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                          <EditIconButton
+                            name={layerText(layer, "alias", language)}
+                            onClick={() =>
+                              router.push(
+                                localizedPath(`/admin/layers/${layer.id}`, i18n.language)
+                              )
+                            }
+                          />
+                          <DeleteIconButton
+                            name={layerText(layer, "alias", language)}
+                            onClick={() => setToDelete(layer)}
+                            disabled={layer.enabled || updating === layer.id || deleting}
+                            disabledReason={
+                              layer.enabled
+                                ? t("admin:layers:delete:publishedReason", {
+                                    name: layerText(layer, "alias", language),
+                                    ...AS_TEXT,
+                                  })
+                                : undefined
+                            }
+                          />
+                        </Box>
                       </TableCell>
                     </TableRow>
                     {visibility.status === "blocked" && (
@@ -299,12 +347,12 @@ export const AdminLayersPageContent: React.FC = () => {
                               gap: 1,
                               padding: "8px 12px",
                               borderRadius: "8px",
-                              fontSize: 13.5,
+                              fontSize: 14,
                               color: FLOW_COLORS.warn,
                               backgroundColor: FLOW_COLORS.warnBackground,
                             }}
                           >
-                            <WarningAmberRoundedIcon sx={{ fontSize: 18 }} aria-hidden />
+                            <WarningAmberRoundedIcon sx={{ fontSize: 20 }} aria-hidden />
                             <span>
                               {t("admin:layers:status:blocked", {
                                 alias: layerText(layer, "alias", language),
@@ -328,6 +376,17 @@ export const AdminLayersPageContent: React.FC = () => {
           </Table>
         </Box>
       )}
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        title={t("admin:layers:delete:title", {
+          name: toDelete ? layerText(toDelete, "alias", language) : "",
+          ...AS_TEXT,
+        })}
+        description={t("admin:layers:delete:description", { id: toDelete?.id ?? "", ...AS_TEXT })}
+        pending={deleting}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </AdminPageContainer>
   );
 };

@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
-import { Box, Checkbox } from "@mui/material";
+import { forwardRef, useMemo } from "react";
+import { Box, Button, Checkbox, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { groupLayersByCategory } from "@/utils/layerResults";
-import { layerLabel } from "@/utils/layerLabel";
+import { layerLabel, layerResolution, shortResolution } from "@/utils/layerLabel";
+import { useIsClamped } from "@/hooks/useIsClamped";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
+import { FOCUS_RING } from "@/config/focusRing";
+import { FONT_SIZE } from "@/config/typeScale";
 import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
 
 interface Props {
@@ -18,34 +22,69 @@ interface Props {
   /** The country's categories, in the order to show them. */
   categories: LayerCategory[];
   selectedIds: Set<number>;
-  onChange: (layer: MapData, checked: boolean) => void;
+  onChange: (layers: MapData[], checked: boolean) => void;
   /** The layer cards' columns on a wide screen: 1 in a narrow sidebar. */
   columns?: 1 | 3;
 }
 
-const Tag: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Box
-    component="span"
-    sx={{
-      fontSize: 10,
-      fontWeight: 700,
-      lineHeight: 1,
-      letterSpacing: "0.1em",
-      textTransform: "uppercase",
-      padding: "3px 6px",
-      borderRadius: 1,
-      backgroundColor: FLOW_COLORS.blue25,
-      border: `1px solid ${FLOW_COLORS.line}`,
-      color: FLOW_COLORS.muted,
-      maxWidth: "100%",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-    }}
-  >
-    {children}
-  </Box>
+/** The icon and description keep at least this width beside the count and the button. */
+const HEADER_TEXT_MIN_WIDTH = 240;
+
+const Tag = forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpanElement>>(
+  ({ children, ...props }, ref) => (
+    <Box
+      component="span"
+      ref={ref}
+      {...props}
+      sx={{
+        fontSize: FONT_SIZE.xs,
+        fontWeight: 700,
+        lineHeight: 1,
+        padding: "3px 6px",
+        borderRadius: 1,
+        backgroundColor: FLOW_COLORS.blue25,
+        border: `1px solid ${FLOW_COLORS.line}`,
+        color: FLOW_COLORS.muted,
+        maxWidth: "100%",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </Box>
+  )
 );
+Tag.displayName = "Tag";
+
+const ResolutionTag: React.FC<{ text: string }> = ({ text }) => {
+  const short = shortResolution(text);
+  const tag = <Tag>{short}</Tag>;
+  return short === text ? tag : <Tooltip title={text}>{tag}</Tooltip>;
+};
+
+const ClampedSource: React.FC<{ text: string }> = ({ text }) => {
+  const { ref, clamped } = useIsClamped<HTMLSpanElement>(text);
+  const source = (
+    <Box
+      component="span"
+      ref={ref}
+      tabIndex={clamped ? 0 : undefined}
+      sx={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        fontSize: 14,
+        color: FLOW_COLORS.muted,
+        marginTop: 0.25,
+      }}
+    >
+      {text}
+    </Box>
+  );
+  return clamped ? <Tooltip title={text}>{source}</Tooltip> : source;
+};
 
 /**
  * The country's layers grouped by category: a card per category (icon, color,
@@ -87,55 +126,107 @@ export const LayerCategoryPicker: React.FC<Props> = ({
               backgroundColor: FLOW_COLORS.white,
             }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            {/* In a narrow column the count and the button go under the description */}
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: 1.5,
+                rowGap: 0.5,
+              }}
+            >
               <Box
-                aria-hidden
                 sx={{
-                  width: 38,
-                  height: 38,
-                  flex: "none",
-                  borderRadius: 2.5,
-                  display: "grid",
-                  placeItems: "center",
-                  backgroundColor: tints.background,
-                  color: tints.color,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1.5,
+                  flex: `1 1 ${HEADER_TEXT_MIN_WIDTH}px`,
+                  minWidth: 0,
                 }}
               >
-                <LayerCategoryIcon icon={category.icon} />
+                <Box
+                  aria-hidden
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    flex: "none",
+                    borderRadius: 2.5,
+                    display: "grid",
+                    placeItems: "center",
+                    backgroundColor: tints.background,
+                    color: tints.color,
+                  }}
+                >
+                  <LayerCategoryIcon icon={category.icon} />
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: "block",
+                      fontFamily: HEADING_FONT,
+                      fontWeight: 700,
+                      fontSize: 16,
+                      color: FLOW_COLORS.ink,
+                    }}
+                  >
+                    {name}
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.muted }}
+                  >
+                    {localizedText(category.description, i18n.language)}
+                  </Box>
+                </Box>
               </Box>
-              <Box sx={{ minWidth: 0 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1.5,
+                  flex: "none",
+                  marginLeft: "auto",
+                }}
+              >
                 <Box
                   component="span"
                   sx={{
-                    display: "block",
-                    fontFamily: HEADING_FONT,
-                    fontWeight: 700,
-                    fontSize: 17,
-                    color: FLOW_COLORS.ink,
+                    flex: "none",
+                    fontSize: 14,
+                    color: FLOW_COLORS.muted,
                   }}
                 >
-                  {name}
+                  {t("territorialAnalysis:layerPicker.tickedOfTotal", {
+                    ticked,
+                    count: layers.length,
+                  })}
                 </Box>
-                <Box
-                  component="span"
-                  sx={{ display: "block", fontSize: 13.5, color: FLOW_COLORS.muted }}
+                <Button
+                  size="small"
+                  aria-label={t(
+                    ticked === layers.length
+                      ? "territorialAnalysis:layerPicker.clearAllIn"
+                      : "territorialAnalysis:layerPicker.selectAllIn",
+                    { category: name }
+                  )}
+                  onClick={() => onChange(layers, ticked < layers.length)}
+                  sx={{
+                    flex: "none",
+                    minHeight: 24,
+                    textTransform: "none",
+                    fontSize: FONT_SIZE.sm,
+                    fontWeight: 600,
+                    color: FLOW_COLORS.blue,
+                  }}
                 >
-                  {localizedText(category.description, i18n.language)}
-                </Box>
-              </Box>
-              <Box
-                component="span"
-                sx={{
-                  marginLeft: "auto",
-                  flex: "none",
-                  fontSize: 13.5,
-                  color: FLOW_COLORS.muted,
-                }}
-              >
-                {t("territorialAnalysis:layerPicker.tickedOfTotal", {
-                  ticked,
-                  count: layers.length,
-                })}
+                  {t(
+                    ticked === layers.length
+                      ? "territorialAnalysis:layerPicker.clearAll"
+                      : "territorialAnalysis:layerPicker.selectAll"
+                  )}
+                </Button>
               </Box>
             </Box>
             <Box
@@ -155,14 +246,18 @@ export const LayerCategoryPicker: React.FC<Props> = ({
             >
               {layers.map((layer) => {
                 const checked = selectedIds.has(layer.id);
-                const period =
-                  layer.baseline !== null && layer.comparedAgainst !== null
-                    ? `${layer.baseline} → ${layer.comparedAgainst}`
-                    : null;
+                const coverage = coveragePeriod(layer);
+                const period = coveragePeriodText(coverage, t, "standalone");
+                const periodIsYears =
+                  coverage.kind === "range" ||
+                  coverage.kind === "from" ||
+                  coverage.kind === "until";
                 const name = layer.name?.trim() || layerLabel(layer);
                 // Who publishes it, or else its short name
-                const alias = layer.alias?.trim();
-                const origin = layer.source?.trim() || (alias !== name ? alias : null);
+                const shortName = layerLabel(layer, "short");
+                const origin =
+                  layer.source?.trim() || (shortName !== name ? shortName : null);
+                const resolution = layerResolution(layer, i18n.language);
                 return (
                   <Box
                     key={layer.id}
@@ -175,20 +270,23 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                       padding: "10px 14px 12px 6px",
                       borderRadius: "12px",
                       border: "1.5px solid",
-                      borderColor: checked ? tints.color : FLOW_COLORS.line,
-                      backgroundColor: checked ? tints.faintBackground : FLOW_COLORS.white,
+                      borderColor: checked ? FLOW_COLORS.blue : FLOW_COLORS.line,
+                      backgroundColor: checked ? FLOW_COLORS.blue25 : FLOW_COLORS.white,
                       cursor: "pointer",
                       transition: "border-color 120ms, background-color 120ms",
-                      "&:hover": { borderColor: tints.color },
+                      "&:hover": {
+                        borderColor: checked ? FLOW_COLORS.blue : FLOW_COLORS.blueLine,
+                      },
                     }}
                   >
                     <Checkbox
                       checked={checked}
-                      onChange={(event) => onChange(layer, event.target.checked)}
+                      onChange={(event) => onChange([layer], event.target.checked)}
                       size="small"
                       sx={{
                         paddingY: 0.25,
-                        "&.Mui-checked": { color: tints.color },
+                        "&.Mui-checked": { color: FLOW_COLORS.blue },
+                        "&.Mui-focusVisible": FOCUS_RING,
                       }}
                     />
                     <Box sx={{ minWidth: 0 }}>
@@ -196,31 +294,15 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                         component="span"
                         sx={{
                           display: "block",
-                          fontSize: 14.5,
+                          fontSize: 14,
                           fontWeight: 600,
                           color: FLOW_COLORS.ink,
                         }}
                       >
                         {name}
                       </Box>
-                      {origin && (
-                        <Box
-                          component="span"
-                          title={origin}
-                          sx={{
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                            fontSize: 13,
-                            color: FLOW_COLORS.muted,
-                            marginTop: 0.25,
-                          }}
-                        >
-                          {origin}
-                        </Box>
-                      )}
-                      {(period || layer.resolution) && (
+                      {origin && <ClampedSource text={origin} />}
+                      {(period || resolution) && (
                         <Box
                           component="span"
                           sx={{
@@ -230,8 +312,15 @@ export const LayerCategoryPicker: React.FC<Props> = ({
                             marginTop: 0.75,
                           }}
                         >
-                          {period && <Tag>{period}</Tag>}
-                          {layer.resolution && <Tag>{layer.resolution}</Tag>}
+                          {period &&
+                            (periodIsYears ? (
+                              <Tag>{period}</Tag>
+                            ) : (
+                              <Tooltip title={period}>
+                                <Tag>{period}</Tag>
+                              </Tooltip>
+                            ))}
+                          {resolution && <ResolutionTag text={resolution} />}
                         </Box>
                       )}
                     </Box>

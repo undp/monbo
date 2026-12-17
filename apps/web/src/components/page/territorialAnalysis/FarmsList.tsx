@@ -1,33 +1,45 @@
 "use client";
 
 import { DataContext } from "@/context/DataContext";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { useSearch } from "@/hooks/useSearch";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { FarmData } from "@/interfaces/Farm";
-import { formatResultPercentage, formatNumber } from "@/utils/numbers";
+import { formatNumber } from "@/utils/numbers";
 import { Box, ButtonBase } from "@mui/material";
 import { orderBy } from "lodash";
 import { useLayerReading } from "@/hooks/useLayerRules";
-import { classifyResult, findingRatio } from "@/utils/layerResults";
+import {
+  classifyResult,
+  findingRatio,
+  notAssessableAt,
+  resultScale,
+} from "@/utils/layerResults";
+import { layerResult } from "@/utils/layerCategories";
+import { layerResultText } from "@/utils/resultLabels";
 import { useSearchParams } from "next/navigation";
-import { useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FLOW_RESULT_PILL } from "@/components/page/flow/flowTable";
 
 interface FarmsListProps {
   farmsData: FarmData[];
+  /** Names the first row: the result filter whose farms the list was given. */
+  allLabel: string;
   selectedValue?: string;
   onChange: (id: string) => void;
 }
 
 /**
  * The map's farms, largest finding first: one row each with its ID, its producer
- * and its finding for the selected layer, and "Todos" above them (unless
- * searching). Choosing a row shows that farm alone on the map.
+ * and its share for the selected layer (the finding, or for a required layer the part
+ * inside it, named), and a first row named after the
+ * result filter above them (unless searching). Choosing a row shows that farm alone on the map.
  */
 export const FarmsList: React.FC<FarmsListProps> = ({
   farmsData,
+  allLabel,
   selectedValue,
   onChange,
 }) => {
@@ -41,7 +53,11 @@ export const FarmsList: React.FC<FarmsListProps> = ({
   });
 
   const { id: selectedMapId } = useSelectedMap();
-  const { rule } = useLayerReading(selectedMapId);
+  const { category, rule, layer } = useLayerReading(selectedMapId);
+  const scaleOf = useCallback(
+    (farm: FarmData) => (layer ? resultScale(farm, layer) : null),
+    [layer]
+  );
 
   const valueByFarm = useMemo(
     () =>
@@ -60,11 +76,13 @@ export const FarmsList: React.FC<FarmsListProps> = ({
         filteredData,
         (farm) => {
           const value = valueByFarm.get(farm.id) ?? null;
-          return value === null || !rule ? null : findingRatio(value, rule.polarity);
+          return value === null || !rule || notAssessableAt(scaleOf(farm)) !== null
+            ? null
+            : findingRatio(value, rule.polarity);
         },
         "desc"
       ),
-    [filteredData, valueByFarm, rule]
+    [filteredData, valueByFarm, rule, scaleOf]
   );
 
   // A radio group: one Tab stop (the chosen row, or else the first), and the
@@ -102,10 +120,10 @@ export const FarmsList: React.FC<FarmsListProps> = ({
           focusable={focusable === "all"}
           checked={selectedValue === "all"}
           onSelect={() => onChange("all")}
-          label={`${t("common:all")} (${formatNumber(farmsData?.length || 0, 0)})`}
+          label={`${allLabel} (${formatNumber(farmsData?.length || 0, 0)})`}
         >
           <Box component="span" sx={{ fontWeight: 600, color: FLOW_COLORS.ink }}>
-            {t("common:all")}
+            {allLabel}
           </Box>
           <Box component="span" sx={{ marginLeft: "auto", color: FLOW_COLORS.muted }}>
             {formatNumber(farmsData?.length || 0, 0)}
@@ -114,11 +132,21 @@ export const FarmsList: React.FC<FarmsListProps> = ({
       )}
       {sortedData.map((farm) => {
         const value = valueByFarm.get(farm.id) ?? null;
-        const resultClass = classifyResult(value, rule);
+        const scale = scaleOf(farm);
+        const resultClass = classifyResult(value, rule, scale);
         const finding =
-          value === null || !rule
-            ? t("territorialAnalysis:noDataShortText")
-            : formatResultPercentage(value, i18n.language, rule);
+          notAssessableAt(scale) !== null
+            ? layerResultText(
+                value,
+                category,
+                t,
+                i18n.language,
+                scale,
+                farm.polygon.type === "point"
+              )
+            : value === null || !rule
+              ? t("territorialAnalysis:noDataShortText")
+              : layerResult(value, category, t, i18n.language, scale).shareLabel;
         return (
           <Row
             key={farm.id}
@@ -148,7 +176,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 title={farm.producer}
                 sx={{
                   display: "block",
-                  fontSize: 13,
+                  fontSize: 14,
                   color: FLOW_COLORS.muted,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
@@ -164,7 +192,7 @@ export const FarmsList: React.FC<FarmsListProps> = ({
                 flex: "none",
                 padding: "3px 10px",
                 borderRadius: "999px",
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: 600,
                 ...FLOW_RESULT_PILL[resultClass],
               }}
@@ -220,10 +248,7 @@ const Row: React.FC<{
       backgroundColor: checked ? FLOW_COLORS.blue50 : "transparent",
       transition: "background-color 120ms",
       "&:hover": { backgroundColor: checked ? FLOW_COLORS.blue50 : FLOW_COLORS.blue25 },
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: -2,
-      },
+      "&.Mui-focusVisible": FOCUS_RING_INSET,
     }}
   >
     {children}

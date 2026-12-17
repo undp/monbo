@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import type { ImportedFeature, ImportedFile } from "@/interfaces/Farm";
-import { readPublicFile, toFile } from "@/test/files";
+import type { UploadField } from "@/interfaces/UploadField";
+import { makeCustomField, makeFarm } from "@/test/factories";
+import { readTemplateFixture, toFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
-import { getUploadFileTemplatePath, loadExcelFileFarmsData } from "./excel";
+import { defaultUploadFields } from "@/test/uploadFields";
+import { loadExcelFileFarmsData } from "./excel";
 import {
   GeoSource,
   ManualSource,
@@ -20,14 +23,19 @@ import {
   readFileSource,
   readGeoFileWithExcel,
   rereadSources,
+  rowCounts,
   rowMark,
+  rowState,
   sourceErrors,
   sourceListedRows,
   sourceMissing,
+  sourceNotices,
   sourceProblem,
+  sourceProblemLines,
   sourceRows,
   uploadSummary,
   uploadSummaryText,
+  withoutFarmRow,
   withoutRow,
 } from "./uploadSources";
 
@@ -46,6 +54,7 @@ const templateRow = (id: string | null, coordinates: (string | null)[]) => [
   id,
   "Ana Pérez",
   new Date(2024, 10, 25),
+  null,
   48.5,
   "kg",
   "Alajuela",
@@ -55,21 +64,33 @@ const templateRow = (id: string | null, coordinates: (string | null)[]) => [
 ];
 
 const excel = (rows: unknown[][], name = "datos.xlsx", countries?: string[]) => {
-  const bytes = readPublicFile(getUploadFileTemplatePath("es").replace(/^\//, ""));
+  const bytes = readTemplateFixture("es");
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A4", cellDates: true });
   if (countries) {
-    // An older template's country column, after the template's 11 columns
-    XLSX.utils.sheet_add_aoa(sheet, [["País"]], { origin: "L2" });
+    // An older template's country column, after the template's 12 columns
+    XLSX.utils.sheet_add_aoa(sheet, [["País"]], { origin: "M2" });
     XLSX.utils.sheet_add_aoa(
       sheet,
       countries.map((country) => [country]),
-      { origin: "L4" }
+      { origin: "M4" }
     );
   }
   return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), name);
 };
+
+// The same, with its first farm on row 3, the template's example row
+const excelWithFarmOnRowThree = (rows: unknown[][]) => {
+  const bytes = readTemplateFixture("es");
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  XLSX.utils.sheet_add_aoa(sheet, rows, { origin: "A3", cellDates: true });
+  return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+};
+
+const ROW_THREE_NOTICE =
+  "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
 
 const feature = (
   position: number,
@@ -112,13 +133,50 @@ const context = async (selectedCountry = "CR") => ({
   ...(await createTestI18n("es")),
   language: "es",
   selectedCountry,
+  fields: defaultUploadFields,
 });
+
+// CO requires a custom field that the default template doesn't have a column for
+const RFA_FIELDS: UploadField[] = [
+  ...defaultUploadFields,
+  {
+    kind: "custom",
+    id: "rfa",
+    type: "text",
+    label: { es: "Certificación RFA", en: "RFA certification" },
+    enabled: true,
+    required: true,
+    inReport: true,
+    example: null,
+  },
+];
 
 beforeEach(() => {
   vi.mocked(importGeoFile).mockReset();
 });
 
 describe("readFileSource", () => {
+  it("lists an Excel missing a required column with that one error, and can't upload it", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA».",
+    ]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
+  it("keeps only the without-coordinates message for an Excel without coordinates", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", [null, null, null])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceErrors(source)).toEqual(["datos.xlsx no tiene coordenadas"]);
+  });
+
   it("reads the Excel template with its coordinates, as always", async () => {
     const source = await readFileSource(
       excel([templateRow("F01", ["GeoJSON", "Polygon", GEOJSON_POLYGON])]),
@@ -139,9 +197,7 @@ describe("readFileSource", () => {
       await context()
     );
 
-    expect(sourceErrors(source)).toEqual([
-      "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
-    ]);
+    expect(sourceErrors(source)).toEqual(["datos.xlsx no tiene coordenadas"]);
     expect(isUploadable(source)).toBe(false);
   });
 
@@ -227,6 +283,23 @@ describe("attachExcel", () => {
     expect(isUploadable(detachExcel(joined))).toBe(false);
   });
 
+  it("rejects an Excel missing a required column of the country's fields", async () => {
+    const ctx = { ...(await context()), fields: RFA_FIELDS };
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "Falta la columna obligatoria «Certificación RFA».",
+    ]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
   it("rejects an Excel with coordinates: the geo file places the farms", async () => {
     const ctx = await context();
     const drop = () =>
@@ -244,12 +317,66 @@ describe("attachExcel", () => {
 
     const source = await drop();
     expect(sourceErrors(source)).toEqual([
-      "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
+      "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     ]);
     expect(sourceRows(source)).toEqual([]);
     expect(isUploadable(source)).toBe(false);
     // The geo file stays listed: its Excel can be removed and another attached
     expect(canAttachExcel(source)).toBe(true);
+  });
+
+  it("warns that a farm on row 3 isn't read, in the Excel joined to a geo file", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" }), feature(2, { Name: "F-2" })],
+      }),
+      excelWithFarmOnRowThree([
+        templateRow("F-1", [null, null, null]),
+        templateRow("F-2", [null, null, null]),
+      ]),
+      ctx
+    );
+
+    expect(sourceNotices(source)).toEqual([ROW_THREE_NOTICE]);
+    // Only row 4 was read: F-1, on row 3, has no row in the Excel
+    expect(sourceErrors(source)).toEqual([
+      "El elemento 1 (ID F-1) no tiene fila en el Excel",
+    ]);
+  });
+
+  it("warns about row 3 also when the Excel is rejected for its coordinates", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" }), feature(2, { Name: "F-2" })],
+      }),
+      excelWithFarmOnRowThree([
+        templateRow("F-1", [null, null, null]),
+        templateRow("F-2", ["WKT", "Polygon", POLYGON_WKT]),
+      ]),
+      ctx
+    );
+
+    expect(sourceErrors(source)).toHaveLength(1);
+    expect(sourceRows(source)).toEqual([]);
+    expect(sourceNotices(source)).toEqual([ROW_THREE_NOTICE]);
+  });
+
+  it("has no notice when the geo file's Excel row 3 is the example", async () => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+
+    expect(sourceNotices(source)).toEqual([]);
   });
 
   it("reports the IDs that don't match", async () => {
@@ -350,7 +477,7 @@ describe("collectUpload", () => {
 
     expect(rows).toEqual([]);
     expect(errorMessages).toEqual([
-      "El ID F01 está en más de una fuente (datos.xlsx, Finca F01 (agregada manualmente)): quita o corrige una de ellas.",
+      "El ID F01 está en más de una fuente (datos.xlsx, Parcela F01 (agregada manualmente)): quita o corrige una de ellas.",
     ]);
   });
 
@@ -378,7 +505,9 @@ describe("collectUpload", () => {
 
     const { errorMessages } = collectUpload([file], ctx.t);
 
-    expect(errorMessages[0]).toMatch(/^sin_coordenadas\.xlsx: Este Excel no tiene/);
+    expect(errorMessages[0]).toMatch(
+      /^sin_coordenadas\.xlsx: sin_coordenadas\.xlsx no tiene coordenadas$/
+    );
   });
 });
 
@@ -393,8 +522,8 @@ describe("sourceProblem", () => {
       ctx
     );
 
-    expect(sourceProblem(source, ctx.t)).toBe(
-      "Faltan datos en 2 elementos (nombre productor, fecha producción, cantidad producción, unidad cantidad producción, tipo de cultivo). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
+    expect(sourceProblem(source, ctx.t, "es")).toBe(
+      "Faltan datos en 2 elementos (nombre productor, fecha producción, cantidad producción, unidad cantidad producción, tipo de cultivo): elemento 1 (ID F-1); elemento 2 (ID F-2). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
     );
   });
 
@@ -409,14 +538,14 @@ describe("sourceProblem", () => {
       ctx
     );
 
-    expect(sourceProblem(source, ctx.t)).toBe(
+    expect(sourceProblem(source, ctx.t, "es")).toBe(
       "2 IDs no coinciden entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila."
     );
   });
 
   it("is the first error otherwise, and nothing for a source that uploads", async () => {
     const ctx = await context();
-    expect(sourceProblem(manual("M-1"), ctx.t)).toBeNull();
+    expect(sourceProblem(manual("M-1"), ctx.t, "es")).toBeNull();
   });
 });
 
@@ -437,7 +566,7 @@ describe("uploadSummary", () => {
 
     expect(summary).toEqual({ farms: 2, polygons: 1, points: 1, sourcesWithProblems: 1 });
     expect(uploadSummaryText(summary, ctx.t)).toBe(
-      "2 fincas: 1 polígono y 1 punto · 1 fuente con problemas"
+      "2 parcelas: 1 polígono y 1 punto · 1 fuente con problemas"
     );
     const { t: en } = await createTestI18n("en");
     expect(
@@ -445,13 +574,112 @@ describe("uploadSummary", () => {
     ).toBe("10 farms: 9 polygons and 1 point · 1 source with problems");
     expect(
       uploadSummaryText({ farms: 5, polygons: 5, points: 0, sourcesWithProblems: 0 }, ctx.t)
-    ).toBe("5 fincas: 5 polígonos");
+    ).toBe("5 parcelas: 5 polígonos");
+  });
+});
+
+describe("an Excel that can't be read", () => {
+  const UNREADABLE =
+    "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña";
+  const EMPTY = "El archivo está vacío";
+  const EMPTY_FIRST_SHEET =
+    "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel";
+  const damaged = () => {
+    const bytes = readTemplateFixture("es");
+    return toFile(bytes.slice(0, bytes.length / 2), "datos.xlsx");
+  };
+  const sheetsOf = (...sheets: unknown[][][]) => {
+    const workbook = XLSX.utils.book_new();
+    sheets.forEach((rows, index) =>
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(rows),
+        `Hoja${index + 1}`
+      )
+    );
+    return toFile(XLSX.write(workbook, { type: "array", bookType: "xlsx" }), "datos.xlsx");
+  };
+  const sheetOf = (rows: unknown[][]) => sheetsOf(rows);
+  const onSecondSheet = () => sheetsOf([[" "]], [["Mis parcelas"], ["ID"], [], ["F-1"]]);
+  const placemark = () =>
+    geoFile("poligonos.kmz", {
+      format: "kmz",
+      features: [feature(1, { Name: "F-1" })],
+    });
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it.each([
+    ["damaged", damaged, UNREADABLE],
+    ["blank", () => sheetOf([]), EMPTY],
+    ["blank but for spaces", () => sheetOf([[" ", ""], [null, "  "], [], ["", " "]]), EMPTY],
+    ["of 0 bytes", () => toFile(new Uint8Array(), "datos.xlsx"), EMPTY],
+    ["with every sheet blank", () => sheetsOf([], [[" "]]), EMPTY],
+    ["with its data on the second sheet", onSecondSheet, EMPTY_FIRST_SHEET],
+  ])("lists a file %s with its error", async (_, file, error) => {
+    const ctx = await context();
+    const source = await readFileSource(file(), ctx);
+
+    expect(source).toMatchObject({ kind: "excel", withoutCoordinates: false });
+    expect(sourceProblemLines(source)).toEqual([{ text: error, template: null }]);
+    expect(sourceRows(source)).toEqual([]);
+    expect(isUploadable(source)).toBe(false);
+
+    const [reread] = await rereadSources([source], { ...ctx, selectedCountry: "CO" });
+    expect(sourceErrors(reread)).toEqual([error]);
+  });
+
+  it("uses the English texts", async () => {
+    const ctx = { ...(await context()), ...(await createTestI18n("en")), language: "en" };
+    expect(sourceErrors(await readFileSource(damaged(), ctx))).toEqual([
+      "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a password",
+    ]);
+    expect(sourceErrors(await readFileSource(sheetOf([]), ctx))).toEqual(["The file is empty"]);
+    expect(sourceErrors(await readFileSource(onSecondSheet(), ctx))).toEqual([
+      "The first sheet is empty. Put your farms in the Excel's first sheet",
+    ]);
+  });
+
+  it.each([
+    ["damaged", damaged, UNREADABLE],
+    ["blank", () => sheetOf([]), EMPTY],
+    ["misplaced", onSecondSheet, EMPTY_FIRST_SHEET],
+  ])("rejects a %s Excel joined to a geo file, and takes a valid one after", async (_, file, error) => {
+    const ctx = await context();
+    const source = await readGeoFileWithExcel(placemark(), file(), ctx);
+    expect(sourceProblemLines(source)).toEqual([{ text: error, template: null }]);
+    expect(isUploadable(source)).toBe(false);
+    expect(source.geoFile?.features).toHaveLength(1);
+
+    const joined = await attachExcel(
+      source,
+      excel([templateRow("F-1", [null, null, null])]),
+      ctx
+    );
+    expect(sourceErrors(joined)).toEqual([]);
+    expect(isUploadable(joined)).toBe(true);
+  });
+
+  it("doesn't call the template with only its header rows empty", async () => {
+    const source = await readFileSource(excel([]), await context());
+    expect(sourceErrors(source)).toEqual([]);
+  });
+
+  it("reports the missing columns of a sheet with only a title", async () => {
+    const source = await readFileSource(sheetOf([["Mis parcelas"]]), await context());
+    expect(sourceErrors(source)).toContain("Falta la columna obligatoria «Tipo de cultivo».");
+    expect(sourceErrors(source)).not.toContain(EMPTY);
   });
 });
 
 describe("rereadSources", () => {
   const OTHER_COUNTRY =
-    "Este archivo tiene fincas en Colombia. Monbo analiza un país a la vez: sube solo las fincas de Costa Rica, o elige otro país.";
+    "Este archivo tiene parcelas en Colombia. Monbo analiza un país a la vez: sube solo las parcelas de Costa Rica, o elige otro país.";
 
   it("checks a geo file's country against the new selected country", async () => {
     const source = await readFileSource(
@@ -465,8 +693,8 @@ describe("rereadSources", () => {
 
     const [inCostaRica] = await rereadSources([source], await context("CR"));
     expect(inCostaRica.key).toBe(source.key);
-    expect(isReadForCountry(source, "CR")).toBe(false);
-    expect(isReadForCountry(inCostaRica, "CR")).toBe(true);
+    expect(isReadForCountry(source, "CR", defaultUploadFields)).toBe(false);
+    expect(isReadForCountry(inCostaRica, "CR", defaultUploadFields)).toBe(true);
     expect(isUploadable(inCostaRica)).toBe(false);
     expect(sourceErrors(inCostaRica)).toEqual([OTHER_COUNTRY]);
     // Without calling the API again
@@ -505,6 +733,61 @@ describe("rereadSources", () => {
     // The rejected file is only marked as checked for the new country
     expect(reread).toEqual([{ ...rejected, readFor: "CR" }, drawn]);
     expect(importGeoFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("withoutFarmRow", () => {
+  const list = async () => {
+    const file = await readFileSource(
+      excel([
+        templateRow("F1", [null, null, null]),
+        templateRow("F2", [null, null, null]),
+        templateRow("F3", [null, null, null]),
+      ]),
+      await context("CO")
+    );
+    return [file, manual("F4")];
+  };
+  const farms = (...ids: string[]) => ids.map((id) => makeFarm({ id }));
+
+  it("removes the row of a farm in a file, found by its position", async () => {
+    const [file, drawn] = await list();
+
+    const left = withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F2")!;
+
+    expect(left).toHaveLength(2);
+    expect(left[0]).toMatchObject({ key: file.key, removedRows: [1] });
+    expect(left[1]).toBe(drawn);
+  });
+
+  it("drops a manual farm's source", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F4")
+    ).toEqual([file]);
+  });
+
+  it("doesn't line up when the farms are not the list's rows", async () => {
+    const [file, drawn] = await list();
+
+    expect(withoutFarmRow([file, drawn], farms("F1", "F2", "F3"), "F2")).toBeNull();
+  });
+
+  it("doesn't line up when the row at its position names another farm", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "X2", "F3", "F4"), "X2")
+    ).toBeNull();
+  });
+
+  it("doesn't line up for a farm that isn't loaded", async () => {
+    const [file, drawn] = await list();
+
+    expect(
+      withoutFarmRow([file, drawn], farms("F1", "F2", "F3", "F4"), "F9")
+    ).toBeNull();
   });
 });
 
@@ -617,7 +900,7 @@ describe("a deleted row's problems", () => {
 
     expect(sourceErrors(left)).toEqual([]);
     expect(isUploadable(left)).toBe(true);
-    expect(sourceProblem(left, (await context()).t)).toBeNull();
+    expect(sourceProblem(left, (await context()).t, "es")).toBeNull();
     expect(uploadSummary([left])).toMatchObject({ farms: 2, sourcesWithProblems: 0 });
   });
 
@@ -656,15 +939,15 @@ describe("a deleted row's problems", () => {
     );
     const { t } = await context();
     expect(isMissingData(source)).toBe(true);
-    expect(sourceProblem(source, t)).toContain("1");
+    expect(sourceProblem(source, t, "es")).toContain("1");
 
     const left = withoutRow(source, 1)!;
 
     expect(isMissingData(left)).toBe(false);
-    expect(sourceProblem(left, t)).toBeNull();
+    expect(sourceProblem(left, t, "es")).toBeNull();
     expect(sourceErrors(left)).toEqual([]);
     expect(isUploadable(left)).toBe(true);
-    expect(sourceMissing(left as GeoSource)).toEqual({ attributes: [], features: 0 });
+    expect(sourceMissing(left as GeoSource)).toEqual({ attributes: [], features: 0, indexes: [] });
   });
 
   it("keeps the deleted row's error dropped when the file is read again", async () => {
@@ -797,5 +1080,306 @@ describe("rowMark", () => {
 
     expect(rowMark(joined, 0)).toBeNull();
     expect(rowMark(manual("M-1"), 0)).toBeNull();
+  });
+});
+
+describe("a geo file read with the country's custom fields", () => {
+  const CO_FIELDS: UploadField[] = [
+    ...defaultUploadFields,
+    makeCustomField({ id: "cert_rfa", required: true }),
+  ];
+
+  const readCo = async () => {
+    const ctx = { ...(await context("CO")), fields: CO_FIELDS };
+    const source = (await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [
+          feature(1, { id: "G-1", ...COMPLETE, cert_rfa: "RFA-1" }),
+          feature(2, { id: "G-2", ...COMPLETE }),
+          feature(3, { id: "G-3", ...COMPLETE }),
+        ],
+      }),
+      ctx
+    )) as GeoSource;
+    return { source, t: ctx.t };
+  };
+
+  it("lists the missing custom field with the features that miss it, warning each row", async () => {
+    const { source, t } = await readCo();
+
+    expect(isMissingData(source)).toBe(true);
+    expect(sourceMissing(source)).toEqual({ attributes: ["attr:cert_rfa"], features: 2, indexes: [1, 2] });
+    expect(sourceProblem(source, t, "es")).toContain("certificación rfa");
+    expect(sourceProblem(source, t, "es")).toContain("2 elementos");
+    expect(rowMark(source, 0)).toBeNull();
+    expect(rowMark(source, 1)).toMatchObject({ tone: "warn" });
+    expect(source.attributeRows[0].attributes).toEqual({ cert_rfa: "RFA-1" });
+  });
+
+  it("names the field in the page language and uploads once the features are deleted", async () => {
+    const { source } = await readCo();
+    const { t } = await createTestI18n("en");
+
+    expect(sourceProblem(source, t, "en")).toContain("rfa certification");
+
+    const left = withoutRow(withoutRow(source, 2)!, 1)!;
+    expect(isMissingData(left)).toBe(false);
+    expect(isUploadable(left)).toBe(true);
+  });
+});
+
+describe("a repeated ID inside one file", () => {
+  const VALID = ["GeoJSON", "Polygon", GEOJSON_POLYGON];
+  const REPEATED_IN_EXCEL =
+    "El ID QA-401 se repite en el Excel (filas 4, 5)";
+  const repeatedExcel = async () =>
+    readFileSource(
+      excel([
+        templateRow("QA-401", VALID),
+        templateRow("QA-401", VALID),
+        templateRow("QA-402", VALID),
+      ]),
+      await context()
+    );
+
+  it("marks both rows of an Excel and blocks the file", async () => {
+    const source = await repeatedExcel();
+
+    expect(rowMark(source, 0)).toEqual({ messages: [REPEATED_IN_EXCEL], tone: "bad" });
+    expect(rowMark(source, 1)).toEqual({ messages: [REPEATED_IN_EXCEL], tone: "bad" });
+    expect(rowMark(source, 2)).toBeNull();
+    expect(sourceErrors(source)).toEqual([REPEATED_IN_EXCEL]);
+    expect(isUploadable(source)).toBe(false);
+  });
+
+  it("clears the marks when one of the rows is removed", async () => {
+    const left = withoutRow(await repeatedExcel(), 1)!;
+
+    expect(rowMark(left, 0)).toBeNull();
+    expect(sourceErrors(left)).toEqual([]);
+    expect(isUploadable(left)).toBe(true);
+  });
+
+  it("names the rows by their place in the file after a blank row", async () => {
+    const source = await readFileSource(
+      excel([
+        templateRow("QA-401", VALID),
+        [],
+        templateRow("QA-401", VALID),
+      ]),
+      await context()
+    );
+
+    expect(sourceErrors(source)).toEqual([
+      "El ID QA-401 se repite en el Excel (filas 4, 6)",
+    ]);
+  });
+
+  it("marks the features of a geo file that share an ID, as the upload compares IDs", async () => {
+    const source = await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [
+          feature(1, { id: "G-1", ...COMPLETE }),
+          feature(2, { id: "G-2", ...COMPLETE }),
+          feature(3, { id: " G-1 ", ...COMPLETE }),
+          feature(4, { ...COMPLETE }),
+          feature(5, { ...COMPLETE }),
+        ],
+      }),
+      await context()
+    );
+    const text = "El ID G-1 se repite en el archivo geográfico (elementos 1, 3)";
+
+    expect(rowMark(source, 0)).toEqual({ messages: [text], tone: "bad" });
+    expect(rowMark(source, 2)).toEqual({ messages: [text], tone: "bad" });
+    expect(rowMark(source, 1)).toBeNull();
+    expect(rowMark(source, 3)).toBeNull();
+    expect(rowMark(source, 4)).toBeNull();
+    expect(sourceErrors(source)).toContain(text);
+    expect(isMissingData(source)).toBe(false);
+    expect(sourceErrors(withoutRow(source, 2)!)).not.toContain(text);
+  });
+
+  it("leaves a geo file joined to an Excel to the join's own check", async () => {
+    const source = await readGeoFileWithExcel(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: [feature(1, { id: "G-1" }), feature(2, { id: "G-1" })],
+      }),
+      excel([templateRow("G-1", [null, null, null])]),
+      await context()
+    );
+
+    expect(rowMark(source, 0)).toBeNull();
+    expect(sourceErrors(source)).toEqual([
+      "El ID G-1 se repite en el archivo geográfico",
+    ]);
+  });
+});
+
+describe("the notice of a geo file missing data names few features", () => {
+  const CO_FIELDS: UploadField[] = [
+    ...defaultUploadFields,
+    makeCustomField({ id: "certificac", required: true }),
+  ];
+
+  const readMissing = async (missingIds: string[], language: "es" | "en" = "es") => {
+    const ids = ["QA-G-101", "QA-G-102", "QA-G-103", "QA-G-104", "QA-G-105"];
+    const ctx = { ...(await context("CO")), fields: CO_FIELDS };
+    const source = (await readFileSource(
+      geoFile("lotes.geojson", {
+        format: "geojson",
+        features: ids.map((id, index) =>
+          feature(index + 1, {
+            id,
+            ...COMPLETE,
+            ...(missingIds.includes(id) ? {} : { certificac: "RFA" }),
+          })
+        ),
+      }),
+      ctx
+    )) as GeoSource;
+    const { t } = language === "es" ? ctx : await createTestI18n(language);
+    return { source, t };
+  };
+
+  it("names the feature by its position and ID", async () => {
+    const { source, t } = await readMissing(["QA-G-103"]);
+
+    expect(sourceProblem(source, t, "es")).toBe(
+      "Faltan datos en 1 elemento (certificación rfa): elemento 3 (ID QA-G-103). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo."
+    );
+  });
+
+  it("names up to 3 features, in English too", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102", "QA-G-105"], "en");
+
+    expect(sourceProblem(source, t, "en")).toBe(
+      "Data is missing in 3 features (rfa certification): feature 1 (ID QA-G-101); feature 2 (ID QA-G-102); feature 5 (ID QA-G-105). Attach the production Excel with their IDs, or add those attributes to the file."
+    );
+  });
+
+  it("names none when 4 features miss data", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102", "QA-G-103", "QA-G-104"]);
+
+    expect(sourceProblem(source, t, "es")).toBe(
+      "Faltan datos en 4 elementos (certificación rfa). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo."
+    );
+  });
+
+  it("neither counts nor names a removed row", async () => {
+    const { source, t } = await readMissing(["QA-G-101", "QA-G-102"]);
+
+    const left = withoutRow(source, 0)!;
+
+    expect(sourceProblem(left, t, "es")).toBe(
+      "Faltan datos en 1 elemento (certificación rfa): elemento 2 (ID QA-G-102). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo."
+    );
+  });
+});
+
+describe("sourceProblemLines", () => {
+  const INVALID = ["GeoJSON", "Polygon", "[[malformed"];
+  const VALID = ["GeoJSON", "Polygon", GEOJSON_POLYGON];
+
+  it("offers the template for an Excel missing a required column", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", VALID)]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceProblemLines(source)).toEqual([
+      { text: sourceErrors(source)[0], template: "template" },
+    ]);
+  });
+
+  it("offers the geo template for a joined Excel missing a required column", async () => {
+    const source = await readGeoFileWithExcel(
+      geoFile("poligonos.kmz", {
+        format: "kmz",
+        features: [feature(1, { Name: "F-1" })],
+      }),
+      excel([templateRow("F-1", [null, null, null])]),
+      { ...(await context()), fields: RFA_FIELDS }
+    );
+
+    expect(sourceProblemLines(source)).toEqual([
+      { text: sourceErrors(source)[0], template: "templateGeo" },
+    ]);
+  });
+
+  it("offers no template for row errors, in the order of sourceErrors", async () => {
+    const source = await readFileSource(
+      excel([templateRow("F01", INVALID), templateRow("F02", INVALID)]),
+      await context()
+    );
+
+    const lines = sourceProblemLines(source);
+
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map((line) => line.text)).toEqual(sourceErrors(source));
+    expect(lines.every((line) => line.template === null)).toBe(true);
+  });
+});
+
+describe("rowState", () => {
+  const INVALID = ["GeoJSON", "Polygon", "[[malformed"];
+  const VALID = ["GeoJSON", "Polygon", GEOJSON_POLYGON];
+  const threeRows = async () =>
+    readFileSource(
+      excel([
+        templateRow("F01", VALID),
+        templateRow("F02", INVALID),
+        templateRow("F03", VALID),
+      ]),
+      await context()
+    );
+
+  it("marks the row with the error and leaves out the others of a rejected file", async () => {
+    const source = await threeRows();
+
+    expect([0, 1, 2].map((index) => rowState(source, index))).toEqual([
+      "excluded",
+      "error",
+      "excluded",
+    ]);
+  });
+
+  it("keeps the position of the rows after one is deleted", async () => {
+    const source = withoutRow(await threeRows(), 1)!;
+
+    expect(rowState(source, 0)).toBe("valid");
+    expect(rowState(source, 2)).toBe("valid");
+  });
+
+  it("gives a manual farm the valid state", () => {
+    expect(rowState(manual("M-1"), 0)).toBe("valid");
+  });
+});
+
+describe("rowCounts", () => {
+  it("counts every listed farm, and those of the files that can be uploaded", async () => {
+    const VALID = ["GeoJSON", "Polygon", GEOJSON_POLYGON];
+    const INVALID = ["GeoJSON", "Polygon", "[[malformed"];
+    const ctx = await context();
+    const sources = [
+      await readFileSource(
+        excel([templateRow("F01", VALID), templateRow("F02", VALID)]),
+        ctx
+      ),
+      await readFileSource(
+        excel([
+          templateRow("F03", VALID),
+          templateRow("F04", INVALID),
+          templateRow("F05", VALID),
+        ]),
+        ctx
+      ),
+      manual("M-1"),
+    ];
+
+    expect(rowCounts(sources)).toEqual({ listed: 6, valid: 3 });
   });
 });

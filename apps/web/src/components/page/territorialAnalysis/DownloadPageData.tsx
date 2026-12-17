@@ -9,6 +9,7 @@ import {
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { useExcelDownload } from "@/hooks/useExcelDownload";
 import { GeoJsonData, useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { useTranslation } from "react-i18next";
@@ -22,11 +23,13 @@ export const DownloadPageData = () => {
   const {
     territorialAnalysisParams: { selectedMaps },
     availableCategories,
+    resultComments,
   } = useContext(DataContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const downloadAsExcel = useExcelDownload();
   const downloadAsGeoJson = useGeoJsonDownload();
   const { t, i18n } = useTranslation(["common"]);
+  const { fields } = useUploadFields();
 
   const isDisabled = !farmsData || !territorialAnalysisResults;
 
@@ -40,7 +43,9 @@ export const DownloadPageData = () => {
         selectedMaps,
         availableCategories,
         t,
-        i18n.language
+        i18n.language,
+        fields,
+        resultComments
       );
       downloadAsExcel(parsedData, "step2-results.xlsx");
     } catch (error) {
@@ -60,11 +65,13 @@ export const DownloadPageData = () => {
     territorialAnalysisResults,
     selectedMaps,
     availableCategories,
+    resultComments,
     isDisabled,
     openSnackbar,
     downloadAsExcel,
     t,
     i18n.language,
+    fields,
   ]);
 
   const onDownloadAsGeoJsonClick = useCallback(async () => {
@@ -78,7 +85,9 @@ export const DownloadPageData = () => {
           selectedMaps,
           availableCategories,
           t,
-          i18n.language
+          i18n.language,
+          fields,
+          resultComments
         );
       downloadAsGeoJson(geoJsonData, "step2-results.geojson");
     } catch (error) {
@@ -94,10 +103,12 @@ export const DownloadPageData = () => {
     openSnackbar,
     selectedMaps,
     availableCategories,
+    resultComments,
     territorialAnalysisResults,
     downloadAsGeoJson,
     t,
     i18n.language,
+    fields,
   ]);
 
   return (

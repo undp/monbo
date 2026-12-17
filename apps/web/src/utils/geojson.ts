@@ -7,9 +7,11 @@ import {
   LayerAnalysisMapResults,
   MapData,
 } from "@/interfaces/LayerAnalysis";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { TFunction } from "i18next";
 import { layerResultColumns } from "./layerCategories";
+import { commentOf, type ResultComments } from "./resultComments";
 
 const toPositions = (ring: Coordinates[]) => ring.map(({ lng, lat }) => [lng, lat]);
 
@@ -35,11 +37,53 @@ export const getFarmGeoJsonGeometry = (
   return { type: "Polygon", coordinates: parts.length ? toRings(parts[0]) : [[]] };
 };
 
-export const generateGeoJsonFeature = (farm: FarmData): GeoJsonFeature => {
+const TRACES_COORDINATE_DECIMALS = 6;
+
+const roundCoordinate = (x: number) =>
+  Math.round(x * 10 ** TRACES_COORDINATE_DECIMALS) / 10 ** TRACES_COORDINATE_DECIMALS;
+
+const isSamePosition = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
+
+const toTracesRing = (ring: number[][]) => {
+  const rounded = ring.map(([lng, lat]) => [roundCoordinate(lng), roundCoordinate(lat)]);
+  const kept = rounded.filter(
+    (p, i, all) => i === 0 || !isSamePosition(p, all[i - 1])
+  );
+  if (kept.length && !isSamePosition(kept[kept.length - 1], kept[0])) {
+    kept.push(kept[0]);
+  }
+  return kept;
+};
+
+/**
+ * The geometry as TRACES stores it: it truncates coordinates to 6 decimals and
+ * rejects a ring with equal consecutive positions after that (its error 7), so we
+ * round to 6 decimals and drop the vertices that collapse, keeping rings closed.
+ */
+export const toTracesGeometry = (
+  geometry: GeoJsonFeature["geometry"]
+): GeoJsonFeature["geometry"] => {
+  switch (geometry.type) {
+    case "Point":
+      return { type: "Point", coordinates: geometry.coordinates.map(roundCoordinate) };
+    case "Polygon":
+      return { type: "Polygon", coordinates: geometry.coordinates.map(toTracesRing) };
+    case "MultiPolygon":
+      return {
+        type: "MultiPolygon",
+        coordinates: geometry.coordinates.map((part) => part.map(toTracesRing)),
+      };
+  }
+};
+
+export const generateGeoJsonFeature = (
+  farm: FarmData,
+  fields: UploadField[] | null = null
+): GeoJsonFeature => {
   return {
     type: "Feature",
     properties: {
-      ...getRowCommonDataAsObject(farm),
+      ...getRowCommonDataAsObject(farm, fields),
     },
     geometry: getFarmGeoJsonGeometry(farm),
   };
@@ -47,14 +91,16 @@ export const generateGeoJsonFeature = (farm: FarmData): GeoJsonFeature => {
 
 export const generateGeoJsonFarmsDataWithPolygonsValidation = (
   farmsData: FarmData[],
-  polygonsValidationResults: ValidateFarmsResponse
+  polygonsValidationResults: ValidateFarmsResponse,
+  fields: UploadField[] | null = null
 ) => {
   const geoJsonData: GeoJsonData = {
     type: "FeatureCollection",
     features: farmsData.map((farm) => {
-      const feature = generateGeoJsonFeature(farm);
+      const feature = generateGeoJsonFeature(farm, fields);
       return {
         ...feature,
+        geometry: toTracesGeometry(feature.geometry),
         properties: {
           ...feature.properties,
           status:
@@ -71,7 +117,7 @@ export const generateGeoJsonFarmsDataWithPolygonsValidation = (
 /**
  * The farms as GeoJSON, each with two properties per analysed layer (its finding and
  * its result, read with the layer's category), named in the user's language after
- * the category and the layer.
+ * the category and the layer. A farm with a comment gets it as one more property.
  */
 export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   farmsData: FarmData[],
@@ -82,7 +128,9 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   availableMaps: MapData[],
   categories: LayerCategory[],
   t: TFunction,
-  language?: string
+  language?: string,
+  fields: UploadField[] | null = null,
+  comments: ResultComments = {}
 ) => {
   const columns = layerResultColumns(
     territorialAnalysisResults,
@@ -94,16 +142,24 @@ export const generateGeoJsonFarmsDataWithLayerAnalysis = (
   const geoJsonData: GeoJsonData = {
     type: "FeatureCollection",
     features: farmsData.map((farm) => {
-      const feature = generateGeoJsonFeature(farm);
+      const feature = generateGeoJsonFeature(farm, fields);
       const results: Record<string, string> = {};
-      columns.forEach(({ findingHeader, resultHeader, result }) => {
-        const { findingText, label } = result(farm.id);
-        results[findingHeader] = findingText;
-        results[resultHeader] = label;
+      columns.forEach(({ shareHeader, resultHeader, result, share }) => {
+        results[shareHeader] = share(farm).text;
+        results[resultHeader] = result(farm).label;
       });
       return {
         ...feature,
-        properties: { ...feature.properties, ...results },
+        geometry: toTracesGeometry(feature.geometry),
+        properties: {
+          ...feature.properties,
+          ...results,
+          ...(commentOf(comments, farm.id)
+            ? {
+                [t("common:layerResults:commentHeader")]: commentOf(comments, farm.id),
+              }
+            : {}),
+        },
       };
     }),
   };

@@ -1,6 +1,14 @@
+from datetime import date
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+)
 from shapely.geometry import MultiPolygon, Point, Polygon
 
 from .polygons import PointDetails, PolygonDetails
@@ -9,9 +17,14 @@ from .polygons import PointDetails, PolygonDetails
 class PointSummary(BaseModel):
     """A farm given as a point: always a center, a radius and the area they cover."""
 
+    # `areaEstimated` has a default but is always sent: required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     type: Literal["point"]
     details: PointDetails
     area: float
+    # True when the row had no area (or zero) and `area` is the default point area
+    areaEstimated: bool = False
 
 
 class PolygonShapeSummary(BaseModel):
@@ -47,6 +60,13 @@ class FarmOrigin(BaseModel):
     fileName: Optional[str] = Field(default=None, max_length=255)
 
 
+class ProductionPeriod(BaseModel):
+    """The days a farm produced in; a single date has `start == end`."""
+
+    start: date
+    end: date
+
+
 class FarmData(BaseModel):
     # Responses always include defaulted fields: mark them required in the OpenAPI.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -55,7 +75,7 @@ class FarmData(BaseModel):
     producer: str
     producerId: str
     cropType: str
-    productionDate: str
+    productionPeriod: ProductionPeriod
     production: float
     productionQuantityUnit: str
     country: str
@@ -65,12 +85,15 @@ class FarmData(BaseModel):
     polygon: PolygonSummary
     # As sent to /farms/parse; null when the client sent none
     origin: Optional[FarmOrigin] = None
+    # Custom fields by key: only the non-empty values of the country's enabled ones
+    attributes: dict[str, str | float] = Field(default_factory=dict)
 
 
 class InputFarmData(BaseModel):
     id: Optional[str | int] = None
     producerName: str
     productionDate: str
+    productionDateEnd: Optional[str] = None
     productionQuantity: int | float | str
     productionQuantityUnit: str
     country: str
@@ -84,12 +107,15 @@ class InputFarmData(BaseModel):
     area: Optional[int | float | str] = None
     documents: list[Document]
     origin: Optional[FarmOrigin] = None
+    # Custom fields by key, as the country's `GET /fields` names them. Strict members
+    # so a JSON `true` is not read as 1.
+    attributes: Optional[dict[str, StrictStr | StrictInt | StrictFloat | None]] = None
 
 
 class PreProcessedFarmData(BaseModel):
     id: str
     producerName: str
-    productionDate: str
+    productionPeriod: ProductionPeriod
     productionQuantity: float
     productionQuantityUnit: str
     country: str
@@ -101,8 +127,11 @@ class PreProcessedFarmData(BaseModel):
     cropType: str
     association: Optional[str] = None
     area: float
+    # True when the row had no area (or zero) and `area` is the default point area
+    areaEstimated: bool
     documents: list[Document]
     origin: Optional[FarmOrigin] = None
+    attributes: dict[str, str | float]
 
     model_config = {"arbitrary_types_allowed": True}
 

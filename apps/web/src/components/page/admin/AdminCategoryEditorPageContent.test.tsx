@@ -11,7 +11,7 @@ import { setRuntimeConfig } from "@/config/runtime";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminCategories } from "@/interfaces/AdminLayer";
-import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
+import { makeAdminCategory, makeAdminLayer, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router } from "@/test/navigation";
 import { AdminCategoryEditorPageContent } from "./AdminCategoryEditorPageContent";
@@ -76,7 +76,7 @@ const type = (label: RegExp | string, value: string, index = 0) =>
   fireEvent.change(screen.getAllByLabelText(label)[index], { target: { value } });
 
 beforeEach(() => {
-  setRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 });
+  setRuntimeConfig(makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 }));
   vi.mocked(listAdminLayers).mockResolvedValue([
     makeAdminLayer({ id: 7, category_id: "protected_areas", enabled: false }),
   ]);

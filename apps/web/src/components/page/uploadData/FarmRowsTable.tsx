@@ -30,6 +30,7 @@ import {
   ManualSource,
   UploadSource,
   rowMark,
+  rowState,
   sourceListedRows,
 } from "@/utils/uploadSources";
 
@@ -57,6 +58,14 @@ const VISUALLY_HIDDEN = {
 // On a phone the crop and the production give way to the rest
 const WIDE_ONLY = { display: { xs: "none", sm: "table-cell" } } as const;
 
+const ROW_TINT = {
+  warn: FLOW_COLORS.warnBackground,
+  bad: FLOW_COLORS.badBackground,
+} as const;
+// An excluded row reads in the muted colour (5.60:1 on white), not with opacity, which falls under AA
+const EXCLUDED_ROW = { "& td, & td *": { color: `${FLOW_COLORS.muted} !important` } } as const;
+const STATE_COLOR = { valid: FLOW_COLORS.ok, excluded: FLOW_COLORS.muted } as const;
+
 const COLUMNS = 7;
 const MAX_HEIGHT = 520;
 /** Lists longer than this only render the rows in view (and a few around). */
@@ -65,6 +74,7 @@ export const VIRTUALIZE_FROM = 100;
 const ESTIMATED_ROW_HEIGHT = 53;
 
 interface FarmRowsTableProps {
+  label: string;
   sources: UploadSource[];
   onRemoveRow: (source: UploadSource, index: number) => void;
   onEdit: (source: ManualSource) => void;
@@ -72,12 +82,13 @@ interface FarmRowsTableProps {
 
 /**
  * One row per farm to upload, in list order: its ID, producer, crop, production,
- * kind and where it came from, with a button to delete it (and to edit a drawn
+ * kind and state, with a button to delete it (and to edit a drawn
  * one). The area isn't known yet: the API computes it. Long lists scroll inside,
  * and from `VIRTUALIZE_FROM` rows on only the visible ones are in the page, so a
  * file of thousands of farms stays responsive.
  */
 export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
+  label,
   sources,
   onRemoveRow,
   onEdit,
@@ -120,7 +131,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
     <Box ref={scrollRef} sx={{ ...FLOW_TABLE_FRAME, maxHeight: MAX_HEIGHT }}>
       <Table
         stickyHeader
-        aria-label={t("common:farmsUpload:listTitle")}
+        aria-label={label}
         // With part of the rows out of the page, say how many there are
         aria-rowcount={virtualize ? rows.length + 1 : undefined}
         sx={FLOW_TABLE_SX}
@@ -132,7 +143,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
             <TableCell sx={WIDE_ONLY}>{header("crop")}</TableCell>
             <TableCell sx={WIDE_ONLY}>{header("production")}</TableCell>
             <TableCell>{header("type")}</TableCell>
-            <TableCell>{header("origin")}</TableCell>
+            <TableCell>{header("state")}</TableCell>
             <TableCell align="right">
               <Box component="span" sx={VISUALLY_HIDDEN}>
                 {header("actions")}
@@ -147,10 +158,18 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
             const id = row.id ? String(row.id) : null;
             const name = id ?? row.producerName ?? t("common:farmsUpload:manualFarm");
             const mark = rowMark(source, index);
+            const state = rowState(source, index);
+            const tint = state === "error" ? ROW_TINT[mark?.tone ?? "bad"] : undefined;
+            const stateColor =
+              state === "error" ? FLOW_COLORS[mark?.tone ?? "bad"] : STATE_COLOR[state];
             return (
               <TableRow
                 key={`${source.key}-${index}`}
                 hover
+                sx={{
+                  ...(state === "excluded" ? EXCLUDED_ROW : {}),
+                  backgroundColor: tint,
+                }}
                 data-index={position}
                 ref={virtualize ? virtualizer.measureElement : undefined}
                 aria-rowindex={virtualize ? position + 2 : undefined}
@@ -192,7 +211,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
                         </Box>
                       </Tooltip>
                     )}
-                    <Box component="span" sx={FLOW_TABLE_ID}>
+                    <Box component="span" sx={{ ...FLOW_TABLE_ID, color: FLOW_COLORS.ink }}>
                       {id ?? EMPTY_CELL}
                     </Box>
                   </Box>
@@ -205,10 +224,13 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
                 <TableCell>
                   <FarmTypeLabel point={row.geometryType === "Point"} />
                 </TableCell>
-                <TableCell sx={{ color: `${FLOW_COLORS.ink2} !important` }}>
-                  {source.kind === "manual"
-                    ? t("common:farmsUpload:table:drawn")
-                    : source.name}
+                <TableCell
+                  sx={{
+                    whiteSpace: "nowrap",
+                    color: `${stateColor} !important`,
+                  }}
+                >
+                  {t(`common:farmsUpload:table:states:${state}`)}
                 </TableCell>
                 <TableCell
                   align="right"

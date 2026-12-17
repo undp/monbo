@@ -2,10 +2,12 @@
 
 import { Box, ButtonBase, Link } from "@mui/material";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import type { AnalysisDraft } from "@/context/DataContext";
 import { AS_TEXT } from "@/utils/asText";
+import { localizedPath } from "@/utils/languageChange";
 
 type PolygonsSubset = AnalysisDraft["polygonsSubset"];
 
@@ -25,6 +27,8 @@ interface Props {
     allCount: number;
     /** The IDs of the polygons that didn't pass the validation. */
     notValidIds: string[];
+    /** The IDs of the polygons with a geometry error: no subset analyses them. */
+    geometryErrorIds: string[];
   } | null;
   onSeePolygons: () => void;
 }
@@ -35,11 +39,11 @@ interface Props {
  * valid subset leaves out; without one, it only says they weren't validated.
  */
 export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const leftOutForValidity = validation?.subset === "valid";
   const leftOut =
-    validation?.subset === "valid" && validation.notValidIds.length > 0
-      ? validation.notValidIds
-      : [];
+    (leftOutForValidity ? validation.notValidIds : validation?.geometryErrorIds) ?? [];
   const named = leftOut.slice(0, NAMED_IDS).join(", ");
   const ids =
     leftOut.length > NAMED_IDS
@@ -65,7 +69,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         border: `1px solid ${FLOW_COLORS.line}`,
         backgroundColor: FLOW_COLORS.blue50,
         color: FLOW_COLORS.ink,
-        fontSize: 14.5,
+        fontSize: 14,
       }}
     >
       <InfoOutlinedIcon fontSize="small" sx={{ color: FLOW_COLORS.blue }} aria-hidden />
@@ -73,16 +77,35 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         <Box component="span">
           {validation
             ? t("territorialAnalysis:uploadDataPage:subset.message", { count })
-            : t("territorialAnalysis:uploadDataPage:subset.unvalidated", { count })}
+            : `${t("territorialAnalysis:uploadDataPage:subset.unvalidated", { count })} ${t("territorialAnalysis:uploadDataPage:subset.unvalidatedGeometry")}`}
         </Box>
         {leftOut.length > 0 && (
           <Box component="span">
             {" "}
-            {t("territorialAnalysis:uploadDataPage:subset.leftOut", {
-              ids,
-              count: leftOut.length,
-              ...AS_TEXT,
-            })}
+            {t(
+              leftOutForValidity
+                ? "territorialAnalysis:uploadDataPage:subset.leftOut"
+                : "territorialAnalysis:uploadDataPage:subset.leftOutGeometry",
+              { ids, count: leftOut.length, ...AS_TEXT }
+            )}
+            {leftOutForValidity && (
+              <>
+                {" "}
+                <Link
+                  component="button"
+                  type="button"
+                  underline="hover"
+                  onClick={() =>
+                    router.push(localizedPath("/polygons-validation", i18n.language))
+                  }
+                  sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
+                >
+                  {t("territorialAnalysis:uploadDataPage:subset.validateLeftOut", {
+                    count: leftOut.length,
+                  })}
+                </Link>
+              </>
+            )}
           </Box>
         )}
       </Box>
@@ -131,7 +154,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
         type="button"
         underline="hover"
         onClick={onSeePolygons}
-        sx={{ fontSize: 14.5, fontWeight: 500, color: FLOW_COLORS.blue }}
+        sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
       >
         {t("territorialAnalysis:uploadDataPage:subset.seePolygons")}
       </Link>
@@ -157,15 +180,11 @@ const SubsetOption: React.FC<{
       paddingY: 0.5,
       borderRadius: "8px",
       fontFamily: "inherit",
-      fontSize: 13.5,
+      fontSize: 14,
       fontWeight: checked ? 600 : 500,
       color: checked ? FLOW_COLORS.white : FLOW_COLORS.ink2,
       backgroundColor: checked ? FLOW_COLORS.blue : "transparent",
       transition: "background-color 120ms, color 120ms",
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: 2,
-      },
     }}
   >
     {label}

@@ -1,5 +1,6 @@
 import { useCallback, useContext, useMemo } from "react";
 import { DataContext } from "@/context/DataContext";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import {
   categoryRule,
@@ -12,9 +13,11 @@ export interface LayerReading {
   category: LayerCategory | null;
   /** Null with the category: the layer's results are then `unknown`. */
   rule: ClassificationRule | null;
+  /** The analysis's layer, to build a farm's scale; null when it isn't in the analysis. */
+  layer: MapData | null;
 }
 
-const NO_READING: LayerReading = { category: null, rule: null };
+const NO_READING: LayerReading = { category: null, rule: null, layer: null };
 
 /**
  * How each layer of the analysis reads: its category and its rule. The layers are
@@ -34,7 +37,11 @@ export const useLayerRules = () => {
           const category = layerCategory(layer, availableCategories);
           return [
             layer.id,
-            { category, rule: category ? categoryRule(category) : null },
+            {
+              category,
+              rule: category ? categoryRule(category) : null,
+              layer,
+            },
           ];
         })
       ),

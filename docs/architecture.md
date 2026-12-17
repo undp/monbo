@@ -1,7 +1,8 @@
 # Architecture and infrastructure
 
 How Monbo is deployed, how its pieces talk to each other, how the API reads the
-deforestation rasters, and how each country administers its own layers. Step-by-step
+deforestation rasters, and how each country administers its own layers, categories and
+upload fields. Step-by-step
 procedures live elsewhere and are linked from each section:
 [suggested_deployment.md](suggested_deployment.md) (deploying),
 [maps.md](maps.md) (managing layers) and [onboarding.md](onboarding.md) (running it
@@ -16,9 +17,15 @@ Monbo has two applications and no database:
 - **monbo-api** (FastAPI) parses the farm files, validates polygons, runs the
   deforestation analysis, serves the map tiles and draws the report images.
 
-The only server-side state is the **deforestation layers**: rasters, their metadata
-and the country registry, all files under `MAPS_ROOT`. In Azure that is an Azure
-Files share; locally it is a folder.
+The server-side state is two sets of files, and neither holds farm data:
+
+- **The per-country configuration**, under `MAPS_ROOT`: the country registry and, for
+  each country, its deforestation layers (rasters and metadata), its layer categories
+  (`<CC>/categories.json`) and its upload fields (`<CC>/fields.json`). In Azure that is
+  an Azure Files share; locally it is a folder.
+- **The anonymous usage events**, one JSON line per step under `USAGE_DIR` (in Azure,
+  `usage/` on the same share). An event carries a per-tab session ID, the country and
+  counts, never farm data, file names or IPs (`docs/maps.md`, "Usage events").
 
 ```mermaid
 flowchart LR
@@ -56,7 +63,24 @@ The API owns the contract between the two: its OpenAPI document, committed as
 generated from it into `apps/web/src/api/schema.d.ts` (`pnpm contracts` regenerates
 both), and CI fails when either file is out of date. Product settings both sides need,
 such as the overlap and deforestation thresholds, are set on the API too, and the
-frontend reads them at startup from `GET /config`.
+frontend reads them from `GET /config` (`config/runtime.ts`, which throws if a threshold
+is read before they load). Only the pages that read them wait for it:
+`RuntimeConfigBoundary`, a server wrapper around the client `RuntimeConfigGate`, shows a
+loading screen, or an error with a retry, in place of the body of every flow page
+(below the flow header), the methodology page (`/documentation`) and the whole admin
+(`/admin`, its login included). The root layout doesn't wait, so the start page and the
+flow header render on the server. In the flow, `FlowLayout.tsx` renders the header
+first, then `RequireCountry`, then the boundary around the page. The boundary gives its
+own loading and error states a `TranslationsProvider` that loads only `common`, so on
+`/documentation` and `/admin` it wraps the page's own `TranslationsProvider` and never
+sits inside it: the provider nearest the page must be the page's, with its namespaces.
+That response also carries
+`monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
+and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
+report prints it on its cover and as the PDF's creator. Settings that depend on the
+country are read when a country is selected: its upload fields come from
+`GET /fields?country=CC`, which drives the upload template, the readers, the examples,
+the report and the exports (`docs/maps.md`, "Upload fields").
 
 ## Azure resources
 
@@ -146,21 +170,43 @@ ingestions at once. Don't scale the API out while the admin is enabled.
 
 The upload step of "Polygon validation" and "Deforestation analysis" shows one card
 per way to add farms (`FarmsUploadStep`). The cards build one list of farms, and the
-user sends it with the step's button. Templates and example files are in
-`public/files/`. `scripts/generate-upload-examples.py` makes the option 3 template
-and the examples, and the tests upload every example. The list lives in the page
-(`useUploadSources`), so it survives the loading screen. Each source yields the rows
+user sends it with the step's button. The upload templates are generated in the
+browser from the selected country's upload fields (`utils/uploadTemplate.ts`, see
+"In the template and the Excel reader" in `docs/maps.md`); none is served. So are
+the Excel examples (methods 1 and 3) and the GeoJSON example (method 2)
+(`utils/countryFiles.ts`, see "In the upload examples" in `docs/maps.md`). Only the KML and the
+zipped Shapefile are static, in `public/files/examples/` with the sample reports, and
+card 2 offers the Shapefile only when it uploads under the country's fields. The
+default templates (the ones before per-country fields) are test fixtures in
+`src/test/fixtures/upload-templates/`: the generated default must equal them in rows 1
+to 3, and the API's regression suite reads the Spanish one. The examples made with
+the default fields are test fixtures too, in `src/test/fixtures/upload-examples/`.
+`scripts/generate-upload-examples.py` reads the main template fixture, writes the
+option 3 template next to it, the Excel and GeoJSON examples to the examples fixtures,
+and the KML and Shapefile to `public/files/examples/`; the tests upload every example.
+The script is out of step with the template today (it places the coordinate columns
+one column too far left; undp/monbo#276), so don't run it until that is fixed: recent
+changes edited the fixtures and the examples by hand.
+A test (`utils/publicFiles.test.ts`) fails if an upload template is put back in
+`public/files/`, or an `.xlsx` or `.geojson` in `public/files/examples/`. The list
+lives in the page (`useUploadSources`), so it survives the loading screen. Each source
+yields the rows
 `/farms/parse` takes (`FarmRow`, the Excel template's keys):
 
 | Source | How its rows are made |
 |---|---|
-| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell |
-| **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers) |
+| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell; columns, required columns and custom values follow the country's fields |
+| **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by the country's upload fields (`geoAttributeColumns` in `utils/geoAttributes.ts`): the core data by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers), the enabled region, association and documents, and each enabled custom field by its key or labels, into `attributes` (see "In the geo file reader" in `docs/maps.md`) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
-| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have holes and several parts: `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, holes inside their part, parts apart or inside a hole) and orients the rings as it closes them |
+| **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them. The form's fields are the country's upload fields, custom ones into `attributes` (see "In the manual farm form" in `docs/maps.md`) |
 
 `utils/uploadSources.ts` keeps each source's rows and errors. It sends every row
-together, in list order, and rejects an ID found in two sources, naming both.
+together, in list order, and rejects an ID found in two sources, naming both. An ID
+repeated inside one file is caught earlier, in the list: an Excel with coordinates and
+a geo file read from its attributes mark each listed row that shares its ID with
+another listed row of the same file (`repeatedIds`), and a geo file joined to an Excel
+has its join's own check. `/farms/parse` keeps its check of repeated IDs as a
+backstop.
 
 A source's errors (`sourceErrors`) are its whole-file problems plus the problems of
 the rows still listed. An Excel (option 1) and a geo file read from its attributes
@@ -169,18 +215,163 @@ the rows still listed. An Excel (option 1) and a geo file read from its attribut
 issues and the mandatory attributes it lacks, and the other-country message when it
 names a country other than the selected one (one message per country). Deleting a
 row (`removedRows`) drops its problems, so deleting the rows with problems clears the
-file's notice and lets it upload, also after the file is read again. A geo file's
+file's error and lets it upload, also after the file is read again. A repeated ID
+inside the file is not stored with the rows' problems: `rowMark` and `sourceErrors`
+compute it from the rows still listed, so deleting all but one of the rows that share
+an ID clears the others' marks. A geo file's
 missing data counts only its listed features (`sourceMissing`). Whole-file problems
-(a geo file the API rejected, an Excel without coordinates, an Excel with
-coordinates joined to a geo file) and a geo file joined to an Excel (option 3, whose
-join lists no row when anything fails) stay until the file is removed or fixed.
+(a geo file the API rejected, an Excel with coordinates joined to a geo file) and a
+geo file joined to an Excel (option 3, whose join lists no row when anything fails)
+stay until the file is removed or fixed.
 
-The list (`FarmRowsTable`) marks each row that has problems of its own (`rowMark` in
-`utils/uploadSources.ts`) with an icon in its ID cell: the file notice's warning icon
-when the row only lacks mandatory data, its error icon otherwise. The icon's tooltip
+**An Excel without coordinates on option 1 is never listed.** When no row of an Excel
+dropped on option 1 has coordinates, the reader returns one file error naming it
+instead of a missing coordinate per row (`withoutCoordinates` on the source), and
+`useUploadSources().addExcelFiles` leaves it out: it resolves to
+`{ added, withoutCoordinates }`, the listed keys and the files it left out
+(`addGeoFiles` and `addGeoFileWithExcel` resolve to the listed keys). A short error
+notice, "fincas.xlsx no tiene coordenadas", closes by itself after 6 seconds, and the
+step shows, under option 1's drop zone, one warning line per such file with a button
+"Usarlo en «Archivo geográfico + Excel»". The button selects option 3, focuses it and
+puts the file in its Excel zone: it waits there for the geo file, or is joined at
+once when option 3 already has one. The lines belong to option 1's last drop and show
+only while option 1 is selected; "Quitar todos" and a change of country remove them. Such an Excel is almost always option 3's production
+data, so the step takes it there instead of rejecting it.
+
+**A file with any error uploads none of its farms.** The list keeps that rule and
+shows it (`utils/uploadSources.ts`):
+
+- `rowState` gives each listed row its state: `valid` when its file can be uploaded,
+  `error` when it has problems of its own (`rowMark`), `excluded` when it has none but
+  its file can't be uploaded. A drawn farm is always valid.
+- `rowCounts` gives a set of sources' listed farms and their valid ones (those of the
+  uploadable sources). The method cards' pill and the drop summary use it: "5
+  cargadas" in the success colour, or "0 de 5 válidas" in the warning colour when a
+  file of that method can't be uploaded. The step's summary counts only valid farms.
+- `sourceProblemLines` gives a source's problems in `sourceErrors`' order (the
+  file's own first, then its rows' in order), each marked with the template that fixes
+  it when it is a required column the file lacks (`missingColumnErrors`: the
+  coordinates template for option 1, the one without coordinates for an Excel joined
+  to a geo file).
+
+The list is one block per file (`SourceBlock`), in the order the files were added,
+and one "Dibujo" block for the drawn farms, after the files. A block's header names
+the file and its farms or its first problem, carries the file's actions ("Ver errores
+(N)", attach or remove the Excel, remove the file) and its non-blocking notices (a
+farm on the template's example row 3) in the warning colour. "Ver errores (N)" opens
+and closes the file's errors panel (`UploadErrorsPanel`) inside the block: one line
+per problem, up to 100 (`MAX_PANEL_LINES`), then "Y N problemas más". A missing column
+reads "Falta la columna obligatoria «X»." followed by a "Descargar plantilla" link that
+downloads the selected country's generated template, in the header and in the panel.
+Adding a file with errors (or attaching an Excel that leaves the source with errors)
+opens one notice, "N errores en <archivo>", which closes by itself after 6 seconds
+(the `autoClose` option of `openSnackbar`); a file without errors, a geo file whose
+only problem is missing data (`isOnlyMissingData`) and a re-read after a country
+change open none. Only the step's button keeps the old summary: an upload it refuses
+(an ID in two sources) shows at most 5 error notices plus a count of the rest.
+
+When a drop has been read, the method's drop zone summarizes it under its call to
+action ("03_fincas.xlsx · 5 parcelas" or "3 archivos · 12 parcelas" with a check, or
+"… · 0 de 5 válidas" in the warning colour), until those files leave the list or the next drop
+replaces it, and the page scrolls to the block of the first file the drop listed
+(`revealElement` in `utils/scroll.ts`: smooth, or a jump under reduced motion; the
+block's scroll margin keeps it clear of the sticky header). Opening the page with a
+list already there neither summarizes nor scrolls. "Quitar todos" asks first, in
+`DropAnalysisModal`'s warning style, when the list has more than one source (files or
+drawn farms); with one it removes it at once.
+
+Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
+Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
+no origin column, since the block names the file, and neither has the results table. It marks
+each row that has problems of its own with an icon in its ID cell and a tint: the
+warning icon and background when the row only lacks mandatory data, the error ones
+otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
+text colour. The icon's tooltip
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
+
+**The user's position.** The drawing map's "Mi ubicación" button asks the browser for
+the position once per press, never when the modal opens (`useMyLocation.ts` in
+`components/page/uploadData/manualFarm/`). The position only moves the map and draws a
+blue mark with its accuracy circle, which lets clicks through:
+
+- **It is never farm data.** It adds no vertex, places no point and fills in no field:
+  a GPS error of 10 m per vertex distorts a small farm and changes its percentage.
+- **Monbo doesn't receive it.** It lives in the modal's state, so closing the modal
+  forgets it; no API call or usage event carries it. Google gets the map area on
+  screen, now centred on the position, as when the user moves the map there by hand.
+  The text shown while searching promises this in both languages, so a change that
+  sends or stores the position changes that text too.
+- **The map frames the accuracy circle**, at least 300 m across, instead of using a
+  fixed zoom: a computer's position can be off by kilometres.
+- **There are two time limits.** The browser gives up after 15 seconds (`timeout`), but
+  that doesn't count the time its permission prompt is open, and some browsers never
+  answer when the prompt is ignored. So after 30 seconds (`GIVE_UP_AFTER`) the app shows
+  the "no position" message and the button works again. A late answer to the last press
+  still moves the map; an answer to an earlier press is ignored.
+
+**Production dates.** A farm has a production date and, only for a range, an end
+date: the templates' optional "Fecha fin producción" / "Production end date" column,
+right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
+manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
+with one reader, `readProductionDay` in `utils/productionDate.ts`:
+
+- text must be `yyyy-mm-dd` or `dd/mm/yyyy`, always **day first**, in every language
+  (`05/03/2024` is 5 March); anything else is never guessed;
+- an Excel date cell is the day it shows, in any browser time zone;
+- a date-time without a zone (how `POST /farms/import` returns a geo file's date
+  field) is its date part;
+- a date-time with a zone (`Z`, `+01:00`, as Monbo's exports wrote it before November
+  2026) is the UTC day of its nearest UTC midnight, the instant plus 12 hours. So a
+  local-midnight instant exported anywhere between UTC-11 and UTC+11 reads as the
+  exporter's day in every browser.
+
+A date that can't be read, or an end before the start, is a problem of its row or
+feature: the message quotes the value and both formats, and the file can't be
+uploaded. A missing end column or attribute, or an empty end, means a single date, so
+older templates and files still work. The generated template formats every date
+column as text (`@`) from row 3 to row 940: the production date, the end date and
+each custom field of type `date`. So a spreadsheet in a month-first locale doesn't
+turn `05/03/2024` into 3 May before Monbo reads it (`utils/uploadTemplate.test.ts`
+checks every date column, and no other). The four fixtures keep columns C and D as
+text from row 4, with column D in column C's style; `utils/excelTemplates.test.ts`
+reads them with ExcelJS and fails when they differ.
+
+A fixed header is matched by its text, ignoring case, surrounding spaces and repeated
+inner spaces (`normalizeHeader` in `utils/templateHeaders.ts`). The reader always
+recognizes these fixed es/en names, plus the legacy names a column had before, so a
+template downloaded before still uploads. Each entry of `headerKeywordsMappings` is
+`[es, en, ...legacy]`: the template writes only the first two, and the reader accepts
+all of them. Today the only legacy name is the coordinates column's "coordenadas finca"
+(its Spanish header is "Coordenadas parcela" since December 2026). Renaming a header
+means keeping the old name as a legacy entry, so filled files keep uploading, and
+renaming it in:
+
+- `headerKeywordsMappings` (`utils/templateHeaders.ts`), the reader's names;
+- the `common:uploadTemplate:columns` keys, the generated template's headers (a test
+  maps each one back to its own column);
+- `src/test/fixtures/readerHeaderNames.json` and `READER_HEADER_NAMES` in
+  `apps/api/app/modules/admin/fields.py`, which the field admin refuses as labels (a
+  web test and an API test check both against the fixture);
+- the regression pipeline's `HEADER_KEYWORDS` (`apps/api/tests/regression/pipeline.py`)
+  and row 2 of `regression_farms.xlsx`; `test_regression.py` checks those two against
+  the Spanish fixture.
+
+`utils/templateHeaders.ts` imports neither `xlsx` nor `exceljs`, so the PDF report can
+use it without pulling them into its worker (`utils/templateHeaders.test.ts` walks
+both import graphs).
+
+`/farms/parse` checks the same two formats again (`validate_production_period` in
+`app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid
+date or an end before the start. It returns `FarmData.productionPeriod` as
+`{start, end}` days; a single date has `end` equal to `start`, and there is no
+`productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
+"start a end" / "start to end" for a range (`formatProductionPeriod` in
+`utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
+The sheet and the summary page also compare `productionPeriod.end` with each temporal
+layer's `periodEnd`, as days read from the text and never through `Date`
+(`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is
@@ -191,6 +382,15 @@ upload changes.
 - reads the file with GDAL, without extracting a `.zip` or `.kmz` to disk;
 - reads every `.shp` in a zip and every KML layer;
 - reprojects to EPSG:4326 and drops Z. A Shapefile without `.prj` is rejected;
+- returns an attribute whose values mix JSON types across features (numbers in some,
+  text in others) as the text written in the file, in every feature. GDAL types such a
+  GeoJSON column as text with the `OFSTJSON` subtype and pyogrio runs `json.loads` on
+  each value, which turned `"1.200"` into 1.2. `_with_raw_json_text` reads those
+  columns' raw text again (`pyogrio.raw.read`, without geometry) and puts it back; a
+  value that parses to a list or an object keeps its parsed form, joined with ", ". A
+  column of one type is read as before. The overlay relies on pyogrio's internal JSON
+  parsing (pyogrio comes with `geopandas`, locked in `uv.lock`):
+  `tests/modules/farms/test_geo_import.py` fails if a pyogrio upgrade changes it;
 - returns `{format, features}`. Each feature has its attributes and its geometry as
   WKT (Point, Polygon with holes, or MultiPolygon).
 
@@ -211,7 +411,10 @@ an `exterior` ring and its `holes`:
   it as one production place.
 - **Holes** are excluded from the farm's area, from its deforestation ratio (loss
   inside a hole doesn't count) and from overlaps (a farm inside another's hole
-  doesn't overlap it).
+  doesn't overlap it). TRACES rejects polygons with holes, so validation reports a
+  farm with at least one hole as `polygon_with_holes`, a geometry error: the farm is
+  `NOT_VALID`, can't be validated manually and is never sent to the analysis. Its
+  holes are still kept, drawn and subtracted from its area.
 - **Rings are oriented by the API**: exteriors counter-clockwise, holes clockwise.
   Google Maps only draws a hole empty when it winds opposite to its exterior, so the
   web draws the rings as they come. The manual entry's drawing tool orients the
@@ -220,7 +423,10 @@ an `exterior` ring and its `holes`:
   point Shapely guarantees inside it (a hole over the centroid, or parts apart).
 
 Uploads accept WKT and GeoJSON coordinates for Polygons and MultiPolygons, with or
-without holes. The geometry type is read from the coordinates, so `Polygon` and
+without holes: a farm with holes is parsed and listed, and validation flags it as
+above. Every ring must be closed (its last position equal to its first) in both
+formats; `/farms/parse` rejects an open ring with a 400 "Invalid farm coordinates:
+…". The geometry type is read from the coordinates, so `Polygon` and
 `MultiPolygon` are interchangeable in the template's geometry type column.
 
 `app/utils/polygons.py` is the only crossing between Shapely and the contract:
@@ -234,14 +440,123 @@ The GeoJSON download follows the EUDR Information System's GeoJSON file descript
 which reads a feature's `Area` as the hectares of a `Point` (4 ha when it is missing)
 and only as a number: a string such as `"3"` is read as 0. So the download writes
 `Area` as a number, the farm's area in hectares, not rounded, for points and polygons,
-and leaves it out when the API couldn't compute the area (`null` or `-1`). The Excel
-downloads write the same value in their area column (`areaHectares` in
-`utils/download.ts`). Both write `productionDate` as the calendar day the app shows
-(`yyyy-MM-dd`, `calendarDay` in `utils/dates.ts`), not the UTC instant stored for a
-date read from an Excel cell or the manual form; a date the app can't read is written
-as it was typed. A GeoJSON downloaded before November 2026 has `"Area": "0"` on every
+and leaves it out when the API couldn't compute the area (`null` or `-1`) and for a
+point whose area was assumed (`areaEstimated`): TRACES then gives that point its own
+4 ha default, the same area Monbo analysed. The Excel downloads write the same value
+in their area column, empty in those cases (`areaHectares` in `utils/download.ts`).
+Both write the farm's `productionPeriod` (see "Production dates" above):
+`productionDate` is its `start` day and `productionDateEnd` its `end` day, both
+`yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out and the
+Excel leaves its column empty, so a download uploads again as the same period. A
+GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
-then gets the default 1 ha; a polygon's area is always computed).
+then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is always
+computed). A point over 4 ha is flagged by the validation as `point_area_over_limit`:
+see [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha).
+
+The rest of the GeoJSON download follows the same TRACES description. It applies to the
+three downloads (stage 1 `step1-results.geojson`, stage 2 `step2-results.geojson`, the
+report's `report.geojson`) and to the per-farm GeoJSON that each PDF farm sheet links
+through `GET /download-geojson`:
+
+- **`ProductionPlace`** is the farm's ID. Every farm has one, because the API assigns an
+  ID when the file has none, and it is the ID the report and the Excel show, so an
+  auditor can match each geometry in the due-diligence statement (DDS) to its Monbo
+  result. TRACES reads it as the production place's name; an upload doesn't read it back.
+- **Coordinates are rounded to 6 decimals.** TRACES truncates coordinates to 6 decimals
+  before it stores them, and rejects a ring whose consecutive positions are equal after
+  that (its error 7). So the download rounds each coordinate to 6 decimals (at most
+  0.055 m), drops a vertex that becomes equal to the previous one, and keeps every ring
+  closed (`toTracesGeometry` in `utils/geojson.ts`). TRACES' truncation then leaves the
+  values unchanged. Only the GeoJSON files are rounded: the Excel coordinates column and
+  the geometry sent to `POST /layer_analysis/generate-image` keep full precision
+  (`generateGeoJsonFeature`). A ring under about 0.1 m across can collapse below 4
+  positions; module 1 flags such geometries and rounding doesn't fix them.
+- **The file is compact**: no indentation, and no `coordinates` text property (it
+  repeated the geometry as text; TRACES ignores it and an upload reads the geometry).
+- **TRACES accepts 25 MB per DDS**, all its GeoJSON files included (its error 16). When a
+  saved file is larger than 25,000,000 bytes, `useGeoJsonDownload` still saves it and then
+  shows a warning with its size, telling the user to split the farms across several
+  statements. The check is per file: several smaller files attached to one DDS don't
+  trigger it.
+- **The country's upload fields add properties, never change these.** `region` and
+  `association` are written only when the field is in the report, and each custom field
+  in the report is one more property under its key; the Excel downloads carry every
+  enabled field in the country's template columns. See "In the exports" in
+  `docs/maps.md`.
+
+**Justifications in the downloads.** The justification a user writes on a polygon's
+stage 2 results (`resultComments` in the code, see `docs/onboarding.md` §2.2, step 5)
+goes with the results when they leave Monbo, headed "Justificación" / "Justification" in
+the user's language (`common:layerResults:commentHeader`):
+
+- **Stage 2 Excel** (`step2-results.xlsx`, `buildLayerSheets` in `utils/resultsExport.ts`):
+  one last column, after the template's and the results' columns, empty for a farm
+  without a justification. It is there only when at least one exported farm has one, so
+  an export without justifications is unchanged. An upload reads only the template's
+  columns, so the file still uploads as a farms file and the justifications are not read
+  back: the field admin never gives a custom field a label equal to the column's header
+  (see "Managing fields in the admin" in `docs/maps.md`).
+- **Stage 2 and report GeoJSON** (`step2-results.geojson`, `report.geojson`,
+  `generateGeoJsonFarmsDataWithLayerAnalysis` in `utils/geojson.ts`): one more property
+  on each feature whose farm has a justification, after the layer results; a feature without
+  one has no such property. For the same reason, a re-upload doesn't read it back.
+- **Never in** stage 1's downloads (justifications are written after the analysis) nor in
+  the per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`:
+  that link sends the farm to the API inside a URL, and justifications never reach the
+  API. The sheet prints the justification itself (`utils/report.test.tsx` guards the
+  link).
+
+## A farm's declared country
+
+Every farm carries the country selected on the start page as its declared country of
+production (`FarmData.country`). `POST /polygons_validation/validate` takes it per farm
+(`FarmToValidate`, its own model: the analysis's `FarmPolygonDetailData` doesn't carry
+it) and returns `countryAlerts` next to `farmResults` and `inconsistencies`
+(`app/modules/polygons_validation/country.py`):
+
+- `outside_declared_country`: no part of the farm lies in the declared country.
+  `detectedCountry` is the country holding most of it, any country in the world, not
+  only the ones Monbo offers; `null` when it lies in none (at sea, or with latitude and
+  longitude swapped).
+- `crosses_border`: part of the farm lies in the declared country and part in
+  `otherCountries`, largest share first.
+
+A farm without a country, with an empty or invalid polygon (it already has a geometry
+error) or whose country isn't in the boundaries gets no alert. An alert is a warning
+only: it is not a `PolygonInconsistency`, never makes a farm `NOT_VALID` and never
+keeps it out of the analysis. The web shows it under the farm's status in module 1
+and as a note under the place cell ("País / Región", or "País" when the country keeps
+region out of the report) on the PDF's farm sheet (see
+[onboarding.md](onboarding.md), §2.2).
+
+The boundaries are every country's admin-0 border from Natural Earth at 1:50m, in
+`apps/api/app/data/country_boundaries.geojson` (one feature per ISO 3166-1 alpha-2
+code, coordinates rounded to 1e-4°, about 2 MB). The API loads the file once, at the
+first validation, into an `STRtree`.
+
+- **It is a plain Git file, not LFS and not on the share**, so module 1 works without
+  `git lfs pull` and the file ships in the API image with `app/`. A missing file makes
+  the validation fail with a 500 on purpose: it is a broken build, and skipping the
+  check would hide it.
+- **It is regenerated with the web's country boxes**, by the same script and the same
+  download: `uv run --directory apps/api python -I ../web/scripts/generate-country-bounds.py`
+  from the repo root. It only changes when Natural Earth does.
+- **The borders are approximate.** Between Natural Earth's 1:50m and 1:10m the borders
+  of Colombia, Costa Rica and Ecuador with their neighbours move by a median of
+  0.5–0.9 km and up to 5.6 km, so a
+  farm within a kilometre or two of a border can be misjudged; every text that shows
+  an alert says the border is approximate. There is no tolerance on purpose: any real
+  part of the farm in another country counts (`NOISE_SHARE` only drops floating-point
+  slivers). The shares are compared in planar degrees, never shown as areas.
+
+The alerts were computed for one declared country, so changing the country before an
+analysis drops the validation results and module 1 has to validate again
+(`hooks/useCountryChange.ts`). A validation still in flight when the country changes is
+dropped when it answers, never stored (`PolygonsValidationUploadDataPageContent.tsx`).
+An analysis keeps the alerts of the farms it analysed
+(`territorialAnalysisParams.countryAlerts`), from the validation it used, so the
+report shows what that validation said.
 
 ## Where the API reads layers from
 
@@ -305,8 +620,10 @@ sequenceDiagram
 The registry and each index are parsed once and **cached while the file's
 modification time and size don't change**, so most requests don't open them. An
 unreadable registry keeps the last valid copy, so a bad edit doesn't take the app
-down. Each country's `categories.json` is cached the same way. The metadata files are
-not: `GET /maps` reads the attributes and considerations of each layer it lists.
+down. Each country's `categories.json` and `fields.json` are cached the same way,
+except that a broken `fields.json` gives the default upload fields rather than the last
+valid copy (`docs/maps.md`, "Upload fields"). The metadata files are not cached:
+`GET /maps` reads the attributes and considerations of each layer it lists.
 
 **Whether each layer's raster exists is not cached.** Both listings decide what to
 offer with `LayersRoot.is_public`: a layer must be enabled, its category must resolve
@@ -353,8 +670,13 @@ the tiles that cover a farm are read from the share, not the whole file.
   under its centre, so a loss pixel's edges are drawn where the raster puts them.
 - At low zoom it reads the coarsest of the COG's overviews whose pixel is still
   finer than a tile pixel, instead of the full resolution.
-- It paints the loss pixels red on a transparent PNG. A tile outside the raster is
-  an empty PNG.
+- It paints the layer's `1` pixels on a transparent PNG: **green** when the layer's
+  category is enabled and marks what is allowed (polarity `required`, such as an
+  agricultural frontier), **red** in any other case, also when the category is
+  disabled or doesn't resolve. The color comes from the stored category
+  (`category_polarity`, an internal tag `LayersRoot` sets on each layer and no
+  response carries), never from the request, and changes neither which pixels are
+  painted nor the ratio. A tile outside the raster is an empty PNG.
 - The rasters stay open between requests, shared with the report images (see
   below).
 
@@ -364,27 +686,36 @@ Resampling twice drew the loss pixels up to one pixel (about 13 m around a test 
 in Ecuador) away from where they are.
 
 Tiles are cached by the browser for a day. The frontend adds the layer's `version`
-to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
+to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles. For a
+layer of a `required` category it also adds `&p=required`, so a browser that cached the
+layer's red tiles asks for the green ones. The API ignores both: they only change the
+cache key.
 
 ### 4. Report images
 
-`POST /layer_analysis/generate-image` (feature, layer id, country) draws the
-raster around a farm on top of a Google Maps satellite image (Static Maps API, with
+`POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
+`pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
-its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
+its outline stays visible over the layer. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
+- **A point is drawn as the circle that was analysed.** The web sends the farm's
+  `polygon.details.radius` as `pointRadiusMeters` (more than 0 and at most 10,000 m,
+  a bound on the raster window a public request can ask for). A point without it is
+  a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
-  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is
+  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its painted share is
   an approximation of the ratio `/layer_analysis/analyze` computes from the native pixels.
 - **One satellite call per farm.** The satellite image depends only on the farm's
   center and zoom, not on the layer, so the API caches it in memory: bounded (256
   images), for 10 minutes, and shared by concurrent requests. A report's images for
   several layers make one Google call per farm. Failed calls aren't cached.
 - **The loss is drawn as on the map tiles.** It is reprojected in one step onto the
-  image's grid (the satellite image's), with `render_loss_mask`.
+  image's grid (the satellite image's), with `render_loss_mask`. It takes the same
+  color as the tiles, green or red by the layer's category (`MapColors.ALLOWED` and
+  `MapColors.DEFORESTATION`), and the caption under each of the PDF's maps names it.
 - **Rasters stay open.** The rasters, and the overviews read so far, are kept open
   between requests for the tiles and the report images (an LRU of 16,
   keyed by the versioned filename and checked against the file's mtime and size, so
@@ -400,6 +731,10 @@ The PDF itself is rendered by the frontend in a Web Worker (see
 farm while it's built: for 1000 farms × 5 layers, about 5000 requests over a few
 minutes, from one browser.
 
+The report page renders its preview on its own when it opens, so **every visit to it
+requests images**, not only the visits that download: one per farm and layer with a
+result, or only the first farm's for a large report.
+
 ### Raster versions and concurrency
 
 - Each raster upload is stored under a new name, `<stem>-v<version>.tif`.
@@ -407,17 +742,20 @@ minutes, from one browser.
   (`raster_filename`, `version`). Requests read the index again on their next call
   and open the new file.
 - A request that already opened the old file keeps reading it: the old versions are
-  never overwritten or deleted.
-- That is why raster reads take no lock.
+  never overwritten, and only deleting the layer removes them.
+- That is why raster reads take no lock. Because they don't, a layer deletion may
+  find one of its rasters still open: when the share refuses to remove it, the file
+  is left behind and logged, and the deletion succeeds (`docs/maps.md`, "Deleting a
+  layer").
 
 A layer created in the admin starts at version 0 and has no raster, so it can't be
 published until its first raster (v1) is uploaded.
 
 ## How the per-country admin works
 
-Each country administers its own layers at `https://<frontend>/admin`, with its own
-passkey. There are no user accounts: one passkey per country, shared by that
-country's admins.
+Each country administers its own layers, layer categories and upload fields at
+`https://<frontend>/admin`, with its own passkey. There are no user accounts: one
+passkey per country, shared by that country's admins.
 
 ### The country registry
 
@@ -478,28 +816,90 @@ sequenceDiagram
 
 In the frontend:
 
+- the login form shows an error where it can be fixed. An empty passkey (checked
+  without calling the API) or a rejected one (401, or 422 when it is too long) shows
+  under the field, which takes the focus. Too many attempts (429), an admin that isn't
+  enabled (404), an origin that isn't allowed (403) or no answer shows as an alert above
+  the button, because the problem isn't what was typed;
+- the passkey can be shown while typing. It is hidden again when the form is sent, so
+  the browser doesn't keep it as form history, and the field asks for no spell check, so
+  a shown passkey doesn't reach a spelling service. It is never stored or logged;
 - the token lives in `sessionStorage` (closing the tab signs out), and it is checked
   again with `GET /admin/session` when the page loads;
 - any 401 goes back to the login;
 - a sidebar on every signed-in page shows the administered country, the sections
-  (Layers, Categories, Usage) and "Log out"; below 900 px they move into the
-  header's menu. The header itself shows only "Methodology" and the language.
+  (Layers, Categories, Fields, Usage) and "Log out"; below 900 px they move into the
+  header's menu. On every admin page, the login included, the header itself shows only
+  "Back to home", "Methodology" and the language. "Back to home" opens the start page
+  without ending the session.
 
 ### What an admin can touch
 
 Every admin route works on **the session's country only**:
 
-- **Layers:** listing, creating (the next id in that country), editing fields and
-  metadata, and publishing or hiding. They all use `<CC>/index.json` and
-  `<CC>/metadata/`.
-- **Categories:** listing, creating, editing and enabling or disabling
+- **Layers:** listing, creating (the next id in that country, deleted ones counted),
+  editing fields and metadata, publishing or hiding, and deleting a hidden layer
+  (`DELETE /admin/layers/{id}`; 409 while it is published or a raster is being
+  uploaded for it). They all use `<CC>/index.json` and `<CC>/metadata/`. A deleted
+  layer's entry becomes a tombstone that keeps its id reserved forever, and its
+  raster versions and es/en metadata are removed from `<CC>/layers/rasters/` and
+  `<CC>/metadata/`, except a file another layer names (`docs/maps.md`, "Deleting a
+  layer").
+- **Categories:** listing, creating, editing, enabling or disabling and deleting
   (`/admin/categories`), in `<CC>/categories.json`. A published layer never changes
   meaning in place: its category can't be disabled nor change polarity, and the layer
-  can't change category, until it is hidden (`docs/maps.md`, "Managing categories in
-  the admin").
+  can't change category, until it is hidden. A category can be deleted only when it
+  has no layers and is not `deforestation`: its entry becomes a tombstone that keeps
+  its id reserved forever (`docs/maps.md`, "Managing categories in the admin" and
+  "Deleting a category").
+- **Upload fields:** listing, creating, editing, enabling or disabling, reordering
+  and deleting (`/admin/fields`), in `<CC>/fields.json`. A field's key and type never
+  change, a core field only moves, a builtin field is only disabled, and a custom
+  field can be deleted: its entry becomes a tombstone that keeps its key reserved
+  forever. A file that is broken is never overwritten (`docs/maps.md`, "Managing
+  fields in the admin" and "Deleting a field").
 - **Rasters:** uploads go to that country's folder.
 - **Other countries:** an id or a job of another country answers 404, as if it
   didn't exist.
+
+The exception is usage, by design: `GET /admin/usage` (the Usage page's figures) and
+`GET /admin/usage/events` (the raw events as CSV) answer any admin with every
+country's usage, whatever the session's country. Both take an optional `country`
+filter; see `docs/maps.md`, "Usage events".
+
+**Deleting never frees an id.** An admin deletion replaces the entry, in place, by a
+tombstone, `{"id": <id>, "deleted": true}`, and the id stays reserved: keys and ids
+are what saved templates, exports and reports refer to, and a key is generated from a
+label, so reusing it would make old data read as a new item. Upload fields
+(`fields.json`), categories (`categories.json`) and layers (`index.json`) follow it:
+
+- the storage module's validated read is the only code that knows tombstones: it
+  leaves them out of every public route, admin listing, lookup by id and limit (for
+  layers, `LayerStore.read_index()`; writers use `read_index_entries()`, and
+  `write_index` refuses a list that drops a tombstone);
+- an entry is a tombstone if and only if it has a `deleted` key, and a reader ignores
+  any other key on it;
+- every id the API generates or assigns counts them as taken;
+- every write is a read-modify-write of the raw entries, so it keeps them as stored
+  (rebuilding a file from the validated read would drop them and free their ids);
+- `deleted` is strictly `true`, an id appears once per file, live or deleted, and no
+  route undoes a deletion;
+- `tools/layers-ops/layers-ops.sh <env> seed` rebuilds the share from Git, which has
+  no tombstones, so a reseed forgets the reservations;
+- in `categories.json` and `index.json`, a rollback to the release before that file's
+  tombstones is safe: that release rejects each tombstone as one invalid entry and
+  keeps hiding it, and a test pins it against that release's reader.
+
+The `admin-deletion` spec states the convention. In the admin, deletion is a trash
+icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
+(`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
+categories and layers pages, which all delete. An off icon says why, or what to
+do, as visible text, except a published layer's trash and an upload field's pencil,
+which say why in their tooltip and as their accessible description (the `disabledReason` of
+`AdminIconButtons.tsx`). The fields page goes further: no row shows a lock reason as
+text, and its locked switches carry the reason the same way. A core field has no
+switches: its row says its fixed state as text (see "Managing fields in the admin" in
+`docs/maps.md`).
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because
@@ -546,7 +946,9 @@ The rules and what each check means are in [maps.md](maps.md#raster-requirements
    GFW and TMF rasters only cover Ecuador, Colombia and Costa Rica).
 3. Once a layer is published, Peru appears on the landing page.
 
-No code change or redeploy is needed.
+Until Peru's admin saves its upload fields (the **Fields** page), Peru has no
+`fields.json` and uses the default configuration: the same template, required data and
+report fields as before per-country fields. No code change or redeploy is needed.
 
 ## Local development
 

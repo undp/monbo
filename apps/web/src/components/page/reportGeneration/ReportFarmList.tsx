@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useContext, useMemo, useRef } from "react";
+import { Fragment, memo, useCallback, useContext, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Box, Checkbox, Tooltip } from "@mui/material";
 import CropFreeRoundedIcon from "@mui/icons-material/CropFreeRounded";
@@ -33,7 +33,11 @@ const VIRTUALIZE_FROM = 100;
 // Stable, so the search index isn't rebuilt on every render.
 const SEARCH_OPTIONS = { keys: ["id", "producer"] };
 
-/** A category's icon in its worst result's colours, with each layer's finding. */
+/**
+ * A category's icon in the colours of the category's class (see
+ * classifyFarmInCategory). Its tooltip lists each layer's
+ * finding as a row (short label, result); its name keeps them in one sentence.
+ */
 const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }) => {
   const { t, i18n } = useTranslation();
   const { category, resultClass, layers } = result;
@@ -42,12 +46,13 @@ const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }
     resultClass === "unknown"
       ? t("territorialAnalysis:noDataShortText")
       : localizedText(category.resultLabels[resultClass], i18n.language);
-  // "GFW 3,42 %", "TMF Libre de deforestación", "IDEAM Sin dato"
-  const findings = layers.map(({ layer, value }) => {
-    const reading = layerResult(value, category, t, i18n.language);
-    const text = reading.resultClass === "flagged" ? reading.findingText : reading.label;
-    return `${layerLabel(layer, "short")} ${text}`;
+  // "GFW" / "3,42 %", "TMF" / "Libre de deforestación", "IDEAM" / "Sin dato"
+  const rows = layers.map(({ layer, value, scale }) => {
+    const reading = layerResult(value, category, t, i18n.language, scale);
+    const text = reading.resultClass === "flagged" ? reading.shareLabel : reading.label;
+    return { key: layer.id, label: layerLabel(layer, "short"), text };
   });
+  const findings = rows.map(({ label, text }) => `${label} ${text}`);
   return (
     // The tooltip describes the icon and keeps its name (category and result).
     // The icons take no focus, so a row stays one Tab stop: its findings are in
@@ -59,7 +64,21 @@ const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }
           <Box component="strong" sx={{ display: "block" }}>
             {name}
           </Box>
-          {findings.join(" · ")}
+          <Box
+            component="dl"
+            sx={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 1.5, rowGap: 0.25, margin: 0 }}
+          >
+            {rows.map(({ key, label, text }) => (
+              <Fragment key={key}>
+                <Box component="dt" sx={{ fontWeight: 600 }}>
+                  {label}
+                </Box>
+                <Box component="dd" sx={{ margin: 0 }}>
+                  {text}
+                </Box>
+              </Fragment>
+            ))}
+          </Box>
         </Box>
       }
     >
@@ -132,7 +151,7 @@ const FarmRow = memo<RowProps>(function FarmRow({ farm, checked, results, onTogg
           <Box
             component="span"
             sx={{
-              fontSize: 12.5,
+              fontSize: 12,
               color: FLOW_COLORS.muted,
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -155,7 +174,7 @@ const FarmRow = memo<RowProps>(function FarmRow({ farm, checked, results, onTogg
 /**
  * The report's polygons: a search, "Select all" over the listed ones, and a row per
  * polygon with its checkbox and an icon per category of the ticked layers, coloured
- * with its worst result. Only the rows in view are in the page.
+ * with the category's class (see classifyFarmInCategory). Only the rows in view are in the page.
  */
 export const ReportFarmList: React.FC = () => {
   const { t } = useTranslation();

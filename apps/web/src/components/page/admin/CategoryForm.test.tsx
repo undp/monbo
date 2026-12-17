@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminCategory, updateAdminCategory } from "@/api/adminCategories";
@@ -7,7 +8,10 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { AdminCategory } from "@/interfaces/AdminLayer";
 import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
+import theme from "@/config/theme";
+import { focusByKeyboard } from "@/test/keyboardFocus";
 import { createTestI18n } from "@/test/i18n";
+import { router } from "@/test/navigation";
 import { CATEGORY_ICON_NAMES } from "@/components/reusable/LayerCategoryIcon";
 import { CategoryForm } from "./CategoryForm";
 import { CategoryPreview } from "./CategoryPreview";
@@ -29,27 +33,29 @@ const renderForm = async (
 ) => {
   const i18n = await createTestI18n("en");
   render(
-    <I18nextProvider i18n={i18n}>
-      <AdminSessionContext.Provider
-        value={{
-          session,
-          ready: true,
-          login: vi.fn(),
-          logout: vi.fn(),
-          withToken: (call) => call("token"),
-        }}
-      >
-        <SnackbarContext.Provider value={{ openSnackbar }}>
-          <CategoryForm
-            category={category}
-            locks={categoryLocks(category, layers, true, "en")}
-            globalThreshold={0}
-            onCancel={vi.fn()}
-            onSaved={onSaved}
-          />
-        </SnackbarContext.Provider>
-      </AdminSessionContext.Provider>
-    </I18nextProvider>
+    <ThemeProvider theme={theme}>
+      <I18nextProvider i18n={i18n}>
+        <AdminSessionContext.Provider
+          value={{
+            session,
+            ready: true,
+            login: vi.fn(),
+            logout: vi.fn(),
+            withToken: (call) => call("token"),
+          }}
+        >
+          <SnackbarContext.Provider value={{ openSnackbar }}>
+            <CategoryForm
+              category={category}
+              locks={categoryLocks(category, layers, true, "en")}
+              globalThreshold={0}
+              onCancel={vi.fn()}
+              onSaved={onSaved}
+            />
+          </SnackbarContext.Provider>
+        </AdminSessionContext.Provider>
+      </I18nextProvider>
+    </ThemeProvider>
   );
 };
 
@@ -88,6 +94,17 @@ describe("CategoryForm", () => {
     ).toBeTruthy();
     expect(createAdminCategory).not.toHaveBeenCalled();
   }, SLOW_HOST_TIMEOUT);
+
+  it("draws a polarity radio's focus ring outside it, over the option's frame", async () => {
+    await renderForm(null);
+    const radio = screen.getByRole("radio", { name: /What is allowed/ });
+
+    focusByKeyboard(radio);
+
+    const style = getComputedStyle(radio.parentElement as HTMLElement);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("2px");
+  });
 
   it("creates a category with the global threshold, leaving its id to the API", async () => {
     await renderForm(null);
@@ -142,8 +159,8 @@ describe("CategoryForm", () => {
     for (const radio of screen.getAllByRole("radio")) {
       expect((radio as HTMLInputElement).disabled).toBe(true);
     }
-    expect(screen.getByText(/while layers are published \(IDEAM 2020-2023\)/)).toBeTruthy();
-    expect(screen.getByText(/the category has layers \(IDEAM 2020-2023\)/)).toBeTruthy();
+    expect(screen.getByText(/while layers are published \(IDEAM\)/)).toBeTruthy();
+    expect(screen.getByText(/the category has layers \(IDEAM\)/)).toBeTruthy();
     expect((screen.getByRole("switch", { name: /compare two years/ }) as HTMLInputElement).disabled).toBe(
       true
     );
@@ -229,6 +246,169 @@ describe("CategoryForm texts with ' and &", () => {
     await renderForm(category, { layers: [layer] });
     expect(screen.getByText(/while layers are published \(R&D's layer\)/)).toBeTruthy();
   });
+
+  it("says what a polarity change would do to the findings and links to the layers", async () => {
+    const category = makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 });
+    await renderForm(category);
+    expect(
+      screen.getByText(
+        /IDEAM\): a farm that has findings today could come out without them, and the other way round\. Hide those layers in Layers and come back to this page\./
+      )
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to layers" }).getAttribute("href")).toBe(
+      "/en/admin/layers"
+    );
+  });
+
+  it("offers no link to the layers when no layer is published", async () => {
+    await renderForm(makeAdminCategory({ layerCount: 1, publishedLayerCount: 0 }), {
+      layers: [makeAdminLayer({ enabled: false })],
+    });
+    expect(screen.queryByRole("link", { name: "Go to layers" })).toBeNull();
+  });
+});
+
+describe("CategoryForm leaving for the layers", () => {
+  const published = () => makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 });
+  // Whether the link's own handler stopped the navigation; jsdom can't navigate.
+  const goToLayers = (init: MouseEventInit = {}) => {
+    let prevented = false;
+    const record = (event: Event) => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener("click", record, { once: true });
+    fireEvent.click(screen.getByRole("link", { name: "Go to layers" }), init);
+    return prevented;
+  };
+  const edit = {
+    "a text": () => type("No findings · ES *", "Otro texto"),
+    "an icon": () => fireEvent.click(screen.getByRole("button", { name: "Volcano" })),
+    "a color": () => fireEvent.click(screen.getByRole("button", { name: "Color #3949ab" })),
+  };
+
+  beforeEach(() => {
+    router.push.mockClear();
+  });
+
+  it.each(Object.keys(edit) as (keyof typeof edit)[])(
+    "asks before leaving after editing %s, and keeps editing on request",
+    async (kind) => {
+      await renderForm(published());
+      edit[kind]();
+      expect(goToLayers()).toBe(true);
+      const modal = within(await screen.findByRole("dialog", { name: "Leave without saving?" }));
+      expect(router.push).not.toHaveBeenCalled();
+      fireEvent.click(modal.getByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(router.push).not.toHaveBeenCalled();
+      expect(updateAdminCategory).not.toHaveBeenCalled();
+      if (kind === "a text") {
+        expect((screen.getByLabelText("No findings · ES *") as HTMLInputElement).value).toBe(
+          "Otro texto"
+        );
+      }
+    }
+  );
+
+  it("goes to the layers page when the admin leaves without saving", async () => {
+    await renderForm(published());
+    edit["a text"]();
+    goToLayers();
+    const modal = within(await screen.findByRole("dialog"));
+    fireEvent.click(modal.getByRole("button", { name: "Leave without saving" }));
+    expect(router.push).toHaveBeenCalledWith("/en/admin/layers");
+    expect(updateAdminCategory).not.toHaveBeenCalled();
+  });
+
+  it("opens no modal when nothing was edited", async () => {
+    await renderForm(published());
+    expect(goToLayers()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("lets a click with Ctrl pass, to open another tab", async () => {
+    await renderForm(published());
+    edit["a text"]();
+    expect(goToLayers({ ctrlKey: true })).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("CategoryForm raster explanation", () => {
+  const grid = () => within(screen.getByTestId("pixel-grid-preview"));
+  const choose = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+
+  it("hatches the 1-pixels for what to avoid and the 0-pixels for what is allowed", async () => {
+    await renderForm(null);
+    expect(screen.queryByTestId("pixel-grid-preview")).toBeNull();
+    expect(screen.queryByRole("img", { name: /Example of a farm on a 6 × 6 pixel layer/ })).toBeNull();
+
+    choose(/What must be avoided/);
+    const hatched = () => Array.from(document.querySelectorAll("[data-finding]"));
+    expect(hatched().length).toBeGreaterThan(0);
+    expect(hatched().every((cell) => cell.getAttribute("data-value") === "1")).toBe(true);
+    expect(
+      screen.getByRole("img", { name: /its part on 1-pixels counts as a finding/ })
+    ).toBeTruthy();
+
+    choose(/What is allowed/);
+    expect(hatched().length).toBeGreaterThan(0);
+    expect(hatched().every((cell) => cell.getAttribute("data-value") === "0")).toBe(true);
+    expect(
+      screen.getByRole("img", { name: /its part on 0-pixels counts as a finding/ })
+    ).toBeTruthy();
+  });
+
+  it("states the exact share of the drawn farm", async () => {
+    await renderForm(null);
+    choose(/What must be avoided/);
+    expect(
+      grid().getByText("Example: the finding is the part of the farm on 1-pixels, 49.35%.")
+    ).toBeTruthy();
+    choose(/What is allowed/);
+    expect(
+      grid().getByText("Example: the finding is the part of the farm on 0-pixels, 50.65%.")
+    ).toBeTruthy();
+  });
+
+  it("classifies the grid's finding with the form's threshold", async () => {
+    await renderForm(null);
+    fillFrontier();
+    choose(/What must be avoided/);
+    // Global threshold 0 in this fixture: the farm is above it.
+    expect(grid().getByText(/Outside the agricultural frontier/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Use the global threshold/ }));
+    type("Category threshold (%) *", "50");
+    expect(grid().getByText("Inside the agricultural frontier")).toBeTruthy();
+    expect(grid().queryByText(/Outside the agricultural frontier/)).toBeNull();
+  });
+
+  it("explains the threshold and the result texts for the chosen polarity", async () => {
+    await renderForm(null);
+    expect(
+      screen.getByText(/Which part that is depends on what the layers mark\./)
+    ).toBeTruthy();
+    expect(screen.queryByText(/on 0-pixels, outside what is allowed/)).toBeNull();
+
+    choose(/What is allowed/);
+    expect(
+      screen.getByText(/its part on 0-pixels, outside what is allowed, is above the threshold/)
+    ).toBeTruthy();
+
+    choose(/What must be avoided/);
+    expect(
+      screen.getByText("Shown when the part of the farm on 1-pixels is above the threshold.")
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Shown when the part of the farm on 1-pixels is not above the threshold.")
+    ).toBeTruthy();
+  });
+
+  it("explains a locked polarity with its saved value", async () => {
+    await renderForm(makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 }));
+    expect(screen.getByText(/A farm has findings when its part on 1-pixels is above/)).toBeTruthy();
+  });
 });
 
 describe("CategoryPreview", () => {
@@ -258,26 +438,27 @@ describe("CategoryPreview", () => {
     expect(screen.queryByText(/Outside/)).toBeNull();
   });
 
-  it("changes which polygon has findings with the polarity", async () => {
+  it("changes which pixels the example counts with the polarity", async () => {
     const { unmount } = await renderPreview("avoid");
     const preview = () => within(screen.getByRole("region", { name: "Preview" }));
-    expect(preview().getByText("Polygon that overlaps the layer by 18%")).toBeTruthy();
+    expect(preview().getByText("Farm with 18% on 1-pixels")).toBeTruthy();
     expect(preview().getByText("18% · Outside")).toBeTruthy();
     expect(preview().getByText("Inside")).toBeTruthy();
     unmount();
 
     await renderPreview("required");
-    expect(preview().getByText("Polygon with 18% outside the layer")).toBeTruthy();
-    expect(preview().queryByText("Polygon that overlaps the layer by 18%")).toBeNull();
-    // The classifier, not the caption, picks the chip: 18% outside is still flagged.
-    expect(preview().getByText("18% · Outside")).toBeTruthy();
+    expect(preview().getByText("Farm with 18% on 0-pixels")).toBeTruthy();
+    expect(preview().queryByText("Farm with 18% on 1-pixels")).toBeNull();
+    // The chip reads as the app does, in each language: the share inside.
+    expect(preview().getByText("82% inside · Outside")).toBeTruthy();
+    expect(preview().getByText("82% dentro · Fuera")).toBeTruthy();
   });
 
   it("keeps the example above the threshold, and says when nothing can be flagged", async () => {
     const { unmount } = await renderPreview("avoid", "40");
-    expect(screen.getByText("Polygon that overlaps the layer by 45%")).toBeTruthy();
+    expect(screen.getByText("Farm with 45% on 1-pixels")).toBeTruthy();
     unmount();
     await renderPreview("avoid", "100");
-    expect(screen.getByText("With a 100% threshold no polygon has findings.")).toBeTruthy();
+    expect(screen.getByText("With a 100% threshold no farm has findings.")).toBeTruthy();
   });
 });

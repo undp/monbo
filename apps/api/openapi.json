@@ -221,6 +221,30 @@
             "title": "Considerations",
             "type": "object"
           },
+          "dataset_release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Dataset Release Date"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when unknown or when the index holds an invalid value",
+            "title": "Dataset Version"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -249,6 +273,30 @@
             ],
             "description": "Why the layer can't be public even with a usable category: an index field has an invalid type (`invalid_fields`), its years don't fit the category's `temporal` (`years_mismatch`), or it has no raster (`missing_raster`). Null when nothing stops it.",
             "title": "Layer Issue"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date; null when unknown or when the index holds an invalid value",
+            "title": "Period Start"
           },
           "pixel_size": {
             "anyOf": [
@@ -302,6 +350,10 @@
           "pixel_size",
           "baseline",
           "compared_against",
+          "period_start",
+          "period_end",
+          "dataset_version",
+          "dataset_release_date",
           "references",
           "enabled",
           "version",
@@ -311,6 +363,66 @@
           "considerations"
         ],
         "title": "AdminLayer",
+        "type": "object"
+      },
+      "AdminUploadFields": {
+        "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
+        "properties": {
+          "customFieldsMax": {
+            "default": 10,
+            "title": "Customfieldsmax",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "isDefault": {
+            "description": "No file, or an invalid or unreadable one: the default applies",
+            "title": "Isdefault",
+            "type": "boolean"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fields",
+          "isDefault",
+          "readable",
+          "errors",
+          "customFieldsMax"
+        ],
+        "title": "AdminUploadFields",
         "type": "object"
       },
       "AnalysisUsage": {
@@ -387,6 +499,7 @@
                 "type": "null"
               }
             ],
+            "description": "The layer's short name or acronym, without years: the web adds the coverage period's years (GFW → \"GFW 2021–2023\"). null when the language's attributes are missing.",
             "title": "Alias"
           },
           "availableCountriesCodes": {
@@ -434,17 +547,6 @@
             ],
             "title": "Considerations"
           },
-          "contentDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
-          },
           "country": {
             "anyOf": [
               {
@@ -467,6 +569,30 @@
             ],
             "title": "Coverage"
           },
+          "datasetReleaseDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's publication date, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Datasetreleasedate"
+          },
+          "datasetVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's version as its provider names it. null when unknown.",
+            "title": "Datasetversion"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -482,11 +608,7 @@
             ],
             "title": "Name"
           },
-          "pixelSize": {
-            "title": "Pixelsize",
-            "type": "number"
-          },
-          "publishDate": {
+          "periodEnd": {
             "anyOf": [
               {
                 "type": "string"
@@ -495,7 +617,24 @@
                 "type": "null"
               }
             ],
-            "title": "Publishdate"
+            "description": "Last day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Periodend"
+          },
+          "periodStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.",
+            "title": "Periodstart"
+          },
+          "pixelSize": {
+            "title": "Pixelsize",
+            "type": "number"
           },
           "references": {
             "items": {
@@ -551,9 +690,11 @@
           "coverage",
           "source",
           "resolution",
-          "contentDate",
           "updateFrequency",
-          "publishDate",
+          "periodStart",
+          "periodEnd",
+          "datasetVersion",
+          "datasetReleaseDate",
           "references",
           "considerations",
           "availableCountriesCodes",
@@ -652,6 +793,52 @@
           "farms"
         ],
         "title": "BrowserEventBody",
+        "type": "object"
+      },
+      "BuiltinUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "region",
+              "association",
+              "documents"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "builtin",
+            "default": "builtin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "BuiltinUploadField",
         "type": "object"
       },
       "CategoryCreate": {
@@ -926,6 +1113,11 @@
             "title": "Deforestationthresholdpercentage",
             "type": "number"
           },
+          "monboVersion": {
+            "description": "The deployed Monbo version, as GET /health reports it",
+            "title": "Monboversion",
+            "type": "string"
+          },
           "overlapThresholdPercentage": {
             "title": "Overlapthresholdpercentage",
             "type": "number"
@@ -933,7 +1125,8 @@
         },
         "required": [
           "overlapThresholdPercentage",
-          "deforestationThresholdPercentage"
+          "deforestationThresholdPercentage",
+          "monboVersion"
         ],
         "title": "ConfigData",
         "type": "object"
@@ -954,6 +1147,57 @@
           "lng"
         ],
         "title": "Coordinates",
+        "type": "object"
+      },
+      "CoreUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "id",
+              "producer",
+              "productionDate",
+              "productionDateEnd",
+              "production",
+              "coordinates",
+              "area",
+              "cropType"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "core",
+            "default": "core",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id"
+        ],
+        "title": "CoreUploadField",
         "type": "object"
       },
       "CountryData": {
@@ -1003,6 +1247,102 @@
           "country"
         ],
         "title": "CountryUsage",
+        "type": "object"
+      },
+      "CrossesBorderAlert": {
+        "properties": {
+          "declaredCountry": {
+            "title": "Declaredcountry",
+            "type": "string"
+          },
+          "farmId": {
+            "title": "Farmid",
+            "type": "string"
+          },
+          "otherCountries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Othercountries",
+            "type": "array"
+          },
+          "type": {
+            "const": "crosses_border",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmId",
+          "declaredCountry",
+          "otherCountries"
+        ],
+        "title": "CrossesBorderAlert",
+        "type": "object"
+      },
+      "CustomUploadField": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "The field's key, unique in its country",
+            "title": "Id",
+            "type": "string"
+          },
+          "inReport": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Inreport",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "custom",
+            "default": "custom",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "required": {
+            "description": "Effective: false whenever the field is disabled",
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "enabled",
+          "required",
+          "inReport",
+          "kind",
+          "id",
+          "type",
+          "example"
+        ],
+        "title": "CustomUploadField",
         "type": "object"
       },
       "Document": {
@@ -1116,6 +1456,20 @@
             ],
             "title": "Association"
           },
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
           "country": {
             "title": "Country",
             "type": "string"
@@ -1175,9 +1529,8 @@
             "title": "Production",
             "type": "number"
           },
-          "productionDate": {
-            "title": "Productiondate",
-            "type": "string"
+          "productionPeriod": {
+            "$ref": "#/components/schemas/ProductionPeriod"
           },
           "productionQuantityUnit": {
             "title": "Productionquantityunit",
@@ -1200,7 +1553,7 @@
           "producer",
           "producerId",
           "cropType",
-          "productionDate",
+          "productionPeriod",
           "production",
           "productionQuantityUnit",
           "country",
@@ -1208,7 +1561,8 @@
           "association",
           "documents",
           "polygon",
-          "origin"
+          "origin",
+          "attributes"
         ],
         "title": "FarmData",
         "type": "object"
@@ -1363,6 +1717,291 @@
         "title": "FarmResult",
         "type": "object"
       },
+      "FarmToValidate": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolygonDetails"
+              },
+              {
+                "$ref": "#/components/schemas/PointDetails"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "polygon",
+              "point"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "details"
+        ],
+        "title": "FarmToValidate",
+        "type": "object"
+      },
+      "FieldCreate": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,\nunique in the country and never reused, and returns it.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "$ref": "#/components/schemas/FieldLabelInput"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "date",
+              "link"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "type"
+        ],
+        "title": "FieldCreate",
+        "type": "object"
+      },
+      "FieldExampleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldExampleInput",
+        "type": "object"
+      },
+      "FieldLabelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "FieldLabelInput",
+        "type": "object"
+      },
+      "FieldRefusal": {
+        "description": "A label or cap refusal of the field routes. The web translates it by `code`\n(with `params`); `message` is the English fallback. `field` is the key of the\nother field involved, `name` the clashing name and `max` the cap.",
+        "properties": {
+          "code": {
+            "enum": [
+              "label_line_break",
+              "label_fixed_header",
+              "label_geo_name",
+              "label_export_name",
+              "label_used",
+              "label_is_key",
+              "custom_fields_cap"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "FieldRefusal",
+        "type": "object"
+      },
+      "FieldRefusalResponse": {
+        "description": "Body of a refused field save: a coded refusal, or the reason as a string.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "FieldRefusalResponse",
+        "type": "object"
+      },
+      "FieldUpdate": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields/{key}`, a partial update: a property the body\nleaves out keeps its stored value. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldExampleInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Custom fields only. Omitted keeps it; null removes it."
+          },
+          "inReport": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Inreport"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldLabelInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`."
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omitted keeps it.",
+            "title": "Required"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "link"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FieldsOrderInput": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/fields`: the key of every field, each exactly once.",
+        "properties": {
+          "order": {
+            "items": {
+              "maxLength": 30,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Order",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "FieldsOrderInput",
+        "type": "object"
+      },
       "GenerateImageBody": {
         "properties": {
           "country": {
@@ -1385,6 +2024,19 @@
           "mapId": {
             "title": "Mapid",
             "type": "integer"
+          },
+          "pointRadiusMeters": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pointradiusmeters"
           },
           "version": {
             "anyOf": [
@@ -1732,6 +2384,33 @@
             ],
             "title": "Association"
           },
+          "attributes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes"
+          },
           "coordinatesFormat": {
             "enum": [
               "WKT",
@@ -1799,6 +2478,17 @@
           "productionDate": {
             "title": "Productiondate",
             "type": "string"
+          },
+          "productionDateEnd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productiondateend"
           },
           "productionQuantity": {
             "anyOf": [
@@ -1951,18 +2641,6 @@
             "title": "Alias",
             "type": "string"
           },
-          "contentDate": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
-          },
           "coverage": {
             "anyOf": [
               {
@@ -1980,18 +2658,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "publishDate": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishdate"
           },
           "resolution": {
             "anyOf": [
@@ -2166,6 +2832,58 @@
           "considerations": {
             "$ref": "#/components/schemas/LocalizedConsiderations"
           },
+          "dataset_release_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's publication date, ISO yyyy-mm-dd.",
+            "title": "Dataset Release Date"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source dataset's version as its provider names it.",
+            "title": "Dataset Version"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day of the changes the layer counts, ISO yyyy-mm-dd.",
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day of the changes the layer counts, ISO yyyy-mm-dd.",
+            "title": "Period Start"
+          },
           "pixel_size": {
             "description": "Pixel size in meters",
             "exclusiveMinimum": 0.0,
@@ -2311,6 +3029,42 @@
         "title": "NotConfiguredResponse",
         "type": "object"
       },
+      "OutsideDeclaredCountryAlert": {
+        "properties": {
+          "declaredCountry": {
+            "title": "Declaredcountry",
+            "type": "string"
+          },
+          "detectedCountry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detectedcountry"
+          },
+          "farmId": {
+            "title": "Farmid",
+            "type": "string"
+          },
+          "type": {
+            "const": "outside_declared_country",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmId",
+          "declaredCountry",
+          "detectedCountry"
+        ],
+        "title": "OutsideDeclaredCountryAlert",
+        "type": "object"
+      },
       "OverlapData": {
         "properties": {
           "area": {
@@ -2376,6 +3130,50 @@
         "title": "OverlapInconsistency",
         "type": "object"
       },
+      "PointAreaOverLimitData": {
+        "properties": {
+          "areaHectares": {
+            "title": "Areahectares",
+            "type": "number"
+          },
+          "maxAreaHectares": {
+            "title": "Maxareahectares",
+            "type": "number"
+          }
+        },
+        "required": [
+          "areaHectares",
+          "maxAreaHectares"
+        ],
+        "title": "PointAreaOverLimitData",
+        "type": "object"
+      },
+      "PointAreaOverLimitInconsistency": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PointAreaOverLimitData"
+          },
+          "farmIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Farmids",
+            "type": "array"
+          },
+          "type": {
+            "const": "point_area_over_limit",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmIds",
+          "data"
+        ],
+        "title": "PointAreaOverLimitInconsistency",
+        "type": "object"
+      },
       "PointDetails": {
         "properties": {
           "center": {
@@ -2400,6 +3198,11 @@
             "title": "Area",
             "type": "number"
           },
+          "areaEstimated": {
+            "default": false,
+            "title": "Areaestimated",
+            "type": "boolean"
+          },
           "details": {
             "$ref": "#/components/schemas/PointDetails"
           },
@@ -2412,7 +3215,8 @@
         "required": [
           "type",
           "details",
-          "area"
+          "area",
+          "areaEstimated"
         ],
         "title": "PointSummary",
         "type": "object"
@@ -2439,6 +3243,27 @@
       },
       "PolygonInconsistenciesResponse": {
         "properties": {
+          "countryAlerts": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "crosses_border": "#/components/schemas/CrossesBorderAlert",
+                  "outside_declared_country": "#/components/schemas/OutsideDeclaredCountryAlert"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/OutsideDeclaredCountryAlert"
+                },
+                {
+                  "$ref": "#/components/schemas/CrossesBorderAlert"
+                }
+              ]
+            },
+            "title": "Countryalerts",
+            "type": "array"
+          },
           "farmResults": {
             "items": {
               "$ref": "#/components/schemas/FarmResult"
@@ -2452,7 +3277,9 @@
                 "mapping": {
                   "empty_polygon": "#/components/schemas/EmptyPolygonInconsistency",
                   "invalid_geometry": "#/components/schemas/InvalidGeometryInconsistency",
-                  "overlap": "#/components/schemas/OverlapInconsistency"
+                  "overlap": "#/components/schemas/OverlapInconsistency",
+                  "point_area_over_limit": "#/components/schemas/PointAreaOverLimitInconsistency",
+                  "polygon_with_holes": "#/components/schemas/PolygonWithHolesInconsistency"
                 },
                 "propertyName": "type"
               },
@@ -2465,6 +3292,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/EmptyPolygonInconsistency"
+                },
+                {
+                  "$ref": "#/components/schemas/PolygonWithHolesInconsistency"
+                },
+                {
+                  "$ref": "#/components/schemas/PointAreaOverLimitInconsistency"
                 }
               ]
             },
@@ -2474,7 +3307,8 @@
         },
         "required": [
           "farmResults",
-          "inconsistencies"
+          "inconsistencies",
+          "countryAlerts"
         ],
         "title": "PolygonInconsistenciesResponse",
         "type": "object"
@@ -2543,6 +3377,66 @@
           "area"
         ],
         "title": "PolygonShapeSummary",
+        "type": "object"
+      },
+      "PolygonWithHolesInconsistency": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PolygonWithHolesInconsistencyData"
+          },
+          "farmIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Farmids",
+            "type": "array"
+          },
+          "type": {
+            "const": "polygon_with_holes",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "farmIds",
+          "data"
+        ],
+        "title": "PolygonWithHolesInconsistency",
+        "type": "object"
+      },
+      "PolygonWithHolesInconsistencyData": {
+        "properties": {
+          "holes": {
+            "title": "Holes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "holes"
+        ],
+        "title": "PolygonWithHolesInconsistencyData",
+        "type": "object"
+      },
+      "ProductionPeriod": {
+        "description": "The days a farm produced in; a single date has `start == end`.",
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ProductionPeriod",
         "type": "object"
       },
       "RasterReport": {
@@ -2718,17 +3612,6 @@
             ],
             "title": "Alias"
           },
-          "contentDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contentdate"
-          },
           "coverage": {
             "anyOf": [
               {
@@ -2750,17 +3633,6 @@
               }
             ],
             "title": "Name"
-          },
-          "publishDate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publishdate"
           },
           "resolution": {
             "anyOf": [
@@ -2802,9 +3674,7 @@
           "coverage",
           "source",
           "resolution",
-          "contentDate",
-          "updateFrequency",
-          "publishDate"
+          "updateFrequency"
         ],
         "title": "StoredAttributes",
         "type": "object"
@@ -2899,6 +3769,26 @@
             "title": "Bycountry",
             "type": "array"
           },
+          "countries": {
+            "description": "Every country with events in the range, whatever the filter",
+            "items": {
+              "type": "string"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country filter: a code, \"unknown\", or null for every country",
+            "title": "Country"
+          },
           "from": {
             "format": "date",
             "title": "From",
@@ -2929,7 +3819,9 @@
           "totals",
           "byCountry",
           "weekly",
-          "sources"
+          "sources",
+          "country",
+          "countries"
         ],
         "title": "UsageReport",
         "type": "object"
@@ -3080,7 +3972,7 @@
   },
   "info": {
     "title": "Monbo API",
-    "version": "2.0.1"
+    "version": "2.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3128,7 +4020,7 @@
         ]
       },
       "post": {
-        "description": "Create a category in the session's country, enabled and at the end of the\nlist. The API makes its permanent `id` from the Spanish name (\"Frontera\nagrícola\" → `frontera_agricola`), with `_2`, `_3`... when the country already\nuses (or used, in a rejected entry) that id; `deforestation` and `new` are never\ngiven. Layers that already point at the id must be hidden and have years that\nfit `temporal` (400).",
+        "description": "Create a category in the session's country, enabled and at the end of the\nlist. The API makes its permanent `id` from the Spanish name (\"Frontera\nagrícola\" → `frontera_agricola`), with `_2`, `_3`... when the country already\nuses (or used, in a rejected or deleted entry) that id; `deforestation` and `new` are never\ngiven. Layers that already point at the id must be hidden and have years that\nfit `temporal` (400).",
         "operationId": "create_category_admin_categories_post",
         "requestBody": {
           "content": {
@@ -3174,6 +4066,53 @@
       }
     },
     "/admin/categories/{category_id}": {
+      "delete": {
+        "description": "Delete a category of the session's country and return the country's list. The\ncategory stays in the file as a tombstone: its id is never given again. Refused\n(400) for `deforestation` and for a rejected entry (repair it with `PUT` first),\nand while the category has layers, hidden or not (409, naming them: move or\ndelete them first).",
+        "operationId": "delete_category_admin_categories__category_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Category Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCategories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Category",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Enable or disable a category. A disabled category is left out of\n`GET /categories`, and its layers out of `GET /maps`. A category with published\nlayers can't be disabled or enabled (400): hide the layers first, and publish\nthem afterwards with `PATCH /admin/layers/{id}`.",
         "operationId": "set_category_enabled_admin_categories__category_id__patch",
@@ -3284,6 +4223,344 @@
           }
         ],
         "summary": "Update Category",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields": {
+      "get": {
+        "description": "Every field of the session's country in order, enabled or not, like\n`GET /fields`. `isDefault` is true when the country has no file or its file is\ninvalid or unreadable; `readable` and `errors` report the file's problems.",
+        "operationId": "list_fields_admin_fields_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled and\ndeleted fields included) or it equals another field's label, as the reader\ncompares. 400 at the 10th custom field plus one or a repeated label; deleting a\nfield frees a place.",
+        "operationId": "create_field_admin_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once; deleted fields are not part\nof it (their keys are unknown) and keep their place after the others. 400 naming\nthe keys that are missing, unknown or repeated.",
+        "operationId": "reorder_fields_admin_fields_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldsOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reorder Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/fields/{key}": {
+      "delete": {
+        "description": "Delete a custom field. Its entry becomes a tombstone that keeps the key reserved\nforever, so no later field gets it; its labels are free again and the deletion\nfrees a place under the 10 custom fields. Returns the country's fields, like a\nreorder. A core field is 400, a builtin one is 400 too (disable it instead), and\na key the country doesn't have, or has already deleted, is 404.",
+        "operationId": "delete_field_admin_fields__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "patch": {
+        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field can't be disabled (400).",
+        "operationId": "set_field_enabled_admin_fields__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Set Field Enabled Admin Fields  Key  Patch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Field Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
+        "operationId": "update_field_admin_fields__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Update Field Admin Fields  Key  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Field",
         "tags": [
           "Admin Module"
         ]
@@ -3414,7 +4691,7 @@
         ]
       },
       "post": {
-        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled layers included), so ids are never\nreused.",
+        "description": "Create a layer in the session's country. It starts disabled and without a\nraster; upload one and then enable the layer to publish it. Its id is one more\nthan the highest id in the country (disabled and deleted layers included), so ids\nare never reused.",
         "operationId": "create_layer_admin_layers_post",
         "requestBody": {
           "content": {
@@ -3460,6 +4737,56 @@
       }
     },
     "/admin/layers/{layer_id}": {
+      "delete": {
+        "description": "Delete a hidden layer of the session's country, with its rasters and metadata,\nand answer with the country's layers. Its index entry becomes the tombstone\n`{\"id\": <id>, \"deleted\": true}`, so the id is never reused. 409 while the layer\nis published or a raster is being uploaded for it. A file that can't be removed\nis logged and left behind: the layer is deleted all the same.",
+        "operationId": "delete_layer_admin_layers__layer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer_id",
+            "required": true,
+            "schema": {
+              "title": "Layer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminLayer"
+                  },
+                  "title": "Response Delete Layer Admin Layers  Layer Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Layer",
+        "tags": [
+          "Admin Module"
+        ]
+      },
       "patch": {
         "description": "Publish (enable) or hide (disable) a layer. A hidden layer disappears from the\npublic listing but still resolves by id for analyses and tiles. A layer can\nonly be enabled once it has a raster (409), and while its category resolves, is\nenabled and fits its years, and its index fields have valid types (400).",
         "operationId": "set_layer_enabled_admin_layers__layer_id__patch",
@@ -3708,7 +5035,7 @@
     },
     "/admin/usage": {
       "get": {
-        "description": "Usage of the whole app, for any admin: every country's figures, whatever the\nsession's country. The only admin route not limited to the session's country.\n\n`from` and `to` are UTC days, both included; without them, the 30 days ending\ntoday. A range over 366 days, or with `from` after `to`, gets 422. The `reports`\nfigures are reported by the browser; the others are recorded by the server.\nAnswers 503 when the server has no `USAGE_DIR`.",
+        "description": "Usage of the whole app, for any admin: every country's figures, whatever the\nsession's country. The only admin route not limited to the session's country.\n\n`from` and `to` are UTC days, both included; without them, the 30 days ending\ntoday. A range over 366 days, or with `from` after `to`, gets 422. With\n`country`, the figures count only that country's events; `countries` lists every\ncountry with events in the range either way. The `reports` figures are reported\nby the browser; the others are recorded by the server. Answers 503 when the\nserver has no `USAGE_DIR`.",
         "operationId": "get_usage_admin_usage_get",
         "parameters": [
           {
@@ -3747,6 +5074,25 @@
               ],
               "description": "Last UTC day, included",
               "title": "To"
+            }
+          },
+          {
+            "description": "A country code, or \"unknown\" for events without a country",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^([A-Z]{2}|unknown)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A country code, or \"unknown\" for events without a country",
+              "title": "Country"
             }
           }
         ],
@@ -3788,6 +5134,112 @@
           }
         ],
         "summary": "Get Usage",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/usage/events": {
+      "get": {
+        "description": "The raw usage events of the range as CSV, one row per event, for any admin. Same\n`from`, `to`, `country` and errors as `GET /admin/usage`. Events hold no farm\ndata, so the export doesn't either.",
+        "operationId": "get_usage_events_admin_usage_events_get",
+        "parameters": [
+          {
+            "description": "First UTC day, included",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First UTC day, included",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last UTC day, included",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last UTC day, included",
+              "title": "To"
+            }
+          },
+          {
+            "description": "A country code, or \"unknown\" for events without a country",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^([A-Z]{2}|unknown)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A country code, or \"unknown\" for events without a country",
+              "title": "Country"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The events, one CSV row each"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotConfiguredResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Usage Events",
         "tags": [
           "Admin Module"
         ]
@@ -3843,7 +5295,7 @@
     },
     "/config": {
       "get": {
-        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them. The frontend loads them once at startup.",
+        "description": "Product settings the frontend needs, owned by the API's environment so there is a\nsingle place to set them, plus the deployed Monbo version. The frontend loads them\nonce at startup.",
         "operationId": "get_config_config_get",
         "responses": {
           "200": {
@@ -4094,6 +5546,72 @@
         ]
       }
     },
+    "/fields": {
+      "get": {
+        "description": "A country's upload fields in the order of the template, the report and the\nexports: core fields (fixed in code, only their position is the country's),\nbuiltin ones (`region`, `association`, `documents`) and the custom ones its\nadmin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
+        "operationId": "get_fields_fields_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "builtin": "#/components/schemas/BuiltinUploadField",
+                        "core": "#/components/schemas/CoreUploadField",
+                        "custom": "#/components/schemas/CustomUploadField"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/CoreUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/BuiltinUploadField"
+                      },
+                      {
+                        "$ref": "#/components/schemas/CustomUploadField"
+                      }
+                    ]
+                  },
+                  "title": "Response Get Fields Fields Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fields",
+        "tags": [
+          "Maps Module"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_check_health_get",
@@ -4304,7 +5822,7 @@
     },
     "/maps": {
       "get": {
-        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: Short name or reference (e.g., \"GFW 2020-2023\")\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - resolution: Spatial resolution (e.g., \"30 x 30 meters\")\n    - contentDate: Period covered by the data\n    - updateFrequency: How often the data is updated\n    - publishDate: When the map data was published/released\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
+        "description": "Retrieve the enabled maps with their metadata and attributes.\n\nThis endpoint reads the maps index file and their corresponding metadata\nfiles to return detailed information about each enabled map layer. Disabled\nlayers, layers whose category is disabled or doesn't resolve, layers whose\nyears don't fit their category, and layers without a raster are left out here\nbut remain usable by id for analysis and tiles.\n\nArgs:\n    language (str, optional): Language code for the metadata. Defaults to \"en\".\n    country (str, optional): ISO 3166-1 alpha-2 code: only that country's\n        layers (an empty list for a country that is unknown or disabled).\n        Without it, the layers of every enabled country.\n\nReturns:\n    list[BaseMapData]: A list of maps with the following attributes:\n    - id: The layer's id within its country (with the legacy flat layout,\n      unique on its own). Analysis, tiles and image generation take it with\n      the country\n    - name: Complete name of the layer (e.g., \"Global Forest Watch\")\n    - alias: The layer's acronym, without years (e.g., \"GFW\"): the web adds\n      the coverage period's years\n    - baseline: Base year for comparison (None for layers without years, in\n      categories that are not temporal)\n    - comparedAgainst: Final year for comparison (None likewise)\n    - coverage: Geographic coverage of the layer\n    - source: Origin of the layer data\n    - resolution: Spatial resolution text written by the admin (e.g.,\n      \"30 x 30 meters\"); null when empty\n    - updateFrequency: How often the data is updated\n    - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd\n      (None when unknown)\n    - periodEnd: Last day of the changes the layer counts (None likewise)\n    - datasetVersion: The source dataset's version as its provider names it\n      (None when unknown)\n    - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd\n      (None when unknown)\n    - references: Reference URLs for the data source\n    - considerations: Special considerations and notes about the layer\n      (in Markdown format)\n    - country: The layer's country (None in the legacy flat layout). Ids are\n      numbered within each country, so country and id identify a layer.\n    - availableCountriesCodes: The layer's country, as a one-element list of\n      ISO 3166-1 alpha-2 codes (in the legacy flat layout, every country the\n      layer lists)\n    - categoryId: The id of the layer's category in its country (see\n      `GET /categories`). A layer whose index entry has no category belongs\n      to the built-in \"deforestation\", which every country has.\n    - version: Raster version, incremented on every raster replacement (the\n      frontend appends it to tile URLs to bypass cached tiles)\n    - pixelSize: Nominal pixel size in meters, used by the analysis formula",
         "operationId": "get_maps_maps_get",
         "parameters": [
           {
@@ -4369,14 +5887,14 @@
     },
     "/polygons_validation/validate": {
       "post": {
-        "description": "Validates a list of farm polygons by checking for overlaps and geometry\ninconsistencies.\n\nArgs:\n    body (list[FarmPolygon]): List of farm polygons to validate.\n\nReturns:\n    PolygonInconsistenciesResponse: A response object containing:\n        - farmResults (list[FarmResult]): A list of validation results\n          for each farm, with status either \"VALID\" or \"NOT_VALID\"\n        - inconsistencies (list[PolygonInconsistency]): A list of detected\n          inconsistencies, which can be overlaps or geometry issues\n\nThe function performs the following validations:\n1. Converts the input FarmPolygons into Shapely geometry objects\n2. Checks for overlapping polygons between farms\n3. Validates the geometry of each polygon (e.g. self-intersections)\n4. Marks farms as \"NOT_VALID\" if they are involved in any inconsistency",
+        "description": "Validates a list of farm polygons by checking for overlaps and geometry\ninconsistencies.\n\nArgs:\n    body (list[FarmToValidate]): List of farm polygons to validate, each with\n        an optional declared country.\n\nReturns:\n    PolygonInconsistenciesResponse: A response object containing:\n        - farmResults (list[FarmResult]): A list of validation results\n          for each farm, with status either \"VALID\" or \"NOT_VALID\"\n        - inconsistencies (list[PolygonInconsistency]): A list of detected\n          inconsistencies, which can be overlaps or geometry issues\n        - countryAlerts (list[CountryAlert]): farms outside their declared\n          country or across a border. Only alerts: they never change a status\n\nThe function performs the following validations:\n1. Converts the input FarmPolygons into Shapely geometry objects\n2. Checks for overlapping polygons between farms\n3. Validates the geometry of each polygon (e.g. self-intersections)\n4. Flags points whose area is over 4 ha, which must be declared as polygons\n5. Marks farms as \"NOT_VALID\" if they are involved in any inconsistency\n6. Compares each farm that declares a country with that country's boundary",
         "operationId": "Validate_Polygons_polygons_validation_validate_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "items": {
-                  "$ref": "#/components/schemas/FarmPolygonDetailData"
+                  "$ref": "#/components/schemas/FarmToValidate"
                 },
                 "title": "Body",
                 "type": "array"

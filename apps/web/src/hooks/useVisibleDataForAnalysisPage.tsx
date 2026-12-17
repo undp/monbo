@@ -1,6 +1,5 @@
 import { DataContext, DataContextValue } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
-import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
 import { useContext, useMemo } from "react";
 
 type ReturnType = {
@@ -13,29 +12,17 @@ type ReturnType = {
 export const useVisibleDataForAnalysisPage = (): ReturnType => {
   const {
     farmsData,
-    polygonsValidationResults,
-    territorialAnalysisParams: { polygonsSubset, selectedMaps },
+    territorialAnalysisParams: { selectedMaps, excludedFarms },
     territorialAnalysisResults,
   } = useContext(DataContext);
 
-  // Hide farms that user doesn't want to see, because analysis was done for all farms under the hood
+  // The analysis never had the farms it left out, whatever their status is now
   const visibleFarms = useMemo<FarmData[]>(() => {
     if (!farmsData || !territorialAnalysisResults) return [];
 
-    if (!polygonsSubset || polygonsSubset === "all") return farmsData;
-
-    return farmsData.filter(
-      (f) =>
-        polygonsValidationResults?.farmResults.find(
-          ({ farmId }) => farmId === f.id
-        )?.status !== FarmValidationStatus.NOT_VALID
-    );
-  }, [
-    farmsData,
-    territorialAnalysisResults,
-    polygonsSubset,
-    polygonsValidationResults,
-  ]);
+    const excludedIds = new Set(excludedFarms.map(({ farmId }) => farmId));
+    return farmsData.filter((f) => !excludedIds.has(f.id));
+  }, [farmsData, territorialAnalysisResults, excludedFarms]);
 
   // Filter the analysis results to show only the ones for the selected maps, because analysis could had been done for more maps under the hood
   const visibleResults = useMemo<

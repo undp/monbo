@@ -5,15 +5,22 @@ import { FLOW_CONTENT_MAX_WIDTH, stagePageBackground } from "./flowStyles";
 
 /**
  * A stage page's body, under the flow header: the leaves background, and its
- * content as wide as the header's stepper and aligned with it.
+ * content as wide as the header's stepper and aligned with it, or, with `wide`, as
+ * wide as the screen (for a table).
  */
-export const FlowPage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const FlowPage: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({
+  children,
+  wide,
+}) => (
   <Box
     sx={{
       background: stagePageBackground,
       paddingX: { xs: 2, md: 3 },
       paddingTop: { xs: 3, md: 3.75 },
-      paddingBottom: { xs: 1.5, md: 3 },
+      paddingBottom: {
+        xs: "calc(var(--monbo-step-footer-height, 0px) + 12px)",
+        md: "calc(var(--monbo-step-footer-height, 0px) + 24px)",
+      },
       // A full-width band inside (the upload's bottom bar) reaches the viewport's
       // edges; `clip` keeps it from adding a horizontal scroll, and unlike
       // `hidden` it keeps that band sticky.
@@ -22,7 +29,7 @@ export const FlowPage: React.FC<{ children: React.ReactNode }> = ({ children }) 
   >
     <Box
       sx={{
-        maxWidth: FLOW_CONTENT_MAX_WIDTH,
+        maxWidth: wide ? "none" : FLOW_CONTENT_MAX_WIDTH,
         marginX: "auto",
         display: "flex",
         flexDirection: "column",

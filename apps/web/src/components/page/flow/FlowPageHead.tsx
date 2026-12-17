@@ -36,7 +36,7 @@ export const FlowPageHead: React.FC<Props> = ({
           margin: 0,
           marginTop: 1,
           fontFamily: HEADING_FONT,
-          fontSize: { xs: 26, md: 32 },
+          fontSize: 28,
           fontWeight: 800,
           lineHeight: 1.15,
           letterSpacing: "-0.015em",
@@ -52,7 +52,7 @@ export const FlowPageHead: React.FC<Props> = ({
             margin: 0,
             marginTop: 0.75,
             maxWidth: 680,
-            fontSize: 15,
+            fontSize: 14,
             lineHeight: 1.5,
             color: FLOW_COLORS.ink2,
           }}

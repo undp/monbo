@@ -14,6 +14,8 @@ describe("useLayerRules", () => {
       context: makeDataContext({
         territorialAnalysisParams: {
           polygonsSubset: "valid",
+          excludedFarms: [],
+          countryAlerts: [],
           selectedMaps: [gfw, upra, orphan],
         },
         availableCategories: [makeCategory(), frontier],
@@ -23,14 +25,17 @@ describe("useLayerRules", () => {
     expect(result.current(5)).toEqual({
       category: frontier,
       rule: { polarity: "required", thresholdPercentage: 5 },
+      layer: upra,
     });
+    expect(result.current(1).layer).toBe(gfw);
     expect(result.current(1).rule).toEqual({
       polarity: "avoid",
       thresholdPercentage: 0,
     });
     // Missing category, or a layer that isn't in the analysis: no rule.
-    expect(result.current(9)).toEqual({ category: null, rule: null });
-    expect(result.current(42)).toEqual({ category: null, rule: null });
-    expect(result.current(null)).toEqual({ category: null, rule: null });
+    expect(result.current(9)).toEqual({ category: null, rule: null, layer: orphan });
+    expect(result.current(42)).toEqual({ category: null, rule: null, layer: null });
+    expect(result.current(42).layer).toBeNull();
+    expect(result.current(null)).toEqual({ category: null, rule: null, layer: null });
   });
 });

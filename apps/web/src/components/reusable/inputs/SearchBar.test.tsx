@@ -5,12 +5,12 @@ import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
 import { SearchBar } from "./SearchBar";
 
-const renderSearch = async (locale: TestLocale) => {
+const renderSearch = async (locale: TestLocale, ariaLabel?: string) => {
   setSearchParams({ search: "Ana" });
   const i18n = await createTestI18n(locale);
   render(
     <I18nextProvider i18n={i18n}>
-      <SearchBar placeholder="Buscar polígono o productor" />
+      <SearchBar placeholder="Buscar polígono o productor" ariaLabel={ariaLabel} />
     </I18nextProvider>
   );
 };
@@ -30,5 +30,15 @@ describe("SearchBar", () => {
     expect((screen.getByPlaceholderText("Buscar polígono o productor") as HTMLInputElement).value).toBe(
       ""
     );
+  });
+
+  it("names its field after the placeholder", async () => {
+    await renderSearch("es");
+    expect(screen.getByRole("textbox", { name: "Buscar polígono o productor" })).toBeTruthy();
+  });
+
+  it("names its field after an explicit label", async () => {
+    await renderSearch("es", "Buscar fincas");
+    expect(screen.getByRole("textbox", { name: "Buscar fincas" })).toBeTruthy();
   });
 });

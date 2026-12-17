@@ -5,8 +5,12 @@ import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { listAdminCategories, setAdminCategoryEnabled } from "@/api/adminCategories";
-import { listAdminLayers } from "@/api/adminLayers";
+import {
+  deleteAdminCategory,
+  listAdminCategories,
+  setAdminCategoryEnabled,
+} from "@/api/adminCategories";
+import { AdminApiError, listAdminLayers } from "@/api/adminLayers";
 import { getDeforestationThreshold } from "@/config/runtime";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
@@ -19,6 +23,7 @@ import { adminLanguage } from "./adminLayerText";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { CategoryCard } from "./CategoryCard";
 import { categoryLocks } from "./categoryRules";
+import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
 
 /**
  * The session's country's layer categories: one card each, one under the other,
@@ -35,6 +40,8 @@ export const AdminCategoriesPageContent: React.FC = () => {
   const [layers, setLayers] = useState<AdminLayer[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [updating, setUpdating] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<AdminCategory | null>(null);
+  const [deleting, setDeleting] = useState(false);
   // The fallback of a category without its own threshold (D3), from GET /config.
   const globalThreshold = getDeforestationThreshold();
 
@@ -89,6 +96,40 @@ export const AdminCategoriesPageContent: React.FC = () => {
     [withToken, replace, openSnackbar, t, language]
   );
 
+  const confirmDelete = async () => {
+    const category = toDelete;
+    if (!category) return;
+    setDeleting(true);
+    try {
+      const updated = await withToken((token) => deleteAdminCategory(token, category.id));
+      setData(updated);
+      openSnackbar({
+        message: t("admin:categories:deletedDone", {
+          name: localizedText(category.name, language),
+          ...AS_TEXT,
+        }),
+        type: "success",
+      });
+    } catch (e) {
+      const reason = apiRefusalReason(e);
+      openSnackbar({
+        message: reason
+          ? `${t("admin:categories:deleteError")} ${t("admin:layers:refused", { detail: reason, ...AS_TEXT })}`
+          : t("admin:categories:deleteError"),
+        type: "error",
+      });
+      // Deleted in another tab: the list still shows it.
+      if (e instanceof AdminApiError && e.status === 404) {
+        await withToken(listAdminCategories)
+          .then(setData)
+          .catch(() => setLoadError(true));
+      }
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  };
+
   const readable = data?.readable ?? true;
 
   return (
@@ -135,16 +176,32 @@ export const AdminCategoriesPageContent: React.FC = () => {
               globalThreshold={globalThreshold}
               editable={readable}
               updating={updating === category.id}
+              deleting={deleting}
               onToggle={(enabled) => toggle(category, enabled)}
               onEdit={() =>
                 router.push(
                   localizedPath(`/admin/categories/${category.id}`, i18n.language)
                 )
               }
+              onDelete={() => setToDelete(category)}
             />
           ))}
         </Box>
       )}
+      <ConfirmDeleteModal
+        open={!!toDelete}
+        title={t("admin:categories:delete:title", {
+          name: toDelete ? localizedText(toDelete.name, language) : "",
+          ...AS_TEXT,
+        })}
+        description={t("admin:categories:delete:description", {
+          id: toDelete?.id ?? "",
+          ...AS_TEXT,
+        })}
+        pending={deleting}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </AdminPageContainer>
   );
 };

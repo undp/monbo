@@ -25,8 +25,11 @@ import {
   includesSatelliteBackground,
   mapsWithResults,
 } from "@/utils/layerImages";
+import type { AnalysisRun } from "@/utils/analysisRun";
+import { commentOf, type ResultComments } from "@/utils/resultComments";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
+import { reportSummary } from "@/utils/reportSummary";
 import {
   ReportPdfClient,
   ReportPdfWorkerTerminatedError,
@@ -34,7 +37,9 @@ import {
 } from "@/workers/reportPdfClient";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import type { FarmData } from "@/interfaces/Farm";
+import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
+import type { UploadField } from "@/interfaces/UploadField";
 import type {
   LayerAnalysisMapResults,
   MapData,
@@ -42,8 +47,9 @@ import type {
 
 // The report page's images and renders, shared by the preview and the downloads:
 // - every PDF renders in a worker (src/workers/reportPdf.worker.tsx);
-// - the preview renders only when asked for (`requestPreview`), for the choice of
-//   that moment; a later change of choice leaves it stale, not rendered again;
+// - the preview renders on `requestPreview` (the page asks for it once on entry,
+//   `useAutoReportPreview`, then the user does), for the choice of that moment; a
+//   later change of choice leaves it stale, not rendered again;
 // - a report that isn't large fetches its images once per selection, and once its
 //   preview is shown, pre-renders the complete report (with links, which the
 //   preview hides), so "Download" doesn't wait for a render. The downloads always
@@ -51,6 +57,18 @@ import type {
 // - a large report (more than LARGE_REPORT_FARM_PAGES farm pages) never renders a
 //   complete PDF, which would run the tab out of memory: its preview is the first
 //   farm's PDF, and its download is a ZIP built farm by farm (`buildLargeReportZip`).
+
+/** The comments of `farmIds` only, in sorted key order so the selection key is stable. */
+const commentsOf = (
+  comments: ResultComments,
+  farmIds: string[]
+): ResultComments =>
+  Object.fromEntries(
+    [...farmIds]
+      .sort()
+      .map((id) => [id, commentOf(comments, id)] as const)
+      .filter((entry): entry is [string, string] => entry[1] !== undefined)
+  );
 
 interface Selection {
   /** Identifies the selection: what's rendered for it is reused. */
@@ -63,6 +81,14 @@ interface Selection {
   /** The country's categories: each layer's rule and texts in the report. */
   categories: LayerCategory[];
   results: LayerAnalysisMapResults[];
+  /** The analysed farms' country alerts, shown on their sheets in every PDF. */
+  countryAlerts: CountryAlert[];
+  /** The selected country's upload fields (null: not loaded): what the sheets print. */
+  uploadFields: UploadField[] | null;
+  /** The ticked farms' result comments: each prints on its sheet in every PDF. */
+  comments: ResultComments;
+  /** The analysis run the report shows: every PDF of it carries the run. */
+  run: AnalysisRun;
   locale: string;
   /** Its farm pages: a sheet per farm and a map per (farm, layer) with a result. */
   farmPages: number;
@@ -100,6 +126,11 @@ interface ReportContextValue {
   getCompleteReport: () => Promise<Blob>;
   /** A ZIP with one report per farm. */
   getSeparatedReports: () => Promise<Blob>;
+  /**
+   * The images fetched out of the total while the requested preview loads; null
+   * when it isn't loading, has no images to fetch, or has them already.
+   */
+  previewProgress: { done: number; total: number } | null;
   /** The current choice is large: its preview is one farm, its download a ZIP only. */
   isLarge: boolean;
   /** The selected farms: the PDFs in the ZIP. */
@@ -128,6 +159,7 @@ export const ReportContext = createContext<ReportContextValue>({
   isPreviewStale: false,
   isPreviewCurrent: false,
   previewInfo: null,
+  previewProgress: null,
   requestPreview: () => {},
   retryPreview: () => {},
   getCompleteReport: noSelection,
@@ -218,6 +250,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedCountry,
     availableCategories,
     invalidateAnalysis,
+    territorialAnalysisParams: { countryAlerts },
+    uploadFields,
+    resultComments,
+    analysisRun,
   } = useContext(DataContext);
 
   const selection = useMemo<Selection | null>(() => {
@@ -225,12 +261,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       selectedMaps.some((map) => map.id === m.mapId)
     );
     if (
+      !analysisRun ||
       !selectedCountry ||
       !selectedFarms.length ||
       !selectedMaps.length ||
       !results.length
     )
       return null;
+    const comments = commentsOf(
+      resultComments,
+      selectedFarms.map((f) => f.id)
+    );
     const imagesKey = JSON.stringify([
       selectedCountry,
       locale,
@@ -239,7 +280,19 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       // A category edited by the admin changes the report's results and texts.
       availableCategories,
     ]);
-    const key = JSON.stringify([imagesKey, selectedMaps.map(layerTextsOf)]);
+    const key = JSON.stringify([
+      imagesKey,
+      selectedMaps.map(layerTextsOf),
+      selectedMaps.map(({ id, datasetVersion, datasetReleaseDate }) => [
+        id,
+        datasetVersion,
+        datasetReleaseDate,
+      ]),
+      countryAlerts,
+      uploadFields,
+      comments, // a comment prints on its farm's sheet
+      analysisRun.id, // a PDF prints its run
+    ]);
     const farmPages = countFarmPages(selectedFarms, results);
     return {
       key,
@@ -249,6 +302,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       maps: selectedMaps,
       categories: availableCategories,
       results,
+      countryAlerts,
+      uploadFields,
+      comments,
+      run: analysisRun,
       locale,
       farmPages,
       isLarge: isLargeReport(farmPages),
@@ -259,6 +316,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     selectedFarms,
     selectedCountry,
     availableCategories,
+    countryAlerts,
+    uploadFields,
+    resultComments,
+    analysisRun,
     locale,
   ]);
 
@@ -284,10 +345,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     async (
       s: Selection,
       kind: ReportPdfRequest["kind"],
-      showLinks: boolean
+      showLinks: boolean,
+      onImagesProgress?: (done: number, total: number) => void
     ): Promise<Blob> => {
       const images = await keyed(imagesRef, s.imagesKey, () =>
-        fetchLayerImages(s.country, s.maps, s.farms, s.results)
+        fetchLayerImages(
+          s.country,
+          s.maps,
+          s.farms,
+          s.results,
+          onImagesProgress
+        )
       );
       return workerClient().render({
         kind,
@@ -300,6 +368,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
+        comments: s.comments,
+        run: s.run,
       });
     },
     [workerClient]
@@ -330,6 +402,10 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         categories: s.categories,
         satelliteBackground: satelliteFor(s),
         images,
+        countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
+        comments: s.comments,
+        run: s.run,
       });
     },
     [workerClient]
@@ -376,6 +452,11 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         maps: s.maps,
         categories: s.categories,
         satelliteBackground: includeSatelliteBackground,
+        countryAlerts: s.countryAlerts,
+        uploadFields: s.uploadFields,
+        comments: s.comments,
+        run: s.run,
+        summary: s.farms.length > 1 ? reportSummary(s.farms, s.results, s.maps, s.categories) : null,
       });
       const limit = pLimit(20);
       const total = s.farms.length;
@@ -456,6 +537,11 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
   // The requested preview failed, until the user asks again.
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [previewProgress, setPreviewProgress] = useState<{
+    key: string;
+    done: number;
+    total: number;
+  } | null>(null);
   // Read when a render fails, not a reason to render again: the effect below
   // runs only when a preview is asked for.
   const invalidateAnalysisRef = useRef(invalidateAnalysis);
@@ -469,7 +555,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
   }, [selection]);
 
   useEffect(() => {
-    // Nothing renders until the user asks for it.
+    // Nothing renders until a preview is requested.
     const selection = requested;
     if (!selection) return;
     let active = true;
@@ -479,7 +565,12 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     keyed(previewRef, selection.key, () =>
       selection.isLarge
         ? renderFirstFarm(selection)
-        : render(selection, "complete", false)
+        : render(
+            selection,
+            "complete",
+            false,
+            (done, total) => setPreviewProgress({ key: selection.key, done, total })
+          )
     )
       .then((blob) => {
         if (!active) return;
@@ -592,6 +683,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       : preview?.key === requested.key
         ? "ready"
         : "loading";
+  const shownProgress =
+    previewState === "loading" && previewProgress?.key === requested?.key
+      ? previewProgress
+      : null;
+  const progressDone = shownProgress?.done ?? 0;
+  const progressTotal = shownProgress?.total ?? 0;
+  const loadingProgress = useMemo(
+    () =>
+      progressTotal > 0 ? { done: progressDone, total: progressTotal } : null,
+    [progressDone, progressTotal]
+  );
   const requestedIsCurrent = !!selection && requested?.key === selection.key;
   const value = useMemo(
     () => ({
@@ -604,6 +706,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         farmCount: preview.farmCount,
         satelliteLimit: preview.satelliteLimit,
       },
+      previewProgress: loadingProgress,
       requestPreview,
       retryPreview,
       getCompleteReport,
@@ -616,6 +719,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     [
       preview,
       previewState,
+      loadingProgress,
       requestedIsCurrent,
       requestPreview,
       retryPreview,

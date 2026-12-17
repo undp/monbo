@@ -39,6 +39,10 @@ export const includesSatelliteBackground = (farmsWithImages: number) =>
   farmsWithImages <=
     MAX_REQUESTS_FOR_SATELLITE_BACKGROUND_AT_DEFORESTATION_IMAGE_GENERATION;
 
+/** The radius the analysis used for a point farm, which its image must draw. */
+export const pointRadiusMeters = (farm: FarmData) =>
+  farm.polygon.type === "point" ? farm.polygon.details.radius : undefined;
+
 /** The maps a farm has a result on, which are the images its report needs. */
 export const mapsWithResults = (
   farm: FarmData,
@@ -137,7 +141,8 @@ export const fetchFarmImages = ({
             includeSatelliteBackground,
             // The image must come from the raster the results were computed on.
             mapResults.version,
-            signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal
+            signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+            pointRadiusMeters(farm)
           ).finally(() => clearTimeout(timer));
         }, signal)
       ).then((blob) => ({ mapId: mapResults.mapId, farmId: farm.id, blob }))
@@ -149,7 +154,8 @@ export const fetchLayerImages = async (
   country: string,
   selectedMapsForReport: MapData[],
   selectedFarmsForReport: FarmData[],
-  territorialAnalysisResults: LayerAnalysisMapResults[]
+  territorialAnalysisResults: LayerAnalysisMapResults[],
+  onProgress?: (done: number, total: number) => void
 ): Promise<LayerImageBlob[]> => {
   const payloads = chunk(selectedFarmsForReport, FARMS_PER_GROUP).flatMap(
     (farms) =>
@@ -169,6 +175,7 @@ export const fetchLayerImages = async (
                 version: mapResults.version,
                 farmId: farm.id,
                 farmGeoJson: generateGeoJsonFeature(farm),
+                pointRadiusMeters: pointRadiusMeters(farm),
               };
             return null;
           })
@@ -184,6 +191,8 @@ export const fetchLayerImages = async (
   // a slot frees up.
   const limit = pLimit(20);
 
+  let done = 0;
+  onProgress?.(0, payloads.length);
   const promises = payloads.map((payload) =>
     limit(() =>
       generateLayerImage(
@@ -191,12 +200,13 @@ export const fetchLayerImages = async (
         payload.mapId,
         payload.farmGeoJson,
         includeSatelitalBackground,
-        payload.version
-      ).then((blob) => ({
-        mapId: payload.mapId,
-        farmId: payload.farmId,
-        blob,
-      }))
+        payload.version,
+        undefined,
+        payload.pointRadiusMeters
+      ).then((blob) => {
+        onProgress?.(++done, payloads.length);
+        return { mapId: payload.mapId, farmId: payload.farmId, blob };
+      })
     )
   );
 

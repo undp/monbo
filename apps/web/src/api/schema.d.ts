@@ -50,7 +50,7 @@ export interface paths {
          * @description Create a category in the session's country, enabled and at the end of the
          *     list. The API makes its permanent `id` from the Spanish name ("Frontera
          *     agrícola" → `frontera_agricola`), with `_2`, `_3`... when the country already
-         *     uses (or used, in a rejected entry) that id; `deforestation` and `new` are never
+         *     uses (or used, in a rejected or deleted entry) that id; `deforestation` and `new` are never
          *     given. Layers that already point at the id must be hidden and have years that
          *     fit `temporal` (400).
          */
@@ -79,7 +79,15 @@ export interface paths {
          */
         put: operations["update_category_admin_categories__category_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Category
+         * @description Delete a category of the session's country and return the country's list. The
+         *     category stays in the file as a tombstone: its id is never given again. Refused
+         *     (400) for `deforestation` and for a rejected entry (repair it with `PUT` first),
+         *     and while the category has layers, hidden or not (409, naming them: move or
+         *     delete them first).
+         */
+        delete: operations["delete_category_admin_categories__category_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -90,6 +98,84 @@ export interface paths {
          *     them afterwards with `PATCH /admin/layers/{id}`.
          */
         patch: operations["set_category_enabled_admin_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/admin/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Fields
+         * @description Every field of the session's country in order, enabled or not, like
+         *     `GET /fields`. `isDefault` is true when the country has no file or its file is
+         *     invalid or unreadable; `readable` and `errors` report the file's problems.
+         */
+        get: operations["list_fields_admin_fields_get"];
+        /**
+         * Reorder Fields
+         * @description Store the fields in `order`: the key of every field of the country, core and
+         *     builtin included, enabled or not, each exactly once; deleted fields are not part
+         *     of it (their keys are unknown) and keep their place after the others. 400 naming
+         *     the keys that are missing, unknown or repeated.
+         */
+        put: operations["reorder_fields_admin_fields_put"];
+        /**
+         * Create Field
+         * @description Create a custom field in the session's country, enabled, not required, in the
+         *     report and at the end of the list. The API makes its permanent key from the
+         *     Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
+         *     `_2`, `_3`... when it is reserved, the country already uses it (disabled and
+         *     deleted fields included) or it equals another field's label, as the reader
+         *     compares. 400 at the 10th custom field plus one or a repeated label; deleting a
+         *     field frees a place.
+         */
+        post: operations["create_field_admin_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/fields/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Field
+         * @description Update a builtin or custom field's `required` and `inReport`, and its `label` and
+         *     `example` where it has them. A property the body omits keeps its stored value.
+         *     A custom field has a label (required, null is 400) and may have an example (null
+         *     removes it); `region` and `association` may have a label (null restores the
+         *     default); `documents` has neither. The type is fixed at creation (400),
+         *     `enabled` changes only through `PATCH`, and a core field only changes position
+         *     (400).
+         */
+        put: operations["update_field_admin_fields__key__put"];
+        post?: never;
+        /**
+         * Delete Field
+         * @description Delete a custom field. Its entry becomes a tombstone that keeps the key reserved
+         *     forever, so no later field gets it; its labels are free again and the deletion
+         *     frees a place under the 10 custom fields. Returns the country's fields, like a
+         *     reorder. A core field is 400, a builtin one is 400 too (disable it instead), and
+         *     a key the country doesn't have, or has already deleted, is 404.
+         */
+        delete: operations["delete_field_admin_fields__key__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Set Field Enabled
+         * @description Enable or disable a builtin or custom field. A disabled field stays in the list
+         *     with `required` and `inReport` false. A core field can't be disabled (400).
+         */
+        patch: operations["set_field_enabled_admin_fields__key__patch"];
         trace?: never;
     };
     "/admin/jobs/{job_id}": {
@@ -138,8 +224,8 @@ export interface paths {
          * Create Layer
          * @description Create a layer in the session's country. It starts disabled and without a
          *     raster; upload one and then enable the layer to publish it. Its id is one more
-         *     than the highest id in the country (disabled layers included), so ids are never
-         *     reused.
+         *     than the highest id in the country (disabled and deleted layers included), so ids
+         *     are never reused.
          */
         post: operations["create_layer_admin_layers_post"];
         delete?: never;
@@ -163,7 +249,15 @@ export interface paths {
          */
         put: operations["update_layer_admin_layers__layer_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Layer
+         * @description Delete a hidden layer of the session's country, with its rasters and metadata,
+         *     and answer with the country's layers. Its index entry becomes the tombstone
+         *     `{"id": <id>, "deleted": true}`, so the id is never reused. 409 while the layer
+         *     is published or a raster is being uploaded for it. A file that can't be removed
+         *     is logged and left behind: the layer is deleted all the same.
+         */
+        delete: operations["delete_layer_admin_layers__layer_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -243,11 +337,35 @@ export interface paths {
          *     session's country. The only admin route not limited to the session's country.
          *
          *     `from` and `to` are UTC days, both included; without them, the 30 days ending
-         *     today. A range over 366 days, or with `from` after `to`, gets 422. The `reports`
-         *     figures are reported by the browser; the others are recorded by the server.
-         *     Answers 503 when the server has no `USAGE_DIR`.
+         *     today. A range over 366 days, or with `from` after `to`, gets 422. With
+         *     `country`, the figures count only that country's events; `countries` lists every
+         *     country with events in the range either way. The `reports` figures are reported
+         *     by the browser; the others are recorded by the server. Answers 503 when the
+         *     server has no `USAGE_DIR`.
          */
         get: operations["get_usage_admin_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usage/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage Events
+         * @description The raw usage events of the range as CSV, one row per event, for any admin. Same
+         *     `from`, `to`, `country` and errors as `GET /admin/usage`. Events hold no farm
+         *     data, so the export doesn't either.
+         */
+        get: operations["get_usage_events_admin_usage_events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -291,7 +409,8 @@ export interface paths {
         /**
          * Get Config
          * @description Product settings the frontend needs, owned by the API's environment so there is a
-         *     single place to set them. The frontend loads them once at startup.
+         *     single place to set them, plus the deployed Monbo version. The frontend loads them
+         *     once at startup.
          */
         get: operations["get_config_config_get"];
         put?: never;
@@ -457,6 +576,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fields
+         * @description A country's upload fields in the order of the template, the report and the
+         *     exports: core fields (fixed in code, only their position is the country's),
+         *     builtin ones (`region`, `association`, `documents`) and the custom ones its
+         *     admin created. Disabled fields are included, with `enabled: false`; their
+         *     `required` and `inReport` are already false. A country without a stored
+         *     configuration, or with an invalid one (and an unknown or disabled country) gets
+         *     the default configuration, which is the template as it was before per-country
+         *     fields.
+         */
+        get: operations["get_fields_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -574,16 +720,23 @@ export interface paths {
          *           unique on its own). Analysis, tiles and image generation take it with
          *           the country
          *         - name: Complete name of the layer (e.g., "Global Forest Watch")
-         *         - alias: Short name or reference (e.g., "GFW 2020-2023")
+         *         - alias: The layer's acronym, without years (e.g., "GFW"): the web adds
+         *           the coverage period's years
          *         - baseline: Base year for comparison (None for layers without years, in
          *           categories that are not temporal)
          *         - comparedAgainst: Final year for comparison (None likewise)
          *         - coverage: Geographic coverage of the layer
          *         - source: Origin of the layer data
-         *         - resolution: Spatial resolution (e.g., "30 x 30 meters")
-         *         - contentDate: Period covered by the data
+         *         - resolution: Spatial resolution text written by the admin (e.g.,
+         *           "30 x 30 meters"); null when empty
          *         - updateFrequency: How often the data is updated
-         *         - publishDate: When the map data was published/released
+         *         - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
+         *           (None when unknown)
+         *         - periodEnd: Last day of the changes the layer counts (None likewise)
+         *         - datasetVersion: The source dataset's version as its provider names it
+         *           (None when unknown)
+         *         - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd
+         *           (None when unknown)
          *         - references: Reference URLs for the data source
          *         - considerations: Special considerations and notes about the layer
          *           (in Markdown format)
@@ -623,7 +776,8 @@ export interface paths {
          *     inconsistencies.
          *
          *     Args:
-         *         body (list[FarmPolygon]): List of farm polygons to validate.
+         *         body (list[FarmToValidate]): List of farm polygons to validate, each with
+         *             an optional declared country.
          *
          *     Returns:
          *         PolygonInconsistenciesResponse: A response object containing:
@@ -631,12 +785,16 @@ export interface paths {
          *               for each farm, with status either "VALID" or "NOT_VALID"
          *             - inconsistencies (list[PolygonInconsistency]): A list of detected
          *               inconsistencies, which can be overlaps or geometry issues
+         *             - countryAlerts (list[CountryAlert]): farms outside their declared
+         *               country or across a border. Only alerts: they never change a status
          *
          *     The function performs the following validations:
          *     1. Converts the input FarmPolygons into Shapely geometry objects
          *     2. Checks for overlapping polygons between farms
          *     3. Validates the geometry of each polygon (e.g. self-intersections)
-         *     4. Marks farms as "NOT_VALID" if they are involved in any inconsistency
+         *     4. Flags points whose area is over 4 ha, which must be declared as polygons
+         *     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
+         *     6. Compares each farm that declares a country with that country's boundary
          */
         post: operations["Validate_Polygons_polygons_validation_validate_post"];
         delete?: never;
@@ -742,6 +900,16 @@ export interface components {
             considerations: {
                 [key: string]: string | null;
             };
+            /**
+             * Dataset Release Date
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            dataset_release_date: string | null;
+            /**
+             * Dataset Version
+             * @description Null when unknown or when the index holds an invalid value
+             */
+            dataset_version: string | null;
             /** Enabled */
             enabled: boolean;
             /** Has Raster */
@@ -753,6 +921,16 @@ export interface components {
              * @description Why the layer can't be public even with a usable category: an index field has an invalid type (`invalid_fields`), its years don't fit the category's `temporal` (`years_mismatch`), or it has no raster (`missing_raster`). Null when nothing stops it.
              */
             layer_issue: ("invalid_fields" | "years_mismatch" | "missing_raster") | null;
+            /**
+             * Period End
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_end: string | null;
+            /**
+             * Period Start
+             * @description ISO date; null when unknown or when the index holds an invalid value
+             */
+            period_start: string | null;
             /**
              * Pixel Size
              * @description Pixel size in meters; null when the index holds an invalid value
@@ -767,6 +945,29 @@ export interface components {
              * @description Raster version; null when the index holds an invalid value
              */
             version: number | null;
+        };
+        /**
+         * AdminUploadFields
+         * @description A country's upload fields as the admin sees them: every field in order,
+         *     enabled or not, and the problems of its `fields.json`.
+         */
+        AdminUploadFields: {
+            /**
+             * Customfieldsmax
+             * @default 10
+             */
+            customFieldsMax: number;
+            /** Errors */
+            errors: string[];
+            /** Fields */
+            fields: (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
+            /**
+             * Isdefault
+             * @description No file, or an invalid or unreadable one: the default applies
+             */
+            isDefault: boolean;
+            /** Readable */
+            readable: boolean;
         };
         /** AnalysisUsage */
         AnalysisUsage: {
@@ -789,7 +990,10 @@ export interface components {
         };
         /** BaseMapData */
         BaseMapData: {
-            /** Alias */
+            /**
+             * Alias
+             * @description The layer's short name or acronym, without years: the web adds the coverage period's years (GFW → "GFW 2021–2023"). null when the language's attributes are missing.
+             */
             alias: string | null;
             /** Availablecountriescodes */
             availableCountriesCodes: string[];
@@ -804,20 +1008,36 @@ export interface components {
             comparedAgainst: number | null;
             /** Considerations */
             considerations: string | null;
-            /** Contentdate */
-            contentDate: string | null;
             /** Country */
             country: string | null;
             /** Coverage */
             coverage: string | null;
+            /**
+             * Datasetreleasedate
+             * @description The source dataset's publication date, ISO yyyy-mm-dd. null when unknown.
+             */
+            datasetReleaseDate: string | null;
+            /**
+             * Datasetversion
+             * @description The source dataset's version as its provider names it. null when unknown.
+             */
+            datasetVersion: string | null;
             /** Id */
             id: number;
             /** Name */
             name: string | null;
+            /**
+             * Periodend
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodEnd: string | null;
+            /**
+             * Periodstart
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd. null when unknown.
+             */
+            periodStart: string | null;
             /** Pixelsize */
             pixelSize: number;
-            /** Publishdate */
-            publishDate: string | null;
             /** References */
             references: string[];
             /** Resolution */
@@ -860,6 +1080,32 @@ export interface components {
              * @enum {string}
              */
             type: "report_requested" | "report_downloaded";
+        };
+        /** BuiltinUploadField */
+        BuiltinUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "region" | "association" | "documents";
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "builtin";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
         };
         /**
          * CategoryCreate
@@ -971,6 +1217,11 @@ export interface components {
         ConfigData: {
             /** Deforestationthresholdpercentage */
             deforestationThresholdPercentage: number;
+            /**
+             * Monboversion
+             * @description The deployed Monbo version, as GET /health reports it
+             */
+            monboVersion: string;
             /** Overlapthresholdpercentage */
             overlapThresholdPercentage: number;
         };
@@ -980,6 +1231,32 @@ export interface components {
             lat: number;
             /** Lng */
             lng: number;
+        };
+        /** CoreUploadField */
+        CoreUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "id" | "producer" | "productionDate" | "productionDateEnd" | "production" | "coordinates" | "area" | "cropType";
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "core";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
         };
         /** CountryData */
         CountryData: {
@@ -1002,6 +1279,52 @@ export interface components {
             sessions: number;
             upload: components["schemas"]["UploadUsage"];
             validation: components["schemas"]["ValidationUsage"];
+        };
+        /** CrossesBorderAlert */
+        CrossesBorderAlert: {
+            /** Declaredcountry */
+            declaredCountry: string;
+            /** Farmid */
+            farmId: string;
+            /** Othercountries */
+            otherCountries: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "crosses_border";
+        };
+        /** CustomUploadField */
+        CustomUploadField: {
+            /** Enabled */
+            enabled: boolean;
+            example: components["schemas"]["LocalizedText"] | null;
+            /**
+             * Id
+             * @description The field's key, unique in its country
+             */
+            id: string;
+            /**
+             * Inreport
+             * @description Effective: false whenever the field is disabled
+             */
+            inReport: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "custom";
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * Required
+             * @description Effective: false whenever the field is disabled
+             */
+            required: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "link";
         };
         /** Document */
         Document: {
@@ -1054,6 +1377,10 @@ export interface components {
         FarmData: {
             /** Association */
             association: string | null;
+            /** Attributes */
+            attributes: {
+                [key: string]: string | number;
+            };
             /** Country */
             country: string;
             /** Croptype */
@@ -1071,8 +1398,7 @@ export interface components {
             producerId: string;
             /** Production */
             production: number;
-            /** Productiondate */
-            productionDate: string;
+            productionPeriod: components["schemas"]["ProductionPeriod"];
             /** Productionquantityunit */
             productionQuantityUnit: string;
             /** Region */
@@ -1135,6 +1461,107 @@ export interface components {
              */
             status: "VALID" | "VALID_MANUALLY" | "NOT_VALID";
         };
+        /** FarmToValidate */
+        FarmToValidate: {
+            /** Country */
+            country?: string | null;
+            /** Details */
+            details: components["schemas"]["PolygonDetails"] | components["schemas"]["PointDetails"] | null;
+            /** Id */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "polygon" | "point";
+        };
+        /**
+         * FieldCreate
+         * @description Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
+         *     unique in the country and never reused, and returns it.
+         */
+        FieldCreate: {
+            example?: components["schemas"]["FieldExampleInput"] | null;
+            label: components["schemas"]["FieldLabelInput"];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "number" | "date" | "link";
+        };
+        /** FieldExampleInput */
+        FieldExampleInput: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /** FieldLabelInput */
+        FieldLabelInput: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /**
+         * FieldRefusal
+         * @description A label or cap refusal of the field routes. The web translates it by `code`
+         *     (with `params`); `message` is the English fallback. `field` is the key of the
+         *     other field involved, `name` the clashing name and `max` the cap.
+         */
+        FieldRefusal: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "label_line_break" | "label_fixed_header" | "label_geo_name" | "label_export_name" | "label_used" | "label_is_key" | "custom_fields_cap";
+            /** Message */
+            message: string;
+            /** Params */
+            params: {
+                [key: string]: string | number;
+            };
+        };
+        /**
+         * FieldRefusalResponse
+         * @description Body of a refused field save: a coded refusal, or the reason as a string.
+         */
+        FieldRefusalResponse: {
+            /** Detail */
+            detail: components["schemas"]["FieldRefusal"] | string;
+        };
+        /**
+         * FieldUpdate
+         * @description Body of `PUT /admin/fields/{key}`, a partial update: a property the body
+         *     leaves out keeps its stored value. `enabled` changes only through `PATCH`.
+         *     `type` is accepted only to refuse a change with 400: it is fixed at creation.
+         */
+        FieldUpdate: {
+            /** @description Custom fields only. Omitted keeps it; null removes it. */
+            example?: components["schemas"]["FieldExampleInput"] | null;
+            /**
+             * Inreport
+             * @description Omitted keeps it.
+             */
+            inReport?: boolean | null;
+            /** @description Omitted keeps it. Required for a custom field (null is 400); null restores the default label of `region` and `association`. */
+            label?: components["schemas"]["FieldLabelInput"] | null;
+            /**
+             * Required
+             * @description Omitted keeps it.
+             */
+            required?: boolean | null;
+            /** Type */
+            type?: ("text" | "number" | "date" | "link") | null;
+        };
+        /**
+         * FieldsOrderInput
+         * @description Body of `PUT /admin/fields`: the key of every field, each exactly once.
+         */
+        FieldsOrderInput: {
+            /** Order */
+            order: string[];
+        };
         /** GenerateImageBody */
         GenerateImageBody: {
             /** Country */
@@ -1145,6 +1572,8 @@ export interface components {
             };
             /** Mapid */
             mapId: number;
+            /** Pointradiusmeters */
+            pointRadiusMeters?: number | null;
             /** Version */
             version?: number | null;
         };
@@ -1257,6 +1686,10 @@ export interface components {
             area?: number | string | null;
             /** Association */
             association?: string | null;
+            /** Attributes */
+            attributes?: {
+                [key: string]: string | number | null;
+            } | null;
             /**
              * Coordinatesformat
              * @enum {string}
@@ -1282,6 +1715,8 @@ export interface components {
             producerName: string;
             /** Productiondate */
             productionDate: string;
+            /** Productiondateend */
+            productionDateEnd?: string | null;
             /** Productionquantity */
             productionQuantity: number | string;
             /** Productionquantityunit */
@@ -1341,14 +1776,10 @@ export interface components {
         LayerAttributes: {
             /** Alias */
             alias: string;
-            /** Contentdate */
-            contentDate?: string | null;
             /** Coverage */
             coverage?: string | null;
             /** Name */
             name: string;
-            /** Publishdate */
-            publishDate?: string | null;
             /** Resolution */
             resolution?: string | null;
             /** Source */
@@ -1410,6 +1841,26 @@ export interface components {
             compared_against?: number | null;
             considerations?: components["schemas"]["LocalizedConsiderations"];
             /**
+             * Dataset Release Date
+             * @description The source dataset's publication date, ISO yyyy-mm-dd.
+             */
+            dataset_release_date?: string | null;
+            /**
+             * Dataset Version
+             * @description The source dataset's version as its provider names it.
+             */
+            dataset_version?: string | null;
+            /**
+             * Period End
+             * @description Last day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_end?: string | null;
+            /**
+             * Period Start
+             * @description First day of the changes the layer counts, ISO yyyy-mm-dd.
+             */
+            period_start?: string | null;
+            /**
              * Pixel Size
              * @description Pixel size in meters
              */
@@ -1458,6 +1909,20 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** OutsideDeclaredCountryAlert */
+        OutsideDeclaredCountryAlert: {
+            /** Declaredcountry */
+            declaredCountry: string;
+            /** Detectedcountry */
+            detectedCountry: string | null;
+            /** Farmid */
+            farmId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "outside_declared_country";
+        };
         /** OverlapData */
         OverlapData: {
             /** Area */
@@ -1484,6 +1949,24 @@ export interface components {
              */
             type: "overlap";
         };
+        /** PointAreaOverLimitData */
+        PointAreaOverLimitData: {
+            /** Areahectares */
+            areaHectares: number;
+            /** Maxareahectares */
+            maxAreaHectares: number;
+        };
+        /** PointAreaOverLimitInconsistency */
+        PointAreaOverLimitInconsistency: {
+            data: components["schemas"]["PointAreaOverLimitData"];
+            /** Farmids */
+            farmIds: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "point_area_over_limit";
+        };
         /** PointDetails */
         PointDetails: {
             center: components["schemas"]["Coordinates"];
@@ -1497,6 +1980,11 @@ export interface components {
         PointSummary: {
             /** Area */
             area: number;
+            /**
+             * Areaestimated
+             * @default false
+             */
+            areaEstimated: boolean;
             details: components["schemas"]["PointDetails"];
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -1512,10 +2000,12 @@ export interface components {
         };
         /** PolygonInconsistenciesResponse */
         PolygonInconsistenciesResponse: {
+            /** Countryalerts */
+            countryAlerts: (components["schemas"]["OutsideDeclaredCountryAlert"] | components["schemas"]["CrossesBorderAlert"])[];
             /** Farmresults */
             farmResults: components["schemas"]["FarmResult"][];
             /** Inconsistencies */
-            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"])[];
+            inconsistencies: (components["schemas"]["OverlapInconsistency"] | components["schemas"]["InvalidGeometryInconsistency"] | components["schemas"]["EmptyPolygonInconsistency"] | components["schemas"]["PolygonWithHolesInconsistency"] | components["schemas"]["PointAreaOverLimitInconsistency"])[];
         };
         /**
          * PolygonPart
@@ -1542,6 +2032,38 @@ export interface components {
              * @enum {string}
              */
             type: "polygon";
+        };
+        /** PolygonWithHolesInconsistency */
+        PolygonWithHolesInconsistency: {
+            data: components["schemas"]["PolygonWithHolesInconsistencyData"];
+            /** Farmids */
+            farmIds: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "polygon_with_holes";
+        };
+        /** PolygonWithHolesInconsistencyData */
+        PolygonWithHolesInconsistencyData: {
+            /** Holes */
+            holes: number;
+        };
+        /**
+         * ProductionPeriod
+         * @description The days a farm produced in; a single date has `start == end`.
+         */
+        ProductionPeriod: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
         };
         /** RasterReport */
         RasterReport: {
@@ -1604,14 +2126,10 @@ export interface components {
         StoredAttributes: {
             /** Alias */
             alias: string | null;
-            /** Contentdate */
-            contentDate: string | null;
             /** Coverage */
             coverage: string | null;
             /** Name */
             name: string | null;
-            /** Publishdate */
-            publishDate: string | null;
             /** Resolution */
             resolution: string | null;
             /** Source */
@@ -1657,6 +2175,16 @@ export interface components {
         UsageReport: {
             /** Bycountry */
             byCountry: components["schemas"]["CountryUsage"][];
+            /**
+             * Countries
+             * @description Every country with events in the range, whatever the filter
+             */
+            countries: string[];
+            /**
+             * Country
+             * @description The country filter: a code, "unknown", or null for every country
+             */
+            country: string | null;
             /**
              * From
              * Format: date
@@ -1845,6 +2373,37 @@ export interface operations {
             };
         };
     };
+    delete_category_admin_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategories"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_category_enabled_admin_categories__category_id__patch: {
         parameters: {
             query?: never;
@@ -1867,6 +2426,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fields_admin_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
+                };
+            };
+        };
+    };
+    reorder_fields_admin_fields_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldsOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_field_admin_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRefusalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_field_admin_fields__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldRefusalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_field_admin_fields__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUploadFields"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_field_enabled_admin_fields__key__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"];
                 };
             };
             /** @description Validation Error */
@@ -2030,6 +2794,37 @@ export interface operations {
             };
         };
     };
+    delete_layer_admin_layers__layer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLayer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_layer_enabled_admin_layers__layer_id__patch: {
         parameters: {
             query?: never;
@@ -2159,6 +2954,8 @@ export interface operations {
                 from?: string | null;
                 /** @description Last UTC day, included */
                 to?: string | null;
+                /** @description A country code, or "unknown" for events without a country */
+                country?: string | null;
             };
             header?: never;
             path?: never;
@@ -2173,6 +2970,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotConfiguredResponse"];
+                };
+            };
+        };
+    };
+    get_usage_events_admin_usage_events_get: {
+        parameters: {
+            query?: {
+                /** @description First UTC day, included */
+                from?: string | null;
+                /** @description Last UTC day, included */
+                to?: string | null;
+                /** @description A country code, or "unknown" for events without a country */
+                country?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events, one CSV row each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */
@@ -2415,6 +3257,37 @@ export interface operations {
             };
         };
     };
+    get_fields_fields_get: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_check_health_get: {
         parameters: {
             query?: never;
@@ -2600,7 +3473,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FarmPolygonDetailData"][];
+                "application/json": components["schemas"]["FarmToValidate"][];
             };
         };
         responses: {

@@ -4,20 +4,24 @@ import type { ClassificationRule } from "./layerResults";
 import {
   formatResultPercentage,
   formatFindingPercentage,
+  formatInsideShare,
+  formatDeclaredNumber,
+  formatAccuracy,
   formatNumber,
   formatOverlapPercentage,
   formatPercentage,
 } from "./numbers";
+import { makeRuntimeConfig } from "@/test/factories";
 
 // Values come from the API as unrounded fractions (0-1); thresholds are percents.
 // `rule` is a deforestation layer's: avoid, with the `deforestation` threshold.
 let rule: ClassificationRule = { polarity: "avoid", thresholdPercentage: 0 };
 const withThresholds = (deforestation: number, overlap = 0) => {
   rule = { polarity: "avoid", thresholdPercentage: deforestation };
-  setRuntimeConfig({
+  setRuntimeConfig(makeRuntimeConfig({
     deforestationThresholdPercentage: deforestation,
     overlapThresholdPercentage: overlap,
-  });
+  }));
 };
 
 describe("formatNumber", () => {
@@ -29,6 +33,35 @@ describe("formatNumber", () => {
   it("drops trailing zeros", () => {
     expect(formatNumber(48.5, 2, "es")).toBe("48,5");
     expect(formatNumber(48, 2, "en")).toBe("48");
+  });
+});
+
+describe("formatAccuracy", () => {
+  it("rounds metres up, at least 1 m", () => {
+    expect(formatAccuracy(11.2, "es")).toBe("12 m");
+    expect(formatAccuracy(0, "es")).toBe("1 m");
+  });
+
+  it("reads in kilometres from 1,000 m, rounded up", () => {
+    expect(formatAccuracy(999.4, "es")).toBe("1 km");
+    expect(formatAccuracy(2400, "es")).toBe("2,4 km");
+    expect(formatAccuracy(2400, "en")).toBe("2.4 km");
+    expect(formatAccuracy(2410, "es")).toBe("2,5 km");
+  });
+});
+
+describe("formatDeclaredNumber", () => {
+  it("uses each language's separators", () => {
+    expect(formatDeclaredNumber(960.5, "es")).toBe("960,5");
+    expect(formatDeclaredNumber(960.5, "en")).toBe("960.5");
+    expect(formatDeclaredNumber(1960.25, "es")).toBe("1.960,25");
+    expect(formatDeclaredNumber(1960.25, "en")).toBe("1,960.25");
+    expect(formatDeclaredNumber(1000, "es")).toBe("1.000");
+  });
+
+  it("keeps every decimal that was uploaded", () => {
+    expect(formatDeclaredNumber(1960.123456, "es")).toBe("1.960,123456");
+    expect(formatDeclaredNumber(0.1, "es")).toBe("0,1");
   });
 });
 
@@ -184,6 +217,32 @@ describe("formatFindingPercentage", () => {
     expect(formatFindingPercentage(1, 5, "es")).toBe("100%");
     expect(formatFindingPercentage(1 - 1e-12, 5, "es")).toBe("100%");
     expect(formatFindingPercentage(1 - 1e-12, 2.25, "en")).toBe("100%");
+  });
+});
+
+describe("formatInsideShare", () => {
+  it("reads the whole farm as 100%, floating-point noise included", () => {
+    expect(formatInsideShare(1, 5, "es")).toBe("100%");
+    expect(formatInsideShare(1 - 5e-12, 0, "es")).toBe("100%");
+    expect(formatInsideShare(1 - 5e-12, 5, "en")).toBe("100%");
+  });
+
+  it("compares the share inside with 100 minus the threshold", () => {
+    expect(formatInsideShare(0.97, 5, "es")).toBe("97%");
+    expect(formatInsideShare(0.9496, 5, "es")).toBe("< 95%");
+    expect(formatInsideShare(0.9504, 5, "es")).toBe("> 95%");
+    expect(formatInsideShare(0.95, 5, "es")).toBe("95%");
+  });
+
+  it("never reads a share below the whole farm as 100% with a threshold of 0", () => {
+    expect(formatInsideShare(0.99996, 0, "es")).toBe("> 99,9%");
+    expect(formatInsideShare(0, 0, "es")).toBe("0%");
+    expect(formatInsideShare(0.0004, 0, "es")).toBe("< 0,1%");
+  });
+
+  it("uses the decimals of the threshold and the language's separators", () => {
+    expect(formatInsideShare(0.9801, 2.25, "es")).toBe("98,01%");
+    expect(formatInsideShare(0.9801, 2.25, "en")).toBe("98.01%");
   });
 });
 

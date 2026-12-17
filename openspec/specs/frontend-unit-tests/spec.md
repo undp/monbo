@@ -85,7 +85,7 @@ Formatting assertions SHALL state the expected text for each language, not repro
 
 ### Requirement: The upload templates parse
 
-The suite SHALL read the upload templates served to users (`public/files/m1-upload-file-template-en.xlsx` and `-es.xlsx`) through `loadExcelFileFarmsData`, the same function the upload page uses. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
+The suite SHALL read the default upload templates, kept as test fixtures in `src/test/fixtures/upload-templates/` (`m1-upload-file-template-en.xlsx` and `-es.xlsx`, and option 3's `-geo-` ones), through `loadExcelFileFarmsData`, the same function the upload page uses. The templates generated from the default configuration SHALL equal these fixtures in rows 1 to 3. No upload template SHALL be served from `public/files/`. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
 
 #### Scenario: Empty template
 
@@ -102,6 +102,11 @@ The suite SHALL read the upload templates served to users (`public/files/m1-uplo
 - **WHEN** a header in a template is renamed so that no attribute recognizes it
 - **THEN** the template test fails
 
+#### Scenario: No template is served
+
+- **WHEN** the suite lists `public/files/`
+- **THEN** it holds no `m1-upload-file-template` file
+
 ### Requirement: Translation namespaces stay in parity
 
 For every translation namespace, the English and Spanish files SHALL define the same set of keys, nested keys included. The suite SHALL fail and name the missing keys when they differ.
@@ -113,7 +118,7 @@ For every translation namespace, the English and Spanish files SHALL define the 
 
 ### Requirement: Hooks that read the data context are covered
 
-The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForAnalysisPage`, `useValidFarmsDataForValidationPage`, `useNoObservationsCountByMap`, `useCountryChange`, `useModuleRouter`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
+The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForAnalysisPage`, `useValidFarmsDataForValidationPage`, `useResultCountsByMap`, `useCountryChange`, `useModuleRouter`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
 
 #### Scenario: Invalid farms are hidden when the analysis covers valid polygons
 

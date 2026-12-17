@@ -2,6 +2,7 @@ import { useCallback, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { DataContext } from "@/context/DataContext";
+import { localizedPath } from "@/utils/languageChange";
 import { useModuleRouter } from "./useModuleRouter";
 
 export type EntryStage = 1 | 2;
@@ -20,7 +21,8 @@ const STAGES = {
 } as const;
 
 /**
- * Opening stage 1 or 2 from the start page. Without farms it goes to the stage's
+ * Opening stage 1 or 2 from the start page. Without a country it asks for one
+ * (`countryPromptOpen`) and goes nowhere. Without farms it goes to the stage's
  * upload page. With farms loaded it first asks, through `modal` (props for
  * ActionModal), whether to continue with the same data or upload new data.
  */
@@ -28,19 +30,22 @@ export function useStageEntry(stage: EntryStage) {
   const { path, title, description } = STAGES[stage];
   const {
     farmsData,
+    selectedCountry,
+    setCountryPromptOpen,
     polygonsValidationResults,
     territorialAnalysisResults,
     resetAnalysis,
   } = useContext(DataContext);
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const goToStage = useModuleRouter(path);
   const [isOpen, setIsOpen] = useState(false);
 
   const enter = useCallback(() => {
-    if (farmsData) setIsOpen(true);
+    if (!selectedCountry) setCountryPromptOpen(true);
+    else if (farmsData) setIsOpen(true);
     else goToStage();
-  }, [farmsData, goToStage]);
+  }, [farmsData, goToStage, selectedCountry, setCountryPromptOpen]);
 
   // The same data can't continue into a stage whose results it lacks while the
   // other stage has them (e.g. analysed directly, without a validation).
@@ -60,7 +65,7 @@ export function useStageEntry(stage: EntryStage) {
         title: t("home:sameDataModal:uploadNewData"),
         handler: () => {
           resetAnalysis();
-          router.push(`${path}/upload-data`);
+          router.push(localizedPath(`${path}/upload-data`, i18n.language));
         },
         variant: "outlined" as const,
       },

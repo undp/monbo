@@ -1,10 +1,12 @@
 import { FarmData } from "@/interfaces/Farm";
 import {
+  CountryAlert,
   FarmValidationStatus,
   InconsistentPolygonData,
   OverlapData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
+import { countryAlertOf } from "@/utils/countryAlerts";
 
 // The stage 1 results as one table: a view per farm built from the API's
 // farmResults and its pairwise inconsistencies.
@@ -36,6 +38,8 @@ export interface FarmValidationView {
   kind: FarmStatusKind;
   geometryInconsistency: GeometryInconsistency | null;
   overlaps: FarmOverlap[];
+  /** A warning only: it is no input to the status, the tab or the cards. */
+  countryAlert: CountryAlert | null;
 }
 
 const overlapsOf = (
@@ -72,7 +76,14 @@ export const farmValidationViews = (
         : overlaps.length > 0
           ? "overlap"
           : "ready";
-    return { farm, status, kind, geometryInconsistency, overlaps };
+    return {
+      farm,
+      status,
+      kind,
+      geometryInconsistency,
+      overlaps,
+      countryAlert: countryAlertOf(results.countryAlerts, farm.id),
+    };
   });
 };
 
@@ -87,6 +98,33 @@ export const withFarmStatus = (
     result.farmId === farmId ? { ...result, status } : result
   ),
 });
+
+/**
+ * The results without a farm: its result, its country alert and every
+ * inconsistency it is part of are dropped, and a farm left with none is valid
+ * (overlaps are detected pair by pair, so this is what a new validation would
+ * say). Every other status is kept, manual validations included.
+ */
+export const withoutFarm = (
+  results: ValidateFarmsResponse,
+  farmId: string
+): ValidateFarmsResponse => {
+  const inconsistencies = results.inconsistencies.filter(
+    ({ farmIds }) => !farmIds.includes(farmId)
+  );
+  const flagged = new Set(inconsistencies.flatMap(({ farmIds }) => farmIds));
+  return {
+    farmResults: results.farmResults
+      .filter((result) => result.farmId !== farmId)
+      .map((result) =>
+        flagged.has(result.farmId) || result.status === FarmValidationStatus.VALID
+          ? result
+          : { ...result, status: FarmValidationStatus.VALID }
+      ),
+    inconsistencies,
+    countryAlerts: results.countryAlerts.filter((alert) => alert.farmId !== farmId),
+  };
+};
 
 /**
  * A farm's geometry as text. It names the same farm across parses whatever ID
@@ -208,27 +246,63 @@ export const reconcileManualValidations = (
   return { results: { ...results, farmResults }, dropped };
 };
 
-/** The summary cards above the results, each of them a filter of the table. */
-export type ResultsFilter = "ready" | "overlap" | "error";
-
-const RESULTS_FILTERS: ResultsFilter[] = ["ready", "overlap", "error"];
-
-/** The filter in the URL's `status`, or null for none (or an unknown one). */
-export const parseResultsFilter = (value: string | null): ResultsFilter | null =>
-  RESULTS_FILTERS.find((filter) => filter === value) ?? null;
+/** The summary cards above the results, each of them a count. */
+export type ValidationKpi = "ready" | "overlap" | "error";
 
 /**
- * Whether a farm counts in a summary card, and so shows when the card filters
- * the table: ready to analyze (valid, or validated manually), or still not valid
- * because of an overlap or of its geometry. A farm with both is in both.
+ * Whether a farm counts in a summary card: ready to analyze (valid, or validated
+ * manually), or still not valid because of an overlap or of its geometry. A farm
+ * with both counts in both.
  */
-export const matchesResultsFilter = (
-  view: FarmValidationView,
-  filter: ResultsFilter
-): boolean => {
-  if (filter === "ready") return view.status !== FarmValidationStatus.NOT_VALID;
+export const countsInKpi = (view: FarmValidationView, kpi: ValidationKpi): boolean => {
+  if (kpi === "ready") return view.status !== FarmValidationStatus.NOT_VALID;
   if (view.status !== FarmValidationStatus.NOT_VALID) return false;
-  return filter === "overlap"
+  return kpi === "overlap"
     ? view.overlaps.length > 0
     : view.geometryInconsistency !== null;
+};
+
+/** The results' tabs repeat the summary cards: a farm can be in two of them. */
+export type ValidationTab = ValidationKpi;
+
+const VALIDATION_TABS: ValidationTab[] = ["ready", "overlap", "error"];
+
+/** The tab in the URL's `status`, or null for none (or an unknown one). */
+export const parseValidationTab = (value: string | null): ValidationTab | null =>
+  VALIDATION_TABS.find((tab) => tab === value) ?? null;
+
+/** How many farms each tab holds: the same numbers as the cards. */
+export const countByTab = (
+  views: FarmValidationView[]
+): Record<ValidationTab, number> => ({
+  ready: views.filter((view) => countsInKpi(view, "ready")).length,
+  overlap: views.filter((view) => countsInKpi(view, "overlap")).length,
+  error: views.filter((view) => countsInKpi(view, "error")).length,
+});
+
+/** The tab to open on without a choice: overlap, else error, else ready. */
+export const defaultValidationTab = (views: FarmValidationView[]): ValidationTab =>
+  VALIDATION_TABS.find(
+    (tab) => tab !== "ready" && views.some((view) => countsInKpi(view, tab))
+  ) ?? "ready";
+
+/** The farms ready to analyze, to review (an overlap) and with a geometry error. */
+export interface KindCounts {
+  ready: number;
+  review: number;
+  error: number;
+}
+
+/**
+ * Each farm counted once, so the three add up to the farms: the ready ones, and
+ * the not valid ones split into a geometry error and the rest.
+ */
+export const countByKind = (views: FarmValidationView[]): KindCounts => {
+  const counts: KindCounts = { ready: 0, review: 0, error: 0 };
+  for (const view of views) {
+    if (countsInKpi(view, "ready")) counts.ready += 1;
+    else if (view.kind === "geometryError") counts.error += 1;
+    else counts.review += 1;
+  }
+  return counts;
 };

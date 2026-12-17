@@ -11,49 +11,7 @@ import pytest
 from app.config import env
 from app.modules.admin import usage as usage_route
 from app.modules.usage import rollup
-
-TODAY = "2026-11-09"
-S1 = "11111111-1111-4111-8111-111111111111"
-S2 = "22222222-2222-4222-8222-222222222222"
-
-
-@pytest.fixture
-def usage_dir(tmp_path, monkeypatch) -> Path:
-    path = tmp_path / "usage"
-    path.mkdir()
-    monkeypatch.setattr(env, "USAGE_DIR", str(path))
-    monkeypatch.setattr(
-        usage_route, "today_utc", lambda: usage_route.date.fromisoformat(TODAY)
-    )
-    return path
-
-
-def event(day, type, outcome="ok", session=None, country="CR", **fields) -> dict:
-    source = "browser" if type.startswith("report") else "server"
-    return {
-        "v": 1,
-        "at": f"{day}T12:00:00Z",
-        "type": type,
-        "outcome": outcome,
-        "source": source,
-        "session": session,
-        "country": country,
-        **fields,
-    }
-
-
-def write_events(usage_dir: Path, events: list[dict], name="r1-1.jsonl") -> Path:
-    by_month: dict[str, list[dict]] = {}
-    for item in events:
-        by_month.setdefault(item["at"][:7], []).append(item)
-    path = usage_dir
-    for month, items in by_month.items():
-        path = usage_dir / month / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as file:
-            for item in items:
-                file.write(json.dumps(item) + "\n")
-    return path
+from tests.modules.admin.support import S1, S2, TODAY, event, write_events
 
 
 def get_usage(client, admin_headers, **params):
@@ -219,6 +177,8 @@ def test_any_country_sees_every_country(client, admin_headers, usage_dir):
         "CR": 1,
         "PE": 2,
     }
+    assert data["country"] is None
+    assert data["countries"] == ["CR", "PE"]
 
 
 @pytest.mark.parametrize(
@@ -236,6 +196,64 @@ def test_bad_range(client, admin_headers, usage_dir, params):
 
 def test_a_year_is_allowed(client, admin_headers, usage_dir):
     get_usage(client, admin_headers, **{"from": "2025-11-10", "to": "2026-11-10"})
+
+
+def test_one_country(client, admin_headers, usage_dir):
+    write_events(
+        usage_dir,
+        [event("2026-11-02", "analysis", country="CR")]
+        + [event("2026-11-03", "analysis", country="PE")]
+        + [event("2026-11-10", "analysis", country="PE")],
+    )
+    data = get_usage(
+        client, admin_headers, country="PE", **NOVEMBER | {"to": "2026-11-15"}
+    )
+    assert data["totals"]["analysis"]["ok"] == 2
+    assert sum(week["analysis"]["ok"] for week in data["weekly"]) == 2
+    assert [row["country"] for row in data["byCountry"]] == ["PE"]
+    assert data["country"] == "PE"
+    assert data["countries"] == ["CR", "PE"]
+
+
+def test_a_session_in_two_countries_filtered(client, admin_headers, usage_dir):
+    write_events(
+        usage_dir,
+        [
+            event("2026-11-02", "upload", session=S1, country="CR", farms=1),
+            event("2026-11-02", "analysis", session=S1, country="PE", farms=1),
+        ],
+    )
+    totals = get_usage(client, admin_headers, country="CR", **NOVEMBER)["totals"]
+    assert totals["sessions"] == 1
+    assert totals["analysis"]["ok"] == 0
+
+
+def test_events_without_a_country_filtered(client, admin_headers, usage_dir):
+    write_events(
+        usage_dir,
+        [event("2026-11-02", "analysis", country=None)]
+        + [event("2026-11-02", "analysis", country="CR")] * 2,
+    )
+    data = get_usage(client, admin_headers, country="unknown", **NOVEMBER)
+    assert data["totals"]["analysis"]["ok"] == 1
+    assert [row["country"] for row in data["byCountry"]] == ["unknown"]
+    assert data["countries"] == ["CR", "unknown"]
+
+
+def test_a_country_without_events(client, admin_headers, usage_dir):
+    write_events(usage_dir, [event("2026-11-02", "analysis")])
+    data = get_usage(client, admin_headers, country="MX", **NOVEMBER)
+    assert data["totals"]["sessions"] == 0
+    assert data["byCountry"] == []
+    assert "MX" not in data["countries"]
+
+
+@pytest.mark.parametrize("country", ["cr", "CRI", "../x", ""])
+def test_bad_country(client, admin_headers, usage_dir, country):
+    response = client.get(
+        "/admin/usage", params={"country": country}, headers=admin_headers
+    )
+    assert response.status_code == 422
 
 
 def test_not_configured(client, admin_headers, monkeypatch):

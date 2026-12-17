@@ -1,6 +1,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,9 +10,13 @@ from fastapi.testclient import TestClient
 from rasterio.transform import from_origin
 
 from app.main import create_app
+from app.modules.admin import ingestion
+from app.modules.admin import layers as layers_module
 from app.modules.admin.auth import Session
+from app.modules.admin.ingestion import ingestion_slot
 from app.modules.admin.layers import create_layer
 from app.modules.admin.models import LayerInput
+from app.modules.layers import store as store_module
 from tests.modules.admin.support import (
     COUNTRY_PASSKEYS,
     bearer,
@@ -80,8 +85,8 @@ def layer_body(**overrides):
         "compared_against": 2024,
         "references": ["https://example.org/layer"],
         "attributes": {
-            "en": {"name": "New layer", "alias": "NEW 2020-2024", "source": "Test"},
-            "es": {"name": "Capa nueva", "alias": "NUEVA 2020-2024"},
+            "en": {"name": "New layer", "alias": "NEW", "source": "Test"},
+            "es": {"name": "Capa nueva", "alias": "NUEVA"},
         },
         "considerations": {"en": "## Notes", "es": "## Notas"},
     }
@@ -103,6 +108,7 @@ def index_ids(country):
         ("post", "/admin/layers", layer_body()),
         ("put", "/admin/layers/0", layer_body()),
         ("patch", "/admin/layers/0", {"enabled": False}),
+        ("delete", "/admin/layers/5", None),
     ],
 )
 def test_layer_routes_require_an_admin_session(layers, client, method, path, body):
@@ -158,12 +164,12 @@ def test_create_assigns_the_next_id_and_starts_disabled(layers, client, admin_he
     assert layer["version"] == 0  # the first raster makes it 1
     assert layer["raster_filename"] is None
     assert layer["has_raster"] is False
-    assert layer["attributes"]["es"]["alias"] == "NUEVA 2020-2024"
+    assert layer["attributes"]["es"]["alias"] == "NUEVA"
     assert layer["considerations"] == {"en": "## Notes", "es": "## Notas"}
 
     root = layers.root / "metadata"
     stored = json.loads((root / "attributes" / "en" / "layer-6.json").read_text())
-    assert stored == {"name": "New layer", "alias": "NEW 2020-2024", "source": "Test"}
+    assert stored == {"name": "New layer", "alias": "NEW", "source": "Test"}
     assert (root / "considerations" / "es" / "layer-6.md").read_text() == "## Notas\n"
     entry = json.loads(layers.store.index_path.read_text())[-1]
     assert entry["baseline"] == "2020"  # stored like the existing entries
@@ -237,11 +243,41 @@ def test_ids_are_numbered_within_the_country(
                 "es": {"name": "Nueva", "alias": ""},
             }
         },
+        {
+            "attributes": {
+                "en": {"name": "New layer", "alias": "NEW"},
+                "es": {"name": "Capa nueva", "alias": "NUEVA 2021-2023"},
+            }
+        },
+        {
+            "attributes": {
+                "en": {
+                    "name": "New layer",
+                    "alias": "NEW",
+                    "contentDate": "2026",
+                },
+                "es": {"name": "Capa nueva", "alias": "NUEVA"},
+            }
+        },
+        {
+            "attributes": {
+                "en": {
+                    "name": "New layer",
+                    "alias": "NEW",
+                    "publishDate": "2024",
+                },
+                "es": {"name": "Capa nueva", "alias": "NUEVA"},
+            }
+        },
         {"enabled": True},  # not settable here
         {"category_id": None},
         {"category_id": "Protected Areas"},
         {"compared_against": None},  # years go together
         {"baseline": None},
+        {"period_end": "2023-02-30"},
+        {"dataset_release_date": "2024/04/04"},
+        {"period_start": "2024-01-01", "period_end": "2023-12-31"},
+        {"dataset_version": "v" * 101},
     ],
 )
 def test_invalid_layers_are_rejected_and_nothing_is_written(
@@ -256,6 +292,85 @@ def test_invalid_layers_are_rejected_and_nothing_is_written(
     assert response.status_code == 422
     assert layers.store.index_path.read_bytes() == before
     assert not list(layers.root.rglob("layer-*"))
+
+
+def test_the_alias_year_refusal_says_why(layers, client, admin_headers):
+    body = layer_body()
+    body["attributes"]["es"]["alias"] = " GFW 2023 "
+
+    response = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert response.status_code == 422
+    assert (
+        "alias must not contain a year: the years come from the period" in response.text
+    )
+
+
+def test_an_acronym_with_digits_that_arent_a_year_is_accepted(
+    layers, client, admin_headers
+):
+    body = layer_body()
+    body["attributes"]["en"]["alias"] = "Sentinel-2"
+    body["attributes"]["es"]["alias"] = "MapBiomas C9"
+
+    response = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert response.status_code == 201
+
+
+def test_the_listing_drops_only_content_date_and_publish_date(
+    layers, client, admin_headers
+):
+    layers.write_attributes(
+        "es",
+        "gfw.json",
+        {
+            "name": "GFW es",
+            "alias": "GFW",
+            "contentDate": "2026",
+            "resolution": "30 x 30 metros",
+            "publishDate": "2024",
+        },
+    )
+
+    gfw = next(
+        layer
+        for layer in client.get("/admin/layers", headers=admin_headers).json()
+        if layer["id"] == 0
+    )
+
+    assert set(gfw["attributes"]["es"]) == {
+        "name",
+        "alias",
+        "coverage",
+        "source",
+        "resolution",
+        "updateFrequency",
+    }
+    assert gfw["attributes"]["es"]["resolution"] == "30 x 30 metros"
+
+
+def test_the_resolution_text_round_trips_through_create_and_the_listing(
+    layers, client, admin_headers
+):
+    body = layer_body()
+    body["attributes"]["en"]["resolution"] = "30 x 30 meters"
+    body["attributes"]["es"]["resolution"] = "30 x 30 metros"
+
+    created = client.post("/admin/layers", json=body, headers=admin_headers)
+
+    assert created.status_code == 201
+    stored = json.loads(
+        (layers.root / "metadata" / "attributes" / "es" / "layer-6.json").read_text()
+    )
+    assert stored["resolution"] == "30 x 30 metros"
+    listed = next(
+        layer
+        for layer in client.get("/admin/layers", headers=admin_headers).json()
+        if layer["id"] == created.json()["id"]
+    )
+    assert listed["attributes"]["en"]["resolution"] == "30 x 30 meters"
+    assert listed["attributes"]["es"]["resolution"] == "30 x 30 metros"
 
 
 def test_concurrent_creates_get_distinct_ids(layers):
@@ -276,8 +391,8 @@ def test_edit_updates_metadata_in_place(layers, client, admin_headers):
     body = layer_body(
         baseline=2021,
         attributes={
-            "en": {"name": "Global Forest Watch", "alias": "GFW 2021-2024"},
-            "es": {"name": "Global Forest Watch", "alias": "GFW 2021-2024"},
+            "en": {"name": "Global Forest Watch", "alias": "GFW"},
+            "es": {"name": "Global Forest Watch", "alias": "GFW"},
         },
         considerations={"en": "new en notes", "es": "nuevas notas"},
     )
@@ -299,9 +414,68 @@ def test_edit_updates_metadata_in_place(layers, client, admin_headers):
     public = TestClient(create_app()).get("/maps?language=es").json()
     gfw = next(layer for layer in public if layer["id"] == 0)
     assert gfw["considerations"] == "nuevas notas"
-    assert gfw["alias"] == "GFW 2021-2024"
+    assert gfw["alias"] == "GFW"
     assert gfw["baseline"] == 2021
     assert gfw["pixelSize"] == 30
+
+
+COVERAGE = {
+    "period_start": "2021-01-01",
+    "period_end": "2023-12-31",
+    "dataset_version": "GFC-2023-v1.11",
+    "dataset_release_date": "2024-04-04",
+}
+COVERAGE_PUBLIC = {
+    "periodStart": "2021-01-01",
+    "periodEnd": "2023-12-31",
+    "datasetVersion": "GFC-2023-v1.11",
+    "datasetReleaseDate": "2024-04-04",
+}
+
+
+def test_the_coverage_period_and_dataset_are_saved_and_read_back(
+    layers, country_root, client, admin_headers
+):
+    response = client.put(
+        "/admin/layers/0", json=layer_body(**COVERAGE), headers=admin_headers
+    )
+
+    assert response.status_code == 200
+    stored = json.loads(layers.store.index_path.read_text())[0]
+    assert {key: stored[key] for key in COVERAGE} == COVERAGE
+    listed = client.get("/admin/layers", headers=admin_headers).json()
+    assert {key: listed[0][key] for key in COVERAGE} == COVERAGE
+    public = client.get("/maps?country=CO").json()
+    assert {key: public[0][key] for key in COVERAGE_PUBLIC} == COVERAGE_PUBLIC
+    ecuador = json.loads((country_root.country("EC").root / "index.json").read_text())
+    assert all(key not in ecuador[0] for key in COVERAGE)
+
+
+def test_a_put_clears_the_fields_it_omits(layers, client, admin_headers):
+    client.put("/admin/layers/0", json=layer_body(**COVERAGE), headers=admin_headers)
+
+    response = client.put("/admin/layers/0", json=layer_body(), headers=admin_headers)
+
+    assert response.status_code == 200
+    assert {key: response.json()[key] for key in COVERAGE} == dict.fromkeys(COVERAGE)
+
+
+def test_a_blank_dataset_version_is_stored_as_null(layers, client, admin_headers):
+    response = client.put(
+        "/admin/layers/0",
+        json=layer_body(dataset_version="   "),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert json.loads(layers.store.index_path.read_text())[0]["dataset_version"] is None
+
+
+def test_a_layer_is_created_with_unknown_coverage(layers, client, admin_headers):
+    response = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert response.status_code == 201
+    assert {key: response.json()[key] for key in COVERAGE} == dict.fromkeys(COVERAGE)
 
 
 def test_removing_considerations_deletes_the_file(layers, client, admin_headers):
@@ -817,6 +991,10 @@ BAD_FIELDS = [
     ("id", "abc"),
     ("id", [7]),
     ("id", MISSING),
+    ("period_start", 2021),
+    ("period_start", "2021-13-01"),
+    ("dataset_release_date", "01/02/2024"),
+    ("dataset_version", 3),
 ]
 STRICT_FIELDS = [
     ("version", "3"),
@@ -894,6 +1072,7 @@ def test_a_lax_but_wrong_field_is_not_listed(layers, client, field, value):
         ),
         ("attributes_filename", 5, {"attributes": {"en": None, "es": None}}),
         ("considerations_filename", 5, {"considerations": {"en": None, "es": None}}),
+        ("period_start", 2021, {"period_start": None}),
     ],
 )
 def test_the_admin_lists_a_layer_with_an_invalid_field(
@@ -1048,3 +1227,372 @@ def test_edit_repairs_a_missing_pixel_size(layers, client, admin_headers):
     assert response.status_code == 200
     stored = {e["id"]: e for e in json.loads(layers.store.index_path.read_text())}
     assert stored[7]["pixel_size"] == 31
+
+
+def test_a_hand_edited_inverted_period_hides_the_layer(layers, client, admin_headers):
+    with_bad_layer(layers, "period_start", "2023-12-31", period_end="2021-01-01")
+
+    assert ids(client.get("/maps?country=CO")) == {0}
+    by_id = {
+        entry["id"]: entry
+        for entry in client.get("/admin/layers", headers=admin_headers).json()
+    }
+    assert by_id[7]["layer_issue"] == "invalid_fields"
+    assert by_id[7]["period_start"] == "2023-12-31"
+    assert by_id[7]["period_end"] == "2021-01-01"
+
+
+# --- Delete ------------------------------------------------------------------------
+
+TOMBSTONE_5 = {"id": 5, "deleted": True}
+
+
+def stored_index(country):
+    return json.loads(country.store.index_path.read_text())
+
+
+def write_hidden_files(country):
+    """Layer 5's two raster versions (the second is current) and its metadata."""
+    country.write_raster("hidden-v1.tif")
+    for language in ("en", "es"):
+        country.write_attributes(language, "hidden.json", {"name": "Hidden"})
+        country.write_considerations(language, "hidden.md", "notes")
+
+
+def rasters_left(country):
+    return sorted(path.name for path in country.store.rasters_dir.iterdir())
+
+
+def metadata_left(country):
+    return sorted(
+        str(path.relative_to(country.root / "metadata"))
+        for path in (country.root / "metadata").rglob("*")
+        if path.is_file()
+    )
+
+
+def test_a_hidden_layer_is_deleted_with_its_rasters_and_metadata(
+    layers, client, admin_headers
+):
+    write_hidden_files(layers)
+
+    response = client.delete("/admin/layers/5", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert [layer["id"] for layer in response.json()] == [0]
+    assert stored_index(layers)[1] == TOMBSTONE_5
+    assert [entry["id"] for entry in stored_index(layers)] == [0, 5]
+    assert rasters_left(layers) == ["gfw.tif"]
+    assert metadata_left(layers) == [
+        "attributes/en/gfw.json",
+        "attributes/es/gfw.json",
+        "considerations/en/gfw.md",
+        "considerations/es/gfw.md",
+    ]
+    assert client.get("/admin/layers", headers=admin_headers).json() == response.json()
+
+
+def test_a_published_layer_is_not_deleted(layers, client, admin_headers):
+    before = layers.store.index_path.read_bytes()
+
+    response = client.delete("/admin/layers/0", headers=admin_headers)
+
+    assert response.status_code == 409
+    assert (
+        response.json()["detail"] == "Layer 0 is published: hide it before deleting it"
+    )
+    assert layers.store.index_path.read_bytes() == before
+    assert rasters_left(layers) == ["gfw.tif", "hidden-v2.tif"]
+
+
+def test_an_upload_in_progress_for_the_layer_blocks_its_deletion_only(
+    layers, client, admin_headers
+):
+    layers.write_index(
+        [
+            GFW,
+            HIDDEN,
+            {
+                **HIDDEN,
+                "id": 6,
+                "attributes_filename": "h6.json",
+                "considerations_filename": "h6.md",
+                "raster_filename": "h6-v1.tif",
+            },
+        ]
+    )
+    before = layers.store.index_path.read_bytes()
+    assert ingestion_slot.acquire("a" * 32, "CO", 5)
+    try:
+        blocked = client.delete("/admin/layers/5", headers=admin_headers)
+        assert layers.store.index_path.read_bytes() == before
+        allowed = client.delete("/admin/layers/6", headers=admin_headers)
+    finally:
+        ingestion_slot.release("a" * 32)
+
+    assert blocked.status_code == 409
+    assert blocked.json()["detail"] == (
+        "A raster is being uploaded for layer 5; wait for it to end"
+    )
+    assert allowed.status_code == 200
+    assert [layer["id"] for layer in allowed.json()] == [0, 5]
+
+
+def test_a_job_file_in_progress_blocks_the_deletion(layers, client, admin_headers):
+    layers.jobs.write_job(
+        {**ingestion.new_job("b" * 32, "CO", 5, None), "status": "running"}
+    )
+
+    response = client.delete("/admin/layers/5", headers=admin_headers)
+
+    assert response.status_code == 409
+    assert (
+        stored_index(layers)[1]["id"] == 5 and "deleted" not in stored_index(layers)[1]
+    )
+
+
+def test_another_countrys_layer_is_not_deleted(layers, client):
+    cr_headers = bearer(login(client, passkey=COUNTRY_PASSKEYS["CR"]).json()["token"])
+    before = layers.store.index_path.read_bytes()
+
+    response = client.delete("/admin/layers/2", headers=cr_headers)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Layer not found"}
+    assert json.loads((layers.root.parent / "EC" / "index.json").read_text()) == [MAATE]
+    assert layers.store.index_path.read_bytes() == before
+
+
+def test_an_unknown_layer_is_404(layers, client, admin_headers):
+    assert client.delete("/admin/layers/99", headers=admin_headers).status_code == 404
+
+
+def test_a_deleted_layer_cannot_be_deleted_or_edited_again(
+    layers, client, admin_headers
+):
+    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
+    before = layers.store.index_path.read_bytes()
+
+    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 404
+    assert (
+        client.put(
+            "/admin/layers/5", json=layer_body(), headers=admin_headers
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            "/admin/layers/5", json={"enabled": True}, headers=admin_headers
+        ).status_code
+        == 404
+    )
+    assert layers.store.index_path.read_bytes() == before
+
+
+def test_a_shared_raster_stem_keeps_the_other_layers_version(
+    layers, client, admin_headers
+):
+    sharing = {**HIDDEN, "id": 3, "raster_filename": "layer-7-v1.tif"}
+    owner = {**HIDDEN, "id": 7, "raster_filename": "layer-7-v2.tif", "enabled": False}
+    sharing.update(attributes_filename="three.json", considerations_filename="three.md")
+    owner.update(attributes_filename="seven.json", considerations_filename="seven.md")
+    layers.write_index([GFW, sharing, owner])
+    layers.write_raster("layer-7-v1.tif")
+    layers.write_raster("layer-7-v2.tif")
+    layers.write_raster("layer-7-v3.tif")
+
+    response = client.delete("/admin/layers/3", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert rasters_left(layers) == [
+        "gfw.tif",
+        "hidden-v2.tif",
+        "layer-7-v2.tif",
+        "layer-7-v3.tif",
+    ]
+
+
+def test_metadata_another_layer_names_is_kept(layers, client, admin_headers):
+    layers.write_index(
+        [GFW, HIDDEN, {**HIDDEN, "id": 6, "raster_filename": "other-v1.tif"}]
+    )
+    write_hidden_files(layers)
+
+    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
+
+    assert "attributes/en/hidden.json" in metadata_left(layers)
+    assert rasters_left(layers) == ["gfw.tif"]
+
+
+def test_a_file_that_cant_be_removed_is_left_behind_and_logged(
+    layers, client, admin_headers, monkeypatch, caplog
+):
+    real_unlink = Path.unlink
+
+    def refuse(self, *args, **kwargs):
+        if self.name == "hidden-v2.tif":
+            raise PermissionError("SMB refused the removal")
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    write_hidden_files(layers)
+
+    with caplog.at_level(logging.ERROR):
+        response = client.delete("/admin/layers/5", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert [layer["id"] for layer in response.json()] == [0]
+    assert stored_index(layers)[1] == TOMBSTONE_5
+    assert rasters_left(layers) == ["gfw.tif", "hidden-v2.tif"]
+    assert "left on the share: hidden-v2.tif" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "raster", [["x.tif"], 123, "../precious.tif", "/abs/x.tif", ".."]
+)
+def test_an_entry_with_an_invalid_raster_name_is_deletable_and_touches_nothing_else(
+    layers, client, admin_headers, raster
+):
+    precious = layers.root / "layers" / "precious.tif"
+    precious.write_bytes(b"keep")
+    layers.write_index([GFW, {**HIDDEN, "raster_filename": raster}])
+    write_hidden_files(layers)
+
+    response = client.delete("/admin/layers/5", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert stored_index(layers)[1] == TOMBSTONE_5
+    assert precious.read_bytes() == b"keep"
+    assert rasters_left(layers) == ["gfw.tif", "hidden-v1.tif", "hidden-v2.tif"]
+    assert "attributes/en/hidden.json" not in metadata_left(layers)
+
+
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_a_live_entry_repeating_a_tombstone_id_is_not_found(
+    layers, client, admin_headers, method
+):
+    layers.write_index([GFW, TOMBSTONE_5, HIDDEN])
+    before = layers.store.index_path.read_bytes()
+    kwargs = {"json": {"enabled": True}} if method == "patch" else {}
+
+    response = getattr(client, method)(
+        "/admin/layers/5", headers=admin_headers, **kwargs
+    )
+
+    assert response.status_code == 404
+    assert layers.store.index_path.read_bytes() == before
+
+
+def test_deleting_the_highest_layer_reserves_its_id(layers, client, admin_headers):
+    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
+
+    created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert created.status_code == 201
+    assert created.json()["id"] == 6
+    assert [entry["id"] for entry in stored_index(layers)] == [0, 5, 6]
+    assert stored_index(layers)[1] == TOMBSTONE_5
+
+
+def test_later_writes_keep_the_tombstone_verbatim(layers, client, admin_headers):
+    layers.write_index([GFW, TOMBSTONE_5, {**HIDDEN, "id": 6}])
+    assert (
+        client.post(
+            "/admin/layers", json=layer_body(), headers=admin_headers
+        ).status_code
+        == 201
+    )
+    assert (
+        client.put(
+            "/admin/layers/0", json=layer_body(), headers=admin_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            "/admin/layers/0", json={"enabled": False}, headers=admin_headers
+        ).status_code
+        == 200
+    )
+
+    stored = stored_index(layers)
+    assert stored[1] == TOMBSTONE_5
+    assert [entry["id"] for entry in stored] == [0, 5, 6, 7]
+
+
+def test_a_half_deleted_entry_is_not_listed_and_its_id_is_taken(
+    layers, client, admin_headers, caplog
+):
+    layers.write_index([GFW, {**HIDDEN, "id": 9, "deleted": "true"}])
+
+    with caplog.at_level(logging.ERROR):
+        listed = client.get("/admin/layers", headers=admin_headers)
+        created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert [layer["id"] for layer in listed.json()] == [0]
+    assert "invalid tombstone" in caplog.text
+    assert created.json()["id"] == 10
+
+
+def test_a_tombstone_does_not_block_creating_a_layer(layers, client, admin_headers):
+    layers.write_index([GFW, {"deleted": True}])
+
+    created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert created.status_code == 201
+
+
+def test_a_deleted_layer_does_not_resolve_for_analysis_or_tiles(
+    layers, client, admin_headers
+):
+    client.delete("/admin/layers/5", headers=admin_headers)
+    farm = {
+        "id": "f1",
+        "type": "point",
+        "details": {"center": {"lat": -1.5, "lng": -78.5}, "radius": 50},
+    }
+
+    analysis = client.post(
+        "/layer_analysis/analyze",
+        json={"country": "CO", "maps": [0, 5], "farms": [farm]},
+    )
+    tile = client.get("/layer_analysis/tiles/CO/5/dynamic/12/1/1.png")
+
+    assert analysis.status_code == 400
+    assert "5" in analysis.json()["detail"]
+    assert tile.status_code == 404
+
+
+def test_the_release_before_tombstones_reads_one_as_an_invalid_layer(
+    layers, client, admin_headers, monkeypatch
+):
+    """Simulates the previous release by switching the only rule that tells a
+    tombstone from a layer off: the answers it gave an unrecognized entry."""
+    layers.write_index([GFW, {"id": 4, "deleted": True}])
+    for module in (store_module, layers_module, ingestion):
+        monkeypatch.setattr(module, "is_tombstone", lambda entry: False)
+    farm = {
+        "id": "f1",
+        "type": "point",
+        "details": {"center": {"lat": -1.5, "lng": -78.5}, "radius": 50},
+    }
+
+    maps = client.get("/maps?country=CO")
+    analysis = client.post(
+        "/layer_analysis/analyze",
+        json={"country": "CO", "maps": [4], "farms": [farm]},
+    )
+    listed = client.get("/admin/layers", headers=admin_headers)
+    put = client.put("/admin/layers/4", json=layer_body(), headers=admin_headers)
+    patch = client.patch(
+        "/admin/layers/4", json={"enabled": True}, headers=admin_headers
+    )
+    upload = client.put("/admin/layers/4/raster", content=b"x", headers=admin_headers)
+    created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
+
+    assert [layer["id"] for layer in maps.json()] == [0]
+    assert analysis.status_code == 200
+    assert [r["value"] for r in analysis.json()[0]["farmResults"]] == [None]
+    assert listed.status_code == 200
+    assert [put.status_code, patch.status_code, upload.status_code] == [400, 400, 400]
+    assert created.status_code == 201 and created.json()["id"] > 4

@@ -12,6 +12,8 @@ It writes, next to this file:
   regression farms are stored, so the fixtures stay small enough for Git (and CI,
   which doesn't fetch LFS) while giving exactly the same results as the real layers.
 - `expected_results.json`: what `test_regression.py` compares against.
+- `apps/web/src/test/fixtures/regressionResults.json`: the same `results`, which the
+  web's report acceptance test reads (`test_acceptance.py` checks both match).
 - the "Resultados esperados" sheet of `regression_farms.xlsx`, to compare by hand in
   the app.
 """
@@ -43,6 +45,7 @@ from tests.regression.pipeline import (
     FIXTURE_MAPS_ROOT,
     LOCALE,
     OVERLAP_THRESHOLD_PERCENTAGE,
+    WEB_FIXTURE_PATH,
     read_farm_rows,
     run_pipeline,
 )
@@ -200,6 +203,11 @@ def main() -> None:
         + "\n",
         encoding="utf-8",
     )
+    if WEB_FIXTURE_PATH is not None:
+        WEB_FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        WEB_FIXTURE_PATH.write_text(
+            json.dumps(real, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     write_results_sheet(real, real_store)
     size_kb = (
         sum(p.stat().st_size for p in FIXTURE_MAPS_ROOT.rglob("*") if p.is_file())

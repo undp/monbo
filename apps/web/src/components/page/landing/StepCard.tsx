@@ -1,17 +1,22 @@
 "use client";
 
 import { Box, useTheme } from "@mui/material";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
 
-export interface StepLink {
-  label: string;
-  href: string;
-  // `download`: a file saved without leaving the page; `newTab`: opens beside it;
-  // otherwise an in-app page.
-  kind: "download" | "newTab" | "page";
-}
+export type StepLink =
+  | {
+      label: string;
+      href: string;
+      // `download`: a file saved without leaving the page; `newTab`: opens beside
+      // it; otherwise an in-app page.
+      kind: "download" | "newTab" | "page";
+    }
+  // The selected country's generated template: only its button follows the country.
+  | { label: string; kind: "template" };
 
 interface StepCardProps {
   step: number;
@@ -45,7 +50,7 @@ export const StepCard: React.FC<StepCardProps> = ({
     alignSelf: "flex-start",
     marginTop: "auto",
     paddingTop: "10px",
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: 500,
     color: colors.blue,
     textDecoration: "none",
@@ -68,10 +73,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         transition: "translate .18s, border-color .18s",
         ...(onOpen && {
           "&:hover": { translate: "0 -3px", borderColor: colors.mintStrong },
-          "&:has(.step-open:focus-visible)": {
-            outline: `3px solid ${colors.blue}`,
-            outlineOffset: 2,
-          },
+          "&:has(.step-open:focus-visible)": FOCUS_RING_INSET,
         }),
       }}
     >
@@ -114,7 +116,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         sx={{
           margin: 0,
           fontFamily: "var(--font-heading)",
-          fontSize: 18,
+          fontSize: 16,
           fontWeight: 700,
           lineHeight: 1.15,
           letterSpacing: "-.015em",
@@ -133,6 +135,8 @@ export const StepCard: React.FC<StepCardProps> = ({
             sx={{
               all: "unset",
               cursor: "pointer",
+              // The card shows the ring for it, not twice
+              "&:focus-visible": { outline: "none" },
               "&::after": {
                 content: '""',
                 position: "absolute",
@@ -159,9 +163,19 @@ export const StepCard: React.FC<StepCardProps> = ({
         {description}
       </Box>
       {children}
-      {link.kind === "page" ? (
+      {link.kind === "template" ? (
+        <CountryFileDownloadButton
+          file="template"
+          label={
+            <>
+              {link.label} <span aria-hidden>↓</span>
+            </>
+          }
+          sx={linkSx}
+        />
+      ) : link.kind === "page" ? (
         <Box component={Link} href={link.href} sx={linkSx}>
-          {link.label} <span aria-hidden>↗</span>
+          {link.label} <span aria-hidden>→</span>
         </Box>
       ) : link.kind === "download" ? (
         <Box component="a" href={link.href} download sx={linkSx}>

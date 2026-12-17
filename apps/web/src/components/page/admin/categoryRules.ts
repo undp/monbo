@@ -23,11 +23,16 @@ export interface CategoryLock {
   layers: string[];
 }
 
+// The API's DEFAULT_CATEGORY_ID: it can't be deleted.
+export const BUILT_IN_CATEGORY_ID = "deforestation";
+
 export interface CategoryLocks {
   /** Enabling or disabling the category. */
   enabled: CategoryLock | null;
   polarity: CategoryLock | null;
   temporal: CategoryLock | null;
+  /** Deleting the category. */
+  delete: CategoryLock | null;
 }
 
 const UNREADABLE: CategoryLock = { reason: "unreadable", count: 0, layers: [] };
@@ -44,9 +49,14 @@ export const categoryLocks = (
   language: AdminLanguage
 ): CategoryLocks => {
   if (!readable) {
-    return { enabled: UNREADABLE, polarity: UNREADABLE, temporal: UNREADABLE };
+    return {
+      enabled: UNREADABLE,
+      polarity: UNREADABLE,
+      temporal: UNREADABLE,
+      delete: UNREADABLE,
+    };
   }
-  if (!category) return { enabled: null, polarity: null, temporal: null };
+  if (!category) return { enabled: null, polarity: null, temporal: null, delete: null };
   const own = layers.filter((layer) => layer.category_id === category.id);
   const names = (list: AdminLayer[]) =>
     list.map((layer) => adminLayerText(layer, "alias", language));
@@ -58,20 +68,23 @@ export const categoryLocks = (
           layers: names(own.filter((layer) => layer.enabled)),
         }
       : null;
+  const anyLayers = (): CategoryLock => ({
+    reason: "anyLayers",
+    count: category.layerCount,
+    layers: names(own),
+  });
   return {
     enabled: published,
     polarity: published,
-    temporal:
-      category.layerCount > 0
-        ? { reason: "anyLayers", count: category.layerCount, layers: names(own) }
-        : null,
+    temporal: category.layerCount > 0 ? anyLayers() : null,
+    delete: category.layerCount > 0 ? anyLayers() : null,
   };
 };
 
 /**
- * Why a control is locked, naming the layers (or how many) and what to do. `control`
- * picks the sentence: the same published layers block the switch and the polarity
- * for different reasons.
+ * Why a control is locked and what to do. `control` picks the sentence: the same
+ * published layers block the switch and the polarity for different reasons. Only some
+ * sentences name the layers (`{{layers}}`): a card names them once, in its own list.
  */
 export const describeLock = (
   lock: CategoryLock,

@@ -1,24 +1,23 @@
 "use client";
 
 import { CircleObject, Map, PolygonObject } from "@/components/reusable/Map";
-import { Box, Paper, Slide } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Text } from "@/components/reusable/Text";
-import { formatArea } from "@/utils/polygons";
-import { useTranslation } from "react-i18next";
+import { Box } from "@mui/material";
+import { useCallback, useContext, useMemo } from "react";
 import { LayerTilesOverlay } from "./LayerTilesOverlay";
-import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
-import { useSelectedMap } from "@/hooks/useSelectedMapName";
+import { DataContext } from "@/context/DataContext";
 import { FarmData } from "@/interfaces/Farm";
-import { layerResultText } from "@/utils/resultLabels";
-import { getResultChipColor } from "@/utils/styling";
-import { useLayerReading } from "@/hooks/useLayerRules";
+import { MAP_FARM_COLOR } from "@/config/mapStyles";
+import { getCountryBounds } from "@/utils/countryBounds";
+
+const FARM_STYLE = { color: MAP_FARM_COLOR } as const;
 
 interface SelectedPolygonsMapProps {
   farmsData: FarmData[];
   allPolygonsSelected: boolean;
   selectedPolygonIdAtMap: string | null;
   setSelectedPolygonIdAtMap: (id: string | null) => void;
+  layerOpacity: number;
+  onBackgroundClick: () => void;
 }
 
 export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
@@ -26,33 +25,14 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
   allPolygonsSelected,
   selectedPolygonIdAtMap,
   setSelectedPolygonIdAtMap,
+  layerOpacity,
+  onBackgroundClick,
 }) => {
-  const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
-  const { t, i18n } = useTranslation();
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-
-  const { id: selectedMapId, alias: selectedMapAlias } = useSelectedMap();
-  const { category, rule } = useLayerReading(selectedMapId);
-
-  const selectedFarmData = useMemo(
-    () => farmsData?.find((d) => d.id === selectedPolygonIdAtMap) || null,
-    [farmsData, selectedPolygonIdAtMap]
-  );
-
-  const layerValue = useMemo<number | null>(
-    () =>
-      territorialAnalysisResults
-        ?.find((d) => d.mapId === selectedMapId)
-        ?.farmResults.find((d) => d.farmId === selectedPolygonIdAtMap)?.value ??
-      null,
-    [selectedMapId, selectedPolygonIdAtMap, territorialAnalysisResults]
-  );
+  const { selectedCountry } = useContext(DataContext);
+  const countryBounds = getCountryBounds(selectedCountry);
 
   const handlePolygonClick = useCallback(
-    (id: string) => {
-      setSelectedPolygonIdAtMap(id);
-      setIsDetailsOpen(true);
-    },
+    (id: string) => setSelectedPolygonIdAtMap(id),
     [setSelectedPolygonIdAtMap]
   );
 
@@ -66,8 +46,7 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
               id: d.id,
               type: "polygon",
               parts: d.polygon.details?.parts ?? [],
-              color: "yellow",
-              fill: isDetailsOpen && selectedFarmData?.id === d.id,
+              ...FARM_STYLE,
               onClick: () => handlePolygonClick(d.id),
             } as PolygonObject;
           } else {
@@ -76,30 +55,13 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
               type: "circle",
               center: d.polygon.details?.center ?? null,
               radius: d.polygon.details?.radius ?? 0,
-              color: "yellow",
-              fill: isDetailsOpen && selectedFarmData?.id === d.id,
+              ...FARM_STYLE,
               onClick: () => handlePolygonClick(d.id),
             } as CircleObject;
           }
         }),
-    [
-      farmsData,
-      allPolygonsSelected,
-      selectedPolygonIdAtMap,
-      isDetailsOpen,
-      selectedFarmData?.id,
-      handlePolygonClick,
-    ]
+    [farmsData, allPolygonsSelected, selectedPolygonIdAtMap, handlePolygonClick]
   );
-
-  // Open details window when a polygon is selected at the map
-  useEffect(() => {
-    if (selectedPolygonIdAtMap === null) {
-      setIsDetailsOpen(false);
-    } else {
-      setIsDetailsOpen(true);
-    }
-  }, [selectedPolygonIdAtMap]);
 
   return (
     <Box
@@ -114,71 +76,13 @@ export const SelectedPolygonsMap: React.FC<SelectedPolygonsMapProps> = ({
         mapType="satellite"
         objects={mapObjects}
         autoZoom
-        zoom={10}
-        center={{ lat: -27.5, lng: -58.5 }}
-        onMapClick={() => setIsDetailsOpen(false)}
+        {...(countryBounds
+          ? { defaultBounds: countryBounds }
+          : { defaultBounds: null, zoom: 2, center: { lat: 0, lng: 0 } })}
+        onMapClick={onBackgroundClick}
       >
-        <LayerTilesOverlay />
+        <LayerTilesOverlay opacity={layerOpacity} />
       </Map>
-      <Slide direction="down" in={isDetailsOpen}>
-        <Paper
-          sx={{
-            position: "absolute",
-            top: 16,
-            left: 16,
-            padding: 2,
-            display: "flex",
-            flexDirection: "column",
-            gap: "2px",
-          }}
-        >
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Text variant="body1">{t("common:tableColumns:producer")}:</Text>
-            <Text variant="body1" sx={{ marginLeft: 1, textAlign: "right" }}>
-              {selectedFarmData?.producer}
-            </Text>
-          </Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Text variant="body1">{t("common:polygon")}:</Text>
-            <Text variant="body1" sx={{ marginLeft: 1, textAlign: "right" }}>
-              {selectedFarmData?.id}
-            </Text>
-          </Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Text variant="body1">{t("common:surface")}:</Text>
-            <Text variant="body1" sx={{ marginLeft: 1, textAlign: "right" }}>
-              {formatArea(selectedFarmData?.polygon.area, i18n.language)}
-            </Text>
-          </Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Text variant="body1">{t("common:tableColumns:cropType")}:</Text>
-            <Text variant="body1" sx={{ marginLeft: 1, textAlign: "right" }}>
-              {selectedFarmData?.cropType}
-            </Text>
-          </Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Text variant="body1">
-              {t("territorialAnalysis:results.layerResult")} (
-              {selectedMapAlias}):
-            </Text>
-            <Text
-              variant="body1"
-              bold
-              boldWeight={700}
-              sx={{
-                marginLeft: 1,
-                textAlign: "right",
-                color: getResultChipColor(
-                  layerValue,
-                  rule
-                ),
-              }}
-            >
-              {layerResultText(layerValue, category, t, i18n.language)}
-            </Text>
-          </Box>
-        </Paper>
-      </Slide>
     </Box>
   );
 };

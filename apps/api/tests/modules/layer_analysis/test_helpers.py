@@ -57,6 +57,7 @@ def test_get_all_maps(maps_root):
             "country": None,
             "category_issue": None,
             "category_enabled": True,
+            "category_polarity": "avoid",
             # A deforestation layer without years can't be public.
             "layer_issue": "years_mismatch",
         },
@@ -70,6 +71,7 @@ def test_get_all_maps(maps_root):
             "country": None,
             "category_issue": None,
             "category_enabled": True,
+            "category_polarity": "avoid",
             # A deforestation layer without years can't be public.
             "layer_issue": "years_mismatch",
         },
@@ -275,6 +277,10 @@ def test_get_tile(tmp_path):
 
     assert tile.size == (256, 256) and tile.mode == "RGBA"
     assert set(tile.get_flattened_data()) == {(255, 0, 0, 255)}  # loss is red, opaque
+    green = asyncio.run(
+        get_tile(str(path), inside.z, inside.x, inside.y, (0, 200, 83, 255))
+    )
+    assert set(green.get_flattened_data()) == {(0, 200, 83, 255)}
     outside = mercantile.tile(10, 10, 18)
     empty = asyncio.run(get_tile(str(path), outside.z, outside.x, outside.y))
     assert empty == create_empty_tile()

@@ -24,7 +24,7 @@ export const CategoryChip: React.FC<CategoryChipProps> = ({ name, icon, color })
         pl: 0.75,
         pr: 1.25,
         borderRadius: 999,
-        fontSize: 12.5,
+        fontSize: 12,
         fontWeight: 500,
         lineHeight: 1.3,
         color: tints.color,
@@ -44,7 +44,7 @@ export const CategoryChip: React.FC<CategoryChipProps> = ({ name, icon, color })
           flex: "none",
         }}
       >
-        <LayerCategoryIcon icon={icon} sx={{ fontSize: 13 }} aria-hidden />
+        <LayerCategoryIcon icon={icon} sx={{ fontSize: 14 }} aria-hidden />
       </Box>
       {name}
     </Box>

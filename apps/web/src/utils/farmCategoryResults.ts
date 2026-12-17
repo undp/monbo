@@ -5,7 +5,9 @@ import {
   classifyFarmInCategory,
   classifyResult,
   groupLayersByCategory,
+  resultScale,
   type ResultClass,
+  type ResultScale,
 } from "./layerResults";
 
 export interface FarmLayerResult {
@@ -13,22 +15,24 @@ export interface FarmLayerResult {
   /** The layer's result for the farm: null when it couldn't be computed. */
   value: number | null;
   resultClass: ResultClass;
+  /** The farm's area against the layer's pixel, as it was classified. */
+  scale: ResultScale;
 }
 
 export interface FarmCategoryResult {
   category: LayerCategory;
-  /** The farm's worst class among `layers` (see classifyFarmInCategory). */
+  /** The farm's class among `layers` (see classifyFarmInCategory). */
   resultClass: ResultClass;
   layers: FarmLayerResult[];
 }
 
 /**
- * Per farm, its result in each category of `layers`: the worst class among the
- * category's layers, and each layer's own. Layers whose category is missing have no
- * rule and are left out. Computed once for every farm, so a row only reads it.
+ * Per farm, its result in each category of `layers`: the category's class (see
+ * classifyFarmInCategory), and each layer's own. Layers whose category is missing have
+ * no rule and are left out. Computed once for every farm, so a row only reads it.
  */
 export const farmCategoryResults = (
-  farms: { id: string }[],
+  farms: { id: string; polygon: { area: number | null } }[],
   results: Pick<LayerAnalysisMapResults, "mapId" | "farmResults">[],
   layers: MapData[],
   categories: LayerCategory[]
@@ -49,7 +53,13 @@ export const farmCategoryResults = (
       groups.map(({ category, rule, layers }) => {
         const layerResults = layers.map((layer) => {
           const value = valuesByLayer.get(layer.id)?.get(farm.id) ?? null;
-          return { layer, value, resultClass: classifyResult(value, rule) };
+          const scale = resultScale(farm, layer);
+          return {
+            layer,
+            value,
+            resultClass: classifyResult(value, rule, scale),
+            scale,
+          };
         });
         return {
           category,

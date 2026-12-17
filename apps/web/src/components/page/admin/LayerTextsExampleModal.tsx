@@ -75,7 +75,7 @@ export const LayerTextsExampleModal: React.FC<{
                     borderRadius: "8px",
                     backgroundColor: FLOW_COLORS.blue25,
                     border: `1px solid ${FLOW_COLORS.line}`,
-                    fontSize: 13,
+                    fontSize: 14,
                     whiteSpace: "pre-wrap",
                   }}
                 >

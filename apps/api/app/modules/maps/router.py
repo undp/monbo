@@ -36,16 +36,23 @@ def get_maps(
           unique on its own). Analysis, tiles and image generation take it with
           the country
         - name: Complete name of the layer (e.g., "Global Forest Watch")
-        - alias: Short name or reference (e.g., "GFW 2020-2023")
+        - alias: The layer's acronym, without years (e.g., "GFW"): the web adds
+          the coverage period's years
         - baseline: Base year for comparison (None for layers without years, in
           categories that are not temporal)
         - comparedAgainst: Final year for comparison (None likewise)
         - coverage: Geographic coverage of the layer
         - source: Origin of the layer data
-        - resolution: Spatial resolution (e.g., "30 x 30 meters")
-        - contentDate: Period covered by the data
+        - resolution: Spatial resolution text written by the admin (e.g.,
+          "30 x 30 meters"); null when empty
         - updateFrequency: How often the data is updated
-        - publishDate: When the map data was published/released
+        - periodStart: First day of the changes the layer counts, ISO yyyy-mm-dd
+          (None when unknown)
+        - periodEnd: Last day of the changes the layer counts (None likewise)
+        - datasetVersion: The source dataset's version as its provider names it
+          (None when unknown)
+        - datasetReleaseDate: The dataset's publication date, ISO yyyy-mm-dd
+          (None when unknown)
         - references: Reference URLs for the data source
         - considerations: Special considerations and notes about the layer
           (in Markdown format)
@@ -94,15 +101,13 @@ def get_maps(
                 resolution=(
                     attributes_dict.get("resolution") if attributes_dict else None
                 ),
-                contentDate=(
-                    attributes_dict.get("contentDate") if attributes_dict else None
-                ),
                 updateFrequency=(
                     attributes_dict.get("updateFrequency") if attributes_dict else None
                 ),
-                publishDate=(
-                    attributes_dict.get("publishDate") if attributes_dict else None
-                ),
+                periodStart=map.get("period_start"),
+                periodEnd=map.get("period_end"),
+                datasetVersion=map.get("dataset_version"),
+                datasetReleaseDate=map.get("dataset_release_date"),
                 references=map.get("references", []),
                 considerations=considerations_text,
                 availableCountriesCodes=map.get("available_countries_codes", []),

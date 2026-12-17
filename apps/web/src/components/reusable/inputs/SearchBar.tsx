@@ -16,10 +16,15 @@ import { useTranslation } from "react-i18next";
 
 interface SearchBarProps {
   placeholder: string;
+  ariaLabel?: string;
   style?: SxProps<Theme>;
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({ placeholder, style }) => {
+export const SearchBar: React.FC<SearchBarProps> = ({
+  placeholder,
+  ariaLabel,
+  style,
+}) => {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -73,9 +78,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({ placeholder, style }) => {
 
   return (
     <OutlinedInput
-      sx={{ backgroundColor: "white", ...style }}
+      sx={style}
       size="small"
       placeholder={placeholder}
+      inputProps={{ "aria-label": ariaLabel ?? placeholder }}
       startAdornment={
         <InputAdornment position="start">
           <SearchIcon />

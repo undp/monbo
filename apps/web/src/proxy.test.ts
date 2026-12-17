@@ -32,6 +32,20 @@ describe("proxy", () => {
     expect(locationOf(toEnglish)).toBe("/en");
   });
 
+  it("keeps a saved language when a page in another language is opened", () => {
+    const response = proxy(request("/en/documentation", "es"));
+
+    expect(response.status).toBe(307);
+    expect(locationOf(response)).toBe("/documentation");
+    expect(response.cookies.get("NEXT_LOCALE")).toBeUndefined();
+  });
+
+  it("saves the language of the first page opened", () => {
+    const response = proxy(request("/en"));
+
+    expect(response.cookies.get("NEXT_LOCALE")?.value).toBe("en");
+  });
+
   it.each(["/", "/documentation", "/polygons-validation/upload-data"])(
     "rewrites %s to Spanish without redirecting",
     (path) => {
@@ -100,11 +114,18 @@ describe("proxy", () => {
       expect(locationOf(response)).toBe("/es/territorial-analysis");
     });
 
-    it("then lets the locale router drop the Spanish prefix and remember Spanish", () => {
-      const response = proxy(request("/es/territorial-analysis", "en"));
+    it("then lets the locale router drop the Spanish prefix and save Spanish", () => {
+      const response = proxy(request("/es/territorial-analysis"));
 
       expect(locationOf(response)).toBe("/territorial-analysis");
       expect(response.cookies.get("NEXT_LOCALE")?.value).toBe("es");
+    });
+
+    it("then lets a saved language win over the Spanish prefix", () => {
+      const response = proxy(request("/es/territorial-analysis", "en"));
+
+      expect(locationOf(response)).toBe("/en/territorial-analysis");
+      expect(response.cookies.get("NEXT_LOCALE")).toBeUndefined();
     });
 
     it.each(["/deforestation-analysis-old", "/en/deforestation-analysisx"])(

@@ -12,9 +12,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
+import {
+  CountryAlert,
+  ValidateFarmsResponse,
+} from "@/interfaces/PolygonValidation";
 import { FarmData } from "@/interfaces/Farm";
+import type { ExcludedFarm } from "@/utils/analysisExclusions";
+import type { AnalysisRun } from "@/utils/analysisRun";
 import type { UploadSource } from "@/utils/uploadSources";
+import type { ResultComments } from "@/utils/resultComments";
 import {
   LayerAnalysisMapResults,
   MapData,
@@ -23,6 +29,8 @@ import { getMaps } from "@/api/layerAnalysis";
 import { getLayerCategories } from "@/api/layerCategories";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { getCountries } from "@/api/countries";
+import { getUploadFields } from "@/api/uploadFields";
+import type { UploadField } from "@/interfaces/UploadField";
 import i18nConfig from "@/i18nConfig";
 import {
   layerTextsOf,
@@ -58,6 +66,10 @@ export interface DataContextValue {
   territorialAnalysisParams: {
     polygonsSubset: "all" | "valid" | null;
     selectedMaps: MapData[];
+    /** The farms the analysis left out, and why. */
+    excludedFarms: ExcludedFarm[];
+    /** The country alerts of the analysed farms, from the validation it used. */
+    countryAlerts: CountryAlert[];
   };
   setTerritorialAnalysisParams: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisParams"]>
@@ -69,6 +81,9 @@ export interface DataContextValue {
   setTerritorialAnalysisResults: Dispatch<
     SetStateAction<DataContextValue["territorialAnalysisResults"]>
   >;
+  /** The run of `territorialAnalysisResults`: set and dropped with them. */
+  analysisRun: AnalysisRun | null;
+  setAnalysisRun: Dispatch<SetStateAction<AnalysisRun | null>>;
   analysisOutdated: boolean;
   setAnalysisOutdated: Dispatch<SetStateAction<boolean>>;
   /** Drop results computed on a layer that changed since, and ask for a re-run. */
@@ -92,6 +107,10 @@ export interface DataContextValue {
   availableCategories: LayerCategory[];
   // The selected country's layers could not be fetched (and none arrived yet)
   availableMapsError: boolean;
+  // The selected country's upload fields (`GET /fields`), fetched once per country:
+  // null until they arrive and after a failed fetch.
+  uploadFields: UploadField[] | null;
+  uploadFieldsError: boolean;
   setAvailableMaps: Dispatch<SetStateAction<MapData[]>>;
   // Refetches the selected country's layers unless they were fetched less than
   // ON_DEMAND_REFRESH_MIN_GAP ago (or are being fetched). For layer selectors.
@@ -107,6 +126,9 @@ export interface DataContextValue {
   setSelectedCountry: (code: string | null) => void;
   // False until `selectedCountry` has been read from sessionStorage.
   countryHydrated: boolean;
+  // Whether the "choose your country first" explanation is showing.
+  countryPromptOpen: boolean;
+  setCountryPromptOpen: (open: boolean) => void;
   /** The flow's upload list: both stages' upload pages show and edit it, so it
    * is still there when the user comes back to add or remove polygons. */
   uploadSources: UploadSource[];
@@ -117,6 +139,12 @@ export interface DataContextValue {
    * they came from no list. Equal to it: the list didn't change since. */
   farmsSourcesRevision: number | null;
   setFarmsSourcesRevision: Dispatch<SetStateAction<number | null>>;
+  /** The last flow page opened, without its locale ("/report-generation"); null before any. */
+  lastFlowPath: string | null;
+  setLastFlowPath: Dispatch<SetStateAction<string | null>>;
+  /** The user's comment on each polygon's results, by farm ID. */
+  resultComments: ResultComments;
+  setResultComments: Dispatch<SetStateAction<ResultComments>>;
   // Drops the loaded farms, every result and the analysis and report params.
   resetAnalysis: () => void;
 }
@@ -168,6 +196,8 @@ const initialTerritorialAnalysisParams: DataContextValue["territorialAnalysisPar
   {
     polygonsSubset: "valid",
     selectedMaps: [],
+    excludedFarms: [],
+    countryAlerts: [],
   };
 
 /** No report choice: the report page sets its defaults on its next visit. */
@@ -190,6 +220,8 @@ export const DataContext = createContext<DataContextValue>({
   setAnalysisDraft: () => {},
   territorialAnalysisResults: null,
   setTerritorialAnalysisResults: () => {},
+  analysisRun: null,
+  setAnalysisRun: () => {},
   analysisOutdated: false,
   setAnalysisOutdated: () => {},
   invalidateAnalysis: () => {},
@@ -198,6 +230,8 @@ export const DataContext = createContext<DataContextValue>({
   availableMaps: [],
   availableCategories: [],
   availableMapsError: false,
+  uploadFields: null,
+  uploadFieldsError: false,
   setAvailableMaps: () => {},
   refreshAvailableMaps: () => {},
   availableCountries: [],
@@ -206,11 +240,17 @@ export const DataContext = createContext<DataContextValue>({
   selectedCountry: null,
   setSelectedCountry: () => {},
   countryHydrated: false,
+  countryPromptOpen: false,
+  setCountryPromptOpen: () => {},
   uploadSources: [],
   setUploadSources: () => {},
   uploadSourcesRevision: 0,
   farmsSourcesRevision: null,
   setFarmsSourcesRevision: () => {},
+  lastFlowPath: null,
+  setLastFlowPath: () => {},
+  resultComments: {},
+  setResultComments: () => {},
   resetAnalysis: () => {},
 });
 
@@ -225,16 +265,22 @@ type KeptKey =
   | "territorialAnalysisParams"
   | "analysisDraft"
   | "territorialAnalysisResults"
+  | "analysisRun"
   | "analysisOutdated"
   | "reportGenerationParams"
   | "uploadSources"
   | "uploadSourcesRevision"
-  | "farmsSourcesRevision";
+  | "farmsSourcesRevision"
+  | "lastFlowPath"
+  | "resultComments";
 const keptState: Partial<Pick<DataContextValue, KeptKey>> = {};
 
 // The texts of each layer seen in each UI language, so an analysed layer that is
 // later hidden (and no longer listed by /maps) still reads in the current language.
 const keptLayerTexts = new Map<string, LayerTexts>();
+// The selected country's upload fields: a language change remounts the provider, and
+// the configuration is fetched once per country, not once per mount.
+let keptUploadFields: { country: string; fields: UploadField[] } | null = null;
 // `<language>:<country>` fetches in flight, so a language is fetched once.
 const layerTextsFetches = new Set<string>();
 const textsKey = (language: string, country: string, id: number) =>
@@ -248,6 +294,7 @@ const textsKey = (language: string, country: string, id: number) =>
 export const resetDataStoreForTests = () => {
   (Object.keys(keptState) as KeptKey[]).forEach((key) => delete keptState[key]);
   keptLayerTexts.clear();
+  keptUploadFields = null;
   layerTextsFetches.clear();
   inMemorySelectedCountry = null;
   selectedCountryListeners.clear();
@@ -289,8 +336,11 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
 
   const [analysisDraft, setAnalysisDraft] = useKeptState("analysisDraft", null);
 
+  const [resultComments, setResultComments] = useKeptState("resultComments", {});
+
   const [territorialAnalysisResults, setTerritorialAnalysisResults] =
     useKeptState("territorialAnalysisResults", null);
+  const [analysisRun, setAnalysisRun] = useKeptState("analysisRun", null);
   const [analysisOutdated, setAnalysisOutdated] = useKeptState(
     "analysisOutdated",
     false
@@ -324,14 +374,21 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     "farmsSourcesRevision",
     null
   );
+  const [lastFlowPath, setLastFlowPath] = useKeptState("lastFlowPath", null);
 
   const invalidateAnalysis = useCallback(() => {
     // The API results and report used previous calculation inputs. Hide them
     // before the map or its interpretation switches to the new values.
     setTerritorialAnalysisResults(null);
+    setAnalysisRun(null);
     setReportGenerationParams(initialReportGenerationParams);
     setAnalysisOutdated(true);
-  }, [setTerritorialAnalysisResults, setReportGenerationParams, setAnalysisOutdated]);
+  }, [
+    setTerritorialAnalysisResults,
+    setAnalysisRun,
+    setReportGenerationParams,
+    setAnalysisOutdated,
+  ]);
 
   // TODO: fetch API for available maps
   const [availableMaps, setAvailableMaps] = useState<
@@ -359,11 +416,26 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     readSelectedCountry,
     () => null
   );
+  // The country a result belongs to: another country's fields (or failure) are
+  // never shown, so a country change clears them without waiting for an effect.
+  const [uploadFieldsResult, setUploadFieldsResult] = useState<{
+    country: string;
+    fields: UploadField[] | null;
+  } | null>(null);
+  const uploadFieldsOfCountry =
+    uploadFieldsResult?.country === selectedCountry
+      ? uploadFieldsResult
+      : keptUploadFields?.country === selectedCountry
+        ? keptUploadFields
+        : null;
+  const uploadFields = uploadFieldsOfCountry?.fields ?? null;
+  const uploadFieldsError = uploadFieldsOfCountry !== null && uploadFields === null;
   const countryHydrated = useSyncExternalStore(
     subscribeToSelectedCountry,
     () => true,
     () => false
   );
+  const [countryPromptOpen, setCountryPromptOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -378,19 +450,25 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setFarmsData(null);
     setPolygonsValidationResults(null);
     setTerritorialAnalysisResults(null);
+    setAnalysisRun(null);
     setAnalysisOutdated(false);
     setTerritorialAnalysisParams(initialTerritorialAnalysisParams);
     setAnalysisDraft(null);
     setReportGenerationParams(initialReportGenerationParams);
     setUploadSources([]);
     setFarmsSourcesRevision(null);
+    setLastFlowPath(null);
+    setResultComments({});
   }, [
+    setResultComments,
+    setLastFlowPath,
     setUploadSources,
     setFarmsSourcesRevision,
     setAnalysisDraft,
     setFarmsData,
     setPolygonsValidationResults,
     setTerritorialAnalysisResults,
+    setAnalysisRun,
     setAnalysisOutdated,
     setTerritorialAnalysisParams,
     setReportGenerationParams,
@@ -523,6 +601,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     startedAt: -Infinity,
     inFlight: false,
   });
+  const uploadFieldsFetch = useRef({ request: 0 });
 
   const fetchAvailableCountries = useEffectEvent(async () => {
     const latest = countriesFetch.current;
@@ -615,6 +694,35 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     };
   }, [locale, selectedCountry]);
 
+  // Once per country: the labels come in every language and the configuration does
+  // not change mid-flow, so no poll and no refetch on a language change.
+  useEffect(() => {
+    if (!selectedCountry) return;
+    const country = selectedCountry;
+    if (keptUploadFields?.country === country) return;
+    const latest = uploadFieldsFetch.current;
+    const request = ++latest.request;
+    (async () => {
+      let fields: UploadField[];
+      try {
+        fields = await getUploadFields(country);
+      } catch (error) {
+        console.error(error);
+        if (request === latest.request)
+          setUploadFieldsResult({ country, fields: null });
+        return;
+      }
+      if (request !== uploadFieldsFetch.current.request) return;
+      keptUploadFields = { country, fields };
+      setUploadFieldsResult({ country, fields });
+    })();
+    return () => {
+      // Drops the pending response: it is for the previous country.
+      latest.request += 1;
+      setUploadFieldsResult(null);
+    };
+  }, [selectedCountry]);
+
   // A layer enabled while the user was on another tab or app shows up when they
   // come back, instead of on the next poll.
   useEffect(() => {
@@ -694,6 +802,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       setAnalysisDraft,
       territorialAnalysisResults,
       setTerritorialAnalysisResults,
+      analysisRun,
+      setAnalysisRun,
       analysisOutdated,
       setAnalysisOutdated,
       invalidateAnalysis,
@@ -705,6 +815,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       availableMapsError:
         availableMapsErrorCountry === selectedCountry &&
         availableMapsCountry !== selectedCountry,
+      uploadFields,
+      uploadFieldsError,
       setAvailableMaps,
       refreshAvailableMaps,
       availableCountries,
@@ -713,11 +825,17 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       selectedCountry,
       setSelectedCountry: writeSelectedCountry,
       countryHydrated,
+      countryPromptOpen,
+      setCountryPromptOpen,
       uploadSources,
       setUploadSources,
       uploadSourcesRevision,
       farmsSourcesRevision,
       setFarmsSourcesRevision,
+      lastFlowPath,
+      setLastFlowPath,
+      resultComments,
+      setResultComments,
       resetAnalysis,
     };
   }, [
@@ -732,6 +850,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setAnalysisDraft,
     territorialAnalysisResults,
     setTerritorialAnalysisResults,
+    analysisRun,
+    setAnalysisRun,
     analysisOutdated,
     setAnalysisOutdated,
     invalidateAnalysis,
@@ -741,6 +861,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     currentCountryCategories,
     availableMapsCountry,
     availableMapsErrorCountry,
+    uploadFields,
+    uploadFieldsError,
     setAvailableMaps,
     refreshAvailableMaps,
     availableCountries,
@@ -748,11 +870,16 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     availableCountriesError,
     selectedCountry,
     countryHydrated,
+    countryPromptOpen,
     uploadSources,
     setUploadSources,
     uploadSourcesRevision,
     farmsSourcesRevision,
     setFarmsSourcesRevision,
+    lastFlowPath,
+    setLastFlowPath,
+    resultComments,
+    setResultComments,
     resetAnalysis,
   ]);
 

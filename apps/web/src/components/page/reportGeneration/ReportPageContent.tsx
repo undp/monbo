@@ -68,10 +68,10 @@ export const ReportPageContent: React.FC = () => {
               <ReportFarmList />
             </Suspense>
             <ReportLayerPicker />
-            <ReportActions />
           </Box>
           <ReportPreviewPanel />
         </Box>
+        <ReportActions />
       </FlowPage>
     </ReportProvider>
   );

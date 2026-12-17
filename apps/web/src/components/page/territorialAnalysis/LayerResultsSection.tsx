@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { RESULTS_SECTION_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { FLOW_TABLE_FRAME, FLOW_TABLE_SX } from "@/components/page/flow/flowTable";
+import { FLOW_TABLE_FRAME } from "@/components/page/flow/flowTable";
 import { SearchBar } from "@/components/reusable/inputs/SearchBar";
 import { SearchParamButton } from "@/components/reusable/SearchParamButton";
 import { LayerResultsTable } from "./LayerResultsTable";
@@ -18,7 +18,7 @@ import { ResultsMapSelector } from "./ResultsMapSelector";
 
 const VIEW_LINK_SX = {
   textTransform: "none",
-  fontSize: 15,
+  fontSize: 14,
   fontWeight: 500,
   color: FLOW_COLORS.blue,
   whiteSpace: "nowrap",
@@ -70,10 +70,6 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
       subtitle={t("territorialAnalysis:results.byPolygonSubtitle")}
       icon={<GridViewOutlinedIcon />}
       action={actions}
-      // The table: as tall as its rows, up to the viewport, from where it scrolls
-      sx={
-        onMap ? undefined : { maxHeight: RESULTS_SECTION_HEIGHT, display: "flex", flexDirection: "column" }
-      }
     >
       {onMap ? (
         <Box
@@ -87,27 +83,7 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
           <MapView />
         </Box>
       ) : (
-        <Box
-          data-testid="results-frame"
-          sx={{
-            ...FLOW_TABLE_FRAME,
-            ...FLOW_TABLE_SX,
-            flex: "0 1 auto",
-            minHeight: 0,
-            // The frame is the only scroller, so the sticky header sticks to it:
-            // the table's own container would otherwise grow with its rows and
-            // scroll the header away
-            "& .MuiTableContainer-root": {
-              overflowX: "visible",
-              overflowY: "visible",
-              height: "auto",
-            },
-            // The category row: its labels on the band, with no line under them
-            "& thead tr:first-of-type th": { paddingBottom: 0.5 },
-          }}
-        >
-          <LayerResultsTable />
-        </Box>
+        <LayerResultsTable />
       )}
     </FlowSection>
   );

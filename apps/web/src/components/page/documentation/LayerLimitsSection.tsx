@@ -25,6 +25,15 @@ interface LayerLimitsSectionProps {
   catalog: CountryLayerCatalogState;
 }
 
+const SR_ONLY = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
 /**
  * "Alcances y límites": each layer of the country chosen in the layers section,
  * with its category and, closed at first, its considerations and references.
@@ -36,7 +45,7 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
 
   return (
     <Box sx={{ mt: 1 }}>
-      <Typography component="h3" sx={{ font: `700 18px/1.3 ${HEADING_FONT}`, color: colors.ink, mb: 1.5 }}>
+      <Typography component="h3" sx={{ font: `700 20px/1.3 ${HEADING_FONT}`, color: colors.ink, mb: 1.5 }}>
         {t("methodology:limits:country", { country: countryName })}
       </Typography>
       <CatalogStatus state={catalog} countryName={countryName} />
@@ -62,8 +71,17 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
                   }}
                 >
                   <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
+                    <Box
+                      sx={{
+                        position: "relative",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 1.5,
+                      }}
+                    >
                       <Typography sx={{ fontWeight: 600 }}>{map.name ?? map.alias}</Typography>
+                      <Box component="span" sx={SR_ONLY}>, </Box>
                       {category ? (
                         <CategoryChip
                           name={localizedText(category.name, i18n.language)}
@@ -87,7 +105,7 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
                     )}
                     {map.references.length > 0 && (
                       <>
-                        <Typography component="h4" sx={{ fontWeight: 600, fontSize: 15, mt: 2, mb: 1 }}>
+                        <Typography component="h4" sx={{ fontWeight: 600, fontSize: 14, mt: 2, mb: 1 }}>
                           {t("methodology:limits:references")}
                         </Typography>
                         <Box component="ul" sx={{ pl: 2.5, m: 0 }}>

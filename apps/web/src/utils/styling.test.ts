@@ -33,29 +33,37 @@ describe("resultClassColor", () => {
 
 describe("result chip colours", () => {
   it("paints a result under the threshold as ok", () => {
-    expect(getResultChipColor(0.01, avoidRule)).toBe(RESULT_COLORS.ok);
-    expect(getResultChipBackgroundColor(0.01, avoidRule)).toBe(
+    expect(getResultChipColor(0.01, avoidRule, null)).toBe(RESULT_COLORS.ok);
+    expect(getResultChipBackgroundColor(0.01, avoidRule, null)).toBe(
       RESULT_COLORS.okBackground
     );
   });
 
   it("paints a result above the threshold as flagged", () => {
-    expect(getResultChipColor(0.05, avoidRule)).toBe(RESULT_COLORS.flagged);
-    expect(getResultChipBackgroundColor(0.05, avoidRule)).toBe(
+    expect(getResultChipColor(0.05, avoidRule, null)).toBe(RESULT_COLORS.flagged);
+    expect(getResultChipBackgroundColor(0.05, avoidRule, null)).toBe(
       RESULT_COLORS.flaggedBackground
     );
   });
 
   it("paints a null rule as unknown", () => {
-    expect(getResultChipColor(0.05, null)).toBe(RESULT_COLORS.unknown);
-    expect(getResultChipBackgroundColor(0.05, null)).toBe(
+    expect(getResultChipColor(0.05, null, null)).toBe(RESULT_COLORS.unknown);
+    expect(getResultChipBackgroundColor(0.05, null, null)).toBe(
+      RESULT_COLORS.unknownBackground
+    );
+  });
+
+  it("paints a result of a farm smaller than the pixel as unknown", () => {
+    const scale = { farmArea: 40, pixelSize: 30 };
+    expect(getResultChipColor(0.05, avoidRule, scale)).toBe(RESULT_COLORS.unknown);
+    expect(getResultChipBackgroundColor(0.05, avoidRule, scale)).toBe(
       RESULT_COLORS.unknownBackground
     );
   });
 
   it("paints a null value as unknown", () => {
-    expect(getResultChipColor(null, avoidRule)).toBe(RESULT_COLORS.unknown);
-    expect(getResultChipBackgroundColor(null, avoidRule)).toBe(
+    expect(getResultChipColor(null, avoidRule, null)).toBe(RESULT_COLORS.unknown);
+    expect(getResultChipBackgroundColor(null, avoidRule, null)).toBe(
       RESULT_COLORS.unknownBackground
     );
   });

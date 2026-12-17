@@ -48,6 +48,35 @@ const linkTargets = (sources: string[]) =>
     )
   );
 
+// A PDF string: a literal "(…)" or hex "<…>", either one UTF-16BE when it starts
+// with the FEFF byte-order mark (react-pdf writes non-ASCII text that way).
+const decodePdfString = (token: string) => {
+  const bytes = token.startsWith("(")
+    ? Buffer.from(unescapePdfString(token.slice(1, -1)), "latin1")
+    : Buffer.from(token.slice(1, -1).replace(/\s/g, ""), "hex");
+  if (bytes[0] === 0xfe && bytes[1] === 0xff)
+    return Buffer.from(bytes.subarray(2)).swap16().toString("utf16le");
+  return bytes.toString("latin1");
+};
+
+/** The trailer's /Info dictionary, each value decoded (indirect references followed). */
+const pdfProperties = (raw: string): Record<string, string> => {
+  const objectBody = (id: string) =>
+    raw.match(new RegExp(`(?:^|\\s)${id} 0 obj\\s*([\\s\\S]*?)\\s*endobj`))?.[1] ?? "";
+  const infoId = raw.match(/\/Info\s+(\d+)\s+0\s+R/)?.[1];
+  const properties: Record<string, string> = {};
+  if (!infoId) return properties;
+  const value = /\/(\w+)\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>|(\d+)\s+0\s+R)/g;
+  for (const [, key, token, reference] of objectBody(infoId).matchAll(value)) {
+    properties[key] = decodePdfString(reference ? objectBody(reference) : token);
+  }
+  return properties;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REGENERATE_HINT =
+  "Regenerate the sample with the current report: apps/web/public/files/examples/README.md";
+
 it.runIf(process.env.CI)("has SAMPLE_REPORTS_API_URL in CI", () => {
   expect(
     PRODUCTION_API_URL,
@@ -59,6 +88,13 @@ describe.each(Object.entries(SAMPLE_REPORTS))("sample report (%s)", (_, path) =>
   const { sources, inflated, flateStreams } = pdfSources(readPublicFile(path));
   const uris = linkTargets(sources);
   const geojsonLinks = uris.filter((uri) => uri.includes("/download-geojson"));
+
+  it("names its analysis run and Monbo version in its properties", () => {
+    const properties = pdfProperties(sources[0]);
+    expect(properties.Keywords ?? "", REGENERATE_HINT).toMatch(UUID);
+    expect(properties.Subject ?? "", REGENERATE_HINT).toContain(properties.Keywords);
+    expect(properties.Producer ?? "", REGENERATE_HINT).toMatch(/^Monbo \d+\.\d+\.\d+/);
+  });
 
   it("reads every compressed stream, so no link hides in one", () => {
     expect(flateStreams).toBeGreaterThan(0);

@@ -1,44 +1,46 @@
 "use client";
 
 import { useContext, useMemo } from "react";
-import { Box, ButtonBase } from "@mui/material";
+import { Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { DataContext } from "@/context/DataContext";
-import { useResultsFilter } from "@/hooks/useResultsFilter";
 import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
 import {
-  ResultsFilter,
+  ValidationKpi,
+  countsInKpi,
   farmValidationViews,
-  matchesResultsFilter,
 } from "@/utils/validationResults";
 
 /**
  * The validation in three numbers: the polygons ready to analyze (valid or
  * validated manually), and the ones still not valid because they overlap or
- * because their geometry is wrong. A polygon with both counts in both. Each card
- * filters the table to its polygons; pressing it again shows them all.
+ * because their geometry is wrong. A polygon with both counts in both. The cards
+ * only count: the tabs of the table split the polygons.
  */
 export const ValidationKpis: React.FC = () => {
   const { t } = useTranslation();
   const { farmsData, polygonsValidationResults } = useContext(DataContext);
-  const [filter, setFilter] = useResultsFilter();
 
   const counts = useMemo(() => {
     const views =
       farmsData && polygonsValidationResults
         ? farmValidationViews(farmsData, polygonsValidationResults)
         : [];
-    const count = (kind: ResultsFilter) =>
-      views.filter((view) => matchesResultsFilter(view, kind)).length;
+    const count = (kpi: ValidationKpi) =>
+      views.filter((view) => countsInKpi(view, kpi)).length;
     return { ready: count("ready"), overlap: count("overlap"), error: count("error") };
   }, [farmsData, polygonsValidationResults]);
 
   return (
     <Box
+      component="ul"
       sx={{
+        listStyle: "none",
+        margin: 0,
+        padding: 0,
         display: "grid",
         gridTemplateColumns: { xs: "1fr", md: "repeat(3, minmax(0, 1fr))" },
         gap: 1.5,
@@ -49,24 +51,18 @@ export const ValidationKpis: React.FC = () => {
         icon={<CheckRoundedIcon fontSize="small" />}
         count={counts.ready}
         label={t("polygonValidation:kpis:ready")}
-        active={filter === "ready"}
-        onClick={() => setFilter("ready")}
       />
       <Kpi
         tone="warn"
         icon={<WarningAmberRoundedIcon fontSize="small" />}
         count={counts.overlap}
         label={t("polygonValidation:kpis:overlap")}
-        active={filter === "overlap"}
-        onClick={() => setFilter("overlap")}
       />
       <Kpi
         tone="bad"
         icon={<CloseRoundedIcon fontSize="small" />}
         count={counts.error}
         label={t("polygonValidation:kpis:error")}
-        active={filter === "error"}
-        onClick={() => setFilter("error")}
       />
     </Box>
   );
@@ -83,15 +79,11 @@ const Kpi: React.FC<{
   icon: React.ReactNode;
   count: number;
   label: string;
-  /** Whether the table shows only this card's polygons. */
-  active: boolean;
-  onClick: () => void;
-}> = ({ tone, icon, count, label, active, onClick }) => {
+}> = ({ tone, icon, count, label }) => {
   const { color, background } = TONES[tone];
   return (
-    <ButtonBase
-      aria-pressed={active}
-      onClick={onClick}
+    <Box
+      component="li"
       sx={{
         display: "flex",
         alignItems: "center",
@@ -99,18 +91,8 @@ const Kpi: React.FC<{
         gap: 1.5,
         padding: "14px 16px",
         borderRadius: "12px",
-        textAlign: "left",
-        fontFamily: "inherit",
-        // The same box when active: the border's color changes, not its width
-        border: `1px solid ${active ? color : FLOW_COLORS.line}`,
-        boxShadow: active ? `inset 0 0 0 1px ${color}` : "none",
+        border: `1px solid ${FLOW_COLORS.line}`,
         backgroundColor: FLOW_COLORS.white,
-        transition: "border-color 120ms, box-shadow 120ms",
-        "&:hover": { borderColor: color },
-        "&.Mui-focusVisible": {
-          outline: `2px solid ${FLOW_COLORS.blue}`,
-          outlineOffset: 2,
-        },
       }}
     >
       <Box
@@ -134,7 +116,7 @@ const Kpi: React.FC<{
           sx={{
             display: "block",
             fontFamily: HEADING_FONT,
-            fontSize: 26,
+            fontSize: 28,
             fontWeight: 800,
             lineHeight: 1,
             color: FLOW_COLORS.ink,
@@ -142,10 +124,10 @@ const Kpi: React.FC<{
         >
           {count}
         </Box>
-        <Box component="span" sx={{ display: "block", fontSize: 13, color: FLOW_COLORS.ink2 }}>
+        <Box component="span" sx={{ display: "block", fontSize: 14, color: FLOW_COLORS.ink2 }}>
           {label}
         </Box>
       </Box>
-    </ButtonBase>
+    </Box>
   );
 };

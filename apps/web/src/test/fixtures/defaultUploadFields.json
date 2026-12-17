@@ -1,0 +1,123 @@
+[
+  {
+    "label": {
+      "es": "ID",
+      "en": "ID"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "core",
+    "id": "id"
+  },
+  {
+    "label": {
+      "es": "Nombre productor",
+      "en": "Producer name"
+    },
+    "enabled": true,
+    "required": true,
+    "inReport": true,
+    "kind": "core",
+    "id": "producer"
+  },
+  {
+    "label": {
+      "es": "Fecha producción",
+      "en": "Production date"
+    },
+    "enabled": true,
+    "required": true,
+    "inReport": true,
+    "kind": "core",
+    "id": "productionDate"
+  },
+  {
+    "label": {
+      "es": "Fecha fin producción",
+      "en": "Production end date"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "core",
+    "id": "productionDateEnd"
+  },
+  {
+    "label": {
+      "es": "Producción",
+      "en": "Production"
+    },
+    "enabled": true,
+    "required": true,
+    "inReport": true,
+    "kind": "core",
+    "id": "production"
+  },
+  {
+    "label": {
+      "es": "Región",
+      "en": "Region"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "builtin",
+    "id": "region"
+  },
+  {
+    "label": {
+      "es": "Coordenadas",
+      "en": "Coordinates"
+    },
+    "enabled": true,
+    "required": true,
+    "inReport": true,
+    "kind": "core",
+    "id": "coordinates"
+  },
+  {
+    "label": {
+      "es": "Superficie [hectáreas]",
+      "en": "Area [hectares]"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "core",
+    "id": "area"
+  },
+  {
+    "label": {
+      "es": "Tipo de cultivo",
+      "en": "Crop type"
+    },
+    "enabled": true,
+    "required": true,
+    "inReport": true,
+    "kind": "core",
+    "id": "cropType"
+  },
+  {
+    "label": {
+      "es": "Asociación",
+      "en": "Cooperative"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "builtin",
+    "id": "association"
+  },
+  {
+    "label": {
+      "es": "Documentos",
+      "en": "Documents"
+    },
+    "enabled": true,
+    "required": false,
+    "inReport": true,
+    "kind": "builtin",
+    "id": "documents"
+  }
+]

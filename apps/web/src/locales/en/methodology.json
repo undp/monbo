@@ -23,10 +23,12 @@
     "rules": {
       "avoid": {
         "ok": "inside the layer: {{threshold}} or less",
+        "okAtZero": "inside the layer: {{threshold}}",
         "flagged": "inside the layer: above {{threshold}}"
       },
       "required": {
         "ok": "outside the layer: {{threshold}} or less",
+        "okAtZero": "outside the layer: {{threshold}}",
         "flagged": "outside the layer: above {{threshold}}"
       }
     },

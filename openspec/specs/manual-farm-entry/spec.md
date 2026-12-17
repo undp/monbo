@@ -1,17 +1,27 @@
 # manual-farm-entry Specification
 
 ## Purpose
-How a user adds a farm without a file, on the upload step: drawing its polygon (with holes and several parts) or placing its point on a satellite map, filling in its data, and editing it before the upload.
+How a user adds a farm without a file, on the upload step: drawing its polygon (one or several parts, without holes) or placing its point on a satellite map, filling in its data, and editing it before the upload.
 ## Requirements
 ### Requirement: A farm can be added manually
 
-The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields are those of the template:
-- **mandatory:** producer name, production date, production quantity, its unit and crop type;
-- **optional:** ID, region, association, and up to 3 documents.
+The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields SHALL follow the selected country's upload fields, in their order:
+- **mandatory ("Datos de producción"):** producer name, production date (start), production quantity, its unit and crop type, always; the production end date, right under the start date, filled in only for a range; a point's area, last; and each enabled builtin or custom field whose `required` is true;
+- **optional ("Opcionales"):** ID, and each enabled builtin or custom field that isn't required; documents, up to 3, last.
 
-Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. The modal SHALL keep the entered values only until it is closed.
+A disabled field SHALL not be shown nor sent. `region` and `association` SHALL be labelled with the country's label in the page's language. A custom field SHALL be labelled with its label in the page's language and SHALL use the control of its type: a text input for `text`, a decimal input for `number`, a date input for `date`, and a URL input for `link`. Without the country's fields (still loading or failed), the modal SHALL show the default configuration's fields.
+
+Both production dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
+
+The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
+
+The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty, by their labels; a required `documents` with no document link SHALL be listed as "Documentos". "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
+
+Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` not in the page locale's number format, a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. A required `documents` with no document link SHALL mark the documents and SHALL not add the farm. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
 
 The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
+
+With the default configuration, the modal SHALL show and send exactly what it did before per-country fields.
 
 #### Scenario: Opening the map from anywhere in the area
 
@@ -33,14 +43,69 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 - **WHEN** the user presses "Add" without a crop type
 - **THEN** the farm is not added, and the field is marked as mandatory
 
+#### Scenario: What is missing, as the user types
+
+- **WHEN** the user has drawn the farm and filled only the producer's name
+- **THEN** the footer reads "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo.", and filling the date removes it from the list
+
+#### Scenario: A unit outside the list
+
+- **WHEN** the user picks "Otra" and types "sacos"
+- **THEN** the farm is added with the unit "sacos"
+
+#### Scenario: Closing a ring too early
+
+- **WHEN** the ring being drawn has 2 vertices and the user points at "Cerrar polígono"
+- **THEN** a tooltip reads "Un polígono necesita al menos 3 vértices (2 de 3)"
+
 #### Scenario: The modal matches the stage pages
 
 - **WHEN** the user opens the modal on a 1440 px wide screen
 - **THEN** the map and its tools are on the left, the farm's fields are in a side panel on the right, and "Add" is in the footer
 
+#### Scenario: A production range
+
+- **WHEN** the user picks 2024-01-01 as the start date and 2024-06-30 as the end date and presses "Add"
+- **THEN** the farm is added with `productionDate` `2024-01-01` and `productionDateEnd` `2024-06-30`
+
+#### Scenario: End before start
+
+- **WHEN** the user picks 2024-06-30 as the start date and 2024-01-01 as the end date and presses "Add"
+- **THEN** the farm is not added, and the end field says it must not be before the start date
+
+#### Scenario: Editing keeps the days
+
+- **WHEN** the user edits, in `America/Bogota`, a manual farm saved with the range 2024-01-01 to 2024-06-30
+- **THEN** the form shows 2024-01-01 and 2024-06-30
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom text field `cert_rfa` labelled "Certificación RFA", and the user draws a farm in CO, fills the core fields and leaves it empty
+- **THEN** the field is in "Datos de producción" marked mandatory, the footer lists "Certificación RFA", and "Add" marks it and doesn't add the farm
+
+#### Scenario: A custom field filled in
+
+- **WHEN** the user then types "RFA-123" and presses "Add"
+- **THEN** the farm is added with `attributes` `{"cert_rfa": "RFA-123"}`
+
+#### Scenario: A custom field's type
+
+- **WHEN** CO has an optional `number` field "Árboles" and a `date` field "Fecha certificación", and the user types "abc" in "Árboles" in Spanish
+- **THEN** "Fecha certificación" is a date input, and "Add" marks "Árboles" asking for a number
+
+#### Scenario: A disabled association
+
+- **WHEN** CO has disabled `association`
+- **THEN** the modal doesn't show it, and the farm is sent without an association
+
+#### Scenario: Required documents
+
+- **WHEN** CO requires `documents` and the user presses "Add" with no document
+- **THEN** the farm is not added, the documents say at least one document link is needed, and the footer lists "Documentos"
+
 ### Requirement: The farm is drawn on the map
 
-The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have holes and several parts. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add hole" or "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
+The map SHALL let the user draw either a polygon farm, vertex by vertex, or one point. A polygon farm MAY have several parts, and SHALL NOT be drawn with holes: a polygon with holes is a geometry error that is never analysed. A point farm SHALL also need its area in hectares. Once drawn, the user SHALL be able to move a vertex, delete one, and start over. A ring whose edges cross SHALL NOT be accepted. The map SHALL open centred on the selected country, and the user SHALL be able to move it to a latitude and longitude typed in. The user SHALL also be able to add a vertex to the ring being drawn, or place the point, at a latitude and longitude typed in, with "Add point"; a typed vertex SHALL follow the same rules as a clicked one. "Add" SHALL be disabled until there is a polygon with no ring left open, or a point; a ring started with "Add part" counts as left open until it is closed or discarded, even with no vertex yet.
 
 #### Scenario: A point farm
 
@@ -64,7 +129,7 @@ The map SHALL let the user draw either a polygon farm, vertex by vertex, or one 
 
 #### Scenario: A ring left open
 
-- **WHEN** the user presses "Add hole", marks two vertices and doesn't close the ring, or presses it and marks none
+- **WHEN** the user presses "Add part", marks two vertices and doesn't close the ring, or presses it and marks none
 - **THEN** "Add" stays disabled until the ring is closed or discarded, or the drawing starts over
 
 ### Requirement: The modal lists the drawing's coordinates
@@ -88,21 +153,21 @@ Below the map, the modal SHALL list the latitude and longitude of the farm's ver
 
 ### Requirement: The modal shows how to draw
 
-The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a hole added inside it with "Add hole", and a second part added with "Add part". The animation SHALL NOT cover the map.
+The modal's drawing toolbar SHALL have a "How to draw?" button, with an information icon. It SHALL open a larger dialog with an animation, in the user's language, recorded from the modal itself, and the steps written out in the same order. The animation SHALL show a polygon being drawn (clicks on the map, then "Close polygon") and a vertex dragged, then a second part added with "Add part". Neither the animation nor the steps SHALL show or mention holes. The animation SHALL NOT cover the map.
 
 #### Scenario: Asking how to draw
 
 - **WHEN** the user presses "How to draw?" in the modal
 - **THEN** a dialog shows the animation large, with the steps, and closing it returns to the drawing
 
-#### Scenario: Learning to add a hole and a part
+#### Scenario: Learning to add a part
 
 - **WHEN** the user watches the animation
-- **THEN** it shows a hole drawn inside the farm and left empty, and a second part drawn beside it, each closed with "Close polygon"
+- **THEN** it shows a second part drawn beside the farm and closed with "Close polygon", and no hole is drawn
 
 ### Requirement: Manual farms can be edited before the upload
 
-A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data. Saving SHALL replace it in the list. It SHALL also be removable.
+A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data, its custom fields' values included. Saving SHALL replace it in the list, keeping its custom values. It SHALL also be removable.
 
 #### Scenario: Fixing a drawn farm
 
@@ -114,62 +179,128 @@ A manual farm in the upload list SHALL be editable: opening it SHALL show the mo
 - **WHEN** the user opens a manual farm of two parts, one with a hole
 - **THEN** the map shows both parts and the hole, and the user can edit any of their vertices
 
-### Requirement: A drawn farm can have holes and several parts
+#### Scenario: Editing keeps the custom values
 
-Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part" and "Add hole". The new ring SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
-- **Assignment:** a hole SHALL belong to the part that contains it. A part SHALL lie outside the other parts, or inside another part's hole.
-- **Where each vertex goes, from the first one:** a vertex of a hole being drawn SHALL lie on the farm (inside a part, and not in one of its holes). A vertex of a new part SHALL NOT lie on the farm; inside a hole is allowed. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
+- **WHEN** the user opens a manual farm saved in CO with `attributes` `{"cert_rfa": "RFA-123"}`, changes its producer's name and saves
+- **THEN** the form showed "RFA-123" in "Certificación RFA", and the saved farm keeps `attributes` `{"cert_rfa": "RFA-123"}`
+
+### Requirement: A point's circle previews 4 ha until it has an area
+
+While the user places a point in the drawing modal and its area field is empty or not a positive number, the map SHALL draw the point's circle for 4 ha (a radius of 112.84 m), the area the API assumes for a point without one. Once the field has a positive area, the circle SHALL be drawn for that area. The area SHALL still be mandatory to add a point farm.
+
+#### Scenario: A point without an area yet
+
+- **WHEN** the user places a point and hasn't typed its area
+- **THEN** the map draws a circle of 112.84 m around it
+
+#### Scenario: A point with its area
+
+- **WHEN** the user then types 2,5 in the area field
+- **THEN** the circle's radius becomes 89.21 m
+
+### Requirement: The drawing map starts on the listed farms
+
+When the drawing modal opens to add a farm, its map SHALL be framed on the farms already in the
+upload list, and on the selected country when the list has none it can draw. Editing a listed
+farm SHALL still open on that farm. The other listed farms SHALL be drawn as thin light outlines
+that can't be edited or clicked, so a click on them still adds a vertex or places the point. Rows
+whose coordinates the browser can't read (WKT) SHALL be left out of the framing and the outlines.
+The modal's coordinate input SHALL remain the way to go to a given place.
+
+#### Scenario: Adding a farm next to the uploaded ones
+
+- **WHEN** the list has an Excel of 5 GeoJSON polygons and the user opens the drawing modal
+- **THEN** the map is framed on those 5 polygons and shows them as outlines
+
+#### Scenario: Drawing over another farm's outline
+
+- **WHEN** the user clicks inside a listed farm's outline while drawing
+- **THEN** a vertex is added there and the listed farm is not selected
+
+#### Scenario: An empty list
+
+- **WHEN** the list is empty and the user opens the drawing modal
+- **THEN** the map opens on the selected country
+
+### Requirement: A drawn farm can have several parts
+
+Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part", and SHALL NOT offer "Add hole" nor "Delete hole". The new part SHALL be drawn like the first one: clicks on the map or typed vertices with "Add point", then "Close polygon".
+- **Where each vertex goes, from the first one:** a vertex of a new part SHALL NOT lie on the farm. A vertex added by a click, typed with "Add point" or dragged SHALL be rejected otherwise, saying why.
 - **Rules, enforced while drawing:**
   - no ring crosses itself;
   - no two rings touch or cross;
-  - every hole lies inside its part's exterior and outside that part's other holes;
-  - no part lies inside another part, except inside one of its holes.
+  - no part lies inside another part.
 - **Edits:** every edit (a vertex added, moved, inserted or deleted, or a ring closed) SHALL be checked against all the rings. An edit that breaks a rule SHALL NOT be accepted, and the modal SHALL say which rule it broke.
-- **Deleting a ring:** the user SHALL be able to delete the selected vertex's whole ring: a hole, or a part with its holes. The farm SHALL keep at least one part.
-- **The row's geometry:** a GeoJSON `Polygon` whose rings are the exterior and its holes when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
+- **Deleting a part:** the user SHALL be able to delete the selected vertex's whole part with "Delete part". The farm SHALL keep at least one part.
+- **The row's geometry:** a GeoJSON `Polygon` with one ring when the farm has one part, and a GeoJSON `MultiPolygon` when it has several.
 
 #### Scenario: A farm with two plots
 
 - **WHEN** the user closes a polygon, presses "Add part", draws a second polygon away from the first and closes it
 - **THEN** the farm is added as a MultiPolygon of 2 parts
 
-#### Scenario: A farm that leaves out an area
+#### Scenario: No hole can be drawn
 
-- **WHEN** the user closes a polygon, presses "Add hole" and draws a ring inside it
-- **THEN** the farm is added as a Polygon with that hole, and the map shows the hole empty
-
-#### Scenario: A hole that touches the border
-
-- **WHEN** the user closes a hole whose edge touches or crosses its part's border
-- **THEN** the hole is not accepted, and a message says it must lie inside the farm without touching its border
-
-#### Scenario: A hole's first vertex off the farm
-
-- **WHEN** the user presses "Add hole" and clicks outside every part
-- **THEN** the vertex is not added, and a message says the hole must lie inside a part of the farm
+- **WHEN** the user closes a polygon
+- **THEN** the toolbar offers "Add part", "Delete vertex", "Delete part" and "Start over", and no "Add hole" nor "Delete hole"
 
 #### Scenario: A new part's vertex on the farm
 
 - **WHEN** the user presses "Add part" and types, with "Add point", coordinates inside an existing part
-- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one, though it can lie inside a hole
+- **THEN** the vertex is not added, the coordinates stay typed, and a message says a part can't lie on another one
 
 #### Scenario: Overlapping parts
 
 - **WHEN** the user closes a part that overlaps another part
-- **THEN** the part is not accepted, and a message says a part can't lie on another one, though it can lie inside a hole
+- **THEN** the part is not accepted, and a message says a part can't lie on another one
 
-#### Scenario: A plot inside a hole
+#### Scenario: Deleting a part
 
-- **WHEN** the user draws a part inside another part's hole, without touching it
-- **THEN** the part is accepted
+- **WHEN** the farm has two parts and the user selects a vertex of the second one and presses "Delete part"
+- **THEN** the second part is removed and the first one stays
 
-#### Scenario: An exterior vertex dragged over a hole
+### Requirement: The drawing map can go to the user's location
 
-- **WHEN** the user drags a part's vertex so that its border crosses one of its holes
-- **THEN** the vertex goes back to where it was, and a message says the borders can't touch or cross
+The drawing map SHALL have a "Mi ubicación" ("My location") button over it, at every screen size. The browser SHALL be asked for the position only when the user presses it, never when the modal opens.
 
-#### Scenario: Deleting a hole
+- **While it searches**, the button SHALL be disabled, and a line under the map SHALL say that the position is being searched, that the browser may ask for permission, and that the position is used only to centre the map and Monbo neither receives nor stores it.
+- **Once found**, the map SHALL centre on the position, framing its accuracy circle but no closer than about 300 m across. The position SHALL be marked in blue with a circle of its accuracy, different from the farm's drawing and from the other farms' outlines. The line SHALL say the accuracy, rounded up: in metres under 1 km, in kilometres from there. It SHALL also say that the mark is not part of the farm.
+- **If the permission is denied**, a message SHALL say how to allow it, and that the map can be moved to the farm instead. **If there is no position** (no signal, no answer within 15 seconds, or a browser without geolocation), a message SHALL say to try again outdoors or to move the map. In both cases the map and the drawing SHALL keep working, and the button SHALL be available again.
 
-- **WHEN** the user selects a vertex of a hole and presses "Delete hole"
-- **THEN** the hole is removed and the part stays
+The position SHALL only move the map. It SHALL NOT add a vertex, place the point, change the drawing nor fill in a field, and its mark and circle SHALL let clicks through to the map. It SHALL NOT be part of the saved farm, nor be sent to the API or in a usage event, nor be stored: closing the modal SHALL forget it.
+
+#### Scenario: Standing on the farm
+
+- **WHEN** the user presses "Mi ubicación", allows it, and the browser answers with an accuracy of 11.2 m
+- **THEN** the map centres there, a blue mark with a 11.2 m circle shows, and the line reads "Estás cerca de la marca azul (precisión ± 12 m). La marca no es parte de la parcela: dibújala sobre la imagen."
+
+#### Scenario: Nothing is asked on opening
+
+- **WHEN** the user opens the drawing modal
+- **THEN** the browser is not asked for the position
+
+#### Scenario: A rough position
+
+- **WHEN** the browser answers with an accuracy of 2,400 m
+- **THEN** the map shows the whole circle, and the line says "± 2,4 km" in Spanish and "± 2.4 km" in English
+
+#### Scenario: Permission denied
+
+- **WHEN** the user presses the button and the permission is denied
+- **THEN** a message says how to allow it and that the map can be moved instead, no mark shows, and a click on the map still adds a vertex
+
+#### Scenario: No signal
+
+- **WHEN** the browser gives no position within 15 seconds
+- **THEN** a message says to try again outdoors or to move the map, and pressing the button asks again
+
+#### Scenario: With a farm half drawn
+
+- **WHEN** the user has marked two vertices and presses "Mi ubicación"
+- **THEN** the map moves to the position and the drawing keeps its two vertices
+
+#### Scenario: Drawing over the mark
+
+- **WHEN** the user clicks inside the blue circle
+- **THEN** a vertex is added there, as anywhere else on the map
 

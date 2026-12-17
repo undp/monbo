@@ -18,7 +18,9 @@ In the per-country layout, each country folder MAY contain `categories.json`: a 
 - `temporal`: a boolean, whether the category's layers have a baseline and a comparison year;
 - `enabled`: a boolean, `true` when missing.
 
-The file SHALL be read and written only through the storage module, under the same lock and with the same atomic write as `index.json`. Each category SHALL be validated on its own: a category that breaks any of these rules SHALL be rejected, and when an `id` appears more than once every entry with that id SHALL be rejected. A file that is not valid JSON or not a list SHALL be unreadable, and then none of its categories SHALL be used. Rejected categories SHALL NOT make the country's other categories or layers unavailable. An unreadable file SHALL hide the country's layers from the public listings without affecting other countries. An I/O error while reading the file SHALL make it unreadable only for that read: it SHALL NOT be cached, and the next read SHALL retry. For every problem the storage module SHALL log an error naming the file, the entry's position and id when it has one, and the reason, and SHALL make the list of problems readable to the admin. Category ids SHALL never be reused within a country.
+The file SHALL be read and written only through the storage module, under the same lock and with the same atomic write as `index.json`. Each category SHALL be validated on its own: a category that breaks any of these rules SHALL be rejected, and when an `id` appears more than once every entry with that id SHALL be rejected. A file that is not valid JSON or not a list SHALL be unreadable, and then none of its categories SHALL be used. Rejected categories SHALL NOT make the country's other categories or layers unavailable. An unreadable file SHALL hide the country's layers from the public listings without affecting other countries. An I/O error while reading the file SHALL make it unreadable only for that read: it SHALL NOT be cached, and the next read SHALL retry. For every problem the storage module SHALL log an error naming the file, the entry's position and id when it has one, and the reason, and SHALL make the list of problems readable to the admin. Category ids SHALL never be reused within a country, also after the category is deleted.
+
+The file MAY also hold tombstones, `{"id": "<category id>", "deleted": true}`, which the admin leaves when it deletes a category (the `admin-deletion` spec). A tombstone SHALL be valid when its `id` matches the category id pattern and is not `deforestation`, and its `deleted` is the JSON boolean `true`; otherwise it SHALL be rejected like any invalid category. A valid tombstone SHALL NOT be a category: it SHALL NOT be listed by any route, SHALL NOT resolve a layer's `category_id`, and SHALL NOT be reported as a problem. Its id SHALL count as used by the country, and every write of the file SHALL keep it as stored.
 
 #### Scenario: Category with an invalid polarity
 
@@ -55,9 +57,19 @@ The file SHALL be read and written only through the storage module, under the sa
 - **WHEN** CO's `categories.json` contains `volcanic_risk` with `icon: "volcano"`
 - **THEN** `volcanic_risk` is valid and `GET /categories?country=CO` returns it with `icon: "volcano"`
 
+#### Scenario: A deleted category
+
+- **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`
+- **THEN** `GET /categories?country=CO` lists `deforestation` and `wetlands`, no error is reported, and a layer with `category_id: "frontier"` is tagged `unknown_category`
+
+#### Scenario: Deforestation can't be a tombstone
+
+- **WHEN** CO's `categories.json` has `{"id": "deforestation", "deleted": true}`
+- **THEN** the entry is rejected and an error names it, and the built-in `deforestation` is not used for CO, as with any rejected stored `deforestation`
+
 ### Requirement: Built-in deforestation category
 
-Every country SHALL have a category with id `deforestation`. When the country has no `categories.json`, when its file is readable and has no entry with id `deforestation`, or in the legacy flat layout, the API SHALL synthesize it on read with: `name` "Deforestación" / "Deforestation", `icon` `forest`, `color` `#c62828`, `polarity` `avoid`, `threshold_percentage` `null`, `result_labels` ok "Libre de deforestación" / "Deforestation-free" and flagged "Con deforestación" / "With deforestation", `temporal` `true`, and `enabled` `true`. When the file defines `deforestation`, the stored definition SHALL be used instead, entirely. When the stored `deforestation` is rejected, or the file is unreadable, the built-in definition SHALL NOT be used, so a country's own threshold is never silently replaced by the global one. No file SHALL need to be written for existing layers to keep working.
+Every country SHALL have a category with id `deforestation`. When the country has no `categories.json`, when its file is readable and has no entry with id `deforestation`, or in the legacy flat layout, the API SHALL synthesize it on read with: `name` "Deforestación" / "Deforestation", `icon` `forest`, `color` `#c62828`, `polarity` `avoid`, `threshold_percentage` `null`, `result_labels` ok "Sin pérdida detectada" / "No loss detected" and flagged "Requiere verificación" / "Requires verification", `temporal` `true`, and `enabled` `true`. The labels SHALL state what the analysis detected, never a risk conclusion such as "deforestation-free", which belongs to the operator. When the file defines `deforestation`, the stored definition SHALL be used instead, entirely. When the stored `deforestation` is rejected, or the file is unreadable, the built-in definition SHALL NOT be used, so a country's own threshold is never silently replaced by the global one. No file SHALL need to be written for existing layers to keep working.
 
 #### Scenario: Invalid stored deforestation category
 
@@ -73,6 +85,16 @@ Every country SHALL have a category with id `deforestation`. When the country ha
 
 - **WHEN** CO's `categories.json` defines `deforestation` with `threshold_percentage: 5`
 - **THEN** `GET /categories?country=CO` returns one `deforestation` category with `thresholdPercentage: 5`
+
+#### Scenario: Built-in labels
+
+- **WHEN** CO has no `categories.json` and a client calls `GET /categories?country=CO`
+- **THEN** `deforestation` has `resultLabels` ok "Sin pérdida detectada" / "No loss detected" and flagged "Requiere verificación" / "Requires verification"
+
+#### Scenario: Stored labels win
+
+- **WHEN** CO's `categories.json` defines `deforestation` with the ok label "Libre de deforestación"
+- **THEN** `GET /categories?country=CO` returns that stored label, not the built-in one
 
 ### Requirement: Every layer belongs to a category of its country
 

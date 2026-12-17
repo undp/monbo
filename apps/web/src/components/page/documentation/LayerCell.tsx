@@ -8,7 +8,7 @@ export interface LayerCellText {
   strong?: boolean;
   /** Keep the value on one line ("2020 → 2023"). */
   nowrap?: boolean;
-  /** Keep the detail on one line (a short alias, "GFW 2020-2023"). */
+  /** Keep the detail on one line (a short alias, "GFW 2021–2023"). */
   nowrapDetail?: boolean;
 }
 
@@ -21,7 +21,7 @@ export const LayerCell: React.FC<LayerCellText> = ({ main, detail, strong, nowra
         {main ?? MISSING}
       </Box>
       {detail && (
-        <Box sx={{ color: colors.muted, fontSize: 12.5, whiteSpace: nowrapDetail ? "nowrap" : undefined }}>
+        <Box sx={{ color: colors.muted, fontSize: 12, whiteSpace: nowrapDetail ? "nowrap" : undefined }}>
           {detail}
         </Box>
       )}

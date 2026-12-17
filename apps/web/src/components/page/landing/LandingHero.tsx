@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import { DevEnvWarning } from "@/components/reusable/DevEnvWarning";
 import { SHOW_TESTING_ENVIRONMENT_WARNING } from "@/config/env";
+import { FOCUS_RING_ON_DARK } from "@/config/focusRing";
 import { localizedPath } from "@/utils/languageChange";
 
 // A screen wide and tall enough for a larger title, where the hero has height to spare.
@@ -36,6 +37,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
         position: "relative",
         overflow: "hidden",
         color: "common.white",
+        ...FOCUS_RING_ON_DARK,
         // Grows into the screen's spare height, its content centered in it.
         flex: "1 0 auto",
         display: "flex",
@@ -64,21 +66,6 @@ export const LandingHero: React.FC = memo(function LandingHero() {
           },
         }}
       />
-      {SHOW_TESTING_ENVIRONMENT_WARNING && (
-        <Box
-          sx={{
-            position: { xs: "relative", md: "absolute" },
-            top: { md: 76 },
-            right: { md: 24 },
-            zIndex: 2,
-            padding: { xs: "0 16px 12px", md: 0 },
-            // Wraps on narrow screens instead of overflowing.
-            "& > div": { width: { xs: "auto", md: "max-content" } },
-          }}
-        >
-          <DevEnvWarning />
-        </Box>
-      )}
       <Box
         sx={{
           position: "relative",
@@ -90,6 +77,17 @@ export const LandingHero: React.FC = memo(function LandingHero() {
         }}
       >
         <Box sx={{ maxWidth: 700, [ROOMY_SCREEN]: { maxWidth: 940 } }}>
+          {SHOW_TESTING_ENVIRONMENT_WARNING && (
+            <Box
+              sx={{
+                marginBottom: 2,
+                // Wraps on narrow screens instead of overflowing.
+                "& > div": { width: { xs: "auto", md: "max-content" } },
+              }}
+            >
+              <DevEnvWarning />
+            </Box>
+          )}
           <Box
             component="ul"
             sx={{
@@ -111,7 +109,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
                   gap: "7px",
                   padding: "6px 12px",
                   borderRadius: 999,
-                  fontSize: 13,
+                  fontSize: 14,
                   lineHeight: 1.3,
                   ...(highlighted
                     ? {
@@ -149,13 +147,13 @@ export const LandingHero: React.FC = memo(function LandingHero() {
             id="landing-title"
             sx={{
               fontFamily: "var(--font-heading)",
-              fontSize: { xs: 34, md: 42 },
+              fontSize: { xs: 28, md: 42 },
               fontWeight: 800,
               lineHeight: 1.15,
               letterSpacing: "-.015em",
               margin: "8px 0",
               "& em": { fontStyle: "normal", color: colors.leafLight, whiteSpace: "nowrap" },
-              [ROOMY_SCREEN]: { fontSize: 56, margin: "12px 0" },
+              [ROOMY_SCREEN]: { fontSize: 42, margin: "12px 0" },
             }}
           >
             <Trans
@@ -167,7 +165,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
             component="p"
             sx={{
               margin: 0,
-              fontSize: 18,
+              fontSize: 16,
               lineHeight: 1.5,
               color: "rgba(255,255,255,.82)",
               maxWidth: 540,
@@ -189,7 +187,7 @@ export const LandingHero: React.FC = memo(function LandingHero() {
                 textDecorationColor: "rgba(255,255,255,.4)",
               }}
             >
-              {t("home:landing:howItWorks")} <span aria-hidden>↗</span>
+              {t("home:landing:howItWorks")} <span aria-hidden>→</span>
             </Box>
           </Box>
         </Box>

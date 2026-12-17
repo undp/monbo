@@ -21,7 +21,7 @@ export const LandingTrust: React.FC = () => {
         listStyle: "none",
         margin: 0,
         padding: "16px 0 24px",
-        fontSize: 13,
+        fontSize: 14,
         color: colors.muted,
       }}
     >

@@ -1,7 +1,8 @@
 import { Box, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
-import { layerPeriod } from "@/utils/layerCatalog";
+import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
+import { layerLabel, layerResolution } from "@/utils/layerLabel";
 import { LayerCell, type LayerCellText } from "./LayerCell";
 import { TABLE_HEADER_BACKGROUND } from "./methodologyStyles";
 
@@ -19,17 +20,21 @@ const CARDS_MEDIA = `@media (max-width: ${TABLE_MIN_WIDTH - 0.05}px)`;
  * cell with its column's name (one DOM for both, so nothing is read twice).
  */
 export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const colors = useTheme().palette.landing;
   // Each cell: its value and, below it in smaller type, a detail.
   const cell = (map: MapData, column: (typeof COLUMNS)[number]): LayerCellText => {
     switch (column) {
       case "name":
-        return { main: map.name ?? null, detail: map.alias ?? null, strong: true, nowrapDetail: true };
+        return { main: map.name ?? null, detail: map.alias ? layerLabel(map, "short") : null, strong: true, nowrapDetail: true };
       case "period": {
-        const { window, dataRange } = layerPeriod(map);
-        return window ? { main: window, detail: dataRange, nowrap: true } : { main: dataRange };
+        const period = coveragePeriod(map);
+        const main = coveragePeriodText(period, t, "cell");
+        const isYears = period.kind === "range" || period.kind === "from" || period.kind === "until";
+        return { main, nowrap: isYears };
       }
+      case "resolution":
+        return { main: layerResolution(map, i18n.language) };
       default:
         return { main: map[column] ?? null };
     }
@@ -52,7 +57,7 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
           color: colors.ink,
           "& th": {
             textAlign: "left",
-            font: "700 11px/1.2 var(--font-roboto), sans-serif",
+            font: "700 12px/1.2 var(--font-roboto), sans-serif",
             letterSpacing: ".12em",
             textTransform: "uppercase",
             color: colors.muted,
@@ -88,7 +93,7 @@ export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
             },
             "& td::before": {
               content: "attr(data-label)",
-              font: "700 11px/1.6 var(--font-roboto), sans-serif",
+              font: "700 12px/1.6 var(--font-roboto), sans-serif",
               letterSpacing: ".08em",
               textTransform: "uppercase",
               color: colors.muted,

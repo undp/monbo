@@ -38,11 +38,13 @@ roles: an administrator grants the two identities their roles once
 TAG=<tag> ./infra/deploy.sh dev --skip-build       # redeploy images already in the registry
 tools/layers-ops/layers-ops.sh dev seed            # fill the share with the Git layers
 tools/layers-ops/layers-ops.sh dev countries …     # countries and their admin passkeys (below)
+tools/layers-ops/layers-ops.sh dev periods …       # fill the layers' coverage periods (every release, below)
+tools/layers-ops/layers-ops.sh dev texts …         # clean the layers' aliases and obsolete texts (once, below)
 ```
 
 **Requirements:** the az CLI (logged in with `az login`, into the environment's
 tenant), Terraform ≥ 1.16, Docker, curl, python3, and uv plus git-lfs for `seed` and
-`countries`. UNDP's conditional access asks for a new `az login` every 24 hours: an
+`countries` (`periods` and `texts` need uv, not the rasters). UNDP's conditional access asks for a new `az login` every 24 hours: an
 error about an expired refresh token (`AADSTS70043`) means signing in again.
 
 **Secrets, the subscription and the group** are environment variables, never files in
@@ -395,9 +397,12 @@ shows up in the next plan and is reverted by the next deploy.
 
 `tools/layers-ops/layers-ops.sh <env> seed` also works on a share that already has
 layers. After you type the share's name to confirm, it prepares the new layers,
-**deletes every file on the share** (layers, raster versions, admin edits, ingestion
-jobs, and the usage events and rollups under `usage/`, so the admin's Usage page
-starts empty), and uploads the Git-tracked layers again. Every country gets a new passkey.
+**deletes every file on the share** (layers, raster versions, admin edits including
+each country's `categories.json` and `fields.json`, ingestion jobs, and the usage
+events and rollups under `usage/`, so the admin's Usage page starts empty), and
+uploads the Git-tracked layers again. Every country gets a new passkey, the default
+Deforestación category and no `fields.json`, so its upload fields go back to the
+default configuration.
 
 Before emptying the share, `seed` takes a snapshot of it and prints its timestamp:
 that is the one to restore (see [Rollback](#rollback)). `countries.json` is uploaded last, so if the upload dies midway the share
@@ -440,7 +445,8 @@ as interrupted (after up to 15 minutes) and has to upload the raster again.
 
 With `TF_VAR_admin_session_secret` set (and layer storage in the per-country layout),
 the admin is available at `https://<frontend>/admin`. Each country's admin logs in
-with their own passkey and only sees their country's layers. Generate the secret with:
+with their own passkey and only sees their country's layers, categories and upload
+fields. Generate the secret with:
 
 ```sh
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -498,6 +504,93 @@ break that lease and retry the update.
   `rotate` generate, but not for a memorable password: anyone who gets the hash could
   recover a weak passkey offline, and the login rate limit would then be the only
   protection. If a country's hash ever came from a chosen password, `rotate` it.
+
+### Coverage periods at every release
+
+Every layer with years needs a coverage period, or the report reads "período no
+informado por la fuente" for it. `layers-ops.sh <env> periods` fills the missing ones
+from the years, in every registered country of the environment's share, and never
+overwrites one already set. The rule (including GFW and TMF starting the year after
+the baseline) is in
+[maps.md](maps.md#filling-coverage-periods-from-the-years). Neither CI nor `deploy.sh`
+runs it: it is part of every release, by hand, in each environment, on `dev` once the
+release is merged into `dev` and deployed, and on `prod` once it is merged into `main`
+and deployed.
+
+1. **Dry run:** `tools/layers-ops/layers-ops.sh <env> periods --dry-run`. It uploads
+   nothing.
+2. **Review the diff, per country and layer.** Each line reads
+   `<CC> <layer id> <field>: <old> -> <new>`. Check that:
+   - every old value is `null` (the command only fills empty fields);
+   - GFW and TMF start on 1 January of the year after their baseline (`2021-01-01`),
+     and every other layer on 1 January of its baseline year;
+   - no layer built from GFW or TMF in the admin (a forest-masked one, say) appears:
+     it would get the plain rule, a year too early. Have its admin set its period in
+     the layer form, then repeat the dry run;
+   - every `Warning:` line names a layer whose years or period are invalid. The
+     command leaves it as it is, and its country's admin fixes it in the form.
+
+   Keep the output with the release notes. An empty output means there is nothing to
+   fill.
+3. **Apply:** `tools/layers-ops/layers-ops.sh <env> periods`. It uploads only the
+   indexes that changed, and the API applies them on its next request. If it fails,
+   read the line of each failed country:
+   - `<CC>/index.json changed on the share`: an admin saved meanwhile. Run it again
+     (it is idempotent), after checking that the new dry run still shows what you
+     expect;
+   - `<CC>/index.json is still leased`: an earlier run was interrupted. After checking
+     that no other `periods` command is running,
+     `tools/layers-ops/layers-ops.sh <env> periods unlock CC` (type `unlock` to
+     confirm), then run it again;
+   - `cannot read <CC>/index.json`: that country's index is missing or broken. Repair
+     it, from a share snapshot if needed (see [Rollback](#rollback)), then run it again.
+4. **Confirm:** a new `--dry-run` prints no changes.
+
+The command doesn't touch `dataset_version` or `dataset_release_date`, which stay a
+manual step in each country's layer form. To undo a filled period, set it in the
+layer form (a later run never overwrites it) or restore the share snapshot.
+
+### Layer texts before the deploy
+
+The release that makes a layer's alias the acronym alone (the web composes "GFW
+2021–2023" from the alias and the coverage period, and the API refuses an alias with a
+year) needs the layer texts on each share cleaned **before** the deploy that brings
+its web. Otherwise the new web prints "GFW 2020-2023 2021–2023" and the admin refuses
+to save those layers until their alias loses its years. Run before the new web
+instead, the old web only shows the bare acronym for a few minutes.
+`layers-ops.sh <env> texts` strips the trailing years from every alias and deletes the
+obsolete `contentDate` and `publishDate`, in every registered country (it never touches
+`resolution`, the admin's own text);
+the rule is in [maps.md](maps.md#cleaning-layer-texts-alias-and-obsolete-keys). It is
+idempotent, so a later run changes nothing, and a share seeded from Git after that
+release needs none. Neither CI nor `deploy.sh` runs it.
+
+1. **When:** on `dev`, just before merging the release's changes into `dev` (the merge
+   deploys dev); on `prod`, before merging the release into `main`, after `az login`
+   to UNDP's tenant.
+2. **Dry run:** `tools/layers-ops/layers-ops.sh <env> texts --dry-run`. It uploads
+   nothing. Each line reads `<CC> <layer id> <es|en> <field>: '<old>' -> '<new>'` or
+   `… <field>: removed (was '<old>')`. Check that every alias only loses its years,
+   and that each `Warning:` names an alias that is only years or still holds a year
+   elsewhere: the command leaves it, and its country's admin fixes it in `/admin`.
+   Keep the output with the release notes.
+3. **Apply:** `tools/layers-ops/layers-ops.sh <env> texts`. It uploads only the
+   attributes files that changed, and the API serves them on its next request. A line
+   `<path>: not uploaded. …` means an admin saved that file meanwhile (run it again)
+   or an earlier run left its lease: after checking that no other `texts` command is
+   running, `tools/layers-ops/layers-ops.sh <env> texts unlock <path>` (type `unlock`
+   to confirm), then run it again.
+4. **Confirm:** a new `--dry-run` prints no changes.
+
+The command doesn't fix texts that are wrong rather than outdated. On `dev`,
+Colombia's "Frontera agrícola nacional" (CO layer 3) has test texts in English and a
+source copied from the form's example: once the new web is deployed, a CO admin
+corrects its texts in `/admin` (name, acronym, coverage, source, resolution, update
+frequency, in both languages), leaves its period empty unless the source publishes
+one, and fills the dataset version and release date if the source gives them. The same applies on
+`prod` if it holds that layer. To undo the cleaning, restore the share snapshot (see
+[Rollback](#rollback)) or retype the aliases in `/admin`; the new web doesn't need the
+deleted texts.
 
 ## Moving dev to one resource group
 

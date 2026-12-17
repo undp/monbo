@@ -15,6 +15,7 @@ from rasterio.transform import from_bounds
 
 from app.config.constants import FarmDefaults
 from app.main import app
+from app.utils.image_generation.constants import MapColors
 from app.utils.image_generation.errors import NoRasterDataOverlapError
 from app.utils.polygons import get_point_area_and_radius
 
@@ -68,7 +69,7 @@ MAPS_MOCK_DATA = [
 
 ATTRIBUTES_MOCK_DATA = {
     "name": "Global Forest Watch",
-    "alias": "GFW 2020-2023",
+    "alias": "GFW",
     "coverage": (
         "Superficie terrestre global (excluyendo la Antártida y otras "
         "islas del Ártico)"
@@ -91,7 +92,7 @@ EXPECTED_MAPS_DATA = [
     {
         "id": 0,
         "name": "Global Forest Watch",
-        "alias": "GFW 2020-2023",
+        "alias": "GFW",
         "baseline": 2020,
         "comparedAgainst": 2023,
         "coverage": (
@@ -103,9 +104,7 @@ EXPECTED_MAPS_DATA = [
             "old=off;dl=1;lon=20;lat=10;zoom=3;"
         ),
         "resolution": "30 x 30 metros",
-        "contentDate": "Cambio forestal mundial entre 2000 y 2023",
         "updateFrequency": "Anual",
-        "publishDate": "2024",
         "references": [
             "https://glad.earthengine.app/view/global-forest-change#bl=off;"
             "old=off;dl=1;lon=20;lat=10;zoom=3;"
@@ -116,6 +115,10 @@ EXPECTED_MAPS_DATA = [
         "categoryId": "deforestation",
         "version": 2,
         "pixelSize": 30,
+        "periodStart": None,
+        "periodEnd": None,
+        "datasetVersion": None,
+        "datasetReleaseDate": None,
     }
 ]
 
@@ -175,7 +178,7 @@ def test_parse_farms():
             "producer": "John Doe",
             "producerId": "",
             "cropType": "Soy",
-            "productionDate": "2024-01-01",
+            "productionPeriod": {"start": "2024-01-01", "end": "2024-01-01"},
             "production": 500.0,
             "productionQuantityUnit": "kg",
             "country": "BR",
@@ -194,8 +197,10 @@ def test_parse_farms():
                     "radius": expected_radius,
                 },
                 "area": expected_area,
+                "areaEstimated": True,
             },
             "origin": None,
+            "attributes": {},
         }
     ]
 
@@ -311,7 +316,7 @@ def test_serve_tile(mock_get_map_by_id, mock_get_tile, mock_get_map_raster_path)
         "name": "Deforestation Map A",
         "raster_filename": "deforestation_map_a",
     }
-    mock_get_tile.side_effect = lambda a, b, c, d: Image.new(
+    mock_get_tile.side_effect = lambda *args: Image.new(
         "RGBA", (256, 256), (0, 0, 0, 0)
     )
     response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
@@ -325,6 +330,39 @@ def test_serve_tile(mock_get_map_by_id, mock_get_tile, mock_get_map_raster_path)
     response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
     assert response.status_code == 404
     assert response.json() == {"detail": "Tile not found"}
+
+
+def _layer_with(polarity, **extra):
+    layer = {"id": 1, "raster_filename": "a.tif", "version": 1, **extra}
+    if polarity is not ABSENT:
+        layer["category_polarity"] = polarity
+    return layer
+
+
+ABSENT = object()
+COLOR_CASES = [
+    pytest.param("required", True, id="required"),
+    pytest.param("avoid", False, id="avoid"),
+    pytest.param(None, False, id="disabled or unresolved category"),
+    pytest.param(ABSENT, False, id="layer without the tag"),
+]
+
+
+@pytest.mark.parametrize("polarity, allowed", COLOR_CASES)
+@patch("app.modules.layer_analysis.router.get_map_raster_path")
+@patch("app.modules.layer_analysis.router.get_tile")
+@patch("app.modules.layer_analysis.router.get_map_by_id")
+def test_serve_tile_paints_an_allowed_layer_green(
+    mock_get_map_by_id, mock_get_tile, _raster, polarity, allowed
+):
+    mock_get_map_by_id.return_value = _layer_with(polarity)
+    mock_get_tile.side_effect = lambda *args: Image.new("RGBA", (256, 256))
+
+    response = client.get("/layer_analysis/tiles/EC/1/dynamic/0/0/0.png")
+
+    assert response.status_code == 200
+    expected = (0, 200, 83, 255) if allowed else (255, 0, 0, 255)
+    assert mock_get_tile.call_args.args[4] == expected
 
 
 @pytest.mark.parametrize(
@@ -387,6 +425,99 @@ def test_generate_image_checks_the_analysed_version(
     # Clients that don't send a version keep working.
     response = client.post(url, json={"mapId": 1, "feature": GENERATE_IMAGE_FEATURE})
     assert response.status_code == 200
+
+
+POINT_FEATURE = {
+    "type": "Feature",
+    "geometry": {"type": "Point", "coordinates": [-84.0, 10.0]},
+    "properties": {},
+}
+IMAGE_URL = "/layer_analysis/generate-image?include_satelital_background=false"
+
+
+@pytest.fixture
+def image_generate():
+    with (
+        patch("app.modules.layer_analysis.router.get_map_by_id") as get_map,
+        patch("app.modules.layer_analysis.router.get_map_raster_path") as raster,
+        patch("app.modules.layer_analysis.router.MapImageGenerator.generate") as gen,
+    ):
+        get_map.return_value = {"id": 1, "raster_filename": "a.tif", "version": 1}
+        raster.return_value = "dummy/path.tif"
+        gen.return_value = Image.new("RGBA", (64, 42), (0, 64, 0, 255))
+        yield gen
+
+
+@pytest.mark.parametrize("geometry", [None, "Point", [1, 2]])
+def test_generate_image_rejects_a_geometry_that_is_not_an_object(
+    image_generate, geometry
+):
+    response = client.post(
+        IMAGE_URL,
+        json={"mapId": 1, "feature": {"geometry": geometry}, "pointRadiusMeters": 10},
+    )
+
+    assert response.status_code == 400
+    image_generate.assert_not_called()
+
+
+def test_generate_image_draws_the_analysed_radius_of_a_point(image_generate):
+    response = client.post(
+        IMAGE_URL,
+        json={"mapId": 1, "feature": POINT_FEATURE, "pointRadiusMeters": 112.84},
+    )
+
+    assert response.status_code == 200
+    assert image_generate.call_args.args[2] == 112.84
+
+
+@pytest.mark.parametrize("polarity, allowed", COLOR_CASES)
+def test_generate_image_paints_an_allowed_layer_green(
+    image_generate, polarity, allowed
+):
+    with patch(
+        "app.modules.layer_analysis.router.get_map_by_id",
+        return_value=_layer_with(polarity),
+    ):
+        response = client.post(
+            IMAGE_URL, json={"mapId": 1, "feature": GENERATE_IMAGE_FEATURE}
+        )
+
+    assert response.status_code == 200
+    expected = MapColors.ALLOWED if allowed else MapColors.DEFORESTATION
+    assert image_generate.call_args.kwargs["layer_color"] == expected
+
+
+def test_generate_image_requires_a_radius_for_a_point(image_generate):
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": POINT_FEATURE})
+
+    assert response.status_code == 400
+    image_generate.assert_not_called()
+
+
+@pytest.mark.parametrize("radius", [0, -1, 10_001])
+def test_generate_image_rejects_a_radius_out_of_range(image_generate, radius):
+    response = client.post(
+        IMAGE_URL,
+        json={"mapId": 1, "feature": POINT_FEATURE, "pointRadiusMeters": radius},
+    )
+
+    assert response.status_code == 422
+    image_generate.assert_not_called()
+
+
+def test_generate_image_ignores_the_radius_for_a_polygon(image_generate):
+    response = client.post(
+        IMAGE_URL,
+        json={
+            "mapId": 1,
+            "feature": GENERATE_IMAGE_FEATURE,
+            "pointRadiusMeters": 112.84,
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(image_generate.call_args.args) == 2
 
 
 @patch(

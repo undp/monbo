@@ -10,11 +10,11 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import SpaOutlinedIcon from "@mui/icons-material/SpaOutlined";
 import { useTranslation } from "react-i18next";
 import type { EntryStage } from "@/hooks/useStageEntry";
-import { getUploadFileTemplatePath } from "@/utils/excel";
 import { localizedPath } from "@/utils/languageChange";
+import { FONT_SIZE } from "@/config/typeScale";
 import { StepArrow } from "./StepArrow";
 import { StepCard } from "./StepCard";
-import { entrance } from "./entrance";
+import { ENTRANCE_DELAYS, entrance } from "./entrance";
 
 // The generic categories a country can group its layers in (illustrative: they
 // don't depend on the selected country).
@@ -25,10 +25,50 @@ const CATEGORIES = [
   { key: "agriculturalFrontier", Icon: SpaOutlinedIcon },
 ] as const;
 
+const UPLOAD_FORMATS = ["excel", "geoJsonKml", "shapefile", "drawing"] as const;
+const REPORT_FORMATS = ["pdf", "geoJson"] as const;
+
 // A sample report built from the example farms (see public/files/examples/README.md).
 const SAMPLE_REPORT: Record<string, string> = {
   es: "/files/examples/es/ejemplo-reporte.pdf",
   en: "/files/examples/en/example-report.pdf",
+};
+
+/** Neutral labels for the formats a step takes in or gives out. */
+const FormatChips: React.FC<{ keys: readonly string[] }> = ({ keys }) => {
+  const { t } = useTranslation();
+  const colors = useTheme().palette.landing;
+  return (
+    <Box
+      component="ul"
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "6px",
+        listStyle: "none",
+        margin: "10px 0 0",
+        padding: 0,
+      }}
+    >
+      {keys.map((key) => (
+        <Box
+          component="li"
+          key={key}
+          sx={{
+            padding: "4px 10px",
+            borderRadius: 999,
+            fontSize: FONT_SIZE.xs,
+            fontWeight: 500,
+            border: `1px solid ${colors.line}`,
+            backgroundColor: "common.white",
+            color: colors.inkSecondary,
+          }}
+        >
+          {t(`home:landing:formats:${key}`)}
+        </Box>
+      ))}
+    </Box>
+  );
 };
 
 interface LandingStepsProps {
@@ -63,14 +103,14 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           sx={{
             margin: 0,
             fontFamily: "var(--font-heading)",
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: 700,
             letterSpacing: "-.015em",
           }}
         >
           {t("home:landing:stepsTitle")}
         </Box>
-        <Box component="p" sx={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
+        <Box component="p" sx={{ margin: 0, fontSize: 14, opacity: 0.75 }}>
           {t("home:landing:stepsSubtitle")}
         </Box>
       </Box>
@@ -79,10 +119,9 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           display: "grid",
           gridTemplateColumns: { xs: "1fr", md: "1fr auto 1fr auto 1fr" },
           alignItems: "stretch",
-          "& > article": entrance(0),
-          "& > article:nth-of-type(1)": { animationDelay: ".1s" },
-          "& > article:nth-of-type(2)": { animationDelay: ".35s" },
-          "& > article:nth-of-type(3)": { animationDelay: ".6s" },
+          "& > article:nth-of-type(1)": entrance(ENTRANCE_DELAYS.cards[0]),
+          "& > article:nth-of-type(2)": entrance(ENTRANCE_DELAYS.cards[1]),
+          "& > article:nth-of-type(3)": entrance(ENTRANCE_DELAYS.cards[2]),
         }}
       >
         <StepCard
@@ -92,12 +131,13 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           description={t("home:landing:steps:validation:description")}
           link={{
             label: t("home:landing:steps:validation:link"),
-            href: getUploadFileTemplatePath(locale),
-            kind: "download",
+            kind: "template",
           }}
           onOpen={() => onOpenStage(1)}
-        />
-        <StepArrow delay={0.28} />
+        >
+          <FormatChips keys={UPLOAD_FORMATS} />
+        </StepCard>
+        <StepArrow delay={ENTRANCE_DELAYS.arrows[0]} />
         <StepCard
           step={2}
           Icon={LayersOutlinedIcon}
@@ -133,7 +173,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                     gap: "6px",
                     padding: "4px 10px 4px 6px",
                     borderRadius: 999,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: 500,
                     backgroundColor: tint,
                     color: main,
@@ -152,7 +192,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
                       color: "common.white",
                     }}
                   >
-                    <Icon sx={{ fontSize: 13 }} />
+                    <Icon sx={{ fontSize: 14 }} />
                   </Box>
                   {t(`home:landing:categories:${key}`)}
                 </Box>
@@ -160,7 +200,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
             })}
           </Box>
         </StepCard>
-        <StepArrow delay={0.53} />
+        <StepArrow delay={ENTRANCE_DELAYS.arrows[1]} />
         <StepCard
           step={3}
           Icon={DescriptionOutlinedIcon}
@@ -171,7 +211,9 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
             href: SAMPLE_REPORT[locale] ?? SAMPLE_REPORT.es,
             kind: "newTab",
           }}
-        />
+        >
+          <FormatChips keys={REPORT_FORMATS} />
+        </StepCard>
       </Box>
     </Box>
   );

@@ -30,6 +30,8 @@ interface DropZoneProps {
   compact?: boolean;
   // The stage pages' look: an upload icon over the texts, on a white rounded box
   appearance?: "default" | "flow";
+  // The last upload's line, under the extensions (the flow look only)
+  summary?: React.ReactNode;
 }
 
 export const DropZone: React.FC<DropZoneProps> = ({
@@ -41,6 +43,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
   invalidTypeMessage,
   compact = false,
   appearance = "default",
+  summary,
 }) => {
   const { openSnackbar } = useContext(SnackbarContext);
   const { t } = useTranslation();
@@ -128,11 +131,12 @@ export const DropZone: React.FC<DropZoneProps> = ({
                 {texts.buttonText}
               </Box>
             </Box>
-            <Box component="small" sx={{ color: FLOW_COLORS.muted, fontSize: 13 }}>
+            <Box component="small" sx={{ color: FLOW_COLORS.muted, fontSize: 14 }}>
               {texts.allowedExtensions ?? `.xlsx ${t("_or")} .xls`}
             </Box>
           </>
         )}
+        {summary}
       </Box>
     );
 
@@ -141,7 +145,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
       {...getRootProps()}
       sx={{
         flexGrow: 1,
-        border: "1px dashed #03689E",
+        border: `1px dashed ${FLOW_COLORS.blue}`,
         backgroundColor: "#3463761A",
         display: "flex",
         justifyContent: "center",

@@ -9,7 +9,7 @@ names of the public `LayerCategory` (`GET /categories`), so the admin and the pu
 app read one shape.
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -19,11 +19,14 @@ from app.models.categories import (
     LocalizedText,
     ResultLabels,
 )
+from app.models.fields import CustomFieldType, UploadField
 from app.models.maps import CATEGORY_ID_DESCRIPTION
 from app.modules.layers.categories import (
     CATEGORY_ID_PATTERN,
     COLOR_PATTERN,
+    DATASET_VERSION_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
+    ISO_DATE_PATTERN,
     LABEL_MAX_LENGTH,
     NAME_MAX_LENGTH,
     PIXEL_SIZE_MAX,
@@ -33,8 +36,12 @@ from app.modules.layers.categories import (
     YEAR_MIN,
     CategoryIssue,
     LayerIssue,
+    alias_year_problem,
+    period_problem,
+    stored_date,
     years_problem,
 )
+from app.modules.layers.fields import CUSTOM_FIELDS_MAX, EXAMPLE_MAX_LENGTH
 
 YEAR = Field(default=None, ge=YEAR_MIN, le=YEAR_MAX)
 SHORT_TEXT = Field(default=None, max_length=500)
@@ -54,9 +61,15 @@ class LayerAttributes(_Strict):
     coverage: str | None = SHORT_TEXT
     source: str | None = SHORT_TEXT
     resolution: str | None = SHORT_TEXT
-    contentDate: str | None = SHORT_TEXT
     updateFrequency: str | None = SHORT_TEXT
-    publishDate: str | None = SHORT_TEXT
+
+    @field_validator("alias")
+    @classmethod
+    def _alias_is_the_acronym(cls, value: str) -> str:
+        problem = alias_year_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
 
 
 class LocalizedAttributes(_Strict):
@@ -86,11 +99,42 @@ class LayerInput(_Strict):
     )
     baseline: int | None = YEAR
     compared_against: int | None = YEAR
+    period_start: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="First day of the changes the layer counts, ISO yyyy-mm-dd.",
+    )
+    period_end: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="Last day of the changes the layer counts, ISO yyyy-mm-dd.",
+    )
+    dataset_version: str | None = Field(
+        default=None,
+        max_length=DATASET_VERSION_MAX_LENGTH,
+        description="The source dataset's version as its provider names it.",
+    )
+    dataset_release_date: str | None = Field(
+        default=None,
+        pattern=ISO_DATE_PATTERN,
+        description="The source dataset's publication date, ISO yyyy-mm-dd.",
+    )
     references: list[str] = Field(default_factory=list, max_length=20)
     attributes: LocalizedAttributes
     considerations: LocalizedConsiderations = Field(
         default_factory=LocalizedConsiderations
     )
+
+    @field_validator("period_start", "period_end", "dataset_release_date")
+    @classmethod
+    def _iso_date(cls, value: str | None) -> str | None:
+        stored_date(value)
+        return value
+
+    @field_validator("dataset_version")
+    @classmethod
+    def _blank_version(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("references")
     @classmethod
@@ -108,6 +152,11 @@ class LayerInput(_Strict):
     def _years(self) -> "LayerInput":
         # The same rule the public listing applies to the index (`years_fit`).
         problem = years_problem(self.baseline, self.compared_against)
+        if problem is not None:
+            raise ValueError(problem)
+        problem = period_problem(
+            stored_date(self.period_start), stored_date(self.period_end)
+        )
         if problem is not None:
             raise ValueError(problem)
         return self
@@ -130,9 +179,7 @@ class StoredAttributes(BaseModel):
     coverage: str | None = None
     source: str | None = None
     resolution: str | None = None
-    contentDate: str | None = None
     updateFrequency: str | None = None
-    publishDate: str | None = None
 
 
 class AdminLayer(BaseModel):
@@ -160,6 +207,18 @@ class AdminLayer(BaseModel):
     )
     baseline: int | None
     compared_against: int | None
+    period_start: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
+    period_end: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
+    dataset_version: str | None = Field(
+        description="Null when unknown or when the index holds an invalid value"
+    )
+    dataset_release_date: str | None = Field(
+        description="ISO date; null when unknown or when the index holds an invalid value"
+    )
     references: list[str]
     enabled: bool
     version: int | None = Field(
@@ -327,3 +386,97 @@ class JobAccepted(BaseModel):
 class JobCancelled(BaseModel):
     jobId: str
     cancelled: Literal[True]
+
+
+class FieldLabelInput(_Strict):
+    es: str = Field(min_length=1, max_length=LABEL_MAX_LENGTH)
+    en: str = Field(min_length=1, max_length=LABEL_MAX_LENGTH)
+
+
+class FieldExampleInput(_Strict):
+    es: str = Field(min_length=1, max_length=EXAMPLE_MAX_LENGTH)
+    en: str = Field(min_length=1, max_length=EXAMPLE_MAX_LENGTH)
+
+
+class FieldCreate(_Strict):
+    """Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
+    unique in the country and never reused, and returns it."""
+
+    label: FieldLabelInput
+    type: CustomFieldType
+    example: FieldExampleInput | None = None
+
+
+class FieldUpdate(_Strict):
+    """Body of `PUT /admin/fields/{key}`, a partial update: a property the body
+    leaves out keeps its stored value. `enabled` changes only through `PATCH`.
+    `type` is accepted only to refuse a change with 400: it is fixed at creation."""
+
+    label: FieldLabelInput | None = Field(
+        default=None,
+        description="Omitted keeps it. Required for a custom field (null is 400); "
+        "null restores the default label of `region` and `association`.",
+    )
+    example: FieldExampleInput | None = Field(
+        default=None,
+        description="Custom fields only. Omitted keeps it; null removes it.",
+    )
+    required: bool | None = Field(default=None, description="Omitted keeps it.")
+    inReport: bool | None = Field(default=None, description="Omitted keeps it.")
+    type: CustomFieldType | None = None
+
+    @model_validator(mode="after")
+    def _flags_are_not_null(self) -> "FieldUpdate":
+        for name in ("required", "inReport"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} can be omitted but not null")
+        return self
+
+
+class FieldsOrderInput(_Strict):
+    """Body of `PUT /admin/fields`: the key of every field, each exactly once."""
+
+    order: list[Annotated[str, Field(max_length=30)]] = Field(max_length=64)
+
+
+class FieldRefusal(BaseModel):
+    """A label or cap refusal of the field routes. The web translates it by `code`
+    (with `params`); `message` is the English fallback. `field` is the key of the
+    other field involved, `name` the clashing name and `max` the cap."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    code: Literal[
+        "label_line_break",
+        "label_fixed_header",
+        "label_geo_name",
+        "label_export_name",
+        "label_used",
+        "label_is_key",
+        "custom_fields_cap",
+    ]
+    message: str
+    params: dict[str, str | int] = Field(default_factory=dict)
+
+
+class FieldRefusalResponse(BaseModel):
+    """Body of a refused field save: a coded refusal, or the reason as a string."""
+
+    detail: FieldRefusal | str
+
+
+class AdminUploadFields(BaseModel):
+    """A country's upload fields as the admin sees them: every field in order,
+    enabled or not, and the problems of its `fields.json`."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    fields: list[UploadField]
+    isDefault: bool = Field(
+        description="No file, or an invalid or unreadable one: the default applies"
+    )
+    readable: bool
+    errors: list[str]
+    customFieldsMax: int = CUSTOM_FIELDS_MAX

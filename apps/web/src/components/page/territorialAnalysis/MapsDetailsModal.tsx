@@ -15,9 +15,9 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
 import { MODAL_PADDING, MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 import { useTranslation } from "react-i18next";
-import { MapData } from "@/interfaces/LayerAnalysis";
 import { DataContext } from "@/context/DataContext";
 import { Text } from "@/components/reusable/Text";
+import { layerDetails } from "@/utils/layerDetails";
 import { layerLabel } from "@/utils/layerLabel";
 import ReactMarkdown from "react-markdown";
 
@@ -27,24 +27,13 @@ interface Props {
 }
 
 export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
-  const { t } = useTranslation(["territorialAnalysis"]);
+  const { t, i18n } = useTranslation(["territorialAnalysis", "common", "reportGeneration"]);
   const {
     territorialAnalysisParams: { selectedMaps },
   } = useContext(DataContext);
   const [selectedMapId, setSelectedMapId] = useState<number | null>(null);
   const selectedMap =
     selectedMaps.find((map) => map.id === selectedMapId) ?? selectedMaps[0] ?? null;
-
-  const attributes = [
-    "coverage",
-    "source",
-    "resolution",
-    "contentDate",
-    "updateFrequency",
-    "publishDate",
-    "references",
-    "considerations",
-  ] as (keyof MapData)[];
 
   if (!selectedMap) return null;
 
@@ -112,7 +101,7 @@ export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
                 sx={{
                   height: 34,
                   borderRadius: "17px",
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: 600,
                   border: "1px solid",
                   borderColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.fieldLine,
@@ -124,8 +113,6 @@ export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
                   // MUI's focus darkens a default Chip to gray, under white text
                   "&.Mui-focusVisible": {
                     backgroundColor: selected ? FLOW_COLORS.blue : FLOW_COLORS.white,
-                    outline: `2px solid ${FLOW_COLORS.blue}`,
-                    outlineOffset: 2,
                   },
                 }}
               />
@@ -134,79 +121,67 @@ export const MapsDetailsModal: React.FC<Props> = ({ open, onClose }) => {
         </Box>
         {selectedMap && (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            {attributes.map((keyword) => (
+            {layerDetails(selectedMap, t, i18n.language).map((detail) => (
+              <DetailItem key={detail.key} label={detail.label} value={detail.value} />
+            ))}
+            {selectedMap.references.length > 0 && (
               <DetailItem
-                key={keyword}
-                label={t(`territorialAnalysis:mapsInfoModal:${keyword}`)}
-                typographyComponent={
-                  keyword === "considerations" || keyword === "references"
-                    ? "div"
-                    : "p"
-                }
+                label={t("territorialAnalysis:mapsInfoModal:references")}
+                typographyComponent="div"
                 value={
-                  keyword === "references" ? (
-                    selectedMap[keyword].length > 0 ? (
-                      <Box>
-                        {selectedMap[keyword].map(
-                          (reference: string, index: number) => (
-                            <Box
-                              key={index}
-                              sx={{
-                                mb:
-                                  index < selectedMap[keyword].length - 1
-                                    ? 1
-                                    : 0,
-                              }}
-                            >
-                              <Link
-                                href={reference}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                sx={{ wordBreak: "break-word" }}
-                              >
-                                {reference}
-                              </Link>
-                            </Box>
-                          )
-                        )}
-                      </Box>
-                    ) : (
-                      t("common:na")
-                    )
-                  ) : keyword === "considerations" ? (
-                    selectedMap[keyword] ? (
-                      <Box sx={{ marginTop: -1.5 }}>
-                        <ReactMarkdown
-                          components={{
-                            p: ({ children }) => (
-                              <Typography
-                                variant="body2"
-                                component="div"
-                                sx={{ mb: 2 }} // Added margin bottom for paragraph spacing
-                              >
-                                {children}
-                              </Typography>
-                            ),
-                            ol: ({ children }) => (
-                              <ol style={{ paddingLeft: 0 }}>{children}</ol>
-                            ),
-                            ul: ({ children }) => (
-                              <ul style={{ paddingLeft: 20 }}>{children}</ul>
-                            ),
-                          }}
+                  <Box>
+                    {selectedMap.references.map((reference, index) => (
+                      <Box
+                        key={index}
+                        sx={{
+                          mb: index < selectedMap.references.length - 1 ? 1 : 0,
+                        }}
+                      >
+                        <Link
+                          href={reference}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          sx={{ wordBreak: "break-word" }}
                         >
-                          {selectedMap[keyword]}
-                        </ReactMarkdown>
+                          {reference}
+                        </Link>
                       </Box>
-                    ) : (
-                      t("common:na")
-                    )
-                  ) : (
-                    selectedMap[keyword] ?? t("common:na")
-                  )
+                    ))}
+                  </Box>
                 }
               />
-            ))}
+            )}
+            {selectedMap.considerations && (
+              <DetailItem
+                label={t("territorialAnalysis:mapsInfoModal:considerations")}
+                typographyComponent="div"
+                value={
+                  <Box sx={{ marginTop: -1.5 }}>
+                    <ReactMarkdown
+                      components={{
+                        p: ({ children }) => (
+                          <Typography
+                            variant="body2"
+                            component="div"
+                            sx={{ mb: 2 }} // Added margin bottom for paragraph spacing
+                          >
+                            {children}
+                          </Typography>
+                        ),
+                        ol: ({ children }) => (
+                          <ol style={{ paddingLeft: 0 }}>{children}</ol>
+                        ),
+                        ul: ({ children }) => (
+                          <ul style={{ paddingLeft: 20 }}>{children}</ul>
+                        ),
+                      }}
+                    >
+                      {selectedMap.considerations}
+                    </ReactMarkdown>
+                  </Box>
+                }
+              />
+            )}
           </Box>
         )}
       </DialogContent>
@@ -225,8 +200,8 @@ const DetailItem: React.FC<DetailItemProps> = ({
   value,
   typographyComponent = "p",
 }) => (
-  // On a phone the label goes above its value: a quarter of the width cuts labels
-  // such as "Fecha del contenido" mid-word.
+  // On a phone the label goes above its value: a quarter of the width cuts long
+  // labels such as "Frecuencia de actualización" mid-word.
   <Grid container columnSpacing={2} rowSpacing={{ xs: 0.5, sm: 2 }}>
     <Grid size={{ xs: 12, sm: 3 }}>
       <Text variant="body2" bold sx={{ color: FLOW_COLORS.ink2 }}>

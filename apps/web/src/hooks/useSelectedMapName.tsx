@@ -1,6 +1,7 @@
 import { useContext, useMemo } from "react";
 import { DataContext } from "@/context/DataContext";
 import { useSearchParams } from "next/navigation";
+import { layerLabel } from "@/utils/layerLabel";
 
 export const useSelectedMap = () => {
   const {
@@ -17,9 +18,11 @@ export const useSelectedMap = () => {
     return {
       id: selectedMap?.id ?? null,
       name: selectedMap?.name ?? "",
-      alias: selectedMap?.alias ?? "",
+      alias: selectedMap ? layerLabel(selectedMap, "short") : "",
       baseline: selectedMap?.baseline ?? null,
       comparedAgainst: selectedMap?.comparedAgainst ?? null,
+      periodStart: selectedMap?.periodStart ?? null,
+      periodEnd: selectedMap?.periodEnd ?? null,
       version: selectedMap?.version ?? null,
     };
   }, [selectedMaps, searchParams]);
