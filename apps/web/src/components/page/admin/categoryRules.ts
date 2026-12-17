@@ -82,9 +82,9 @@ export const categoryLocks = (
 };
 
 /**
- * Why a control is locked, naming the layers (or how many) and what to do. `control`
- * picks the sentence: the same published layers block the switch and the polarity
- * for different reasons.
+ * Why a control is locked and what to do. `control` picks the sentence: the same
+ * published layers block the switch and the polarity for different reasons. Only some
+ * sentences name the layers (`{{layers}}`): a card names them once, in its own list.
  */
 export const describeLock = (
   lock: CategoryLock,

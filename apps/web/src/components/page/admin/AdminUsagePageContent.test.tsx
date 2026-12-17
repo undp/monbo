@@ -252,6 +252,35 @@ describe("AdminUsagePageContent", () => {
     expect(tile("Sessions").getByText("0")).toBeTruthy();
   });
 
+  describe("weekly trend definitions", () => {
+    const definitions = {
+      Sessions: "Browser tabs that used Monbo that week. The same person in two tabs counts twice.",
+      Analyses:
+        "Territorial analyses that finished. One session can run several, so there can be more analyses than sessions.",
+      "Reports downloaded":
+        "Report downloads, as one PDF or as a ZIP. Each download counts once.",
+    };
+    const expectDefinitions = async () => {
+      const weekly = within(await screen.findByRole("region", { name: "Weekly trend" }));
+      const terms = weekly.getAllByRole("term").map((term) => term.textContent);
+      expect(terms).toEqual(Object.keys(definitions));
+      expect(weekly.getAllByRole("definition").map((item) => item.textContent)).toEqual(
+        Object.values(definitions)
+      );
+    };
+
+    it("defines sessions, analyses and reports downloaded beside the chart", async () => {
+      await renderPage();
+      await expectDefinitions();
+    });
+
+    it("defines them also when the range has no events", async () => {
+      vi.mocked(getAdminUsage).mockResolvedValue(report({ totals: block(), byCountry: [], weekly: [] }));
+      await renderPage();
+      await expectDefinitions();
+    });
+  });
+
   it("says when the server has no usage metrics", async () => {
     vi.mocked(getAdminUsage).mockRejectedValue(new AdminApiError(503, "not configured"));
     await renderPage();

@@ -8,6 +8,7 @@ import {
   isAmbiguousNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
+import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -449,10 +450,10 @@ export interface SheetData {
  * This function:
  * - Creates a new Excel workbook using ExcelJS
  * - For each sheet:
- *   - Sets consistent column widths (30 for first 20 columns)
+ *   - Gives every column the same width (37)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
- *   - Makes first two rows bold
+ *   - Styles every cell in Monbo's Excel look
  * - Configures text wrapping and vertical alignment for all cells
  * - Adjusts row heights based on content (taller for wrapped text)
  *
@@ -471,12 +472,13 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
   Object.entries(data).forEach(([sheetName, sheetData]) => {
     const worksheet = workbook.addWorksheet(sheetName);
 
-    // Set column widths for first 20 columns
-    worksheet.columns = Array(20)
-      .fill(null)
-      .map(() => ({
-        width: 30,
-      }));
+    // The widest row: rows 1 and 3 are shorter than row 2 when the download adds
+    // a column per layer.
+    const width = sheetData.rows.reduce(
+      (wide, row) => Math.max(wide, row.length),
+      0
+    );
+    worksheet.columns = Array.from({ length: width }, () => ({ width: 37 }));
 
     // Add rows
     sheetData.rows.forEach((row, idx) => {
@@ -512,21 +514,17 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
       });
     }
 
-    // Apply bold formatting AFTER all rows are created and merged
-    // This ensures it doesn't get overwritten by any other operations
-    for (let rowIndex = 1; rowIndex <= 2; rowIndex++) {
-      const row = worksheet.getRow(rowIndex);
-      row.eachCell({ includeEmpty: true }, (cell) => {
-        // Create a completely new font object
-        cell.font = {
-          bold: true,
-          name: "Calibri",
-          size: 12,
-          color: { argb: "000000" },
-        };
-      });
-      row.commit();
-    }
+    // The look goes on AFTER the rows are created and merged, so no other operation
+    // overwrites it. It spans the widest row, so the short rows' last cells get it too.
+    sheetData.rows.forEach((_, idx) => {
+      for (let col = 1; col <= width; col++) {
+        styleSheetCell(worksheet.getCell(idx + 1, col), idx + 1);
+      }
+      if (idx < TEMPLATE_ROW_HEIGHTS.length) {
+        worksheet.getRow(idx + 1).height = TEMPLATE_ROW_HEIGHTS[idx];
+      }
+      worksheet.getRow(idx + 1).commit();
+    });
   });
 
   // Write to buffer and download

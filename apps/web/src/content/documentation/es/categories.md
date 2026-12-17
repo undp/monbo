@@ -8,8 +8,13 @@
 
 Cada categoría tiene nombre, ícono, color, umbral y los textos de sus dos resultados, y marca una de dos cosas:
 
-- **Lo que se debe evitar** (pérdida de bosque, áreas protegidas): la observación es el porcentaje de la parcela que coincide con la capa.
-- **Lo permitido** (frontera agrícola): la observación es lo que queda fuera, pero siempre se muestra la parte dentro.
+| La categoría marca… | Lo que se debe evitar | Lo permitido |
+| --- | --- | --- |
+| Ejemplos | Pérdida de bosque, áreas protegidas | Frontera agrícola |
+| Qué es una observación | La parte de la parcela dentro de la capa | La parte de la parcela fuera de la capa |
+| Qué porcentaje se muestra | La parte dentro | La parte dentro |
+
+Por ejemplo, una parcela tiene un 80% dentro de la frontera agrícola. Monbo muestra ese **80%**; la observación es el **20%** que queda fuera. Con un umbral de 0%, la parcela tiene observaciones.
 
 ### ¿Cuándo una parcela tiene observaciones?
 

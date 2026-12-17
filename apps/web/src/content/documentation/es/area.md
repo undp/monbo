@@ -1,18 +1,18 @@
 ## Superficie de las parcelas
 
 :::summary
-- La superficie de un polígono se **calcula** a partir de sus coordenadas, sobre la forma real de la Tierra.
-- Un punto usa la **superficie declarada**.
+- La superficie de una parcela se **calcula** a partir de las coordenadas de su borde, sobre la forma real de la Tierra.
+- Si la parcela es un punto, se usa la **superficie declarada**.
 - Es la superficie en hectáreas de las tablas y del reporte, y con ella se miden los traslapes.
 :::
 
-### ¿Cómo se calcula la superficie de un polígono?
+### ¿Cómo se calcula la superficie de una parcela?
 
 A partir de sus coordenadas, no de la superficie declarada. Se mide sobre el **elipsoide terrestre** (WGS84, el modelo de la Tierra del GPS), sin pasar por un mapa plano, que deformaría las superficies según la zona. El cálculo suma, por cada lado del borde, la superficie entre ese lado y el ecuador: la misma idea que la fórmula de Gauss (ver [Cómo calculamos](#calculation)), sobre la Tierra curva.
 
 Se **restan los huecos** y se **suman las partes**: una parcela de 10 ha con una laguna de 1 ha mide 9 ha.
 
-### ¿Y la superficie de un punto?
+### ¿Y si la parcela es un punto?
 
 Usa la **superficie declarada** (ver [Carga de las parcelas](#upload)). Para los traslapes y el análisis territorial se trata como un **círculo** con esa superficie: un punto de 1 ha recibe un radio de unos 56 m.
 

@@ -32,6 +32,7 @@ import { DrawingCoordinates } from "./DrawingCoordinates";
 import { DrawingMap, DrawingMapProps } from "./DrawingMap";
 import { DrawingToolbar } from "./DrawingToolbar";
 import { HowToDraw } from "./HowToDraw";
+import { MyLocationButton, MyLocationNotice } from "./MyLocation";
 import { ManualFarmFields } from "./ManualFarmFields";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
 import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
@@ -46,6 +47,7 @@ import {
 import { FONT_SIZE } from "@/config/typeScale";
 import { useFarmDrawing } from "./useFarmDrawing";
 import { useManualFarmForm } from "./useManualFarmForm";
+import { useMyLocation } from "./useMyLocation";
 
 interface ManualFarmModalProps {
   open: boolean;
@@ -59,6 +61,9 @@ interface ManualFarmModalProps {
   // A validated row
   onSave: (row: FarmRow) => void;
 }
+
+// A good fix doesn't zoom closer than 300 m across, about the "Go" zoom
+const MIN_LOCATION_RADIUS = 150;
 
 // The API's default for a point without an area (FarmDefaults.DEFAULT_POINT_AREA_HECTARES):
 // the circle shows it until the field has a valid area
@@ -147,6 +152,18 @@ const ManualFarmModalContent: React.FC<
   const [howToOpen, setHowToOpen] = useState(false);
   const [focus, setFocus] = useState<DrawingMapProps["focus"]>(null);
   const { drawing, polygon } = farm;
+  const myLocation = useMyLocation();
+  const location =
+    myLocation.state.status === "found" ? myLocation.state.location : null;
+  // The position only moves the map: it never touches the drawing
+  const goToMyLocation = () =>
+    myLocation.locate(({ center, accuracy }) => {
+      const bounds = drawingBounds(
+        { type: "point", center },
+        Math.max(accuracy, MIN_LOCATION_RADIUS)
+      );
+      if (bounds) setFocus({ key: Date.now(), bounds });
+    });
 
   const area = parseLocaleNumber(form.values.area.trim(), language);
   const radius = areaToRadius(
@@ -242,6 +259,7 @@ const ManualFarmModalContent: React.FC<
                   initialBounds={initialBounds}
                   references={references}
                   focus={focus}
+                  location={location}
                   onMapClick={farm.onMapClick}
                   onVertexClick={farm.onVertexClick}
                   onVertexRightClick={farm.removeVertex}
@@ -249,7 +267,14 @@ const ManualFarmModalContent: React.FC<
                   onPointMove={farm.movePoint}
                 />
               )}
+              {mapReady && (
+                <MyLocationButton
+                  state={myLocation.state}
+                  onClick={goToMyLocation}
+                />
+              )}
             </Box>
+            <MyLocationNotice state={myLocation.state} />
             <Box
               sx={{
                 display: "flex",
