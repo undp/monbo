@@ -983,7 +983,7 @@ describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
     const headers = Array.from({ length: 27 }, (_, idx) => `Columna ${idx + 1}`);
     const sheet = await readStyled({ rows: [[], headers, []], merges: [] });
     for (let col = 1; col <= headers.length; col++) {
-      expect(sheet.getColumn(col).width, `column ${col}`).toBe(30);
+      expect(sheet.getColumn(col).width, `column ${col}`).toBe(37);
     }
   });
 

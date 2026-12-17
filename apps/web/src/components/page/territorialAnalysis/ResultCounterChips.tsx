@@ -58,7 +58,7 @@ export const ResultCounterChips: React.FC<ResultCounterChipsProps> = ({
     >
       {(["ok", "flagged"] as const).map((resultClass) => {
         const Icon = CLASS_ICONS[resultClass];
-        const value = formatNumber(counts[resultClass], 0);
+        const value = formatNumber(counts[resultClass], 0, i18n.language);
         return (
           <Tooltip
             key={resultClass}
@@ -87,7 +87,7 @@ export const ResultCounterChips: React.FC<ResultCounterChipsProps> = ({
       {counts.unknown > 0 && (
         <Chip
           label={t("territorialAnalysis:results.noDataCount", {
-            value: formatNumber(counts.unknown, 0),
+            value: formatNumber(counts.unknown, 0, i18n.language),
           })}
           sx={NO_DATA_COLORS}
           size="small"

@@ -56,6 +56,16 @@ describe("ResultCounterChips", () => {
     expect(screen.getByText("2 no data")).toBeTruthy();
   });
 
+  it.each([
+    ["es", "1.234", "2.345", "3.456 sin dato"],
+    ["en", "1,234", "2,345", "3,456 no data"],
+  ] as const)("groups the thousands as the %s interface does", async (locale, ok, flagged, unknown) => {
+    await renderChips({ ok: 1234, flagged: 2345, unknown: 3456 }, { locale });
+    expect(screen.getByText(ok)).toBeTruthy();
+    expect(screen.getByText(flagged)).toBeTruthy();
+    expect(screen.getByText(unknown)).toBeTruthy();
+  });
+
   it("shows a red zero when no farm is flagged", async () => {
     await renderChips({ ok: 12, flagged: 0, unknown: 0 });
     expect(style(screen.getByText("0")).color).not.toBe(style(screen.getByText("12")).color);

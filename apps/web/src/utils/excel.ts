@@ -453,7 +453,7 @@ const hasText = (value: SheetData["rows"][number][number] | undefined) =>
  * This function:
  * - Creates a new Excel workbook using ExcelJS
  * - For each sheet:
- *   - Gives every column the same width (30)
+ *   - Gives every column the same width (37)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
  *   - Styles every cell in Monbo's Excel look
@@ -481,7 +481,7 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
       (wide, row) => Math.max(wide, row.length),
       0
     );
-    worksheet.columns = Array.from({ length: width }, () => ({ width: 30 }));
+    worksheet.columns = Array.from({ length: width }, () => ({ width: 37 }));
 
     // Add rows
     sheetData.rows.forEach((row, idx) => {
