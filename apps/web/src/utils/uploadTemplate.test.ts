@@ -309,6 +309,25 @@ describe.each(LOCALES)("the %s upload template's look", (locale) => {
     }
   );
 
+  it("widens only the columns whose header doesn't fit in two lines", async () => {
+    const widthsWith = async (length: number) => {
+      const label = "Certificadora ".repeat(5).slice(0, length);
+      const { columns, sheet } = await styledSheet(
+        withCustom(rfa({ label: { es: label, en: label } })),
+        "coordinates",
+        locale
+      );
+      return Object.fromEntries(
+        columns.map((column, idx) => [column.key, sheet.getColumn(idx + 1).width])
+      );
+    };
+    const long = await widthsWith(60);
+    expect(long.rfa).toBe(42);
+    expect(long).toMatchObject({ id: 21, producerName: 24, farmCoordinates: 36 });
+    expect((await widthsWith(31)).rfa).toBe(42);
+    expect((await widthsWith(30)).rfa).toBe(24);
+  });
+
   it.each(VARIANTS)(
     "borders every column of the %s template on rows 1, 4 and the last",
     async (variant) => {

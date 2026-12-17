@@ -123,6 +123,15 @@ const WIDE_COLUMNS: Record<string, number> = {
   id: 21,
 };
 const DEFAULT_COLUMN_WIDTH = 24;
+// Row 2 shows two lines. A field's name can have 60 characters, and over 30 it may
+// not fit in two at the default width.
+const LONG_HEADER_LENGTH = 30;
+const LONG_HEADER_WIDTH = 42;
+
+const columnWidth = ({ key, header }: TemplateColumnSpec): number =>
+  header.length > LONG_HEADER_LENGTH
+    ? LONG_HEADER_WIDTH
+    : (WIDE_COLUMNS[key] ?? DEFAULT_COLUMN_WIDTH);
 
 /** One cell of a row below the template's example row. */
 export type TemplateCell = string | number | null;
@@ -152,8 +161,7 @@ export const buildUploadTemplate = async (
   });
 
   columns.forEach((column, idx) => {
-    sheet.getColumn(idx + 1).width =
-      WIDE_COLUMNS[column.key] ?? DEFAULT_COLUMN_WIDTH;
+    sheet.getColumn(idx + 1).width = columnWidth(column);
 
     for (let row = 1; row <= TEMPLATE_LAST_ROW; row++) {
       const cell = sheet.getCell(row, idx + 1);
