@@ -67,6 +67,12 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
   page, and "Pidieron un reporte" means that the session reached the report. Until
   December 2026 the preview waited for a click: don't compare those two figures across
   that change. A report downloaded is a PDF or a ZIP, never the GeoJSON.
+- **More analyses than sessions is not an error.** A session is a browser tab, counted
+  once per week however much it does (the same person in two tabs counts twice), while
+  every analysis that succeeds counts, and so does every report download. The Usage
+  page's "Tendencia semanal" card defines its three figures this way above the chart,
+  also when the chart has no data (`admin:usage:weekly:definitions`). The usage PDF
+  doesn't carry them.
 - **Backup:** it is on the share, so it is in the share's snapshots (and in the daily
   backup, where `share_backup_enabled` is on). The API also writes every event to
   stdout, so Log Analytics keeps a copy for its retention (30 days by default).
@@ -637,11 +643,28 @@ types: a `references` link that isn't http(s) is not caught here.
 
 **The admin UI explains these rules before the admin hits them.** On the Categories
 page and in the category editor (`/admin/categories/new` and
-`/admin/categories/<id>`, a page of its own), a control that a rule blocks (the enable switch, the
-polarity, "layers compare two years", a published layer's category in the layer
-form) is locked and says why, naming the layers to hide first. The polarity has no
-default: a new category can't be saved until the admin chooses it, and the editor's
-preview, beside the form, classifies two example polygons with the app's own classifier, so it shows
+`/admin/categories/<id>`, a page of its own), a control that a rule blocks is locked,
+with a text beside it:
+
+- **On a category's card**, the enable switch and the trash icon. The card names each
+  layer once, published and hidden apart ("2 capas publicadas: A, B · 1 capa oculta:
+  C"; a group whose names didn't load shows only its count), so the locks' texts only
+  say what to do: hide the published layers, or move or delete the category's layers.
+  One "Ir a capas" link to the layers page follows them.
+- **In the category editor**, the polarity and "layers compare two years". Both texts
+  name the layers, because the editor lists them nowhere else. The polarity's also says
+  what the change would do (a farm with findings today could come out without them, and
+  the other way round) and has the "Ir a capas" link. With unsaved changes the link
+  asks first ("¿Salir sin guardar?"), unless it is opened in another tab. No other way
+  out of the editor asks: "Cancelar", the way back and the sidebar drop the changes.
+- **In the layer form**, a published layer's category: hide the layer first.
+
+The link is `AdminLayersLink.tsx`, and the texts are `admin:categories:locks`
+(`describeLock` in `categoryRules.ts`). The link opens in the same tab because the
+admin session lives in the tab's `sessionStorage`.
+
+The polarity has no default: a new category can't be saved until the admin chooses it,
+and the editor's preview, beside the form, classifies two example polygons with the app's own classifier, so it shows
 which polygon gets the observation. The editor states the polarity, the threshold and
 the result texts in terms of the raster: under `avoid` the finding is the farm's part
 on `1` pixels, under `required` its part on `0` pixels, nodata and the area outside
@@ -1695,17 +1718,21 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   «Núcleo», «Predefinido» and «Nuevo»; what each allows didn't change (`fieldRules.ts`).
 - One row per field, in order: its label in the admin's language, its kind («Fijo»,
   «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
-  up and down arrows, switches for enabled, required and in the report, a pencil icon
-  to edit the field and, on a custom field's row only, a trash icon to delete it. An
-  arrow moves the field one place and sends the whole order. Each icon is named, as
+  up and down arrows, switches for enabled, required and in the report (text on a fixed
+  field, see below), a pencil icon to edit the field and, on a custom field's row only,
+  a trash icon to delete it. An arrow moves the field one place and sends the whole order. Each icon is named, as
   its accessible name and its tooltip, by the action and the field ("Edit
   Certificación RFA", "Delete Certificación RFA").
+- A fixed (core) field has no switches, because its state never changes: its row says it
+  as text, «Siempre activo · Obligatorio · En el reporte», or «Opcional» in the middle
+  for a field the app doesn't require, such as the ID. It reads the same when the fields
+  file can't be read.
 - A disabled field shows a red warning chip «No activo» / «Not active» next to its
   label.
 - A control that can't be used says why in its tooltip, never as text in the row, and
   the reason is also its accessible description (`aria-describedby` to a hidden
   span), so a screen reader hears it while the control keeps its name: a core field's
-  switches and pencil («La app necesita este campo: sólo puedes cambiar su
+  pencil («La app necesita este campo: sólo puedes cambiar su
   posición.»), the required and report switches of a disabled field («Activa el campo
   para cambiar esto.») and the pencil of `documents` («Los nombres de sus columnas son
   fijos: no se puede editar.»). The pencil uses the `disabledReason` of

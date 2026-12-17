@@ -371,6 +371,20 @@ describe("MapView", () => {
     expect(mapProps.current?.layerOpacity).toBe(0.8);
   });
 
+  it("shows the opacity's name and percentage as text, and reads the percentage as its value", async () => {
+    await renderMapView();
+    const slider = screen.getByRole("slider", { name: "Opacidad de la capa" });
+    const legend = () => screen.getByText("Opacidad de la capa").parentElement;
+
+    expect(legend()?.textContent).toBe("Opacidad de la capa: 50%");
+    expect(slider.getAttribute("aria-valuetext")).toBe("50%");
+
+    fireEvent.change(slider, { target: { value: 0.8 } });
+
+    expect(legend()?.textContent).toBe("Opacidad de la capa: 80%");
+    expect(slider.getAttribute("aria-valuetext")).toBe("80%");
+  });
+
   it("shows the chosen farm's detail in the side panel until it is closed", async () => {
     await renderMapView();
     const list = screen.getByRole("radiogroup", { name: "Polígonos" });
