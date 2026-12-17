@@ -432,17 +432,17 @@ When the farms of a source can't be read, or the upload is rejected, the errors 
 - the upload method: `excel`, `geoFile`, `geoFileWithExcel` or `manual`;
 - the file's name, null for a manual farm. A geo file joined to an Excel SHALL name the geo file.
 
-The web SHALL send each farm's origin. It SHALL show it as Origen in the results: the file's name, or "Dibujo" for a manual farm. The upload list SHALL NOT show it as a column: each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
+The web SHALL send each farm's origin. Neither the upload list nor the validation results SHALL show it as a column: in the upload list, each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
 
 #### Scenario: The origin comes back from the parser
 
 - **WHEN** the web sends a farm with `origin` `{"method": "geoFile", "fileName": "fincas.kml"}`
-- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen in the results reads "fincas.kml"
+- **THEN** `/farms/parse` returns that farm with the same `origin`
 
 #### Scenario: A client that doesn't send it
 
 - **WHEN** a farm is sent without `origin`
-- **THEN** it is parsed as before, with `origin` null, and its Origen shows "—"
+- **THEN** it is parsed as before, with `origin` null
 
 #### Scenario: The upload list
 

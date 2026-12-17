@@ -11,7 +11,7 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import { categoryRule, groupFarmsByResult } from "./layerResults";
-import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
+import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { layerResult } from "./layerCategories";
 import { layerResultText } from "./resultLabels";
@@ -180,7 +180,7 @@ describe("one classification across helpers", () => {
       ({ value }) => layerResult(value, category, t, "es", null).label
     );
 
-    const { result } = await renderHookWithData(() => useNoObservationsCountByMap(), {
+    const { result } = await renderHookWithData(() => useResultCountsByMap(), {
       context: makeDataContext({
         farmsData: farms,
         territorialAnalysisParams: {
@@ -196,7 +196,7 @@ describe("one classification across helpers", () => {
 
     expect(mapGroups.ok).toHaveLength(3);
     // The counter reads the same grouping
-    expect(result.current[0].count).toBe(mapGroups.ok.length);
+    expect(result.current[0].counts?.ok).toBe(mapGroups.ok.length);
     expect(
       tableCells.filter((text) => text === "Libre de deforestación")
     ).toHaveLength(3);

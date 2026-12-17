@@ -104,7 +104,7 @@
     "resultsTitle": "Resultados por categoría",
     "finding": "Hallazgo",
     "shareInside": "Dentro de la capa",
-    "comment": "Comentario",
+    "comment": "Justificación",
     "categoriesWithoutFindings_one": "{{ok}} de {{count}} categoría sin observaciones",
     "categoriesWithoutFindings_other": "{{ok}} de {{count}} categorías sin observaciones",
     "document": "Documento {{number}}",

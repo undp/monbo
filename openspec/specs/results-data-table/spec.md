@@ -155,7 +155,7 @@ the footer SHALL sit after the last row, so no row stays hidden behind it.
 
 - **WHEN** the stage 2 results hold enough farms to scroll, at 1440 × 900, and the page is not
   scrolled
-- **THEN** the "Total sin observaciones" row is white with a line above it, and no text of the rows
+- **THEN** the "Total" row is white with a line above it, and no text of the rows
   behind it shows through
 
 #### Scenario: The end of the table

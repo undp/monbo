@@ -473,36 +473,36 @@ describe("a farm's result comment", () => {
     const pages = pagesText(await renderReport({ comments: { F02: comment } }));
     const sheet = sheetOf(pages, "F02");
 
-    expect(sheet).toContain("Comentario");
+    expect(sheet).toContain("Justificación");
     expect(sheet).toContain("Renovación del cafetal en 2022.");
     expect(sheet).toContain("Acta adjunta.");
-    expect(sheet.indexOf("Comentario")).toBeGreaterThan(
+    expect(sheet.indexOf("Justificación")).toBeGreaterThan(
       sheet.indexOf("categorías sin observaciones")
     );
     expect(sheet.indexOf("Acta adjunta.")).toBeGreaterThan(
-      sheet.indexOf("Comentario")
+      sheet.indexOf("Justificación")
     );
   });
 
-  it("is titled Comment in English and the text stays as written", async () => {
+  it("is titled Justification in English and the text stays as written", async () => {
     const pages = pagesText(
       await renderReport({ locale: "en", comments: { F02: comment } })
     );
     const sheet = sheetOf(pages, "F02");
 
-    expect(sheet).toContain("Comment");
-    expect(sheet).not.toContain("Comentario");
+    expect(sheet).toContain("Justification");
+    expect(sheet).not.toContain("Justificación");
     expect(sheet).toContain("Renovación del cafetal en 2022.");
   });
 
   it("prints only on its own farm's sheet, and nothing for a farm without one", async () => {
     const pages = pagesText(await renderReport({ comments: { F02: comment } }));
 
-    expect(sheetOf(pages, "F01")).not.toContain("Comentario");
-    expect(sheetOf(pages, "F03")).not.toContain("Comentario");
+    expect(sheetOf(pages, "F01")).not.toContain("Justificación");
+    expect(sheetOf(pages, "F03")).not.toContain("Justificación");
     expect(pages.filter((page) => page.includes("Acta adjunta."))).toHaveLength(1);
     const clean = pagesText(await renderReport());
-    expect(clean.some((page) => page.includes("Comentario"))).toBe(false);
+    expect(clean.some((page) => page.includes("Justificación"))).toBe(false);
   });
 
   it("prints a 500-character comment whole", async () => {

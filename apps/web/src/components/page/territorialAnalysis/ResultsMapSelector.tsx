@@ -6,8 +6,8 @@ import { Box } from "@mui/material";
 import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "@/components/reusable/Text";
-import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
-import { NoObservationsCounterChip } from "@/components/page/territorialAnalysis/NoObservationsCounterChip";
+import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
+import { ResultCounterChips } from "@/components/page/territorialAnalysis/ResultCounterChips";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import { layerLabel } from "@/utils/layerLabel";
 import { groupLayersByCategory } from "@/utils/layerResults";
@@ -22,8 +22,7 @@ export const ResultsMapSelector: React.FC = () => {
     availableCategories,
   } = useContext(DataContext);
 
-  const noObservationsCountByMap =
-    useNoObservationsCountByMap();
+  const resultCountsByMap = useResultCountsByMap();
 
   const options = useMemo(
     () =>
@@ -68,7 +67,7 @@ export const ResultsMapSelector: React.FC = () => {
         minWidth: 210,
       }}
       renderOption={(option) => {
-        const counter = noObservationsCountByMap.find(
+        const counter = resultCountsByMap.find(
           (item) => item.mapId === Number(option.value)
         );
 
@@ -81,8 +80,8 @@ export const ResultsMapSelector: React.FC = () => {
             }}
           >
             <Text>{option.label}</Text>
-            <NoObservationsCounterChip
-              count={counter?.count ?? null}
+            <ResultCounterChips
+              counts={counter?.counts ?? null}
               category={counter?.category ?? null}
               sx={{
                 marginLeft: 2,

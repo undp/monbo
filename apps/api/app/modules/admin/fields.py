@@ -129,7 +129,7 @@ GEOJSON_EXPORT_PROPERTIES: tuple[str, ...] = (
 )
 # The results comment column of the exports (`common:layerResults:commentHeader`,
 # es and en, written by `utils/resultsExport.ts` and `utils/geojson.ts`).
-RESULT_COMMENT_HEADERS: tuple[str, str] = ("Comentario", "Comment")
+RESULT_COMMENT_HEADERS: tuple[str, str] = ("Justificación", "Justification")
 # The columns the stage-1 validation Excel export adds after the template's
 # (`buildPolygonValidationSheets` in the web's `utils/resultsExport.ts`): column ->
 # (es, en). Each one is written as one header of two lines.
