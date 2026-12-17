@@ -121,7 +121,9 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
+On a phone (a page under 600 px wide) drawing on the map SHALL come first and the other three SHALL follow it in the same order: no method SHALL be hidden.
+
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time: until the user chooses one, the first one shown, which is the Excel template, or drawing on the map on a phone. A method the user chose SHALL stay selected when the page's width changes. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
 
 A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
@@ -184,6 +186,16 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 
 - **WHEN** the user opens the upload step
 - **THEN** "Plantilla Excel" has a blue border, a blue tint and a check, and the other three methods are white with a neutral border and their usual colors
+
+#### Scenario: On a phone
+
+- **WHEN** the user opens the upload step on a 390 px wide screen
+- **THEN** "Dibujar en el mapa" is the first method and the selected one, the panel shows its steps and "Abrir mapa", and "Plantilla Excel", "Archivo geográfico" and "Archivo geográfico + Excel" follow it
+
+#### Scenario: A chosen method survives a rotation
+
+- **WHEN** the user chooses "Archivo geográfico" on a phone and turns it, so the page is 844 px wide
+- **THEN** "Archivo geográfico" is still the selected method
 
 ### Requirement: Option 3 has its own Excel template
 
@@ -420,17 +432,17 @@ When the farms of a source can't be read, or the upload is rejected, the errors 
 - the upload method: `excel`, `geoFile`, `geoFileWithExcel` or `manual`;
 - the file's name, null for a manual farm. A geo file joined to an Excel SHALL name the geo file.
 
-The web SHALL send each farm's origin. It SHALL show it as Origen in the results: the file's name, or "Dibujo" for a manual farm. The upload list SHALL NOT show it as a column: each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
+The web SHALL send each farm's origin. Neither the upload list nor the validation results SHALL show it as a column: in the upload list, each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
 
 #### Scenario: The origin comes back from the parser
 
 - **WHEN** the web sends a farm with `origin` `{"method": "geoFile", "fileName": "fincas.kml"}`
-- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen in the results reads "fincas.kml"
+- **THEN** `/farms/parse` returns that farm with the same `origin`
 
 #### Scenario: A client that doesn't send it
 
 - **WHEN** a farm is sent without `origin`
-- **THEN** it is parsed as before, with `origin` null, and its Origen shows "—"
+- **THEN** it is parsed as before, with `origin` null
 
 #### Scenario: The upload list
 
@@ -1027,7 +1039,7 @@ SHALL be exposed to assistive technology as a radio group named by the section's
 tienes tus polígonos o puntos?"), each method a radio button checked when it is the selected one.
 Only the selected method SHALL be in the page's tab order. With the focus on a method, the right
 and down arrow keys SHALL select and focus the next method, and the left and up arrow keys the
-previous one, wrapping from the last to the first and back. Clicking a method or pressing Space on
+previous one, in the order the methods are shown, wrapping from the last to the first and back. Clicking a method or pressing Space on
 it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 #### Scenario: Assistive technology
@@ -1050,6 +1062,11 @@ it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 - **WHEN** the user tabs into the methods
 - **THEN** the focus lands on the selected method, and the next Tab leaves the group
+
+#### Scenario: Arrow keys on a phone
+
+- **WHEN** the page is 390 px wide, the focus is on "Dibujar en el mapa" and the user presses the right arrow
+- **THEN** "Plantilla Excel" is selected and focused
 
 ### Requirement: A drop shows what it added
 

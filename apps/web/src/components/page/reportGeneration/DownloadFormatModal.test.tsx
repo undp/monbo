@@ -285,7 +285,7 @@ describe("DownloadFormatModal", () => {
     fireEvent.click(button("Descargar"));
 
     const [geoJson] = saveGeoJson.mock.calls[0];
-    expect(geoJson.features[0].properties.Comentario).toBe("Acta reservada");
-    expect(geoJson.features[1].properties).not.toHaveProperty("Comentario");
+    expect(geoJson.features[0].properties.Justificación).toBe("Acta reservada");
+    expect(geoJson.features[1].properties).not.toHaveProperty("Justificación");
   });
 });

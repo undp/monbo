@@ -7,7 +7,9 @@
 :::
 
 :::details[More detail: what the report proves for the EUDR]
-Regulation (EU) 2023/1115 ([consolidated text](https://eur-lex.europa.eu/eli/reg/2023/1115/2026-09-18)). The operator submits the due diligence statement and answers for it: the report is information the operator can use in that work.
+Articles checked against the [consolidated text](https://eur-lex.europa.eu/eli/reg/2023/1115/2026-09-18) of Regulation (EU) 2023/1115 in force on September 18, 2026.
+
+The operator submits the due diligence statement and answers for it: the report is information the operator can use in that work.
 
 **It gives**
 

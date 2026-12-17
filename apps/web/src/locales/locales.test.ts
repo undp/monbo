@@ -67,6 +67,20 @@ describe("translations", () => {
     expect(offending).toEqual([]);
   });
 
+  it.each(["common", "polygonValidation", "reportGeneration", "territorialAnalysis"])(
+    "%s calls the user's text on a result a justification, never a comment",
+    (namespace) => {
+      const offending = (["es", "en"] as const).flatMap((language) =>
+        flattenValues(readNamespace(language, namespace))
+          .filter(([, value]) =>
+            language === "es" ? /comentario/i.test(value) : /\bcomments?\b/i.test(value)
+          )
+          .map(([key]) => `${language}/${namespace}: ${key}`)
+      );
+      expect(offending).toEqual([]);
+    }
+  );
+
   it("keeps 'farm' in the English manual form", () => {
     expect(readNamespace("en", "manualFarm")).toMatchObject({
       addTitle: "Add a farm manually",

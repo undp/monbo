@@ -17,13 +17,13 @@ describe("ResultCommentCell", () => {
   it("names the add button with the polygon id as written", async () => {
     await renderCell(undefined);
 
-    expect(screen.getByRole("button", { name: "Agregar comentario al polígono A&B" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Agregar justificación al polígono A&B" })).toBeTruthy();
   });
 
   it("names the edit button with the polygon id as written", async () => {
     await renderCell("Nota");
 
-    expect(screen.getByRole("button", { name: "Editar comentario del polígono A&B" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Editar justificación del polígono A&B" })).toBeTruthy();
   });
 
   it.each([

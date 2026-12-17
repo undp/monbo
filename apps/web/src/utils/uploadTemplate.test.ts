@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { MONBO_COLORS } from "@/config/colors";
+import { argb } from "./excelLook";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { readTemplateFixture } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
@@ -232,4 +235,114 @@ describe("uploadTemplateFileName", () => {
       "m1-upload-file-template-cr-en.xlsx"
     );
   });
+});
+
+const styledSheet = async (
+  list: UploadField[],
+  variant: TemplateVariant,
+  locale: TestLocale
+) => {
+  const { t } = await createTestI18n(locale);
+  const columns = templateColumns(list, variant, t, locale);
+  const blob = await buildUploadTemplate(columns, t, locale);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await blob.arrayBuffer());
+  return { columns, sheet: workbook.worksheets[0] };
+};
+
+const fillOf = (cell: ExcelJS.Cell) =>
+  (cell.fill as ExcelJS.FillPattern | undefined)?.fgColor?.argb;
+
+describe.each(LOCALES)("the %s upload template's look", (locale) => {
+  it.each(VARIANTS)("colors the %s template's rows 1 to 3", async (variant) => {
+    const { columns, sheet } = await styledSheet(fields, variant, locale);
+    columns.forEach((column, idx) => {
+      const [one, two, three] = [1, 2, 3].map((row) =>
+        sheet.getCell(row, idx + 1)
+      );
+      expect(one.value ?? null).toBe(column.mandatory ? MARK[locale] : null);
+      expect(fillOf(one), `row 1, ${column.key}`).toBe(argb(MONBO_COLORS.blue));
+      expect(one.font?.color?.argb).toBe(argb(MONBO_COLORS.white));
+      expect(fillOf(two)).toBe(argb(MONBO_COLORS.blueTint));
+      expect(two.font).toMatchObject({
+        bold: true,
+        color: { argb: argb(MONBO_COLORS.ink) },
+      });
+      expect(fillOf(three)).toBe(argb(MONBO_COLORS.pageBackground));
+      expect(three.font).toMatchObject({
+        italic: true,
+        color: { argb: argb(MONBO_COLORS.muted) },
+      });
+    });
+  });
+
+  it("marks a country's required custom field like the other mandatory columns", async () => {
+    const rfaAt = (required: boolean) =>
+      styledSheet(withCustom(rfa({ required })), "coordinates", locale).then(
+        ({ columns, sheet }) =>
+          sheet.getCell(
+            1,
+            columns.findIndex((column) => column.key === "rfa") + 1
+          )
+      );
+    const required = await rfaAt(true);
+    expect(required.value).toBe(MARK[locale]);
+    expect(fillOf(required)).toBe(argb(MONBO_COLORS.blue));
+    const optional = await rfaAt(false);
+    expect(optional.value ?? null).toBeNull();
+    expect(fillOf(optional)).toBe(argb(MONBO_COLORS.blue));
+  });
+
+  it.each(VARIANTS)(
+    "wraps the %s template's headers and aligns every example the same way",
+    async (variant) => {
+      const { columns, sheet } = await styledSheet(fields, variant, locale);
+      columns.forEach((column, idx) => {
+        for (const row of [2, 3]) {
+          const { alignment } = sheet.getCell(row, idx + 1);
+          expect(alignment, `row ${row}, ${column.key}`).toEqual({
+            vertical: "middle",
+            wrapText: true,
+          });
+        }
+      });
+    }
+  );
+
+  it("widens only the columns whose header doesn't fit in two lines", async () => {
+    const widthsWith = async (length: number) => {
+      const label = "Certificadora ".repeat(5).slice(0, length);
+      const { columns, sheet } = await styledSheet(
+        withCustom(rfa({ label: { es: label, en: label } })),
+        "coordinates",
+        locale
+      );
+      return Object.fromEntries(
+        columns.map((column, idx) => [column.key, sheet.getColumn(idx + 1).width])
+      );
+    };
+    const long = await widthsWith(60);
+    expect(long.rfa).toBe(42);
+    expect(long).toMatchObject({ id: 21, producerName: 24, farmCoordinates: 36 });
+    expect((await widthsWith(31)).rfa).toBe(42);
+    expect((await widthsWith(30)).rfa).toBe(24);
+  });
+
+  it.each(VARIANTS)(
+    "borders every column of the %s template on rows 1, 4 and the last",
+    async (variant) => {
+      const { columns, sheet } = await styledSheet(fields, variant, locale);
+      const line = { style: "thin", color: { argb: argb(MONBO_COLORS.fieldLine) } };
+      columns.forEach((_, idx) => {
+        for (const row of [1, 4, TEMPLATE_LAST_ROW]) {
+          expect(sheet.getCell(row, idx + 1).border).toEqual({
+            left: line,
+            right: line,
+            top: line,
+            bottom: line,
+          });
+        }
+      });
+    }
+  );
 });

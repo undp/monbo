@@ -35,7 +35,7 @@ Each loss pixel counts only by the part of it that lies inside the farm. If the 
      ```
 
    - The pieces of every loss pixel are added up. The farm's area is computed with the same formula, in the same CRS, and the sum is divided by it.
-   - The documentation page explains the formula to users, and works it out on the 300 m² piece of the example below, with corners (0, 0), (30, 0), (30, 5) and (0, 15). The farm's hectares are not computed with it (see `docs/polygon_area_calculation.md`).
+   - The methodology page explains the formula to users in one "More detail" block ("how the area of each piece is measured"), and works it out on the 300 m² piece of the example below, with corners (0, 0), (30, 0), (30, 5) and (0, 15). The farm's hectares are not computed with it (see `docs/polygon_area_calculation.md`).
 
 6. **Keep it in range.** The ratio is clamped to [0, 1], only to absorb floating-point error at the pixels' edges. A pixel can't add more than its part inside the farm, so the ratio can't exceed 1 otherwise.
 
@@ -50,6 +50,8 @@ A farm of 1 ha (10,000 m²) on a 30 m UTM layer (900 m² per pixel):
 |---|---|---|
 | Before October 2026 (whole pixels) | 3 × 900 / 10,000 | 27% |
 | Now (area inside the farm) | (1,800 + 300) / 10,000 | 21% |
+
+The methodology page shows the same farm, as a sum (900 + 900 + 300 = 2,100 m² of 10,000) next to a drawing to scale, `farm_percentage_example.svg` in `apps/web/public/images/documentation/`. The 300 m² piece in that drawing is the one `loss_pixel_partial.svg` and `gauss_area_formula.svg` measure in the "More detail" block. If the example's numbers change, change them here, in both languages of `calculation.md` and in the three drawings. `apps/web/src/utils/documentation.test.ts` checks the sum and measures the first drawing's shapes, but not the other two.
 
 ## Which farms are analysed
 

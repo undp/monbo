@@ -1,18 +1,18 @@
 ## Farm area
 
 :::summary
-- A polygon's area is **calculated** from its coordinates, on the Earth's real shape.
-- A point uses its **declared area**.
+- A farm's area is **calculated** from its boundary's coordinates, on the Earth's real shape.
+- If the farm is a point, its **declared area** is used.
 - It is the area in hectares shown in the tables and the report, and overlaps are measured with it.
 :::
 
-### How is a polygon's area calculated?
+### How is a farm's area calculated?
 
 From its coordinates, not from the declared area. It is measured on the **Earth's ellipsoid** (WGS84, the GPS model of the Earth), without a flat map, which would distort areas depending on the region. The calculation adds, for each edge of the boundary, the area between that edge and the equator: the same idea as Gauss's area formula (see [How we calculate](#calculation)), on the curved Earth.
 
 **Holes are subtracted** and **parts are added**: a 10 ha farm with a 1 ha lagoon measures 9 ha.
 
-### And a point's area?
+### And if the farm is a point?
 
 It uses the **declared area** (see [Farm upload](#upload)). For overlaps and the territorial analysis it is treated as a **circle** with that area: a 1 ha point gets a radius of about 56 m.
 

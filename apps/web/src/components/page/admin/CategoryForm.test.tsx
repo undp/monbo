@@ -11,6 +11,7 @@ import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
 import theme from "@/config/theme";
 import { focusByKeyboard } from "@/test/keyboardFocus";
 import { createTestI18n } from "@/test/i18n";
+import { router } from "@/test/navigation";
 import { CATEGORY_ICON_NAMES } from "@/components/reusable/LayerCategoryIcon";
 import { CategoryForm } from "./CategoryForm";
 import { CategoryPreview } from "./CategoryPreview";
@@ -244,6 +245,93 @@ describe("CategoryForm texts with ' and &", () => {
     layer.attributes.en = { ...layer.attributes.en!, alias: "R&D's layer" };
     await renderForm(category, { layers: [layer] });
     expect(screen.getByText(/while layers are published \(R&D's layer\)/)).toBeTruthy();
+  });
+
+  it("says what a polarity change would do to the findings and links to the layers", async () => {
+    const category = makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 });
+    await renderForm(category);
+    expect(
+      screen.getByText(
+        /IDEAM\): a farm that has findings today could come out without them, and the other way round\. Hide those layers in Layers and come back to this page\./
+      )
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to layers" }).getAttribute("href")).toBe(
+      "/en/admin/layers"
+    );
+  });
+
+  it("offers no link to the layers when no layer is published", async () => {
+    await renderForm(makeAdminCategory({ layerCount: 1, publishedLayerCount: 0 }), {
+      layers: [makeAdminLayer({ enabled: false })],
+    });
+    expect(screen.queryByRole("link", { name: "Go to layers" })).toBeNull();
+  });
+});
+
+describe("CategoryForm leaving for the layers", () => {
+  const published = () => makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 });
+  // Whether the link's own handler stopped the navigation; jsdom can't navigate.
+  const goToLayers = (init: MouseEventInit = {}) => {
+    let prevented = false;
+    const record = (event: Event) => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener("click", record, { once: true });
+    fireEvent.click(screen.getByRole("link", { name: "Go to layers" }), init);
+    return prevented;
+  };
+  const edit = {
+    "a text": () => type("No findings · ES *", "Otro texto"),
+    "an icon": () => fireEvent.click(screen.getByRole("button", { name: "Volcano" })),
+    "a color": () => fireEvent.click(screen.getByRole("button", { name: "Color #3949ab" })),
+  };
+
+  beforeEach(() => {
+    router.push.mockClear();
+  });
+
+  it.each(Object.keys(edit) as (keyof typeof edit)[])(
+    "asks before leaving after editing %s, and keeps editing on request",
+    async (kind) => {
+      await renderForm(published());
+      edit[kind]();
+      expect(goToLayers()).toBe(true);
+      const modal = within(await screen.findByRole("dialog", { name: "Leave without saving?" }));
+      expect(router.push).not.toHaveBeenCalled();
+      fireEvent.click(modal.getByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(router.push).not.toHaveBeenCalled();
+      expect(updateAdminCategory).not.toHaveBeenCalled();
+      if (kind === "a text") {
+        expect((screen.getByLabelText("No findings · ES *") as HTMLInputElement).value).toBe(
+          "Otro texto"
+        );
+      }
+    }
+  );
+
+  it("goes to the layers page when the admin leaves without saving", async () => {
+    await renderForm(published());
+    edit["a text"]();
+    goToLayers();
+    const modal = within(await screen.findByRole("dialog"));
+    fireEvent.click(modal.getByRole("button", { name: "Leave without saving" }));
+    expect(router.push).toHaveBeenCalledWith("/en/admin/layers");
+    expect(updateAdminCategory).not.toHaveBeenCalled();
+  });
+
+  it("opens no modal when nothing was edited", async () => {
+    await renderForm(published());
+    expect(goToLayers()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("lets a click with Ctrl pass, to open another tab", async () => {
+    await renderForm(published());
+    edit["a text"]();
+    expect(goToLayers({ ctrlKey: true })).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
