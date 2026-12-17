@@ -189,13 +189,12 @@ shared results table (see `results-data-table`), at the screen's full width. The
 - Área, from the parsed farm: in m² up to 5000 m², in hectares above, so a small polygon never reads
   "0 ha";
 - Tipo (polygon or point);
-- Origen: "Dibujo" for a drawn farm, else the file name, shown on at most two lines with an
-  ellipsis and in full on hover;
 - Estado.
 
 A farm whose area could not be computed (null, or the negative sentinel) SHALL show "—" as its area,
-never a number such as "-0 ha". The page's search SHALL narrow the table by ID, producer and crop.
-Every column SHALL sort. ID, Productor, Cultivo, Tipo, Origen and Estado SHALL filter by value;
+never a number such as "-0 ha". The table SHALL NOT show which file a farm came from: the upload
+list does, with one block per file. The page's search SHALL narrow the table by ID, producer and crop.
+Every column SHALL sort. ID, Productor, Cultivo, Tipo and Estado SHALL filter by value;
 Estado SHALL filter by the status's kind — "Listo", "Validado manualmente", "Superposición" or
 "Error de geometría" — not by its text; Producción and Área SHALL sort only. Column filters and the
 sort SHALL last when the user switches tabs. The downloads SHALL keep exporting every farm.
@@ -223,9 +222,10 @@ sort SHALL last when the user switches tabs. The downloads SHALL keep exporting 
 
 #### Scenario: A long file name
 
-- **WHEN** a farm came from "cooperativa_norte_fincas_actualizadas_noviembre_2026_version_final.xlsx"
-- **THEN** its Origen cell shows at most two lines ending in "…", and hovering it shows the whole
-  name
+- **WHEN** the validated farms came from
+  "cooperativa_norte_fincas_actualizadas_noviembre_2026_version_final.xlsx", `lote.kml` and a drawing
+- **THEN** the columns are ID, Productor, Cultivo, Producción, Área, Tipo and Estado, and neither a
+  file name nor "Dibujo" shows in the table
 
 #### Scenario: Filters across tabs
 

@@ -91,7 +91,6 @@
       "error": "No hay polígonos con error de geometría."
     },
     "addMore": "Agregar más polígonos",
-    "drawn": "Dibujo",
     "columns": {
       "id": "ID",
       "producer": "Productor",
@@ -99,7 +98,6 @@
       "production": "Producción",
       "area": "Área",
       "type": "Tipo",
-      "origin": "Origen",
       "status": "Estado"
     },
     "status": {

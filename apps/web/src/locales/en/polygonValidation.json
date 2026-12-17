@@ -91,7 +91,6 @@
       "error": "There are no polygons with a geometry error."
     },
     "addMore": "Add more polygons",
-    "drawn": "Drawing",
     "columns": {
       "id": "ID",
       "producer": "Producer",
@@ -99,7 +98,6 @@
       "production": "Production",
       "area": "Area",
       "type": "Type",
-      "origin": "Origin",
       "status": "Status"
     },
     "status": {
