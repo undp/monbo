@@ -110,7 +110,7 @@ A JavaScript dependency SHALL come from outside the npm registry only when the r
 
 ### Requirement: Overrides only for transitive fixes
 
-A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override. This includes a peer that pnpm installs automatically. Each override SHALL be listed in its package's README with the reason and the condition to remove it, and the calls its parent makes to the overridden dependency SHALL be exercised by an automated test or by a check recorded in the change. An override that breaks the production build SHALL NOT be kept: its alert is dismissed under the policy in `automated-dependency-updates` when the vulnerable code isn't reached.
+A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override. This includes a peer that pnpm installs automatically. Each override SHALL be listed in its package's README with the reason and the condition to remove it. An override that breaks the production build SHALL NOT be kept: its alert is dismissed under the policy in `automated-dependency-updates` when the vulnerable code isn't reached.
 
 #### Scenario: Fix within the parent's range
 
