@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext } from "@/context/DataContext";
 import type { UploadField } from "@/interfaces/UploadField";
 import { makeCustomField } from "@/test/factories";
@@ -124,6 +124,13 @@ const BESIDE = rect(-69.98, -33, -69.97, -32.99);
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+
+// The dialog has two status regions: the footer's, and the location notice's
+const statuses = () => screen.getAllByRole("status");
+const footerStatus = () =>
+  statuses().find((element) => element.closest(".MuiDialogActions-root"))!;
+const locationStatus = () =>
+  statuses().find((element) => !element.closest(".MuiDialogActions-root"))!;
 
 const addButton = () => screen.getByRole("button", { name: "Agregar" });
 
@@ -714,7 +721,7 @@ describe("ManualFarmModal", () => {
     await renderModal();
     drawSquare();
     type(/^Nombre productor/, "Juana Pérez");
-    const footer = screen.getByRole("status");
+    const footer = footerStatus();
     expect(footer.textContent).toContain(
       "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
     );
@@ -734,7 +741,7 @@ describe("ManualFarmModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Punto" }));
     act(() => map().onMapClick(p(-84, 9.8)));
     fillMandatoryFields();
-    expect(screen.getByRole("status").textContent).toContain(
+    expect(footerStatus().textContent).toContain(
       "Faltan datos: Superficie [hectáreas]."
     );
   });
@@ -870,11 +877,156 @@ describe("ManualFarmModal", () => {
     type(/^Latitud/, "-33,45");
     type(/^Longitud/, "-70.66");
     fireEvent.click(screen.getByRole("button", { name: "Ir" }));
-    expect(map().focus?.center).toEqual({ lat: -33.45, lng: -70.66 });
+    expect(map().focus).toMatchObject({ center: { lat: -33.45, lng: -70.66 } });
 
     type(/^Latitud/, "-120");
     fireEvent.click(screen.getByRole("button", { name: "Ir" }));
     expect(screen.getByText(/latitud entre -90 y 90/)).toBeTruthy();
+  });
+});
+
+describe("ManualFarmModal's My location", () => {
+  const getCurrentPosition = vi.fn();
+  const here = p(-70.5, -33.5);
+  const locateButton = () => screen.getByRole("button", { name: "Mi ubicación" });
+  const answer = (accuracy: number, center = here) =>
+    act(() =>
+      getCurrentPosition.mock.lastCall![0]({
+        coords: { latitude: center.lat, longitude: center.lng, accuracy },
+      })
+    );
+  const refuse = (code: number) =>
+    act(() =>
+      getCurrentPosition.mock.lastCall![1]({ code, PERMISSION_DENIED: 1 })
+    );
+
+  beforeEach(() => {
+    getCurrentPosition.mockReset();
+    Object.defineProperty(navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+
+  it("asks nothing when the modal opens", async () => {
+    await renderModal();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(map().location).toBeNull();
+  });
+
+  it("says what the position is for while it searches, and disables the button", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+
+    expect(getCurrentPosition).toHaveBeenCalledOnce();
+    expect(locateButton()).toHaveProperty("disabled", true);
+    expect(locationStatus().textContent).toContain(
+      "Monbo no la recibe ni la guarda"
+    );
+  });
+
+  it("centres the map on the position, with its circle and its accuracy rounded up", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(11.2);
+
+    expect(map().location).toEqual({ center: here, accuracy: 11.2 });
+    expect(map().focus).toMatchObject({
+      bounds: drawingBounds({ type: "point", center: here }, 150),
+    });
+    expect(locationStatus().textContent).toContain("precisión ± 12 m");
+    expect(locationStatus().textContent).toContain(
+      "La marca no es parte de la parcela"
+    );
+    expect(locateButton()).toHaveProperty("disabled", false);
+  });
+
+  it("frames a rough position's whole circle, in kilometres", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(2400);
+
+    expect(map().focus).toMatchObject({
+      bounds: drawingBounds({ type: "point", center: here }, 2400),
+    });
+    expect(locationStatus().textContent).toContain("± 2,4 km");
+  });
+
+  it("leaves a half drawn polygon as it was", async () => {
+    await renderModal();
+    act(() => map().onMapClick(square[0]));
+    act(() => map().onMapClick(square[1]));
+    const before = map().drawing;
+
+    fireEvent.click(locateButton());
+    answer(20);
+
+    expect(map().drawing).toEqual(before);
+    expect(map().drawing).toEqual(opened([square[0], square[1]]));
+  });
+
+  it("places no point and keeps \"Agregar\" disabled in point mode", async () => {
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+
+    fireEvent.click(locateButton());
+    answer(20);
+
+    expect(map().drawing).toBeNull();
+    expect(addButton()).toHaveProperty("disabled", true);
+  });
+
+  it("saves the same row with or without it", async () => {
+    const save = async (useLocation: boolean) => {
+      const { onSave } = await renderModal();
+      drawSquare();
+      if (useLocation) {
+        fireEvent.click(locateButton());
+        answer(20);
+      }
+      fillMandatoryFields();
+      fireEvent.click(addButton());
+      cleanup();
+      return onSave.mock.calls[0][0];
+    };
+
+    const without = await save(false);
+    const withLocation = await save(true);
+    expect(withLocation).toEqual(without);
+    expect(JSON.stringify(withLocation)).not.toContain("-70.5");
+  });
+
+  it.each([
+    [1, /no tiene permiso para usar tu ubicación/],
+    [2, /No pudimos obtener tu ubicación/],
+    [3, /No pudimos obtener tu ubicación/],
+  ])("code %i shows its message and the map keeps working", async (code, message) => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    refuse(code);
+
+    expect(screen.getByRole("alert").textContent).toMatch(message);
+    expect(map().location).toBeNull();
+    expect(locateButton()).toHaveProperty("disabled", false);
+
+    act(() => map().onMapClick(square[0]));
+    expect(map().drawing).toEqual(opened([square[0]]));
+  });
+
+  it("leaves no mark when a press after a success fails", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(20);
+    expect(map().location).not.toBeNull();
+
+    fireEvent.click(locateButton());
+    refuse(2);
+
+    expect(map().location).toBeNull();
+    expect(screen.getByRole("alert")).toBeTruthy();
   });
 });
 
@@ -894,7 +1046,7 @@ describe("ManualFarmModal with the country's fields", () => {
     expect(
       within(sectionOf(/^Certificación RFA/)).getByText("Datos de producción")
     ).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain(
+    expect(footerStatus().textContent).toContain(
       "Faltan datos: Certificación RFA."
     );
 
@@ -951,7 +1103,7 @@ describe("ManualFarmModal with the country's fields", () => {
     const { onSave } = await renderModal({}, fields);
     drawSquare();
     fillMandatoryFields();
-    expect(screen.getByRole("status").textContent).toContain("Documentos");
+    expect(footerStatus().textContent).toContain("Documentos");
     fireEvent.click(addButton());
     expect(onSave).not.toHaveBeenCalled();
     expect(

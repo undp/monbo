@@ -390,6 +390,118 @@ describe("FarmsUploadStep", () => {
     expect(upload.removeAll).not.toHaveBeenCalled();
   });
 
+  describe("on a phone", () => {
+    const listeners = new Set<() => void>();
+    let width = 390;
+    // jsdom has no matchMedia: it answers the width queries MUI's breakpoints make
+    const setWidth = (next: number) => {
+      width = next;
+      act(() => listeners.forEach((listener) => listener()));
+    };
+    beforeEach(() => {
+      listeners.clear();
+      width = 390;
+      vi.stubGlobal("matchMedia", (query: string) => {
+        const max = Number(/max-width:\s*([\d.]+)px/.exec(query)?.[1] ?? Infinity);
+        return {
+          get matches() {
+            return width <= max;
+          },
+          media: query,
+          addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+          removeEventListener: (_: string, listener: () => void) =>
+            listeners.delete(listener),
+        };
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const titles = () =>
+      screen
+        .getAllByRole("radio")
+        .map((radio) => /^(Dibujar en el mapa|Plantilla Excel|Archivo geográfico \+ Excel|Archivo geográfico)/.exec(
+          radio.textContent ?? ""
+        )?.[1]);
+
+    it("puts drawing first and selected, and keeps the other three after it", async () => {
+      await renderStep(uploadState());
+
+      expect(titles()).toEqual([
+        "Dibujar en el mapa",
+        "Plantilla Excel",
+        "Archivo geográfico",
+        "Archivo geográfico + Excel",
+      ]);
+      expect(method(/Dibujar en el mapa/).getAttribute("aria-checked")).toBe("true");
+      expect(drawArea()).toBeTruthy();
+    });
+
+    it("moves with the arrow keys in the order on screen", async () => {
+      await renderStep(uploadState());
+
+      fireEvent.keyDown(method(/Dibujar en el mapa/), { key: "ArrowRight" });
+
+      const excelMethod = method(/Plantilla Excel/);
+      expect(excelMethod.getAttribute("aria-checked")).toBe("true");
+      expect(document.activeElement).toBe(excelMethod);
+    });
+
+    it("focuses method 3 from an Excel without coordinates", async () => {
+      const upload = uploadState([]);
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: [],
+        withoutCoordinates: [new File(["x"], "fincas.xlsx")],
+      });
+      await renderStep(upload);
+      fireEvent.click(method(/Plantilla Excel/));
+
+      await act(async () => {
+        fireEvent.change(document.querySelector("input[type=file]")!, {
+          target: { files: [new File(["x"], "fincas.xlsx")] },
+        });
+      });
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Usarlo en «Archivo geográfico + Excel»" })
+      );
+
+      const geoExcel = method(/^Archivo geográfico \+ Excel/);
+      expect(geoExcel.getAttribute("aria-checked")).toBe("true");
+      expect(document.activeElement).toBe(geoExcel);
+    });
+
+    it("keeps a chosen method when the width changes", async () => {
+      await renderStep(uploadState());
+      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
+
+      setWidth(844);
+
+      expect(method(/^Archivo geográfico(?! \+)/).getAttribute("aria-checked")).toBe("true");
+      expect(titles()[0]).toBe("Plantilla Excel");
+    });
+
+    it("follows the width while nothing is chosen", async () => {
+      await renderStep(uploadState());
+      setWidth(844);
+
+      expect(titles()).toEqual([
+        "Plantilla Excel",
+        "Archivo geográfico",
+        "Archivo geográfico + Excel",
+        "Dibujar en el mapa",
+      ]);
+      expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
+    });
+  });
+
+  it("starts on a wide page with the Excel template, in the order of today", async () => {
+    await renderStep(uploadState());
+
+    expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-checked"))
+    ).toEqual(["true", "false", "false", "false"]);
+  });
+
   it("says one method is chosen and another can be added afterwards", async () => {
     await renderStep(uploadState());
 
