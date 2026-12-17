@@ -176,10 +176,10 @@ If you want to add a new language, please follow the instructions in the [New La
 `/documentation` (the "Metodología" link in the header) is the methodology page. It explains to the app's users how a layer's percentage is calculated, how layer categories turn it into a result, which layers each country has and their limits, and how farms are uploaded, validated and measured. Its text is Markdown, one file per section and language, in `src/content/documentation/<locale>/` (`calculation.md`, `categories.md`, `layers.md`, `limits.md`, `upload.md`, `validation.md`, `area.md`, in the page's order: `DOCUMENTATION_SECTIONS` in `src/utils/documentation.ts`). The page reads them on the server and renders them with `react-markdown`. Each file is one section of the page, and its name is the section's anchor (`/documentation#area`); the former `#deforestation` anchor still opens the calculation section (`FORMER_SECTION_ANCHORS`).
 
 - **Layers by country.** Below the Markdown of `layers.md` and `limits.md`, the page shows one tab per country (`GET /countries`) with that country's categories (`GET /categories`) and layers (`GET /maps`), and each layer's considerations. It fetches each country once (`useCountryLayerCatalog`), whatever the session's country, and switching tabs never changes the session's country. Nothing about a layer is written in the Markdown: a layer an admin publishes appears on its own. Each layer's title in the scope-and-limits accordion carries a visually hidden ", " before its category chip, so a screen reader reads "Global Forest Watch, Deforestación" rather than the two run together (`LayerLimitsSection.tsx`).
-- **Summaries and details.** Each section starts, below its heading, with a `:::summary` block (the "In short" box) and keeps its worked computations and edge cases in collapsible `:::details[Label]` blocks, closed when the page opens. They are `remark-directive` container directives, which `src/utils/remarkDocumentationBlocks.ts` turns into elements that `DocumentationMarkdown` renders. No raw HTML is needed. A test fails on any other directive, on a section without its summary, and when the two languages don't have the same number of details blocks. Text that remark-directive would read as a directive, like `10:30`, is kept as written.
+- **Summaries and details.** Each section starts, below its heading, with a `:::summary` block (the "In short" box) and keeps its worked computations and edge cases in collapsible `:::details[Label]` blocks, closed when the page opens. They are `remark-directive` container directives, which `src/utils/remarkDocumentationBlocks.ts` turns into elements that `DocumentationMarkdown` renders. Markdown tables work too (`remark-gfm`), in the page's sections but not in the layers' considerations. No raw HTML is needed. A test fails on any other directive, on a section without its summary, and when the two languages don't have the same number of details blocks. Text that remark-directive would read as a directive, like `10:30`, is kept as written.
 - **Length.** With the details blocks closed, the Spanish text of the Markdown is kept to at most 1,400 words (a test counts it). The content that comes from the API doesn't count.
 - **Thresholds.** The text never states the thresholds: it writes `{{overlapThreshold}}` and `{{deforestationThreshold}}`, which the page replaces with the values loaded from `GET /config` (`src/utils/documentation.ts`). A test checks that both languages have the same sections and use the same known placeholders.
-- **Keeping it in step.** The technical explanations are in `docs/` (`deforestation_calculation.md`, `polygon_area_calculation.md`) and in the API's README. When a calculation or a validation changes, update the page's Markdown in both languages along with them.
+- **Keeping it in step.** The technical explanations are in `docs/` (`deforestation_calculation.md`, `polygon_area_calculation.md`) and in the API's README. When a calculation or a validation changes, update the page's Markdown in both languages along with them. The EUDR block of `limits.md` says which consolidated text its articles were checked against: after checking them against a later one, change the link and the date together, in both languages (a test compares them).
 - **A new language** needs its own folder under `src/content/documentation/`.
 
 ## Development Guidelines
@@ -421,6 +421,15 @@ Two dependencies need a manual check, because Dependabot can't update them:
 
 Other transitive alerts are fixed by refreshing the lockfile within the parents'
 ranges (`pnpm update <package> --depth Infinity`), not by overrides.
+`pnpm update` doesn't move a peer that pnpm installs on its own, such as `vite` for
+`vitest`. Add it as a dev dependency at the patched version and remove it again
+(`pnpm add -D "vite@~<version>"`, then `pnpm remove vite`): the lockfile keeps the
+version and `package.json` doesn't change.
+
+Don't override `unzipper` (under `exceljs`) to fix GHSA-2756-j7rr-9464: 0.12.5 requires
+`@aws-sdk/client-s3`, which isn't installed, and `next build` fails because the server
+side of the pages bundles `exceljs`'s Node entry. The alert is dismissed: the flaw is in
+`Extract`, which `exceljs` never calls.
 
 ## Deploy
 

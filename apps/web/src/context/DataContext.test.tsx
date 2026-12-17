@@ -164,6 +164,19 @@ describe("DataProvider selected country", () => {
   });
 });
 
+describe("DataProvider country prompt", () => {
+  it("starts closed and is opened and closed by its setter", async () => {
+    const { result } = await renderWithDataProvider();
+    expect(result.current.countryPromptOpen).toBe(false);
+
+    act(() => result.current.setCountryPromptOpen(true));
+    expect(result.current.countryPromptOpen).toBe(true);
+
+    act(() => result.current.setCountryPromptOpen(false));
+    expect(result.current.countryPromptOpen).toBe(false);
+  });
+});
+
 describe("DataProvider layers", () => {
   it("asks for layers only once a country is chosen, and polls them", async () => {
     const { result } = await renderWithDataProvider();

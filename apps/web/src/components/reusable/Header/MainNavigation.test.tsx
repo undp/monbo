@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
@@ -10,6 +10,25 @@ import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { router, setPathname } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { MainNavigation } from "./MainNavigation";
+
+// A plain anchor that passes its props, so a click's return value tells whether the
+// handler prevented the navigation.
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    prefetch: _prefetch,
+    ...props
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 const renderNavigation = async (
   locale: TestLocale = "es",
@@ -237,5 +256,95 @@ describe("MainNavigation", () => {
     fireEvent.click(menu.getByRole("menuitem", { name: "Cerrar sesión" }));
     expect(logout).toHaveBeenCalledOnce();
     expect(router.replace).toHaveBeenCalledWith("/admin");
+  });
+
+  describe("Analysis without a country", () => {
+    const withoutCountry = (overrides: Partial<DataContextValue> = {}) =>
+      makeDataContext({ countryHydrated: true, selectedCountry: null, ...overrides });
+    const analysis = (pathname: string) => (pathname === "/en" ? "Analysis" : "Análisis");
+    const localeOf = (pathname: string) => (pathname === "/en" ? "en" : "es");
+
+    it.each(["/", "/en"])(
+      "opens the country explanation instead of navigating, from the bar on %s",
+      async (pathname) => {
+        setPathname(pathname);
+        const setCountryPromptOpen = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+
+        const notPrevented = fireEvent.click(link(analysis(pathname)));
+
+        expect(notPrevented).toBe(false);
+        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+      }
+    );
+
+    it("keeps the href of the link", async () => {
+      setPathname("/en");
+      await renderNavigation("en", withoutCountry());
+
+      expect(hrefOf("Analysis")).toBe("/en/polygons-validation/upload-data");
+    });
+
+    it.each(["/", "/en"])(
+      "opens the explanation from the narrow-screen menu on %s, which closes",
+      async (pathname) => {
+        setPathname(pathname);
+        const setCountryPromptOpen = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+        fireEvent.click(screen.getByRole("button", { name: /menu|menú/i, hidden: true }));
+        const item = within(await screen.findByRole("menu")).getByRole("menuitem", {
+          name: analysis(pathname),
+        });
+
+        const notPrevented = fireEvent.click(item);
+
+        expect(notPrevented).toBe(false);
+        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      }
+    );
+
+    it.each([
+      ["with a country", "/", { selectedCountry: "CO" }],
+      ["on the methodology", "/documentation", {}],
+      ["before the stored country is read", "/", { countryHydrated: false }],
+    ])("lets the click through %s", async (_name, pathname, overrides) => {
+      setPathname(pathname);
+      const setCountryPromptOpen = vi.fn();
+      await renderNavigation(
+        "es",
+        withoutCountry({ ...overrides, setCountryPromptOpen } as Partial<DataContextValue>)
+      );
+
+      const notPrevented = fireEvent.click(link("Análisis"));
+
+      expect(notPrevented).toBe(true);
+      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+    });
+
+    it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
+      "lets a click with %s through",
+      async (modifier) => {
+        setPathname("/");
+        const setCountryPromptOpen = vi.fn();
+        await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+
+        const notPrevented = fireEvent.click(link("Análisis"), { [modifier]: true });
+
+        expect(notPrevented).toBe(true);
+        expect(setCountryPromptOpen).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(["Inicio", "Metodología"])("never intercepts %s", async (name) => {
+      setPathname("/");
+      const setCountryPromptOpen = vi.fn();
+      await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+
+      const notPrevented = fireEvent.click(link(name));
+
+      expect(notPrevented).toBe(true);
+      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+    });
   });
 });

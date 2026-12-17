@@ -12,7 +12,7 @@ import { setRuntimeConfig } from "@/config/runtime";
 import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import type { AdminCategories } from "@/interfaces/AdminLayer";
+import type { AdminCategories, AdminLayer } from "@/interfaces/AdminLayer";
 import { makeAdminCategory, makeAdminLayer, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router } from "@/test/navigation";
@@ -66,6 +66,12 @@ const renderPage = async (categories: AdminCategories) => {
   );
 };
 
+const named = (alias: string, overrides: Partial<AdminLayer> = {}) => {
+  const layer = makeAdminLayer(overrides);
+  layer.attributes.en = { ...layer.attributes.en!, alias };
+  return layer;
+};
+
 const card = (name: string) => within(screen.getByRole("article", { name }));
 
 beforeEach(() => {
@@ -114,7 +120,7 @@ describe("AdminCategoriesPageContent", () => {
     // Each card shows its result texts and its layers
     expect(card("Deforestation").getByText("No findings")).toBeTruthy();
     expect(card("Deforestation").getByText("With findings")).toBeTruthy();
-    expect(card("Deforestation").getByText("1 layer · 1 published: IDEAM")).toBeTruthy();
+    expect(card("Deforestation").getByText("1 published layer: IDEAM")).toBeTruthy();
   });
 
   it("opens the editor's page to create or edit a category", async () => {
@@ -128,7 +134,7 @@ describe("AdminCategoriesPageContent", () => {
     expect(router.push).toHaveBeenCalledWith("/en/admin/categories/frontier");
   });
 
-  it("locks the switch of a category with published layers, naming them", async () => {
+  it("locks the switch of a category with published layers and says what to do", async () => {
     await renderPage({
       categories: [makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 })],
       readable: true,
@@ -140,9 +146,63 @@ describe("AdminCategoriesPageContent", () => {
     ).toBe(true);
     expect(
       await deforestation.findByText(
-        "It has published layers (IDEAM). Hide them to enable or disable the category."
+        "Hide the published layers to enable or disable this category."
       )
     ).toBeTruthy();
+    expect(deforestation.getAllByText(/IDEAM/)).toHaveLength(1);
+  });
+
+  it("names each layer once, the published ones apart from the hidden ones", async () => {
+    vi.mocked(listAdminLayers).mockResolvedValue([
+      named("A", { id: 1 }),
+      named("B", { id: 2 }),
+      named("C", { id: 3, enabled: false }),
+    ]);
+    await renderPage({
+      categories: [makeAdminCategory({ layerCount: 3, publishedLayerCount: 2 })],
+      readable: true,
+      errors: [],
+    });
+    const deforestation = within(await screen.findByRole("article", { name: "Deforestation" }));
+    expect(
+      await deforestation.findByText("2 published layers: A, B · 1 hidden layer: C")
+    ).toBeTruthy();
+    for (const name of ["A", "B", "C"]) {
+      expect(deforestation.getAllByText(new RegExp(`\\b${name}\\b`))).toHaveLength(1);
+    }
+  });
+
+  it("shows only the counts when the layers can't be loaded", async () => {
+    vi.mocked(listAdminLayers).mockRejectedValue(new Error("down"));
+    await renderPage({
+      categories: [makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 })],
+      readable: true,
+      errors: [],
+    });
+    const deforestation = within(await screen.findByRole("article", { name: "Deforestation" }));
+    expect(await deforestation.findByText("1 published layer")).toBeTruthy();
+  });
+
+  it("offers one link to the layers page when the card has locks, and none without layers", async () => {
+    vi.mocked(listAdminLayers).mockResolvedValue([
+      makeAdminLayer({ category_id: "frontier", enabled: false }),
+    ]);
+    await renderPage({
+      categories: [
+        makeAdminCategory({ layerCount: 1, publishedLayerCount: 1 }),
+        { ...frontier, layerCount: 1 },
+        makeAdminCategory({ id: "empty", name: { es: "Vacía", en: "Empty" } }),
+      ],
+      readable: true,
+      errors: [],
+    });
+    await screen.findByRole("article", { name: "Empty" });
+    for (const name of ["Deforestation", "Agricultural frontier"]) {
+      const links = card(name).getAllByRole("link", { name: "Go to layers" });
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute("href")).toBe("/en/admin/layers");
+    }
+    expect(card("Empty").queryByRole("link", { name: "Go to layers" })).toBeNull();
   });
 
   it("disables an empty category", async () => {
@@ -244,9 +304,11 @@ describe("AdminCategoriesPageContent", () => {
       expect(button.disabled).toBe(true);
       expect(
         await card("Agricultural frontier").findByText(
-          "Layers use it (IDEAM). Move them to another category or delete them to delete it."
+          "To delete it, move its layers to another category or delete them."
         )
       ).toBeTruthy();
+      expect(card("Agricultural frontier").getAllByText(/IDEAM/)).toHaveLength(1);
+      expect(card("Agricultural frontier").getByText("1 hidden layer: IDEAM")).toBeTruthy();
     });
 
     it("shows the API's reason when the deletion is refused", async () => {

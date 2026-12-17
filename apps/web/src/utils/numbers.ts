@@ -85,6 +85,16 @@ export const formatNumber = (
 };
 
 /**
+ * A position's accuracy as "12 m" or "2,4 km", rounded up so the text never claims
+ * more than the browser gave. From 1,000 m it reads in kilometres.
+ */
+export const formatAccuracy = (meters: number, language = "es"): string => {
+  const rounded = Math.max(1, Math.ceil(meters));
+  if (rounded < 1000) return `${formatNumber(rounded, 0, language)} m`;
+  return `${formatNumber(Math.ceil(rounded / 100) / 10, 1, language)} km`;
+};
+
+/**
  * Formats a quantity the user declared: the language's separators and every
  * decimal it was uploaded with, never rounded.
  */

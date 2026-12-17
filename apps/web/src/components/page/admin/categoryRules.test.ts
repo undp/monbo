@@ -88,7 +88,7 @@ describe("categoryLocks", () => {
     expect(categoryLocks(makeAdminCategory(), layers, true, "es").delete).toBeNull();
   });
 
-  it("describes the delete lock naming the layers", async () => {
+  it("describes the delete lock without repeating the layers", async () => {
     const i18n = await createTestI18n("en");
     const lock = categoryLocks(
       makeAdminCategory({ id: "wetlands", layerCount: 1 }),
@@ -97,7 +97,7 @@ describe("categoryLocks", () => {
       "en"
     ).delete;
     expect(describeLock(lock!, "delete", i18n.t as TFunction)).toBe(
-      "Layers use it (Humedales 2020). Move them to another category or delete them to delete it."
+      "To delete it, move its layers to another category or delete them."
     );
   });
 });

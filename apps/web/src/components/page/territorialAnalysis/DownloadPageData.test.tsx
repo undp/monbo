@@ -87,7 +87,7 @@ describe("DownloadPageData", () => {
 
     const sheets = downloads.excel.mock.calls[0][0] as Record<string, SheetData>;
     const [, headers, , farm] = sheets["Análisis territorial"].rows;
-    expect(headers[headers.length - 1]).toBe("Comentario");
+    expect(headers[headers.length - 1]).toBe("Justificación");
     expect(farm[farm.length - 1]).toBe("Acta reservada");
   });
 
@@ -121,6 +121,6 @@ describe("DownloadPageData", () => {
     await waitFor(() => expect(downloads.geoJson).toHaveBeenCalledOnce());
 
     const data = downloads.geoJson.mock.calls[0][0] as GeoJsonData;
-    expect(data.features[0].properties.Comentario).toBe("Acta reservada");
+    expect(data.features[0].properties.Justificación).toBe("Acta reservada");
   });
 });

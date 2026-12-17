@@ -282,7 +282,7 @@ drawn farms); with one it removes it at once.
 
 Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
 Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
-no Origen column, since the block names the file (the results keep Origen). It marks
+no origin column, since the block names the file, and neither has the results table. It marks
 each row that has problems of its own with an icon in its ID cell and a tint: the
 warning icon and background when the row only lacks mandatory data, the error ones
 otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
@@ -290,6 +290,26 @@ text colour. The icon's tooltip
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
+
+**The user's position.** The drawing map's "Mi ubicación" button asks the browser for
+the position once per press, never when the modal opens (`useMyLocation.ts` in
+`components/page/uploadData/manualFarm/`). The position only moves the map and draws a
+blue mark with its accuracy circle, which lets clicks through:
+
+- **It is never farm data.** It adds no vertex, places no point and fills in no field:
+  a GPS error of 10 m per vertex distorts a small farm and changes its percentage.
+- **Monbo doesn't receive it.** It lives in the modal's state, so closing the modal
+  forgets it; no API call or usage event carries it. Google gets the map area on
+  screen, now centred on the position, as when the user moves the map there by hand.
+  The text shown while searching promises this in both languages, so a change that
+  sends or stores the position changes that text too.
+- **The map frames the accuracy circle**, at least 300 m across, instead of using a
+  fixed zoom: a computer's position can be off by kilometres.
+- **There are two time limits.** The browser gives up after 15 seconds (`timeout`), but
+  that doesn't count the time its permission prompt is open, and some browsers never
+  answer when the prompt is ignored. So after 30 seconds (`GIVE_UP_AFTER`) the app shows
+  the "no position" message and the button works again. A late answer to the last press
+  still moves the map; an answer to an earlier press is ignored.
 
 **Production dates.** A farm has a production date and, only for a range, an end
 date: the templates' optional "Fecha fin producción" / "Production end date" column,
@@ -465,26 +485,27 @@ through `GET /download-geojson`:
   enabled field in the country's template columns. See "In the exports" in
   `docs/maps.md`.
 
-**Result comments in the downloads.** The comment a user writes on a polygon's stage 2
-results (`resultComments`, see `docs/onboarding.md` §2.2, step 5) goes with the results
-when they leave Monbo, headed "Comentario" / "Comment" in the user's language
-(`common:layerResults:commentHeader`):
+**Justifications in the downloads.** The justification a user writes on a polygon's
+stage 2 results (`resultComments` in the code, see `docs/onboarding.md` §2.2, step 5)
+goes with the results when they leave Monbo, headed "Justificación" / "Justification" in
+the user's language (`common:layerResults:commentHeader`):
 
 - **Stage 2 Excel** (`step2-results.xlsx`, `buildLayerSheets` in `utils/resultsExport.ts`):
   one last column, after the template's and the results' columns, empty for a farm
-  without a comment. It is there only when at least one exported farm has a comment, so
-  an export without comments is unchanged. An upload reads only the template's columns,
-  so the file still uploads as a farms file and the comments are not read back: the
-  field admin never gives a custom field a key or label equal to the comment header
+  without a justification. It is there only when at least one exported farm has one, so
+  an export without justifications is unchanged. An upload reads only the template's
+  columns, so the file still uploads as a farms file and the justifications are not read
+  back: the field admin never gives a custom field a label equal to the column's header
   (see "Managing fields in the admin" in `docs/maps.md`).
 - **Stage 2 and report GeoJSON** (`step2-results.geojson`, `report.geojson`,
   `generateGeoJsonFarmsDataWithLayerAnalysis` in `utils/geojson.ts`): one more property
-  on each feature whose farm has a comment, after the layer results; a feature without
+  on each feature whose farm has a justification, after the layer results; a feature without
   one has no such property. For the same reason, a re-upload doesn't read it back.
-- **Never in** stage 1's downloads (comments are written after the analysis) nor in the
-  per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`: that
-  link sends the farm to the API inside a URL, and comments never reach the API. The
-  sheet prints the comment itself (`utils/report.test.tsx` guards the link).
+- **Never in** stage 1's downloads (justifications are written after the analysis) nor in
+  the per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`:
+  that link sends the farm to the API inside a URL, and justifications never reach the
+  API. The sheet prints the justification itself (`utils/report.test.tsx` guards the
+  link).
 
 ## A farm's declared country
 
@@ -872,12 +893,13 @@ label, so reusing it would make old data read as a new item. Upload fields
 The `admin-deletion` spec states the convention. In the admin, deletion is a trash
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
 (`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
-categories and layers pages, which all delete. An off icon says why as visible text,
-except a published layer's trash and an upload field's pencil, which say why in their
-tooltip and as their accessible description (the `disabledReason` of
+categories and layers pages, which all delete. An off icon says why, or what to
+do, as visible text, except a published layer's trash and an upload field's pencil,
+which say why in their tooltip and as their accessible description (the `disabledReason` of
 `AdminIconButtons.tsx`). The fields page goes further: no row shows a lock reason as
-text, and its locked switches carry the reason the same way (see "Managing fields in
-the admin" in `docs/maps.md`).
+text, and its locked switches carry the reason the same way. A core field has no
+switches: its row says its fixed state as text (see "Managing fields in the admin" in
+`docs/maps.md`).
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because

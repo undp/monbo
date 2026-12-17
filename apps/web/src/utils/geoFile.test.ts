@@ -172,17 +172,17 @@ describe("geoFeaturesToFarmRows", () => {
   });
 
   it("reads the field's value, not the results comment, from a Spanish analysis GeoJSON", async () => {
-    // The key the field admin makes for «Comentarios»: `comentario` is reserved.
+    // The key the field admin makes for «Justificaciones».
     const fields: UploadField[] = [
       ...defaultUploadFields,
       makeCustomField({
-        id: "comentar_2",
-        label: { es: "Comentarios", en: "Comments" },
+        id: "justificac",
+        label: { es: "Justificaciones", en: "Justifications" },
       }),
     ];
     const farm = makePolygonFarm({
       id: "F07",
-      attributes: { comentar_2: "Lote norte" },
+      attributes: { justificac: "Lote norte" },
     });
     const { t } = await createTestI18n("es");
     const [analysed] = generateGeoJsonFarmsDataWithLayerAnalysis(
@@ -195,7 +195,7 @@ describe("geoFeaturesToFarmRows", () => {
       fields,
       { F07: "Acta reservada" }
     ).features;
-    expect(analysed.properties).toMatchObject({ Comentario: "Acta reservada" });
+    expect(analysed.properties).toMatchObject({ Justificación: "Acta reservada" });
 
     const { data, errorMessages } = await toRows(
       [
@@ -207,7 +207,7 @@ describe("geoFeaturesToFarmRows", () => {
     );
 
     expect(errorMessages).toEqual([]);
-    expect(data[0].attributes).toEqual({ comentar_2: "Lote norte" });
+    expect(data[0].attributes).toEqual({ justificac: "Lote norte" });
   });
 
   it.each(["0", 0])("reads an Area of %j, as old exports wrote it, as missing", async (Area) => {

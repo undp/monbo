@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import type { UploadField } from "@/interfaces/UploadField";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
@@ -130,6 +130,60 @@ describe("LandingPageContent", () => {
     fireEvent.click(stepButton(name));
 
     expect(router.push).toHaveBeenCalledWith(path);
+  });
+
+  describe("without a country", () => {
+    const original = Element.prototype.scrollIntoView;
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    const explanation = () => screen.findByText("Primero elige el país de producción");
+
+    it.each([
+      "Empezar",
+      "Valida tus polígonos",
+      "Análisis territorial",
+      /^Descargar plantilla/,
+    ])("%s explains that the country comes first", async (name) => {
+      await renderLanding(<LandingPageContent />);
+
+      fireEvent.click(screen.getByRole("button", { name }));
+
+      expect(await explanation()).toBeTruthy();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(saveAs).not.toHaveBeenCalled();
+    });
+
+    it("opens the explanation without rendering the steps again", async () => {
+      await renderLanding(<LandingPageContent />);
+      const rendersBefore = stepRenders.mock.calls.length;
+      const cardsBefore = cardRenders.mock.calls.length;
+
+      fireEvent.click(stepButton("Empezar"));
+      await explanation();
+
+      expect(stepRenders.mock.calls.length).toBe(rendersBefore);
+      expect(cardRenders.mock.calls.length).toBe(cardsBefore);
+    });
+
+    it("lets the user choose a country and press the card again", async () => {
+      await renderLanding(<LandingPageContent />);
+
+      fireEvent.click(stepButton("Análisis territorial"));
+      await explanation();
+      fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(router.push).not.toHaveBeenCalled();
+
+      fireEvent.click(stepButton("Ecuador"));
+      fireEvent.click(stepButton("Análisis territorial"));
+
+      expect(router.push).toHaveBeenCalledWith("/territorial-analysis/upload-data");
+    });
   });
 
   it("asks about the loaded data before opening a stage", async () => {

@@ -6,6 +6,8 @@ import {
   Button,
   CircularProgress,
   Divider,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
@@ -179,7 +181,18 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   const { t, i18n } = useTranslation();
   const { openSnackbar } = useContext(SnackbarContext);
   const { fields } = useUploadFields();
-  const [method, setMethod] = useState<Method>("excel");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  // On a phone the owner is likely on the farm: drawing comes first
+  const methods = isPhone
+    ? [...METHODS].sort(
+        (a, b) => Number(b.key === "manual") - Number(a.key === "manual")
+      )
+    : METHODS;
+  // Until the user chooses or uses one, the first one shown; then it survives a
+  // change of width
+  const [chosen, setMethod] = useState<Method | null>(null);
+  const method = chosen ?? methods[0].key;
   const [manualFarm, setManualFarm] = useState<{
     open: boolean;
     editing: ManualSource | null;
@@ -284,7 +297,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     setMethod("geoExcel");
     groupRef.current
       ?.querySelectorAll<HTMLElement>('[role="radio"]')
-      [METHODS.findIndex(({ key }) => key === "geoExcel")]?.focus();
+      [methods.findIndex(({ key }) => key === "geoExcel")]?.focus();
     choosePairFile("excel", moved);
   };
 
@@ -340,12 +353,13 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           appearance="flow"
           multiple
           disabled={disabled}
-          onDrop={(files) =>
+          onDrop={(files) => {
+            setMethod("excel");
             void upload.addExcelFiles(files).then(({ added, withoutCoordinates }) => {
               remember("excel")(added);
               setExcelWithoutCoordinates(withoutCoordinates);
-            })
-          }
+            });
+          }}
           summary={dropSummary("excel")}
           accept={EXCEL_ACCEPT}
           invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
@@ -424,12 +438,15 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     manual: (
       <DrawArea
         disabled={disabled}
-        onClick={() => setManualFarm({ open: true, editing: null })}
+        onClick={() => {
+          setMethod("manual");
+          setManualFarm({ open: true, editing: null });
+        }}
       />
     ),
   };
 
-  const current = METHODS.find(({ key }) => key === method) ?? METHODS[0];
+  const current = methods.find(({ key }) => key === method) ?? methods[0];
   const methodKey = `common:farmsUpload:cards:${method}`;
 
   const handleMethodKeyDown = (event: React.KeyboardEvent) => {
@@ -441,9 +458,9 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           : 0;
     if (step === 0) return;
     event.preventDefault();
-    const index = METHODS.findIndex(({ key }) => key === method);
-    const next = (index + step + METHODS.length) % METHODS.length;
-    setMethod(METHODS[next].key);
+    const index = methods.findIndex(({ key }) => key === method);
+    const next = (index + step + methods.length) % methods.length;
+    setMethod(methods[next].key);
     groupRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
 
@@ -464,7 +481,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           },
         }}
       >
-        {METHODS.map(({ key, icon }) => {
+        {methods.map(({ key, icon }) => {
           const counts = countsByMethod(key);
           return (
             <MethodButton

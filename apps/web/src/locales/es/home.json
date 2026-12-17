@@ -12,6 +12,11 @@
     "sameData": "Continuar con los mismos datos"
   },
   "landing": {
+    "countryPrompt": {
+      "title": "Primero elige el país de producción",
+      "description": "El país define las capas del análisis y los datos que tienes que cargar. Elígelo en «{{where}}», en esta página.",
+      "close": "Entendido"
+    },
     "badges": {
       "free": "Gratis y de libre acceso",
       "noSignUp": "Sin registro",
