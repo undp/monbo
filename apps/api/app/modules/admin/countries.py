@@ -90,7 +90,7 @@ def add_country(root: LayersRoot, code: str) -> str:
         store = root.country_store(code)
         # An empty index is what an earlier `add` leaves when it fails before
         # registering the country: resume it. Any layer means real data.
-        if store.index_path.exists() and store.read_index() != []:
+        if store.index_path.exists() and store.read_index_entries() != []:
             raise CountryError(
                 f"{store.root} already has an index.json but {code} is not "
                 "registered; check the folder before adding it"

@@ -1,5 +1,4 @@
 import random
-import re
 import string
 from collections import Counter
 from datetime import date
@@ -17,13 +16,15 @@ from app.models.farms import (
     PreProcessedFarmData,
     ProductionPeriod,
 )
+from app.modules.farms.fields import validate_farm_fields
+from app.modules.layers.fields import FieldsFile
+from app.modules.layers.store import get_layers_root
+from app.utils.dates import parse_production_day
 from app.utils.farms import GeometryType, parse_farm_coordinates_string
 from app.utils.numbers import parse_float_string
 from app.utils.url import is_valid_url
 
 MAX_RANDOM_ID_BATCH = 10_000
-ISO_DAY = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
-DAY_FIRST = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 MAX_ECHOED_DATE = 40
 
 
@@ -131,21 +132,6 @@ def ensure_farm_ids(farms_data: list[InputFarmData]) -> None:
     # Assign IDs to farms that need them
     for idx, farm_data in enumerate(farms_without_id):
         farm_data.id = random_ids_list[idx]
-
-
-def parse_production_day(text: str) -> date:
-    """
-    Reads a calendar day written `yyyy-mm-dd` or `dd/mm/yyyy` (always day first).
-    Raises ValueError for any other text or a day that does not exist.
-    """
-    text = text.strip()
-    if match := ISO_DAY.match(text):
-        year, month, day = match.groups()
-    elif match := DAY_FIRST.match(text):
-        day, month, year = match.groups()
-    else:
-        raise ValueError(f"unrecognized date: {text!r}")
-    return date(int(year), int(month), int(day))
 
 
 def validate_production_period(
@@ -312,6 +298,8 @@ def parse_farms_validation(
             - Invalid farm coordinates format
             - Invalid area number format for the given locale
             - Invalid document URLs
+            - A field the farm's country made required that is empty, an unknown or
+              too many `attributes`, or a custom value of the wrong type or too long
     """
     validate_unique_ids(body)
 
@@ -319,12 +307,23 @@ def parse_farms_validation(
     ensure_farm_ids(body)
 
     data = []
+    fields_by_country: dict[str, FieldsFile] = {}
 
     for farm in body:
         farm_coordinates = validate_farm_coordinates(
             farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
         area = validate_area(farm.area, locale)
+        country = validate_country_code(farm.country)
+        country_key = country.upper()
+        if country_key not in fields_by_country:
+            fields_by_country[country_key] = get_layers_root().country_fields_file(
+                country_key
+            )
+        country_fields = fields_by_country[country_key]
+        farm_fields = validate_farm_fields(
+            farm, country_fields.fields, locale, country_fields.deleted_keys
+        )
         data.append(
             PreProcessedFarmData(
                 id=str(farm.id),
@@ -336,19 +335,20 @@ def parse_farms_validation(
                     farm.productionQuantity, locale
                 ),
                 productionQuantityUnit=farm.productionQuantityUnit,
-                country=validate_country_code(farm.country),
-                region=farm.region,
+                country=country,
+                region=farm_fields.region,
                 coordinatesFormat=farm.coordinatesFormat,
                 geometryType=farm.geometryType,
                 farmCoordinates=farm_coordinates,
                 cropType=farm.cropType,
-                association=farm.association,
+                association=farm_fields.association,
                 area=(
                     FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area
                 ),
                 areaEstimated=area is None,
-                documents=validate_documents(farm.documents),
+                documents=validate_documents(farm_fields.documents),
                 origin=farm.origin,
+                attributes=farm_fields.attributes,
             )
         )
 

@@ -10,12 +10,11 @@ import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import SpaOutlinedIcon from "@mui/icons-material/SpaOutlined";
 import { useTranslation } from "react-i18next";
 import type { EntryStage } from "@/hooks/useStageEntry";
-import { getUploadFileTemplatePath } from "@/utils/excel";
 import { localizedPath } from "@/utils/languageChange";
 import { FONT_SIZE } from "@/config/typeScale";
 import { StepArrow } from "./StepArrow";
 import { StepCard } from "./StepCard";
-import { entrance } from "./entrance";
+import { ENTRANCE_DELAYS, entrance } from "./entrance";
 
 // The generic categories a country can group its layers in (illustrative: they
 // don't depend on the selected country).
@@ -120,10 +119,9 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           display: "grid",
           gridTemplateColumns: { xs: "1fr", md: "1fr auto 1fr auto 1fr" },
           alignItems: "stretch",
-          "& > article": entrance(0),
-          "& > article:nth-of-type(1)": { animationDelay: ".1s" },
-          "& > article:nth-of-type(2)": { animationDelay: ".35s" },
-          "& > article:nth-of-type(3)": { animationDelay: ".6s" },
+          "& > article:nth-of-type(1)": entrance(ENTRANCE_DELAYS.cards[0]),
+          "& > article:nth-of-type(2)": entrance(ENTRANCE_DELAYS.cards[1]),
+          "& > article:nth-of-type(3)": entrance(ENTRANCE_DELAYS.cards[2]),
         }}
       >
         <StepCard
@@ -133,14 +131,13 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           description={t("home:landing:steps:validation:description")}
           link={{
             label: t("home:landing:steps:validation:link"),
-            href: getUploadFileTemplatePath(locale),
-            kind: "download",
+            kind: "template",
           }}
           onOpen={() => onOpenStage(1)}
         >
           <FormatChips keys={UPLOAD_FORMATS} />
         </StepCard>
-        <StepArrow delay={0.28} />
+        <StepArrow delay={ENTRANCE_DELAYS.arrows[0]} />
         <StepCard
           step={2}
           Icon={LayersOutlinedIcon}
@@ -203,7 +200,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
             })}
           </Box>
         </StepCard>
-        <StepArrow delay={0.53} />
+        <StepArrow delay={ENTRANCE_DELAYS.arrows[1]} />
         <StepCard
           step={3}
           Icon={DescriptionOutlinedIcon}

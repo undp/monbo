@@ -89,6 +89,19 @@ def _schema_refs(node, found):
     return found
 
 
+def test_upload_fields_are_discriminated_by_kind():
+    document = json.loads(openapi.render())
+    items = document["paths"]["/fields"]["get"]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]["items"]
+    assert items["discriminator"]["propertyName"] == "kind"
+    assert {variant["$ref"].rsplit("/", 1)[-1] for variant in items["oneOf"]} == {
+        "CoreUploadField",
+        "BuiltinUploadField",
+        "CustomUploadField",
+    }
+
+
 def test_response_fields_are_all_required():
     """Responses always include every field, so the generated types mustn't mark
     any optional: a response model with defaults needs

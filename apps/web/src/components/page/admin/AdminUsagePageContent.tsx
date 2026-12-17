@@ -480,6 +480,18 @@ const UsageReportView: React.FC<ViewProps> = ({
       </Box>
 
       <Card title={t("admin:usage:weekly:title")}>
+        <Box component="dl" sx={{ margin: 0, marginBottom: 2, fontSize: 14 }}>
+          {(["sessions", "analyses", "reportsDownloaded"] as const).map((metric) => (
+            <Box key={metric} sx={{ marginBottom: 0.5 }}>
+              <Box component="dt" sx={{ display: "inline", fontWeight: 700, color: FLOW_COLORS.ink }}>
+                {t(`admin:usage:weekly:${metric}`)}
+              </Box>
+              <Box component="dd" sx={{ display: "inline", margin: 0, marginLeft: 1, color: FLOW_COLORS.muted }}>
+                {t(`admin:usage:weekly:definitions:${metric}`)}
+              </Box>
+            </Box>
+          ))}
+        </Box>
         <UsageWeeklyChart weekly={weekly} />
       </Card>
 

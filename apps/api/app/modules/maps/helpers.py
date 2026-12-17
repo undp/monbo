@@ -2,6 +2,12 @@ from fastapi import HTTPException
 
 from app.config import env
 from app.models.categories import LayerCategory, LocalizedText, ResultLabels
+from app.models.fields import (
+    BuiltinUploadField,
+    CoreUploadField,
+    CustomUploadField,
+    UploadField,
+)
 from app.modules.layers.store import get_layers_root, is_layer
 
 
@@ -103,4 +109,25 @@ def to_public_category(category: dict) -> LayerCategory:
             flagged=LocalizedText(**labels["flagged"]),
         ),
         temporal=category["temporal"],
+    )
+
+
+def to_public_field(field: dict) -> UploadField:
+    """An effective upload field (snake_case) as `GET /fields` returns it."""
+    common = {
+        "id": field["id"],
+        "label": LocalizedText(**field["label"]),
+        "enabled": field["enabled"],
+        "required": field["required"],
+        "inReport": field["in_report"],
+    }
+    if field["kind"] == "core":
+        return CoreUploadField(**common)
+    if field["kind"] == "builtin":
+        return BuiltinUploadField(**common)
+    example = field["example"]
+    return CustomUploadField(
+        **common,
+        type=field["type"],
+        example=None if example is None else LocalizedText(**example),
     )

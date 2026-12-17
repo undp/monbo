@@ -28,8 +28,8 @@
     "reviewCount_other": "{{count}} to review"
   },
   "manualValidation": {
-    "movedToValid": "{{id}} moved to Valid polygons",
-    "movedToInconsistent": "{{id}} moved back to Inconsistent polygons"
+    "movedToReady": "{{id}} moved to Ready",
+    "movedToOverlap": "{{id}} moved back to Overlapping"
   },
   "removeFarm": {
     "button": "Remove",
@@ -37,6 +37,7 @@
     "title": "Remove {{id}}?",
     "description": "It leaves the list and the results. Its overlaps with other polygons no longer count.",
     "confirm": "Remove",
+    "commentDiscarded": "Its justification is discarded too.",
     "done": "{{id}} was removed from the list"
   },
   "uploadDataPage": {
@@ -80,13 +81,16 @@
     "itemsOf_one": "{{shown}} of {{count}} item",
     "itemsOf_other": "{{shown}} of {{count}} items",
     "tabs": {
-      "valid": "Valid polygons ({{amount}})",
-      "inconsistent": "Inconsistent polygons ({{amount}})"
+      "ready": "Ready ({{amount}})",
+      "overlap": "Overlapping ({{amount}})",
+      "error": "With a geometry error ({{amount}})"
     },
-    "emptyValid": "There are no valid polygons.",
-    "emptyInconsistent": "There are no inconsistent polygons.",
+    "empty": {
+      "ready": "There are no ready polygons.",
+      "overlap": "There are no overlapping polygons.",
+      "error": "There are no polygons with a geometry error."
+    },
     "addMore": "Add more polygons",
-    "drawn": "Drawing",
     "columns": {
       "id": "ID",
       "producer": "Producer",
@@ -94,7 +98,6 @@
       "production": "Production",
       "area": "Area",
       "type": "Type",
-      "origin": "Origin",
       "status": "Status"
     },
     "status": {

@@ -170,4 +170,28 @@ describe("fetchLayerImages", () => {
     expect(pointBody.pointRadiusMeters).toBe(56.42);
     expect(polygonBody).not.toHaveProperty("pointRadiusMeters");
   });
+
+  it("reports the images done out of the total, and works without a callback", async () => {
+    fetchMock.mockImplementation(async () => image());
+    const twoFarms = [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })];
+    const twoLayers = [maps[0], maps[1]];
+    const twoResults = [
+      makeMapResults(1, { F01: 0.1, F02: 0.2 }),
+      makeMapResults(2, { F01: 0, F02: 0 }),
+    ];
+    const onProgress = vi.fn();
+
+    await fetchLayerImages("EC", twoLayers, twoFarms, twoResults, onProgress);
+
+    expect(onProgress.mock.calls).toEqual([
+      [0, 4],
+      [1, 4],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ]);
+    await expect(
+      fetchLayerImages("EC", twoLayers, twoFarms, twoResults)
+    ).resolves.toHaveLength(4);
+  });
 });

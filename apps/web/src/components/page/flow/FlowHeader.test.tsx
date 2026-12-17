@@ -10,6 +10,7 @@ import {
   makeMapResults,
   makeValidationResults,
 } from "@/test/factories";
+import { animationTimings, rulesOf } from "@/test/injectedRules";
 import { router, setPathname } from "@/test/navigation";
 import { FlowHeader } from "./FlowHeader";
 
@@ -92,6 +93,15 @@ describe("FlowHeader", () => {
     expect(
       getComputedStyle(screen.getByText("Con los resultados de la etapa 2")).opacity
     ).toBe("0.7");
+  });
+
+  it("draws the focus ring in white, on the dark header", async () => {
+    await renderHeader("/territorial-analysis/upload-data", {
+      polygonsValidationResults: makeValidationResults({}),
+    });
+
+    const stage = screen.getByRole("button", { name: /Validación/ });
+    expect(getComputedStyle(stage).getPropertyValue("--monbo-focus-ring")).toBe("#ffffff");
   });
 
   it("stage 1 is completed once the polygons are validated", async () => {
@@ -185,5 +195,25 @@ describe("FlowHeader", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Reporte/ }));
     expect(router.push).toHaveBeenCalledWith("/report-generation");
+  });
+
+  it("brings the stages in within 400 ms", async () => {
+    await renderHeader("/polygons-validation/upload-data");
+
+    const timings = within(stepper())
+      .getAllByRole("listitem")
+      .flatMap((item) => animationTimings(rulesOf(item)));
+
+    expect(timings.length).toBeGreaterThanOrEqual(3);
+    for (const [duration, delay] of timings) expect(duration + delay).toBeLessThan(0.4);
+  });
+
+  it("shows the stepper before a country and the config are known", async () => {
+    await renderHeader("/polygons-validation/upload-data", {
+      selectedCountry: null,
+      countryHydrated: false,
+    });
+
+    expect(stageTexts()).toHaveLength(3);
   });
 });

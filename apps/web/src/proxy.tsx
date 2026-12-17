@@ -12,8 +12,8 @@ const HOME = new RegExp(`^${LOCALE_PREFIX}/home/?$`);
 
 // Stage 2 moved from /deforestation-analysis to /territorial-analysis. Old links
 // (bookmarks, shared URLs) get a permanent redirect to the same
-// sub-path. The language prefix is kept as requested: the locale router then turns
-// /es/... into /... and stores `es` in its cookie, so the language never changes.
+// sub-path. The language prefix is kept as requested; the locale router then
+// applies the saved language to it as to any other URL.
 const OLD_STAGE_2 = new RegExp(`^${LOCALE_PREFIX}/deforestation-analysis(?=/|$)(.*)$`);
 const STAGE_2 = "/territorial-analysis";
 

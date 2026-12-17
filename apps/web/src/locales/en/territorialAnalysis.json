@@ -12,6 +12,13 @@
     "chooseLayers": "Choose layers",
     "analyze": "Analyze",
     "noLayerReason": "Choose at least one layer.",
+    "discardComments": {
+      "title": "Justifications will be discarded",
+      "description_one": "{{count}} polygon has a justification. A new analysis changes the results it explains, so it will be deleted.",
+      "description_other": "{{count}} polygons have a justification. A new analysis changes the results they explain, so they will be deleted.",
+      "cancel": "Cancel",
+      "confirm": "Analyze and discard"
+    },
     "mapSelectionStep": {
       "stepTitle": "Layers for the analysis",
       "subtitle": "Grouped by category, as defined by the {{country}} team.",
@@ -52,9 +59,7 @@
     "coverage": "Coverage",
     "source": "Source",
     "resolution": "Resolution",
-    "contentDate": "Content date",
     "updateFrequency": "Update frequency",
-    "publishDate": "Publication date",
     "references": "References",
     "considerations": "Considerations"
   },
@@ -63,16 +68,11 @@
     "uncategorized": "No category"
   },
   "results": {
-    "totalNoObservations": "Total with no findings",
-    "summaryLabel": "Summary by category",
+    "total": "Total",
+    "noDataCount": "{{value}} no data",
+    "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
-    "okOfTotal": "{{ok}} of {{total}}",
-    "flaggedCount": "{{count}} with findings",
-    "noDataCount": "{{count}} no data",
-    "noDataRule": "A farm has no data in this category when none of its layers flags it and at least one has no result for it.",
-    "noDataFarms": "Farms: {{ids}}",
-    "noDataMore": "and {{count}} more",
     "title": "Territorial analysis results",
     "subtitle": "{{polygons}} crossed with {{layers}} of {{country}}.",
     "polygonCount_one": "{{count}} polygon",
@@ -84,7 +84,25 @@
     "byPolygonTitle": "Result by polygon and layer",
     "byPolygonSubtitle": "Share of the polygon that falls in each layer.",
     "seeOnMap": "See on the map",
-    "seeTable": "See table"
+    "seeTable": "See table",
+    "comment": {
+      "column": "Justification",
+      "add": "+ Add",
+      "addLabel": "Add a justification to polygon {{id}}",
+      "editLabel": "Edit the justification of polygon {{id}}",
+      "withComment": "With justification",
+      "withoutComment": "Without justification",
+      "modalTitle": "Justification · Polygon {{id}}",
+      "modalSubtitle": "{{producer}} — it goes in this polygon's sheet of the report",
+      "resultsTitle": "Results for this polygon",
+      "fieldLabel": "Justification",
+      "placeholder": "Write your justification here",
+      "helper": "Explain or give context to the result.",
+      "counter": "{{used}} / {{max}}",
+      "delete": "Delete justification",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "layerPicker": {
     "tickedOfTotal_one": "{{ticked}} of {{count}} layer",
@@ -100,13 +118,11 @@
   "layerOpacity": "Layer opacity",
   "farmDetails": {
     "title": "Polygon details",
-    "close": "Close details"
+    "close": "Close details",
+    "document": "Document {{number}}"
   },
   "mapFilters": "Filter by result",
   "footer": {
-    "ok": "with no findings",
-    "flagged": "with findings",
-    "unknown": "no data",
     "toReport": "Go to the report"
   }
 }

@@ -146,3 +146,17 @@ describe("layer form coverage and dataset", () => {
     );
   });
 });
+
+describe("layer form alias", () => {
+  it.each(["GFW 2021-2023", "GFW 2023", " IDEAM 2100 "])("refuses a year in %j", (alias) => {
+    expect(validators.alias(alias)).toBe("admin:form:errors:aliasYear");
+  });
+
+  it.each(["Sentinel-2", "MapBiomas C9", "GFW"])("accepts %j", (alias) => {
+    expect(validators.alias(alias)).toBe(true);
+  });
+
+  it("asks for a value", () => {
+    expect(validators.alias("")).toBe("admin:form:errors:required");
+  });
+});

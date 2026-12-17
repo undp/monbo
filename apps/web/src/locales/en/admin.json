@@ -6,7 +6,10 @@
     "subtitle": "Enter the admin passkey to manage your country's layers and categories.",
     "passkeyLabel": "Admin passkey",
     "submit": "Log in",
+    "show": "Show passkey",
+    "hide": "Hide passkey",
     "errors": {
+      "required": "Enter the passkey.",
       "invalid": "The passkey is not correct.",
       "tooManyAttempts": "Too many failed attempts. Try again in {{minutes}} minutes.",
       "notEnabled": "The layers admin is not enabled on this server.",
@@ -18,7 +21,6 @@
     "title": "Layers",
     "subtitle": "Published layers appear in the territorial analysis. Hidden layers are not shown, but earlier analyses that use them keep working.",
     "new": "New layer",
-    "edit": "Edit",
     "empty": "There are no layers.",
     "loadError": "The layers could not be loaded.",
     "columns": {
@@ -75,13 +77,19 @@
       }
     },
     "cannotPublish": "It can't be published: {{reason}} {{fix}}",
-    "refused": "The server refused the change: {{detail}}"
+    "refused": "The server refused the change: {{detail}}",
+    "delete": {
+      "title": "Delete the layer {{name}}?",
+      "description": "The layer {{id}}, its raster and its texts are deleted. No new layer will use the id {{id}} again. This can't be undone.",
+      "publishedReason": "Hide {{name}} to be able to delete it."
+    },
+    "deletedDone": "You deleted the layer {{alias}}.",
+    "deleteError": "The layer could not be deleted."
   },
   "categories": {
     "title": "Categories",
     "subtitle": "Group your country's layers in categories. Each one decides what counts as a finding, its threshold and how results look. Monbo's users see them when choosing layers, in the results, in the report and in the methodology.",
     "new": "New category",
-    "edit": "Edit",
     "loadError": "The categories couldn't be loaded.",
     "unreadable": "Your country's categories file can't be read, so you can't create or edit categories. Ask operations to fix it:",
     "rejected": "Some categories in the file have errors and aren't shown. Their layers stay hidden until operations fixes the file:",
@@ -94,20 +102,28 @@
       "temporal": "Compares two years",
       "ok": "No findings",
       "flagged": "With findings",
-      "layers_one": "{{count}} layer",
-      "layers_other": "{{count}} layers",
-      "published_one": "{{count}} published",
-      "published_other": "{{count}} published",
+      "publishedLayers_one": "{{count}} published layer",
+      "publishedLayers_other": "{{count}} published layers",
+      "hiddenLayers_one": "{{count}} hidden layer",
+      "hiddenLayers_other": "{{count}} hidden layers",
       "noLayers": "No layers yet."
     },
     "polarity": {
-      "avoid": "Marks what must be avoided: overlapping the layer is a finding.",
-      "required": "Marks what is allowed: falling outside the layer is a finding."
+      "avoid": "Marks what to avoid: the part of a farm on 1-pixels is a finding.",
+      "required": "Marks what is allowed: the part of a farm on 0-pixels is a finding."
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "description": "If you go to Layers now, the changes you made to this category are lost.",
+      "stay": "Keep editing",
+      "leave": "Leave without saving"
     },
     "locks": {
-      "enabled": "It has published layers ({{layers}}). Hide them to enable or disable the category.",
-      "polarity": "It can't change while layers are published ({{layers}}): their results would read the other way round. Hide them first.",
+      "enabled": "Hide the published layers to enable or disable this category.",
+      "polarity": "It can't change while layers are published ({{layers}}): a farm that has findings today could come out without them, and the other way round. Hide those layers in Layers and come back to this page.",
       "temporal": "It can't change because the category has layers ({{layers}}): their years would stop fitting.",
+      "delete": "To delete it, move its layers to another category or delete them.",
+      "goToLayers": "Go to layers",
       "unreadable": "The categories file can't be read.",
       "layerCount_one": "{{count}} layer",
       "layerCount_other": "{{count}} layers"
@@ -115,6 +131,12 @@
     "enabledDone": "Category {{name}} enabled.",
     "disabledDone": "Category {{name}} disabled.",
     "toggleError": "The category's state couldn't be changed.",
+    "delete": {
+      "title": "Delete the category {{name}}?",
+      "description": "It leaves the public app and the admin. Its id {{id}} stays reserved: no new category can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the category {{name}}.",
+    "deleteError": "The category couldn't be deleted.",
     "form": {
       "createTitle": "New category",
       "editTitle": "Edit category",
@@ -161,14 +183,15 @@
       "swatch": "Color {{color}}",
       "customColor": "Other color",
       "polarity": "What do this category's layers mark?",
+      "polarityHelp": "Each layer's raster has 1-pixels where the layer's subject is and 0-pixels elsewhere. Choose whether lying on the 1s is what to avoid or what is allowed.",
       "polarityOptions": {
         "avoid": {
           "title": "What must be avoided",
-          "help": "For example, forest loss or protected areas. A polygon that overlaps the layer has a finding."
+          "help": "The 1s mark what a farm must not touch, such as forest loss or a protected area. The finding is the part of the farm on 1-pixels. Nodata pixels and anything outside the raster count as 0: they never add to the finding."
         },
         "required": {
           "title": "What is allowed",
-          "help": "For example, the agricultural frontier. A polygon that falls outside the layer has a finding."
+          "help": "The 1s mark where production is allowed, such as the agricultural frontier. The finding is the part of the farm on 0-pixels. Nodata pixels and anything outside the raster also count as 0, so they add to the finding."
         }
       },
       "temporal": "Layers compare two years",
@@ -176,18 +199,50 @@
       "threshold": "Threshold",
       "useGlobalThreshold": "Use the global threshold ({{threshold}})",
       "ownThreshold": "Category threshold (%)",
-      "thresholdHelp": "A polygon has findings when its finding is above the threshold.",
+      "thresholdHelpByPolarity": {
+        "none": "A farm has findings when the part that counts as a finding is above the threshold. Which part that is depends on what the layers mark.",
+        "avoid": "A farm has findings when its part on 1-pixels is above the threshold. With a 0% threshold, any part is enough.",
+        "required": "A farm has findings when its part on 0-pixels, outside what is allowed, is above the threshold. With a 0% threshold, any part is enough."
+      },
       "resultLabels": "How the result looks",
       "ok": "No findings",
       "flagged": "With findings",
+      "resultHelp": {
+        "ok": {
+          "none": "Shown when the finding is not above the threshold.",
+          "avoid": "Shown when the part of the farm on 1-pixels is not above the threshold.",
+          "required": "Shown when the part of the farm on 0-pixels is not above the threshold."
+        },
+        "flagged": {
+          "none": "Shown when the finding is above the threshold.",
+          "avoid": "Shown when the part of the farm on 1-pixels is above the threshold.",
+          "required": "Shown when the part of the farm on 0-pixels is above the threshold."
+        }
+      },
       "publishedNote": "This category has published layers: changing the threshold or the texts changes how their results read from now on.",
       "preview": {
         "title": "Preview",
         "choosePolarity": "Choose what the layers mark to see the preview.",
         "unnamed": "Unnamed",
-        "avoid": "Polygon that overlaps the layer by {{finding}}",
-        "required": "Polygon with {{finding}} outside the layer",
-        "nothingFlagged": "With a 100% threshold no polygon has findings."
+        "avoid": "Farm with {{finding}} on 1-pixels",
+        "required": "Farm with {{finding}} on 0-pixels",
+        "nothingFlagged": "With a 100% threshold no farm has findings.",
+        "grid": {
+          "caption": {
+            "avoid": "Example: the finding is the part of the farm on 1-pixels, {{finding}}.",
+            "required": "Example: the finding is the part of the farm on 0-pixels, {{finding}}."
+          },
+          "label": {
+            "avoid": "Example of a farm on a 6 × 6 pixel layer: its part on 1-pixels counts as a finding.",
+            "required": "Example of a farm on a 6 × 6 pixel layer: its part on 0-pixels counts as a finding."
+          },
+          "legend": {
+            "one": "1-pixel",
+            "zero": "0-pixel",
+            "farm": "Farm",
+            "finding": "Counts as a finding"
+          }
+        }
       },
       "cancel": "Cancel",
       "create": "Create category",
@@ -213,9 +268,112 @@
       "notFound": "This category doesn't exist in your country."
     }
   },
+  "fields": {
+    "title": "Fields",
+    "subtitle": "Choose which columns your country's farm upload asks for, in what order, which are required and which appear in the report. You can add fields of your own.",
+    "openTabsNote": "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded.",
+    "new": "New field",
+    "loadError": "The fields couldn't be loaded.",
+    "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
+    "capReached": "You've reached the limit of {{max}} custom fields, counting disabled ones.",
+    "legend": {
+      "label": "Field kinds",
+      "core": "Fixed: the app needs it; you can only change its position.",
+      "builtin": "Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.",
+      "custom": "Custom: your country created it; you can edit, disable or delete it."
+    },
+    "refusals": {
+      "label_line_break": "The name can't have line breaks.",
+      "label_fixed_header": "«{{name}}» is a fixed template header (field «{{field}}»). Choose another name.",
+      "label_geo_name": "«{{name}}» is the name the app reads «{{field}}» with in geo files. Choose another name.",
+      "label_export_name": "«{{name}}» is a name the exports write on their own. Choose another name.",
+      "label_used": "The field «{{field}}» already uses this name. Choose another name.",
+      "label_is_key": "This name is the key of the field «{{field}}». Choose another name.",
+      "custom_fields_cap": "You've reached the limit of {{max}} custom fields, counting disabled ones."
+    },
+    "row": {
+      "disabled": "Not active",
+      "kind": {
+        "core": "Fixed",
+        "builtin": "Suggested",
+        "custom": "Custom"
+      },
+      "key": "Key: {{key}}",
+      "alwaysEnabled": "Always enabled",
+      "optional": "Optional",
+      "enabled": "Enabled",
+      "required": "Required",
+      "inReport": "In report",
+      "enabledLabel": "Enable the field {{name}}",
+      "requiredLabel": "Make the field {{name}} required",
+      "inReportLabel": "Include the field {{name}} in the report",
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down"
+    },
+    "locks": {
+      "core": "The app needs this field: you can only change its position.",
+      "enableFirst": "Enable the field to change this.",
+      "documents": "Its column names are fixed: it can't be edited.",
+      "file": "The fields file can't be written."
+    },
+    "types": {
+      "text": {
+        "name": "Text",
+        "description": "Any free text."
+      },
+      "number": {
+        "name": "Number",
+        "description": "A number, with or without decimals."
+      },
+      "date": {
+        "name": "Date",
+        "description": "A date, for example 2024-05-31."
+      },
+      "link": {
+        "name": "Link",
+        "description": "A web address starting with http:// or https://."
+      }
+    },
+    "form": {
+      "createTitle": "New field",
+      "editTitle": "Edit field",
+      "labelEs": "Name in Spanish",
+      "labelEn": "Name in English",
+      "type": "Type",
+      "exampleHint": "Optional example shown in the template. If you add one, write it in Spanish and in English.",
+      "exampleEs": "Example in Spanish",
+      "exampleEn": "Example in English",
+      "permanent": "The system makes the field's key from the Spanish name. The key and the type are permanent: they can't be changed later.",
+      "fixed": "Type: {{type}} · Key: {{key}}",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saveError": "The field couldn't be saved.",
+      "errors": {
+        "labelRequired": "Enter the name.",
+        "labelLength": "The name can have up to {{max}} characters.",
+        "typeRequired": "Choose a type.",
+        "exampleBoth": "Write the example in both languages or leave both empty.",
+        "exampleLength": "The example can have up to {{max}} characters."
+      }
+    },
+    "createdDone": "Field {{name}} created.",
+    "updatedDone": "Field {{name}} updated.",
+    "enabledDone": "Field {{name}} enabled.",
+    "disabledDone": "Field {{name}} disabled.",
+    "toggleError": "The field couldn't be changed.",
+    "moveError": "The field couldn't be moved.",
+    "delete": {
+      "title": "Delete the field {{name}}?",
+      "description": "The template, the upload, the report and the exports stop asking for and showing it. Its key {{key}} stays reserved: no new field can use it again. This can't be undone."
+    },
+    "deletedDone": "You deleted the field {{name}}.",
+    "deleteError": "The field couldn't be deleted."
+  },
   "form": {
     "createTitle": "New layer",
-    "editTitle": "Edit layer {{id}}",
+    "editTitle": "Edit {{name}}",
+    "editLayer": "Edit layer",
+    "layerId": "Layer ID: {{id}}",
     "back": "Back to layers",
     "sections": {
       "layer": "Layer data",
@@ -229,8 +387,10 @@
     "datasetVersion": "Dataset version",
     "datasetReleaseDate": "Dataset release date",
     "pixelSize": "Pixel size (meters)",
-    "baseline": "Baseline year",
-    "comparedAgainst": "Comparison year",
+    "baseline": "Forest baseline year",
+    "baselineHelp": "Reference forest. For the EUDR it is 2020: only later loss counts.",
+    "comparedAgainst": "Last loss year",
+    "comparedAgainstHelp": "Last year with loss in the raster. The period the app shows comes from the period start and end.",
     "references": "References (URLs)",
     "addReference": "Add reference",
     "removeReference": "Remove reference",
@@ -244,9 +404,7 @@
       "coverage": "Coverage",
       "source": "Source",
       "resolution": "Resolution",
-      "contentDate": "Content date",
-      "updateFrequency": "Update frequency",
-      "publishDate": "Publish date"
+      "updateFrequency": "Update frequency"
     },
     "considerations": "Considerations (Markdown)",
     "preview": "Preview",
@@ -259,24 +417,20 @@
       "value": "Example",
       "hints": {
         "name": "Full name of the layer.",
-        "alias": "Short name shown in the analysis and the reports.",
+        "alias": "Acronym, without years: the app adds the period's years.",
         "coverage": "Territory the map covers.",
         "source": "Institution or project that produces the map.",
         "resolution": "Size of a pixel on the ground.",
-        "contentDate": "Period the data covers.",
         "updateFrequency": "How often a new version is published.",
-        "publishDate": "When it is usually published.",
         "considerations": "Definitions and limitations, in Markdown: ### for headings, - for lists, **text** for bold."
       },
       "values": {
         "name": "Deforestation by forest cover change of Colombia",
-        "alias": "IDEAM 2020-2023",
+        "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Institute of Hydrology, Meteorology and Environmental Studies (IDEAM) of Colombia",
         "resolution": "30 x 30 meters",
-        "contentDate": "Data between 1990 and 2023",
         "updateFrequency": "Annual (January to December)",
-        "publishDate": "June-July of the following year, approximately",
         "considerations": "### IDEAM forest definition\n\n- Tree cover of at least 30% and a minimum height of 5 meters.\n- Minimum area of 1 hectare.\n\n**It does not distinguish** between primary and secondary forest."
       }
     },
@@ -298,13 +452,14 @@
       "date": "A valid date between the years 1900 and 2100",
       "periodStartAfterEnd": "The period start can't be after the period end",
       "datasetVersionLength": "At most 100 characters",
+      "aliasYear": "Write only the acronym: the years come from the period",
       "categoryInvalid": "Choose a valid category"
     },
     "category": "Category",
     "categoryHelp": "Decides what counts as a finding and how the layer's results read.",
     "categoryLocked": "A published layer can't change category: hide it first.",
     "categoryDisabledOption": "{{name}} (disabled)",
-    "noYears": "This category doesn't compare years: the layer has no baseline or comparison year.",
+    "noYears": "This category doesn't compare years: the layer has no forest baseline year or last loss year.",
     "categoriesLoadError": "The categories couldn't be loaded. Reload the page to choose the layer's category.",
     "categoriesUnreadable": "Your country's categories file can't be read. You won't be able to save the layer until operations fixes it.",
     "visibility": {
@@ -314,6 +469,10 @@
   },
   "raster": {
     "intro": "A single-band GeoTIFF with values 0 (outside the layer) and 1 (inside the layer). We check every pixel and convert it to an optimized GeoTIFF. The layer keeps its current raster until the new one is validated.",
+    "guide": {
+      "avoid": "\"{{category}}\" marks what to avoid: paint with 1 what a farm must not touch, and with 0 the rest. A farm on 1-pixels has a finding. Nodata pixels and areas the raster doesn't cover count as 0: they never produce findings, so a gap in the data can hide one.",
+      "required": "\"{{category}}\" marks what is allowed: paint with 1 the whole area where production is allowed, and with 0 the rest. A farm on 0-pixels has a finding. Nodata pixels and areas the raster doesn't cover also count as 0 and produce findings: cover everything allowed with 1."
+    },
     "steps": {
       "label": "Step {{number}}",
       "select": {
@@ -496,7 +655,12 @@
       "title": "Weekly trend",
       "sessions": "Sessions",
       "analyses": "Analyses",
-      "reportsDownloaded": "Reports downloaded"
+      "reportsDownloaded": "Reports downloaded",
+      "definitions": {
+        "sessions": "Browser tabs that used Monbo that week. The same person in two tabs counts twice.",
+        "analyses": "Territorial analyses that finished. One session can run several, so there can be more analyses than sessions.",
+        "reportsDownloaded": "Report downloads, as one PDF or as a ZIP. Each download counts once."
+      }
     },
     "notConfigured": "Usage metrics aren't configured on this server.",
     "loadError": "The usage figures could not be loaded.",
@@ -515,5 +679,13 @@
       "noteSessionsAcrossCountries": "A session that used several countries counts in each one.",
       "noteSources": "Uploads, validation and analysis are recorded by the server; downloads are reported by the browser."
     }
+  },
+  "actions": {
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancel",
+    "confirm": "Delete"
   }
 }

@@ -33,10 +33,12 @@ from tests.regression.pipeline import (
     run_pipeline,
 )
 
-# The frontend's upload template, found from the repository root. It is missing when
+# The frontend's default upload template (a test fixture), found from the repository root. It is missing when
 # only apps/api is available, e.g. in the API dev container (source bind-mounted at
 # /app): that test is then skipped instead of breaking collection.
-_TEMPLATE = Path("apps/web/public/files/m1-upload-file-template-es.xlsx")
+_TEMPLATE = Path(
+    "apps/web/src/test/fixtures/upload-templates/m1-upload-file-template-es.xlsx"
+)
 TEMPLATE_PATH = next(
     (root / _TEMPLATE for root in EXCEL_PATH.parents if (root / _TEMPLATE).is_file()),
     None,
@@ -116,6 +118,7 @@ def test_parse_response_keeps_the_full_farm_shape():
                 "areaEstimated": False,
             },
             "origin": None,
+            "attributes": {},
         }
     ]
 

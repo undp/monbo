@@ -36,6 +36,7 @@ import {
   type ColumnFilters,
 } from "@/utils/dataTable";
 import { geometryErrorText } from "@/utils/geometryErrors";
+import { localizedPath } from "@/utils/languageChange";
 import { formatNumber } from "@/utils/numbers";
 import { formatArea, knownArea } from "@/utils/polygons";
 import { removeDiacritics } from "@/utils/strings";
@@ -44,16 +45,15 @@ import {
   GeometryInconsistency,
   ValidationTab,
   countByTab,
+  countsInKpi,
   farmValidationViews,
-  validationTabOf,
   withFarmStatus,
 } from "@/utils/validationResults";
 
-const EMPTY_CELL = "—";
-// A column as narrow as its content, so the producer, origin and status get the
-// rest of the row
+// A column as narrow as its content, so the producer and status get the rest
+// of the row
 const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
-const TABS: ValidationTab[] = ["valid", "inconsistent"];
+const TABS: ValidationTab[] = ["ready", "overlap", "error"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
 const SEARCH_KEYS = ["farm.id", "farm.producer", "farm.cropType"];
 
@@ -198,17 +198,6 @@ const StatusCell: React.FC<{
   );
 };
 
-/** The farm's origin: "Dibujo" when drawn, else its file name; "" without one. */
-const originText = (
-  farm: FarmData,
-  t: TFunction<"translation", undefined>
-): string => {
-  if (!farm.origin) return "";
-  if (farm.origin.method === "manual")
-    return t("polygonValidation:results:drawn");
-  return farm.origin.fileName ?? "";
-};
-
 const productionText = (farm: FarmData, language: string) =>
   `${formatNumber(farm.production, 2, language)} ${farm.productionQuantityUnit}`;
 
@@ -258,7 +247,7 @@ export const ValidationResultsTable: React.FC = () => {
   );
   const [tab, setTab] = useValidationTab(views);
   const tabViews = useMemo(
-    () => views.filter((view) => validationTabOf(view) === tab),
+    () => views.filter((view) => countsInKpi(view, tab)),
     [views, tab]
   );
   const searchOptions = useMemo(() => ({ keys: SEARCH_KEYS }), []);
@@ -366,32 +355,6 @@ export const ValidationResultsTable: React.FC = () => {
         cellSx: NARROW,
       },
       {
-        attr: "origin",
-        ...header("origin"),
-        render: ({ farm }) => {
-          const origin = originText(farm, t);
-          return (
-            <Box
-              component="span"
-              title={origin || undefined}
-              sx={{
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-                color: FLOW_COLORS.ink2,
-              }}
-            >
-              {origin || EMPTY_CELL}
-            </Box>
-          );
-        },
-        sortValue: ({ farm }) => originText(farm, t).toLowerCase(),
-        filter: { value: ({ farm }) => originText(farm, t) },
-        headerSx: { minWidth: 160 },
-        cellSx: { minWidth: 160 },
-      },
-      {
         attr: "status",
         ...header("status"),
         render: (view) => (
@@ -405,7 +368,7 @@ export const ValidationResultsTable: React.FC = () => {
                     : prev
                 );
                 openSnackbar({
-                  message: t("polygonValidation:manualValidation:movedToInconsistent", {
+                  message: t("polygonValidation:manualValidation:movedToOverlap", {
                     id: view.farm.id,
                     ...AS_TEXT,
                   }),
@@ -440,7 +403,11 @@ export const ValidationResultsTable: React.FC = () => {
       {(uploadSources.length > 0 || farmsSourcesRevision !== null) && (
         <Button
           startIcon={<AddRoundedIcon />}
-          onClick={() => router.push("/polygons-validation/upload-data")}
+          onClick={() =>
+            router.push(
+              localizedPath("/polygons-validation/upload-data", i18n.language)
+            )
+          }
           sx={{ textTransform: "none", fontSize: 14, fontWeight: 500 }}
         >
           {t("polygonValidation:results:addMore")}
@@ -482,11 +449,7 @@ export const ValidationResultsTable: React.FC = () => {
       <MomboIcon sx={{ width: 64, height: 64 }} />
       <Text variant="h3" bold>
         {noRows
-          ? t(
-              tab === "valid"
-                ? "polygonValidation:results:emptyValid"
-                : "polygonValidation:results:emptyInconsistent"
-            )
+          ? t(`polygonValidation:results:empty:${tab}`)
           : t("polygonValidation:noResults")}
       </Text>
     </Box>

@@ -19,7 +19,7 @@ The application SHALL hold exactly one selected country (an ISO 3166-1 alpha-2 c
 #### Scenario: New tab starts without a country
 
 - **WHEN** the user opens the application in a new tab
-- **THEN** no country is selected until the start page preselects Colombia
+- **THEN** no country is selected until the user chooses one
 
 #### Scenario: Stored country no longer available
 
@@ -33,21 +33,26 @@ The application SHALL hold exactly one selected country (an ISO 3166-1 alpha-2 c
 
 ### Requirement: Module pages require a selected country
 
-Every page under `/polygons-validation`, `/territorial-analysis`, and `/report-generation`, including their sub-pages, SHALL redirect to the start page when no country is selected. The redirect SHALL NOT happen before the stored selection has been read. The start page and the admin pages SHALL NOT require a selected country.
+Every page under `/polygons-validation`, `/territorial-analysis`, and `/report-generation`, including their sub-pages, SHALL redirect to the start page when no country is selected. After that redirect the start page SHALL show the country explanation (`landing-page`, "Country explanation before starting"), so the user knows why they are there. The redirect SHALL NOT happen before the stored selection has been read. The start page and the admin pages SHALL NOT require a selected country.
 
 #### Scenario: Direct link without a country
 
 - **WHEN** a user in a new tab opens `/polygons-validation/upload-data`
-- **THEN** they are redirected to the start page
+- **THEN** they are redirected to the start page, which shows the country explanation
 
 #### Scenario: Admin unaffected
 
 - **WHEN** a user in a new tab opens `/admin/layers`
 - **THEN** the admin page is shown without asking for a country
 
+#### Scenario: Reload with a stored country
+
+- **WHEN** Ecuador is the country of the tab session and the user reloads `/polygons-validation/upload-data`
+- **THEN** the page is shown, with no redirect and no country explanation
+
 ### Requirement: Country selector in the header
 
-On every page, the start page included, the header SHALL show the selected country's name, placed to the left of the language menu, as a control that lists the available countries. The name SHALL show on every screen width, cut with an ellipsis when it doesn't fit. The header SHALL NOT show the selector when no country is selected. Changing the country from the header SHALL ask for the same confirmation as anywhere else. The country SHALL NOT be repeated in the flow header.
+On every page except the start page and the admin pages, the header SHALL show the selected country's name, placed to the left of the language menu, as a control that lists the available countries. The name SHALL show on every screen width, cut with an ellipsis when it doesn't fit. The header SHALL NOT show the selector when no country is selected, nor on the start page, where the start bar's pills show and change the country. Changing the country from the header SHALL ask for the same confirmation as anywhere else. The country SHALL NOT be repeated in the flow header.
 
 #### Scenario: Selector shows the current country
 
@@ -62,16 +67,21 @@ On every page, the start page included, the header SHALL show the selected count
 #### Scenario: Shown on the start page
 
 - **WHEN** a country is selected and the user is on the start page
-- **THEN** the header shows the country selector with the country's name
+- **THEN** the start bar's highlighted pill shows the country, and the header shows no country selector
 
 #### Scenario: Phone
 
-- **WHEN** the selected country is CO and the viewport is 390 px wide
+- **WHEN** the selected country is CO, the user is on `/polygons-validation` and the viewport is 390 px wide
 - **THEN** the header shows "Colombia" next to the pin, without horizontal scroll
 
 #### Scenario: Hidden on the start page
 
-- **WHEN** no country is selected and the user is on the start page
+- **WHEN** Colombia is selected and the user is on `/` or `/en`
+- **THEN** the header shows no country selector
+
+#### Scenario: No country selected
+
+- **WHEN** no country is selected and the user is on `/documentation`
 - **THEN** the header shows no country selector
 
 ### Requirement: Changing the country before an analysis
@@ -232,7 +242,7 @@ On-demand refetches of a list SHALL be skipped while a fetch of that list is in 
 
 ### Requirement: Country choice on the start page
 
-The start page SHALL let the user choose the analysis country among the countries with layers, and only those, as pills in its start bar. Each pill SHALL show the country's name, translated to the current language, and its silhouette. Choosing a pill SHALL select that country through the same rules as the header selector, including the restart confirmation once an analysis exists. Exactly one pill SHALL be selected at a time, and the pills SHALL be usable with the keyboard. When the user arrives without a selected country, Colombia SHALL be selected, or the first country if Colombia has no layers. The start bar SHALL show a loading state until the list of countries has been fetched. If fetching the list fails before any list has arrived, it SHALL show an error message asking the user to reload the page. When the list is empty it SHALL say that no country is available yet.
+The start page SHALL let the user choose the analysis country among the countries with layers, and only those, as pills in its start bar. Each pill SHALL show the country's name, translated to the current language, and its silhouette. Choosing a pill SHALL select that country through the same rules as the header selector, including the restart confirmation once an analysis exists. At most one pill SHALL be selected at a time, and the pills SHALL be usable with the keyboard. The start page SHALL NOT select a country by itself: when the user arrives without one, no pill SHALL be selected, even when only one country has layers. A country chosen earlier in the tab session SHALL stay selected. The start bar SHALL show a loading state until the list of countries has been fetched. If fetching the list fails before any list has arrived, it SHALL show an error message asking the user to reload the page. When the list is empty it SHALL say that no country is available yet.
 
 #### Scenario: Current countries
 
@@ -242,7 +252,7 @@ The start page SHALL let the user choose the analysis country among the countrie
 #### Scenario: Default and change
 
 - **WHEN** a user in a new tab opens the start page and then chooses the Ecuador pill
-- **THEN** Colombia is selected at first, and after the choice the Ecuador pill is highlighted and the button reads "Empezar en Ecuador"
+- **THEN** no pill is highlighted and the button reads "Empezar" at first, and after the choice the Ecuador pill is highlighted and the button reads "Empezar en Ecuador"
 
 #### Scenario: Keyboard selection
 
@@ -263,4 +273,9 @@ The start page SHALL let the user choose the analysis country among the countrie
 
 - **WHEN** an analysis exists for CO and the user picks the Ecuador pill on the start page
 - **THEN** the restart modal opens
+
+#### Scenario: Back on the start page
+
+- **WHEN** the user chose Ecuador, opened stage 1 and returns to the start page in the same tab
+- **THEN** the Ecuador pill is still highlighted and the button reads "Empezar en Ecuador"
 

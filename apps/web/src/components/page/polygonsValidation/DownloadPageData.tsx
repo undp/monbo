@@ -9,6 +9,7 @@ import {
 } from "@/utils/resultsExport";
 import { useValidFarmsDataForValidationPage } from "@/hooks/useValidFarmsDataForValidationPage";
 import { SnackbarContext } from "@/context/SnackbarContext";
+import { useUploadFields } from "@/hooks/useUploadFields";
 import { useExcelDownload } from "@/hooks/useExcelDownload";
 import { GeoJsonData, useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { useTranslation } from "react-i18next";
@@ -21,6 +22,7 @@ export const DownloadPageData = () => {
   const downloadAsExcel = useExcelDownload();
   const downloadAsGeoJson = useGeoJsonDownload();
   const { t, i18n } = useTranslation(["common"]);
+  const { fields } = useUploadFields();
 
   const isDisabled =
     !farmsData || !validFarmsData || !polygonsValidationResults;
@@ -35,7 +37,8 @@ export const DownloadPageData = () => {
         polygonsValidationResults?.inconsistencies ?? [],
         polygonsValidationResults?.farmResults ?? [],
         t,
-        i18n.language
+        i18n.language,
+        fields
       );
       downloadAsExcel(parsedData, "step1-results.xlsx");
     } catch (error) {
@@ -59,6 +62,7 @@ export const DownloadPageData = () => {
     downloadAsExcel,
     t,
     i18n.language,
+    fields,
   ]);
 
   const onDownloadAsGeoJsonClick = useCallback(async () => {
@@ -67,7 +71,8 @@ export const DownloadPageData = () => {
       const geoJsonData: GeoJsonData =
         generateGeoJsonFarmsDataWithPolygonsValidation(
           farmsData,
-          polygonsValidationResults
+          polygonsValidationResults,
+          fields
         );
       downloadAsGeoJson(geoJsonData, "step1-results.geojson");
     } catch (error) {
@@ -84,6 +89,7 @@ export const DownloadPageData = () => {
     polygonsValidationResults,
     downloadAsGeoJson,
     t,
+    fields,
   ]);
 
   return (

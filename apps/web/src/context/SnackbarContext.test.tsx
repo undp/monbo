@@ -99,6 +99,28 @@ describe("SnackbarProvider", () => {
     }
   );
 
+  it("closes an error opened with autoClose by itself, still as an alert", async () => {
+    vi.useFakeTimers();
+    const Opener = () => {
+      const { openSnackbar } = useContext(SnackbarContext);
+      useEffect(() => {
+        openSnackbar({ message: NOTICE, type: "error", autoClose: true });
+      }, [openSnackbar]);
+      return null;
+    };
+    await act(async () => {
+      render(
+        <SnackbarProvider closeLabel="Cerrar">
+          <Opener />
+        </SnackbarProvider>
+      );
+    });
+
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await advance(7000);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
   it("has a polite live region before any notice opens, and notices render in it", async () => {
     await act(async () => {
       render(<SnackbarProvider closeLabel="Cerrar">content</SnackbarProvider>);

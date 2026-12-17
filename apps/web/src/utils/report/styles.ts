@@ -43,21 +43,12 @@ export const styles = StyleSheet.create({
     backgroundColor: COVER_NAVY,
     opacity: 0.35,
   },
-  coverImageCaption: {
-    position: "absolute",
-    bottom: 8,
-    right: 36,
-    fontSize: 8,
-    fontWeight: 400,
-    opacity: 0.85,
-  },
   coverTopBar: {
     position: "absolute",
     top: 28,
     left: 36,
     right: 36,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
   },
   coverBrand: {
@@ -79,10 +70,12 @@ export const styles = StyleSheet.create({
     height: 26,
     width: (26 * 59) / 120,
   },
-  coverAnalysisNumber: {
-    fontSize: 8,
-    fontWeight: 400,
+  coverAnalysisId: {
+    fontSize: 9,
+    fontWeight: 500,
     letterSpacing: 1.2,
+    opacity: 0.8,
+    marginBottom: 16,
   },
   coverBlock: {
     position: "absolute",
@@ -257,6 +250,11 @@ export const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: 500,
     alignSelf: "flex-start",
+  },
+  resultChipCompact: {
+    borderRadius: 8,
+    padding: "3px 4px",
+    fontSize: 7,
   },
   blueLink: {
     color: "#0D6EFD",
@@ -449,5 +447,27 @@ export const styles = StyleSheet.create({
     color: "#000000",
     fontWeight: 400,
     opacity: 0.6,
+  },
+  summaryStats: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 6,
+  },
+  summaryStat: {
+    flex: 1,
+    backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: "#DEDEDE",
+    borderRadius: 5,
+    padding: "8px 10px",
+  },
+  summaryStatValue: {
+    fontSize: 20,
+    fontWeight: 500,
+  },
+  summaryCell: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
 });

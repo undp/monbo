@@ -95,6 +95,13 @@ export const setAdminLayerEnabled = (
     body: { enabled } satisfies Schemas["EnabledInput"],
   });
 
+/**
+ * Deletes a hidden layer and returns the country's remaining layers. 404: the
+ * layer does not exist; 409: it is published, or a raster is being uploaded.
+ */
+export const deleteAdminLayer = (token: string, id: number) =>
+  request<AdminLayer[]>(`/layers/${id}`, { token, method: "DELETE" });
+
 export const getIngestionJob = (token: string, jobId: string) =>
   request<IngestionJob>(`/jobs/${jobId}`, { token });
 

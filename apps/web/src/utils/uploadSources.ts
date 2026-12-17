@@ -1,21 +1,28 @@
 import type { TFunction } from "i18next";
+import { sum } from "lodash";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { FarmData, FarmOrigin, ImportedFile } from "@/interfaces/Farm";
+import type { CountryFile } from "@/utils/countryFiles";
 import {
   COORDINATE_COLUMNS,
-  GEO_FILE_EXCEL_MANDATORY_HEADERS,
+  EmptyExcelError,
+  EmptyFirstSheetError,
   loadExcelFileFarmsData,
+  type LoadExcelFileOptions,
+  type LoadExcelFileReturn,
 } from "@/utils/excel";
+import type { UploadField } from "@/interfaces/UploadField";
 import {
   AS_TEXT,
-  DATA_KEYS,
   MissingAttributes,
+  featureLabel,
   geoFeaturesToFarmRows,
   geoIssueText,
   isGeoFile,
   normalizeFarmId,
 } from "@/utils/geoFile";
+import { geoAttributeColumns, geoColumnName } from "@/utils/geoAttributes";
 import { joinRowsWithGeoFeatures } from "@/utils/geoFileJoin";
 import {
   NO_ROW_PROBLEMS,
@@ -45,13 +52,22 @@ export interface ExcelSource extends SourceBase {
   /** The country the file's farms were checked against: the one selected when it
    * was read. The step reads the file again when it isn't the selected one. */
   readFor: string | null;
+  /** The upload fields the file was read with (null: none loaded). The step reads
+   * it again when they aren't the selected country's. */
+  readWith: UploadField[] | null;
   rows: FarmRow[];
   /** The whole file's problems; each row's are in `rowProblems` */
   errorMessages: string[];
+  /** The part of `errorMessages` that is a required column the file lacks */
+  missingColumnErrors: string[];
   /** What is wrong with each of `rows`, in the same order */
   rowProblems: RowProblems[];
-  /** No row has coordinates: it belongs with a geo file (option 3) */
+  /** No row has coordinates: the step offers it to option 3 and never lists it */
   withoutCoordinates: boolean;
+  /** The message for an ID repeated in `rows`, given the positions of the rows */
+  repeatedIdText: (id: string, indexes: number[]) => string;
+  /** What the user is told when the file is added, without blocking it */
+  notices: string[];
 }
 
 export interface GeoSource extends SourceBase {
@@ -63,6 +79,7 @@ export interface GeoSource extends SourceBase {
   name: string;
   file: File;
   readFor: string | null;
+  readWith: UploadField[] | null;
   /** The features as /farms/import read them; null when the file was rejected */
   geoFile: ImportedFile | null;
   /** Without an Excel, the farms read from the features' attributes */
@@ -72,13 +89,18 @@ export interface GeoSource extends SourceBase {
   attributeErrors: string[];
   /** What is wrong with each of `attributeRows`, in the same order */
   attributeProblems: RowProblems[];
+  /** The message for an ID repeated in `attributeRows`, given the positions */
+  repeatedIdText: (id: string, indexes: number[]) => string;
   /** An Excel joined by ID: then the farms' data comes from it */
   excel: {
     name: string;
     file: File;
     rows: FarmRow[];
     errorMessages: string[];
+    /** The part of `errorMessages` that is a required column the file lacks */
+    missingColumnErrors: string[];
     unmatchedIds: number;
+    notices: string[];
   } | null;
 }
 
@@ -93,24 +115,57 @@ interface ReadContext {
   t: TFunction<"translation", undefined>;
   language: string;
   selectedCountry: string | null;
+  /** The selected country's upload fields; null while they load or if they failed */
+  fields: UploadField[] | null;
 }
 
 let lastKey = 0;
 export const newSourceKey = () => `source-${++lastKey}`;
 
+const unreadableReason = (error: unknown, t: ReadContext["t"]): string => {
+  if (error instanceof EmptyExcelError) return t("common:parseFileError:emptyFile");
+  if (error instanceof EmptyFirstSheetError)
+    return t("common:parseFileError:emptyFirstSheet");
+  return t("common:parseFileError:unreadableFile");
+};
+
+/** The Excel's farms, or the reason it can't be read as its only problem. */
+const loadExcel = async (
+  file: File,
+  { t, language, selectedCountry, fields }: ReadContext,
+  options: Pick<LoadExcelFileOptions, "variant" | "ignoredColumns">
+): Promise<LoadExcelFileReturn & { readErrors: string[] }> => {
+  try {
+    const loaded = await loadExcelFileFarmsData(file, t, language, selectedCountry, {
+      fields,
+      ...options,
+    });
+    return { ...loaded, readErrors: [] };
+  } catch (error) {
+    console.error(error);
+    return {
+      data: [],
+      errorMessages: [],
+      fileErrors: [],
+      rowProblems: [],
+      rowsWithCoordinates: 0,
+      rowNumbers: [],
+      notices: [],
+      readErrors: [unreadableReason(error, t)],
+    };
+  }
+};
+
 /** The Excel template's farms, with their coordinates in a cell. An Excel without
- * any coordinates is meant to be joined to a geo file: say so instead of listing a
- * missing coordinate for every row. */
+ * any coordinates is meant to be joined to a geo file (option 3, which the step
+ * offers): name it instead of listing a missing coordinate for every row. */
 export const readExcelSource = async (
   file: File,
-  { t, language, selectedCountry }: ReadContext
+  context: ReadContext
 ): Promise<ExcelSource> => {
-  const { data, rowProblems } = await loadExcelFileFarmsData(
-    file,
-    t,
-    language,
-    selectedCountry
-  );
+  const { t, selectedCountry, fields } = context;
+  const { data, rowProblems, fileErrors, readErrors, rowNumbers, notices } =
+    await loadExcel(file, context, { variant: "coordinates" });
   const hasNoCoordinates =
     data.length > 0 && data.every((row) => !row.farmCoordinates);
   return {
@@ -120,19 +175,36 @@ export const readExcelSource = async (
     name: file.name,
     file,
     readFor: selectedCountry,
+    readWith: fields,
     rows: data,
     errorMessages: hasNoCoordinates
-      ? [t("common:farmsUpload:excelWithoutCoordinates")]
-      : [],
+      ? [t("common:farmsUpload:excelWithoutCoordinates", { name: file.name, ...AS_TEXT })]
+      : [...readErrors, ...fileErrors],
+    missingColumnErrors: hasNoCoordinates ? [] : fileErrors,
     rowProblems: hasNoCoordinates ? data.map(() => NO_ROW_PROBLEMS) : rowProblems,
     withoutCoordinates: hasNoCoordinates,
+    repeatedIdText: (id, indexes) =>
+      t("common:farmsUpload:repeatedIdInExcel", {
+        id,
+        rows: indexes.map((index) => rowNumbers[index]).join(", "),
+        ...AS_TEXT,
+      }),
+    notices,
   };
 };
+
+const repeatedGeoIdText =
+  (t: TFunction<"translation", undefined>) => (id: string, indexes: number[]) =>
+    t("common:farmsUpload:repeatedIdInGeoFile", {
+      id,
+      features: indexes.map((index) => index + 1).join(", "),
+      ...AS_TEXT,
+    });
 
 /** A geo file's farms, from its features' attributes. */
 export const readGeoSource = async (
   file: File,
-  { t, language, selectedCountry }: ReadContext
+  { t, language, selectedCountry, fields }: ReadContext
 ): Promise<GeoSource> => {
   const source: GeoSource = {
     kind: "geo",
@@ -141,10 +213,12 @@ export const readGeoSource = async (
     name: file.name,
     file,
     readFor: selectedCountry,
+    readWith: fields,
     geoFile: null,
     attributeRows: [],
     attributeErrors: [],
     attributeProblems: [],
+    repeatedIdText: repeatedGeoIdText(t),
     excel: null,
   };
   try {
@@ -158,25 +232,28 @@ export const readGeoSource = async (
     ];
     return source;
   }
-  return withAttributeRows(source, { t, language, selectedCountry });
+  return withAttributeRows(source, { t, language, selectedCountry, fields });
 };
 
 /** The source's farms read from its features' attributes, against the context's
  * selected country. */
 const withAttributeRows = (
   source: GeoSource,
-  { t, language, selectedCountry }: ReadContext
+  { t, language, selectedCountry, fields }: ReadContext
 ): GeoSource => {
   if (!source.geoFile) return source;
   const { rows, rowProblems } = geoFeaturesToFarmRows(
     source.geoFile,
     t,
     language,
-    selectedCountry
+    selectedCountry,
+    fields
   );
   return {
     ...source,
     readFor: selectedCountry,
+    readWith: fields,
+    repeatedIdText: repeatedGeoIdText(t),
     attributeRows: rows,
     attributeErrors: [],
     attributeProblems: rowProblems,
@@ -193,19 +270,22 @@ export const readFileSource = (file: File, context: ReadContext) =>
 export const attachExcel = async (
   source: GeoSource,
   file: File,
-  { t, language, selectedCountry }: ReadContext
+  context: ReadContext
 ): Promise<GeoSource> => {
   if (!source.geoFile) return source;
-  const { data, errorMessages, rowsWithCoordinates } = await loadExcelFileFarmsData(
-    file,
-    t,
-    language,
-    selectedCountry,
-    {
-      mandatoryHeaders: GEO_FILE_EXCEL_MANDATORY_HEADERS,
-      ignoredColumns: COORDINATE_COLUMNS,
-    }
-  );
+  const { t, language, selectedCountry, fields } = context;
+  const {
+    data,
+    errorMessages,
+    fileErrors,
+    readErrors,
+    rowsWithCoordinates,
+    rowNumbers,
+    notices,
+  } = await loadExcel(file, context, {
+    variant: "geo",
+    ignoredColumns: COORDINATE_COLUMNS,
+  });
   const rejection =
     rowsWithCoordinates > 0
       ? [
@@ -213,23 +293,27 @@ export const attachExcel = async (
             count: rowsWithCoordinates,
           }),
         ]
-      : errorMessages;
+      : [...readErrors, ...errorMessages];
   if (rejection.length > 0) {
     return {
       ...source,
       readFor: selectedCountry,
+      readWith: fields,
       removedRows: [],
       excel: {
         name: file.name,
         file,
         rows: [],
         errorMessages: rejection,
+        missingColumnErrors: rowsWithCoordinates > 0 ? [] : fileErrors,
         unmatchedIds: 0,
+        notices,
       },
     };
   }
   const joined = joinRowsWithGeoFeatures({
     rows: data,
+    rowNumbers,
     geoFile: source.geoFile,
     t,
     language,
@@ -238,13 +322,16 @@ export const attachExcel = async (
   return {
     ...source,
     readFor: selectedCountry,
+    readWith: fields,
     removedRows: [],
     excel: {
       name: file.name,
       file,
       rows: joined.rows,
       errorMessages: joined.errorMessages,
+      missingColumnErrors: [],
       unmatchedIds: joined.unmatchedIds,
+      notices,
     },
   };
 };
@@ -290,7 +377,11 @@ export const rereadSources = (
         case "geo": {
           // A rejected file stays rejected whatever the country
           if (!source.geoFile)
-            return { ...source, readFor: context.selectedCountry };
+            return {
+              ...source,
+              readFor: context.selectedCountry,
+              readWith: context.fields,
+            };
           const fromAttributes = withAttributeRows(source, context);
           if (!source.excel) return fromAttributes;
           // The same Excel again: its rows, and so the deleted ones, are the same
@@ -330,6 +421,30 @@ export const sourceListedRows = (source: UploadSource): ListedRow[] => {
     .filter(({ index }) => !removed.includes(index));
 };
 
+interface RepeatedId {
+  message: string;
+  /** Positions among the rows the source read */
+  indexes: number[];
+}
+
+/** The IDs that more than one listed row of an Excel, or of a geo file without
+ * Excel, has. Over the listed rows, so removing one recomputes them. */
+const repeatedIds = (source: UploadSource): RepeatedId[] => {
+  if (source.kind === "manual" || (source.kind === "geo" && source.excel))
+    return [];
+  const byId = new Map<string, number[]>();
+  sourceListedRows(source).forEach(({ row, index }) => {
+    const id = normalizeFarmId(row.id);
+    if (id) byId.set(id, [...(byId.get(id) ?? []), index]);
+  });
+  return [...byId]
+    .filter(([, indexes]) => indexes.length > 1)
+    .map(([id, indexes]) => ({
+      indexes,
+      message: source.repeatedIdText(id, indexes),
+    }));
+};
+
 /** How the table marks a listed row: its problems and the notice's tone for them. */
 export interface RowMark {
   messages: string[];
@@ -340,21 +455,27 @@ export interface RowMark {
  * read); null when it has no problems of its own. A drawn farm and the rows of an Excel
  * joined to a geo file have none: the joined Excel's problems are the file's. */
 export const rowMark = (source: UploadSource, index: number): RowMark | null => {
+  const repeated = repeatedIds(source)
+    .filter(({ indexes }) => indexes.includes(index))
+    .map(({ message }) => message);
   const problems =
     source.kind === "excel"
       ? source.rowProblems[index]
       : source.kind === "geo" && !source.excel
         ? source.attributeProblems[index]
         : undefined;
-  if (!problems) return null;
-  const messages = problemMessages([problems]);
+  const messages = [...(problems ? problemMessages([problems]) : []), ...repeated];
   if (messages.length === 0) return null;
   const missingOnly =
-    !problems.otherCountry && problems.errors.length === problems.missing.length;
+    problems !== undefined &&
+    repeated.length === 0 &&
+    !problems.otherCountry &&
+    problems.errors.length === problems.missing.length;
   return { messages, tone: missingOnly ? "warn" : "bad" };
 };
 
-/** The farms the source contributes, when it can be uploaded. */
+/** Every farm of the source left in the list, whether or not the source can be
+ * uploaded: `uploadSummary` and `rowCounts` keep the uploadable ones. */
 export const sourceRows = (source: UploadSource): FarmRow[] =>
   sourceListedRows(source).map(({ row }) => row);
 
@@ -415,28 +536,38 @@ export const sourceOrigin = (source: UploadSource): FarmOrigin => {
   }
 };
 
+/** How many features a missing-data notice names; with more, it only counts them. */
+const MAX_NAMED_FEATURES = 3;
+
 /** The problems of the rows left in the list. */
 const listedProblems = (removedRows: number[], problems: RowProblems[]) =>
   problems.filter((_, index) => !removedRows.includes(index));
 
-/** What the geo file's features still in the list miss. */
-export const sourceMissing = (source: GeoSource): MissingAttributes => {
+/** What the geo file's features still in the list miss, and which ones. */
+export const sourceMissing = (
+  source: GeoSource
+): MissingAttributes & { indexes: number[] } => {
   const listed = listedProblems(source.removedRows, source.attributeProblems);
   return {
-    attributes: DATA_KEYS.filter((key) =>
-      listed.some(({ missing }) => missing.includes(key))
+    indexes: source.attributeProblems.flatMap(({ missing }, index) =>
+      missing.length > 0 && !source.removedRows.includes(index) ? [index] : []
     ),
+    attributes: geoAttributeColumns(source.readWith)
+      .map(({ column }) => column)
+      .filter((column) => listed.some(({ missing }) => missing.includes(column))),
     features: listed.filter(({ missing }) => missing.length > 0).length,
   };
 };
 
 /** Why the source can't be uploaded, if it can't. */
 export const sourceErrors = (source: UploadSource): string[] => {
+  const repeated = repeatedIds(source).map(({ message }) => message);
   switch (source.kind) {
     case "excel":
       return [
         ...source.errorMessages,
         ...problemMessages(listedProblems(source.removedRows, source.rowProblems)),
+        ...repeated,
       ];
     case "geo":
       return source.excel
@@ -446,7 +577,20 @@ export const sourceErrors = (source: UploadSource): string[] => {
             ...problemMessages(
               listedProblems(source.removedRows, source.attributeProblems)
             ),
+            ...repeated,
           ];
+    case "manual":
+      return [];
+  }
+};
+
+/** What the user is told, without blocking it, when the source's file is added. */
+export const sourceNotices = (source: UploadSource): string[] => {
+  switch (source.kind) {
+    case "excel":
+      return source.notices;
+    case "geo":
+      return source.excel?.notices ?? [];
     case "manual":
       return [];
   }
@@ -456,15 +600,58 @@ export const sourceErrors = (source: UploadSource): string[] => {
 export const canAttachExcel = (source: UploadSource): source is GeoSource =>
   source.kind === "geo" && source.geoFile !== null;
 
-/** Whether the source's farms were checked against the selected country. A manual
- * farm has no file to check. */
+/** Whether the source's farms were checked against the selected country and its
+ * upload fields. A manual farm has no file to check. While the fields load, a file
+ * can't be read with them yet, so only its country counts. `fields` must be the
+ * same array the source was read with: the context keeps one per response. */
 export const isReadForCountry = (
   source: UploadSource,
-  selectedCountry: string | null
-) => source.kind === "manual" || source.readFor === selectedCountry;
+  selectedCountry: string | null,
+  fields: UploadField[] | null,
+  fieldsLoading = false
+) =>
+  source.kind === "manual" ||
+  (source.readFor === selectedCountry &&
+    (fieldsLoading || source.readWith === fields));
 
 export const isUploadable = (source: UploadSource) =>
   sourceErrors(source).length === 0 && sourceRows(source).length > 0;
+
+/** One problem of a source, for its errors panel: the text, and the template that
+ * fixes it when it is a required column the file lacks. */
+export interface ProblemLine {
+  text: string;
+  template: CountryFile | null;
+}
+
+/** The source's problems, one line each, in `sourceErrors`' order: the file's own
+ * first, then its rows' in order. */
+export const sourceProblemLines = (source: UploadSource): ProblemLine[] => {
+  const missingColumns =
+    source.kind === "excel"
+      ? source.missingColumnErrors
+      : source.kind === "geo"
+        ? (source.excel?.missingColumnErrors ?? [])
+        : [];
+  const template: CountryFile = source.kind === "excel" ? "template" : "templateGeo";
+  return sourceErrors(source).map((text) => ({
+    text,
+    template: missingColumns.includes(text) ? template : null,
+  }));
+};
+
+/** A listed row's state: valid, with a problem of its own, or left out because its
+ * file can't be uploaded (a file with any error uploads none of its farms). */
+export type RowState = "valid" | "error" | "excluded";
+
+export const rowState = (source: UploadSource, index: number): RowState =>
+  rowMark(source, index) ? "error" : isUploadable(source) ? "valid" : "excluded";
+
+/** The farms the sources list, and those of the sources that can be uploaded. */
+export const rowCounts = (sources: UploadSource[]) => ({
+  listed: sum(sources.map((source) => sourceRows(source).length)),
+  valid: sum(sources.filter(isUploadable).map((source) => sourceRows(source).length)),
+});
 
 /** How the source is named in messages: its file, or the manual farm's ID. */
 export const sourceLabel = (
@@ -485,6 +672,18 @@ export const isMissingData = (source: UploadSource): boolean =>
   !source.excel &&
   sourceMissing(source).features > 0;
 
+/** A geo file whose only problem is the farms' missing data: nothing else blocks
+ * it, so attaching its Excel fixes it. */
+export const isOnlyMissingData = (source: UploadSource): boolean =>
+  source.kind === "geo" &&
+  isMissingData(source) &&
+  source.attributeErrors.length === 0 &&
+  repeatedIds(source).length === 0 &&
+  listedProblems(source.removedRows, source.attributeProblems).every(
+    ({ otherCountry, errors, missing }) =>
+      !otherCountry && errors.length === missing.length
+  );
+
 /**
  * The source's problem, saying what to do about it: what a geo file misses and
  * how to bring it, IDs that don't match and the rule they follow, or else the
@@ -492,16 +691,31 @@ export const isMissingData = (source: UploadSource): boolean =>
  */
 export const sourceProblem = (
   source: UploadSource,
-  t: TFunction<"translation", undefined>
+  t: TFunction<"translation", undefined>,
+  language: string
 ): string | null => {
   const errors = sourceErrors(source);
   if (errors.length === 0) return null;
   if (source.kind === "geo" && isMissingData(source)) {
-    const { attributes, features } = sourceMissing(source);
+    const { attributes, features, indexes } = sourceMissing(source);
+    const fields = attributes
+      .map((column) => geoColumnName(column, source.readWith, t, language).toLowerCase())
+      .join(", ");
+    if (source.geoFile && features <= MAX_NAMED_FEATURES) {
+      const geoFile = source.geoFile;
+      return t("common:farmsUpload:problems:missingDataNamed", {
+        fields,
+        count: features,
+        features: indexes
+          .map((index) =>
+            featureLabel(t, geoFile.features[index], source.attributeRows[index].id ?? null)
+          )
+          .join("; "),
+        ...AS_TEXT,
+      });
+    }
     return t("common:farmsUpload:problems:missingData", {
-      fields: attributes
-        .map((key) => t(`common:geoFile:help:fields:${key}`).toLowerCase())
-        .join(", "),
+      fields,
       count: features,
       ...AS_TEXT,
     });
@@ -568,7 +782,8 @@ interface UploadResult {
 /**
  * Every uploadable source's rows, in list order, as one upload. A source that
  * can't be uploaded, or an ID in more than one source, is an error naming the
- * sources; /farms/parse still checks the IDs within a source.
+ * sources. An ID repeated inside a file is already an error of that file;
+ * /farms/parse keeps its own check of it as a backstop.
  */
 export const collectUpload = (
   sources: UploadSource[],

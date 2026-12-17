@@ -16,6 +16,8 @@ const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest 
   satelliteBackground: false,
   images: [],
   countryAlerts: [],
+  uploadFields: null,
+  comments: {},
   run: makeAnalysisRun(),
 });
 
@@ -27,7 +29,10 @@ const START = {
   categories: [makeCategory()],
   satelliteBackground: true,
   countryAlerts: [],
+  uploadFields: null,
+  comments: {},
   run: makeAnalysisRun(),
+  summary: null,
 };
 
 /** The id the client gave the n-th message it posted to `worker`. */

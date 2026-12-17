@@ -37,6 +37,7 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { Text } from "@/components/reusable/Text";
 import { AdminLayer, JobIssue } from "@/interfaces/AdminLayer";
+import type { Polarity } from "@/utils/layerResults";
 import { formatNumber } from "@/utils/numbers";
 import { AS_TEXT } from "@/utils/asText";
 import {
@@ -46,6 +47,7 @@ import {
   takeOverOnLanguageChange,
 } from "@/utils/languageChange";
 import { apiRefusalReason } from "./adminErrors";
+import { rasterGuideKey } from "./adminLayerText";
 import { layerBlocker } from "./layerVisibility";
 import { blockerFix, blockerReason } from "./LayerVisibilityNotice";
 import { RasterDropZone } from "./RasterDropZone";
@@ -249,12 +251,15 @@ interface Props {
   layer: AdminLayer;
   /** The layer's category as the admin knows it, to explain why it can't be published. */
   categoryName: string;
+  /** The layer's saved category, to say what its raster's 1s must mark. */
+  category?: { name: string; polarity: Polarity } | null;
   onLayerChanged: () => void;
 }
 
 export const RasterUploadSection: React.FC<Props> = ({
   layer,
   categoryName,
+  category,
   onLayerChanged,
 }) => {
   const { t, i18n } = useTranslation();
@@ -468,6 +473,11 @@ export const RasterUploadSection: React.FC<Props> = ({
       <Text color="secondary" sx={{ fontSize: 14, maxWidth: 760, marginTop: -1 }}>
         {t("admin:raster:intro")}
       </Text>
+      {category && (
+        <Text color="secondary" sx={{ fontSize: 14, maxWidth: 760, marginTop: -1 }}>
+          {t(rasterGuideKey(category.polarity), { category: category.name, ...AS_TEXT })}
+        </Text>
+      )}
       <RasterSteps steps={stepsFor(t, state)} />
 
       {flow.kind === "none" && (

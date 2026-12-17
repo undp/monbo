@@ -19,7 +19,7 @@ export const LandingPageContent: React.FC = () => {
   const validation = useStageEntry(1);
   const analysis = useStageEntry(2);
 
-  // `enter` changes with the loaded farms; the steps call the latest one.
+  // `enter` changes with the country and the loaded farms; the steps call the latest one.
   const enterStage = useRef({ 1: validation.enter, 2: analysis.enter });
   useEffect(() => {
     enterStage.current = { 1: validation.enter, 2: analysis.enter };

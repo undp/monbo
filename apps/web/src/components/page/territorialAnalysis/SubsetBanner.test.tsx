@@ -32,13 +32,13 @@ const renderBanner = async (
 };
 
 describe("SubsetBanner", () => {
-  it("opens the inconsistent tab from the left-out polygons", async () => {
+  it("opens the results on their default tab from the left-out polygons", async () => {
     await renderBanner("es", "valid", ["F05", "F06", "F10"]);
     expect(
       screen.getByText(/F05, F06, F10 quedan fuera porque no pasaron la validación\./)
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Validarlos ahora" }));
-    expect(router.push).toHaveBeenCalledWith("/polygons-validation?status=inconsistent");
+    expect(router.push).toHaveBeenCalledWith("/polygons-validation");
   });
 
   it("uses the singular for one polygon", async () => {
@@ -46,12 +46,10 @@ describe("SubsetBanner", () => {
     expect(screen.getByRole("button", { name: "Validarlo ahora" })).toBeTruthy();
   });
 
-  it("opens the inconsistent tab in the current language", async () => {
+  it("opens the results on their default tab in the current language", async () => {
     await renderBanner("en", "valid", ["F05", "F06", "F10"]);
     fireEvent.click(screen.getByRole("button", { name: "Validate them now" }));
-    expect(router.push).toHaveBeenCalledWith(
-      "/en/polygons-validation?status=inconsistent"
-    );
+    expect(router.push).toHaveBeenCalledWith("/en/polygons-validation");
   });
 
   it("offers no link when every polygon is chosen", async () => {

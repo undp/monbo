@@ -36,6 +36,7 @@ export function useCountryChange() {
     setTerritorialAnalysisParams,
     setAnalysisDraft,
     setReportGenerationParams,
+    setResultComments,
   } = useContext(DataContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const { t, i18n } = useTranslation();
@@ -60,6 +61,7 @@ export function useCountryChange() {
       setFarmsData(
         (prev) => prev?.map((farm) => ({ ...farm, country: code })) ?? null
       );
+      setResultComments({});
       setPolygonsValidationResults(null);
       setReportGenerationParams((prev) => ({
         ...prev,
@@ -96,6 +98,7 @@ export function useCountryChange() {
       setTerritorialAnalysisParams,
       setAnalysisDraft,
       setReportGenerationParams,
+      setResultComments,
       openSnackbar,
       t,
       i18n.language,
@@ -109,8 +112,8 @@ export function useCountryChange() {
     resetAnalysis();
     setSelectedCountry(pendingCountry);
     setPendingCountry(null);
-    router.push("/");
-  }, [pendingCountry, resetAnalysis, setSelectedCountry, router]);
+    router.push(localizedPath("/", i18n.language));
+  }, [pendingCountry, resetAnalysis, setSelectedCountry, router, i18n.language]);
 
   const cancelRestart = useCallback(() => setPendingCountry(null), []);
 

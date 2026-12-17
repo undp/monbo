@@ -13,9 +13,9 @@ import { Box, Chip, Link } from "@mui/material";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { localizedPath } from "@/utils/languageChange";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
-import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
+import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
 import { useLayerRules } from "@/hooks/useLayerRules";
-import { NoObservationsCounterChip } from "@/components/page/territorialAnalysis/NoObservationsCounterChip";
+import { ResultCounterChips } from "@/components/page/territorialAnalysis/ResultCounterChips";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
@@ -33,6 +33,10 @@ import { layerLabel } from "@/utils/layerLabel";
 import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { hasActiveFilters, type ColumnFilters } from "@/utils/dataTable";
+import { farmCategoryResults } from "@/utils/farmCategoryResults";
+import { commentOf, withComment, withoutComment } from "@/utils/resultComments";
+import { ResultCommentCell } from "@/components/page/territorialAnalysis/ResultCommentCell";
+import { ResultCommentModal } from "@/components/page/territorialAnalysis/ResultCommentModal";
 
 type Results = NonNullable<DataContextValue["territorialAnalysisResults"]>;
 
@@ -72,21 +76,25 @@ const GROUP_START_SX = { borderLeft: "1px solid", borderLeftColor: "divider" };
 // Stable, so the search index isn't rebuilt on every render.
 const SEARCH_OPTIONS = { keys: ["id", "producer"] };
 
-// The farm columns before the layer columns: ID and producer.
-const FARM_COLUMNS = 2;
+// The farm columns before the layer columns: ID, producer and comment.
+const FARM_COLUMNS = 3;
 
 const RESULT_CLASS_ORDER: ResultClass[] = ["ok", "flagged", "unknown"];
+const COMMENT_FILTER_ORDER = ["with", "without"];
 
 /**
  * Stage 2's results: a row per visible farm (ID and producer) and a column per
  * layer, the layer columns grouped under their category. Each cell reads its
- * layer's result with the layer's category. Every column sorts, and filters: the
- * ID and the producer by value, each layer by result class.
+ * layer's result with the layer's category. The ID, the producer and the layers sort
+ * and filter: the ID and the producer by value, each layer by result class. The
+ * comment column filters by whether the polygon has one, and opens its modal.
  */
 export const LayerResultsTable: React.FC = () => {
   const {
     availableCategories,
     territorialAnalysisParams: { selectedMaps },
+    resultComments,
+    setResultComments,
   } = useContext(DataContext);
   const { farmsData, territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const readLayer = useLayerRules();
@@ -97,8 +105,12 @@ export const LayerResultsTable: React.FC = () => {
 
   const [sort, setSort] = useState<SortBy | null>(null);
   const [filters, setFilters] = useState<ColumnFilters>({});
+  // The polygon whose comment is open; kept while the modal closes, so it fades out.
+  const [editing, setEditing] = useState<{ farm: FarmData; open: boolean } | null>(
+    null
+  );
 
-  const noObservationsCountByMap = useNoObservationsCountByMap();
+  const resultCountsByMap = useResultCountsByMap();
 
   const filteredData = useSearch(farmsData, searchValue ?? "", SEARCH_OPTIONS);
 
@@ -149,6 +161,28 @@ export const LayerResultsTable: React.FC = () => {
         sortValue: (farm) => removeDiacritics(farm.producer).toLowerCase(),
         filter: { value: (farm) => farm.producer },
       },
+      {
+        attr: "comment",
+        header: t("territorialAnalysis:results.comment.column"),
+        headerText: t("territorialAnalysis:results.comment.column"),
+        render: (farm) => (
+          <ResultCommentCell
+            farmId={farm.id}
+            comment={commentOf(resultComments, farm.id)}
+            onEdit={() => setEditing({ farm, open: true })}
+          />
+        ),
+        filter: {
+          value: (farm) => (commentOf(resultComments, farm.id) ? "with" : "without"),
+          label: (key) =>
+            t(
+              key === "with"
+                ? "territorialAnalysis:results.comment.withComment"
+                : "territorialAnalysis:results.comment.withoutComment"
+            ),
+          order: (a, b) => COMMENT_FILTER_ORDER.indexOf(a) - COMMENT_FILTER_ORDER.indexOf(b),
+        },
+      },
       ...layers.map<FlowColumn<FarmData>>((layer) => {
         const { category, rule } = readLayer(layer.id);
         const scaleOf = (farm: FarmData) => resultScale(farm, layer);
@@ -174,7 +208,15 @@ export const LayerResultsTable: React.FC = () => {
             const value = valueOf(farm);
             const scale = scaleOf(farm);
             const resultClass = classifyResult(value, rule, scale);
-            const text = layerResultText(value, category, t, i18n.language, scale);
+            const isPoint = farm.polygon.type === "point";
+            const text = layerResultText(
+              value,
+              category,
+              t,
+              i18n.language,
+              scale,
+              isPoint
+            );
             return (
               <Chip
                 label={
@@ -211,18 +253,42 @@ export const LayerResultsTable: React.FC = () => {
         };
       }),
     ];
-  }, [t, i18n.language, filteredData, layers, groupStarts, readLayer, resultsByMap]);
+  }, [
+    t,
+    i18n.language,
+    filteredData,
+    layers,
+    groupStarts,
+    readLayer,
+    resultsByMap,
+    resultComments,
+  ]);
+
+  const editingFarm = editing?.farm;
+  const editingResults = useMemo(
+    () =>
+      editingFarm
+        ? (farmCategoryResults(
+            [editingFarm],
+            territorialAnalysisResults,
+            layers,
+            availableCategories
+          ).get(editingFarm.id) ?? [])
+        : [],
+    [editingFarm, territorialAnalysisResults, layers, availableCategories]
+  );
+  const closeModal = () => setEditing((prev) => prev && { ...prev, open: false });
 
   const footer = useMemo(() => {
     if (!territorialAnalysisResults || !!searchValue) return undefined;
     if (hasActiveFilters(filteredData, columns, filters)) return undefined;
 
-    return noObservationsCountByMap.reduce<Record<string, React.ReactNode>>(
+    return resultCountsByMap.reduce<Record<string, React.ReactNode>>(
       (acc, current) => ({
         ...acc,
         [current.attr]: (
-          <NoObservationsCounterChip
-            count={current.count}
+          <ResultCounterChips
+            counts={current.counts}
             category={current.category}
           />
         ),
@@ -230,7 +296,7 @@ export const LayerResultsTable: React.FC = () => {
       {
         producer: (
           <Box component="span" sx={{ fontWeight: 700, color: FLOW_COLORS.ink }}>
-            {t("territorialAnalysis:results.totalNoObservations")}
+            {t("territorialAnalysis:results.total")}
           </Box>
         ),
       }
@@ -239,7 +305,7 @@ export const LayerResultsTable: React.FC = () => {
     t,
     searchValue,
     territorialAnalysisResults,
-    noObservationsCountByMap,
+    resultCountsByMap,
     filteredData,
     columns,
     filters,
@@ -300,18 +366,37 @@ export const LayerResultsTable: React.FC = () => {
   );
 
   return (
-    <FlowDataTable
-      rows={filteredData}
-      rowKey={(farm) => farm.id}
-      columns={columns}
-      headerGroups={headerGroups}
-      footer={footer}
-      sort={sort}
-      onSortChange={setSort}
-      filters={filters}
-      onFiltersChange={setFilters}
-      empty={t("common:dataTable.noRows")}
-      aria-label={t("territorialAnalysis:results.byPolygonTitle")}
-    />
+    <>
+      <FlowDataTable
+        rows={filteredData}
+        rowKey={(farm) => farm.id}
+        columns={columns}
+        headerGroups={headerGroups}
+        footer={footer}
+        sort={sort}
+        onSortChange={setSort}
+        filters={filters}
+        onFiltersChange={setFilters}
+        empty={t("common:dataTable.noRows")}
+        aria-label={t("territorialAnalysis:results.byPolygonTitle")}
+      />
+      {editing && (
+        <ResultCommentModal
+          open={editing.open}
+          farm={editing.farm}
+          initial={commentOf(resultComments, editing.farm.id) ?? ""}
+          categoryResults={editingResults}
+          onSave={(text) => {
+            setResultComments((prev) => withComment(prev, editing.farm.id, text));
+            closeModal();
+          }}
+          onDelete={() => {
+            setResultComments((prev) => withoutComment(prev, editing.farm.id));
+            closeModal();
+          }}
+          onClose={closeModal}
+        />
+      )}
+    </>
   );
 };

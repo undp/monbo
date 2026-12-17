@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from app.config.logger import logger
 from app.modules.layers.categories import (
+    is_tombstone,
     period_problem,
     stored_date,
     stored_year,
@@ -106,6 +107,9 @@ def fill_periods(
     changes: list[FieldChange] = []
     warnings: list[str] = []
     for entry in entries:
+        if is_tombstone(entry):
+            result.append(entry)
+            continue
         filled, entry_changes, warning = _filled(entry, country)
         result.append(filled)
         changes.extend(entry_changes)

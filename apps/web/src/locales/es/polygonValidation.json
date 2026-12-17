@@ -28,8 +28,8 @@
     "reviewCount_other": "{{count}} por revisar"
   },
   "manualValidation": {
-    "movedToValid": "{{id}} pasó a Polígonos válidos",
-    "movedToInconsistent": "{{id}} volvió a Polígonos inconsistentes"
+    "movedToReady": "{{id}} pasó a Listos",
+    "movedToOverlap": "{{id}} volvió a Superpuestos"
   },
   "removeFarm": {
     "button": "Quitar",
@@ -37,6 +37,7 @@
     "title": "¿Quitar {{id}}?",
     "description": "Se quita de la lista y de los resultados. Sus superposiciones con otros polígonos dejan de contar.",
     "confirm": "Quitar",
+    "commentDiscarded": "También se descarta su justificación.",
     "done": "{{id}} se quitó de la lista"
   },
   "uploadDataPage": {
@@ -62,7 +63,7 @@
     "contentTitle": "Información de la inconsistencia",
     "systemFeedback": "Mensaje del sistema",
     "fixAndUpload": "Corregir y volver a subir",
-    "farmDetails": "Detalles de la finca {{id}}",
+    "farmDetails": "Detalles de la parcela {{id}}",
     "pointAreaOverLimit": "Este punto declara {{area}} ha. Una parcela de más de {{max}} ha debe declararse como polígono (Reglamento (UE) 2023/1115, art. 2(28))."
   },
   "subtitle": "Revisamos tus polígonos y puntos. Corrige los que tienen observaciones o continúa con los que están listos.",
@@ -80,13 +81,16 @@
     "itemsOf_one": "{{shown}} de {{count}} elemento",
     "itemsOf_other": "{{shown}} de {{count}} elementos",
     "tabs": {
-      "valid": "Polígonos válidos ({{amount}})",
-      "inconsistent": "Polígonos inconsistentes ({{amount}})"
+      "ready": "Listos ({{amount}})",
+      "overlap": "Superpuestos ({{amount}})",
+      "error": "Con error de geometría ({{amount}})"
     },
-    "emptyValid": "No hay polígonos válidos.",
-    "emptyInconsistent": "No hay polígonos inconsistentes.",
+    "empty": {
+      "ready": "No hay polígonos listos.",
+      "overlap": "No hay polígonos superpuestos.",
+      "error": "No hay polígonos con error de geometría."
+    },
     "addMore": "Agregar más polígonos",
-    "drawn": "Dibujo",
     "columns": {
       "id": "ID",
       "producer": "Productor",
@@ -94,7 +98,6 @@
       "production": "Producción",
       "area": "Área",
       "type": "Tipo",
-      "origin": "Origen",
       "status": "Estado"
     },
     "status": {

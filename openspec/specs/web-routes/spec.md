@@ -24,12 +24,17 @@ The territorial analysis stage SHALL be served at `/territorial-analysis` (its r
 
 ### Requirement: Retired stage 2 URLs redirect permanently
 
-A request for `/deforestation-analysis` or any path below it, with or without a language prefix, SHALL answer a permanent redirect (HTTP 308) to the same path under `/territorial-analysis`. The redirect SHALL keep the language prefix as it was requested (none, `/es` or `/en`), the rest of the path and the query string. It SHALL be answered before the language routing, so the language of the old URL is the language of the new one. Paths that only start with the same letters (for example `/deforestation-analysis-old`) SHALL NOT be redirected.
+A request for `/deforestation-analysis` or any path below it, with or without a language prefix, SHALL answer a permanent redirect (HTTP 308) to the same path under `/territorial-analysis`. The redirect SHALL keep the language prefix as it was requested (none, `/es` or `/en`), the rest of the path and the query string. It SHALL be answered before the language routing, so the new URL carries the old URL's language; the language routing then applies to it as to any other URL (a saved language wins over the prefix, see site-navigation). Paths that only start with the same letters (for example `/deforestation-analysis-old`) SHALL NOT be redirected.
 
 #### Scenario: Spanish URL with a prefix
 
-- **WHEN** the browser requests `/es/deforestation-analysis`
+- **WHEN** the browser, without a saved language, requests `/es/deforestation-analysis`
 - **THEN** the response is a 308 to `/es/territorial-analysis`, and the page finally shows in Spanish at `/territorial-analysis`
+
+#### Scenario: Prefix against a saved language
+
+- **WHEN** the browser, with English saved, requests `/es/deforestation-analysis`
+- **THEN** the response is a 308 to `/es/territorial-analysis`, and the page finally shows in English at `/en/territorial-analysis`
 
 #### Scenario: English sub-page
 

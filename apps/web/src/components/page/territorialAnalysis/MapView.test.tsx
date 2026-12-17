@@ -14,6 +14,7 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { focusByKeyboard } from "@/test/keyboardFocus";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
@@ -212,6 +213,64 @@ describe("MapView", () => {
     ).toBe("true");
   });
 
+  it("shows the share inside a required layer, largest finding first", async () => {
+    setSearchParams({ selectedMap: "5" });
+    await renderMapView();
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+
+    const rowsOf = () =>
+      within(screen.getByRole("radiogroup", { name: "Polígonos" }))
+        .getAllByRole("radio")
+        .slice(1)
+        .map((row) => row.getAttribute("aria-label")?.replace(/\s/g, " "));
+    expect(rowsOf()).toEqual(["F02 Ana: 82% dentro"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dentro de la frontera agrícola (4)" }));
+    expect(rowsOf()).toEqual([
+      "F03 Ana: 96% dentro",
+      "F01 Ana: 100% dentro",
+      "F04 Ana: 100% dentro",
+      "F05 Ana: 100% dentro",
+    ]);
+    expect(
+      within(within(list).getByRole("radio", { name: /^F01/ })).getByText("100% dentro")
+    ).toBeTruthy();
+  });
+
+  it("keeps the bare finding on an avoid layer", async () => {
+    await renderMapView();
+    const f04 = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByRole(
+      "radio",
+      { name: /^F04 Ana: / }
+    );
+    expect(f04.getAttribute("aria-label")).not.toMatch(/dentro|fuera/);
+    expect(within(f04).getByText(/^5\s?%$/)).toBeTruthy();
+  });
+
+  it("draws a row's focus ring inside the row, where the scrolling list would cut it", async () => {
+    await renderMapView();
+    const row = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getAllByRole(
+      "radio"
+    )[0];
+
+    focusByKeyboard(row);
+
+    const style = getComputedStyle(row);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("-3px");
+  });
+
+  it("draws the opacity slider's focus ring around its thumb", async () => {
+    await renderMapView();
+    const slider = screen.getByRole("slider", { name: /opacidad/i });
+
+    focusByKeyboard(slider);
+
+    const style = getComputedStyle(slider.parentElement as HTMLElement);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("2px");
+  });
+
   it("announces each farm's result, and moves the choice with the arrow keys", async () => {
     await renderMapView();
     const list = screen.getByRole("radiogroup", { name: "Polígonos" });
@@ -234,20 +293,40 @@ describe("MapView", () => {
     expect(document.activeElement).toBe(rows[0]);
   });
 
-  it("paints the legend's swatch with the theme's layer tile color", async () => {
+  it("paints the swatch of a required layer with the theme's allowed tile color", async () => {
     setSearchParams({ selectedMap: "5" });
-    await renderMapView(themeWithResultColor("layerTile"));
+    await renderMapView(themeWithResultColor("layerTileAllowed"));
 
     const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
     expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
   });
 
-  it("keeps the legend's swatch red", async () => {
-    setSearchParams({ selectedMap: "5" });
-    await renderMapView();
+  it("paints the swatch of a layer to avoid with the theme's layer tile color", async () => {
+    setSearchParams({ selectedMap: "1" });
+    await renderMapView(themeWithResultColor("layerTile"));
 
-    const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
-    expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(255, 0, 0)");
+    const swatch = screen.getByText("Deforestación").previousElementSibling!;
+    expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
+  });
+
+  it("keeps the swatch green for a required layer and red for the others", async () => {
+    setSearchParams({ selectedMap: "5" });
+    const frontier = await renderMapView();
+    expect(
+      getComputedStyle(
+        screen.getByText("Frontera agrícola").previousElementSibling!
+      ).backgroundColor
+    ).toBe("rgb(0, 200, 83)");
+    frontier.unmount();
+
+    // A layer whose category is no longer listed is painted red by the API
+    setSearchParams({ selectedMap: "9" });
+    await renderMapView();
+    expect(
+      getComputedStyle(
+        screen.getByText("Sin categoría").previousElementSibling!
+      ).backgroundColor
+    ).toBe("rgb(255, 0, 0)");
   });
 
   it("names the list's first row after the active result filter", async () => {
@@ -290,6 +369,20 @@ describe("MapView", () => {
     fireEvent.change(slider, { target: { value: 0.8 } });
 
     expect(mapProps.current?.layerOpacity).toBe(0.8);
+  });
+
+  it("shows the opacity's name and percentage as text, and reads the percentage as its value", async () => {
+    await renderMapView();
+    const slider = screen.getByRole("slider", { name: "Opacidad de la capa" });
+    const legend = () => screen.getByText("Opacidad de la capa").parentElement;
+
+    expect(legend()?.textContent).toBe("Opacidad de la capa: 50%");
+    expect(slider.getAttribute("aria-valuetext")).toBe("50%");
+
+    fireEvent.change(slider, { target: { value: 0.8 } });
+
+    expect(legend()?.textContent).toBe("Opacidad de la capa: 80%");
+    expect(slider.getAttribute("aria-valuetext")).toBe("80%");
   });
 
   it("shows the chosen farm's detail in the side panel until it is closed", async () => {

@@ -17,11 +17,13 @@ import { FarmsUploadStep } from "@/components/page/uploadData/FarmsUploadStep";
 import { useUploadSources } from "@/components/page/uploadData/useUploadSources";
 import { useTranslation } from "react-i18next";
 import { getCountryName } from "@/utils/countries";
+import { localizedPath } from "@/utils/languageChange";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { DropAnalysisModal } from "@/components/reusable/Modals/DropAnalysisModal";
 import {
   ManualValidations,
-  countByTab,
+  countByKind,
   farmValidationViews,
   manualValidationsOf,
   reconcileManualValidations,
@@ -29,13 +31,16 @@ import {
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
+  const [pendingRows, setPendingRows] = useState<FarmRow[] | null>(null);
   const { openSnackbar } = useContext(SnackbarContext);
   const {
     farmsData,
     setFarmsData,
     polygonsValidationResults,
     setPolygonsValidationResults,
+    territorialAnalysisResults,
     setTerritorialAnalysisResults,
+    setResultComments,
     setAnalysisOutdated,
     setReportGenerationParams,
     uploadSourcesRevision,
@@ -90,13 +95,14 @@ export function PolygonsValidationUploadDataPageContent() {
           data
         );
         setPolygonsValidationResults(response);
-        router.push("/polygons-validation");
-        const counts = countByTab(farmValidationViews(data, response));
+        router.push(localizedPath("/polygons-validation", i18n.language));
+        const counts = countByKind(farmValidationViews(data, response));
+        const toReview = counts.review + counts.error;
         const ready = t("polygonValidation:validationDone.readyCount", {
-          count: counts.valid,
+          count: counts.ready,
         });
         openSnackbar(
-          counts.inconsistent === 0
+          toReview === 0
             ? {
                 message: t("polygonValidation:validationDone.allReady", { ready }),
                 type: "success",
@@ -105,10 +111,10 @@ export function PolygonsValidationUploadDataPageContent() {
                 message: t("polygonValidation:validationDone.someToReview", {
                   ready,
                   review: t("polygonValidation:validationDone.reviewCount", {
-                    count: counts.inconsistent,
+                    count: toReview,
                   }),
                 }),
-                type: "warning",
+                type: "info",
               }
         );
         if (dropped > 0)
@@ -175,6 +181,7 @@ export function PolygonsValidationUploadDataPageContent() {
         setPolygonsValidationResults(null);
         // An analysis of the earlier farms doesn't describe these
         setTerritorialAnalysisResults(null);
+        setResultComments({});
         setAnalysisOutdated(false);
         setReportGenerationParams(initialReportGenerationParams);
         pendingValidations.current = { generation, validations: validatedBefore };
@@ -197,6 +204,7 @@ export function PolygonsValidationUploadDataPageContent() {
       uploadSourcesRevision,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,
+      setResultComments,
       setAnalysisOutdated,
       setReportGenerationParams,
       performValidationAnalysis,
@@ -212,11 +220,22 @@ export function PolygonsValidationUploadDataPageContent() {
 
   const onUpload = useCallback(
     (rows: FarmRow[]) => {
+      if (territorialAnalysisResults) {
+        setPendingRows(rows);
+        return;
+      }
       setLoading(true);
       performFarmsGeneration(rows);
     },
-    [performFarmsGeneration]
+    [performFarmsGeneration, territorialAnalysisResults]
   );
+
+  const confirmRevalidate = () => {
+    if (!pendingRows) return;
+    setPendingRows(null);
+    setLoading(true);
+    performFarmsGeneration(pendingRows);
+  };
 
   if (loading)
     return (
@@ -235,6 +254,12 @@ export function PolygonsValidationUploadDataPageContent() {
         submitLabel={t("polygonValidation:uploadDataPage:uploadStep:submit")}
         onSubmit={onUpload}
         // Emptying the list doesn't drop the farms loaded from it on its own
+      />
+      <DropAnalysisModal
+        open={pendingRows !== null}
+        description={t("common:dropAnalysis:revalidate")}
+        onConfirm={confirmRevalidate}
+        onCancel={() => setPendingRows(null)}
       />
     </UploadPageContent>
   );

@@ -6,7 +6,7 @@ import { BaseModal, BaseModalProps } from "../BaseModal";
 interface ActionModalProps
   extends Pick<
     BaseModalProps,
-    "isOpen" | "handleClose" | "title" | "maxWidth" | "icon" | "tone"
+    "isOpen" | "handleClose" | "title" | "maxWidth" | "icon" | "tone" | "onAfterClose"
   > {
   description: string;
   actions: ({

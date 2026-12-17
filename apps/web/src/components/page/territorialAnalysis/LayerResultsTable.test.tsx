@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -9,10 +10,12 @@ import {
   makeFrontierCategory,
   makeMap,
   makeMapResults,
+  makePolygonFarm,
   makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
+import type { ResultComments } from "@/utils/resultComments";
 import { LayerResultsTable } from "./LayerResultsTable";
 
 beforeEach(() => {
@@ -43,10 +46,25 @@ const renderTable = async (
   );
 };
 
+/** The context with the comments in real state, as the provider keeps them. */
+const WithComments: React.FC<{
+  context: Partial<DataContextValue>;
+  initial: ResultComments;
+}> = ({ context, initial }) => {
+  const [resultComments, setResultComments] = useState(initial);
+  return (
+    <DataContext.Provider
+      value={makeDataContext({ ...context, resultComments, setResultComments })}
+    >
+      <LayerResultsTable />
+    </DataContext.Provider>
+  );
+};
+
 describe("LayerResultsTable", () => {
   it("labels and counts the farms with the layer's category", async () => {
     await renderTable({
-      farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makeFarm({ id })),
+      farmsData: ["F01", "F02", "F03", "F04", "F05"].map((id) => makePolygonFarm({ id })),
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [
         makeMapResults(1, { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null }),
@@ -56,12 +74,42 @@ describe("LayerResultsTable", () => {
 
     // 0.005 and 0.02 are at or below the category's threshold: ok, without a %.
     expect(screen.getAllByText("Libre de deforestación")).toHaveLength(3);
-    expect(screen.getAllByText("5% · Con deforestación")).toHaveLength(1);
+    expect(screen.getAllByText("5% del área · Con deforestación")).toHaveLength(1);
     expect(screen.getAllByText("Sin dato")).toHaveLength(1);
-    // The footer counter agrees with the cells.
-    expect(screen.getByText("3")).toBeTruthy();
+    // The footer counters agree with the cells, and the three add up to the farms.
     const footer = screen.getAllByRole("rowgroup").find((group) => group.tagName === "TFOOT")!;
-    expect(within(footer).getByText("Total sin observaciones")).toBeTruthy();
+    expect(within(footer).getByText("Total")).toBeTruthy();
+    expect(within(footer).getByLabelText("Libre de deforestación: 3")).toBeTruthy();
+    expect(within(footer).getByLabelText("Con deforestación: 1")).toBeTruthy();
+    expect(within(footer).getByText("1 sin dato")).toBeTruthy();
+  });
+
+  it("heads a layer's column with its alias and coverage years", async () => {
+    const dated = makeMap({
+      id: 1,
+      alias: "GFW",
+      periodStart: "2021-01-01",
+      periodEnd: "2023-12-31",
+    });
+    await renderTable({
+      farmsData: [makeFarm({ id: "F01" })],
+      territorialAnalysisParams: {
+        polygonsSubset: "all",
+        excludedFarms: [],
+        countryAlerts: [],
+        selectedMaps: [dated],
+      },
+      territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
+      availableCategories: [deforestation],
+    });
+
+    const [, headerRow] = screen.getAllByRole("row");
+    expect(
+      within(headerRow)
+        .getAllByRole("columnheader")
+        .slice(3)
+        .map((cell) => cell.textContent)
+    ).toEqual(["GFW 2021–2023"]);
   });
 
   it("groups the layer columns under their category", async () => {
@@ -89,7 +137,7 @@ describe("LayerResultsTable", () => {
       "Frontera agrícola",
     ]);
     expect(groupCells.map((cell) => cell.getAttribute("colspan"))).toEqual([
-      "2",
+      "3",
       "2",
       "1",
     ]);
@@ -100,20 +148,20 @@ describe("LayerResultsTable", () => {
     expect(
       within(headerRow)
         .getAllByRole("columnheader")
-        .slice(2)
+        .slice(3)
         .map((cell) => cell.textContent)
     ).toEqual(["GFW", "TMF", "UPRA"]);
   });
 
-  it("shows the finding of a required category", async () => {
+  it("shows the share inside a required category's layer", async () => {
     await renderTable({
-      farmsData: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      farmsData: [makePolygonFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(5, { F01: 0.82, F02: 0.96 })],
       availableCategories: [frontier],
     });
 
-    expect(screen.getByText("18% · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.getByText("82% dentro · Fuera de la frontera agrícola")).toBeTruthy();
     expect(screen.getByText("Dentro de la frontera agrícola")).toBeTruthy();
   });
 
@@ -134,7 +182,7 @@ describe("LayerResultsTable", () => {
   it("uses the category's English texts", async () => {
     await renderTable(
       {
-        farmsData: [makeFarm({ id: "F01" })],
+        farmsData: [makePolygonFarm({ id: "F01" })],
         territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: [makeMapResults(5, { F01: 0.82 })],
         availableCategories: [frontier],
@@ -143,10 +191,10 @@ describe("LayerResultsTable", () => {
     );
 
     expect(screen.getByText("Agricultural frontier")).toBeTruthy();
-    expect(screen.getByText("18% · Outside the agricultural frontier")).toBeTruthy();
+    expect(screen.getByText("82% inside · Outside the agricultural frontier")).toBeTruthy();
   });
 
-  it("shows only the ID and the producer before the layers", async () => {
+  it("shows the ID, the producer and the comment before the layers", async () => {
     const context = {
       farmsData: [makeFarm({ id: "F01" })],
       territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
@@ -159,25 +207,38 @@ describe("LayerResultsTable", () => {
         .map((cell) => cell.textContent);
 
     await renderTable(context);
-    expect(headers()).toEqual(["ID", "Productor", "GFW"]);
+    expect(headers()).toEqual(["ID", "Productor", "Justificación", "GFW"]);
     // The group row spans the farm columns shown
     expect(
       within(screen.getAllByRole("row")[0])
         .getAllByRole("columnheader")[0]
         .getAttribute("colspan")
-    ).toBe("2");
+    ).toBe("3");
+  });
+
+  it("reads a flagged point with its label alone and a polygon with its share", async () => {
+    await renderTable({
+      farmsData: [makeFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
+      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
+      territorialAnalysisResults: [makeMapResults(5, { F01: 0.0004, F02: 0.82 })],
+      availableCategories: [frontier],
+    });
+
+    expect(screen.getAllByText("Fuera de la frontera agrícola")).toHaveLength(1);
+    expect(screen.getByText("82% dentro · Fuera de la frontera agrícola")).toBeTruthy();
+    expect(screen.queryByText(/< 0,1/)).toBeNull();
   });
 
   it("marks an ok result with a check, and a finding without one", async () => {
     await renderTable({
-      farmsData: ["F01", "F02"].map((id) => makeFarm({ id })),
+      farmsData: ["F01", "F02"].map((id) => makePolygonFarm({ id })),
       territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
       territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0.05 })],
       availableCategories: [deforestation],
     });
 
     const ok = screen.getByText("Libre de deforestación").closest(".MuiChip-root")!;
-    const flagged = screen.getByText("5% · Con deforestación").closest(".MuiChip-root")!;
+    const flagged = screen.getByText("5% del área · Con deforestación").closest(".MuiChip-root")!;
     expect(ok.querySelector("svg")).not.toBeNull();
     expect(flagged.querySelector("svg")).toBeNull();
   });
@@ -256,7 +317,7 @@ describe("LayerResultsTable", () => {
       expect(bodyIds()).toEqual(["F04"]);
       expect(screen.getByRole("button", { name: "Filtrar GFW (filtro aplicado)" })).toBeTruthy();
       expect(screen.queryByText("3")).toBeNull();
-      expect(screen.queryByText("Total sin observaciones")).toBeNull();
+      expect(screen.queryByText("Total")).toBeNull();
     });
 
     it("filters the ID and the producer, and a layer without category by no data", async () => {
@@ -294,6 +355,133 @@ describe("LayerResultsTable", () => {
 
       const ok = screen.getAllByText("Libre de deforestación")[0].closest(".MuiChip-root")!;
       expect(getComputedStyle(ok).minWidth).toBe("55px");
+    });
+  });
+
+  describe("comments", () => {
+    const COMMENT = "Renovación del cafetal en 2022.";
+    const context = {
+      farmsData: ["F01", "F02", "F03"].map((id) => makeFarm({ id })),
+      territorialAnalysisParams: { polygonsSubset: "all" as const, selectedMaps: [gfw], excludedFarms: [], countryAlerts: [] },
+      territorialAnalysisResults: [makeMapResults(1, { F01: 0, F02: 0, F03: 0 })],
+      availableCategories: [deforestation],
+    };
+    const renderWithComments = async (initial: ResultComments = {}) => {
+      const i18n = await createTestI18n("es");
+      return render(
+        <I18nextProvider i18n={i18n}>
+          <WithComments context={context} initial={initial} />
+        </I18nextProvider>
+      );
+    };
+    const bodyIds = () =>
+      screen
+        .getAllByRole("row")
+        .slice(2)
+        .map((row) => within(row).getAllByRole("cell")[0].textContent);
+    const field = () => screen.getByRole("textbox", { name: "Justificación" });
+
+    it("adds a comment through the modal and shows an icon, not the text", async () => {
+      await renderWithComments();
+      expect(screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })).toHaveLength(3);
+
+      fireEvent.click(screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })[1]);
+      expect(screen.getByText("Justificación · Polígono F02")).toBeTruthy();
+      expect(screen.getByText("Deforestación: Libre de deforestación")).toBeTruthy();
+      fireEvent.change(field(), { target: { value: `  ${COMMENT}  ` } });
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+      await waitFor(() => expect(screen.queryByText("Guardar")).toBeNull());
+      expect(screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "Editar justificación del polígono F02" })).toBeTruthy();
+      expect(screen.queryByText(COMMENT)).toBeNull();
+    });
+
+    it("names each row's buttons after its polygon", async () => {
+      await renderWithComments({ F02: COMMENT });
+
+      const named = (name: string) => screen.queryByRole("button", { name });
+      expect(named("Agregar justificación al polígono F01")).toBeTruthy();
+      expect(named("Agregar justificación al polígono F03")).toBeTruthy();
+      expect(named("Editar justificación del polígono F02")).toBeTruthy();
+      expect(named("Agregar justificación al polígono F02")).toBeNull();
+    });
+
+    it("shows no comment for a polygon whose ID is an inherited property name", async () => {
+      const farmsData = ["constructor", "toString"].map((id) => makeFarm({ id }));
+      const i18n = await createTestI18n("es");
+      render(
+        <I18nextProvider i18n={i18n}>
+          <WithComments
+            context={{
+              ...context,
+              farmsData,
+              territorialAnalysisResults: [
+                makeMapResults(1, { constructor: 0, toString: 0 }),
+              ],
+            }}
+            initial={{}}
+          />
+        </I18nextProvider>
+      );
+
+      expect(
+        screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })
+      ).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: /^Editar justificación/ })).toBeNull();
+    });
+
+    it("reads the comment in a tooltip on hover and on focus", async () => {
+      await renderWithComments({ F02: COMMENT });
+
+      const icon = screen.getByRole("button", { name: "Editar justificación del polígono F02" });
+      fireEvent.mouseOver(icon);
+      expect((await screen.findByRole("tooltip")).textContent).toBe(COMMENT);
+      fireEvent.mouseLeave(icon);
+      await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+      // Tab: MUI shows a tooltip on keyboard focus only.
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      act(() => icon.focus());
+      expect((await screen.findByRole("tooltip")).textContent).toBe(COMMENT);
+    });
+
+    it("edits a comment from its icon and deletes it", async () => {
+      await renderWithComments({ F02: COMMENT });
+
+      fireEvent.click(screen.getByRole("button", { name: "Editar justificación del polígono F02" }));
+      expect((field() as HTMLTextAreaElement).value).toBe(COMMENT);
+      expect(screen.getByText("31 / 500")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Eliminar justificación" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })).toHaveLength(3);
+      expect(screen.queryByRole("button", { name: "Editar justificación del polígono F02" })).toBeNull();
+    });
+
+    it("filters by comment, counting each side, and hides the footer", async () => {
+      await renderWithComments({ F02: COMMENT });
+      expect(screen.getByText("Total")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Filtrar Justificación" }));
+      const listed = screen
+        .getAllByRole("checkbox")
+        .slice(1)
+        .map((box) => box.closest("label")!.textContent);
+      expect(listed).toEqual(["Con justificación (1)", "Sin justificación (2)"]);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Con justificación (1)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+      await waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
+
+      expect(bodyIds()).toEqual(["F01", "F03"]);
+      expect(screen.queryByText("Total")).toBeNull();
+    });
+
+    it("does not sort by comment", async () => {
+      await renderWithComments();
+
+      expect(screen.queryByRole("button", { name: "Justificación" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Filtrar Justificación" })).toBeTruthy();
     });
   });
 });

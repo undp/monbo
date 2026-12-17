@@ -261,4 +261,5 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
         documents=farm.documents,
         polygon=summary,
         origin=farm.origin,
+        attributes=farm.attributes,
     )

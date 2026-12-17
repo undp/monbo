@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
@@ -8,7 +8,14 @@ import { useReportDownload } from "@/hooks/useReportDownload";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
-import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
+import {
+  makeCategory,
+  makeCustomField,
+  makeFarm,
+  makeMap,
+  makeMapResults,
+} from "@/test/factories";
+import { defaultUploadFields } from "@/test/uploadFields";
 import type { FarmData } from "@/interfaces/Farm";
 import { DownloadFormatModal } from "./DownloadFormatModal";
 
@@ -17,7 +24,9 @@ vi.mock("@/hooks/useGeoJsonDownload", () => ({ useGeoJsonDownload: vi.fn() }));
 
 const gfw = makeMap({ id: 1, alias: "GFW" });
 const tmf = makeMap({ id: 2, alias: "TMF" });
-const farms = ["F01", "F02", "F03"].map((id) => makeFarm({ id }));
+const farms = ["F01", "F02", "F03"].map((id) =>
+  makeFarm({ id, attributes: { cert_rfa: `RA-${id}` } })
+);
 const results = [
   makeMapResults(1, { F01: 0.05, F02: 0, F03: 0 }),
   makeMapResults(2, { F01: 0, F02: 0, F03: 0 }),
@@ -33,10 +42,12 @@ const onDownloadLargeReport = vi.fn();
 const handleClose = vi.fn();
 
 /** The modal over a real `downloadType`, as the flow keeps it. */
-const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
-  selectedFarms,
-  isLarge,
-}) => {
+const Harness: React.FC<{
+  selectedFarms: FarmData[];
+  isLarge: boolean;
+  comments: Record<string, string>;
+  isOpen?: boolean;
+}> = ({ selectedFarms, isLarge, comments, isOpen = true }) => {
   const [params, setParams] = useState<DataContextValue["reportGenerationParams"]>({
     seeded: true,
     selectedFarms,
@@ -50,6 +61,8 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
         territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, tmf], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: results,
         availableCategories: [makeCategory()],
+        uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
+        resultComments: comments,
         reportGenerationParams: params,
         setReportGenerationParams: setParams,
       })}
@@ -61,6 +74,7 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
           isPreviewStale: false,
           isPreviewCurrent: false,
           previewInfo: null,
+          previewProgress: null,
           requestPreview: vi.fn(),
           retryPreview: vi.fn(),
           getCompleteReport: vi.fn(),
@@ -72,7 +86,7 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
         }}
       >
         <DownloadFormatModal
-          isOpen
+          isOpen={isOpen}
           handleClose={handleClose}
           onDownloadLargeReport={onDownloadLargeReport}
         />
@@ -81,13 +95,25 @@ const Harness: React.FC<{ selectedFarms: FarmData[]; isLarge: boolean }> = ({
   );
 };
 
-const renderModal = async (selectedFarms: FarmData[] = farms, isLarge = false) => {
+const renderModal = async (
+  selectedFarms: FarmData[] = farms,
+  isLarge = false,
+  comments: Record<string, string> = {}
+) => {
   const i18n = await createTestI18n("es");
-  render(
+  const ui = (props: { isOpen?: boolean; isLarge?: boolean } = {}) => (
     <I18nextProvider i18n={i18n}>
-      <Harness selectedFarms={selectedFarms} isLarge={isLarge} />
+      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} {...props} />
     </I18nextProvider>
   );
+  const { rerender } = render(ui());
+  /** Closes the modal and opens it again, over the same flow state. */
+  const reopen = async (props: { isLarge?: boolean } = {}) => {
+    rerender(ui({ isOpen: false }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rerender(ui(props));
+  };
+  return { reopen };
 };
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -97,25 +123,38 @@ beforeEach(() => {
   vi.mocked(useGeoJsonDownload).mockReturnValue(saveGeoJson);
 });
 
+/** The modal's only list, as "title+description", with the chosen one. */
+const options = () => {
+  const radios = within(screen.getByRole("radiogroup")).getAllByRole("radio");
+  return {
+    radios,
+    texts: radios.map((radio) => radio.textContent),
+    checked: radios
+      .filter((radio) => radio.getAttribute("aria-checked") === "true")
+      .map((radio) => radio.textContent),
+  };
+};
+const ALL_IN_ONE = "Un PDF con todoUn archivo con todos los polígonos.";
+const PER_POLYGON = "Un PDF por polígonoSe descargan en un .zip.";
+const GEOJSON = "GeoJSONLos polígonos con sus resultados, para abrir en un SIG.";
+
 describe("DownloadFormatModal", () => {
-  it("offers one PDF or a PDF per polygon for several polygons, the first one chosen", async () => {
+  it("offers the three downloads in one list, with one Descargar button", async () => {
     await renderModal();
 
     expect(screen.getByRole("dialog", { name: "Formato" })).toBeTruthy();
-    const radios = screen.getAllByRole("radio");
-    expect(radios.map((radio) => radio.textContent)).toEqual([
-      "Un PDF con todoUn archivo con todos los polígonos.",
-      "Un PDF por polígonoSe descargan en un .zip.",
-    ]);
-    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual([
-      "true",
-      "false",
-    ]);
+    expect(options().texts).toEqual([ALL_IN_ONE, PER_POLYGON, GEOJSON]);
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+    const buttons = within(screen.getByRole("dialog")).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).not.toContain("Descargar PDF");
+    expect(buttons.map((b) => b.textContent)).not.toContain("Descargar GeoJSON");
+    expect(screen.getAllByRole("button", { name: "Descargar" })).toHaveLength(1);
 
-    await act(async () => fireEvent.click(button("Descargar PDF")));
+    await act(async () => fireEvent.click(button("Descargar")));
 
     expect(download.downloadCompleteReport).toHaveBeenCalledOnce();
     expect(download.downloadSeparatedReports).not.toHaveBeenCalled();
+    expect(saveGeoJson).not.toHaveBeenCalled();
     expect(handleClose).toHaveBeenCalled();
   });
 
@@ -123,42 +162,89 @@ describe("DownloadFormatModal", () => {
     await renderModal();
 
     fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
-    await act(async () => fireEvent.click(button("Descargar PDF")));
+    await act(async () => fireEvent.click(button("Descargar")));
 
     expect(download.downloadSeparatedReports).toHaveBeenCalledOnce();
     expect(download.downloadCompleteReport).not.toHaveBeenCalled();
   });
 
-  it("moves the choice, and the focus, with the arrow keys", async () => {
+  it("saves the GeoJSON once, without a PDF, and closes", async () => {
     await renderModal();
-    const [combined, separated] = screen.getAllByRole("radio");
-    expect(combined.tabIndex).toBe(0);
-    expect(separated.tabIndex).toBe(-1);
 
-    fireEvent.keyDown(combined, { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
 
-    expect(separated.getAttribute("aria-checked")).toBe("true");
-    expect(separated.tabIndex).toBe(0);
-    expect(document.activeElement).toBe(separated);
+    expect(options().checked).toEqual([GEOJSON]);
+    fireEvent.click(button("Descargar"));
+
+    expect(saveGeoJson).toHaveBeenCalledOnce();
+    expect(download.downloadCompleteReport).not.toHaveBeenCalled();
+    expect(download.downloadSeparatedReports).not.toHaveBeenCalled();
+    expect(handleClose).toHaveBeenCalledOnce();
   });
 
-  it("has no format choice for one polygon", async () => {
+  it("moves the choice, and the focus, with the arrow keys through the whole list", async () => {
+    await renderModal();
+    const { radios } = options();
+    const [combined, separated, geojson] = radios;
+    expect(radios.map(({ tabIndex }) => tabIndex)).toEqual([0, -1, -1]);
+
+    fireEvent.keyDown(combined, { key: "ArrowDown" });
+    expect(options().checked).toEqual([PER_POLYGON]);
+    expect(document.activeElement).toBe(separated);
+
+    fireEvent.keyDown(separated, { key: "ArrowDown" });
+    expect(options().checked).toEqual([GEOJSON]);
+    expect(radios.map(({ tabIndex }) => tabIndex)).toEqual([-1, -1, 0]);
+    expect(document.activeElement).toBe(geojson);
+
+    fireEvent.keyDown(geojson, { key: "ArrowDown" });
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+    expect(document.activeElement).toBe(combined);
+  });
+
+  it("opens again on the last PDF option, never on GeoJSON", async () => {
+    const { reopen } = await renderModal();
+
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    await reopen();
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+
+    fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    await reopen();
+    expect(options().checked).toEqual([PER_POLYGON]);
+  });
+
+  it("keeps the option of several polygons when a large report's only PDF is chosen", async () => {
+    const { reopen } = await renderModal(farms, true);
+
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
+    await reopen({ isLarge: false });
+
+    expect(options().checked).toEqual([ALL_IN_ONE]);
+  });
+
+  it("offers one PDF and the GeoJSON for one polygon", async () => {
     await renderModal([farms[0]]);
 
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    expect(screen.getByText("El reporte del polígono F01.")).toBeTruthy();
+    expect(options().texts).toEqual(["Un PDFEl reporte del polígono F01.", GEOJSON]);
+    expect(options().checked).toEqual(["Un PDFEl reporte del polígono F01."]);
 
-    await act(async () => fireEvent.click(button("Descargar PDF")));
+    await act(async () => fireEvent.click(button("Descargar")));
     expect(download.downloadCompleteReport).toHaveBeenCalledOnce();
   });
 
-  it("offers only the ZIP of a large report, and says why", async () => {
+  it("offers the ZIP, and why it is the only PDF, and the GeoJSON for a large report", async () => {
     await renderModal(farms, true);
 
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    expect(screen.getByText(/demasiado grande para un solo PDF/)).toBeTruthy();
+    expect(options().texts).toEqual([
+      expect.stringMatching(/^Un PDF por polígono.*demasiado grande para un solo PDF/),
+      GEOJSON,
+    ]);
+    expect(options().checked).toEqual([options().texts[0]]);
 
-    fireEvent.click(button("Descargar ZIP (3 PDFs)"));
+    fireEvent.click(button("Descargar"));
 
     expect(handleClose).toHaveBeenCalled();
     expect(onDownloadLargeReport).toHaveBeenCalledOnce();
@@ -172,7 +258,8 @@ describe("DownloadFormatModal", () => {
   ])("saves the GeoJSON of the ticked polygons and layers with %s", async (_, selected, large) => {
     await renderModal(selected, large);
 
-    fireEvent.click(button("Descargar GeoJSON"));
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    fireEvent.click(button("Descargar"));
 
     const [geoJson, filename] = saveGeoJson.mock.calls[0];
     expect(filename).toBe("report.geojson");
@@ -183,6 +270,22 @@ describe("DownloadFormatModal", () => {
     const keys = Object.keys(geoJson.features[0].properties).join(" ");
     expect(keys).toContain("GFW");
     expect(keys).not.toContain("TMF");
-    expect(within(screen.getByRole("dialog")).getByText("Formato")).toBeTruthy();
+    // The country's custom field in the report
+    expect(
+      geoJson.features.map((f: { properties: { cert_rfa: string } }) => f.properties.cert_rfa)
+    ).toEqual(selected.map(({ id }) => `RA-${id}`));
+    expect(onDownloadLargeReport).not.toHaveBeenCalled();
+    expect(handleClose).toHaveBeenCalledOnce();
+  });
+
+  it("adds a ticked polygon's comment to the GeoJSON, and none to a polygon without one", async () => {
+    await renderModal(farms, false, { F01: "Acta reservada" });
+
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    fireEvent.click(button("Descargar"));
+
+    const [geoJson] = saveGeoJson.mock.calls[0];
+    expect(geoJson.features[0].properties.Justificación).toBe("Acta reservada");
+    expect(geoJson.features[1].properties).not.toHaveProperty("Justificación");
   });
 });

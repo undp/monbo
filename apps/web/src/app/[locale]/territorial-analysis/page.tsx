@@ -7,7 +7,6 @@ import { PageTitle } from "@/components/page/territorialAnalysis/PageTitle";
 import { NavigateHomepageWhenEmptyData } from "@/components/reusable/NavigateHomepageWhenEmptyData";
 import { DownloadPageData } from "@/components/page/territorialAnalysis/DownloadPageData";
 import { AnalysisOutdatedGuard } from "@/components/reusable/AnalysisOutdatedGuard";
-import { CategorySummaryCards } from "@/components/page/territorialAnalysis/CategorySummaryCards";
 import { ChangeLayersButton } from "@/components/page/territorialAnalysis/ChangeLayersButton";
 import { LayerResultsSection } from "@/components/page/territorialAnalysis/LayerResultsSection";
 
@@ -43,7 +42,6 @@ export default async function TerritorialAnalysis({
               </>
             }
           />
-          <CategorySummaryCards />
           <LayerResultsSection view={view === "map" ? "map" : "table"} />
           <PageFooter />
         </FlowPage>

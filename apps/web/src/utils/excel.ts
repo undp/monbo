@@ -1,11 +1,34 @@
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
-import { uniq } from "lodash";
 import { getCountryName } from "@/utils/countries";
+import {
+  AMBIGUOUS_CORE_COLUMNS,
+  echoFieldValue,
+  isAmbiguousNumber,
+  readCustomValue,
+} from "@/utils/fieldValues";
+import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
+import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
+import {
+  CUSTOM_PREFIX,
+  getHeaderKey,
+  headerKeywordsMappings,
+  headerMatcher,
+} from "@/utils/templateHeaders";
+import { FIELD_COLUMNS } from "@/utils/uploadFields";
+import { mandatoryCoreColumns, type TemplateVariant } from "@/utils/uploadTemplate";
+
+export { getHeaderKey, headerMatcher };
+export {
+  geoAttributeAcceptedNames,
+  geoAttributeMappings,
+  type GeoAttributeKey,
+  type GeoAttributeNames,
+} from "@/utils/geoAttributes";
 
 // TODO: refactor to use only the exceljs library
 
@@ -226,15 +249,20 @@ export const readExcel = async (file: File): Promise<XLSX.WorkBook> => {
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = (event) => {
-      const binaryStr = event.target?.result;
-      const workbook = XLSX.read(binaryStr, {
-        type: "binary",
-        cellDates: true,
-        raw: true, // To prevent type conversion
-        cellText: true, // To get raw text values
-      });
+      // This runs in an event, outside the promise: an exception must be passed on
+      try {
+        const binaryStr = event.target?.result;
+        const workbook = XLSX.read(binaryStr, {
+          type: "binary",
+          cellDates: true,
+          raw: true, // To prevent type conversion
+          cellText: true, // To get raw text values
+        });
 
-      resolve(workbook);
+        resolve(workbook);
+      } catch (error) {
+        reject(error);
+      }
     };
     reader.onerror = (event) => {
       reject(event);
@@ -422,10 +450,10 @@ export interface SheetData {
  * This function:
  * - Creates a new Excel workbook using ExcelJS
  * - For each sheet:
- *   - Sets consistent column widths (30 for first 20 columns)
+ *   - Gives every column the same width (37)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
- *   - Makes first two rows bold
+ *   - Styles every cell in Monbo's Excel look
  * - Configures text wrapping and vertical alignment for all cells
  * - Adjusts row heights based on content (taller for wrapped text)
  *
@@ -444,12 +472,13 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
   Object.entries(data).forEach(([sheetName, sheetData]) => {
     const worksheet = workbook.addWorksheet(sheetName);
 
-    // Set column widths for first 20 columns
-    worksheet.columns = Array(20)
-      .fill(null)
-      .map(() => ({
-        width: 30,
-      }));
+    // The widest row: rows 1 and 3 are shorter than row 2 when the download adds
+    // a column per layer.
+    const width = sheetData.rows.reduce(
+      (wide, row) => Math.max(wide, row.length),
+      0
+    );
+    worksheet.columns = Array.from({ length: width }, () => ({ width: 37 }));
 
     // Add rows
     sheetData.rows.forEach((row, idx) => {
@@ -485,21 +514,17 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
       });
     }
 
-    // Apply bold formatting AFTER all rows are created and merged
-    // This ensures it doesn't get overwritten by any other operations
-    for (let rowIndex = 1; rowIndex <= 2; rowIndex++) {
-      const row = worksheet.getRow(rowIndex);
-      row.eachCell({ includeEmpty: true }, (cell) => {
-        // Create a completely new font object
-        cell.font = {
-          bold: true,
-          name: "Calibri",
-          size: 12,
-          color: { argb: "000000" },
-        };
-      });
-      row.commit();
-    }
+    // The look goes on AFTER the rows are created and merged, so no other operation
+    // overwrites it. It spans the widest row, so the short rows' last cells get it too.
+    sheetData.rows.forEach((_, idx) => {
+      for (let col = 1; col <= width; col++) {
+        styleSheetCell(worksheet.getCell(idx + 1, col), idx + 1);
+      }
+      if (idx < TEMPLATE_ROW_HEIGHTS.length) {
+        worksheet.getRow(idx + 1).height = TEMPLATE_ROW_HEIGHTS[idx];
+      }
+      worksheet.getRow(idx + 1).commit();
+    });
   });
 
   // Write to buffer and download
@@ -508,108 +533,6 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   return blob;
-};
-
-/**
- * Loads and extracts header rows from a predefined Excel template file for the given locale.
- *
- * @param locale - The locale code (e.g. 'en', 'es', 'pt') to get the template headers for
- * @returns A promise that resolves to a 2D array containing the first 3 rows of headers from the template file:
- *          - Row 1: Main headers in both languages
- *          - Row 2: Sub-headers in both languages
- *          - Row 3: Example values
- *
- * @remarks
- * The template files are stored in the public directory with naming pattern:
- * `/files/upload-file-template-{locale}.xlsx`
- *
- * The function:
- * 1. Gets the template path for the locale
- * 2. Fetches and reads the Excel file
- * 3. Extracts just the first 3 header rows
- *
- * @example
- * ```ts
- * const headers = await loadTemplateHeaders('en');
- * // headers = [
- * //   ['ID', 'Producer Name', ...],      // Row 1 - Main headers
- * //   ['ID', 'Name', ...],               // Row 2 - Sub-headers
- * //   ['1', 'John Smith', ...]           // Row 3 - Examples
- * // ]
- * ```
- *
- * @throws {Error} If the template file cannot be fetched or parsed for the given locale
- */
-export const loadTemplateHeaders = async (
-  locale: string
-): Promise<string[][]> => {
-  // Path to your template in the public directory
-  const templatePath = getUploadFileTemplatePath(locale);
-
-  // Fetch the template file
-  const response = await fetch(templatePath);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch template: ${response.statusText}`);
-  }
-
-  const templateArrayBuffer = await response.arrayBuffer();
-
-  // Load the template workbook
-  const templateWorkbook = XLSX.read(templateArrayBuffer, { type: "array" });
-
-  // Get the first sheet name
-  const firstSheetName = templateWorkbook.SheetNames[0];
-
-  // Get the first worksheet
-  const templateSheet = templateWorkbook.Sheets[firstSheetName];
-
-  // Convert to JSON to easily extract header rows
-  const templateData: string[][] = XLSX.utils.sheet_to_json(templateSheet, {
-    header: 1,
-  });
-
-  // Extract the first 3 rows (headers)
-  const headerRows = templateData.slice(0, 3);
-
-  return headerRows;
-};
-
-const headerKeywordsMappings: Record<string, string[]> = {
-  // attribute: [es-header, en-header]
-  id: ["id", "id"],
-  producerName: ["nombre productor", "producer name"],
-  productionDate: ["fecha producción", "production date"],
-  productionDateEnd: ["fecha fin producción", "production end date"],
-  productionQuantity: ["cantidad producción", "production quantity"],
-  productionQuantityUnit: [
-    "unidad cantidad producción",
-    "production measurement unit",
-  ],
-  region: ["región", "region"],
-  // Only in older templates. Checked against the selected country (see
-  // loadExcelFileFarmsData), never used as the farm's country.
-  country: ["país", "country"],
-  coordinatesFormat: ["formato coordenadas", "coordinates format"],
-  geometryType: ["tipo geometría", "geometry type"],
-  farmCoordinates: ["coordenadas finca", "land coordinates"],
-  area: ["superficie [hectáreas]", "area [hectares]"],
-  cropType: ["tipo de cultivo", "crop type"],
-  association: ["asociación", "cooperative"],
-  documentName1: ["nombre documento 1", "document name 1"],
-  documentUrl1: ["enlace documento 1", "document link 1"],
-  documentName2: ["nombre documento 2", "document name 2"],
-  documentUrl2: ["enlace documento 2", "document link 2"],
-  documentName3: ["nombre documento 3", "document name 3"],
-  documentUrl3: ["enlace documento 3", "document link 3"],
-};
-
-/** The internal key a template header maps to, or undefined if none. */
-export const getHeaderKey = (header: string): string | undefined => {
-  // A header may hold both languages, one per line
-  const parts = header.split(/\r?\n/).map((part) => part.toLowerCase().trim());
-  return Object.keys(headerKeywordsMappings).find((key) =>
-    headerKeywordsMappings[key].some((h) => parts.includes(h))
-  );
 };
 
 /**
@@ -641,111 +564,6 @@ export const TEMPLATE_COLUMNS = [
 
 export type TemplateColumn = (typeof TEMPLATE_COLUMNS)[number];
 
-export type GeoAttributeKey =
-  | "id"
-  | "producerName"
-  | "productionDate"
-  | "productionDateEnd"
-  | "productionQuantity"
-  | "productionQuantityUnit"
-  | "cropType"
-  | "area"
-  | "region"
-  | "association"
-  | "country";
-
-export interface GeoAttributeNames {
-  // The names shown to users: for GeoJSON/KML/KMZ, and for Shapefiles, whose
-  // field names are at most 10 characters.
-  geoFile: string;
-  shapefile: string;
-  // Other accepted names, e.g. the EUDR GeoJSON's and Monbo's own GeoJSON export's.
-  // The template's es/en headers are accepted too.
-  aliases: string[];
-  mandatory: boolean;
-}
-
-/**
- * The attributes a geo file's features are read from, like headerKeywordsMappings
- * for the Excel template's columns. Names are matched ignoring case and surrounding
- * spaces; when several are present, the first one with a value wins, in this order.
- * A GeoJSON exported by Monbo (download.ts::getRowCommonDataAsObject) uses these
- * names, so it can be uploaded again as is.
- */
-export const geoAttributeMappings: Record<GeoAttributeKey, GeoAttributeNames> = {
-  id: { geoFile: "id", shapefile: "ID", aliases: [], mandatory: false },
-  producerName: {
-    geoFile: "producerName",
-    shapefile: "PRODUCTOR",
-    aliases: ["ProducerName"],
-    mandatory: true,
-  },
-  productionDate: {
-    geoFile: "productionDate",
-    shapefile: "FECHA_PROD",
-    aliases: [],
-    mandatory: true,
-  },
-  // Optional: without it the farm has a single date.
-  productionDateEnd: {
-    geoFile: "productionDateEnd",
-    shapefile: "FECHA_FIN",
-    aliases: [],
-    mandatory: false,
-  },
-  productionQuantity: {
-    geoFile: "productionQuantity",
-    shapefile: "CANTIDAD",
-    aliases: ["production"],
-    mandatory: true,
-  },
-  productionQuantityUnit: {
-    geoFile: "productionQuantityUnit",
-    shapefile: "UNIDAD",
-    aliases: [],
-    mandatory: true,
-  },
-  cropType: {
-    geoFile: "cropType",
-    shapefile: "CULTIVO",
-    aliases: [],
-    mandatory: true,
-  },
-  // Hectares. Monbo's GeoJSON export writes Area "0": that counts as missing.
-  area: {
-    geoFile: "area",
-    shapefile: "AREA_HA",
-    aliases: ["Area"],
-    mandatory: false,
-  },
-  region: { geoFile: "region", shapefile: "REGION", aliases: [], mandatory: false },
-  association: {
-    geoFile: "association",
-    shapefile: "ASOCIACION",
-    aliases: [],
-    mandatory: false,
-  },
-  // ISO 3166-1 alpha-2, as the EUDR GeoJSON's ProducerCountry. Only checked against
-  // the selected country, never used as the farm's country.
-  country: {
-    geoFile: "ProducerCountry",
-    shapefile: "PAIS",
-    aliases: [],
-    mandatory: false,
-  },
-};
-
-/** Every accepted name of a geo file attribute, lowercased, in priority order. */
-export const geoAttributeAcceptedNames = (key: GeoAttributeKey): string[] =>
-  uniq(
-    [
-      geoAttributeMappings[key].geoFile,
-      geoAttributeMappings[key].shapefile,
-      ...geoAttributeMappings[key].aliases,
-      ...headerKeywordsMappings[key],
-    ].map((name) => name.trim().toLowerCase())
-  );
-
 // The columns that place a farm. A geo file's geometry replaces them.
 export const COORDINATE_COLUMNS = [
   "coordinatesFormat",
@@ -772,8 +590,31 @@ export const GEO_FILE_EXCEL_MANDATORY_HEADERS: string[] = [
   ),
 ];
 
+/**
+ * The columns a file must have for a country's fields: the variant's core columns
+ * plus each enabled builtin or custom field that is required (`documentUrl1` stands
+ * for "some document link"; a custom field is `attr:<key>`). Without the fields,
+ * only the core ones.
+ */
+export const mandatoryColumns = (
+  fields: readonly UploadField[] | null,
+  variant: TemplateVariant
+): string[] => {
+  const columns: string[] = [...mandatoryCoreColumns(variant)];
+  fields?.forEach((field) => {
+    if (!field.enabled || !field.required) return;
+    if (field.kind === "builtin")
+      columns.push(field.id === "documents" ? "documentUrl1" : field.id);
+    if (field.kind === "custom") columns.push(CUSTOM_PREFIX + field.id);
+  });
+  return columns;
+};
+
 interface ValidateDataParams {
   data: Record<string, string | number | null>[];
+  /** The file row of each of `data`; without it, the rows follow each other from
+   * row 4. */
+  rowNumbers?: number[];
   mandatoryHeaders: string[];
   t: TFunction<"translation", undefined>;
   language: string;
@@ -798,13 +639,14 @@ interface ValidateDataParams {
  */
 export const validateRows = ({
   data,
+  rowNumbers,
   mandatoryHeaders,
   t,
   language,
 }: ValidateDataParams): string[][] =>
   data.map((row, idx) => {
     const errorMessages: string[] = [];
-    const rowIdx = idx + 4; // The template has 3 rows of headers, so we need to add 3 to the index for proper row numbering
+    const rowIdx = rowNumbers?.[idx] ?? idx + 4; // Without rowNumbers, the rows follow each other from row 4, after the 3 header rows
     // Check if all mandatory headers are present in each row
     mandatoryHeaders.forEach((header) => {
       if (!row[header]) {
@@ -905,23 +747,43 @@ export const validateRows = ({
 export const validateData = (params: ValidateDataParams): string[] =>
   validateRows(params).flat();
 
+/** No sheet of the Excel has text in any cell. */
+export class EmptyExcelError extends Error {}
+
+/** The first sheet, the only one read, has no text, but another one does. */
+export class EmptyFirstSheetError extends Error {}
+
+const isBlankSheet = (sheet: XLSX.WorkSheet): boolean =>
+  !sheet["!ref"] ||
+  Object.entries(sheet).every(
+    ([address, cell]) =>
+      address.startsWith("!") || String(cell?.v ?? "").trim() === ""
+  );
+
+// SheetJS numbers rows from 0 and the template's example is its row 3.
+const EXAMPLE_ROW_NUM = 2;
+
 /**
  * Parses an Excel worksheet to extract headers and data.
  *
  * @param {XLSX.WorkSheet} worksheet - The Excel worksheet to parse
  * @returns {{
  *   data: Record<string, string>[],
- *   headers: string[]
+ *   headers: string[],
+ *   rowNumbers: number[],
+ *   exampleRow: Record<string, string> | null
  * }} An object containing:
- *   - data: Array of records representing the worksheet data (excluding headers)
+ *   - data: Array of records representing the farms, from row 4 on
  *   - headers: Array of header strings from row 2 of the worksheet
+ *   - rowNumbers: The file row of each record of `data`
+ *   - exampleRow: Row 3, which is never read as a farm
  *
  * @remarks
  * This function:
  * - Extracts headers from row 2 (index 1) of the worksheet
- * - Removes the first row and returns remaining data as an array of records
- * - Assumes headers are in range A1:AA3 (3 header rows total)
- * - Returns data starting from row 4 (after skipping 3 header rows)
+ * - Reads the 3 header rows over the sheet's whole width
+ * - Drops row 3 by its position, whatever it holds, and returns it as `exampleRow`
+ * - Returns the rest as an array of records, each with its row in the file
  * - Headers are taken from row 2 specifically, rows 1 and 3 are ignored
  */
 const parseExcelData = (
@@ -929,36 +791,72 @@ const parseExcelData = (
 ): {
   data: Record<string, string>[];
   headers: string[];
+  /** The file row of each of `data` */
+  rowNumbers: number[];
+  /** Row 3, which is never read as a farm */
+  exampleRow: Record<string, string> | null;
 } => {
-  // Check mandatory headers
-  const headersData = sheetToJson(worksheet, { range: "A1:AA3", header: 1 });
+  if (!worksheet["!ref"]) throw new Error("Sheet is empty");
+  const { s: start, e: end } = XLSX.utils.decode_range(worksheet["!ref"]);
+  const headersData = sheetToJson(worksheet, {
+    range: XLSX.utils.encode_range({
+      s: { r: 0, c: start.c },
+      e: { r: 2, c: end.c },
+    }),
+    header: 1,
+  });
 
-  const headers = headersData[1] as string[];
+  const headers = (headersData[1] ?? []) as string[];
 
   // Get all data
   const dataSheet = removeFirstNRow(worksheet, 1);
+  const rows = sheetToJson(dataSheet) as (Record<string, string> & {
+    __rowNum__: number;
+  })[];
+  const farms = rows.filter((row) => row.__rowNum__ !== EXAMPLE_ROW_NUM);
   return {
-    data: sheetToJson(dataSheet).slice(1) as Record<string, string>[],
+    data: farms,
     headers,
+    rowNumbers: farms.map((row) => row.__rowNum__ + 1),
+    exampleRow: rows.find((row) => row.__rowNum__ === EXAMPLE_ROW_NUM) ?? null,
   };
 };
 
 type MappedData = Record<string, unknown> & {
   documents: { name: string; url: string }[];
+  attributes?: Record<string, string | number>;
 };
 
-interface LoadExcelFileReturn {
+/** The columns of a disabled builtin field: its values are dropped from every row. */
+const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
+  new Set(
+    (fields ?? []).flatMap((field) =>
+      field.kind === "builtin" && !field.enabled ? FIELD_COLUMNS[field.id] : []
+    )
+  );
+
+export interface LoadExcelFileReturn {
   data: MappedData[];
   errorMessages: string[];
   /** What is wrong with each row of `data`, in the same order */
   rowProblems: RowProblems[];
   /** Rows with their coordinates filled in, even when the column is ignored */
   rowsWithCoordinates: number;
+  /** What is wrong with the whole file: a required column it doesn't have */
+  fileErrors: string[];
+  /** The file row of each of `data` */
+  rowNumbers: number[];
+  /** What to tell the user about the file without blocking it */
+  notices: string[];
 }
 
-interface LoadExcelFileOptions {
-  /** The attributes every row must have. */
-  mandatoryHeaders?: string[];
+export interface LoadExcelFileOptions {
+  /** The selected country's upload fields; null when they couldn't be loaded, and
+   * then only the core columns are required and no custom column is read. */
+  fields?: readonly UploadField[] | null;
+  /** The template the file follows: with coordinates, or with the ID and no
+   * coordinates. */
+  variant?: TemplateVariant;
   /** Attributes dropped from every row before validating it, e.g. the coordinate
    * columns when a polygons file gives the geometry. */
   ignoredColumns?: string[];
@@ -971,13 +869,16 @@ interface LoadExcelFileOptions {
  * @param {TFunction} t - Translation function for error messages
  * @param {string} language - Current language code for translations
  * @param {string | null} selectedCountry - The analysis country
- * @param {LoadExcelFileOptions} options - The mandatory attributes (the ones with
- *   coordinates by default) and the attributes to ignore
+ * @param {LoadExcelFileOptions} options - The country's fields, the template
+ *   variant and the attributes to ignore
  * @returns {Promise<LoadExcelFileReturn>} Object containing:
  *   - data: Array of processed farm records with consolidated document data
- *   - errorMessages: Array of validation error messages
+ *   - errorMessages: Array of validation error messages, the file's first
+ *   - fileErrors: The required columns the file doesn't have
  *   - rowProblems: The problems of each row, in the order of data
  *   - rowsWithCoordinates: How many rows have their coordinates filled in
+ *   - rowNumbers: The file row of each of data
+ *   - notices: What to tell the user without blocking the file
  *
  * @remarks
  * This function:
@@ -992,6 +893,10 @@ interface LoadExcelFileOptions {
  *   country than the selected one
  * - Validates mandatory fields of every row and returns any validation errors,
  *   by row
+ *
+ * @throws {EmptyExcelError} If every sheet is blank
+ * @throws {EmptyFirstSheetError} If the first sheet is blank and another isn't
+ * @throws {Error} If the file can't be opened as an Excel
  *
  * @example
  * const result = await loadExcelFileFarmsData(file, t, 'en', 'CO');
@@ -1008,33 +913,94 @@ export const loadExcelFileFarmsData = async (
   // The analysis country: every farm gets it, so a file can't list another one.
   selectedCountry: string | null,
   {
-    mandatoryHeaders = EXCEL_MANDATORY_HEADERS,
+    fields = null,
+    variant = "coordinates",
     ignoredColumns = [],
   }: LoadExcelFileOptions = {}
 ): Promise<LoadExcelFileReturn> => {
   const excel = await readExcel(file);
   const worksheet = getSheetDataById(excel, 0);
-  const { data, headers } = parseExcelData(worksheet);
+  if (isBlankSheet(worksheet)) {
+    throw Object.values(excel.Sheets).every(isBlankSheet)
+      ? new EmptyExcelError("Every sheet is empty")
+      : new EmptyFirstSheetError("The first sheet is empty");
+  }
+  const { data, headers, rowNumbers, exampleRow } = parseExcelData(worksheet);
 
   // Create a mapping from Excel header to our internal key
+  const matchHeader = headerMatcher(fields);
   const headerToKeyMap: Record<string, string> = {};
+  const presentColumns = new Set<string>();
   headers.forEach((incomingHeader) => {
     if (!incomingHeader) return;
-    const internalKey = getHeaderKey(incomingHeader);
-    if (internalKey) headerToKeyMap[incomingHeader] = internalKey;
+    const internalKey = matchHeader(incomingHeader);
+    if (internalKey) {
+      headerToKeyMap[incomingHeader] = internalKey;
+      presentColumns.add(internalKey);
+    }
   });
+  const dropped = disabledColumns(fields);
+  const customFields = new Map<string, CustomUploadField>(
+    (fields ?? []).flatMap((field) =>
+      field.kind === "custom" && field.enabled
+        ? [[CUSTOM_PREFIX + field.id, field] as const]
+        : []
+    )
+  );
+  const lang = language === "es" ? "es" : "en";
+  const fieldFor = (column: string) =>
+    column.startsWith(CUSTOM_PREFIX)
+      ? customFields.get(column)
+      : fields?.find(
+          (field) =>
+            field.kind !== "custom" &&
+            FIELD_COLUMNS[field.id].length === 1 &&
+            FIELD_COLUMNS[field.id][0] === column
+        );
+  const missingDataMessage = (header: string, row: number) =>
+    t("common:parseFileError:mandatoryDataMissing", { header, row });
+  const columnHeader = (column: string) =>
+    fieldFor(column)?.label[lang] ??
+    t(`common:uploadTemplate:columns:${column}`);
+
+  // A required column the file doesn't have is one error of the file, not one per row
+  const required = mandatoryColumns(fields, variant);
+  const missingColumns = required.filter((column) =>
+    column === "documentUrl1"
+      ? !["documentUrl1", "documentUrl2", "documentUrl3"].some((key) =>
+          presentColumns.has(key)
+        )
+      : !presentColumns.has(column)
+  );
+  const fileErrors = missingColumns.map((column) =>
+    t("common:parseFileError:missingColumn", {
+      column: columnHeader(column),
+      ...AS_TEXT,
+    })
+  );
+  const coreColumns = mandatoryCoreColumns(variant) as ReadonlySet<string>;
+  const mandatoryHeaders = required.filter(
+    (column) => coreColumns.has(column) && !missingColumns.includes(column)
+  );
+  const fieldColumns = required.filter(
+    (column) => !coreColumns.has(column) && !missingColumns.includes(column)
+  );
 
   let rowsWithCoordinates = 0;
+  const customProblems: string[][] = [];
   // Remapping data based on header keywords
-  const mappedData: MappedData[] = data.map((row) => {
+  const mappedData: MappedData[] = data.map((row, index) => {
     const newRow: MappedData = {
       documents: [] as MappedData["documents"],
     };
+    const customCells: Record<string, unknown> = {};
 
     // Apply mapping to current row
     Object.entries(row).forEach(([excelHeader, value]) => {
       const internalKey = headerToKeyMap[excelHeader];
-      if (internalKey) {
+      if (internalKey?.startsWith(CUSTOM_PREFIX)) {
+        customCells[internalKey] = value;
+      } else if (internalKey && !dropped.has(internalKey)) {
         newRow[internalKey] = value as string;
 
         // Trim the value if it's a string
@@ -1065,6 +1031,60 @@ export const loadExcelFileFarmsData = async (
         newRow[key] = readProductionDay(value) ?? String(value);
       }
     });
+
+    const rowNumber = rowNumbers[index];
+    const customValues: Record<string, string | number> = {};
+    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
+      isAmbiguousNumber(newRow[key])
+    );
+    const problems: string[] = ambiguousCore.map((key) =>
+      t("common:parseFileError:ambiguousNumber", {
+        field: columnHeader(key),
+        value: echoFieldValue(newRow[key]),
+        row: rowNumber,
+        ...AS_TEXT,
+      })
+    );
+    customFields.forEach((field, column) => {
+      const cell = customCells[column];
+      const read = readCustomValue(cell, field.type, language);
+      const label = field.label[lang];
+      if (read.kind === "value") {
+        customValues[field.id] = read.value;
+      } else if (read.kind === "empty") {
+        if (fieldColumns.includes(column))
+          problems.push(missingDataMessage(label, rowNumber));
+      } else if (read.kind === "tooLong") {
+        problems.push(
+          t("common:parseFileError:fieldTooLong", {
+            field: label,
+            max: read.max,
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      } else if (read.kind === "ambiguous") {
+        problems.push(
+          t("common:parseFileError:ambiguousNumber", {
+            field: label,
+            value: echoFieldValue(cell),
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      } else {
+        problems.push(
+          t("common:parseFileError:invalidFieldValue", {
+            field: label,
+            value: echoFieldValue(cell),
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      }
+    });
+    if (Object.keys(customValues).length > 0) newRow.attributes = customValues;
+    customProblems.push(problems);
 
     return newRow;
   });
@@ -1110,10 +1130,20 @@ export const loadExcelFileFarmsData = async (
 
   const validationErrors = validateRows({
     data: mappedData as Record<string, string | number | null>[],
+    rowNumbers,
     mandatoryHeaders,
     t,
     language,
   });
+  // The required builtin fields, which the core check above doesn't know
+  const builtinErrors = mappedData.map((row, index) =>
+    fieldColumns.flatMap((column) => {
+      if (column.startsWith(CUSTOM_PREFIX)) return [];
+      const filled =
+        column === "documentUrl1" ? row.documents.length > 0 : !!row[column];
+      return filled ? [] : [missingDataMessage(columnHeader(column), rowNumbers[index])];
+    })
+  );
   const rowProblems: RowProblems[] = mappedData.map((_, index) => {
     const code = otherCountries[index];
     return {
@@ -1123,29 +1153,30 @@ export const loadExcelFileFarmsData = async (
             country: selectedCountry ? countryName(selectedCountry) : "",
           })
         : null,
-      errors: validationErrors[index],
+      errors: [
+        ...validationErrors[index],
+        ...builtinErrors[index],
+        ...customProblems[index],
+      ],
       missing: [],
     };
   });
 
+  // A farm on row 3 isn't read: a date the template's example never has gives it away
+  const dateHeader = Object.keys(headerToKeyMap).find(
+    (header) => headerToKeyMap[header] === "productionDate"
+  );
+  const exampleIsFarm =
+    exampleRow && dateHeader && readProductionDay(exampleRow[dateHeader]);
+  const notices = exampleIsFarm ? [t("common:farmsUpload:exampleRowFarm")] : [];
+
   return {
     data: mappedData,
-    errorMessages: problemMessages(rowProblems),
+    errorMessages: [...fileErrors, ...problemMessages(rowProblems)],
     rowProblems,
     rowsWithCoordinates,
+    fileErrors,
+    rowNumbers,
+    notices,
   };
 };
-
-/**
- * Gets the path to the Excel template file for the specified locale
- * @param locale - The locale code (e.g. 'en', 'es', 'pt') to get the template for
- * @returns The file path to the localized Excel template
- */
-export const getUploadFileTemplatePath = (locale: string): string => {
-  return `/files/m1-upload-file-template-${locale}.xlsx`;
-};
-
-/** The option 3 template: the main one without the coordinate columns, since a
- * geo file places the farms, and with a mandatory ID that joins them. */
-export const getGeoUploadTemplatePath = (locale: string): string =>
-  `/files/m1-upload-file-template-geo-${locale}.xlsx`;

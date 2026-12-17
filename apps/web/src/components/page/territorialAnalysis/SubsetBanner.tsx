@@ -96,9 +96,7 @@ export const SubsetBanner: React.FC<Props> = ({ count, validation, onSeePolygons
                   type="button"
                   underline="hover"
                   onClick={() =>
-                    router.push(
-                      localizedPath("/polygons-validation?status=inconsistent", i18n.language)
-                    )
+                    router.push(localizedPath("/polygons-validation", i18n.language))
                   }
                   sx={{ fontSize: 14, fontWeight: 500, color: FLOW_COLORS.blue }}
                 >
@@ -187,10 +185,6 @@ const SubsetOption: React.FC<{
       color: checked ? FLOW_COLORS.white : FLOW_COLORS.ink2,
       backgroundColor: checked ? FLOW_COLORS.blue : "transparent",
       transition: "background-color 120ms, color 120ms",
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: 2,
-      },
     }}
   >
     {label}

@@ -1,7 +1,12 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DataContext } from "@/context/DataContext";
+import type { UploadField } from "@/interfaces/UploadField";
+import { makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { makeDataContext } from "@/test/renderWithData";
+import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryBounds } from "@/utils/countryBounds";
 import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
@@ -34,7 +39,8 @@ const squareCoordinates =
   "[[[-70,-33],[-69.99,-33],[-69.99,-32.99],[-70,-32.99],[-70,-33]]]";
 
 const renderModal = async (
-  props: Partial<React.ComponentProps<typeof ManualFarmModal>> = {}
+  props: Partial<React.ComponentProps<typeof ManualFarmModal>> = {},
+  uploadFields: UploadField[] | null = null
 ) => {
   mapProps = null;
   const i18n = await createTestI18n("es");
@@ -42,13 +48,15 @@ const renderModal = async (
   const onCancel = vi.fn();
   render(
     <I18nextProvider i18n={i18n}>
-      <ManualFarmModal
-        open
-        country="CL"
-        onCancel={onCancel}
-        onSave={onSave}
-        {...props}
-      />
+      <DataContext.Provider value={makeDataContext({ uploadFields })}>
+        <ManualFarmModal
+          open
+          country="CL"
+          onCancel={onCancel}
+          onSave={onSave}
+          {...props}
+        />
+      </DataContext.Provider>
     </I18nextProvider>
   );
   // The map mounts once the Dialog has opened
@@ -116,6 +124,13 @@ const BESIDE = rect(-69.98, -33, -69.97, -32.99);
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
+
+// The dialog has two status regions: the footer's, and the location notice's
+const statuses = () => screen.getAllByRole("status");
+const footerStatus = () =>
+  statuses().find((element) => element.closest(".MuiDialogActions-root"))!;
+const locationStatus = () =>
+  statuses().find((element) => !element.closest(".MuiDialogActions-root"))!;
 
 const addButton = () => screen.getByRole("button", { name: "Agregar" });
 
@@ -189,17 +204,17 @@ describe("ManualFarmModal", () => {
   it("is named by its title alone, and described by its subtitle", async () => {
     await renderModal();
     // The subtitle and the close button sit outside the DialogTitle, which names it
-    const dialog = screen.getByRole("dialog", { name: "Agregar finca manualmente" });
+    const dialog = screen.getByRole("dialog", { name: "Agregar parcela manualmente" });
     expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
     expect(
       document.getElementById(dialog.getAttribute("aria-describedby")!)?.textContent
-    ).toBe("Dibuja la finca en el mapa satelital y completa sus datos de producción.");
+    ).toBe("Dibuja la parcela en el mapa satelital y completa sus datos de producción.");
   });
 
   it("names the \"How to draw\" dialog by its title alone", async () => {
     await renderModal();
     fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
-    expect(screen.getByRole("dialog", { name: "Cómo dibujar la finca" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Cómo dibujar la parcela" })).toBeTruthy();
   });
 
   it("adds a drawn polygon as a GeoJSON row", async () => {
@@ -323,12 +338,12 @@ describe("ManualFarmModal", () => {
   it("lists the vertices' coordinates as they are drawn", async () => {
     await renderModal();
     const list = () =>
-      within(screen.getByRole("region", { name: /^Vértices de la finca/ }));
+      within(screen.getByRole("region", { name: /^Vértices de la parcela/ }));
 
     act(() => map().onMapClick(square[0]));
     act(() => map().onMapClick(square[1]));
     expect(
-      screen.getByRole("heading", { name: "Vértices de la finca (2)" })
+      screen.getByRole("heading", { name: "Vértices de la parcela (2)" })
     ).toBeTruthy();
     const rows = list().getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -358,7 +373,7 @@ describe("ManualFarmModal", () => {
     await renderModal();
     drawSquare();
     const rows = within(
-      screen.getByRole("region", { name: /^Vértices de la finca/ })
+      screen.getByRole("region", { name: /^Vértices de la parcela/ })
     ).getAllByRole("row");
 
     // The header, "Parte 1", then its second vertex
@@ -464,7 +479,7 @@ describe("ManualFarmModal", () => {
     };
     const { onSave } = await renderModal({ initialRow });
 
-    expect(screen.getByText("Editar finca")).toBeTruthy();
+    expect(screen.getByText("Editar parcela")).toBeTruthy();
     expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
     expect(field(/^Fecha producción \(inicio\)/).value).toBe("2024-05-01");
     expect(field(/^Fecha producción \(fin/).value).toBe("2024-10-31");
@@ -528,7 +543,7 @@ describe("ManualFarmModal", () => {
   it("lists five steps in the \"How to draw\" dialog and never mentions holes", async () => {
     await renderModal();
     fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
-    const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la finca" });
+    const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la parcela" });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(5);
     expect(within(dialog).queryByText(/hueco/i)).toBeNull();
     expect(within(dialog).queryByAltText(/hueco/i)).toBeNull();
@@ -600,7 +615,7 @@ describe("ManualFarmModal", () => {
     // A ring started holds the farm back, even before its first vertex
     expect(addButton()).toHaveProperty("disabled", true);
     expect(
-      screen.getByText("Cierra o descarta la parte para agregar la finca.")
+      screen.getByText("Cierra o descarta la parte para agregar la parcela.")
     ).toBeTruthy();
     BESIDE.forEach((vertex) => act(() => map().onMapClick(vertex)));
     expect(addButton()).toHaveProperty("disabled", true);
@@ -638,7 +653,7 @@ describe("ManualFarmModal", () => {
       )
     ).toBeTruthy();
     expect(
-      screen.getByText("Cierra o descarta la parte para agregar la finca.")
+      screen.getByText("Cierra o descarta la parte para agregar la parcela.")
     ).toBeTruthy();
     expect(screen.queryByText(/hueco/i)).toBeNull();
   });
@@ -666,7 +681,7 @@ describe("ManualFarmModal", () => {
     drawRing(BESIDE);
 
     const headers = within(
-      screen.getByRole("region", { name: "Vértices de la finca (8)" })
+      screen.getByRole("region", { name: "Vértices de la parcela (8)" })
     ).getAllByRole("rowheader");
     expect(headers.map((header) => header.textContent)).toEqual([
       "Parte 1",
@@ -706,7 +721,7 @@ describe("ManualFarmModal", () => {
     await renderModal();
     drawSquare();
     type(/^Nombre productor/, "Juana Pérez");
-    const footer = screen.getByRole("status");
+    const footer = footerStatus();
     expect(footer.textContent).toContain(
       "Faltan datos: Fecha producción (inicio), Cantidad producción, Unidad cantidad producción, Tipo de cultivo."
     );
@@ -726,7 +741,7 @@ describe("ManualFarmModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Punto" }));
     act(() => map().onMapClick(p(-84, 9.8)));
     fillMandatoryFields();
-    expect(screen.getByRole("status").textContent).toContain(
+    expect(footerStatus().textContent).toContain(
       "Faltan datos: Superficie [hectáreas]."
     );
   });
@@ -862,11 +877,278 @@ describe("ManualFarmModal", () => {
     type(/^Latitud/, "-33,45");
     type(/^Longitud/, "-70.66");
     fireEvent.click(screen.getByRole("button", { name: "Ir" }));
-    expect(map().focus?.center).toEqual({ lat: -33.45, lng: -70.66 });
+    expect(map().focus).toMatchObject({ center: { lat: -33.45, lng: -70.66 } });
 
     type(/^Latitud/, "-120");
     fireEvent.click(screen.getByRole("button", { name: "Ir" }));
     expect(screen.getByText(/latitud entre -90 y 90/)).toBeTruthy();
+  });
+});
+
+describe("ManualFarmModal's My location", () => {
+  const getCurrentPosition = vi.fn();
+  const here = p(-70.5, -33.5);
+  const locateButton = () => screen.getByRole("button", { name: "Mi ubicación" });
+  const answer = (accuracy: number, center = here) =>
+    act(() =>
+      getCurrentPosition.mock.lastCall![0]({
+        coords: { latitude: center.lat, longitude: center.lng, accuracy },
+      })
+    );
+  const refuse = (code: number) =>
+    act(() =>
+      getCurrentPosition.mock.lastCall![1]({ code, PERMISSION_DENIED: 1 })
+    );
+
+  beforeEach(() => {
+    getCurrentPosition.mockReset();
+    Object.defineProperty(navigator, "geolocation", {
+      value: { getCurrentPosition },
+      configurable: true,
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "geolocation");
+  });
+
+  it("asks nothing when the modal opens", async () => {
+    await renderModal();
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(map().location).toBeNull();
+  });
+
+  it("says what the position is for while it searches, and ignores more presses", async () => {
+    await renderModal();
+    locateButton().focus();
+    fireEvent.click(locateButton());
+    fireEvent.click(locateButton());
+
+    expect(getCurrentPosition).toHaveBeenCalledOnce();
+    expect(locateButton().getAttribute("aria-disabled")).toBe("true");
+    // Not `disabled`: the browser would take the focus away from the pressed button
+    expect(locateButton()).toHaveProperty("disabled", false);
+    expect(document.activeElement).toBe(locateButton());
+    expect(locationStatus().textContent).toContain(
+      "Monbo no la recibe ni la guarda"
+    );
+  });
+
+  it("centres the map on the position, with its circle and its accuracy rounded up", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(11.2);
+
+    expect(map().location).toEqual({ center: here, accuracy: 11.2 });
+    expect(map().focus).toMatchObject({
+      bounds: drawingBounds({ type: "point", center: here }, 150),
+    });
+    expect(locationStatus().textContent).toContain("precisión ± 12 m");
+    expect(locationStatus().textContent).toContain(
+      "La marca no es parte de la parcela"
+    );
+    expect(locateButton().getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("frames a rough position's whole circle, in kilometres", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(2400);
+
+    expect(map().focus).toMatchObject({
+      bounds: drawingBounds({ type: "point", center: here }, 2400),
+    });
+    expect(locationStatus().textContent).toContain("± 2,4 km");
+  });
+
+  it("leaves a half drawn polygon as it was", async () => {
+    await renderModal();
+    act(() => map().onMapClick(square[0]));
+    act(() => map().onMapClick(square[1]));
+    const before = map().drawing;
+
+    fireEvent.click(locateButton());
+    answer(20);
+
+    expect(map().drawing).toEqual(before);
+    expect(map().drawing).toEqual(opened([square[0], square[1]]));
+  });
+
+  it("places no point and keeps \"Agregar\" disabled in point mode", async () => {
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+
+    fireEvent.click(locateButton());
+    answer(20);
+
+    expect(map().drawing).toBeNull();
+    expect(addButton()).toHaveProperty("disabled", true);
+  });
+
+  it("saves the same row with or without it", async () => {
+    const save = async (useLocation: boolean) => {
+      const { onSave } = await renderModal();
+      drawSquare();
+      if (useLocation) {
+        fireEvent.click(locateButton());
+        answer(20);
+      }
+      fillMandatoryFields();
+      fireEvent.click(addButton());
+      cleanup();
+      return onSave.mock.calls[0][0];
+    };
+
+    const without = await save(false);
+    const withLocation = await save(true);
+    expect(withLocation).toEqual(without);
+    expect(JSON.stringify(withLocation)).not.toContain("-70.5");
+  });
+
+  it.each([
+    [1, /no tiene permiso para usar tu ubicación/],
+    [2, /No pudimos obtener tu ubicación/],
+    [3, /No pudimos obtener tu ubicación/],
+  ])("code %i shows its message and the map keeps working", async (code, message) => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    refuse(code);
+
+    expect(screen.getByRole("alert").textContent).toMatch(message);
+    expect(map().location).toBeNull();
+    expect(locateButton().getAttribute("aria-disabled")).toBe("false");
+
+    act(() => map().onMapClick(square[0]));
+    expect(map().drawing).toEqual(opened([square[0]]));
+  });
+
+  it("leaves no mark when a press after a success fails", async () => {
+    await renderModal();
+    fireEvent.click(locateButton());
+    answer(20);
+    expect(map().location).not.toBeNull();
+
+    fireEvent.click(locateButton());
+    refuse(2);
+
+    expect(map().location).toBeNull();
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+});
+
+describe("ManualFarmModal with the country's fields", () => {
+  const cert = makeCustomField({ id: "cert_rfa", required: true });
+  const co = [...defaultUploadFields, cert];
+  const sectionOf = (label: RegExp) =>
+    field(label).closest("section") as HTMLElement;
+
+  it("requires a custom field, lists it and saves it in attributes", async () => {
+    const { onSave } = await renderModal({}, co);
+    drawSquare();
+    fillMandatoryFields();
+
+    const input = field(/^Certificación RFA/);
+    expect(input.required).toBe(true);
+    expect(
+      within(sectionOf(/^Certificación RFA/)).getByText("Datos de producción")
+    ).toBeTruthy();
+    expect(footerStatus().textContent).toContain(
+      "Faltan datos: Certificación RFA."
+    );
+
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(field(/^Certificación RFA/).getAttribute("aria-invalid")).toBe("true");
+
+    type(/^Certificación RFA/, "RFA-123");
+    fireEvent.click(addButton());
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0].attributes).toEqual({ cert_rfa: "RFA-123" });
+  });
+
+  it("gives each custom type its control, and relabels and hides builtins", async () => {
+    const fields = [
+      ...defaultUploadFields
+        .filter((f) => f.id !== "association")
+        .map((f) =>
+          f.id === "region"
+            ? { ...f, label: { es: "Departamento", en: "Department" } }
+            : f
+        ),
+      makeCustomField({ id: "fecha", type: "date", label: { es: "Fecha certificación", en: "Date" } }),
+      makeCustomField({ id: "enlace", type: "link", label: { es: "Enlace sello", en: "Link" } }),
+      makeCustomField({ id: "arboles", type: "number", label: { es: "Árboles", en: "Trees" } }),
+    ] as UploadField[];
+    await renderModal({}, fields);
+
+    expect(field(/^Fecha certificación/).type).toBe("date");
+    expect(field(/^Enlace sello/).getAttribute("inputmode")).toBe("url");
+    expect(field(/^Árboles/).getAttribute("inputmode")).toBe("decimal");
+    expect(field(/^Departamento/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Asociación/)).toBeNull();
+  });
+
+  it("marks an invalid custom number", async () => {
+    const fields = [
+      ...defaultUploadFields,
+      makeCustomField({ id: "arboles", type: "number", label: { es: "Árboles", en: "Trees" } }),
+    ];
+    const { onSave } = await renderModal({}, fields);
+    drawSquare();
+    fillMandatoryFields();
+    type(/^Árboles/, "abc");
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText(/Escribe un número/)).toBeTruthy();
+  });
+
+  it("asks for a document when documents are required", async () => {
+    const fields = defaultUploadFields.map((f) =>
+      f.id === "documents" ? { ...f, required: true } : f
+    ) as UploadField[];
+    const { onSave } = await renderModal({}, fields);
+    drawSquare();
+    fillMandatoryFields();
+    expect(footerStatus().textContent).toContain("Documentos");
+    fireEvent.click(addButton());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Agrega al menos un documento con su enlace")
+    ).toBeTruthy();
+  });
+
+  it("keeps a listed farm's custom values when it is saved", async () => {
+    const initialRow: FarmRow = {
+      producerName: "Juana Pérez",
+      productionDate: "2024-05-01",
+      productionQuantity: 10,
+      productionQuantityUnit: "kg",
+      cropType: "Café",
+      coordinatesFormat: "GeoJSON",
+      geometryType: "Polygon",
+      farmCoordinates: squareCoordinates,
+      documents: [],
+      attributes: { cert_rfa: "RFA-123" },
+    };
+    const { onSave } = await renderModal({ initialRow }, co);
+    expect(field(/^Certificación RFA/).value).toBe("RFA-123");
+
+    type(/^Nombre productor/, "Otra Persona");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      producerName: "Otra Persona",
+      attributes: { cert_rfa: "RFA-123" },
+    });
+  });
+
+  it.each([
+    ["the default fields", defaultUploadFields],
+    ["no fields", null],
+  ])("shows today's form with %s", async (_, fields) => {
+    await renderModal({}, fields);
+    expect(field(/^Región/)).toBeTruthy();
+    expect(field(/^Asociación/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Agregar documento" })).toBeTruthy();
   });
 });
 

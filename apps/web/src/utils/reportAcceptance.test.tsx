@@ -13,8 +13,10 @@ import {
 } from "@/test/factories";
 import { pagesText } from "@/test/pdfTree";
 import regression from "@/test/fixtures/regressionResults.json";
+import acceptanceFields from "@/test/fixtures/acceptanceUploadFields.json";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
 import { ReportDocument } from "./report";
 
 // The ten regression farms (apps/api/tests/regression/regression_farms.xlsx),
@@ -56,9 +58,9 @@ const temporal = (id: number, alias: string, name: string) =>
     periodStart: id === IDEAM_ID ? null : "2021-01-01",
     periodEnd: id === IDEAM_ID ? null : "2023-12-31",
   });
-const GFW = temporal(GFW_ID, "GFW 2020-2023", "Global Forest Watch");
-const TMF = temporal(TMF_ID, "TMF 2020-2023", "Tropical Moist Forest");
-const IDEAM = temporal(IDEAM_ID, "IDEAM 2020-2023", "Deforestación IDEAM");
+const GFW = temporal(GFW_ID, "GFW", "Global Forest Watch");
+const TMF = temporal(TMF_ID, "TMF", "Tropical Moist Forest");
+const IDEAM = temporal(IDEAM_ID, "IDEAM", "Deforestación IDEAM");
 
 const valuesOf = (layerId: number) =>
   Object.fromEntries(
@@ -84,12 +86,22 @@ const SELECTIONS = {
   B: [GFW, TMF],
 };
 
-const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) => {
+const render = async (
+  selection: keyof typeof SELECTIONS,
+  locale: TestLocale,
+  config: {
+    uploadFields?: UploadField[];
+    attributes?: (id: string) => FarmData["attributes"];
+  } = {}
+) => {
   const maps = SELECTIONS[selection];
   const t = (await createTestI18n(locale)).getFixedT(locale) as TFunction;
   return pagesText(
     ReportDocument({
-      farmsData: analysedIds.map(farmOf),
+      farmsData: analysedIds.map((id) => ({
+        ...farmOf(id),
+        ...(config.attributes && { attributes: config.attributes(id) }),
+      })),
       territorialAnalysisResults: maps.map((map) =>
         makeMapResults(map.id, valuesOf(map.id))
       ),
@@ -101,15 +113,19 @@ const render = async (selection: keyof typeof SELECTIONS, locale: TestLocale) =>
       language: locale,
       countryAlerts,
       run: makeAnalysisRun(),
+      uploadFields: config.uploadFields,
     })
   );
 };
+
+const titled = (page: string, farmId: string) =>
+  new RegExp(`(Polígono|Polygon) ${farmId}( |$)`).test(page);
 
 const sheetOf = (pages: string[], farmId: string) =>
   pages.find(
     (page) =>
       /^(FICHA DEL POLÍGONO|POLYGON SHEET)/.test(page) &&
-      page.includes(`n°${farmId}`)
+      titled(page, farmId)
   )!;
 
 // The Deforestación category card: what follows the sheet's results header, so the
@@ -143,8 +159,8 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     ["F02", "REQUIERE VERIFICACIÓN"],
     ["F03", "SIN PÉRDIDA DETECTADA"],
     ["F04", "REQUIERE VERIFICACIÓN"],
-    ["F05", "SIN DATO"],
-    ["F06", "SIN DATO"],
+    ["F05", "SIN PÉRDIDA DETECTADA"],
+    ["F06", "SIN PÉRDIDA DETECTADA"],
     ["F07", "SIN DATO"],
     ["F08", "REQUIERE VERIFICACIÓN"],
     ["F09", "SIN DATO"],
@@ -159,6 +175,12 @@ describe("the report of the ten regression farms, with GFW, TMF and IDEAM", () =
     expect(card.match(/NO EVALUABLE A 30 M/g)).toHaveLength(2);
     expect(card).toMatch(/Global Forest Watch[^]*NO EVALUABLE A 30 M/);
     expect(card).toMatch(/Tropical Moist Forest[^]*NO EVALUABLE A 30 M/);
+  });
+
+  it("F05 and F06 read IDEAM as no data", () => {
+    for (const farmId of ["F05", "F06"]) {
+      expect(deforestationCardOf(pages, farmId)).toMatch(/IDEAM[^]*Sin dato/i);
+    }
   });
 
   it("F07 reads IDEAM as no data", () => {
@@ -199,6 +221,17 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
   });
 });
 
+const COUNTRY_ALERTS: [string, string][] = [
+  ["F01", "Fuera del país declarado (detectado: EC)"],
+  ["F02", "Fuera del país declarado (detectado: EC)"],
+  ["F03", "Fuera del país declarado (detectado: EC)"],
+  ["F05", "Fuera del país declarado (detectado: CR)"],
+  ["F06", "Fuera del país declarado (detectado: CR)"],
+  ["F07", "Fuera del país declarado (detectado: CR)"],
+  ["F08", "Cruza la frontera (CO, EC)"],
+  ["F09", "Fuera del país declarado (detectado: PE)"],
+];
+
 describe.each(["A", "B"] as const)(
   "what every sheet says besides the Deforestación chip (layers %s)",
   (selection) => {
@@ -207,16 +240,7 @@ describe.each(["A", "B"] as const)(
       pages = await render(selection, "es");
     });
 
-    it.each([
-      ["F01", "Fuera del país declarado (detectado: EC)"],
-      ["F02", "Fuera del país declarado (detectado: EC)"],
-      ["F03", "Fuera del país declarado (detectado: EC)"],
-      ["F05", "Fuera del país declarado (detectado: CR)"],
-      ["F06", "Fuera del país declarado (detectado: CR)"],
-      ["F07", "Fuera del país declarado (detectado: CR)"],
-      ["F08", "Cruza la frontera (CO, EC)"],
-      ["F09", "Fuera del país declarado (detectado: PE)"],
-    ])("%s carries the alert: %s", (farmId, alert) => {
+    it.each(COUNTRY_ALERTS)("%s carries the alert: %s", (farmId, alert) => {
       expect(sheetOf(pages, farmId)).toContain(alert);
     });
 
@@ -241,14 +265,17 @@ describe.each(["A", "B"] as const)(
       for (const farmId of analysedIds) {
         const sheet = sheetOf(pages, farmId);
         expect(sheet, farmId).toContain(
-          "Global Forest Watch (GFW 2020-2023) 2021–2023"
+          "Global Forest Watch (GFW 2021–2023) 2021–2023"
         );
         expect(sheet, farmId).toContain(
-          "Tropical Moist Forest (TMF 2020-2023) 2021–2023"
+          "Tropical Moist Forest (TMF 2021–2023) 2021–2023"
         );
+        expect(sheet.match(/Cobertura incompleta/g), farmId).toHaveLength(1);
         expect(sheet, farmId).toContain(
-          "la capa cubre hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
+          "hasta el 31 dic 2023, 13 meses antes del fin de la producción (15 ene 2025)"
         );
+        if (selection === "A")
+          expect(sheet, farmId).toContain("Cobertura no informada por la fuente en IDEAM");
       }
     });
 
@@ -256,16 +283,16 @@ describe.each(["A", "B"] as const)(
       const sheet = sheetOf(pages, "F01");
       if (selection === "A")
         expect(sheet).toContain(
-          "(IDEAM 2020-2023) Período de cobertura: no informado por la fuente"
+          "(IDEAM) Período de cobertura: no informado por la fuente"
         );
       else expect(sheet).not.toContain("IDEAM");
     });
 
     it("names the analysis on every page and the Monbo version on the cover", () => {
       const { id } = makeAnalysisRun();
-      expect(pages[0]).toContain(`ANÁLISIS N° ${id}`);
+      expect(pages[0]).toContain(`ID DE ANÁLISIS ${id}`);
       for (const page of pages.slice(1))
-        expect(page).toContain(`ID del análisis: ${id}`);
+        expect(page).toContain(`ID de análisis: ${id}`);
       expect(pages[0]).toContain("VERSIÓN DE MONBO 2.1.0");
     });
   }
@@ -283,3 +310,112 @@ describe("the report in English", () => {
     );
   });
 });
+
+describe("the report of the ten regression farms, under Colombia's acceptance upload fields", () => {
+  const uploadFields = acceptanceFields as UploadField[];
+  const attributes = (id: string) => ({ cert_rfa: `RFA-${id}` });
+  let pages: string[];
+  let defaultPages: string[];
+  beforeEach(async () => {
+    pages = await render("A", "es", { uploadFields, attributes });
+    defaultPages = await render("A", "es");
+  });
+
+  it("is a configuration with a required RFA field in the report and no region", () => {
+    const field = (id: string) => uploadFields.find((f) => f.id === id)!;
+    expect(field("cert_rfa")).toMatchObject({
+      kind: "custom",
+      enabled: true,
+      required: true,
+      inReport: true,
+    });
+    expect(field("region").enabled).toBe(false);
+  });
+
+  it("keeps every farm's Deforestación card", () => {
+    for (const farmId of analysedIds)
+      expect(deforestationCardOf(pages, farmId), farmId).toBe(
+        deforestationCardOf(defaultPages, farmId)
+      );
+  });
+
+  it.each(COUNTRY_ALERTS)("%s keeps its alert: %s", (farmId, alert) => {
+    expect(sheetOf(pages, farmId)).toContain(alert);
+  });
+
+  it("keeps F04 without a country alert", () => {
+    const sheet = sheetOf(pages, "F04");
+    expect(sheet).not.toContain("Fuera del país declarado");
+    expect(sheet).not.toContain("Cruza la frontera");
+  });
+
+  it("keeps F04's declared and F05's assumed 4 ha", () => {
+    expect(sheetOf(pages, "F04")).toContain("Superficie total 4 ha");
+    expect(sheetOf(pages, "F04")).not.toContain("Área supuesta");
+    expect(sheetOf(pages, "F05")).toContain("Superficie total 4 ha");
+    expect(sheetOf(pages, "F05")).toContain("Área supuesta: 4 ha, no declarada");
+  });
+
+  it("prints Certificación RFA with its value on every sheet", () => {
+    for (const farmId of analysedIds)
+      expect(sheetOf(pages, farmId), farmId).toContain(
+        `Certificación RFA RFA-${farmId}`
+      );
+  });
+
+  it("prints no region, although the farms carry one", () => {
+    const text = pages.join("\n");
+    expect(text).not.toContain("Alajuela");
+    expect(text).not.toContain("País / Región");
+    expect(defaultPages.join("\n")).toContain("Alajuela");
+    expect(defaultPages.join("\n")).toContain("País / Región");
+  });
+
+  it("leaves F10 out of every page", () => {
+    expect(pages.some((page) => page.includes("F10"))).toBe(false);
+  });
+});
+
+const summaryRowOf = (summary: string, farmId: string) =>
+  summary.match(new RegExp(`${farmId} [^]*?(?= F\\d\\d |ID de análisis|$)`))?.[0];
+
+describe.each(["A", "B"] as const)(
+  "the summary of the ten regression farms (layers %s)",
+  (selection) => {
+    let summary: string;
+    beforeEach(async () => {
+      summary = (await render(selection, "es"))[1];
+    });
+
+    it("is page 2 and counts the nine analysed farms", () => {
+      expect(summary).toMatch(/^RESUMEN Resumen del análisis/);
+      expect(summary).toContain("9 Polígonos analizados");
+      expect(summary).toContain("4 Con observaciones");
+      expect(summary).toContain("3 Sin observaciones");
+      expect(summary).toContain("2 Sin dato o no evaluables");
+    });
+
+    it("leaves F10 out", () => {
+      expect(summary).not.toContain("F10");
+    });
+
+    it.each([
+      ["F01", "REQUIERE VERIFICACIÓN"],
+      ["F02", "REQUIERE VERIFICACIÓN"],
+      ["F04", "REQUIERE VERIFICACIÓN"],
+      ["F08", "REQUIERE VERIFICACIÓN"],
+      ["F03", "SIN PÉRDIDA DETECTADA"],
+      ["F05", "SIN PÉRDIDA DETECTADA"],
+      ["F06", "SIN PÉRDIDA DETECTADA"],
+      ["F09", "SIN DATO"],
+    ])("the row of %s reads %s", (farmId, chip) => {
+      expect(summaryRowOf(summary, farmId)).toContain(chip);
+    });
+
+    it(`the row of F07 reads ${selection === "A" ? "SIN DATO" : "NO EVALUABLE"}`, () => {
+      expect(summaryRowOf(summary, "F07")).toContain(
+        selection === "A" ? "SIN DATO" : "NO EVALUABLE"
+      );
+    });
+  }
+);

@@ -54,7 +54,8 @@ LOCALE = "es"
 # results don't depend on it; the validation's country alerts do.
 COUNTRY = "CO"
 
-# attribute: (es-header, en-header), as in the frontend's headerKeywordsMappings
+# attribute: (es-header, en-header, *legacy), as in the frontend's
+# headerKeywordsMappings
 HEADER_KEYWORDS = {
     "id": ("id", "id"),
     "producerName": ("nombre productor", "producer name"),
@@ -68,7 +69,11 @@ HEADER_KEYWORDS = {
     "region": ("región", "region"),
     "coordinatesFormat": ("formato coordenadas", "coordinates format"),
     "geometryType": ("tipo geometría", "geometry type"),
-    "farmCoordinates": ("coordenadas finca", "land coordinates"),
+    "farmCoordinates": (
+        "coordenadas parcela",
+        "land coordinates",
+        "coordenadas finca",
+    ),
     "area": ("superficie [hectáreas]", "area [hectares]"),
     "cropType": ("tipo de cultivo", "crop type"),
     "association": ("asociación", "cooperative"),

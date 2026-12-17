@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import { makeCustomField } from "@/test/factories";
+import { toFile } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { validateData, validateRows } from "./excel";
+import { defaultUploadFields } from "@/test/uploadFields";
+import { loadExcelFileFarmsData, validateData, validateRows } from "./excel";
 
 // The upload's mandatory attributes (excel.ts keeps them private).
 const MANDATORY = [
@@ -45,6 +49,13 @@ describe("validateData", () => {
         validRow({ coordinatesFormat: "WKT", geometryType: "Point", farmCoordinates: "point(-84.3 10.1)" }),
       ])
     ).toEqual([]);
+  });
+
+  it("names the coordinates column as the template prints it when its cell is empty", async () => {
+    const [message] = await validate([validRow({ farmCoordinates: "" })], "es");
+
+    expect(message).toContain("coordenadas parcela");
+    expect(message).not.toContain("coordenadas finca");
   });
 
   it("names the missing header and the template row, in each language", async () => {
@@ -152,5 +163,268 @@ describe("validateRows", () => {
         validRow({ productionDate: "2024-06-30", productionDateEnd: "2024-06-30" }),
       ])
     ).toEqual([[]]);
+  });
+});
+
+describe("loadExcelFileFarmsData and the coordinates header", () => {
+  const readWith = async (coordinatesHeader: string) => {
+    const headers = [
+      "ID",
+      "Nombre productor",
+      "Fecha producción",
+      "Cantidad producción",
+      "Unidad cantidad producción",
+      "Formato coordenadas",
+      "Tipo geometría",
+      coordinatesHeader,
+      "Tipo de cultivo",
+    ];
+    const farm = [
+      "F1",
+      "Ana Pérez",
+      new Date(2024, 10, 25),
+      48.5,
+      "kg",
+      "GeoJSON",
+      "Polygon",
+      POLYGON,
+      "Café",
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [headers.map(() => "OBLIGATORIO"), headers, headers.map(() => "ejemplo"), farm],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    const { t } = await createTestI18n("es");
+    return loadExcelFileFarmsData(toFile(bytes, "datos.xlsx"), t, "es", "CO", {
+      fields: defaultUploadFields,
+    });
+  };
+
+  it("reads a file with 'Coordenadas parcela' like one with 'Coordenadas finca'", async () => {
+    const current = await readWith("Coordenadas parcela");
+    const legacy = await readWith("Coordenadas finca");
+
+    expect(current.errorMessages).toEqual([]);
+    expect(current.fileErrors).toEqual([]);
+    expect(current.data).toHaveLength(1);
+    expect(current.data[0].farmCoordinates).toBe(POLYGON);
+    expect(current.data).toEqual(legacy.data);
+    expect(legacy.errorMessages).toEqual([]);
+  });
+});
+
+describe("loadExcelFileFarmsData after a field was deleted", () => {
+  const headers = [
+    "ID",
+    "Nombre productor",
+    "Fecha producción",
+    "Cantidad producción",
+    "Unidad cantidad producción",
+    "Formato coordenadas",
+    "Tipo geometría",
+    "Coordenadas finca",
+    "Tipo de cultivo",
+    "Certificación RFA",
+  ];
+  const farmRow = [
+    "F1",
+    "Ana Pérez",
+    new Date(2024, 10, 25),
+    48.5,
+    "kg",
+    "GeoJSON",
+    "Polygon",
+    POLYGON,
+    "Café",
+    "RFA-123",
+  ];
+
+  const templateFile = () => {
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [headers.map(() => "OBLIGATORIO"), headers, headers.map(() => "ejemplo"), farmRow],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    return toFile(bytes, "datos.xlsx");
+  };
+
+  const read = async (fields: typeof defaultUploadFields) => {
+    const { t } = await createTestI18n("es");
+    return loadExcelFileFarmsData(templateFile(), t, "es", "CO", { fields });
+  };
+
+  it("reads the column while the country still has the field", async () => {
+    const { data } = await read([...defaultUploadFields, makeCustomField()]);
+    expect(data[0].attributes).toEqual({ certificac: "RFA-123" });
+  });
+
+  it("ignores the column of a field the country no longer has, without an error", async () => {
+    const { data, errorMessages, fileErrors } = await read(defaultUploadFields);
+    expect(errorMessages).toEqual([]);
+    expect(fileErrors).toEqual([]);
+    expect(data).toHaveLength(1);
+    expect(data[0]).not.toHaveProperty("attributes");
+    expect(data[0]).not.toHaveProperty("Certificación RFA");
+  });
+});
+
+describe("loadExcelFileFarmsData and the example row", () => {
+  const headers = [
+    "ID",
+    "Nombre productor",
+    "Fecha producción",
+    "Cantidad producción",
+    "Unidad cantidad producción",
+    "Formato coordenadas",
+    "Tipo geometría",
+    "Coordenadas finca",
+    "Tipo de cultivo",
+  ];
+  const farm = (id: string, coordinates = POLYGON, date: unknown = new Date(2024, 10, 25)) => [
+    id,
+    "Ana Pérez",
+    date,
+    48.5,
+    "kg",
+    "GeoJSON",
+    "Polygon",
+    coordinates,
+    "Café",
+  ];
+  const blank = headers.map(() => null);
+  const TEMPLATE_EXAMPLE = headers.map(() => "dd/mm/aaaa\n25/11/2024");
+
+  // Row 1 is the group title, row 2 the headers, row 3 the example, then the farms
+  const fileWith = (rows: unknown[][]) => {
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [headers.map(() => "OBLIGATORIO"), headers, ...rows],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    return toFile(bytes, "datos.xlsx");
+  };
+  const read = async (rows: unknown[][]) => {
+    const { t } = await createTestI18n("es");
+    return loadExcelFileFarmsData(fileWith(rows), t, "es", "CO", {
+      fields: defaultUploadFields,
+    });
+  };
+  const NOTICE =
+    "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.";
+
+  it("reads the farms of rows 4 to 6 when row 3 is empty", async () => {
+    const { data, rowNumbers, errorMessages } = await read([
+      blank,
+      farm("QA-301"),
+      farm("QA-302", "[[malformed"),
+      farm("QA-303"),
+    ]);
+
+    expect(data.map((row) => row.id)).toEqual(["QA-301", "QA-302", "QA-303"]);
+    expect(rowNumbers).toEqual([4, 5, 6]);
+    expect(errorMessages).toEqual(["Coordenadas inválidas en la fila 5"]);
+  });
+
+  it("numbers a farm after a blank row by its row in the file", async () => {
+    const { data, rowNumbers, errorMessages } = await read([
+      TEMPLATE_EXAMPLE,
+      farm("QA-1"),
+      blank,
+      farm("QA-2", "[[malformed"),
+    ]);
+
+    expect(data).toHaveLength(2);
+    expect(rowNumbers).toEqual([4, 6]);
+    expect(errorMessages).toEqual(["Coordenadas inválidas en la fila 6"]);
+  });
+
+  it("numbers a missing required field by the file row", async () => {
+    const { t } = await createTestI18n("es");
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [
+        [...headers, "x"].map(() => "OBLIGATORIO"),
+        [...headers, "Enlace documento 1"],
+        [...TEMPLATE_EXAMPLE, "ejemplo"],
+        [...farm("QA-1"), "https://example.org/a"],
+        blank,
+        [...farm("QA-2"), null],
+      ],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+    const fields = defaultUploadFields.map((field) =>
+      field.id === "documents" ? { ...field, required: true } : field
+    );
+
+    const { errorMessages } = await loadExcelFileFarmsData(
+      toFile(bytes, "datos.xlsx"),
+      t,
+      "es",
+      "CO",
+      { fields }
+    );
+
+    expect(errorMessages).toEqual(["Falta dato obligatorio (Enlace documento 1) en la fila 6"]);
+  });
+
+  it("numbers a custom field's problem by the file row", async () => {
+    const { t } = await createTestI18n("es");
+    const withCustom = (row: unknown[], value: unknown) => [...row, value];
+    const sheet = XLSX.utils.aoa_to_sheet(
+      [
+        [...headers, "x"].map(() => "OBLIGATORIO"),
+        [...headers, "Certificación RFA"],
+        [...TEMPLATE_EXAMPLE, "ejemplo"],
+        withCustom(farm("QA-1"), "RFA-1"),
+        blank,
+        withCustom(farm("QA-2"), null),
+      ],
+      { cellDates: true }
+    );
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+    const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+
+    const { errorMessages } = await loadExcelFileFarmsData(
+      toFile(bytes, "datos.xlsx"),
+      t,
+      "es",
+      "CO",
+      { fields: [...defaultUploadFields, makeCustomField({ required: true })] }
+    );
+
+    expect(errorMessages).toEqual(["Falta dato obligatorio (Certificación RFA) en la fila 6"]);
+  });
+
+  it("doesn't read a farm on row 3 and warns about it", async () => {
+    const { data, notices } = await read([
+      farm("QA-1", POLYGON, new Date(2025, 1, 10)),
+      farm("QA-2"),
+    ]);
+
+    expect(data.map((row) => row.id)).toEqual(["QA-2"]);
+    expect(notices).toEqual([NOTICE]);
+  });
+
+  it("doesn't warn when row 3 is the template's example", async () => {
+    const { data, notices } = await read([TEMPLATE_EXAMPLE, farm("QA-1")]);
+
+    expect(data).toHaveLength(1);
+    expect(notices).toEqual([]);
+  });
+
+  it("doesn't warn when row 3 is empty", async () => {
+    const { notices } = await read([blank, farm("QA-1")]);
+
+    expect(notices).toEqual([]);
   });
 });

@@ -68,6 +68,8 @@ describe("useCountryChange", () => {
     expect(context.setAnalysisDraft).toHaveBeenCalledWith(null);
     // Its country alerts were computed for the previous country.
     expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
+    // The comments were written for the farms of the previous country.
+    expect(context.setResultComments).toHaveBeenCalledWith({});
     expect(
       nextState(context.setFarmsData, [makeFarm({ country: "CR" })])?.map((f) => f.country)
     ).toEqual(["PE"]);
@@ -206,6 +208,18 @@ describe("useCountryChange", () => {
       expect(context.setSelectedCountry).toHaveBeenCalledWith("PE");
       expect(router.push).toHaveBeenCalledWith("/");
       expect(result.current.pendingCountry).toBeNull();
+    });
+
+    it("goes to the start page in English after a restart in English", async () => {
+      const { result } = await renderHookWithData(useCountryChange, {
+        context: afterAnalysis(),
+        locale: "en",
+      });
+
+      act(() => result.current.requestCountryChange("PE"));
+      act(() => result.current.confirmRestart());
+
+      expect(router.push).toHaveBeenCalledWith("/en");
     });
 
     it("keeps everything when the restart is cancelled", async () => {

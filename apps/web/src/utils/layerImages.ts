@@ -154,7 +154,8 @@ export const fetchLayerImages = async (
   country: string,
   selectedMapsForReport: MapData[],
   selectedFarmsForReport: FarmData[],
-  territorialAnalysisResults: LayerAnalysisMapResults[]
+  territorialAnalysisResults: LayerAnalysisMapResults[],
+  onProgress?: (done: number, total: number) => void
 ): Promise<LayerImageBlob[]> => {
   const payloads = chunk(selectedFarmsForReport, FARMS_PER_GROUP).flatMap(
     (farms) =>
@@ -190,6 +191,8 @@ export const fetchLayerImages = async (
   // a slot frees up.
   const limit = pLimit(20);
 
+  let done = 0;
+  onProgress?.(0, payloads.length);
   const promises = payloads.map((payload) =>
     limit(() =>
       generateLayerImage(
@@ -200,11 +203,10 @@ export const fetchLayerImages = async (
         payload.version,
         undefined,
         payload.pointRadiusMeters
-      ).then((blob) => ({
-        mapId: payload.mapId,
-        farmId: payload.farmId,
-        blob,
-      }))
+      ).then((blob) => {
+        onProgress?.(++done, payloads.length);
+        return { mapId: payload.mapId, farmId: payload.farmId, blob };
+      })
     )
   );
 

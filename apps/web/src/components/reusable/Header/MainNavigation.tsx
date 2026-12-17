@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext, useState, type MouseEvent } from "react";
 import {
   Box,
   IconButton,
@@ -55,7 +55,7 @@ const useAnalysisPath = () => {
 
 /**
  * The header's main links: Home, Analysis and Methodology. The admin pages show
- * only Methodology: their sidebar holds the sections. Below 900 px the links move
+ * "Back to home" and Methodology: their sidebar holds the sections. Below 900 px the links move
  * into a menu, which on the admin pages also holds the admin's country, sections
  * and "Log out", since the sidebar is hidden there.
  */
@@ -65,6 +65,8 @@ export const MainNavigation: React.FC = () => {
   const startPage = useIsStartPage();
   const colors = useTheme().palette.landing;
   const analysisPath = useAnalysisPath();
+  const { selectedCountry, countryHydrated, setCountryPromptOpen } =
+    useContext(DataContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const locale = i18n.language;
   const { session } = useContext(AdminSessionContext);
@@ -83,7 +85,14 @@ export const MainNavigation: React.FC = () => {
 
   const links: NavLink[] = [
     ...(isAdminPath(pathname)
-      ? []
+      ? [
+          {
+            key: "back-home",
+            label: t("common:header:admin:backHome"),
+            href: localizedPath("/", locale),
+            current: false,
+          },
+        ]
       : [
           {
             key: "home",
@@ -106,6 +115,19 @@ export const MainNavigation: React.FC = () => {
     },
   ];
 
+  const explainCountryFirst = (key: string, event: MouseEvent) => {
+    const modified = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+    if (
+      key !== "analysis" ||
+      modified ||
+      !startPage ||
+      !(countryHydrated && !selectedCountry)
+    )
+      return;
+    event.preventDefault();
+    setCountryPromptOpen(true);
+  };
+
   return (
     <>
       <Box
@@ -119,6 +141,7 @@ export const MainNavigation: React.FC = () => {
             component={Link}
             href={href}
             aria-current={current ? "page" : undefined}
+            onClick={(event) => explainCountryFirst(key, event)}
             sx={{
               color: "inherit",
               opacity: current ? 1 : 0.75,
@@ -129,10 +152,7 @@ export const MainNavigation: React.FC = () => {
               textDecoration: "none",
               transition: "opacity .15s, background-color .15s",
               "&:hover": { opacity: 1, backgroundColor: "rgba(127,160,190,.12)" },
-              "&:focus-visible": {
-                outline: "2px solid currentColor",
-                outlineOffset: 2,
-              },
+              "&:focus-visible": { opacity: 1 },
               ...(current &&
                 (startPage
                   ? { backgroundColor: "rgba(255,255,255,.12)" }
@@ -169,7 +189,10 @@ export const MainNavigation: React.FC = () => {
               href={href}
               selected={current}
               aria-current={current ? "page" : undefined}
-              onClick={() => setAnchorEl(null)}
+              onClick={(event) => {
+                explainCountryFirst(key, event);
+                setAnchorEl(null);
+              }}
             >
               {label}
             </MenuItem>

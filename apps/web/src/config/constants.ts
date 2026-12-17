@@ -10,3 +10,6 @@ export const ON_DEMAND_REFRESH_MIN_GAP = 1000 * 30; // 30 seconds
 // didn't). With the sheets counted, a complete PDF has at most 1000 farm pages, of
 // which fewer than 1000 carry an image: under what was measured.
 export const LARGE_REPORT_FARM_PAGES = 1000;
+
+// The longest comment a user can write on a polygon's result.
+export const RESULT_COMMENT_MAX_LENGTH = 500;

@@ -20,7 +20,7 @@
     "title": "How to draw the farm",
     "alt": "Animation: clicks on the satellite map mark each of the farm's vertices, then \"Close polygon\" closes it, and a vertex is dragged to adjust the edge. Then a second part is added beside it.",
     "steps": {
-      "1": "Type the farm's latitude and longitude and press “Go”, or move the map to it.",
+      "1": "Press “My location” if you are on the farm, type its latitude and longitude and press “Go”, or move the map to it.",
       "2": "Click on the map to place each vertex of the farm's boundary. If you know their coordinates, type them and press “Add point”.",
       "3": "Press “Close polygon”, or click on the first vertex.",
       "4": "To adjust the boundary, drag a vertex; to delete it, right-click it.",
@@ -71,6 +71,13 @@
     "format": "This farm has no GeoJSON coordinates: draw it again to change its geometry.",
     "invalid": "This farm's geometry couldn't be read: draw it again."
   },
+  "myLocation": {
+    "button": "My location",
+    "locating": "Finding your location… If your browser asks for permission, allow it: it is only used to center the map. Monbo neither receives nor stores it.",
+    "found": "You are near the blue mark (accuracy ± {{accuracy}}). The mark is not part of the farm: draw it on the image.",
+    "denied": "Your browser doesn't have permission to use your location. Allow it in your browser's or phone's settings and try again, or move the map to your farm.",
+    "unavailable": "We couldn't get your location. Try again outdoors, or move the map to your farm."
+  },
   "missingGeometry": "Draw the polygon or place the point to add the farm.",
   "openRing": "Close or discard the part to add the farm.",
   "missingFields": "Missing: {{fields}}.",
@@ -103,7 +110,10 @@
     "number": "Enter a number, e.g. 1,200.5",
     "positive": "Must be greater than 0",
     "url": "Enter a link starting with http:// or https://",
-    "beforeStart": "Can't be before the start date"
+    "beforeStart": "Can't be before the start date",
+    "date": "Enter a valid date",
+    "tooLong": "At most {{max}} characters",
+    "documentsRequired": "Add at least one document with its link"
   },
   "crops": {
     "cocoa": "Cocoa",

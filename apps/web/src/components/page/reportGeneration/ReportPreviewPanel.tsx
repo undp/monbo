@@ -2,13 +2,15 @@
 
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, CircularProgress } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, LinearProgress } from "@mui/material";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { ReportContext } from "@/context/ReportContext";
+import { useAutoReportPreview } from "@/hooks/useAutoReportPreview";
 import { useReportPreviewRequest } from "@/hooks/useReportPreviewRequest";
 import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
+import { formatNumber } from "@/utils/numbers";
 
 // Read by screen readers, not shown
 const VISUALLY_HIDDEN = {
@@ -29,21 +31,25 @@ const PREVIEW_PANEL_TOP = 80;
 export const PREVIEW_PANEL_HEIGHT = `calc(100vh - ${PREVIEW_PANEL_TOP}px - ${STEP_FOOTER_HEIGHT}px - 16px)`;
 
 /**
- * The report's preview: an empty state until it is asked for, then the PDF
- * (rendered in a worker, so the page stays responsive), its error with a retry,
- * and a notice when the choice changed since.
+ * The report's preview: it renders on its own when the page opens (an empty state
+ * until the choice has something to render), with the maps' progress while it
+ * loads, then the PDF (rendered in a worker, so the page stays responsive), its
+ * error with a retry, and a notice when the choice changed since.
  */
 export const ReportPreviewPanel: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     previewUrl,
     previewState,
     isPreviewStale,
     previewInfo,
+    previewProgress,
+    farmCount,
     retryPreview,
   } = useContext(ReportContext);
-  // The notice's button asks as "Generar vista previa" does, and is off as it is
+  // The notice's button asks as the footer's "Actualizar vista previa" does
   const { missing, request } = useReportPreviewRequest();
+  useAutoReportPreview();
 
   // One notice about the shown PDF: a large report previews its first farm and
   // downloads as a ZIP, and above the satellite limit every map goes without it.
@@ -142,7 +148,7 @@ export const ReportPreviewPanel: React.FC = () => {
           backgroundColor: FLOW_COLORS.blue25,
         }}
       >
-        {previewState === "idle" && (
+        {previewState === "idle" && (!!missing || farmCount === 0) && (
           <Box sx={{ textAlign: "center", maxWidth: 360, padding: 3, color: FLOW_COLORS.muted }}>
             <DescriptionOutlinedIcon sx={{ width: 56, height: 56, color: FLOW_COLORS.line }} aria-hidden />
             <Box
@@ -169,10 +175,28 @@ export const ReportPreviewPanel: React.FC = () => {
             role="status"
             sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}
           >
-            <CircularProgress size={64} />
-            <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
-              {t("reportGeneration:preview.loading")}
-            </Box>
+            {previewProgress && previewProgress.done < previewProgress.total ? (
+              <>
+                <LinearProgress
+                  variant="determinate"
+                  value={(previewProgress.done / previewProgress.total) * 100}
+                  sx={{ width: 240 }}
+                />
+                <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
+                  {t("reportGeneration:preview.imagesProgress", {
+                    done: formatNumber(previewProgress.done, 0, i18n.language),
+                    total: formatNumber(previewProgress.total, 0, i18n.language),
+                  })}
+                </Box>
+              </>
+            ) : (
+              <>
+                <CircularProgress size={64} />
+                <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
+                  {t("reportGeneration:preview.loading")}
+                </Box>
+              </>
+            )}
           </Box>
         )}
         {previewState === "failed" && (

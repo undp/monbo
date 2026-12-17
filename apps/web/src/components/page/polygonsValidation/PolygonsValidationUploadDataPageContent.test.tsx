@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData } from "@/api/farms";
@@ -11,7 +11,7 @@ import type {
   InconsistentPolygonData,
   ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { makeFarm } from "@/test/factories";
+import { makeFarm, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { deferred } from "@/test/deferred";
 import { router } from "@/test/navigation";
@@ -77,10 +77,12 @@ const AFTER: ValidateFarmsResponse = {
 
 const setFarmsSourcesRevision = vi.fn();
 const setReportGenerationParams = vi.fn();
+const setResultComments = vi.fn();
 const openSnackbar = vi.fn();
+const setTerritorialAnalysisResults = vi.fn();
 
 /** The page over real farms and results state, as the flow keeps them. */
-const Harness = () => {
+const Harness = ({ withAnalysis = false }: { withAnalysis?: boolean }) => {
   const [farms, setFarms] = useState<FarmData[] | null>([farm("A"), farm("B")]);
   const [results, setResults] = useState<ValidateFarmsResponse | null>(BEFORE);
   return (
@@ -102,6 +104,11 @@ const Harness = () => {
           uploadSourcesRevision: 7,
           setFarmsSourcesRevision,
           setReportGenerationParams,
+          setResultComments,
+          territorialAnalysisResults: withAnalysis
+            ? [makeMapResults(1, { A: 0, B: 0 })]
+            : null,
+          setTerritorialAnalysisResults,
         })}
       >
         <PolygonsValidationUploadDataPageContent />
@@ -111,11 +118,11 @@ const Harness = () => {
   );
 };
 
-const renderPage = async () => {
+const renderPage = async (withAnalysis = false) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness />
+      <Harness withAnalysis={withAnalysis} />
     </I18nextProvider>
   );
 };
@@ -123,6 +130,11 @@ const renderPage = async () => {
 const upload = () =>
   act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "upload" }));
+  });
+
+const pressInDialog = (name: string) =>
+  act(async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
   });
 
 const flowState = (): {
@@ -144,6 +156,7 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     // The harness context says CO; the store is what the page reads back
     sessionStorage.setItem("monbo.selectedCountry", "CO");
     openSnackbar.mockClear();
+    setTerritorialAnalysisResults.mockClear();
     vi.mocked(generateFarmsData).mockResolvedValue([farm("A"), farm("B"), farm("N")]);
   });
 
@@ -182,11 +195,47 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     await upload();
 
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(setFarmsSourcesRevision).toHaveBeenCalledWith(7);
     // The report page starts again from every new farm
     expect(setReportGenerationParams).toHaveBeenCalledWith(
       expect.objectContaining({ seeded: false, selectedFarms: [] })
     );
+  });
+
+  it("asks before validating again over an analysis, and does so on confirm", async () => {
+    vi.mocked(validatePolygons).mockResolvedValue(AFTER);
+    await renderPage(true);
+
+    await upload();
+
+    expect(screen.getByRole("dialog", { name: "Se borrará el análisis" })).toBeTruthy();
+    expect(
+      screen.getByText("Si validas de nuevo, se borra el análisis. ¿Continuar?")
+    ).toBeTruthy();
+    expect(generateFarmsData).not.toHaveBeenCalled();
+
+    await pressInDialog("Continuar");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(generateFarmsData).toHaveBeenCalledTimes(1);
+    expect(validatePolygons).toHaveBeenCalled();
+    expect(setTerritorialAnalysisResults).toHaveBeenCalledWith(null);
+    expect(flowState().farms).toEqual(["A", "B", "N"]);
+  });
+
+  it("changes nothing when the user cancels the dialog", async () => {
+    await renderPage(true);
+
+    await upload();
+    await pressInDialog("Cancelar");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(generateFarmsData).not.toHaveBeenCalled();
+    expect(validatePolygons).not.toHaveBeenCalled();
+    expect(setTerritorialAnalysisResults).not.toHaveBeenCalled();
+    expect(flowState().farms).toEqual(["A", "B"]);
+    expect(statusOf("A")).toBe("VALID_MANUALLY");
   });
 
   it("keeps a manual validation where nothing new overlaps it", async () => {
@@ -208,6 +257,8 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     // The new farms are set, without the results of the earlier ones
     expect(flowState().farms).toEqual(["A", "B", "N"]);
     expect(flowState().results).toBeNull();
+    // ...nor their comments
+    expect(setResultComments).toHaveBeenCalledWith({});
 
     vi.mocked(validatePolygons).mockResolvedValueOnce(AFTER);
     await upload();
@@ -235,12 +286,36 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     expect(openSnackbar).toHaveBeenCalledWith({
       message: "Validación lista: 1 listo, 3 por revisar",
-      type: "warning",
+      type: "info",
     });
     const messages = openSnackbar.mock.calls.map(([{ message }]) => message);
     expect(messages.filter((message) => /^Validación lista/.test(message))).toHaveLength(1);
     expect(messages).not.toContain("Datos analizados correctamente");
     expect(messages.some((message) => /Se encontr/.test(message))).toBe(false);
+  });
+
+  it("counts a farm with an overlap and a geometry error once in the notice", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue(["A", "B", "N"].map(farm));
+    vi.mocked(validatePolygons).mockResolvedValue({
+      farmResults: [
+        { farmId: "A", status: "NOT_VALID" },
+        { farmId: "B", status: "NOT_VALID" },
+        { farmId: "N", status: "VALID" },
+      ],
+      countryAlerts: [],
+      inconsistencies: [
+        overlap("A", "B"),
+        { type: "empty_polygon", farmIds: ["A"], data: null },
+      ],
+    });
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "Validación lista: 1 listo, 2 por revisar",
+      type: "info",
+    });
   });
 
   it("says the validation is done when nothing needs a review", async () => {

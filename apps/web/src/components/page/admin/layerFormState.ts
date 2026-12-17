@@ -32,9 +32,7 @@ const emptyAttributes = (): Record<keyof LayerAttributes, string> => ({
   coverage: "",
   source: "",
   resolution: "",
-  contentDate: "",
   updateFrequency: "",
-  publishDate: "",
 });
 
 export const toFormValues = (layer?: AdminLayer): LayerFormValues => {
@@ -106,6 +104,9 @@ export const toLayerInput = (
 
 // Validation rules for react-hook-form, mirroring the API's. Each returns true or
 // the translation key of the problem.
+// The API's rule (`alias_year_problem`): the years come from the coverage period.
+const ALIAS_YEAR = /(?<!\d)(?:19\d{2}|20\d{2}|2100)(?!\d)/;
+
 const isYear = (value: string) =>
   /^\d{4}$/.test(value.trim()) && Number(value) >= 1900 && Number(value) <= 2100;
 
@@ -159,6 +160,11 @@ export const categoryValidators = (
 
 export const validators = {
   required: (value: string) => value.trim() !== "" || "admin:form:errors:required",
+  alias: (value: string) => {
+    const required = validators.required(value);
+    if (required !== true) return required;
+    return !ALIAS_YEAR.test(value) || "admin:form:errors:aliasYear";
+  },
   pixelSize: (value: string) =>
     (value.trim() !== "" && Number(value) > 0) || "admin:form:errors:positive",
   year: (value: string) => isYear(value) || "admin:form:errors:year",

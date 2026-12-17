@@ -29,6 +29,8 @@ import {
   useWatch,
   Validate,
 } from "react-hook-form";
+import { MONBO_COLORS } from "@/config/colors";
+import { FIELD_RADIUS } from "@/config/theme";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { ClassicTabs } from "@/components/reusable/ClassicTabs";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
@@ -132,75 +134,86 @@ const LanguageFields: React.FC<{ language: AdminLanguage }> = ({ language }) => 
               name={`attributes.${language}.${key}`}
               label={labels.attributes[key]}
               required={required}
-              validate={required ? validators.required : undefined}
+              validate={
+                key === "alias"
+                  ? validators.alias
+                  : required
+                    ? validators.required
+                    : undefined
+              }
             />
           </Grid>
         );
       })}
-      <Grid size={{ xs: 12, md: 6 }}>
-        <FormTextField
-          name={`considerations.${language}`}
-          label={labels.considerations}
-          multiline
-          minRows={10}
-          maxRows={20}
-          size="medium"
-          // Always on the border: a tall box whose label moves reads oddly.
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-      </Grid>
-      <Grid size={{ xs: 12, md: 6 }}>
-        {/* Outlined like the field beside it, and as tall: the field sets the
-            row's height and the preview scrolls within it. */}
-        <Box sx={{ position: "relative", height: "100%", minHeight: { xs: 240, md: 0 } }}>
-          <Box
-            component="fieldset"
-            aria-hidden
-            sx={{
-              position: "absolute",
-              inset: "-5px 0 0 0",
-              margin: 0,
-              padding: "0 8px",
-              border: 1,
-              // MUI's outlined input border, which isn't a palette color.
-              borderColor: "rgba(0, 0, 0, 0.23)",
-              borderRadius: 1,
-              pointerEvents: "none",
-            }}
-          >
-            <Box
-              component="legend"
-              sx={{
-                typography: "caption",
-                lineHeight: "11px",
-                color: "text.secondary",
-                padding: "0 5px",
-              }}
-            >
-              {labels.preview}
+      {/* Their own row, whatever the number of short fields before them. */}
+      <Grid size={12}>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <FormTextField
+              name={`considerations.${language}`}
+              label={labels.considerations}
+              multiline
+              minRows={10}
+              maxRows={20}
+              size="medium"
+              // Always on the border: a tall box whose label moves reads oddly.
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            {/* Outlined like the field beside it, and as tall: the field sets the
+                row's height and the preview scrolls within it. */}
+            <Box sx={{ position: "relative", height: "100%", minHeight: { xs: 240, md: 0 } }}>
+              <Box
+                component="fieldset"
+                aria-hidden
+                sx={{
+                  position: "absolute",
+                  inset: "-5px 0 0 0",
+                  margin: 0,
+                  padding: "0 8px",
+                  border: 1,
+                  borderColor: MONBO_COLORS.fieldLine,
+                  borderRadius: `${FIELD_RADIUS}px`,
+                  backgroundColor: MONBO_COLORS.white,
+                  pointerEvents: "none",
+                }}
+              >
+                <Box
+                  component="legend"
+                  sx={{
+                    typography: "caption",
+                    lineHeight: "11px",
+                    color: "text.secondary",
+                    padding: "0 5px",
+                  }}
+                >
+                  {labels.preview}
+                </Box>
+              </Box>
+              <Box
+                role="region"
+                aria-label={labels.preview}
+                sx={{
+                  position: "absolute",
+                  inset: 0,
+                  padding: "16.5px 14px",
+                  overflow: "auto",
+                  typography: "body2",
+                }}
+              >
+                {considerations?.trim() ? (
+                  // react-markdown doesn't render raw HTML, so this is safe to preview.
+                  <ReactMarkdown>{considerations}</ReactMarkdown>
+                ) : (
+                  <Text color="secondary" variant="body2">
+                    {labels.emptyPreview}
+                  </Text>
+                )}
+              </Box>
             </Box>
-          </Box>
-          <Box
-            role="region"
-            aria-label={labels.preview}
-            sx={{
-              position: "absolute",
-              inset: 0,
-              padding: "16.5px 14px",
-              overflow: "auto",
-              typography: "body2",
-            }}
-          >
-            {considerations?.trim() ? (
-              // react-markdown doesn't render raw HTML, so this is safe to preview.
-              <ReactMarkdown>{considerations}</ReactMarkdown>
-            ) : (
-              <Text color="secondary" variant="body2">
-                {labels.emptyPreview}
-              </Text>
-            )}
-          </Box>
-        </Box>
+          </Grid>
+        </Grid>
       </Grid>
     </Grid>
   );
@@ -300,6 +313,7 @@ export const LayerForm: React.FC<LayerFormProps> = ({ categories, layer }) => {
                   type="number"
                   required
                   validate={rules.baseline}
+                  helperText={t("admin:form:baselineHelp")}
                 />
               </Grid>
               <Grid size={{ xs: 6, md: 4 }}>
@@ -310,6 +324,7 @@ export const LayerForm: React.FC<LayerFormProps> = ({ categories, layer }) => {
                   required
                   validate={rules.comparedAgainst}
                   deps={["baseline"]}
+                  helperText={t("admin:form:comparedAgainstHelp")}
                 />
               </Grid>
             </>

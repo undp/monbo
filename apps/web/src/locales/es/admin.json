@@ -6,7 +6,10 @@
     "subtitle": "Ingresa la clave de administración para gestionar las capas y categorías de tu país.",
     "passkeyLabel": "Clave de administración",
     "submit": "Ingresar",
+    "show": "Mostrar clave",
+    "hide": "Ocultar clave",
     "errors": {
+      "required": "Ingresa la clave.",
       "invalid": "La clave no es correcta.",
       "tooManyAttempts": "Demasiados intentos fallidos. Vuelve a intentarlo en {{minutes}} minutos.",
       "notEnabled": "La administración de capas no está habilitada en este servidor.",
@@ -18,7 +21,6 @@
     "title": "Capas",
     "subtitle": "Las capas publicadas aparecen en el análisis territorial. Las capas ocultas no se muestran, pero los análisis anteriores que las usan siguen funcionando.",
     "new": "Nueva capa",
-    "edit": "Editar",
     "empty": "No hay capas.",
     "loadError": "No se pudieron cargar las capas.",
     "columns": {
@@ -75,13 +77,19 @@
       }
     },
     "cannotPublish": "No se puede publicar: {{reason}} {{fix}}",
-    "refused": "El servidor no permitió el cambio: {{detail}}"
+    "refused": "El servidor no permitió el cambio: {{detail}}",
+    "delete": {
+      "title": "¿Eliminar la capa {{name}}?",
+      "description": "Se borran la capa {{id}}, su raster y sus textos. Ninguna capa nueva vuelve a usar el id {{id}}. No se puede deshacer.",
+      "publishedReason": "Oculta {{name}} para poder eliminarla."
+    },
+    "deletedDone": "Eliminaste la capa {{alias}}.",
+    "deleteError": "No se pudo eliminar la capa."
   },
   "categories": {
     "title": "Categorías",
     "subtitle": "Agrupa las capas de tu país en categorías. Cada una define qué cuenta como observación, su umbral y cómo se ven los resultados. Quienes usan Monbo las ven al elegir capas, en los resultados, en el reporte y en la metodología.",
     "new": "Nueva categoría",
-    "edit": "Editar",
     "loadError": "No se pudieron cargar las categorías.",
     "unreadable": "El archivo de categorías de tu país no se puede leer, así que no puedes crear ni editar categorías. Pide al equipo de operaciones que lo corrija:",
     "rejected": "Algunas categorías del archivo tienen errores y no se muestran. Sus capas quedan ocultas hasta que el equipo de operaciones corrija el archivo:",
@@ -94,20 +102,28 @@
       "temporal": "Compara dos años",
       "ok": "Sin observaciones",
       "flagged": "Con observaciones",
-      "layers_one": "{{count}} capa",
-      "layers_other": "{{count}} capas",
-      "published_one": "{{count}} publicada",
-      "published_other": "{{count}} publicadas",
+      "publishedLayers_one": "{{count}} capa publicada",
+      "publishedLayers_other": "{{count}} capas publicadas",
+      "hiddenLayers_one": "{{count}} capa oculta",
+      "hiddenLayers_other": "{{count}} capas ocultas",
       "noLayers": "Todavía no tiene capas."
     },
     "polarity": {
-      "avoid": "Marca lo que se debe evitar: coincidir con la capa es una observación.",
-      "required": "Marca lo permitido: quedar fuera de la capa es una observación."
+      "avoid": "Marca lo que se debe evitar: la parte de una parcela sobre píxeles 1 es una observación.",
+      "required": "Marca lo permitido: la parte de una parcela sobre píxeles 0 es una observación."
+    },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "description": "Si vas a Capas ahora, se pierden los cambios que hiciste en esta categoría.",
+      "stay": "Seguir editando",
+      "leave": "Salir sin guardar"
     },
     "locks": {
-      "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
-      "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): sus resultados se leerían al revés. Ocúltalas primero.",
+      "enabled": "Oculta las capas publicadas para habilitar o deshabilitar esta categoría.",
+      "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): una parcela que hoy sale con observaciones podría salir sin ellas, y al revés. Oculta esas capas en Capas y vuelve a esta página.",
       "temporal": "No se puede cambiar porque la categoría tiene capas ({{layers}}): sus años dejarían de coincidir con ella.",
+      "delete": "Para eliminarla, mueve sus capas a otra categoría o elimínalas.",
+      "goToLayers": "Ir a capas",
       "unreadable": "El archivo de categorías no se puede leer.",
       "layerCount_one": "{{count}} capa",
       "layerCount_other": "{{count}} capas"
@@ -115,6 +131,12 @@
     "enabledDone": "Categoría {{name}} habilitada.",
     "disabledDone": "Categoría {{name}} deshabilitada.",
     "toggleError": "No se pudo cambiar el estado de la categoría.",
+    "delete": {
+      "title": "¿Eliminar la categoría {{name}}?",
+      "description": "Deja de verse en la app pública y en el admin. Su identificador {{id}} queda reservado: ninguna categoría nueva lo vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste la categoría {{name}}.",
+    "deleteError": "No se pudo eliminar la categoría.",
     "form": {
       "createTitle": "Nueva categoría",
       "editTitle": "Editar categoría",
@@ -161,14 +183,15 @@
       "swatch": "Color {{color}}",
       "customColor": "Otro color",
       "polarity": "¿Qué marcan las capas de esta categoría?",
+      "polarityHelp": "El raster de cada capa tiene píxeles 1 donde está lo que mide la capa y 0 en el resto. Elige si estar sobre los 1 es lo que se debe evitar o lo permitido.",
       "polarityOptions": {
         "avoid": {
           "title": "Lo que se debe evitar",
-          "help": "Por ejemplo, pérdida de bosque o áreas protegidas. Un polígono que coincide con la capa tiene una observación."
+          "help": "Los 1 marcan lo que una parcela no debe tocar, como pérdida de bosque o un área protegida. La observación es la parte de la parcela sobre píxeles 1. Los píxeles sin dato y lo que queda fuera del raster cuentan como 0: nunca suman a la observación."
         },
         "required": {
           "title": "Lo permitido",
-          "help": "Por ejemplo, la frontera agrícola. Un polígono que queda fuera de la capa tiene una observación."
+          "help": "Los 1 marcan dónde se puede producir, como la frontera agrícola. La observación es la parte de la parcela sobre píxeles 0. Los píxeles sin dato y lo que queda fuera del raster también cuentan como 0, así que suman a la observación."
         }
       },
       "temporal": "Las capas comparan dos años",
@@ -176,18 +199,50 @@
       "threshold": "Umbral",
       "useGlobalThreshold": "Usar el umbral global ({{threshold}})",
       "ownThreshold": "Umbral de la categoría (%)",
-      "thresholdHelp": "Un polígono tiene observaciones cuando su hallazgo supera el umbral.",
+      "thresholdHelpByPolarity": {
+        "none": "Una parcela queda con observaciones cuando la parte que cuenta como observación supera el umbral. Qué parte es depende de qué marcan las capas.",
+        "avoid": "Una parcela queda con observaciones cuando su parte sobre píxeles 1 supera el umbral. Con umbral 0 %, basta un trozo.",
+        "required": "Una parcela queda con observaciones cuando su parte sobre píxeles 0, fuera de lo permitido, supera el umbral. Con umbral 0 %, basta un trozo."
+      },
       "resultLabels": "Cómo se ve el resultado",
       "ok": "Sin observaciones",
       "flagged": "Con observaciones",
+      "resultHelp": {
+        "ok": {
+          "none": "Se muestra cuando la observación no supera el umbral.",
+          "avoid": "Se muestra cuando la parte de la parcela sobre píxeles 1 no supera el umbral.",
+          "required": "Se muestra cuando la parte de la parcela sobre píxeles 0 no supera el umbral."
+        },
+        "flagged": {
+          "none": "Se muestra cuando la observación supera el umbral.",
+          "avoid": "Se muestra cuando la parte de la parcela sobre píxeles 1 supera el umbral.",
+          "required": "Se muestra cuando la parte de la parcela sobre píxeles 0 supera el umbral."
+        }
+      },
       "publishedNote": "Esta categoría tiene capas publicadas: si cambias el umbral o los textos, cambia cómo se leen sus resultados desde ahora.",
       "preview": {
         "title": "Vista previa",
         "choosePolarity": "Elige qué marcan las capas para ver la vista previa.",
         "unnamed": "Sin nombre",
-        "avoid": "Polígono que coincide {{finding}} con la capa",
-        "required": "Polígono que queda {{finding}} fuera de la capa",
-        "nothingFlagged": "Con un umbral de 100 % ningún polígono tiene observaciones."
+        "avoid": "Parcela con {{finding}} sobre píxeles 1",
+        "required": "Parcela con {{finding}} sobre píxeles 0",
+        "nothingFlagged": "Con un umbral de 100 % ninguna parcela tiene observaciones.",
+        "grid": {
+          "caption": {
+            "avoid": "Ejemplo: la observación es la parte de la parcela sobre píxeles 1, {{finding}}.",
+            "required": "Ejemplo: la observación es la parte de la parcela sobre píxeles 0, {{finding}}."
+          },
+          "label": {
+            "avoid": "Ejemplo de una parcela sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 1 cuenta como observación.",
+            "required": "Ejemplo de una parcela sobre una capa de 6 × 6 píxeles: su parte sobre píxeles 0 cuenta como observación."
+          },
+          "legend": {
+            "one": "Píxel 1",
+            "zero": "Píxel 0",
+            "farm": "Parcela",
+            "finding": "Cuenta como observación"
+          }
+        }
       },
       "cancel": "Cancelar",
       "create": "Crear categoría",
@@ -213,9 +268,112 @@
       "notFound": "Esta categoría no existe en tu país."
     }
   },
+  "fields": {
+    "title": "Campos",
+    "subtitle": "Elige qué columnas pide la carga de parcelas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
+    "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
+    "new": "Nuevo campo",
+    "loadError": "No se pudieron cargar los campos.",
+    "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
+    "capReached": "Llegaste al límite de {{max}} campos propios, contando los desactivados.",
+    "legend": {
+      "label": "Tipos de campo",
+      "core": "Fijo: la app lo necesita; sólo puedes cambiar su posición.",
+      "builtin": "Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos, cambiar su nombre.",
+      "custom": "Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo."
+    },
+    "refusals": {
+      "label_line_break": "El nombre no puede tener saltos de línea.",
+      "label_fixed_header": "«{{name}}» es un encabezado fijo de la plantilla (campo «{{field}}»). Elige otro nombre.",
+      "label_geo_name": "«{{name}}» es el nombre con que la app lee «{{field}}» en los archivos geográficos. Elige otro nombre.",
+      "label_export_name": "«{{name}}» es un nombre que las exportaciones escriben por su cuenta. Elige otro nombre.",
+      "label_used": "El campo «{{field}}» ya usa este nombre. Elige otro nombre.",
+      "label_is_key": "Este nombre es la clave del campo «{{field}}». Elige otro nombre.",
+      "custom_fields_cap": "Llegaste al límite de {{max}} campos propios, contando los desactivados."
+    },
+    "row": {
+      "disabled": "No activo",
+      "kind": {
+        "core": "Fijo",
+        "builtin": "Sugerido",
+        "custom": "Propio"
+      },
+      "key": "Clave: {{key}}",
+      "alwaysEnabled": "Siempre activo",
+      "optional": "Opcional",
+      "enabled": "Activo",
+      "required": "Obligatorio",
+      "inReport": "En el reporte",
+      "enabledLabel": "Activar el campo {{name}}",
+      "requiredLabel": "Hacer obligatorio el campo {{name}}",
+      "inReportLabel": "Incluir el campo {{name}} en el reporte",
+      "moveUp": "Subir {{name}}",
+      "moveDown": "Bajar {{name}}"
+    },
+    "locks": {
+      "core": "La app necesita este campo: sólo puedes cambiar su posición.",
+      "enableFirst": "Activa el campo para cambiar esto.",
+      "documents": "Los nombres de sus columnas son fijos: no se puede editar.",
+      "file": "El archivo de campos no se puede escribir."
+    },
+    "types": {
+      "text": {
+        "name": "Texto",
+        "description": "Cualquier texto libre."
+      },
+      "number": {
+        "name": "Número",
+        "description": "Un número, con o sin decimales."
+      },
+      "date": {
+        "name": "Fecha",
+        "description": "Una fecha, por ejemplo 2024-05-31."
+      },
+      "link": {
+        "name": "Enlace",
+        "description": "Una dirección web que empieza con http:// o https://."
+      }
+    },
+    "form": {
+      "createTitle": "Nuevo campo",
+      "editTitle": "Editar campo",
+      "labelEs": "Nombre en español",
+      "labelEn": "Nombre en inglés",
+      "type": "Tipo",
+      "exampleHint": "Ejemplo opcional que aparece en la plantilla. Si lo pones, escríbelo en español y en inglés.",
+      "exampleEs": "Ejemplo en español",
+      "exampleEn": "Ejemplo en inglés",
+      "permanent": "La clave del campo la crea el sistema a partir del nombre en español. La clave y el tipo son permanentes: no se pueden cambiar después.",
+      "fixed": "Tipo: {{type}} · Clave: {{key}}",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saveError": "No se pudo guardar el campo.",
+      "errors": {
+        "labelRequired": "Escribe el nombre.",
+        "labelLength": "El nombre puede tener hasta {{max}} caracteres.",
+        "typeRequired": "Elige un tipo.",
+        "exampleBoth": "Escribe el ejemplo en los dos idiomas o deja ambos vacíos.",
+        "exampleLength": "El ejemplo puede tener hasta {{max}} caracteres."
+      }
+    },
+    "createdDone": "Campo {{name}} creado.",
+    "updatedDone": "Campo {{name}} actualizado.",
+    "enabledDone": "Campo {{name}} activado.",
+    "disabledDone": "Campo {{name}} desactivado.",
+    "toggleError": "No se pudo cambiar el campo.",
+    "moveError": "No se pudo mover el campo.",
+    "delete": {
+      "title": "¿Eliminar el campo {{name}}?",
+      "description": "La plantilla, la carga, el informe y los exports dejan de pedirlo y mostrarlo. Su clave {{key}} queda reservada: ningún campo nuevo la vuelve a usar. No se puede deshacer."
+    },
+    "deletedDone": "Eliminaste el campo {{name}}.",
+    "deleteError": "No se pudo eliminar el campo."
+  },
   "form": {
     "createTitle": "Nueva capa",
-    "editTitle": "Editar capa {{id}}",
+    "editTitle": "Editar {{name}}",
+    "editLayer": "Editar capa",
+    "layerId": "ID de la capa: {{id}}",
     "back": "Volver a las capas",
     "sections": {
       "layer": "Datos de la capa",
@@ -229,8 +387,10 @@
     "datasetVersion": "Versión del dataset",
     "datasetReleaseDate": "Fecha de publicación del dataset",
     "pixelSize": "Tamaño de píxel (metros)",
-    "baseline": "Año base",
-    "comparedAgainst": "Año de comparación",
+    "baseline": "Año de línea base del bosque",
+    "baselineHelp": "Bosque de referencia. Para la EUDR es 2020: solo cuenta la pérdida posterior.",
+    "comparedAgainst": "Último año de pérdida",
+    "comparedAgainstHelp": "Último año con pérdida que incluye el raster. El período que muestra la app sale de Inicio y Fin del período.",
     "references": "Referencias (URLs)",
     "addReference": "Agregar referencia",
     "removeReference": "Quitar referencia",
@@ -244,9 +404,7 @@
       "coverage": "Cobertura",
       "source": "Fuente",
       "resolution": "Resolución",
-      "contentDate": "Fecha del contenido",
-      "updateFrequency": "Frecuencia de actualización",
-      "publishDate": "Fecha de publicación"
+      "updateFrequency": "Frecuencia de actualización"
     },
     "considerations": "Consideraciones (Markdown)",
     "preview": "Vista previa",
@@ -259,24 +417,20 @@
       "value": "Ejemplo",
       "hints": {
         "name": "Nombre completo de la capa.",
-        "alias": "Nombre corto que se muestra en el análisis y los reportes.",
+        "alias": "Sigla, sin años: la app agrega los años del período.",
         "coverage": "Territorio que cubre el mapa.",
         "source": "Institución o proyecto que produce el mapa.",
         "resolution": "Tamaño del píxel en terreno.",
-        "contentDate": "Período que cubren los datos.",
         "updateFrequency": "Cada cuánto se publica una versión nueva.",
-        "publishDate": "Cuándo suele publicarse.",
         "considerations": "Definiciones y limitaciones, en Markdown: ### para títulos, - para listas, **texto** para negritas."
       },
       "values": {
         "name": "Deforestación según cambio de superficie de bosque de Colombia",
-        "alias": "IDEAM 2020-2023",
+        "alias": "IDEAM",
         "coverage": "Colombia",
         "source": "Instituto de Hidrología, Meteorología y Estudios Ambientales (IDEAM) de Colombia",
         "resolution": "30 x 30 metros",
-        "contentDate": "Datos entre 1990 y 2023",
         "updateFrequency": "Anual (enero a diciembre)",
-        "publishDate": "Junio-julio del año siguiente, aproximadamente",
         "considerations": "### Definición de bosque del IDEAM\n\n- Cobertura de árboles de al menos 30 % y altura mínima de 5 metros.\n- Superficie mínima de 1 hectárea.\n\n**No distingue** entre bosque primario y secundario."
       }
     },
@@ -298,13 +452,14 @@
       "date": "Fecha válida entre los años 1900 y 2100",
       "periodStartAfterEnd": "El inicio del período no puede ser posterior al fin",
       "datasetVersionLength": "Máximo 100 caracteres",
+      "aliasYear": "Escribe solo la sigla: los años salen del período",
       "categoryInvalid": "Elige una categoría válida"
     },
     "category": "Categoría",
     "categoryHelp": "Define qué cuenta como observación y cómo se leen los resultados de la capa.",
     "categoryLocked": "Una capa publicada no cambia de categoría: ocúltala primero.",
     "categoryDisabledOption": "{{name}} (deshabilitada)",
-    "noYears": "Esta categoría no compara años: la capa no lleva año base ni año de comparación.",
+    "noYears": "Esta categoría no compara años: la capa no lleva año de línea base ni último año de pérdida.",
     "categoriesLoadError": "No se pudieron cargar las categorías. Recarga la página para elegir la categoría de la capa.",
     "categoriesUnreadable": "El archivo de categorías de tu país no se puede leer. No vas a poder guardar la capa hasta que el equipo de operaciones lo corrija.",
     "visibility": {
@@ -314,6 +469,10 @@
   },
   "raster": {
     "intro": "GeoTIFF de una banda con valores 0 (fuera de la capa) y 1 (dentro de la capa). Validamos cada píxel y lo convertimos a GeoTIFF optimizado. La capa sigue usando su raster actual hasta que el nuevo termine de validarse.",
+    "guide": {
+      "avoid": "«{{category}}» marca lo que se debe evitar: pinta con 1 lo que una parcela no debe tocar y con 0 el resto. Una parcela sobre píxeles 1 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre cuentan como 0: nunca generan observaciones, así que un hueco en los datos puede esconder una.",
+      "required": "«{{category}}» marca lo permitido: pinta con 1 toda la zona donde se puede producir y con 0 el resto. Una parcela sobre píxeles 0 tiene una observación. Los píxeles sin dato y las zonas que el raster no cubre también cuentan como 0 y generan observaciones: cubre con 1 todo lo permitido."
+    },
     "steps": {
       "label": "Paso {{number}}",
       "select": {
@@ -433,9 +592,9 @@
     "tiles": {
       "sessions": "Sesiones",
       "sessionsDetail": "Pestañas del navegador que usaron Monbo",
-      "uploads": "Cargas de fincas",
-      "avgFarms_one": "{{value}} finca por carga en promedio",
-      "avgFarms_other": "{{value}} fincas por carga en promedio",
+      "uploads": "Cargas de parcelas",
+      "avgFarms_one": "{{value}} parcela por carga en promedio",
+      "avgFarms_other": "{{value}} parcelas por carga en promedio",
       "analyses": "Análisis territoriales",
       "analysisSessions_one": "{{value}} sesión analizó",
       "analysisSessions_other": "{{value}} sesiones analizaron",
@@ -450,7 +609,7 @@
       "title": "Embudo de uso",
       "subtitle": "Sesiones que llegaron a cada paso del análisis, y su porcentaje del total de sesiones.",
       "sessions": "Sesiones",
-      "uploaded": "Subieron fincas",
+      "uploaded": "Subieron parcelas",
       "analyzed": "Hicieron un análisis",
       "requestedReport": "Pidieron un reporte"
     },
@@ -481,7 +640,7 @@
       "title": "Detalle por país",
       "country": "País",
       "uploads": "Cargas",
-      "avgFarms": "Fincas por carga",
+      "avgFarms": "Parcelas por carga",
       "validations": "Validaciones",
       "analyses": "Análisis",
       "reportsRequested": "Reportes pedidos",
@@ -496,7 +655,12 @@
       "title": "Tendencia semanal",
       "sessions": "Sesiones",
       "analyses": "Análisis",
-      "reportsDownloaded": "Reportes descargados"
+      "reportsDownloaded": "Reportes descargados",
+      "definitions": {
+        "sessions": "Pestañas del navegador que usaron Monbo esa semana. La misma persona en dos pestañas cuenta dos veces.",
+        "analyses": "Análisis territoriales que terminaron bien. Una sesión puede hacer varios, así que puede haber más análisis que sesiones.",
+        "reportsDownloaded": "Descargas de reportes, en un PDF o en un ZIP. Cada descarga cuenta una vez."
+      }
     },
     "notConfigured": "Las métricas de uso no están configuradas en este servidor.",
     "loadError": "No se pudieron cargar las cifras de uso.",
@@ -515,5 +679,13 @@
       "noteSessionsAcrossCountries": "Una sesión que usó varios países cuenta en cada uno.",
       "noteSources": "La carga, la validación y el análisis los registra el servidor; las descargas las reporta el navegador."
     }
+  },
+  "actions": {
+    "edit": "Editar {{name}}",
+    "delete": "Eliminar {{name}}"
+  },
+  "deleteModal": {
+    "cancel": "Cancelar",
+    "confirm": "Eliminar"
   }
 }

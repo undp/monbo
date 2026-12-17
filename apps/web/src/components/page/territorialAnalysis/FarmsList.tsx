@@ -1,10 +1,11 @@
 "use client";
 
 import { DataContext } from "@/context/DataContext";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { useSearch } from "@/hooks/useSearch";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { FarmData } from "@/interfaces/Farm";
-import { formatResultPercentage, formatNumber } from "@/utils/numbers";
+import { formatNumber } from "@/utils/numbers";
 import { Box, ButtonBase } from "@mui/material";
 import { orderBy } from "lodash";
 import { useLayerReading } from "@/hooks/useLayerRules";
@@ -14,6 +15,7 @@ import {
   notAssessableAt,
   resultScale,
 } from "@/utils/layerResults";
+import { layerResult } from "@/utils/layerCategories";
 import { layerResultText } from "@/utils/resultLabels";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useContext, useMemo } from "react";
@@ -31,7 +33,8 @@ interface FarmsListProps {
 
 /**
  * The map's farms, largest finding first: one row each with its ID, its producer
- * and its finding for the selected layer, and a first row named after the
+ * and its share for the selected layer (the finding, or for a required layer the part
+ * inside it, named), and a first row named after the
  * result filter above them (unless searching). Choosing a row shows that farm alone on the map.
  */
 export const FarmsList: React.FC<FarmsListProps> = ({
@@ -133,10 +136,17 @@ export const FarmsList: React.FC<FarmsListProps> = ({
         const resultClass = classifyResult(value, rule, scale);
         const finding =
           notAssessableAt(scale) !== null
-            ? layerResultText(value, category, t, i18n.language, scale)
+            ? layerResultText(
+                value,
+                category,
+                t,
+                i18n.language,
+                scale,
+                farm.polygon.type === "point"
+              )
             : value === null || !rule
               ? t("territorialAnalysis:noDataShortText")
-              : formatResultPercentage(value, i18n.language, rule);
+              : layerResult(value, category, t, i18n.language, scale).shareLabel;
         return (
           <Row
             key={farm.id}
@@ -238,10 +248,7 @@ const Row: React.FC<{
       backgroundColor: checked ? FLOW_COLORS.blue50 : "transparent",
       transition: "background-color 120ms",
       "&:hover": { backgroundColor: checked ? FLOW_COLORS.blue50 : FLOW_COLORS.blue25 },
-      "&.Mui-focusVisible": {
-        outline: `2px solid ${FLOW_COLORS.blue}`,
-        outlineOffset: -2,
-      },
+      "&.Mui-focusVisible": FOCUS_RING_INSET,
     }}
   >
     {children}

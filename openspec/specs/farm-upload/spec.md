@@ -5,39 +5,63 @@ How farms are uploaded in "Polygon validation" and "Deforestation analysis". The
 ## Requirements
 ### Requirement: Upload errors are summarized
 
-When an uploaded farms file has validation errors, in "Polygon validation" or in "Deforestation analysis", the web SHALL show at most 5 error notices, one per error in file order. When there are more, it SHALL add one notice saying how many other errors there are, in the user's language. The upload SHALL still stop on any error, as today.
+When a farms file with errors is added to the upload list, in "Polygon validation" or in "Deforestation analysis", the web SHALL open **one** error notice for that file, saying how many errors it has and naming it ("3 errores en fincas.xlsx"), in the user's language. That notice SHALL close by itself after 6 seconds, since the list shows the file's errors. The same SHALL hold when an Excel is attached to a listed geo file and the joined source has errors. A file with no errors, and a geo file whose only problem is the farms' missing data, SHALL open no notice. Reading the listed files again, after the country or its upload fields changed, SHALL open no notice. A file's non-blocking notices, such as a farm on the template's example row 3, SHALL NOT open a notice either; the list shows them with the file.
+
+An Excel without coordinates dropped on method 1 is not listed: it SHALL open one short error notice that names it ("fincas.xlsx no tiene coordenadas", "fincas.xlsx has no coordinates") and closes by itself after 6 seconds, since method 1's drop zone shows the file next to it with the way to method 3 (see "An Excel without coordinates offers method 3").
+
+When the user presses the step's button and the upload is refused, for example for an ID in two sources, the web SHALL show at most 5 error notices, one per error in order, plus one notice saying how many other errors there are. The upload SHALL still stop on any error, as today.
 
 #### Scenario: Few errors
 
-- **WHEN** the uploaded file has 3 rows with errors
-- **THEN** 3 error notices are shown, one per row, and no summary notice
+- **WHEN** the user drops an Excel `fincas.xlsx` with 3 rows with errors
+- **THEN** one error notice reads "3 errores en fincas.xlsx", it closes by itself after 6 seconds, and no other notice opens
 
 #### Scenario: Many errors
 
-- **WHEN** the uploaded file has 1000 rows missing a mandatory column
-- **THEN** 5 error notices are shown for the first 5 rows, plus one notice saying there are 995 more errors, and the page stays responsive
+- **WHEN** the uploaded file has 1000 rows missing mandatory data
+- **THEN** one notice reads "1000 errores en <file>", and the page stays responsive
+
+#### Scenario: A file without errors
+
+- **WHEN** the user drops an Excel whose farms are all valid
+- **THEN** no notice opens
+
+#### Scenario: The country changes
+
+- **WHEN** the list has a GeoJSON whose farms are in Colombia and the user picks Costa Rica in the header
+- **THEN** the file is read again, can't be uploaded, and no notice opens
+
+#### Scenario: A farm on the example row
+
+- **WHEN** the user drops an Excel with a farm on row 3 and a valid farm on row 4
+- **THEN** no notice opens, and the source keeps the message that row 3 isn't read
+
+#### Scenario: An Excel without coordinates on method 1
+
+- **WHEN** the user drops on method 1 an Excel `fincas.xlsx` whose coordinate columns are empty
+- **THEN** it is not listed, one error notice reads "fincas.xlsx no tiene coordenadas" and closes by itself after 6 seconds, and no other notice opens
 
 ### Requirement: The upload is a list of farms from several sources
 
 The upload step of "Polygon validation" and "Deforestation analysis" SHALL build one list of farms from any mix of sources: Excel files, geo files (each one with or without an Excel joined to it), and farms added manually.
 
-The list SHALL show **one row per farm**, in list order. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Origen. A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. Above the rows, the list SHALL show a notice for each file with problems or actions, as the summary requirement says. A long list SHALL scroll inside its section, so the step's button stays reachable.
+The list SHALL show **one block per file**, in the order the files were added, and one block "Dibujo" ("Drawing") with the farms added manually, after the files, in the order they were drawn. A block SHALL hold the file's header (see "The list summarizes what will be uploaded"), its errors panel when open, and a table with **one row per farm** of that block. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Estado (see "Rows with problems are marked in the list"); the upload list SHALL NOT have an Origen column, since the block names the file. Each table SHALL be named after its block ("Parcelas de <archivo>", or "Parcelas dibujadas"). A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. A long table SHALL scroll inside its block, so the step's button stays reachable, and from 100 rows on only the rows in view SHALL be in the page.
 
-Deleting a row SHALL remove only that farm. Removing a file from its notice SHALL remove all its rows. A row deleted from a file SHALL stay deleted when the file is read again, for example after the country changes. A file left with no rows SHALL leave the list.
+Deleting a row SHALL remove only that farm. Removing a file from its block SHALL remove all its rows. A row deleted from a file SHALL stay deleted when the file is read again, for example after the country changes. A file left with no rows SHALL leave the list.
 
 The processing SHALL start only when the user presses the step's button: all the listed farms are then sent together, in list order, as one upload. The button SHALL be disabled while the list is empty.
 
-A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
+A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
 
 #### Scenario: A file and two drawn farms
 
 - **WHEN** the user drops a KMZ of 12 farms and adds 2 farms manually
-- **THEN** the list shows 14 rows, 12 with the KMZ as their origin and 2 drawn ones, and pressing the button validates the 14 farms together
+- **THEN** the list shows the KMZ's block with its 12 rows and the "Dibujo" block with 2 rows, no row shows an Origen, and pressing the button validates the 14 farms together
 
 #### Scenario: Dropping a file doesn't start the processing
 
 - **WHEN** the user drops the Excel template
-- **THEN** one row per farm appears in the list and nothing is sent until the user presses the button
+- **THEN** its block appears with one row per farm and nothing is sent until the user presses the button
 
 #### Scenario: Deleting one farm of an Excel
 
@@ -52,12 +76,17 @@ A file's farms are checked against the country selected when it is read. If the 
 #### Scenario: Deleting the last row of a file
 
 - **WHEN** the user deletes the only row left of an Excel
-- **THEN** the Excel leaves the list, along with its notice
+- **THEN** the Excel leaves the list, along with its block
 
 #### Scenario: Removing a source
 
-- **WHEN** the user removes a file from its notice
+- **WHEN** the user removes a file from its block
 - **THEN** all its rows leave the list, and the other sources stay
+
+#### Scenario: A long file
+
+- **WHEN** the user drops an Excel of 2000 farms
+- **THEN** its table has fewer than 100 rows in the page and still tells screen readers it has 2001 rows with its header
 
 #### Scenario: Duplicate IDs across sources
 
@@ -79,6 +108,11 @@ A file's farms are checked against the country selected when it is read. If the 
 - **WHEN** the user picks Costa Rica with a Colombian geo file and its Excel listed, and removes the Excel while the list is being read again
 - **THEN** the geo file stays without its Excel, checked against Costa Rica, and a manual farm saved meanwhile keeps its new data
 
+#### Scenario: The new country requires another field
+
+- **WHEN** an Excel without a "Certificación RFA" column is listed for EC, and the user picks CO, whose fields require the custom field `rfa` labelled "Certificación RFA"
+- **THEN** the button stays disabled until CO's fields arrive, and then the Excel is listed with an error saying the "Certificación RFA" column is missing
+
 ### Requirement: Each way to upload has its own card
 
 The step SHALL show the four ways to add farms side by side, as methods to choose from, in this order:
@@ -87,7 +121,11 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order. A method whose farms are in the list SHALL show how many it loaded.
+On a phone (a page under 600 px wide) drawing on the map SHALL come first and the other three SHALL follow it in the same order: no method SHALL be hidden.
+
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time: until the user chooses one, the first one shown, which is the Excel template, or drawing on the map on a phone. A method the user chose SHALL stay selected when the page's width changes. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
+
+A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -97,7 +135,7 @@ Under the methods, a "how to" panel SHALL show the selected method's steps (at m
 
 The "how to upload" lines SHALL be listed in order with a bullet icon and without digits, so they are not read as the flow's stages. The methods section and the list of polygons and points to upload SHALL each show an icon next to their title, and neither SHALL be numbered. An empty list SHALL say that the methods above fill it, and a filled one SHALL offer to remove everything. On stage 1, once the list has something, a bar at the bottom of the page SHALL show how many polygons and points it holds, next to the button that validates them. The design is the Etapa 1 screen of mockup v2.
 
-A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL be rejected with a message pointing to method 3. All the methods SHALL add to the same list.
+A drop zone SHALL reject a file of another kind with a message naming, by its title, the method that takes it. The Excel template SHALL be downloadable from methods 1 and 3, so the module's page no longer has a separate "download the template" step. An Excel without coordinates dropped on method 1 SHALL NOT be listed; method 1 SHALL offer to use it in method 3 instead (see "An Excel without coordinates offers method 3"). All the methods SHALL add to the same list.
 
 #### Scenario: The options read as alternatives
 
@@ -107,7 +145,17 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: One method at a time
 
 - **WHEN** the user chooses "Dibujar en el mapa" after uploading an Excel with 3 polygons
-- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargados"
+- **THEN** the panel shows the drawing steps and the "Open map" button, the Excel's 3 polygons stay listed, and "Plantilla Excel" shows "3 cargadas"
+
+#### Scenario: A rejected file on its method
+
+- **WHEN** the list has, from method 1, an Excel of 5 farms one of which has an error
+- **THEN** "Plantilla Excel" shows "0 de 5 válidas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
+
+#### Scenario: A rejected file next to a valid one
+
+- **WHEN** the list has, from method 1, an Excel of 3 valid farms and an Excel of 5 farms with an error
+- **THEN** "Plantilla Excel" shows "3 de 8 válidas" in the warning colour
 
 #### Scenario: No digits on stage 1
 
@@ -127,7 +175,7 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: Excel without coordinates
 
 - **WHEN** the user drops an Excel whose coordinate columns are empty on method 1
-- **THEN** it is not added, and a message says to use method 3 with its geo file, or to fill in the coordinates
+- **THEN** it is not added, and under the drop zone a line names the file and offers to use it in "Archivo geográfico + Excel"
 
 #### Scenario: Geo file and Excel on method 3
 
@@ -139,35 +187,64 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 - **WHEN** the user opens the upload step
 - **THEN** "Plantilla Excel" has a blue border, a blue tint and a check, and the other three methods are white with a neutral border and their usual colors
 
+#### Scenario: On a phone
+
+- **WHEN** the user opens the upload step on a 390 px wide screen
+- **THEN** "Dibujar en el mapa" is the first method and the selected one, the panel shows its steps and "Abrir mapa", and "Plantilla Excel", "Archivo geográfico" and "Archivo geográfico + Excel" follow it
+
+#### Scenario: A chosen method survives a rotation
+
+- **WHEN** the user chooses "Archivo geográfico" on a phone and turns it, so the page is 844 px wide
+- **THEN** "Archivo geográfico" is still the selected method
+
 ### Requirement: Option 3 has its own Excel template
 
-Card 3 SHALL offer a template for the production Excel (es and en) without the coordinate columns, where the ID column is mandatory. It SHALL keep the main template's other columns and headers, so the same reader takes it.
+Card 3 SHALL offer a template for the production Excel (es and en) without the coordinate columns, where the ID column is mandatory. It SHALL keep the main template's other columns and headers, so the same reader takes it. It SHALL be generated from the selected country's fields like method 1's template.
 
 #### Scenario: Downloading the option 3 template
 
 - **WHEN** the user downloads the template from card 3
-- **THEN** its headers are the main template's without "Formato coordenadas", "Tipo geometría" and "Coordenadas finca", and its ID column is marked mandatory
+- **THEN** its headers are the main template's without "Formato coordenadas", "Tipo geometría" and "Coordenadas parcela", and its ID column is marked mandatory
+
+#### Scenario: Option 3 template of a configured country
+
+- **WHEN** CO's fields include a required custom field and the user downloads the template from card 3
+- **THEN** it has that field's column marked mandatory, no coordinate columns, and its ID column marked mandatory
 
 ### Requirement: Each card has example files
 
-Cards 1 to 3 SHALL offer example files that upload without errors, in the user's language:
-- card 1: a filled Excel template;
-- card 2: a GeoJSON and a zipped Shapefile, with the accepted attribute names;
-- card 3: a KML whose placemark names are the IDs, and its Excel filled in from the option 3 template.
+Cards 1 to 3 SHALL offer example files that upload without errors under the selected country's fields, in the user's language:
+- card 1: the country's template filled in, with coordinates, generated in the browser (see "The Excel examples are generated from the country's fields");
+- card 2: a GeoJSON generated in the browser, and a zipped Shapefile only when it uploads under the country's fields (see "Card 2's examples follow the country's fields"), both with the accepted attribute names;
+- card 3: a KML whose placemark names are the IDs, and its Excel, the country's option 3 template filled in, generated in the browser.
 
-The example farms SHALL NOT carry a producer country, so they upload whatever country is selected.
+No card SHALL offer an example that doesn't upload under the selected country's fields. The example farms SHALL NOT carry a producer country, so they upload whatever country is selected.
 
 #### Scenario: Uploading the option 3 examples
 
 - **WHEN** the user downloads both card 3 examples and drops them on card 3
 - **THEN** their farms are added to the list without errors
 
+#### Scenario: Card 1's example in a configured country
+
+- **WHEN** CO requires the custom field `rfa` and the user downloads card 1's example and drops it on card 1
+- **THEN** its five farms are added to the list without errors, each with a value for `rfa`
+
+#### Scenario: Card 2 in a country whose required fields the Shapefile lacks
+
+- **WHEN** CO requires the custom field `rfa`
+- **THEN** card 2 offers the GeoJSON example and no Shapefile example
+
 ### Requirement: The list summarizes what will be uploaded
 
-Above the list, the step SHALL say how many farms will be uploaded, how many are polygons and how many points, and how many sources have problems. The count SHALL leave out deleted rows. Each file with problems, or with an action that belongs to the whole file, SHALL have one notice above the rows. The notice SHALL contain:
-- the file's name and its first problem, with "Show errors" for the rest;
+Above the list, the step SHALL say how many farms will be uploaded, how many are polygons and how many points, and how many sources have problems. The count SHALL leave out deleted rows and the farms of sources that can't be uploaded. Each file's block SHALL start with a header that SHALL contain:
+- the file's name and either its farms' count or its first problem;
+- "Ver errores (N)" ("Show errors (N)"), when the file has at least one problem, which opens and closes the file's errors panel in its block and never opens a notice; while open it reads "Ocultar errores" ("Hide errors") and the button says it is expanded;
+- the file's non-blocking notices, each on its own line in the warning colour (for example a farm on the template's example row 3);
 - "Attach Excel" or "Remove Excel", when the file is a geo file;
 - "Remove file".
+
+The errors panel SHALL list one line per problem of the file, with the message the list already uses, which names the row or feature and, when the reader knows them, the column, the value and how to fix it. The file's own problems SHALL come first, then its rows' problems in row order. The panel SHALL show at most 100 lines, then one line saying how many more problems there are. The panel SHALL start closed.
 
 A file's rows SHALL stay visible while it has problems. The step's button SHALL stay disabled until no file has problems, as today.
 
@@ -179,34 +256,77 @@ A file's rows SHALL stay visible while it has problems. The step's button SHALL 
 #### Scenario: A geo file missing data
 
 - **WHEN** the user drops a KMZ whose 12 placemarks only have a name
-- **THEN** a notice above the rows names the KMZ and its missing data, and offers "Attach Excel" and "Remove file"
+- **THEN** the KMZ's block header names it and its missing data, and offers "Ver errores" with its number of problems, "Attach Excel" and "Remove file"
 
 #### Scenario: Deleted rows leave the count
 
 - **WHEN** the list has an Excel of 5 polygons and the user deletes 2 of its rows
 - **THEN** the summary reads "3 farms: 3 polygons and 0 points"
 
+#### Scenario: Opening the errors
+
+- **WHEN** an Excel `fincas.xlsx` has errors on rows 4, 6 and 9 and the user presses "Ver errores (3)"
+- **THEN** its block shows a panel with 3 lines, row 4's first, the button reads "Ocultar errores", and no notice opens; pressing it again closes the panel
+
+#### Scenario: Many errors
+
+- **WHEN** a file has 150 problems and the user opens its errors
+- **THEN** the panel shows 100 lines and "Y 50 problemas más"
+
+#### Scenario: A farm on the example row
+
+- **WHEN** the user drops an Excel with a farm on row 3 and a valid farm on row 4
+- **THEN** its block says, in the warning colour, that row 3 is the example and isn't read
+
 ### Requirement: Messages say what to do
 
 A source's problem SHALL say what the user can do about it, not only what is wrong:
-- **a geo file missing data:** the missing fields and how many features miss them, and that the Excel can be attached with their IDs (option 3), or the attributes added to the file;
+- **a geo file missing data:** the missing fields and how many features miss them, and that the Excel can be attached with their IDs (option 3), or the attributes added to the file. When at most 3 features miss data, the message SHALL also name each of them, by its position and its ID when it has one, as the feature errors name them;
 - **IDs that don't match between a geo file and its Excel:** how many, and that each feature's ID (or a KML placemark's name) must be its row's ID;
-- **an ID in two sources:** to remove or fix one of them.
+- **an ID in two sources:** to remove or fix one of them;
+- **a required column the Excel lacks:** which column, followed by a "Descargar plantilla" ("Download template") link that downloads the selected country's generated template (the template without coordinates for an Excel joined to a geo file), wherever the problem is shown: the file's header and its errors panel. The message SHALL NOT send the user to another step.
 
 #### Scenario: A KMZ from Google Earth on card 2
 
 - **WHEN** the user drops on card 2 a KMZ whose 12 placemarks only have a name
 - **THEN** the list says that producer name, production date, quantity, unit and crop type are missing in 12 features, and offers to attach the Excel with their IDs
 
+#### Scenario: One feature missing data is named
+
+- **WHEN** the page is in Spanish, CO requires `certificac`, and only the third feature of a GeoJSON, with ID `QA-G-103`, lacks it
+- **THEN** the notice reads "Faltan datos en 1 elemento (certificación rfa): elemento 3 (ID QA-G-103). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo."
+
+#### Scenario: More than 3 features missing data
+
+- **WHEN** 4 features lack the crop type
+- **THEN** the notice says that the crop type is missing in 4 features and names none of them
+
+#### Scenario: A missing column
+
+- **WHEN** CO requires "Certificación RFA" and the user drops on method 1 an Excel without that column
+- **THEN** the Excel's block reads "Falta la columna obligatoria «Certificación RFA»." followed by "Descargar plantilla", and pressing it saves CO's template without leaving the page
+
+#### Scenario: A missing column in the Excel joined to a geo file
+
+- **WHEN** the Excel joined to a KMZ lacks a required column
+- **THEN** its "Descargar plantilla" saves the template without coordinates
+
 ### Requirement: A geo file's farms read their data from fixed attribute names
 
-Each feature of a geo file SHALL be a farm. Without an Excel joined to it, each farm's data SHALL be read from the feature's attributes. The accepted names SHALL be:
+Each feature of a geo file SHALL be a farm. Without an Excel joined to it, each farm's data SHALL be read from the feature's attributes, following the selected country's upload fields. The accepted names of the core and builtin data SHALL be:
 - the template's es/en headers;
 - the EUDR GeoJSON names (`ProducerName`, `Area`, `ProducerCountry`);
 - the names of Monbo's own GeoJSON download;
-- short names for Shapefiles, whose field names have at most 10 characters (`ID`, `PRODUCTOR`, `FECHA_PROD`, `FECHA_FIN`, `CANTIDAD`, `UNIDAD`, `CULTIVO`, `AREA_HA`, `REGION`, `ASOCIACION`, `PAIS`).
+- short names for Shapefiles, whose field names have at most 10 characters (`ID`, `PRODUCTOR`, `FECHA_PROD`, `FECHA_FIN`, `CANTIDAD`, `UNIDAD`, `CULTIVO`, `AREA_HA`, `REGION`, `ASOCIACION`, `PAIS`, and `DOC1_NOM`, `DOC1_URL`, `DOC2_NOM`, `DOC2_URL`, `DOC3_NOM`, `DOC3_URL` for up to 3 documents);
+- for `region` and `association`, also the country's current Spanish and English labels.
 
-The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). Names SHALL be matched ignoring case and surrounding spaces. In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names.
+An enabled custom field SHALL be read from the attribute named as its `key` or as its Spanish or English label. Names SHALL be matched ignoring case, surrounding spaces and repeated inner spaces. A fixed name SHALL win over a label or a custom key: an attribute named as a fixed name SHALL never be read as a custom field. When several accepted names of the same data are present, the first one with a value SHALL win.
+
+The mandatory data SHALL be producer name, production date, production quantity and unit, and crop type, plus each builtin or custom field whose `required` is true; for `documents`, at least one document link. A disabled builtin field SHALL not be read nor required, and a disabled custom field SHALL be ignored. A feature that lacks mandatory data SHALL name the missing attribute; a custom value SHALL be checked as the Excel reader checks it (see "The Excel reader follows the country's fields"), and an invalid one SHALL be an error of its feature that names the field's label and the value. A custom field's value SHALL go to the farm's `attributes` under its `key`; a farm without custom values SHALL have no `attributes`. A number written in a geo file as plain decimals (`1200.5`) SHALL be read as that number in any page language.
+
+The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names of the selected country's fields: each enabled field with its name in the page's language, its GeoJSON / KML / KMZ name and its Shapefile name, the mandatory ones marked; a disabled builtin field SHALL not be listed. Without the country's fields (still loading or failed), the core and builtin data SHALL be read as with the default configuration.
+
+With the default configuration, a geo file SHALL be read exactly as before per-country fields.
 
 #### Scenario: Monbo's GeoJSON download uploaded again
 
@@ -227,6 +347,46 @@ The optional production end date SHALL be read from `productionDateEnd` (`FECHA_
 
 - **WHEN** the user drops a Shapefile whose features have `FECHA_PROD` `2024-01-01` and `FECHA_FIN` `2024-06-30`
 - **THEN** each farm is sent with that start and end date
+
+#### Scenario: A custom field in a GeoJSON
+
+- **WHEN** CO has the custom field `cert_rfa` labelled "Certificación RFA", and the user drops a GeoJSON whose features have the property `cert_rfa` `RFA-123`
+- **THEN** each farm has `attributes` `{"cert_rfa": "RFA-123"}`
+
+#### Scenario: A custom field in a Shapefile
+
+- **WHEN** the user drops, for CO, a Shapefile whose features have the field `CERT_RFA` `RFA-123`
+- **THEN** each farm has `attributes` `{"cert_rfa": "RFA-123"}`
+
+#### Scenario: A required custom field missing
+
+- **WHEN** CO requires `cert_rfa` and the user drops a KMZ whose second placemark lacks it
+- **THEN** that row shows the warning icon, its tooltip names the missing attribute `cert_rfa`, and the file says that certificación rfa is missing in 1 feature
+
+#### Scenario: An invalid custom value
+
+- **WHEN** CO has the `link` custom field `informe` and a feature has `informe` `javascript:alert(1)`
+- **THEN** that row shows the error icon, naming the field and the value
+
+#### Scenario: A fixed name wins
+
+- **WHEN** CO has a custom field whose key is `cultivo`, and a Shapefile's features have `CULTIVO` `Café`
+- **THEN** each farm's crop type is `Café`, and the custom field gets no value
+
+#### Scenario: A disabled region
+
+- **WHEN** CO has disabled `region` and a GeoJSON's features have `region` `Cauca`
+- **THEN** the farms are sent without a region, and the help panel doesn't list it
+
+#### Scenario: Documents in a geo file
+
+- **WHEN** CO requires `documents` and a GeoJSON's first feature has `documentUrl1` `https://example.org/a.pdf` while the second has no document
+- **THEN** the first farm has that document and the second is missing the document link
+
+#### Scenario: The help panel follows the country
+
+- **WHEN** CO requires `cert_rfa` and the user opens the help panel of card 2 in Spanish
+- **THEN** it lists "Certificación RFA *" with `cert_rfa` and `CERT_RFA`
 
 ### Requirement: An Excel can be joined to a geo file by ID
 
@@ -259,12 +419,12 @@ For a listed geo file, the step SHALL offer a second drop zone to attach the pro
 
 ### Requirement: Upload errors name their source
 
-When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from, and SHALL still be summarized as at most 5 notices plus a count of the rest.
+When the farms of a source can't be read, or the upload is rejected, the errors SHALL say which source and which row, feature or farm they come from. The notice opened when a file is added SHALL name the file. The errors refused on the step's button SHALL still be summarized as at most 5 notices plus a count of the rest.
 
 #### Scenario: Errors in a geo file
 
-- **WHEN** 3 features of `fincas.kmz` miss mandatory data
-- **THEN** 3 notices name `fincas.kmz`, the feature and the missing field
+- **WHEN** 3 features of `fincas.geojson` carry invalid values
+- **THEN** one notice reads "3 errores en fincas.geojson", and each of the 3 errors names `fincas.geojson`'s feature and its field
 
 ### Requirement: Each farm keeps its origin
 
@@ -272,17 +432,22 @@ When the farms of a source can't be read, or the upload is rejected, the errors 
 - the upload method: `excel`, `geoFile`, `geoFileWithExcel` or `manual`;
 - the file's name, null for a manual farm. A geo file joined to an Excel SHALL name the geo file.
 
-The web SHALL send each farm's origin. It SHALL show it as Origen in the upload list and in the results: the file's name, or "Dibujo" for a manual farm. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
+The web SHALL send each farm's origin. Neither the upload list nor the validation results SHALL show it as a column: in the upload list, each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
 
 #### Scenario: The origin comes back from the parser
 
 - **WHEN** the web sends a farm with `origin` `{"method": "geoFile", "fileName": "fincas.kml"}`
-- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen reads "fincas.kml"
+- **THEN** `/farms/parse` returns that farm with the same `origin`
 
 #### Scenario: A client that doesn't send it
 
 - **WHEN** a farm is sent without `origin`
-- **THEN** it is parsed as before, with `origin` null, and its Origen shows "—"
+- **THEN** it is parsed as before, with `origin` null
+
+#### Scenario: The upload list
+
+- **WHEN** the user drops `fincas.xlsx`
+- **THEN** its rows sit in the block named `fincas.xlsx` and the table has no Origen column
 
 ### Requirement: The flow's upload list is kept across its stages
 
@@ -317,12 +482,27 @@ user presses "Validar", and stage 2 parses it only when the user presses "Contin
 
 ### Requirement: Confirming the list keeps the results that still describe it
 
-Stage 2's "Continuar" SHALL compare the upload list with the one the loaded farms were parsed
+Stage 2's "Elegir capas" SHALL compare the upload list with the one the loaded farms were parsed
 from. When the list changed, the new farms SHALL replace the earlier ones, and the validation
 results and the analysis results of the earlier farms SHALL be dropped. When it didn't change,
-"Continuar" SHALL keep the farms, the validation results and the analysis results, and go to the
-layers page. Stage 1's "Validar" SHALL always parse and validate the list again, and drop the
-analysis results, as it does today.
+"Elegir capas" SHALL keep the farms, the validation results and the analysis results, and go to the
+layers page, without asking. Stage 1's "Validar polígonos" SHALL always parse and validate the list again,
+and drop the analysis results, as it does today.
+
+Before either button drops an analysis that exists (outdated or not), the page SHALL ask for a
+confirmation, in a warning dialog titled "Se borrará el análisis" ("The analysis will be deleted")
+with "Cancelar" and "Continuar" ("Cancel", "Continue"), the destructive answer not in the flow's
+blue:
+- stage 1's "Validar polígonos": "Si validas de nuevo, se borra el análisis. ¿Continuar?" ("If you validate
+  again, the analysis is deleted. Continue?");
+- stage 2's "Elegir capas" with a changed list: "La lista cambió: si continúas, se borran la
+  validación y el análisis. ¿Continuar?" ("The list changed: if you continue, the validation and the
+  analysis are deleted. Continue?"), or, when there is no validation, "La lista cambió: si
+  continúas, se borra el análisis. ¿Continuar?" ("The list changed: if you continue, the analysis is
+  deleted. Continue?").
+
+"Cancelar" SHALL close the dialog and change nothing; "Continuar" SHALL do what the button does
+without the dialog. Without an analysis, neither button SHALL ask.
 
 Emptying the list SHALL NOT drop the loaded farms or their results by itself. While farms are
 loaded, both upload pages SHALL keep their bottom bar with an emptied list, saying it is empty,
@@ -331,27 +511,53 @@ with the button off until the list has a farm again.
 #### Scenario: An unchanged list
 
 - **WHEN** the user analysed the farms of an Excel, opened the stage 2 upload page through "Ver
-  polígonos" and pressed "Continuar" without changes
-- **THEN** the layers page opens, and stage 2 still has its results
+  polígonos" and pressed "Elegir capas" without changes
+- **THEN** no dialog opens, the layers page opens, and stage 2 still has its results
 
 #### Scenario: A row deleted
 
-- **WHEN** the user analysed the farms of an Excel, opened the stage 2 upload page, deleted a row
-  and pressed "Continuar"
-- **THEN** the layers page opens with one polygon fewer, and the earlier analysis results are
-  dropped
+- **WHEN** the user validated and analysed the farms of an Excel, opened the stage 2 upload page,
+  deleted a row and pressed "Elegir capas"
+- **THEN** a dialog says "La lista cambió: si continúas, se borran la validación y el análisis.
+  ¿Continuar?"; after "Continuar" the layers page opens with one polygon fewer, and the earlier
+  validation and analysis results are dropped
+
+#### Scenario: Cancelling on stage 2
+
+- **WHEN** the same dialog is open and the user presses "Cancelar"
+- **THEN** the dialog closes, the user stays on the upload page, and the farms, the validation and
+  the analysis are kept
+
+#### Scenario: A changed list after a direct analysis
+
+- **WHEN** the user analysed farms directly on stage 2, without a validation, changed the list and
+  pressed "Elegir capas"
+- **THEN** the dialog says "La lista cambió: si continúas, se borra el análisis. ¿Continuar?"
+
+#### Scenario: A changed list without an analysis
+
+- **WHEN** the user validated the farms, added a file on the stage 2 upload page and pressed
+  "Elegir capas", with no analysis yet
+- **THEN** no dialog opens, and the layers page opens with the new farms
 
 #### Scenario: Validating again an unchanged list
 
 - **WHEN** the user analysed the farms of an Excel, opened the stage 1 upload page and pressed
-  "Validar" without changes
-- **THEN** the farms are validated again and the analysis results are dropped
+  "Validar polígonos" without changes
+- **THEN** a dialog says "Si validas de nuevo, se borra el análisis. ¿Continuar?"; after
+  "Continuar" the farms are validated again and the analysis results are dropped; after
+  "Cancelar" nothing changes
+
+#### Scenario: Validating without an analysis
+
+- **WHEN** no analysis exists and the user presses "Validar polígonos" on stage 1
+- **THEN** no dialog opens and the farms are validated
 
 #### Scenario: The list emptied
 
 - **WHEN** the user analysed the farms of an Excel, opened the stage 2 upload page and pressed
   "Quitar todos"
-- **THEN** the bar stays, says the list is empty, and its "Continuar" is off; the farms and their
+- **THEN** the bar stays, says the list is empty, and its "Elegir capas" is off; the farms and their
   results stay until a new list is confirmed
 
 ### Requirement: Deleting a row drops its problems
@@ -362,12 +568,12 @@ A geo file's missing data SHALL count only its features still in the list.
 
 A row's problems SHALL stay dropped when the file is read again, for example after the country changes.
 
-Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, an Excel without coordinates, and a geo file whose joined Excel was rejected or didn't match it.
+Whole-file problems SHALL stay until the file is removed or fixed: a geo file the API rejected, and a geo file whose joined Excel was rejected or didn't match it. An Excel without coordinates on method 1 is not listed, so it has no problems in the list.
 
 #### Scenario: Deleting the row with invalid coordinates
 
 - **WHEN** the user drops an Excel of 3 farms whose row 5 has malformed coordinates, and deletes that row from the list
-- **THEN** the Excel's notice and its error leave the list, the summary has no source with problems, and the step's button is enabled for the other 2 farms
+- **THEN** the Excel's block no longer shows the error or "Ver errores", the summary has no source with problems, and the step's button is enabled for the other 2 farms
 
 #### Scenario: Deleting a row without problems
 
@@ -391,42 +597,42 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list that has problems of its own (see "Deleting a row drops its
-problems") SHALL show an icon in its ID cell: the warning icon of the file notices when the row
-only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL
-show the row's problems, the other-country message first. The icon SHALL be reachable with the
-keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's
-language. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo
-file SHALL show no icon. A deleted row's problems SHALL never be shown on another row.
+Each row of the upload list SHALL show its state in the Estado column: "Válida" ("Valid") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Válida". The Spanish states SHALL be feminine, after "parcela".
+
+A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
 
 #### Scenario: Excel row with malformed coordinates
 
 - **WHEN** the user drops an Excel of 3 farms whose second farm has malformed coordinates
-- **THEN** only the second farm's row shows the error icon, and focusing it shows the
-  coordinates error
+- **THEN** only the second farm's row shows the error icon, the error tint and "Con error", focusing the icon shows the coordinates error, and the other two rows read "Excluida" in the muted colour
 
 #### Scenario: Feature missing data
 
 - **WHEN** the user drops a GeoJSON whose second feature lacks the producer name
-- **THEN** that row shows the warning icon, and its tooltip names the missing attribute
+- **THEN** that row shows the warning icon and the warning tint, and its tooltip names the missing attribute
 
 #### Scenario: After deleting a row
 
-- **WHEN** the user deletes the first farm of that Excel
-- **THEN** the farm with malformed coordinates still shows its icon and the other farm shows none
+- **WHEN** the user deletes the second farm of that Excel
+- **THEN** the other two rows read "Válida", with no icon and no tint
+
+#### Scenario: A valid file and a drawn farm
+
+- **WHEN** the list has a valid Excel and a drawn farm
+- **THEN** every row reads "Válida"
 
 ### Requirement: The upload page's footer shows from the empty list
 
 Both upload pages (stage 1 and stage 2) SHALL show the flow's step footer from the moment they
 open, empty list included. It SHALL count the list's polygons and points, and its button SHALL be
 "Validar polígonos" on stage 1 and "Elegir capas" on stage 2. While the list is empty the button
-SHALL be off and the footer SHALL say "Sube o dibuja al menos una finca."; while a source has
+SHALL be off and the footer SHALL say "Sube o dibuja al menos una parcela."; while a source has
 problems it SHALL be off and say how many sources have problems.
 
 #### Scenario: An empty upload
 
 - **WHEN** the user opens `/polygons-validation/upload-data` with nothing loaded
-- **THEN** the footer shows "0 polígonos", "0 puntos", "Sube o dibuja al menos una finca." and a
+- **THEN** the footer shows "0 polígonos", "0 puntos", "Sube o dibuja al menos una parcela." and a
   disabled "Validar polígonos"
 
 #### Scenario: Stage 2's upload
@@ -450,4 +656,591 @@ and a button of the flow's standard size.
 - **WHEN** the user chooses "Dibujar en el mapa"
 - **THEN** the area has a plain light background and its button has the size of the flow's other
   buttons
+
+### Requirement: The upload template is generated from the country's fields
+
+The upload template SHALL be generated in the browser from a country's upload fields (`GET /fields`), a language and a variant: method 1's, with the coordinate columns, or method 3's, without them.
+
+- Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always producer, production date, production quantity and unit, and crop type; the three coordinate columns in method 1's template; the ID in method 3's; a builtin or custom field whose `required` is true; for a required `documents`, the first document link.
+- Row 2 SHALL hold one header per column of each enabled field, in the order of the fields: the field's label in the language for a single-column field, and the fixed header of each column for production, coordinates and documents. The Spanish header of the coordinates column SHALL be "Coordenadas parcela".
+- Row 3 SHALL hold an example: the fixed one for the core and builtin columns, and for a custom field its example in the language, or else a hint for its type (`dd/mm/aaaa` or `dd/mm/yyyy` for a date).
+- A disabled field SHALL have no column.
+- The date columns, a custom date field's included, SHALL be formatted as text from row 3 down, so a typed date stays as written.
+
+The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
+
+#### Scenario: A country with a required custom field
+
+- **WHEN** CO's fields include the custom field `rfa` labelled "Certificación RFA", required and without an example, after `association`, and CO's template is generated for method 1 in Spanish
+- **THEN** it has a "Certificación RFA" column after "Asociación", marked "OBLIGATORIO", with "Texto" in row 3
+
+#### Scenario: A disabled builtin
+
+- **WHEN** CO's fields have `region` disabled
+- **THEN** neither of CO's templates has a "Región" column
+
+#### Scenario: A renamed builtin
+
+- **WHEN** CO's fields label `association` "Cooperativa" in Spanish
+- **THEN** CO's Spanish template has the header "Cooperativa" in the position of `association`
+
+#### Scenario: The default configuration
+
+- **WHEN** a country without `fields.json` gets its templates generated in either language
+- **THEN** their rows 1 to 3 equal those of the default template fixtures
+
+#### Scenario: The Spanish coordinates header
+
+- **WHEN** any country's method 1 template is generated in Spanish
+- **THEN** its coordinates column's header is "Coordenadas parcela"
+
+### Requirement: The step's template downloads follow the selected country
+
+Methods 1 and 3 SHALL download the selected country's generated template (method 3's variant without coordinates), in the page's language, saved as a file without leaving the page. While the country's fields load, both downloads SHALL be disabled. If the fields can't be loaded, both SHALL stay disabled and a message SHALL say the template can't be downloaded now and to reload the page. No template SHALL be downloaded from a static file.
+
+#### Scenario: Method 1's template
+
+- **WHEN** CO is selected, its fields are loaded and the user activates "Plantilla" in method 1 in Spanish
+- **THEN** the browser saves `m1-upload-file-template-co-es.xlsx`, generated from CO's fields
+
+#### Scenario: Method 3's template
+
+- **WHEN** the same user activates "Plantilla" in method 3
+- **THEN** the browser saves `m1-upload-file-template-geo-co-es.xlsx`, without coordinate columns
+
+#### Scenario: The fields are loading
+
+- **WHEN** the user selected a country and its fields haven't arrived
+- **THEN** the template downloads of methods 1 and 3 are disabled
+
+#### Scenario: The fields failed
+
+- **WHEN** `GET /fields` failed for the selected country
+- **THEN** the template downloads of methods 1 and 3 are disabled, with a message saying to reload the page
+
+### Requirement: The Excel reader follows the country's fields
+
+The Excel reader of methods 1 and 3 SHALL take the selected country's upload fields:
+
+- a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by their legacy names (the Spanish "coordenadas finca" of the coordinates column, printed by the templates before "Coordenadas parcela"), by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed or legacy name SHALL win over a label;
+- the required columns SHALL be producer, crop type, production quantity and unit, and production date; the three coordinate columns in method 1 and the ID in method 3; plus each builtin or custom field whose `required` is true, and for `documents` at least one document link;
+- a custom field's values SHALL go to the row's `attributes` under its `key`, and SHALL be left out when empty; a row without custom values SHALL have no `attributes`;
+- a column of a disabled field, or of no known field, SHALL be ignored;
+- the header row SHALL be read over the whole width of the sheet.
+
+A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL instead be left out of the list with the offer to use it in method 3 (see "An Excel without coordinates offers method 3"), not with a missing column per row.
+
+A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
+
+With the default configuration, a file SHALL be read exactly as before per-country fields.
+
+#### Scenario: Today's Excel with the default configuration
+
+- **WHEN** EC has no `fields.json` and the user drops an Excel filled from the default Spanish template (`src/test/fixtures/upload-templates/`)
+- **THEN** its farms are read with the same values and errors as before, and none has `attributes`
+
+#### Scenario: An Excel from a template before "Coordenadas parcela"
+
+- **WHEN** the user drops an Excel whose coordinates column's header is "Coordenadas finca"
+- **THEN** that column is read as the farm's coordinates, and the file uploads exactly as one with "Coordenadas parcela"
+
+#### Scenario: A row without coordinates
+
+- **WHEN** the page is in Spanish and row 5 of an Excel on method 1 leaves the coordinates cell empty
+- **THEN** that row's error names the column "coordenadas parcela", not "coordenadas finca"
+
+#### Scenario: A required custom field left empty
+
+- **WHEN** CO requires the custom field `rfa` labelled "Certificación RFA", and row 5 of an Excel has that column empty
+- **THEN** the source shows an error naming "Certificación RFA" and row 5, and can't be uploaded
+
+#### Scenario: A custom field filled in
+
+- **WHEN** the same Excel has "RFA-123" in that column on every row
+- **THEN** each farm has `attributes` `{"rfa": "RFA-123"}` and the file can be uploaded
+
+#### Scenario: A renamed label
+
+- **WHEN** CO labels `association` "Cooperativa" and the Excel's header is "COOPERATIVA "
+- **THEN** that column is read as the association
+
+#### Scenario: A template downloaded before a rename
+
+- **WHEN** CO labels `association` "Cooperativa" and the Excel's header is still "Asociación"
+- **THEN** that column is read as the association
+
+#### Scenario: More than 27 columns
+
+- **WHEN** the Excel has the 19 default columns and 10 custom fields' columns
+- **THEN** the values of the custom field in column AC reach `attributes`
+
+#### Scenario: A missing required column
+
+- **WHEN** CO requires `rfa` and the Excel has no column for it
+- **THEN** the source has one error saying the "Certificación RFA" column is missing and to download the updated template, and no row repeats it
+
+#### Scenario: A disabled field's column
+
+- **WHEN** CO disables `region` and the Excel has a "Región" column
+- **THEN** its farms have no region
+
+#### Scenario: A custom number in the wrong format
+
+- **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
+- **THEN** that row has an error naming the field and the row
+
+### Requirement: Ambiguous text numbers are rejected
+
+A number written as text with a single separator, `.` or `,`, followed by exactly three digits, after one to three digits that don't start with 0 (`"1.200"`, `"12,500"`, `"-3.400"`), SHALL be ambiguous: it can be a thousands separator or a decimal one. In the production quantity, the area and each custom `number` field, an ambiguous value SHALL NOT be converted to a number nor sent as a value: it SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and asking to write the number without a thousands separator. A source with such an error SHALL NOT be uploadable.
+
+A number cell of an Excel and a number of a geo file's attributes SHALL never be ambiguous. Text with no separator, with a separator followed by other than three digits (`"1200.5"`, `"1.5"`), with a leading group of `0` (`"0.500"`) or with two kinds of separator (`"1.200,5"`, `"1,200.5"`) SHALL be read as before.
+
+#### Scenario: A GeoJSON with an ambiguous quantity
+
+- **WHEN** the user drops a GeoJSON whose first feature has `"productionQuantity": "1.200"`
+- **THEN** that row shows the error icon, its message names the production quantity, the value `1.200` and the feature and asks to write the number without a thousands separator, and the file can't be uploaded
+
+#### Scenario: A plain decimal in a GeoJSON
+
+- **WHEN** a feature has `"productionQuantity": "1200.5"`
+- **THEN** its farm is sent with the production quantity 1200.5, in Spanish and in English
+
+#### Scenario: A comma in a Shapefile
+
+- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,200"` as text, and the page is in Spanish
+- **THEN** that feature has the ambiguous-number error instead of being read as 1.2
+
+#### Scenario: A custom number in a geo file
+
+- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2.500"`
+- **THEN** that feature has the ambiguous-number error naming the field's label, and its farm has no `peso` attribute
+
+#### Scenario: A text cell in an Excel
+
+- **WHEN** the page is in English and row 4 of an Excel has the text `"1.200"` in "Production quantity"
+- **THEN** the source shows an error naming "Production quantity", the value and row 4, and can't be uploaded
+
+#### Scenario: A number cell in an Excel
+
+- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
+- **THEN** its farm is sent with the production quantity 1200 and no error
+
+#### Scenario: The area
+
+- **WHEN** a point's feature has `"area": "2.500"`
+- **THEN** that feature has the ambiguous-number error naming the area
+
+### Requirement: The Excel examples are generated from the country's fields
+
+Card 1's example and card 3's Excel example SHALL be generated in the browser from the selected country's upload fields and the page's language, like the template of the same method:
+- rows 1 to 3 SHALL be that method's template for the country;
+- from row 4, one row per example farm (five, four polygons and a point), with a value in every column of an enabled field that the example data has, and in every column of a required field;
+- a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
+- with the default configuration, the farms SHALL be read with the same values as the default example fixtures (`src/test/fixtures/upload-examples/`).
+
+The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
+
+#### Scenario: A required field the example data leaves empty
+
+- **WHEN** CO requires `association` and the user downloads card 1's example
+- **THEN** every farm of the file has an association
+
+#### Scenario: Custom fields of every type
+
+- **WHEN** CO has required custom fields of type `text`, `number`, `date` and `link`, and the user drops card 3's KML and Excel examples on card 3
+- **THEN** the five farms are added without errors, each with the four values in `attributes`
+
+#### Scenario: The default configuration
+
+- **WHEN** a country without `fields.json` is selected and the user downloads card 1's example in English
+- **THEN** the browser saves `example-farms-with-coordinates-<cc>.xlsx`, whose farms are read as the default example fixture's
+
+#### Scenario: The Spanish name
+
+- **WHEN** CO is selected, the page is in Spanish and the user downloads card 1's example
+- **THEN** the browser saves `ejemplo-parcelas-con-coordenadas-co.xlsx`
+
+#### Scenario: The fields failed
+
+- **WHEN** `GET /fields` failed for the selected country
+- **THEN** card 1's template and example are disabled, and the card shows one message saying to reload the page
+
+### Requirement: Card 2's examples follow the country's fields
+
+Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
+
+Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example. The Spanish Shapefile example SHALL be `ejemplo-parcelas-con-datos-shapefile.zip`, and card 3's Spanish KML example `ejemplo-parcelas-por-id.kml`.
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom field `cert_rfa` and the user downloads card 2's GeoJSON example and drops it on card 2
+- **THEN** its five farms are added without errors, each with `cert_rfa` in `attributes`
+
+#### Scenario: The Shapefile with a required custom field
+
+- **WHEN** CO requires `cert_rfa`
+- **THEN** card 2 offers no Shapefile example, and a note says to use the GeoJSON example
+
+#### Scenario: The Shapefile with the default configuration
+
+- **WHEN** a country without `fields.json` is selected
+- **THEN** card 2 offers the Shapefile example, which uploads without errors
+
+#### Scenario: The Spanish static examples
+
+- **WHEN** a country without `fields.json` is selected and the page is in Spanish
+- **THEN** card 2's Shapefile link is `/files/examples/es/ejemplo-parcelas-con-datos-shapefile.zip` and card 3's KML link is `/files/examples/es/ejemplo-parcelas-por-id.kml`
+
+#### Scenario: A disabled region
+
+- **WHEN** CO disables `region` and the user downloads card 2's GeoJSON example
+- **THEN** its features have no `region` property
+
+#### Scenario: The fields failed
+
+- **WHEN** `GET /fields` failed for the selected country
+- **THEN** card 2's GeoJSON example is disabled with the message to reload the page, and no Shapefile example is offered
+
+### Requirement: Generated examples are not served as static files
+
+The examples generated in the browser (card 1's Excel, card 3's Excel and card 2's GeoJSON) SHALL NOT be served from `public/`. Their versions with the default fields SHALL be kept as test fixtures, which the web and the API tests upload. The KML and the Shapefile examples SHALL stay served as static files.
+
+#### Scenario: The old URL of an example
+
+- **WHEN** someone requests `/files/examples/es/ejemplo-fincas-con-coordenadas.xlsx`
+- **THEN** the app serves no file there
+
+#### Scenario: The examples still upload in the API
+
+- **WHEN** the API's tests run with `apps/web` available
+- **THEN** the fixtures' Excel examples and GeoJSON, and the static KML and Shapefile, upload through `/farms/import` and `/farms/parse` without errors
+
+### Requirement: Example farms are placed in the selected country
+
+Card 1's Excel example and card 2's GeoJSON example SHALL place their five farms (four polygons and a point, with today's shapes) in a coffee-growing area of the selected country, and their `region` SHALL name that area:
+
+| Country | Card 1's Excel | Card 2's GeoJSON |
+|---|---|---|
+| CO | Caldas, around Chinchiná | Risaralda |
+| EC | Loja, around Catacocha | Zamora Chinchipe |
+| CR | Heredia (as before) | Alajuela (as before) |
+
+A country without places of its own SHALL get Costa Rica's farms and regions. Costa Rica's files SHALL stay as before this requirement, so the default fixtures keep matching. Card 3's examples SHALL NOT change.
+
+#### Scenario: Colombia
+
+- **WHEN** CO is selected and the user downloads card 1's example
+- **THEN** the five farms have region «Caldas» and coordinates around longitude -75.61, latitude 4.98, and validating them in CO flags none as outside the declared country
+
+#### Scenario: Ecuador GeoJSON
+
+- **WHEN** EC is selected and the user downloads card 2's GeoJSON example
+- **THEN** the five features have region «Zamora Chinchipe» and coordinates around longitude -78.96, latitude -4.07
+
+#### Scenario: A country without places
+
+- **WHEN** a country other than CO, EC and CR is selected and the user downloads card 1's example
+- **THEN** the farms are Costa Rica's, in Heredia
+
+### Requirement: The Excel's example row is dropped by position
+
+The Excel reader SHALL read the headers from row 2 and SHALL NOT read row 3, by its position, whether it is empty, holds the template's example or holds anything else. Every row from row 4 down that isn't empty SHALL be read as a farm, and every message about a farm SHALL name the row it is on in the file, empty rows above it included.
+
+When row 3 looks like a farm, that is, its production date cell is a valid date (the template's example never is), reading the file SHALL show a warning that says row 3 is the example row, isn't read, and that a farm on it must move to row 4 or below. The warning SHALL NOT block the file. This SHALL hold for the Excel with coordinates and for the Excel joined to a geo file.
+
+#### Scenario: A blank example row
+
+- **WHEN** the user drops an Excel whose row 3 is empty and whose farms QA-301, QA-302 and QA-303 are on rows 4, 5 and 6
+- **THEN** the three farms are listed, and a problem of QA-302 names row 5
+
+#### Scenario: A farm on row 3
+
+- **WHEN** the user drops an Excel whose example row was deleted, so its first farm, with production date 10/02/2025, is on row 3
+- **THEN** that farm isn't listed, the farms from row 4 are, and a warning says row 3 is the example row and that a farm on it must move to row 4 or below
+
+#### Scenario: The template's example
+
+- **WHEN** the user drops an Excel whose row 3 is the template's example
+- **THEN** no warning about row 3 is shown
+
+### Requirement: A repeated ID inside one file is marked on its rows
+
+In a listed Excel with coordinates, and in a listed geo file without an attached Excel, each listed row whose ID (as the upload compares IDs) repeats the ID of another listed row of the same file SHALL be marked as a problem: «El ID {{id}} se repite en el Excel (filas {{rows}})» with the file rows of every repeated row, or «El ID {{id}} se repite en el archivo geográfico (elementos {{features}})» with their 1-based positions. The file SHALL NOT be uploadable while such a mark remains. The marks SHALL follow the listed rows: removing a row SHALL recompute them, so removing all but one of the repeated rows clears the others' marks. A row without an ID SHALL NOT be marked. All texts SHALL be in `es` and `en`.
+
+#### Scenario: Two rows with one ID
+
+- **WHEN** the user drops an Excel whose rows 4 and 5 both have ID QA-401
+- **THEN** both rows are marked «El ID QA-401 se repite en el Excel (filas 4, 5)» and the file can't be uploaded
+
+#### Scenario: Removing one of them
+
+- **WHEN** the user then removes the row on row 5
+- **THEN** the row on row 4 has no mark, and the file can be uploaded
+
+#### Scenario: A geo file
+
+- **WHEN** the user drops a GeoJSON whose features 1 and 3 both have ID G-1
+- **THEN** both are marked «El ID G-1 se repite en el archivo geográfico (elementos 1, 3)»
+
+### Requirement: An attribute written in different case is one attribute
+
+When a geo file names the same attribute with different case or spacing in different features, or twice in one feature (`certificac` and `CERTIFICAC`), the web SHALL read it as one attribute and, in each feature, SHALL take the spelling that has a value. A spelling without a value SHALL NOT hide one that has a value, whatever their order in the feature.
+
+#### Scenario: Two spellings across features
+
+- **WHEN** CO has the custom field `certificac` labelled "Certificación RFA", and a GeoJSON's first feature has `certificac` `RFA-G-101` while its third has `CERTIFICAC` `RFA-G-103`
+- **THEN** the first farm has `attributes` `{"certificac": "RFA-G-101"}` and the third `{"certificac": "RFA-G-103"}`, and the file is not listed as missing data
+
+#### Scenario: The empty spelling comes last
+
+- **WHEN** the import answers a feature with `CERTIFICAC` `RFA-G-103` followed by `certificac` null
+- **THEN** that farm has `attributes` `{"certificac": "RFA-G-103"}`
+
+### Requirement: A geo file's mixed column keeps the ambiguity check
+
+An ambiguous text number in a GeoJSON column whose other features hold numbers SHALL be rejected as any other ambiguous text number (see "Ambiguous text numbers are rejected"): the upload SHALL NOT read it as a decimal.
+
+#### Scenario: The review's file 07
+
+- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1500`, and one, `QA-G-202`, has `"productionQuantity": "1.200"`
+- **THEN** the row of `QA-G-202` shows the ambiguous-number error naming the production quantity and the value `1.200`, the file can't be uploaded, and the other farms have the production quantity 1500
+
+#### Scenario: A number with three decimals in a mixed column is read as text
+
+- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1.234` as a JSON number, and one has `"productionQuantity": "2.5"` as text
+- **THEN** the import answers `1.234` as the text "1.234", because GDAL keeps no difference between a number and a text in a mixed column, and the upload rejects it as an ambiguous number even though the file wrote a number
+
+### Requirement: The Spanish interface calls the unit a "parcela"
+
+Every Spanish interface string SHALL call the unit of analysis "parcela" (plural "parcelas"),
+never "finca". The English interface SHALL keep "farm". "Polígono" and "punto" SHALL keep naming
+the geometry. A test SHALL fail when a Spanish locale string says "finca" or "fincas".
+
+#### Scenario: The manual farm form
+
+- **WHEN** the page is in Spanish and the user opens the form to draw a farm
+- **THEN** its title reads "Agregar parcela manualmente"
+
+#### Scenario: The upload summary
+
+- **WHEN** the page is in Spanish and the list has 3 polygons and 1 point
+- **THEN** the summary reads "4 parcelas: 3 polígonos y 1 punto"
+
+#### Scenario: The English interface
+
+- **WHEN** the page is in English and the user opens the same form
+- **THEN** its title still says "farm"
+
+### Requirement: The upload methods are a radio group
+
+The line under the methods' title SHALL read "Elige cómo cargarlos. Después puedes sumar otro
+método." ("Choose how to upload them. You can add another method afterwards."). The four methods
+SHALL be exposed to assistive technology as a radio group named by the section's title ("¿Cómo
+tienes tus polígonos o puntos?"), each method a radio button checked when it is the selected one.
+Only the selected method SHALL be in the page's tab order. With the focus on a method, the right
+and down arrow keys SHALL select and focus the next method, and the left and up arrow keys the
+previous one, in the order the methods are shown, wrapping from the last to the first and back. Clicking a method or pressing Space on
+it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
+
+#### Scenario: Assistive technology
+
+- **WHEN** a screen reader reaches the methods with the Excel template selected
+- **THEN** it announces a radio group "¿Cómo tienes tus polígonos o puntos?" with four radio
+  buttons, "Plantilla Excel" checked
+
+#### Scenario: Arrow keys
+
+- **WHEN** the focus is on "Plantilla Excel" and the user presses the right arrow
+- **THEN** "Archivo geográfico" is selected and focused, and its steps show below
+
+#### Scenario: Wrapping around
+
+- **WHEN** the focus is on "Plantilla Excel" and the user presses the left arrow
+- **THEN** "Dibujar en el mapa" is selected and focused
+
+#### Scenario: One tab stop
+
+- **WHEN** the user tabs into the methods
+- **THEN** the focus lands on the selected method, and the next Tab leaves the group
+
+#### Scenario: Arrow keys on a phone
+
+- **WHEN** the page is 390 px wide, the focus is on "Dibujar en el mapa" and the user presses the right arrow
+- **THEN** "Plantilla Excel" is selected and focused
+
+### Requirement: A drop shows what it added
+
+When the files dropped on a method's drop zone have been read and at least one of them was listed, the step SHALL do two things:
+
+- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N válidas" ("V of N valid") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
+- **Scroll the page to the block of the first file the drop listed**, smoothly, or without animation when the user's system asks for reduced motion. The block SHALL end up below the application header, not under it.
+
+A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to; method 1 shows it on its own line under the drop zone (see "An Excel without coordinates offers method 3"). Opening the page with a list that is already there SHALL NOT scroll it.
+
+#### Scenario: One file
+
+- **WHEN** the user drops `03_fincas.xlsx` with 5 valid farms on method 1
+- **THEN** the drop zone reads "03_fincas.xlsx · 5 parcelas" with a check, and the page scrolls smoothly to that file's block
+
+#### Scenario: A rejected file
+
+- **WHEN** the dropped Excel has 5 farms, one of which has an error
+- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 válidas" in the warning colour
+
+#### Scenario: Several files
+
+- **WHEN** the user drops 3 valid Excel files with 12 farms between them
+- **THEN** the drop zone reads "3 archivos · 12 parcelas", and the page scrolls to the first file's block
+
+#### Scenario: Reduced motion
+
+- **WHEN** the user's system asks for reduced motion and a file is dropped
+- **THEN** the page moves to the file's block without a smooth scroll
+
+#### Scenario: The file is removed
+
+- **WHEN** the user removes the file the drop zone summarizes
+- **THEN** the line goes away
+
+#### Scenario: Back on the page
+
+- **WHEN** the user returns to the upload page with files already listed
+- **THEN** the page doesn't scroll and no drop zone shows a summary
+
+### Requirement: Removing several sources asks first
+
+When the list has more than one source (files or drawn farms), "Quitar todos" SHALL open a confirmation dialog in the warning style of the dialog that guards the analysis. It SHALL say how many sources leave the list and that this can't be undone. "Cancelar" SHALL close it and keep the list. "Quitar todos", in the error colour, SHALL empty the list. With one source, "Quitar todos" SHALL remove it at once, without a dialog. Emptying the list SHALL still drop nothing else, as "Confirming the list keeps the results that still describe it" says.
+
+#### Scenario: Several files
+
+- **WHEN** the list has 2 Excel files and a drawn farm and the user presses "Quitar todos"
+- **THEN** a dialog asks to confirm removing the 3 sources, and the list is unchanged until the user answers
+
+#### Scenario: Cancelling
+
+- **WHEN** the user presses "Cancelar" in that dialog
+- **THEN** it closes and the 3 sources stay
+
+#### Scenario: Confirming
+
+- **WHEN** the user presses "Quitar todos" in that dialog
+- **THEN** the list is empty
+
+#### Scenario: One source
+
+- **WHEN** the list has only one Excel and the user presses "Quitar todos"
+- **THEN** the Excel leaves the list at once, without a dialog
+
+### Requirement: An Excel without coordinates offers method 3
+
+When an Excel dropped on method 1 ("Plantilla Excel") has no coordinates in any of its farms, it SHALL NOT be listed, and under method 1's drop zone, outside it, the step SHALL show one line per such file of the drop: a warning icon and "<archivo> no tiene coordenadas." ("<file> has no coordinates.") in the warning colour, followed by a button "Usarlo en «Archivo geográfico + Excel»" ("Use it in “Geo file + Excel”"). Pressing the button SHALL NOT open the file picker of the drop zone.
+
+The button SHALL select method 3 ("Archivo geográfico + Excel"), move the keyboard focus to that method, and put the file in method 3's Excel zone:
+
+- when method 3 has no geo file yet, the Excel SHALL wait there, and the panel SHALL say the geo file is missing, as when the Excel is dropped on that zone;
+- when method 3 already has its geo file, the two files SHALL be added to the list as one source, joined by ID, as when both are dropped there;
+- when method 3's Excel zone already has another Excel, the moved file SHALL take its place.
+
+The lines SHALL belong to method 1's last drop that reached the step: the next such drop SHALL replace them, with none when that drop left no file out; pressing a line's button SHALL remove that line and keep the others; they SHALL show only while method 1 is selected, and SHALL be back when the user selects method 1 again. "Quitar todos" that empties the list (confirmed in its dialog, or pressed with a single source) SHALL remove the lines, and cancelling its dialog SHALL keep them. A change of the selected country SHALL remove them too; opening the step with a country already selected SHALL NOT. A file rejected by its type (a geo file on method 1) SHALL keep its existing notice and SHALL NOT get a line. A file the step stopped reading because the flow started over SHALL get neither the line nor the notice.
+
+All texts SHALL be in `es` and `en`.
+
+#### Scenario: One Excel without coordinates
+
+- **WHEN** the user drops `fincas.xlsx`, whose coordinate columns are empty, on method 1
+- **THEN** the list doesn't change, the page doesn't scroll, and under the drop zone a line reads "fincas.xlsx no tiene coordenadas." next to the button "Usarlo en «Archivo geográfico + Excel»"
+
+#### Scenario: Using it in method 3
+
+- **WHEN** the user presses that button and method 3 has no files
+- **THEN** "Archivo geográfico + Excel" is selected and focused, its Excel zone shows `fincas.xlsx`, the panel reads "Falta el archivo geográfico para agregar los polígonos a la lista", and nothing is added to the list
+
+#### Scenario: Method 3 already has its geo file
+
+- **WHEN** the user had dropped `lotes.kmz` on method 3's geo zone, then drops `fincas.xlsx` without coordinates on method 1 and presses the button
+- **THEN** `lotes.kmz` and `fincas.xlsx` are added to the list as one source, joined by ID
+
+#### Scenario: Method 3 already has another Excel
+
+- **WHEN** method 3's Excel zone holds `datos.xlsx` and the user presses the button for `fincas.xlsx`
+- **THEN** method 3's Excel zone holds `fincas.xlsx`
+
+#### Scenario: Removing everything clears the lines
+
+- **WHEN** a line "fincas.xlsx no tiene coordenadas." is shown and the user confirms "Quitar todos" with several sources, or presses it with a single source
+- **THEN** the line and its button are gone
+
+#### Scenario: Cancelling the removal keeps the lines
+
+- **WHEN** a line is shown, the user presses "Quitar todos" with several sources and cancels the dialog
+- **THEN** the line is still shown
+
+#### Scenario: Changing the country clears the lines
+
+- **WHEN** a line is shown and the selected country changes
+- **THEN** the line and its button are gone
+
+#### Scenario: The same country keeps the lines
+
+- **WHEN** a line is shown and the step renders again with the same selected country
+- **THEN** the line is still shown
+
+#### Scenario: Two files without coordinates
+
+- **WHEN** the user drops `a.xlsx` and `b.xlsx`, both without coordinates, on method 1, presses the button of `b.xlsx`, and then selects "Plantilla Excel" again
+- **THEN** method 3 got `b.xlsx`, and method 1 shows only the line of `a.xlsx`
+
+#### Scenario: The next drop
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user drops a valid Excel on method 1
+- **THEN** the line goes away and the drop zone summarizes the new file
+
+#### Scenario: Another method and back
+
+- **WHEN** a line for `fincas.xlsx` is shown and the user selects "Archivo geográfico" and then "Plantilla Excel"
+- **THEN** the line isn't shown on "Archivo geográfico" and is shown again on "Plantilla Excel"
+
+#### Scenario: In English
+
+- **WHEN** the page is in English and the user drops `farms.xlsx` without coordinates on method 1
+- **THEN** the line reads "farms.xlsx has no coordinates." with the button "Use it in “Geo file + Excel”", and the notice reads "farms.xlsx has no coordinates"
+
+### Requirement: An Excel that can't be read says why
+
+When an Excel can't be opened (damaged, cut short or protected with a password), the step SHALL list
+it with the error "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin
+contraseña" / "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a
+password". When none of its sheets has any text, the step SHALL list it with "El archivo está vacío" /
+"The file is empty". When its first sheet, the only one read, has no text but another sheet does, the
+step SHALL list it with "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel" /
+"The first sheet is empty. Put your farms in the Excel's first sheet". In every case the file SHALL add no farms, SHALL NOT be uploadable, SHALL
+NOT be taken for an Excel without coordinates, and the step SHALL stop showing it as being read. An
+Excel attached to a geo file SHALL give the same errors on the geo file's block, which SHALL keep its
+geometries and still let the user change or remove the Excel.
+
+#### Scenario: A damaged Excel
+
+- **WHEN** the user drops on method 1 an .xlsx cut in half
+- **THEN** it is listed with the error that the file could not be read, and the step no longer says
+  "Leyendo…"
+
+#### Scenario: A blank Excel
+
+- **WHEN** the user drops an Excel with nothing written in it, or a 0-byte .xlsx
+- **THEN** it is listed with "El archivo está vacío", and no farm is added
+
+#### Scenario: The farms are on the second sheet
+
+- **WHEN** the user drops an Excel whose first sheet is blank and whose second sheet has the farms
+- **THEN** it is listed with the error that the first sheet is empty, and no farm is added
+
+#### Scenario: A damaged Excel next to a geo file
+
+- **WHEN** the user attaches a damaged Excel to a listed GeoJSON
+- **THEN** the GeoJSON's block shows the error, and attaching a valid Excel instead clears it
+
+#### Scenario: A template without farms
+
+- **WHEN** the user drops the template with its header rows and no farm
+- **THEN** it isn't reported as empty nor as unreadable
 

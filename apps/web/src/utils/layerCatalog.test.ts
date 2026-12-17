@@ -103,19 +103,14 @@ describe("coveragePeriod", () => {
     });
   });
 
-  it("keeps the content date of a layer without years, in every form", () => {
-    expect(
-      texts({ baseline: null, comparedAgainst: null, contentDate: "Actualizado en 2024" }, es)
-    ).toEqual({
-      cell: "Actualizado en 2024",
-      standalone: "Actualizado en 2024",
-      labelled: "Actualizado en 2024",
+  it("is nothing for a layer without years or dates, even with a stray content date", () => {
+    const bare = { baseline: null, comparedAgainst: null, contentDate: "2026" } as never;
+    expect(coveragePeriod(bare)).toEqual({ kind: "none" });
+    expect(texts({ baseline: null, comparedAgainst: null }, es)).toEqual({
+      cell: null,
+      standalone: null,
+      labelled: null,
     });
-  });
-
-  it("is nothing for a layer without years, dates or content date", () => {
-    expect(
-      texts({ baseline: null, comparedAgainst: null, contentDate: null }, es)
-    ).toEqual({ cell: null, standalone: null, labelled: null });
+    expect(coveragePeriodText(coveragePeriod(bare), es, "cell")).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ export interface LayerCellText {
   strong?: boolean;
   /** Keep the value on one line ("2020 → 2023"). */
   nowrap?: boolean;
-  /** Keep the detail on one line (a short alias, "GFW 2020-2023"). */
+  /** Keep the detail on one line (a short alias, "GFW 2021–2023"). */
   nowrapDetail?: boolean;
 }
 

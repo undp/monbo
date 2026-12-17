@@ -1,5 +1,13 @@
 {
   "validatedManually": "Validado manualmente",
+  "dropAnalysis": {
+    "title": "Se borrará el análisis",
+    "revalidate": "Si validas de nuevo, se borra el análisis. ¿Continuar?",
+    "listChanged": "La lista cambió: si continúas, se borran la validación y el análisis. ¿Continuar?",
+    "listChangedAnalysisOnly": "La lista cambió: si continúas, se borra el análisis. ¿Continuar?",
+    "cancel": "Cancelar",
+    "confirm": "Continuar"
+  },
   "header": {
     "home": "Inicio",
     "analysis": "Análisis",
@@ -7,10 +15,12 @@
     "admin": {
       "layers": "Capas",
       "categories": "Categorías",
+      "fields": "Campos",
       "usage": "Uso",
       "navigation": "Administración",
       "session": "Sesión de administración",
-      "logout": "Cerrar sesión"
+      "logout": "Cerrar sesión",
+      "backHome": "Volver al inicio"
     },
     "navigation": "Navegación principal",
     "menu": "Abrir el menú de navegación",
@@ -62,12 +72,12 @@
     "overlapArea": "Área traslapada (ha)"
   },
   "snackbarAlerts": {
-    "parsingFarmsDataError": "No se pudieron procesar los datos de las fincas",
+    "parsingFarmsDataError": "No se pudieron procesar los datos de las parcelas",
     "performingAnalysisError": "No se pudo hacer el análisis",
     "dataAnalyzedSuccessfully": "Datos analizados correctamente",
     "notValidFileContent": "El contenido del archivo no es válido",
-    "farmTooLargeForExcel": "La finca {{id}} tiene demasiados vértices para una celda de Excel. Descarga los resultados en GeoJSON",
-    "geoJsonOverTracesLimit": "El GeoJSON pesa {{size}} MB. TRACES acepta hasta 25 MB por declaración de diligencia debida: reparte las fincas en varias declaraciones.",
+    "farmTooLargeForExcel": "La parcela {{id}} tiene demasiados vértices para una celda de Excel. Descarga los resultados en GeoJSON",
+    "geoJsonOverTracesLimit": "El GeoJSON pesa {{size}} MB. TRACES acepta hasta 25 MB por declaración de diligencia debida: reparte las parcelas en varias declaraciones.",
     "errorParsingDataForExcel": "No se pudieron procesar los datos para el archivo Excel",
     "errorGeneratingExcelFile": "No se pudo generar el archivo Excel",
     "errorParsingDataForGeoJson": "No se pudieron procesar los datos para el archivo GeoJSON",
@@ -78,6 +88,9 @@
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"
   },
   "parseFileError": {
+    "emptyFile": "El archivo está vacío",
+    "emptyFirstSheet": "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel",
+    "unreadableFile": "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña",
     "mandatoryDataMissing": "Falta dato obligatorio ({{header}}) en la fila {{row}}",
     "invalidCoordinatesFormat": "Formato de coordenadas inválido en la fila {{row}}",
     "invalidGeometryType": "Tipo de geometría inválido en la fila {{row}}",
@@ -85,7 +98,11 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en la fila {{row}}",
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
-    "otherCountry": "Este archivo tiene fincas en {{countries}}. Monbo analiza un país a la vez: sube solo las fincas de {{country}}, o elige otro país."
+    "otherCountry": "Este archivo tiene parcelas en {{countries}}. Monbo analiza un país a la vez: sube solo las parcelas de {{country}}, o elige otro país.",
+    "missingColumn": "Falta la columna obligatoria «{{column}}».",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en la fila {{row}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
+    "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
   "countrySelection": {
     "menuLabel": "País del análisis",
@@ -109,6 +126,9 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en el {{feature}}",
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en el {{feature}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en el {{feature}}",
+    "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en el {{feature}}",
     "issues": {
       "unsupported_format": "Tipo de archivo no soportado ({{extension}}). Sube la plantilla Excel, un GeoJSON, KML, KMZ o un Shapefile en .zip",
       "empty_file": "El archivo está vacío",
@@ -119,18 +139,18 @@
       "unreadable_file": "No se pudo leer el archivo. Revisa que sea un GeoJSON, KML, KMZ o Shapefile válido",
       "no_features": "El archivo no tiene elementos",
       "empty_geometry": "No hay geometría en el {{feature}}",
-      "unsupported_geometry": "Hay un {{geometryType}} en el {{feature}}: una finca debe ser un polígono o un punto"
+      "unsupported_geometry": "Hay un {{geometryType}} en el {{feature}}: una parcela debe ser un polígono o un punto"
     },
     "help": {
       "title": "Nombres de atributos aceptados",
-      "intro": "Cada elemento del archivo es una finca: su geometría (polígono o punto) se toma del archivo y sus datos, de estos atributos. Las mayúsculas no importan. Si tu archivo no trae los datos, adjúntale el Excel de producción y se unen por ID.",
+      "intro": "Cada elemento del archivo es una parcela: su geometría (polígono o punto) se toma del archivo y sus datos, de estos atributos. Las mayúsculas no importan. Si tu archivo no trae los datos, adjúntale el Excel de producción y se unen por ID.",
       "field": "Dato",
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Obligatorio",
       "notes": "También se aceptan los encabezados de la plantilla Excel y los nombres EUDR (ProducerName, Area), así que un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En KML/KMZ, si no hay id se usa el nombre del elemento. Las fechas se escriben dd/mm/aaaa o aaaa-mm-dd, con el día primero. El Shapefile va en un .zip con su .prj y puede traer polígonos y puntos en dos Shapefiles.",
       "fields": {
-        "id": "ID de la finca",
+        "id": "ID de la parcela",
         "producerName": "Nombre productor",
         "productionDate": "Fecha producción",
         "productionDateEnd": "Fecha fin producción (solo para un rango)",
@@ -140,8 +160,10 @@
         "area": "Superficie en hectáreas (puntos)",
         "region": "Región",
         "association": "Asociación",
-        "country": "País (código ISO; debe ser el país seleccionado)"
-      }
+        "country": "País (código ISO; debe ser el país seleccionado)",
+        "documents": "Documentos (hasta 3)"
+      },
+      "customNote": "Los campos personalizados también se reconocen por su nombre en español o en inglés."
     }
   },
   "geoFileJoinErrors": {
@@ -152,29 +174,41 @@
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
   "farmsUpload": {
+    "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",
     "dropzoneButton": "Haz clic para cargar",
     "dropzoneText": "o arrastra y suelta tus archivos aquí",
     "listTitle": "Polígonos y puntos cargados",
-    "farmCount_one": "{{count}} finca",
-    "farmCount_other": "{{count}} fincas",
+    "farmCount_one": "{{count}} parcela",
+    "farmCount_other": "{{count}} parcelas",
+    "fileCount_one": "{{count}} archivo",
+    "fileCount_other": "{{count}} archivos",
     "reading": "Leyendo…",
     "errorCount_one": "{{count}} error: no se puede cargar",
     "errorCount_other": "{{count}} errores: no se puede cargar",
-    "showErrors": "Ver errores",
+    "showErrorsCount_one": "Ver errores ({{count}})",
+    "showErrorsCount_other": "Ver errores ({{count}})",
+    "hideErrors": "Ocultar errores",
+    "errorsPanelLabel": "Errores de {{name}}",
+    "moreProblems_one": "Y 1 problema más",
+    "moreProblems_other": "Y {{count}} problemas más",
+    "downloadTemplate": "Descargar plantilla",
     "attachExcel": "Adjuntar Excel de producción",
     "replaceExcel": "Cambiar Excel",
     "joinedWith": "Datos del Excel {{name}}, unidos por ID",
     "removeExcel": "Quitar Excel",
     "remove": "Quitar",
     "edit": "Editar",
-    "manualFarm": "Finca agregada manualmente",
-    "manualFarmWithId": "Finca {{id}} (agregada manualmente)",
-    "excelWithoutCoordinates": "Este Excel no tiene coordenadas. Si tus fincas están en un archivo geográfico, súbelo junto a este Excel en «Archivo geográfico + Excel»; si no, completa sus columnas de coordenadas.",
-    "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
-    "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada finca sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
+    "manualFarm": "Parcela agregada manualmente",
+    "manualFarmWithId": "Parcela {{id}} (agregada manualmente)",
+    "excelWithoutCoordinates": "{{name}} no tiene coordenadas",
+    "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
+    "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "geoFileRequestFailed": "No se pudo leer el archivo geográfico",
+    "exampleRowFarm": "La fila 3 es la del ejemplo y no se lee. Si es una parcela, muévela a la fila 4 o más abajo.",
+    "repeatedIdInExcel": "El ID {{id}} se repite en el Excel (filas {{rows}})",
+    "repeatedIdInGeoFile": "El ID {{id}} se repite en el archivo geográfico (elementos {{features}})",
     "duplicateIdAcrossSources": "El ID {{id}} está en más de una fuente ({{sources}}): quita o corrige una de ellas.",
     "submitCount": "{{label}} ({{count}})",
     "cards": {
@@ -188,7 +222,9 @@
         },
         "drop": "Sube tu Excel",
         "extensions": ".xlsx o .xls",
-        "wrongType": "Aquí va la plantilla Excel. Los archivos geográficos (GeoJSON, KML, KMZ, Shapefile) van en «Archivo geográfico» o en «Archivo geográfico + Excel»."
+        "wrongType": "Aquí va la plantilla Excel. Los archivos geográficos (GeoJSON, KML, KMZ, Shapefile) van en «Archivo geográfico» o en «Archivo geográfico + Excel».",
+        "withoutCoordinates": "{{name}} no tiene coordenadas.",
+        "useInGeoExcel": "Usarlo en «Archivo geográfico + Excel»"
       },
       "geoData": {
         "title": "Archivo geográfico",
@@ -200,6 +236,7 @@
         "drop": "Sube tu archivo geográfico",
         "extensions": ".geojson, .kml, .kmz o .zip (Shapefile)",
         "fieldsHelp": "Campos aceptados",
+        "shapefileExampleHidden": "El ejemplo Shapefile no trae los campos obligatorios de {{country}}. Usa el ejemplo GeoJSON.",
         "wrongType": "Aquí va un archivo geográfico. La plantilla Excel va en «Plantilla Excel», o en «Archivo geográfico + Excel» junto a su archivo geográfico."
       },
       "geoExcel": {
@@ -237,6 +274,8 @@
     "problems": {
       "missingData_one": "Faltan datos en 1 elemento ({{fields}}). Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo.",
       "missingData_other": "Faltan datos en {{count}} elementos ({{fields}}). Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo.",
+      "missingDataNamed_one": "Faltan datos en 1 elemento ({{fields}}): {{features}}. Adjunta el Excel de producción con su ID, o agrega esos atributos al archivo.",
+      "missingDataNamed_other": "Faltan datos en {{count}} elementos ({{fields}}): {{features}}. Adjunta el Excel de producción con sus IDs, o agrega esos atributos al archivo.",
       "unmatchedIds_one": "1 ID no coincide entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila.",
       "unmatchedIds_other": "{{count}} IDs no coinciden entre los polígonos y el Excel: el ID de cada polígono (en un KML, su nombre) debe ser el ID de su fila."
     },
@@ -252,19 +291,30 @@
       "polygonsLabel_other": "polígonos",
       "pointsLabel_one": "punto",
       "pointsLabel_other": "puntos",
-      "emptyReason": "Sube o dibuja al menos una finca."
+      "emptyReason": "Sube o dibuja al menos una parcela."
     },
     "empty": "Aún no hay elementos.",
     "methodsTitle": "¿Cómo tienes tus polígonos o puntos?",
-    "methodsSubtitle": "Elige un método. Puedes usar varios.",
+    "methodsSubtitle": "Elige cómo cargarlos. Después puedes sumar otro método.",
     "howTo": "Cómo hacerlo",
     "dropTitle": "Arrastra tu archivo aquí",
     "browsePrefix": "o",
     "browse": "búscalo en tu equipo",
-    "loadedCount_one": "{{count}} cargado",
-    "loadedCount_other": "{{count}} cargados",
+    "loadedCount_one": "{{count}} cargada",
+    "loadedCount_other": "{{count}} cargadas",
+    "validOfLoaded_one": "{{valid}} de {{count}} válida",
+    "validOfLoaded_other": "{{valid}} de {{count}} válidas",
+    "errorSummary_one": "{{count}} error en {{name}}",
+    "errorSummary_other": "{{count}} errores en {{name}}",
     "emptyHint": "Usa uno o varios métodos de arriba y tus polígonos aparecerán aquí.",
     "removeAll": "Quitar todos",
+    "removeAllConfirm": {
+      "title": "¿Quitar todos?",
+      "description_one": "Se quita 1 fuente de la lista, con sus parcelas. No se puede deshacer.",
+      "description_other": "Se quitan las {{count}} fuentes de la lista, con todas sus parcelas. No se puede deshacer.",
+      "cancel": "Cancelar",
+      "confirm": "Quitar todos"
+    },
     "drawTitle": "Dibuja un polígono o marca un punto en el mapa",
     "openMap": "Abrir mapa",
     "removeFile": "Quitar archivo",
@@ -274,7 +324,14 @@
       "crop": "Cultivo",
       "production": "Producción",
       "type": "Tipo",
-      "origin": "Origen",
+      "state": "Estado",
+      "states": {
+        "valid": "Válida",
+        "error": "Con error",
+        "excluded": "Excluida"
+      },
+      "label": "Parcelas de {{name}}",
+      "drawnLabel": "Parcelas dibujadas",
       "actions": "Acciones",
       "drawn": "Dibujo",
       "removeRow": "Quitar {{name}} de la lista",
@@ -288,9 +345,13 @@
   "layerResults": {
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % hallazgo",
+    "insideHeader": "{{- name}} — % dentro de la capa",
     "resultHeader": "{{- name}} — Resultado",
+    "insideShare": "{{share}} dentro",
     "notAssessable": "No evaluable a {{size}} m",
-    "sheetName": "Análisis territorial"
+    "findingOfArea": "{{finding}} del área",
+    "sheetName": "Análisis territorial",
+    "commentHeader": "Justificación"
   },
   "dataTable": {
     "search": "Buscar",
@@ -311,5 +372,64 @@
     "unreported": "No informado por la fuente",
     "labelled": "Período de cobertura: {{period}}",
     "unreportedLabelled": "Período de cobertura: no informado por la fuente"
+  },
+  "uploadExamples": {
+    "crop": "Café",
+    "documentName": "Título de propiedad",
+    "customText": "Texto de ejemplo"
+  },
+  "uploadTemplate": {
+    "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",
+    "sheet": "Plantilla",
+    "mandatory": "OBLIGATORIO",
+    "columns": {
+      "id": "ID",
+      "producerName": "Nombre productor",
+      "productionDate": "Fecha producción",
+      "productionDateEnd": "Fecha fin producción",
+      "productionQuantity": "Cantidad producción",
+      "productionQuantityUnit": "Unidad cantidad producción",
+      "region": "Región",
+      "coordinatesFormat": "Formato coordenadas",
+      "geometryType": "Tipo Geometría",
+      "farmCoordinates": "Coordenadas parcela",
+      "area": "Superficie [hectáreas]",
+      "cropType": "Tipo de cultivo",
+      "association": "Asociación",
+      "documentName1": "Nombre documento 1",
+      "documentUrl1": "Enlace documento 1",
+      "documentName2": "Nombre documento 2",
+      "documentUrl2": "Enlace documento 2",
+      "documentName3": "Nombre documento 3",
+      "documentUrl3": "Enlace documento 3"
+    },
+    "examples": {
+      "id": "Ejemplo \n(no borrar esta fila)",
+      "producerName": "Santiago Ramírez",
+      "productionDate": "dd/mm/aaaa\n25/11/2024",
+      "productionDateEnd": "dd/mm/aaaa\n(solo si es un rango)",
+      "productionQuantity": "48.5",
+      "productionQuantityUnit": "kg",
+      "region": "Bosque",
+      "coordinatesFormat": "WKT o GeoJSON",
+      "geometryType": "Point o Polygon",
+      "farmCoordinates": "Ejemplo de GeoJSON Polygon:\n[[[-84.3752215666988, 10.14538073039277],[-84.37413039878913, 10.146085611928038],[-84.3704136080969, 10.145867434475802],[-84.37147067700938, 10.143182161350728],[-84.37155592450235, 10.140731829977492],[-84.37631273460845, 10.142913632799782],[-84.3752215666988, 10.14538073039277]]]",
+      "area": "5.57",
+      "cropType": "Café Arábica",
+      "association": "Cooperativa Cafetalera Tierra de Sabores",
+      "documentName1": "Declaración Jurada",
+      "documentUrl1": "https://www.drive.google.com",
+      "documentName2": "Permiso de uso de tierras",
+      "documentUrl2": "https://www.drive.google.com",
+      "documentName3": "Certificado Registro Único Contribuyente (RUC)",
+      "documentUrl3": "https://www.drive.google.com",
+      "idGeo": "F-001\n(ejemplo: no borrar esta fila)"
+    },
+    "hints": {
+      "text": "Texto",
+      "number": "Número",
+      "date": "dd/mm/aaaa",
+      "link": "https://…"
+    }
   }
 }

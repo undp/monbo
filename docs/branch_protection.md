@@ -52,7 +52,8 @@ releases and hotfixes. Its first job, `Detect changes`, reads the pull request's
 | --- | --- |
 | `apps/api/openapi.json` (the API contract) | `Test and static checks` and `Tests, type-check, lint, build` |
 | `apps/api/**` | `Test and static checks` |
-| `apps/web/public/files/**` (upload templates, which the API's regression suite reads) | `Test and static checks` and `Tests, type-check, lint, build` |
+| `apps/web/public/files/**` (the static example files and sample reports; the upload templates and the Excel and GeoJSON examples used to be here) | `Test and static checks` and `Tests, type-check, lint, build` |
+| `apps/web/src/test/fixtures/**` (the web test fixtures the API's tests also read: the default upload templates and examples, `defaultUploadFields.json`, `acceptanceUploadFields.json`, the reserved-name fixtures and `regressionResults.json`) | `Test and static checks` and `Tests, type-check, lint, build` |
 | `apps/web/**` | `Tests, type-check, lint, build` |
 | `infra/**` | `Terraform` (not a required check) |
 | `.github/workflows/ci.yml` | all three |
@@ -182,8 +183,9 @@ so on a draft they are all skipped. The package jobs repeat it on purpose: on a 
 "detection failed, run everything". A draft can't be merged anyway. Marking it
 **ready for review** triggers a run (`ready_for_review` is one of the workflow's
 event types), and the checks then report for real. If someone reports a PR whose
-checks never ran, that is the first thing to look at. The second is its base branch:
-only PRs into `dev` and `main` run CI.
+checks never ran, that is the first thing to look at. Its base branch is not: every
+pull request runs CI, including PRs into a feature branch and stacked PRs, although
+only `dev` and `main` require the checks to merge.
 
 A new push to a pull request cancels its run in progress, so the checks always
 describe the latest commit.
@@ -217,6 +219,10 @@ country and layer, then run `tools/layers-ops/layers-ops.sh <env> periods`, and
 `periods unlock CC` if an interrupted run left a lease on a country's index. The
 checklist is in
 [suggested_deployment.md](suggested_deployment.md#coverage-periods-at-every-release).
+The release that makes a layer's alias the acronym alone adds one more, **before** each
+deploy rather than after it: `tools/layers-ops/layers-ops.sh <env> texts --dry-run`,
+then `texts`, on `dev` before its merge into `dev` and on `prod` before the merge into
+`main` ([suggested_deployment.md](suggested_deployment.md#layer-texts-before-the-deploy)).
 
 ## How to apply it
 

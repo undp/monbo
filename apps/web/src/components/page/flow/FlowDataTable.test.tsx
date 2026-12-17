@@ -191,6 +191,23 @@ describe("FlowDataTable layout", () => {
     expect(screen.getByRole("table").querySelector("tfoot")).toBeNull();
   });
 
+  it("paints the sticky footer white so rows don't read through it", async () => {
+    await renderTable({ footer: { id: "Total" } });
+
+    const foot = screen.getByRole("table").querySelector("tfoot")!;
+    const cell = within(foot).getByText("Total").closest("td")!;
+    expect(getComputedStyle(cell).backgroundColor).toBe("rgb(255, 255, 255)");
+    const cls = [...screen.getByTestId("results-frame").classList].find((name) =>
+      name.startsWith("css-")
+    )!;
+    const rules = [...document.querySelectorAll("style")]
+      .map((style) => style.textContent ?? "")
+      .join("");
+    expect(rules).toMatch(
+      new RegExp(`\\.${cls} tfoot td\\{[^}]*box-shadow:inset 0 1px 0 #e2ecf5`)
+    );
+  });
+
   it("keeps the header and its filters over the empty state", async () => {
     await renderTable({ rows: [] });
 

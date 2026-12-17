@@ -5,19 +5,23 @@ How a user adds a farm without a file, on the upload step: drawing its polygon (
 ## Requirements
 ### Requirement: A farm can be added manually
 
-The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields are those of the template:
-- **mandatory:** producer name, production date (start), production quantity, its unit and crop type;
-- **optional:** production end date, right under the start date, filled in only for a range; ID, region, association, and up to 3 documents.
+The upload step's drawing method SHALL show an area that says "Draw a polygon or mark a point on the map". **The whole area** SHALL open the drawing modal. It SHALL be one control that can be focused and opened with Enter or Space, named by its text for assistive technologies. The modal SHALL show a satellite map and the farm's fields. The fields SHALL follow the selected country's upload fields, in their order:
+- **mandatory ("Datos de producción"):** producer name, production date (start), production quantity, its unit and crop type, always; the production end date, right under the start date, filled in only for a range; a point's area, last; and each enabled builtin or custom field whose `required` is true;
+- **optional ("Opcionales"):** ID, and each enabled builtin or custom field that isn't required; documents, up to 3, last.
 
-Both dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
+A disabled field SHALL not be shown nor sent. `region` and `association` SHALL be labelled with the country's label in the page's language. A custom field SHALL be labelled with its label in the page's language and SHALL use the control of its type: a text input for `text`, a decimal input for `number`, a date input for `date`, and a URL input for `link`. Without the country's fields (still loading or failed), the modal SHALL show the default configuration's fields.
+
+Both production dates SHALL be date inputs, so they are unambiguous. They SHALL be sent as `yyyy-mm-dd` days, the days picked, in any browser time zone. An end date before the start date SHALL mark the end field and SHALL not add the farm. Editing a manual farm SHALL show the same days it was saved with.
 
 The production quantity SHALL accept only digits and decimal separators. The unit SHALL be chosen from "kg", "t" and "qq", or "Otra" with a free-text unit. The crop type SHALL suggest cacao, café, palma aceitera, soya, caucho, madera and ganado, and SHALL accept any other text. Every field's label SHALL sit above the field. These structured fields belong to the drawing modal only; the Excel template and the geo files keep their free-text columns.
 
-The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty. "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
+The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty, by their labels; a required `documents` with no document link SHALL be listed as "Documentos". "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
 
-Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. The modal SHALL keep the entered values only until it is closed.
+Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` not in the page locale's number format, a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. A required `documents` with no document link SHALL mark the documents and SHALL not add the farm. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
 
 The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
+
+With the default configuration, the modal SHALL show and send exactly what it did before per-country fields.
 
 #### Scenario: Opening the map from anywhere in the area
 
@@ -73,6 +77,31 @@ The modal SHALL look like the stage pages: a heading with an icon and a subtitle
 
 - **WHEN** the user edits, in `America/Bogota`, a manual farm saved with the range 2024-01-01 to 2024-06-30
 - **THEN** the form shows 2024-01-01 and 2024-06-30
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom text field `cert_rfa` labelled "Certificación RFA", and the user draws a farm in CO, fills the core fields and leaves it empty
+- **THEN** the field is in "Datos de producción" marked mandatory, the footer lists "Certificación RFA", and "Add" marks it and doesn't add the farm
+
+#### Scenario: A custom field filled in
+
+- **WHEN** the user then types "RFA-123" and presses "Add"
+- **THEN** the farm is added with `attributes` `{"cert_rfa": "RFA-123"}`
+
+#### Scenario: A custom field's type
+
+- **WHEN** CO has an optional `number` field "Árboles" and a `date` field "Fecha certificación", and the user types "abc" in "Árboles" in Spanish
+- **THEN** "Fecha certificación" is a date input, and "Add" marks "Árboles" asking for a number
+
+#### Scenario: A disabled association
+
+- **WHEN** CO has disabled `association`
+- **THEN** the modal doesn't show it, and the farm is sent without an association
+
+#### Scenario: Required documents
+
+- **WHEN** CO requires `documents` and the user presses "Add" with no document
+- **THEN** the farm is not added, the documents say at least one document link is needed, and the footer lists "Documentos"
 
 ### Requirement: The farm is drawn on the map
 
@@ -138,7 +167,7 @@ The modal's drawing toolbar SHALL have a "How to draw?" button, with an informat
 
 ### Requirement: Manual farms can be edited before the upload
 
-A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data. Saving SHALL replace it in the list. It SHALL also be removable.
+A manual farm in the upload list SHALL be editable: opening it SHALL show the modal with its geometry, including its holes and parts, and its data, its custom fields' values included. Saving SHALL replace it in the list, keeping its custom values. It SHALL also be removable.
 
 #### Scenario: Fixing a drawn farm
 
@@ -149,6 +178,11 @@ A manual farm in the upload list SHALL be editable: opening it SHALL show the mo
 
 - **WHEN** the user opens a manual farm of two parts, one with a hole
 - **THEN** the map shows both parts and the hole, and the user can edit any of their vertices
+
+#### Scenario: Editing keeps the custom values
+
+- **WHEN** the user opens a manual farm saved in CO with `attributes` `{"cert_rfa": "RFA-123"}`, changes its producer's name and saves
+- **THEN** the form showed "RFA-123" in "Certificación RFA", and the saved farm keeps `attributes` `{"cert_rfa": "RFA-123"}`
 
 ### Requirement: A point's circle previews 4 ha until it has an area
 
@@ -224,4 +258,49 @@ Once the farm has a closed polygon, the drawing toolbar SHALL offer "Add part", 
 
 - **WHEN** the farm has two parts and the user selects a vertex of the second one and presses "Delete part"
 - **THEN** the second part is removed and the first one stays
+
+### Requirement: The drawing map can go to the user's location
+
+The drawing map SHALL have a "Mi ubicación" ("My location") button over it, at every screen size. The browser SHALL be asked for the position only when the user presses it, never when the modal opens.
+
+- **While it searches**, the button SHALL be disabled, and a line under the map SHALL say that the position is being searched, that the browser may ask for permission, and that the position is used only to centre the map and Monbo neither receives nor stores it.
+- **Once found**, the map SHALL centre on the position, framing its accuracy circle but no closer than about 300 m across. The position SHALL be marked in blue with a circle of its accuracy, different from the farm's drawing and from the other farms' outlines. The line SHALL say the accuracy, rounded up: in metres under 1 km, in kilometres from there. It SHALL also say that the mark is not part of the farm.
+- **If the permission is denied**, a message SHALL say how to allow it, and that the map can be moved to the farm instead. **If there is no position** (no signal, no answer within 15 seconds, or a browser without geolocation), a message SHALL say to try again outdoors or to move the map. In both cases the map and the drawing SHALL keep working, and the button SHALL be available again.
+
+The position SHALL only move the map. It SHALL NOT add a vertex, place the point, change the drawing nor fill in a field, and its mark and circle SHALL let clicks through to the map. It SHALL NOT be part of the saved farm, nor be sent to the API or in a usage event, nor be stored: closing the modal SHALL forget it.
+
+#### Scenario: Standing on the farm
+
+- **WHEN** the user presses "Mi ubicación", allows it, and the browser answers with an accuracy of 11.2 m
+- **THEN** the map centres there, a blue mark with a 11.2 m circle shows, and the line reads "Estás cerca de la marca azul (precisión ± 12 m). La marca no es parte de la parcela: dibújala sobre la imagen."
+
+#### Scenario: Nothing is asked on opening
+
+- **WHEN** the user opens the drawing modal
+- **THEN** the browser is not asked for the position
+
+#### Scenario: A rough position
+
+- **WHEN** the browser answers with an accuracy of 2,400 m
+- **THEN** the map shows the whole circle, and the line says "± 2,4 km" in Spanish and "± 2.4 km" in English
+
+#### Scenario: Permission denied
+
+- **WHEN** the user presses the button and the permission is denied
+- **THEN** a message says how to allow it and that the map can be moved instead, no mark shows, and a click on the map still adds a vertex
+
+#### Scenario: No signal
+
+- **WHEN** the browser gives no position within 15 seconds
+- **THEN** a message says to try again outdoors or to move the map, and pressing the button asks again
+
+#### Scenario: With a farm half drawn
+
+- **WHEN** the user has marked two vertices and presses "Mi ubicación"
+- **THEN** the map moves to the position and the drawing keeps its two vertices
+
+#### Scenario: Drawing over the mark
+
+- **WHEN** the user clicks inside the blue circle
+- **THEN** a vertex is added there, as anywhere else on the map
 

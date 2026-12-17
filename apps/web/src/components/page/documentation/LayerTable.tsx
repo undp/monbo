@@ -2,6 +2,7 @@ import { Box, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import { coveragePeriod, coveragePeriodText } from "@/utils/layerCatalog";
+import { layerLabel, layerResolution } from "@/utils/layerLabel";
 import { LayerCell, type LayerCellText } from "./LayerCell";
 import { TABLE_HEADER_BACKGROUND } from "./methodologyStyles";
 
@@ -19,20 +20,21 @@ const CARDS_MEDIA = `@media (max-width: ${TABLE_MIN_WIDTH - 0.05}px)`;
  * cell with its column's name (one DOM for both, so nothing is read twice).
  */
 export const LayerTable: React.FC<{ layers: MapData[] }> = ({ layers }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const colors = useTheme().palette.landing;
   // Each cell: its value and, below it in smaller type, a detail.
   const cell = (map: MapData, column: (typeof COLUMNS)[number]): LayerCellText => {
     switch (column) {
       case "name":
-        return { main: map.name ?? null, detail: map.alias ?? null, strong: true, nowrapDetail: true };
+        return { main: map.name ?? null, detail: map.alias ? layerLabel(map, "short") : null, strong: true, nowrapDetail: true };
       case "period": {
         const period = coveragePeriod(map);
         const main = coveragePeriodText(period, t, "cell");
-        const detail = map.contentDate && map.contentDate !== main ? map.contentDate : null;
         const isYears = period.kind === "range" || period.kind === "from" || period.kind === "until";
-        return { main, detail, nowrap: isYears };
+        return { main, nowrap: isYears };
       }
+      case "resolution":
+        return { main: layerResolution(map, i18n.language) };
       default:
         return { main: map[column] ?? null };
     }

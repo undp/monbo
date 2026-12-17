@@ -19,7 +19,7 @@ const LONGEST_PART = 24;
  * when it can (never after a "-" or "_", which a break could double), so the parts
  * read naturally. The parts, joined, give `word`.
  */
-const splitAtSeparators = (word: string, maxLength: number): string[] => {
+export const splitAtSeparators = (word: string, maxLength: number): string[] => {
   const chunks = new RegExp(`.{1,${maxLength}}`, "g");
   const pieces = (word.match(/[^/?#&;=.]*[/?#&;=.]?/g) ?? [])
     .filter(Boolean)
@@ -45,10 +45,12 @@ export const reportWordParts = (word: string): string[] =>
 
 /**
  * A reference URL as the lines to print, one under the other: each fits a table
- * cell and is short enough that react-pdf never breaks it, so no "-" is added and
- * the lines, read in order, are exactly the URL.
+ * cell and is short enough (`maxLength`, at most the longest whole word) that
+ * react-pdf never breaks it, so no "-" is added and the lines, read in order, are
+ * exactly the URL.
  */
-export const referenceLines = (url: string): string[] =>
-  url.length <= LONGEST_WHOLE_WORD
-    ? [url]
-    : splitAtSeparators(url, LONGEST_WHOLE_WORD);
+export const referenceLines = (
+  url: string,
+  maxLength: number = LONGEST_WHOLE_WORD
+): string[] =>
+  url.length <= maxLength ? [url] : splitAtSeparators(url, maxLength);

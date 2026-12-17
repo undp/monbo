@@ -295,3 +295,38 @@ def test_the_git_tracked_index_is_a_fixed_point_of_the_rule():
 
     assert (changes, warnings) == ([], [])
     assert filled == repo
+
+
+# --- Tombstones ----------------------------------------------------------------
+
+
+def test_a_tombstone_is_kept_byte_for_byte_with_no_warning():
+    tombstone = {
+        "id": 4,
+        "deleted": True,
+        "baseline": "2020",
+        "compared_against": "2023",
+    }
+    extra = {"id": 5, "deleted": True, "note": "kept"}
+    layer = entry(3)
+
+    result, changes, warnings = fill_periods([tombstone, layer, extra], "CO")
+
+    assert result[0] == tombstone and result[2] == extra
+    assert [(c.layer_id, c.field) for c in changes] == [
+        (3, "period_start"),
+        (3, "period_end"),
+    ]
+    assert warnings == []
+
+
+def test_fill_root_keeps_a_tombstone_while_filling_a_layer(country_root):
+    country_root.register("CO")
+    country_root.country("CO").write_index([{"id": 4, "deleted": True}, entry(3)])
+
+    report = fill_root(country_root.root, dry_run=False, log=lambda _: None)
+
+    stored = raw_index(country_root.root / "CO" / "index.json")
+    assert stored[0] == {"id": 4, "deleted": True}
+    assert fields(stored[1]) == ("2020-01-01", "2023-12-31")
+    assert report.warnings == [] and report.errors == []

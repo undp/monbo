@@ -23,10 +23,14 @@ const EXCEL: ExcelSource = {
   name: "fincas.xlsx",
   file: new File([""], "fincas.xlsx"),
   readFor: "CO",
+  readWith: null,
   rows: ["F1", "F2", "F3"].map(row),
   errorMessages: [],
+  missingColumnErrors: [],
   rowProblems: [],
   withoutCoordinates: false,
+  repeatedIdText: () => "",
+  notices: [],
 };
 
 const FARMS = ["F1", "F2", "F3"].map((id) => makeFarm({ id }));
@@ -68,6 +72,14 @@ describe("useRemoveFarm", () => {
     );
     expect(results?.farmResults.map(({ farmId }) => farmId)).toEqual(["F1", "F3"]);
     expect(context.invalidateAnalysis).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the removed farm's comment and keeps the others", async () => {
+    const context = loaded({ resultComments: { F1: "a", F2: "b" } });
+
+    await remove(context, "F2");
+
+    expect(applied(context.setResultComments, context.resultComments)).toEqual({ F1: "a" });
   });
 
   it("leaves a list that changed since the farms were loaded as it is", async () => {

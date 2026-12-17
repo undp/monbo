@@ -25,7 +25,7 @@ const summary = (
   ).get("F01")!;
 
 describe("farmCategoryResults", () => {
-  it("takes each category's worst result: a finding in any layer", () => {
+  it("takes each category's class: a finding in any layer", () => {
     const [def, front] = summary({ 1: 0.05, 2: 0, 5: 1 });
 
     expect(def.category.id).toBe("deforestation");
@@ -34,10 +34,10 @@ describe("farmCategoryResults", () => {
     expect(front.resultClass).toBe("ok");
   });
 
-  it("is no data when nothing is flagged and a layer has no result", () => {
+  it("is ok when nothing is flagged and another layer is ok", () => {
     const [def] = summary({ 1: 0, 2: null, 5: 1 });
 
-    expect(def.resultClass).toBe("unknown");
+    expect(def.resultClass).toBe("ok");
     expect(def.layers[1]).toMatchObject({ value: null, resultClass: "unknown" });
   });
 

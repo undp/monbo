@@ -1,9 +1,10 @@
-"""Layer administration: list, create, edit and enable/disable layers.
+"""Layer administration: list, create, edit, enable/disable and delete layers.
 
 Every route acts on the country of the admin session: another country's layer
-answers 404, like an unknown one. Ids are numbered within each country. Layers are
-never deleted and ids are never reused, because saved analyses and reports refer to
-layers by id. Rasters are uploaded separately (raster ingestion).
+answers 404, like an unknown one. Ids are numbered within each country. A hidden
+layer can be deleted, which leaves a tombstone in the index, but ids are never reused,
+because saved analyses and reports refer to layers by id. Rasters are uploaded
+separately (raster ingestion).
 
 Each layer belongs to a category of its country, which decides whether it has years.
 A layer is only created in, moved to or published in an enabled category that
@@ -11,6 +12,7 @@ resolves, and a published layer never changes category: its results would change
 meaning in place (see `categories.py`).
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ from rasterio.errors import RasterioIOError
 from app.modules.layers.categories import (
     LayerIssue,
     index_fields_problem,
+    is_tombstone,
     layer_id_of,
     stored_year,
     years_fit,
@@ -30,7 +33,12 @@ from app.modules.layers.processing import (
     check_pixel_size,
     raster_pixel_size_range_m,
 )
-from app.modules.layers.store import SUPPORTED_LANGUAGES, LayerStore, is_enabled
+from app.modules.layers.store import (
+    SUPPORTED_LANGUAGES,
+    LayerStore,
+    is_enabled,
+    is_safe_filename,
+)
 
 from .auth import Session, logger, require_admin
 from .helpers import (
@@ -40,6 +48,7 @@ from .helpers import (
     read_country_categories,
     refuse_invalid_fields,
 )
+from .ingestion import layer_upload_in_progress, raster_stem
 from .models import AdminLayer, EnabledInput, LayerInput, StoredAttributes
 
 router = APIRouter()
@@ -48,10 +57,20 @@ PUT_NEEDS = ("attributes_filename", "considerations_filename", "raster_filename"
 
 
 def _position(index: list[dict], layer_id: int) -> int:
-    for position, entry in enumerate(index):
-        if layer_id_of(entry) == layer_id:
-            return position
+    deleted_ids = {layer_id_of(entry) for entry in index if is_tombstone(entry)}
+    if layer_id not in deleted_ids:
+        for position, entry in enumerate(index):
+            if not is_tombstone(entry) and layer_id_of(entry) == layer_id:
+                return position
     raise HTTPException(status_code=404, detail="Layer not found")
+
+
+def _entries_or_500(store: LayerStore) -> list[dict]:
+    """Every stored entry, tombstones included: what a writer starts from."""
+    entries = store.read_index_entries()
+    if entries is None:
+        raise HTTPException(status_code=500, detail="Failed to read map data")
+    return entries
 
 
 def _to_admin_layer(
@@ -244,7 +263,10 @@ def _check_existing_raster_pixel_size(
 def list_layers(session: Session = Depends(require_admin)):
     """Every layer of the session's country, enabled or not, with its metadata in
     every language."""
-    store = country_store(session)
+    return _admin_layers(country_store(session), session.country)
+
+
+def _admin_layers(store: LayerStore, country: str) -> list[AdminLayer]:
     index = index_or_500(store)
     categories = read_country_categories(store)
     addressable = [entry for entry in index if index_fields_problem(entry) != "id"]
@@ -253,7 +275,7 @@ def list_layers(session: Session = Depends(require_admin)):
             "%s layer(s) of %s are left out of the admin listing: their index "
             "field 'id' is invalid",
             len(index) - len(addressable),
-            session.country,
+            country,
         )
     return [_to_admin_layer(store, entry, categories) for entry in addressable]
 
@@ -293,18 +315,18 @@ def create_layer(body: LayerInput, session: Session = Depends(require_admin)):
     """
     Create a layer in the session's country. It starts disabled and without a
     raster; upload one and then enable the layer to publish it. Its id is one more
-    than the highest id in the country (disabled layers included), so ids are never
-    reused.
+    than the highest id in the country (disabled and deleted layers included), so ids
+    are never reused.
     """
     store = country_store(session)
     with store.locked():
-        index = index_or_500(store)
+        index = _entries_or_500(store)
         categories = read_country_categories(store)
         _check_category(categories, body, session.country)
         unaddressable = [
             (position, entry)
             for position, entry in enumerate(index)
-            if layer_id_of(entry) is None
+            if not is_tombstone(entry) and layer_id_of(entry) is None
         ]
         if unaddressable:
             position, entry = unaddressable[0]
@@ -315,7 +337,12 @@ def create_layer(body: LayerInput, session: Session = Depends(require_admin)):
                 f"at position {position} has an invalid 'id' ({shown}); fix it in "
                 "the index first",
             )
-        layer_id = max((entry["id"] for entry in index), default=-1) + 1
+        stored_ids = [
+            stored_id
+            for stored_id in (layer_id_of(entry) for entry in index)
+            if stored_id is not None
+        ]
+        layer_id = max(stored_ids, default=-1) + 1
         stem = _free_metadata_stem(store, index, layer_id)
         entry = {
             "id": layer_id,
@@ -350,7 +377,7 @@ def update_layer(
     if body.pixel_size != checked.get("pixel_size"):
         _check_existing_raster_pixel_size(store, checked, body.pixel_size)
     with store.locked():
-        index = index_or_500(store)
+        index = _entries_or_500(store)
         position = _position(index, layer_id)
         refuse_invalid_fields(index[position], layer_id, PUT_NEEDS, "edited")
         categories = read_country_categories(store)
@@ -379,7 +406,7 @@ def set_layer_enabled(
     """
     store = country_store(session)
     with store.locked():
-        index = index_or_500(store)
+        index = _entries_or_500(store)
         position = _position(index, layer_id)
         entry = index[position]
         categories = read_country_categories(store)
@@ -427,3 +454,104 @@ def set_layer_enabled(
                 session.country,
             )
     return _to_admin_layer(store, entry, categories)
+
+
+def _is_safe_name(name: object) -> bool:
+    return isinstance(name, str) and is_safe_filename(name)
+
+
+def _stem_of(entry: dict) -> str | None:
+    """The raster stem of an entry; None when its `raster_filename` is not a bare
+    file name (a hand edit), so nothing is swept on its behalf."""
+    filename = entry.get("raster_filename")
+    if filename is None:
+        return f"layer-{entry.get('id')}"
+    if not _is_safe_name(filename):
+        return None
+    return raster_stem(entry)
+
+
+def _layer_files(store: LayerStore, entry: dict, others: list[dict]) -> list[Path]:
+    """The files a layer owns: every raster version of its stem (only its own
+    `raster_filename` when another layer shares the stem), and its metadata, minus
+    anything another layer of the country names."""
+    named_elsewhere = {
+        other[key]
+        for other in others
+        for key in ("raster_filename", "attributes_filename", "considerations_filename")
+        if isinstance(other.get(key), str)
+    }
+    other_stems = {_stem_of(other) for other in others}
+    rasters = set()
+    if _is_safe_name(entry.get("raster_filename")):
+        rasters.add(entry["raster_filename"])
+    stem = _stem_of(entry)
+    if stem is not None and stem not in other_stems and store.rasters_dir.is_dir():
+        versions = re.compile(rf"^{re.escape(stem)}-v\d+\.tif$")
+        rasters.update(
+            path.name
+            for path in store.rasters_dir.iterdir()
+            if versions.match(path.name)
+        )
+    paths = [store.raster_path(name) for name in sorted(rasters - named_elsewhere)]
+    for key, locate in (
+        ("attributes_filename", store.attributes_path),
+        ("considerations_filename", store.considerations_path),
+    ):
+        name = entry.get(key)
+        if isinstance(name, str) and name not in named_elsewhere:
+            for language in SUPPORTED_LANGUAGES:
+                path = locate(name, language)
+                if path is not None:
+                    paths.append(path)
+    return paths
+
+
+@router.delete("/{layer_id}", response_model=list[AdminLayer])
+def delete_layer(layer_id: int, session: Session = Depends(require_admin)):
+    """
+    Delete a hidden layer of the session's country, with its rasters and metadata,
+    and answer with the country's layers. Its index entry becomes the tombstone
+    `{"id": <id>, "deleted": true}`, so the id is never reused. 409 while the layer
+    is published or a raster is being uploaded for it. A file that can't be removed
+    is logged and left behind: the layer is deleted all the same.
+    """
+    store = country_store(session)
+    with store.locked():
+        entries = _entries_or_500(store)
+        position = _position(entries, layer_id)
+        entry = entries[position]
+        if is_enabled(entry):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Layer {layer_id} is published: hide it before deleting it",
+            )
+        if layer_upload_in_progress(session.country, layer_id):
+            raise HTTPException(
+                status_code=409,
+                detail=f"A raster is being uploaded for layer {layer_id}; wait for "
+                "it to end",
+            )
+        others = [
+            other
+            for index, other in enumerate(entries)
+            if index != position and not is_tombstone(other)
+        ]
+        files = _layer_files(store, entry, others)
+        entries[position] = {"id": layer_id, "deleted": True}
+        store.write_index(entries)
+        left_behind = []
+        for path in files:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                left_behind.append(path.name)
+    if left_behind:
+        logger.error(
+            "Layer %s of %s was deleted, but these files are left on the share: %s",
+            layer_id,
+            session.country,
+            ", ".join(left_behind),
+        )
+    logger.info("Admin deleted layer %s in %s", layer_id, session.country)
+    return _admin_layers(store, session.country)

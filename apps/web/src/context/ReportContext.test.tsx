@@ -15,6 +15,9 @@ import {
   type LayerImageBlob,
 } from "@/utils/layerImages";
 import { isLargeReport } from "@/utils/reportSize";
+import { reportSummary } from "@/utils/reportSummary";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import type { UploadField } from "@/interfaces/UploadField";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import {
@@ -182,6 +185,73 @@ describe("ReportProvider before the preview is asked for", () => {
   });
 });
 
+describe("ReportProvider preview progress", () => {
+  it("reports the images done while the preview loads, and none after", async () => {
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchLayerImages).mockImplementation(
+      (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(3, 10);
+        return pending.promise;
+      }
+    );
+    const { result } = await renderPreviewed();
+
+    await waitFor(() =>
+      expect(result.current.previewProgress).toEqual({ done: 3, total: 10 })
+    );
+
+    pending.resolve(images);
+    await waitFor(() => expect(result.current.previewState).toBe("ready"));
+    expect(result.current.previewProgress).toBeNull();
+  });
+
+  it("reports nothing when no image is to be fetched", async () => {
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchLayerImages).mockImplementation(
+      (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(0, 0);
+        return pending.promise;
+      }
+    );
+    const { result } = await renderPreviewed();
+
+    await waitFor(() => expect(result.current.previewState).toBe("loading"));
+    expect(result.current.previewProgress).toBeNull();
+  });
+
+  it("does not report a large report's one-farm preview", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    const pending = deferred<LayerImageBlob[]>();
+    vi.mocked(fetchFarmImages).mockReturnValue(pending.promise);
+    const { result } = await renderPreviewed();
+
+    await waitFor(() => expect(result.current.previewState).toBe("loading"));
+    expect(result.current.previewProgress).toBeNull();
+    expect(vi.mocked(fetchLayerImages)).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing when the images are already fetched", async () => {
+    vi.mocked(fetchLayerImages).mockImplementation(
+      async (_country, _maps, _farms, _results, onProgress) => {
+        onProgress?.(10, 10);
+        return images;
+      }
+    );
+    const rendered = await renderPreviewed();
+    await waitFor(() => expect(rendered.result.current.previewState).toBe("ready"));
+
+    // A comment changes the choice's key, not what its images depend on.
+    rendered.setContext(reportContext([f1, f2], { resultComments: { F01: "note" } }));
+    rendered.rerender(undefined);
+    client.render.mockImplementation(() => new Promise(() => {}));
+    act(() => rendered.result.current.requestPreview());
+
+    await waitFor(() => expect(rendered.result.current.previewState).toBe("loading"));
+    expect(fetchLayerImages).toHaveBeenCalledTimes(1);
+    expect(rendered.result.current.previewProgress).toBeNull();
+  });
+});
+
 describe("ReportProvider with farms left out of the analysis", () => {
   it("does not send them to the worker", async () => {
     const { result } = await renderReport(withExcluded([excludedF10]));
@@ -242,6 +312,17 @@ describe("ReportProvider with country alerts on the analysed farms", () => {
     expect(requests()[0].countryAlerts).toEqual([alert]);
   });
 
+  it("sends no inherited function for a farm called constructor", async () => {
+    const { result } = await renderReport(
+      reportContext([makeFarm({ id: "constructor" })], { resultComments: {} })
+    );
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].comments).toEqual({});
+    expect(Object.keys(requests()[0].comments)).toEqual([]);
+  });
+
   it("sends them to the worker with the ZIP's start", async () => {
     vi.mocked(isLargeReport).mockReturnValue(true);
     vi.mocked(fetchFarmImages).mockResolvedValue([]);
@@ -270,6 +351,74 @@ describe("ReportProvider with country alerts on the analysed farms", () => {
   });
 });
 
+describe("ReportProvider with result comments", () => {
+  const withComments = (resultComments: Record<string, string>) =>
+    reportContext([f1], { resultComments });
+
+  it("sends the ticked farms' comments to the worker with the report", async () => {
+    const { result } = await renderReport(
+      withComments({ F01: "Acta adjunta.", F02: "Not ticked" })
+    );
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].comments).toEqual({ F01: "Acta adjunta." });
+  });
+
+  it("sends them to the worker with the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderReport(withComments({ F01: "Acta adjunta." }));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ comments: { F01: "Acta adjunta." } })
+    );
+  });
+
+  it("leaves the preview stale when a ticked farm's comment is added, without fetching images again", async () => {
+    const rendered = await renderPreviewed(withComments({}));
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+    expect(fetchLayerImages).toHaveBeenCalledOnce();
+
+    rendered.setContext(withComments({ F01: "Acta adjunta." }));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(true);
+    expect(fetchLayerImages).toHaveBeenCalledOnce();
+  });
+
+  it("sends them with a large report's preview of its first farm", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    const { result } = await renderPreviewed(
+      withComments({ F01: "Acta adjunta." })
+    );
+
+    await waitFor(() => expect(result.current.previewUrl).toBe("blob:test/1"));
+
+    expect(requests()[0].comments).toEqual({ F01: "Acta adjunta." });
+  });
+
+  it("neither sends a comment of an unticked farm nor makes the preview stale for it", async () => {
+    const rendered = await renderPreviewed(withComments({}));
+    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
+
+    rendered.setContext(withComments({ F02: "Not ticked" }));
+    rendered.rerender(undefined);
+
+    expect(rendered.result.current.isPreviewStale).toBe(false);
+    await rendered.result.current.getCompleteReport();
+    for (const request of requests()) expect(request.comments).toEqual({});
+  });
+});
+
 describe("ReportProvider with a selection", () => {
   it("previews without links, then pre-renders the complete report with them", async () => {
     const { result } = await renderPreviewed();
@@ -286,7 +435,13 @@ describe("ReportProvider with a selection", () => {
       satelliteLimit: 1,
     });
     expect(fetchLayerImages).toHaveBeenCalledOnce();
-    expect(fetchLayerImages).toHaveBeenCalledWith("CR", [gfw], [f1, f2], results);
+    expect(fetchLayerImages).toHaveBeenCalledWith(
+      "CR",
+      [gfw],
+      [f1, f2],
+      results,
+      expect.any(Function)
+    );
     expect(requests().map(({ kind, showLinks }) => [kind, showLinks])).toEqual([
       ["complete", false],
       ["complete", true],
@@ -462,6 +617,64 @@ describe("ReportProvider with an analysis run", () => {
 
     expect(requests()).toHaveLength(3);
     expect(requests()[2]).toMatchObject({ run: otherRun, showLinks: true });
+  });
+});
+
+describe("ReportProvider with the country's upload fields", () => {
+  const FIELDS = defaultFields as UploadField[];
+  const OTHER_FIELDS = FIELDS.map((field) =>
+    field.id === "region" ? { ...field, inReport: false } : field
+  ) as UploadField[];
+  const withFields = (uploadFields: UploadField[] | null) =>
+    reportContext([f1, f2], { uploadFields });
+
+  it("sends them to the worker with the complete report", async () => {
+    const { result } = await renderReport(withFields(FIELDS));
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].uploadFields).toEqual(FIELDS);
+  });
+
+  it("sends them with the large report's preview and the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderPreviewed(withFields(FIELDS));
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(1));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(requests()[0].uploadFields).toEqual(FIELDS);
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ uploadFields: FIELDS })
+    );
+  });
+
+  it("still offers the report when the fields are not loaded", async () => {
+    const { result } = await renderReport(withFields(null));
+
+    const report = await result.current.getCompleteReport();
+
+    expect(await report.text()).toBe("complete:true");
+    expect(requests()[0].uploadFields).toBeNull();
+  });
+
+  it("renders again with the new fields, without fetching the images again", async () => {
+    const rendered = await renderReport(withFields(FIELDS));
+    await rendered.result.current.getCompleteReport();
+
+    rendered.setContext(withFields(OTHER_FIELDS));
+    rendered.rerender(undefined);
+    await rendered.result.current.getCompleteReport();
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1].uploadFields).toEqual(OTHER_FIELDS);
+    expect(fetchLayerImages).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -651,6 +864,38 @@ describe("ReportProvider with a large report", () => {
       [2, 2],
     ]);
     expect(job.cancel).not.toHaveBeenCalled();
+  });
+
+  it("starts the ZIP job with the selection's summary", async () => {
+    zipJob();
+    const { result } = await renderReport();
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: reportSummary(
+          [f1, f2],
+          [makeMapResults(1, { F01: 0.1, F02: 0 })],
+          [gfw],
+          categories
+        ),
+      })
+    );
+    expect(vi.mocked(client.startZip).mock.calls[0][0].summary).toMatchObject({
+      farmCount: 2,
+    });
+  });
+
+  it("starts the ZIP job without a summary for one farm", async () => {
+    zipJob();
+    const { result } = await renderReport(reportContext([f1]));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: null })
+    );
   });
 
   it("stops and cancels the job when the user cancels", async () => {

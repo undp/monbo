@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
@@ -43,6 +43,16 @@ const pressContinue = () =>
     fireEvent.click(screen.getByRole("button", { name: "Elegir capas" }));
   });
 
+const pressInDialog = (name: string) =>
+  act(async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+  });
+
+const LIST_CHANGED_WITH_VALIDATION =
+  "La lista cambió: si continúas, se borran la validación y el análisis. ¿Continuar?";
+const LIST_CHANGED_ANALYSIS_ONLY =
+  "La lista cambió: si continúas, se borra el análisis. ¿Continuar?";
+
 describe("TerritorialAnalysisUploadDataPageContent", () => {
   it("uploads first on a direct entry, under stage 2's title", async () => {
     setPathname("/territorial-analysis/upload-data");
@@ -78,7 +88,7 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     expect(analyzeLayers).not.toHaveBeenCalled();
   });
 
-  it("drops the results of the earlier farms when the list changed", async () => {
+  it("asks before dropping the results of the earlier farms, then drops them", async () => {
     vi.mocked(generateFarmsData).mockResolvedValue([makeFarm({ id: "new-1" })]);
     const context = await renderPage({
       farmsData: [makeFarm({ id: "old" })],
@@ -91,15 +101,76 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
 
     await pressContinue();
 
+    expect(screen.getByRole("dialog", { name: "Se borrará el análisis" })).toBeTruthy();
+    expect(screen.getByText(LIST_CHANGED_WITH_VALIDATION)).toBeTruthy();
+    expect(generateFarmsData).not.toHaveBeenCalled();
+    expect(context.setFarmsData).not.toHaveBeenCalled();
+
+    await pressInDialog("Continuar");
+
     await waitFor(() => expect(context.setFarmsData).toHaveBeenCalled());
     expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
     expect(context.setTerritorialAnalysisResults).toHaveBeenCalledWith(null);
+    expect(context.setResultComments).toHaveBeenCalledWith({});
     expect(context.setAnalysisOutdated).toHaveBeenCalledWith(false);
     expect(context.setReportGenerationParams).toHaveBeenCalledWith(
       expect.objectContaining({ seeded: false, selectedFarms: [] })
     );
     // The layers and the subset chosen stay
     expect(context.setAnalysisDraft).not.toHaveBeenCalled();
+  });
+
+  it("keeps everything when the user cancels the dialog", async () => {
+    const context = await renderPage({
+      farmsData: [makeFarm({ id: "old" })],
+      farmsSourcesRevision: 2,
+      uploadSourcesRevision: 3,
+      polygonsValidationResults: makeValidationResults({}),
+      territorialAnalysisResults: [makeMapResults(1, { old: 0 })],
+    });
+
+    await pressContinue();
+    await pressInDialog("Cancelar");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(generateFarmsData).not.toHaveBeenCalled();
+    expect(context.setFarmsData).not.toHaveBeenCalled();
+    expect(context.setPolygonsValidationResults).not.toHaveBeenCalled();
+    expect(context.setTerritorialAnalysisResults).not.toHaveBeenCalled();
+    expect(context.setResultComments).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("says only the analysis is deleted when there is no validation", async () => {
+    await renderPage({
+      farmsData: [makeFarm({ id: "old" })],
+      farmsSourcesRevision: 2,
+      uploadSourcesRevision: 3,
+      polygonsValidationResults: null,
+      territorialAnalysisResults: [makeMapResults(1, { old: 0 })],
+    });
+
+    await pressContinue();
+
+    expect(screen.getByText(LIST_CHANGED_ANALYSIS_ONLY)).toBeTruthy();
+    expect(screen.queryByText(LIST_CHANGED_WITH_VALIDATION)).toBeNull();
+  });
+
+  it("parses a changed list at once when no analysis exists", async () => {
+    vi.mocked(generateFarmsData).mockResolvedValue([makeFarm({ id: "new-1" })]);
+    const context = await renderPage({
+      farmsData: [makeFarm({ id: "old" })],
+      farmsSourcesRevision: 2,
+      uploadSourcesRevision: 3,
+      polygonsValidationResults: makeValidationResults({}),
+      territorialAnalysisResults: null,
+    });
+
+    await pressContinue();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(context.setFarmsData).toHaveBeenCalled());
+    expect(context.setPolygonsValidationResults).toHaveBeenCalledWith(null);
   });
 
   it("keeps the farms and their results when the list didn't change", async () => {
@@ -113,10 +184,12 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
 
     await pressContinue();
 
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(generateFarmsData).not.toHaveBeenCalled();
     expect(context.setFarmsData).not.toHaveBeenCalled();
     expect(context.setPolygonsValidationResults).not.toHaveBeenCalled();
     expect(context.setTerritorialAnalysisResults).not.toHaveBeenCalled();
+    expect(context.setResultComments).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith("/territorial-analysis/layers");
   });
 
