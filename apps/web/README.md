@@ -421,6 +421,15 @@ Two dependencies need a manual check, because Dependabot can't update them:
 
 Other transitive alerts are fixed by refreshing the lockfile within the parents'
 ranges (`pnpm update <package> --depth Infinity`), not by overrides.
+`pnpm update` doesn't move a peer that pnpm installs on its own, such as `vite` for
+`vitest`. Add it as a dev dependency at the patched version and remove it again
+(`pnpm add -D "vite@~<version>"`, then `pnpm remove vite`): the lockfile keeps the
+version and `package.json` doesn't change.
+
+Don't override `unzipper` (under `exceljs`) to fix GHSA-2756-j7rr-9464: 0.12.5 requires
+`@aws-sdk/client-s3`, which isn't installed, and `next build` fails because the server
+side of the pages bundles `exceljs`'s Node entry. The alert is dismissed: the flaw is in
+`Extract`, which `exceljs` never calls.
 
 ## Deploy
 
