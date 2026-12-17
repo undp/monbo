@@ -29,6 +29,7 @@ import type { AnalysisRun } from "@/utils/analysisRun";
 import { commentOf, type ResultComments } from "@/utils/resultComments";
 import { layerTextsOf } from "@/utils/layerTexts";
 import { countFarmPages, isLargeReport } from "@/utils/reportSize";
+import { reportSummary } from "@/utils/reportSummary";
 import {
   ReportPdfClient,
   ReportPdfWorkerTerminatedError,
@@ -46,8 +47,9 @@ import type {
 
 // The report page's images and renders, shared by the preview and the downloads:
 // - every PDF renders in a worker (src/workers/reportPdf.worker.tsx);
-// - the preview renders only when asked for (`requestPreview`), for the choice of
-//   that moment; a later change of choice leaves it stale, not rendered again;
+// - the preview renders on `requestPreview` (the page asks for it once on entry,
+//   `useAutoReportPreview`, then the user does), for the choice of that moment; a
+//   later change of choice leaves it stale, not rendered again;
 // - a report that isn't large fetches its images once per selection, and once its
 //   preview is shown, pre-renders the complete report (with links, which the
 //   preview hides), so "Download" doesn't wait for a render. The downloads always
@@ -124,6 +126,11 @@ interface ReportContextValue {
   getCompleteReport: () => Promise<Blob>;
   /** A ZIP with one report per farm. */
   getSeparatedReports: () => Promise<Blob>;
+  /**
+   * The images fetched out of the total while the requested preview loads; null
+   * when it isn't loading, has no images to fetch, or has them already.
+   */
+  previewProgress: { done: number; total: number } | null;
   /** The current choice is large: its preview is one farm, its download a ZIP only. */
   isLarge: boolean;
   /** The selected farms: the PDFs in the ZIP. */
@@ -152,6 +159,7 @@ export const ReportContext = createContext<ReportContextValue>({
   isPreviewStale: false,
   isPreviewCurrent: false,
   previewInfo: null,
+  previewProgress: null,
   requestPreview: () => {},
   retryPreview: () => {},
   getCompleteReport: noSelection,
@@ -337,10 +345,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     async (
       s: Selection,
       kind: ReportPdfRequest["kind"],
-      showLinks: boolean
+      showLinks: boolean,
+      onImagesProgress?: (done: number, total: number) => void
     ): Promise<Blob> => {
       const images = await keyed(imagesRef, s.imagesKey, () =>
-        fetchLayerImages(s.country, s.maps, s.farms, s.results)
+        fetchLayerImages(
+          s.country,
+          s.maps,
+          s.farms,
+          s.results,
+          onImagesProgress
+        )
       );
       return workerClient().render({
         kind,
@@ -441,6 +456,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         uploadFields: s.uploadFields,
         comments: s.comments,
         run: s.run,
+        summary: s.farms.length > 1 ? reportSummary(s.farms, s.results, s.maps, s.categories) : null,
       });
       const limit = pLimit(20);
       const total = s.farms.length;
@@ -521,6 +537,11 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
   // The requested preview failed, until the user asks again.
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [previewProgress, setPreviewProgress] = useState<{
+    key: string;
+    done: number;
+    total: number;
+  } | null>(null);
   // Read when a render fails, not a reason to render again: the effect below
   // runs only when a preview is asked for.
   const invalidateAnalysisRef = useRef(invalidateAnalysis);
@@ -534,7 +555,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
   }, [selection]);
 
   useEffect(() => {
-    // Nothing renders until the user asks for it.
+    // Nothing renders until a preview is requested.
     const selection = requested;
     if (!selection) return;
     let active = true;
@@ -544,7 +565,12 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     keyed(previewRef, selection.key, () =>
       selection.isLarge
         ? renderFirstFarm(selection)
-        : render(selection, "complete", false)
+        : render(
+            selection,
+            "complete",
+            false,
+            (done, total) => setPreviewProgress({ key: selection.key, done, total })
+          )
     )
       .then((blob) => {
         if (!active) return;
@@ -657,6 +683,17 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       : preview?.key === requested.key
         ? "ready"
         : "loading";
+  const shownProgress =
+    previewState === "loading" && previewProgress?.key === requested?.key
+      ? previewProgress
+      : null;
+  const progressDone = shownProgress?.done ?? 0;
+  const progressTotal = shownProgress?.total ?? 0;
+  const loadingProgress = useMemo(
+    () =>
+      progressTotal > 0 ? { done: progressDone, total: progressTotal } : null,
+    [progressDone, progressTotal]
+  );
   const requestedIsCurrent = !!selection && requested?.key === selection.key;
   const value = useMemo(
     () => ({
@@ -669,6 +706,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         farmCount: preview.farmCount,
         satelliteLimit: preview.satelliteLimit,
       },
+      previewProgress: loadingProgress,
       requestPreview,
       retryPreview,
       getCompleteReport,
@@ -681,6 +719,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     [
       preview,
       previewState,
+      loadingProgress,
       requestedIsCurrent,
       requestPreview,
       retryPreview,

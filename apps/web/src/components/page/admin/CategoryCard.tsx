@@ -14,6 +14,7 @@ import { categoryTints } from "@/utils/categoryColors";
 import { localizedText } from "@/utils/localizedText";
 import { formatThreshold } from "@/utils/numbers";
 import { adminLanguage, adminLayerText } from "./adminLayerText";
+import { AdminLayersLink } from "./AdminLayersLink";
 import { BUILT_IN_CATEGORY_ID, CategoryLocks, describeLock } from "./categoryRules";
 
 interface Props {
@@ -63,6 +64,33 @@ export const CategoryCard: React.FC<Props> = ({
           threshold: formatThreshold(category.thresholdPercentage, language),
           ...AS_TEXT,
         });
+
+  const layerNames = (group: AdminLayer[]) =>
+    group.map((layer) => adminLayerText(layer, "alias", language));
+  const published = layers.filter((layer) => layer.enabled);
+  const hidden = layers.filter((layer) => !layer.enabled);
+  const layersSummary = [
+    {
+      count: category.publishedLayerCount,
+      names: layerNames(published),
+      key: "publishedLayers",
+    },
+    {
+      count: category.layerCount - category.publishedLayerCount,
+      names: layerNames(hidden),
+      key: "hiddenLayers",
+    },
+  ]
+    .filter((group) => group.count > 0)
+    .map(
+      (group) =>
+        `${t(`admin:categories:card:${group.key}`, { count: group.count })}${
+          group.names.length ? `: ${group.names.join(", ")}` : ""
+        }`
+    )
+    .join(" · ");
+  const showLayersLink =
+    editable && (locks.enabled || (locks.delete && category.id !== BUILT_IN_CATEGORY_ID));
 
   return (
     <Box
@@ -188,16 +216,7 @@ export const CategoryCard: React.FC<Props> = ({
           component="span"
           sx={{ flex: "1 1 240px", fontSize: 14, color: FLOW_COLORS.ink2, minWidth: 0 }}
         >
-          {category.layerCount === 0
-            ? t("admin:categories:card:noLayers")
-            : `${t("admin:categories:card:layers", { count: category.layerCount })} · ${t(
-                "admin:categories:card:published",
-                { count: category.publishedLayerCount }
-              )}${
-                layers.length
-                  ? `: ${layers.map((layer) => adminLayerText(layer, "alias", language)).join(", ")}`
-                  : ""
-              }`}
+          {category.layerCount === 0 ? t("admin:categories:card:noLayers") : layersSummary}
         </Box>
         <FormControlLabel
           sx={{ marginRight: 0 }}
@@ -236,6 +255,11 @@ export const CategoryCard: React.FC<Props> = ({
           <FormHelperText sx={{ width: "100%", margin: 0 }}>
             {describeLock(locks.delete, "delete", t)}
           </FormHelperText>
+        )}
+        {showLayersLink && (
+          <Box sx={{ width: "100%" }}>
+            <AdminLayersLink />
+          </Box>
         )}
       </Box>
     </Box>

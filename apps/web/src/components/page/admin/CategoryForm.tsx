@@ -43,6 +43,7 @@ import {
   LayerCategoryIcon,
 } from "@/components/reusable/LayerCategoryIcon";
 import { FlowSection } from "@/components/page/flow/FlowSection";
+import { FOCUS_RING } from "@/config/focusRing";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { Text } from "@/components/reusable/Text";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
@@ -53,6 +54,7 @@ import { localizedText } from "@/utils/localizedText";
 import type { Polarity } from "@/utils/layerResults";
 import { formatThreshold } from "@/utils/numbers";
 import { apiRefusalReason } from "./adminErrors";
+import { AdminLayersLink } from "./AdminLayersLink";
 import { CategoryPreview } from "./CategoryPreview";
 import {
   CATEGORY_COLOR_SWATCHES,
@@ -490,7 +492,7 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                               value={polarity}
                               name={field.name}
                               inputRef={polarity === "avoid" ? field.ref : undefined}
-                              sx={{ padding: 0.25 }}
+                              sx={{ padding: 0.25, "&.Mui-focusVisible": FOCUS_RING }}
                             />
                             <Box>
                               <Text variant="body2" bold>
@@ -509,6 +511,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                     )}
                     {locks.polarity && (
                       <FormHelperText>{describeLock(locks.polarity, "polarity", t)}</FormHelperText>
+                    )}
+                    {locks.polarity?.reason === "publishedLayers" && (
+                      <AdminLayersLink confirmLeave={formState.isDirty} />
                     )}
                   </Field>
                 )}

@@ -710,6 +710,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -3972,7 +3973,7 @@
   },
   "info": {
     "title": "Monbo API",
-    "version": "2.0.1"
+    "version": "2.1.0"
   },
   "openapi": "3.1.0",
   "paths": {

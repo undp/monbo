@@ -18,9 +18,9 @@ export interface PrintedLine {
 }
 
 interface LayoutNode {
-  box?: { top: number; height: number; paddingTop?: number };
+  box?: { top: number; width?: number; height: number; paddingTop?: number };
   children?: LayoutNode[];
-  lines?: { string: string; box: { y: number; height: number } }[];
+  lines?: { string: string; xAdvance?: number; box: { y: number; height: number } }[];
 }
 
 /** Lays `pages` out with the report's fonts (Roboto), served from public/. */
@@ -82,4 +82,16 @@ export const printedLines = (layout: LayoutNode): PrintedLine[] => {
   };
   layout.children?.forEach((page, index) => walk(page, index + 1, 0));
   return lines;
+};
+
+/** The printed lines wider than the box of their text: they run over what is next to it. */
+export const overflowingLines = (layout: LayoutNode): string[] => {
+  const width = layout.box?.width ?? Infinity;
+  return [
+    ...(layout.lines ?? [])
+      // The space a line breaks at counts in its width, and prints nothing
+      .filter(({ string, xAdvance = 0 }) => xAdvance > width + (string.endsWith(" ") ? 3 : 0.5))
+      .map((line) => line.string),
+    ...(layout.children ?? []).flatMap(overflowingLines),
+  ];
 };

@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  LayerAnalysisMapResults,
-  MapData,
-} from "@/interfaces/LayerAnalysis";
+import { MapData } from "@/interfaces/LayerAnalysis";
 import { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
@@ -22,22 +19,28 @@ import { parsePolygonArea } from "../polygons";
 import {
   analysisDateTimeByLanguage,
   formatProductionPeriod,
+  formatReportDate,
 } from "../dates";
 import { getRuntimeConfig } from "@/config/runtime";
 import type { AnalysisRun } from "../analysisRun";
 import { formatDeclaredNumber, formatNumber, formatThreshold } from "../numbers";
 import {
-  productionCoverage,
-  productionCoverageText,
-  type ProductionCoverage,
+  categoryCoverage,
+  categoryCoverageLines,
+  coverageLayerNames,
 } from "../productionCoverage";
 import { layerResult, type LayerResult } from "../layerCategories";
 import {
-  classifyFarmInCategory,
   resultScale,
   type LayerGroup,
   type ResultClass,
 } from "../layerResults";
+import {
+  categoryCell,
+  type CategoryCell,
+  type ReportSummary,
+} from "../reportSummary";
+import type { ReportLayer } from "../reportLayers";
 import { localizedText } from "../localizedText";
 import { categoryTints } from "../categoryColors";
 import { layerLabel, layerResolution } from "../layerLabel";
@@ -53,6 +56,7 @@ import {
 } from "./assets";
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
+import { summaryTableLayout } from "./summaryTable";
 import { customFieldValues, reportFieldPlan } from "./farmFields";
 import type { UploadField } from "@/interfaces/UploadField";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
@@ -63,16 +67,6 @@ import { DOWNLOAD_GEOJSON_URL } from "@/config/env";
 // The report's pages. The cover shows no result (D8 of undp/monbo#116). Each farm
 // has a sheet with every selected layer's result, grouped by category, and a map
 // page per layer with a result. Methodology and each layer's scope come last.
-
-/** A layer of the report, its category (null when unknown) and the farms' values. */
-export interface ReportLayer {
-  /** The layer's id and category id, as in `map` (to group it by category). */
-  id: number;
-  categoryId: string;
-  map: MapData;
-  category: LayerCategory | null;
-  results: LayerAnalysisMapResults;
-}
 
 /** The value of `farm` for `layer`: undefined when the analysis has none. */
 const valueOf = (layer: ReportLayer, farm: FarmData) =>
@@ -159,13 +153,16 @@ const PageTitle = ({
 const ResultChip = ({
   resultClass,
   children,
+  compact = false,
 }: {
   resultClass: ResultClass;
   children: string;
+  compact?: boolean;
 }) => (
   <View
     style={[
       styles.resultChip,
+      compact ? styles.resultChipCompact : {},
       { backgroundColor: resultClassBackgroundColor(resultClass) },
     ]}
   >
@@ -362,16 +359,22 @@ const farmArea = (farm: FarmData, t: TFunction, language: string) =>
 
 const MISSING = "—";
 
+const polygonTitle = (farm: FarmData, t: TFunction) =>
+  `${t("reportGeneration:words:polygon")} ${farm.id}`;
+
+const SHARE_NAME = {
+  finding: "reportGeneration:farmSheet:finding",
+  inside: "reportGeneration:farmSheet:shareInside",
+} as const;
+
 const LayerResultRow = ({
   layer,
   result,
-  coverage = null,
   t,
   language,
 }: {
   layer: ReportLayer;
   result: LayerResult;
-  coverage?: ProductionCoverage | null;
   t: TFunction;
   language: string;
 }) => {
@@ -387,26 +390,14 @@ const LayerResultRow = ({
           {result.finding !== null && (
             <>
               <Text style={styles.smallLightText}>
-                {t("reportGeneration:farmSheet:finding")}
+                {t(SHARE_NAME[result.shareSide])}
               </Text>
-              <Text style={styles.boldText}>{result.findingText}</Text>
+              <Text style={styles.boldText}>{result.shareText}</Text>
             </>
           )}
         </View>
         <ResultChip resultClass={result.resultClass}>{result.label}</ResultChip>
       </View>
-      {coverage && (
-        <Text
-          style={[
-            styles.coverageNote,
-            coverage.kind === "incomplete"
-              ? styles.coverageNoteIncomplete
-              : styles.smallLightText,
-          ]}
-        >
-          {productionCoverageText(coverage, t, language)}
-        </Text>
-      )}
       {result.notAssessableAt !== null && (
         <Text style={[styles.coverageNote, styles.smallLightText]}>
           {t("reportGeneration:subPixel:rowNote", {
@@ -418,12 +409,57 @@ const LayerResultRow = ({
   );
 };
 
-const onlyNotAssessable = (
-  layers: { result: { resultClass: ResultClass; notAssessableAt: number | null } }[]
+const CoverageNotes = ({
+  layers,
+  productionEnd,
+  category,
+  t,
+  language,
+}: {
+  layers: ReportLayer[];
+  productionEnd: string;
+  category: LayerCategory | null;
+  t: TFunction;
+  language: string;
+}) => {
+  const coverage = categoryCoverage(
+    layers.map(({ map }) => map),
+    productionEnd,
+    category
+  );
+  if (!coverage) return null;
+  const incompleteLines = coverage.incomplete.length;
+  return (
+    <View style={styles.layerResultBlock}>
+      {categoryCoverageLines(coverage, t, language).map((line, i) => (
+        <Text
+          key={i}
+          style={[
+            styles.coverageNote,
+            i < incompleteLines
+              ? styles.coverageNoteIncomplete
+              : styles.smallLightText,
+          ]}
+        >
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+};
+
+/** The label of a farm's category result: the one the sheet's card and the summary show. */
+const categoryCellLabel = (
+  cell: CategoryCell,
+  category: LayerCategory | null,
+  t: TFunction,
+  language: string
 ) =>
-  layers
-    .filter(({ result }) => result.resultClass === "unknown")
-    .every(({ result }) => result.notAssessableAt !== null);
+  category && cell.resultClass !== "unknown"
+    ? localizedText(category.resultLabels[cell.resultClass], language)
+    : cell.notAssessable
+      ? t("reportGeneration:subPixel:category")
+      : t("territorialAnalysis:noDataShortText");
 
 export const FarmSheetPage = ({
   farm,
@@ -458,9 +494,10 @@ export const FarmSheetPage = ({
       result: resultOf(layer, farm, category, t, language),
     })),
   }));
-  const classes = results.map(({ layers }) =>
-    classifyFarmInCategory(layers.map(({ result }) => result.resultClass))
+  const cells = results.map(({ layers }) =>
+    categoryCell(layers.map(({ result }) => result))
   );
+  const classes = cells.map(({ resultClass }) => resultClass);
   const okCategories = classes.filter((c) => c === "ok").length;
 
   const geojsonData = generateGeoJsonFarmsDataWithLayerAnalysis(
@@ -489,7 +526,7 @@ export const FarmSheetPage = ({
     <Page size="A4" style={styles.contentPage}>
       <PageHeader language={language} />
       <PageTitle eyebrow={t("reportGeneration:farmSheet:eyebrow")}>
-        {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
+        {polygonTitle(farm, t)}
       </PageTitle>
 
       <View style={styles.card}>
@@ -570,7 +607,7 @@ export const FarmSheetPage = ({
         </Link>
       </View>
 
-      {plan.documents.inReport && (
+      {plan.documents.inReport && farm.documents.length > 0 && (
         <View style={[styles.card, styles.cardRow]}>
           <Text style={styles.sectionTitleText}>
             {t("reportGeneration:words:documentation")}
@@ -597,11 +634,6 @@ export const FarmSheetPage = ({
                 </Text>
               )
             )}
-            {!farm.documents.length && (
-              <Text style={styles.lightText}>
-                {t("reportGeneration:phrases:noDocumentation")}
-              </Text>
-            )}
           </View>
         </View>
       )}
@@ -620,12 +652,7 @@ export const FarmSheetPage = ({
 
       {results.map(({ category, layers }, i) => {
         const resultClass = classes[i];
-        const label =
-          category && resultClass !== "unknown"
-            ? localizedText(category.resultLabels[resultClass], language)
-            : resultClass === "unknown" && onlyNotAssessable(layers)
-              ? t("reportGeneration:subPixel:category")
-              : t("territorialAnalysis:noDataShortText");
+        const label = categoryCellLabel(cells[i], category, t, language);
         return (
           <View
             key={category?.id ?? "no-category"}
@@ -649,15 +676,17 @@ export const FarmSheetPage = ({
                 key={layer.map.id}
                 layer={layer}
                 result={result}
-                coverage={productionCoverage(
-                  layer.map.periodEnd,
-                  farm.productionPeriod.end,
-                  layer.category
-                )}
                 t={t}
                 language={language}
               />
             ))}
+            <CoverageNotes
+              layers={layers.map(({ layer }) => layer)}
+              productionEnd={farm.productionPeriod.end}
+              category={category}
+              t={t}
+              language={language}
+            />
           </View>
         );
       })}
@@ -698,7 +727,7 @@ export const MapPage = ({
     <Page size="A4" style={styles.contentPage}>
       <PageHeader language={language} />
       <PageTitle eyebrow={t("reportGeneration:mapPage:eyebrow")}>
-        {`${t("reportGeneration:words:polygon")} n°${farm.id}`}
+        {polygonTitle(farm, t)}
       </PageTitle>
       <View
         style={[
@@ -715,11 +744,6 @@ export const MapPage = ({
         <LayerResultRow
           layer={layer}
           result={result}
-          coverage={productionCoverage(
-            layer.map.periodEnd,
-            farm.productionPeriod.end,
-            layer.category
-          )}
           t={t}
           language={language}
         />
@@ -737,7 +761,11 @@ export const MapPage = ({
             cache={false}
           />
           <Text style={styles.captionText}>
-            {t("reportGeneration:mapPage:legend")}
+            {t(
+              layer.category?.polarity === "required"
+                ? "reportGeneration:mapPage:legend:required"
+                : "reportGeneration:mapPage:legend:avoid"
+            )}
           </Text>
           {satelliteBackground && (
             <>
@@ -811,6 +839,172 @@ const TableRow = ({
     ))}
   </View>
 );
+
+export const SummaryPage = ({
+  summary,
+  maps,
+  categories,
+  t,
+  language,
+  runId,
+}: {
+  summary: ReportSummary;
+  maps: MapData[];
+  categories: LayerCategory[];
+  t: TFunction;
+  language: string;
+  runId: string;
+}) => {
+  const s = (key: string, options?: Record<string, unknown>) =>
+    t(`reportGeneration:summary:${key}`, options);
+  const columns = summary.categories.map(({ categoryId }) =>
+    categoryId ? (categories.find(({ id }) => id === categoryId) ?? null) : null
+  );
+  const mapsById = (ids: number[]) =>
+    ids.flatMap((id) => maps.filter((map) => map.id === id));
+  const layerCount = (categoryId: string) =>
+    summary.categories.find((c) => c.categoryId === categoryId)?.layerIds.length ?? 0;
+  const coverageLines = summary.coverage.flatMap((entry) => {
+    const category = categoryName(
+      categories.find(({ id }) => id === entry.categoryId) ?? null,
+      t,
+      language
+    );
+    const total = layerCount(entry.categoryId);
+    return [
+      ...entry.incomplete.map((group) => ({
+        incomplete: true,
+        text: s("coverage:incomplete", {
+          category,
+          layers: coverageLayerNames(mapsById(group.layerIds), total, t, language),
+          coverageEnd: formatReportDate(group.coverageEnd, language),
+          count: group.farms,
+          total: summary.farmCount,
+        }),
+      })),
+      ...(entry.unknownLayerIds.length
+        ? [
+            {
+              incomplete: false,
+              text: s("coverage:unknown", {
+                category,
+                layers: coverageLayerNames(mapsById(entry.unknownLayerIds), total, t, language),
+              }),
+            },
+          ]
+        : []),
+    ];
+  });
+  const production = summary.production.totals.length
+    ? summary.production.totals
+        .map(({ amount, unit }) =>
+          `${formatDeclaredNumber(amount, language)} ${unit}`.trim()
+        )
+        .join(" · ")
+    : t("common:na");
+  const table = summaryTableLayout(columns.length);
+  const stats = [
+    { key: "analysed", value: summary.farmCount },
+    { key: "flagged", value: summary.counts.flagged },
+    { key: "ok", value: summary.counts.ok },
+    { key: "unknown", value: summary.counts.unknown },
+  ];
+
+  return (
+    <Page size="A4" style={styles.contentPage}>
+      <PageHeader language={language} />
+      <PageTitle eyebrow={s("eyebrow")}>{s("title")}</PageTitle>
+
+      <View style={styles.summaryStats}>
+        {stats.map(({ key, value }) => (
+          <View key={key} style={styles.summaryStat}>
+            <Text style={styles.summaryStatValue}>{String(value)}</Text>
+            <Text style={styles.smallLightText}>{s(key)}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={[styles.smallLightText, { marginBottom: 10 }]}>
+        {s("definitions")}
+      </Text>
+
+      <View style={styles.card} wrap={false}>
+        <Text style={styles.sectionTitleText}>{s("production")}</Text>
+        <Text style={styles.bodyText}>{production}</Text>
+        {summary.production.undeclared > 0 && (
+          <Text style={styles.smallLightText}>
+            {s("undeclared", { count: summary.production.undeclared })}
+          </Text>
+        )}
+      </View>
+
+      {coverageLines.length > 0 && (
+        <View style={styles.card} wrap={false}>
+          {coverageLines.map(({ incomplete, text }, i) => (
+            <Text
+              key={i}
+              style={[
+                styles.coverageNote,
+                incomplete ? styles.coverageNoteIncomplete : styles.smallLightText,
+              ]}
+            >
+              {text}
+            </Text>
+          ))}
+        </View>
+      )}
+
+      <View style={{ fontSize: table.fontSize }}>
+        <TableRow
+          header
+          widths={table.widths}
+          cells={[
+            s("columns:polygon"),
+            s("columns:producer"),
+            s("columns:production"),
+            ...columns.map((category, i) => (
+              <View key={i} style={styles.summaryCell}>
+                <CategoryDot category={category} />
+                <Text
+                  style={[styles.tableHeaderText, { fontSize: table.headerFontSize }]}
+                >
+                  {table.breakHeader(categoryName(category, t, language))}
+                </Text>
+              </View>
+            )),
+          ]}
+        />
+        {summary.rows.map((row) => (
+          <TableRow
+            key={row.farmId}
+            widths={table.widths}
+            cells={[
+              <View key="id">
+                {referenceLines(row.farmId, table.idLineLength).map((line, i) => (
+                  <Text key={i}>{line}</Text>
+                ))}
+              </View>,
+              table.breakText(row.producer ?? t("common:na")),
+              row.production
+                ? `${formatDeclaredNumber(row.production.amount, language)} ${row.production.unit}`.trim()
+                : t("common:na"),
+              ...row.cells.map((cell, i) => (
+                <ResultChip
+                  key={i}
+                  resultClass={cell.resultClass}
+                  compact={table.compactChips}
+                >
+                  {table.breakLabel(categoryCellLabel(cell, columns[i], t, language))}
+                </ResultChip>
+              )),
+            ]}
+          />
+        ))}
+      </View>
+
+      <Footer t={t} runId={runId} />
+    </Page>
+  );
+};
 
 export const MethodologyPage = ({
   groups,

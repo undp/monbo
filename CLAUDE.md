@@ -29,7 +29,7 @@ Invariants that decide what counts as a bug:
   fields (`index.json`, `categories.json`, `fields.json`, through the admin) and anonymous usage
   events: `modules/usage/` appends one JSON line per step under `USAGE_DIR`. An event carries a
   per-tab session ID, the country and counts, **never farm data, file names or IPs**. See
-  `docs/maps.md`, "Usage events". The user's result comments (`resultComments`, free text per
+  `docs/maps.md`, "Usage events". The user's justifications of the results (`resultComments`, free text per
   farm) never leave the browser except in the PDF and the Excel and GeoJSON downloads: never
   in an API request (not even the PDF's per-farm `GET /download-geojson` link) or an event.
 - **Per-farm and per-map failures are swallowed on purpose.** `value: null` (area `-1`) means
@@ -130,6 +130,11 @@ CI runs these per app (`.github/workflows/ci.yml`):
   `FONT_SIZE` or a theme variant). `config/typeScale.test.ts` fails on any other `fontSize` or
   `font:` size in `src/`, except the PDF report (`utils/report/`). Map colours live in
   `config/mapStyles.ts`.
+- Blue operates (buttons, links, fields, checks, chosen options) and green reports (progress, good
+  states, the brand). Shared colors are defined once, in `config/colors.ts` (`MONBO_COLORS`). The
+  theme gives every field its look and every control its keyboard focus ring, so a component never
+  writes an `outline`: it uses `config/focusRing.ts` (`config/focusRing.test.tsx` fails otherwise).
+  See `docs/onboarding.md` §3.3.
 - A flow page moves forward through `StepFooter` (`components/page/flow/`): one primary button,
   and a visible reason when it is off. Results tables use `FlowDataTable`. See
   `docs/onboarding.md` §2.2.

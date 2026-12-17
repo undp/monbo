@@ -95,6 +95,15 @@ describe("FlowHeader", () => {
     ).toBe("0.7");
   });
 
+  it("draws the focus ring in white, on the dark header", async () => {
+    await renderHeader("/territorial-analysis/upload-data", {
+      polygonsValidationResults: makeValidationResults({}),
+    });
+
+    const stage = screen.getByRole("button", { name: /Validación/ });
+    expect(getComputedStyle(stage).getPropertyValue("--monbo-focus-ring")).toBe("#ffffff");
+  });
+
   it("stage 1 is completed once the polygons are validated", async () => {
     await renderHeader("/territorial-analysis/upload-data", {
       polygonsValidationResults: makeValidationResults({}),

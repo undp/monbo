@@ -198,7 +198,7 @@ within the country of the admin's session.
 
 The frontend SHALL provide admin pages under `/[locale]/admin`:
 
-- a login page that asks only for the passkey;
+- a login page that asks only for the passkey (see "The login form explains its errors" in `admin-authentication`);
 - a layers list showing id, name with its alias under it, category, period, raster presence, version and enabled state, with an enable/disable control;
 - a create/edit form for the index fields and the layer's category, with en/es tabs for attributes and considerations and a rendered markdown preview of the considerations, and with no countries field; each tab labels its fields in the tab's language, and an info button next to the texts section opens an example of a filled-in layer;
 - a raster section on the edit page that guides the upload in steps (see "Raster upload in steps");
@@ -211,7 +211,7 @@ The layer form SHALL require choosing the layer's category: a new layer SHALL st
 
 The layers list and the layer editor SHALL say why a layer that is enabled is not public, and how to fix it: its category doesn't exist, is invalid in the categories file, or the file can't be read (`category_issue`); its category is disabled; an index field has an invalid type, which the operations team fixes in the index (`layer_issue: invalid_fields`); its years don't fit the category (`layer_issue: years_mismatch`); or it has no raster (`layer_issue: missing_raster`). The layers list SHALL show "—" as the version of a layer whose version can't be read, and the layer form SHALL start with an empty, required pixel size when the stored one can't be read. When an admin tries to publish a layer that one of these reasons blocks, the UI SHALL show that reason instead of a generic error.
 
-Every signed-in admin page SHALL show a sidebar at its left with the name of the country the session administers, under "Admin session"; a navigation with four items, "Layers", "Categories", "Fields" and "Usage", that marks the current one; and "Log out", at the sidebar's bottom. Logging out SHALL end the session and open the admin login. The layer, category and fields pages SHALL show the administered country in their eyebrow, "Admin · {country}", above their title; the usage page covers every country, so its eyebrow SHALL be "Admin" alone. On the admin pages the header SHALL show only the language selector and the "Methodology" link of the site navigation (`site-navigation`). It SHALL NOT show the other public links ("Home", "Analysis"), the country selector, the admin sections or the administered country. Below 900 px wide, the sidebar SHALL be hidden and the header's menu SHALL show the administered country and the four items before "Methodology", and "Log out" after it, so the admin pages fit a 390 px screen without horizontal scrolling. All UI text SHALL be translated in `en` and `es`. The admin pages SHALL NOT be linked from the public home page or header.
+Every signed-in admin page SHALL show a sidebar at its left with the name of the country the session administers, under "Admin session"; a navigation with four items, "Layers", "Categories", "Fields" and "Usage", that marks the current one; and "Log out", at the sidebar's bottom. Logging out SHALL end the session and open the admin login. The layer, category and fields pages SHALL show the administered country in their eyebrow, "Admin · {country}", above their title; the usage page covers every country, so its eyebrow SHALL be "Admin" alone. On the admin pages, the login included, the header SHALL show only the language selector and two links of the site navigation (`site-navigation`): "Back to home" ("Volver al inicio"), which opens the start page without ending the session, and "Methodology". It SHALL NOT show the public "Home" and "Analysis" links, the country selector, the admin sections or the administered country. Below 900 px wide, the sidebar SHALL be hidden and the header's menu SHALL show the administered country and the four items before "Back to home" and "Methodology", and "Log out" after them, so the admin pages fit a 390 px screen without horizontal scrolling. All UI text SHALL be translated in `en` and `es`. The admin pages SHALL NOT be linked from the public home page or header.
 
 #### Scenario: Create and publish a layer from the UI
 
@@ -286,7 +286,7 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: Minimal header
 
 - **WHEN** a logged-in CO admin opens the layers page on a wide screen
-- **THEN** the header shows only "Methodology" and the language selector, without the admin sections, "Colombia" or the country selector
+- **THEN** the header shows only "Back to home", "Methodology" and the language selector, without "Analysis", the admin sections, "Colombia" or the country selector
 
 #### Scenario: Log out from the sidebar
 
@@ -296,7 +296,7 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: Navigation on a phone
 
 - **WHEN** a logged-in CO admin opens the categories page on a 390 px wide screen and opens the header's menu
-- **THEN** there is no sidebar, the menu shows "Colombia", then "Layers", "Categories" (marked as current), "Fields", "Usage", "Methodology" and "Log out", and the page doesn't scroll horizontally
+- **THEN** there is no sidebar, the menu shows "Colombia", then "Layers", "Categories" (marked as current), "Fields", "Usage", "Back to home", "Methodology" and "Log out", and the page doesn't scroll horizontally
 
 #### Scenario: Layer editor on a phone
 
@@ -306,7 +306,12 @@ Every signed-in admin page SHALL show a sidebar at its left with the name of the
 #### Scenario: No navigation before login
 
 - **WHEN** a visitor opens the admin login page
-- **THEN** the page has no sidebar, and the header shows no "Layers", "Categories", "Usage" or "Log out" items
+- **THEN** the page has no sidebar, and the header shows "Back to home" and "Methodology", and no "Layers", "Categories", "Usage" or "Log out" items
+
+#### Scenario: Back to the start page and in again
+
+- **WHEN** a logged-in admin on `/en/admin/layers` clicks "Back to home" and then opens `/en/admin` in the same tab
+- **THEN** the start page opens in English, and the admin goes straight to the layers list, still logged in
 
 ### Requirement: Raster upload in steps
 
@@ -524,18 +529,18 @@ The admin request and response models SHALL be defined as Pydantic models in the
 
 ### Requirement: Category administration UI
 
-The admin SHALL provide a categories page at `/[locale]/admin/categories` that lists every category of the session's country (from `GET /admin/categories`), enabled or not, in the order the API returns, one under the other. Each category SHALL show its icon on its color, its name in Spanish and English, its description, what its layers mark (its polarity in words), its threshold (its own, or the global one from `GET /config` when `thresholdPercentage` is `null`), its "no findings" and "with findings" result texts as chips, its layers with how many are published, whether it is enabled, a control to enable or disable it, a pencil icon button to edit it and, except on `deforestation`, a trash icon button to delete it (the `admin-deletion` spec). `deforestation` SHALL have no delete control. On a wide screen the result texts SHALL sit beside the category's description, not under it. The page SHALL NOT list the country's layers. When the country's categories file can't be read (`readable: false`), the page SHALL show the file's errors and SHALL NOT offer to create, edit, enable, disable or delete categories; when it is readable but has rejected entries, the page SHALL show those errors and keep working.
+The admin SHALL provide a categories page at `/[locale]/admin/categories` that lists every category of the session's country (from `GET /admin/categories`), enabled or not, in the order the API returns, one under the other. Each category SHALL show its icon on its color, its name in Spanish and English, its description, what its layers mark (its polarity in words), its threshold (its own, or the global one from `GET /config` when `thresholdPercentage` is `null`), its "no findings" and "with findings" result texts as chips, its layers, whether it is enabled, a control to enable or disable it, a pencil icon button to edit it and, except on `deforestation`, a trash icon button to delete it (the `admin-deletion` spec). `deforestation` SHALL have no delete control. On a wide screen the result texts SHALL sit beside the category's description, not under it. The card SHALL name each of its layers once, the published ones apart from the hidden ones and each group with its count («2 capas publicadas: A, B · 1 capa oculta: C» / «2 published layers: A, B · 1 hidden layer: C»), and only the counts when the layers' names couldn't be loaded. The page SHALL NOT list the country's layers outside the cards. When the country's categories file can't be read (`readable: false`), the page SHALL show the file's errors and SHALL NOT offer to create, edit, enable, disable or delete categories; when it is readable but has rejected entries, the page SHALL show those errors and keep working.
 
 Creating and editing SHALL happen on a page of their own: `/[locale]/admin/categories/new` to create, and `/[locale]/admin/categories/{id}` to edit, with a way back to the categories page. An `{id}` that doesn't match `^[a-z][a-z0-9_]{0,49}$` SHALL get the not-found page; an `{id}` that is not a category of the country SHALL say so, with the way back. The editor SHALL have the name and description in Spanish and English, the icon (from the catalogue of `GET /categories`), the color, whether its layers compare two years (`temporal`), the threshold (the global one or its own, 0 to 100), the "no findings" and "with findings" texts in Spanish and English, and the polarity. The polarity SHALL be chosen explicitly: a new category SHALL start with no polarity, each option SHALL explain what counts as a finding (`avoid`: a polygon that overlaps the layer; `required`: a polygon that falls outside it), and the editor SHALL NOT save without one. When creating, the editor SHALL NOT ask for the id: it SHALL say that the API makes it from the Spanish name and that it is permanent. When editing, the editor SHALL show the id, not editable. Once saved, the editor SHALL go back to the categories page, which shows the saved category.
 
 The editor SHALL show a preview of the category chip and of a "no findings" and a "with findings" result chip, each with its example polygon. On a wide screen the preview SHALL sit beside the form and stay in view while the form scrolls. The examples SHALL be classified with the same classification the analysis uses, so the preview SHALL change with the polarity and the threshold: with `avoid` the polygon with findings is one that overlaps the layer, with `required` one that falls outside it. "No findings" chips SHALL use the theme's success color and "with findings" chips red, whatever the category color.
 
-The page and the editor SHALL explain the API's rules before the admin acts, naming the layers involved and how to proceed:
+The page and the editor SHALL explain the API's rules before the admin acts, naming the layers involved and how to proceed. A card SHALL name them only in its list of layers: its explanations SHALL say what to do without repeating the names. A card with such an explanation, and the editor beside the polarity's, SHALL offer one link «Ir a capas» / «Go to layers» to the country's layers page. When the editor has unsaved changes, that link SHALL open a modal that says they will be lost, with «Seguir editando» / «Keep editing», which keeps them, and «Salir sin guardar» / «Leave without saving», which goes to the layers page:
 
-- a category with published layers SHALL NOT offer to be enabled or disabled, and SHALL say to hide those layers first;
-- the polarity of a category with published layers SHALL NOT be editable, with the same explanation;
+- a category with published layers SHALL NOT offer to be enabled or disabled, and SHALL say to hide its published layers first;
+- the polarity of a category with published layers SHALL NOT be editable; the editor SHALL name those layers, say that with another polarity a farm with findings could come out without them, and the other way round, and say to hide those layers in the layers page and come back;
 - `temporal` SHALL NOT be editable while the category has any layer.
-- a category with any layer, published or hidden, SHALL NOT offer to be deleted: its trash icon SHALL be off-limits, and the card SHALL say, as visible text, which layers use it and to move them to another category or delete them first.
+- a category with any layer, published or hidden, SHALL NOT offer to be deleted: its trash icon SHALL be off-limits, and the card SHALL say, as visible text, to move its layers to another category or delete them first.
 
 The trash icon SHALL open the shared confirmation modal, which SHALL name the category, say that its id stays reserved and that this can't be undone. Confirming SHALL call `DELETE /admin/categories/{id}`; on success the page SHALL show the list the API returns, without the category, and say that it was deleted. When the API answers 404 (deleted in another tab), the page SHALL load the categories again.
 
@@ -574,7 +579,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Preview follows the polarity
 
 - **WHEN** an admin chooses `avoid` and then `required` in the editor
-- **THEN** the preview's polygon with findings changes from one that overlaps the layer to one that falls outside it, and the "with findings" chip keeps showing the finding and the "with findings" text
+- **THEN** the preview's polygon with findings changes from one that overlaps the layer to one that falls outside it, and the "with findings" chip changes from the finding to the share inside the layer, with the "with findings" text
 
 #### Scenario: The API makes the id
 
@@ -584,7 +589,12 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Category with published layers
 
 - **WHEN** CO's `deforestation` has the published layer "IDEAM 2020-2023" and an admin looks at its card and opens its editor
-- **THEN** its enable control is locked, the polarity can't be changed, and both say to hide "IDEAM 2020-2023" first, while the threshold, texts, icon and color can still be edited
+- **THEN** its enable control is locked, the card names "IDEAM 2020-2023" once, as published, and says to hide the published layers, the polarity can't be changed and the editor says to hide "IDEAM 2020-2023" and that a farm's findings could come out the other way round, and both offer «Go to layers», while the threshold, texts, icon and color can still be edited
+
+#### Scenario: Go to layers with unsaved changes
+
+- **WHEN** an admin changes a text of `deforestation`, which has published layers, and chooses «Go to layers» without saving
+- **THEN** a modal says the changes will be lost, «Keep editing» closes it with the text as typed, and «Leave without saving» opens the layers page
 
 #### Scenario: Temporal locked by any layer
 
@@ -614,7 +624,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: A category with layers can't be deleted
 
 - **WHEN** CO's `wetlands` has the hidden layer "Humedales 2020" and a CO admin looks at its card
-- **THEN** its trash icon is off-limits and the card says that "Humedales 2020" uses it and must be moved or deleted first
+- **THEN** its trash icon is off-limits, and the card names "Humedales 2020" once, as hidden, says to move its layers to another category or delete them, and offers «Go to layers»
 
 #### Scenario: Deforestation has no trash icon
 
@@ -796,7 +806,8 @@ finding.
 
 Under the grid the preview SHALL show the example farm's finding as a percentage, worked from the
 share of the farm on 1-pixels (for `required`, 100% minus it), and the result chip of that
-finding. The chip SHALL come from the same classification the analysis uses, with the form's
+finding, which for `required` shows the share inside the layer ("<share> dentro" / "<share> inside"),
+as the app does. The chip SHALL come from the same classification the analysis uses, with the form's
 threshold (its own when valid, otherwise the global one), so it changes with the threshold. The
 percentages SHALL be the true shares of the drawn farm's area, not illustrative numbers.
 

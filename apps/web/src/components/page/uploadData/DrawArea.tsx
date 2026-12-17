@@ -33,10 +33,6 @@ export const DrawArea: React.FC<{ disabled?: boolean; onClick: () => void }> = (
         textAlign: "center",
         transition: "border-color .15s",
         "&:hover": { borderColor: FLOW_COLORS.blue },
-        "&.Mui-focusVisible": {
-          outline: `2px solid ${FLOW_COLORS.blue}`,
-          outlineOffset: 2,
-        },
       }}
     >
       <Box

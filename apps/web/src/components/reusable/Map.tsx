@@ -21,6 +21,7 @@ import { isEqual } from "lodash";
 import { Box, IconButton } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { haloOptions, shapeOptions } from "@/config/mapStyles";
 
 import AddIcon from "@mui/icons-material/Add";
@@ -148,13 +149,14 @@ const CONTROL_ICON = {
   height: 36,
   color: FLOW_COLORS.ink2,
   "&:hover": { backgroundColor: FLOW_COLORS.blue25, color: FLOW_COLORS.blue },
+  "&.Mui-focusVisible": FOCUS_RING_INSET,
 } as const;
 const CONTROL = { ...CONTROL_CARD, ...CONTROL_ICON } as const;
 
 interface CustomMapControlsProps {
   objects: (PolygonObject | CircleObject)[];
 }
-const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
+export const CustomMapControls: React.FC<CustomMapControlsProps> = ({ objects }) => {
   const { t } = useTranslation();
   const map = useMap();
 

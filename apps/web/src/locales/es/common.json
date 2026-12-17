@@ -19,7 +19,8 @@
       "usage": "Uso",
       "navigation": "Administración",
       "session": "Sesión de administración",
-      "logout": "Cerrar sesión"
+      "logout": "Cerrar sesión",
+      "backHome": "Volver al inicio"
     },
     "navigation": "Navegación principal",
     "menu": "Abrir el menú de navegación",
@@ -87,6 +88,9 @@
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"
   },
   "parseFileError": {
+    "emptyFile": "El archivo está vacío",
+    "emptyFirstSheet": "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel",
+    "unreadableFile": "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña",
     "mandatoryDataMissing": "Falta dato obligatorio ({{header}}) en la fila {{row}}",
     "invalidCoordinatesFormat": "Formato de coordenadas inválido en la fila {{row}}",
     "invalidGeometryType": "Tipo de geometría inválido en la fila {{row}}",
@@ -341,11 +345,13 @@
   "layerResults": {
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % hallazgo",
+    "insideHeader": "{{- name}} — % dentro de la capa",
     "resultHeader": "{{- name}} — Resultado",
+    "insideShare": "{{share}} dentro",
     "notAssessable": "No evaluable a {{size}} m",
     "findingOfArea": "{{finding}} del área",
     "sheetName": "Análisis territorial",
-    "commentHeader": "Comentario"
+    "commentHeader": "Justificación"
   },
   "dataTable": {
     "search": "Buscar",

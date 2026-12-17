@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMapResults } from "@/test/factories";
 import { renderLanding } from "@/test/renderLanding";
 import { LandingStart } from "./LandingStart";
@@ -20,6 +20,8 @@ const pills = () =>
 const pill = (name: string) => screen.getByRole("button", { name });
 const startButton = () => screen.getByRole("button", { name: /^Empezar/ });
 
+const dialog = () => screen.queryByRole("dialog");
+
 describe("LandingStart", () => {
   it("shows one pill per available country, by name, with its silhouette", async () => {
     await renderLanding(<LandingStart onStart={vi.fn()} />, { selectedCountry: "CO" });
@@ -34,19 +36,24 @@ describe("LandingStart", () => {
     }
   });
 
-  it("selects Colombia when the user arrives without a country", async () => {
+  it("selects no country when the user arrives without one", async () => {
     await renderLanding(<LandingStart onStart={vi.fn()} />);
 
-    expect(pill("Colombia").getAttribute("aria-pressed")).toBe("true");
-    expect(startButton().textContent).toBe("Empezar en Colombia");
+    for (const button of pills()) {
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+    }
+    expect(startButton().textContent).toBe("Empezar");
+    expect(startButton().hasAttribute("disabled")).toBe(false);
   });
 
-  it("selects the first country when Colombia has no layers", async () => {
+  it("selects no country either when only one is available", async () => {
     await renderLanding(<LandingStart onStart={vi.fn()} />, {
-      context: { availableCountries: ["EC", "CR"] },
+      context: { availableCountries: ["CR"] },
     });
 
-    expect(pill("Costa Rica").getAttribute("aria-pressed")).toBe("true");
+    expect(pill("Costa Rica").getAttribute("aria-pressed")).toBe("false");
+    expect(startButton().textContent).toBe("Empezar");
+    expect(startButton().hasAttribute("disabled")).toBe(false);
   });
 
   it("changes the country and the button's label", async () => {
@@ -150,5 +157,80 @@ describe("LandingStart", () => {
     });
 
     expect(screen.getByRole("button", { name: "Start in Costa Rica" })).toBeTruthy();
+  });
+
+  describe("country explanation", () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    beforeEach(() => {
+      scrollIntoView.mockClear();
+      Element.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    const open = (options: Parameters<typeof renderLanding>[1] = {}) =>
+      renderLanding(<LandingStart onStart={vi.fn()} />, {
+        ...options,
+        context: { countryPromptOpen: true, ...options.context },
+      });
+
+    it("explains that the country comes first, with one button and no countries", async () => {
+      await open();
+
+      const modal = within(await screen.findByRole("dialog"));
+      expect(modal.getByText("Primero elige el país de producción")).toBeTruthy();
+      expect(
+        modal.getByText(/Elígelo en «¿Dónde produces\?», en esta página\./)
+      ).toBeTruthy();
+      expect(
+        modal.getAllByRole("button").filter((b) => b.textContent === "Entendido")
+      ).toHaveLength(1);
+      for (const country of ["Colombia", "Costa Rica", "Ecuador"]) {
+        expect(modal.queryByText(country)).toBeNull();
+      }
+    });
+
+    it("speaks English", async () => {
+      await open({ locale: "en" });
+
+      const modal = within(await screen.findByRole("dialog"));
+      expect(modal.getByText("Choose your country of production first")).toBeTruthy();
+      expect(modal.getByRole("button", { name: "Got it" })).toBeTruthy();
+    });
+
+    it("is not shown over a chosen country", async () => {
+      await open({ selectedCountry: "CO" });
+
+      expect(dialog()).toBeNull();
+    });
+
+    it.each([
+      ["Entendido", () => fireEvent.click(screen.getByRole("button", { name: "Entendido" }))],
+      ["Escape", () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })],
+    ])("closes with %s, shows the bar and focuses the first pill", async (_name, close) => {
+      await open();
+      await screen.findByRole("dialog");
+
+      close();
+
+      await waitFor(() => expect(dialog()).toBeNull());
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        screen.getByRole("group", { name: "¿Dónde produces?" }).parentElement
+      );
+      expect(document.activeElement).toBe(pill("Colombia"));
+    });
+
+    it("closes without countries and without an error", async () => {
+      await open({ context: { availableCountries: [] } });
+      await screen.findByRole("dialog");
+
+      fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+
+      await waitFor(() => expect(dialog()).toBeNull());
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    });
   });
 });

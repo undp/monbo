@@ -13,9 +13,17 @@ const fields = defaultFields as UploadField[];
 describe("useCountryFileDownload", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("is loading without a country", async () => {
+  it("has no country once the tab has been read", async () => {
     const { result } = await renderHookWithData(() =>
       useCountryFileDownload("template")
+    );
+    expect(result.current.status).toBe("noCountry");
+  });
+
+  it("is still loading before the country has been read", async () => {
+    const { result } = await renderHookWithData(
+      () => useCountryFileDownload("template"),
+      { context: makeDataContext({ countryHydrated: false }) }
     );
     expect(result.current.status).toBe("loading");
   });

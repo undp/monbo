@@ -52,6 +52,8 @@ export const makeDataContext = (
   selectedCountry: null,
   setSelectedCountry: vi.fn(),
   countryHydrated: true,
+  countryPromptOpen: false,
+  setCountryPromptOpen: vi.fn(),
   uploadSources: [],
   setUploadSources: vi.fn(),
   uploadSourcesRevision: 0,

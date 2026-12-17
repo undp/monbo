@@ -12,10 +12,12 @@ import {
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkDirective from "remark-directive";
+import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
 import { isWebUrl } from "@/utils/layerCatalog";
 import remarkDocumentationBlocks from "@/utils/remarkDocumentationBlocks";
 import { alpha } from "@mui/material/styles";
+import { FONT_SIZE } from "@/config/typeScale";
 import { PageEyebrow } from "@/components/page/flow/PageEyebrow";
 import {
   FLOW_COLORS,
@@ -27,7 +29,8 @@ import {
 // and "More detail" blocks, and the layers' considerations. No raw HTML: without
 // rehype-raw, react-markdown shows an HTML tag as text.
 
-const REMARK_PLUGINS = [remarkDirective, remarkDocumentationBlocks];
+// remark-gfm adds tables to the page's own sections only.
+const REMARK_PLUGINS = [remarkGfm, remarkDirective, remarkDocumentationBlocks];
 
 /** A section's "In short" box (`:::summary`). */
 const SummaryBox: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -145,6 +148,38 @@ const markdownComponents: Components = {
   li: ({ children }) => (
     <Box component="li" sx={{ mb: 1 }}>
       {children}
+    </Box>
+  ),
+  table: ({ children }) => (
+    <Box
+      sx={{
+        border: `1px solid ${FLOW_COLORS.line}`,
+        borderRadius: "12px",
+        overflowX: "auto",
+        mb: 2,
+      }}
+    >
+      <Box
+        component="table"
+        sx={{
+          width: "100%",
+          borderCollapse: "collapse",
+          fontSize: FONT_SIZE.sm,
+          lineHeight: 1.5,
+          color: FLOW_COLORS.ink2,
+          "& th, & td": {
+            px: { xs: 1, sm: 2 },
+            py: 1.25,
+            textAlign: "left",
+            verticalAlign: "top",
+          },
+          "& th": { backgroundColor: FLOW_COLORS.blue25, color: FLOW_COLORS.ink },
+          "& td": { borderTop: `1px solid ${FLOW_COLORS.line}` },
+          "& td:first-of-type": { fontWeight: 600, color: FLOW_COLORS.ink },
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   ),
   // Fenced blocks hold the formulas: plain text, set apart.

@@ -88,8 +88,8 @@
     "status"
   ],
   "resultCommentHeaders": {
-    "es": "Comentario",
-    "en": "Comment"
+    "es": "Justificación",
+    "en": "Justification"
   },
   "validationExportHeaders": {
     "result": [

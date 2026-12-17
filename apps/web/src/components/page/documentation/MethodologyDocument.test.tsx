@@ -249,6 +249,81 @@ describe("MethodologyDocument", () => {
   });
 });
 
+describe("MethodologyDocument categories", () => {
+  it.each([
+    ["es", "el porcentaje que se muestra es siempre la parte dentro de la capa, con observaciones o sin ellas", "una parcela toda dentro muestra 100%, no 0%, y la del ejemplo, 30%"],
+    ["en", "the percentage shown is always the part inside the layer, with findings or without them", "a farm entirely inside shows 100%, not 0%, and the one in the example, 30%"],
+  ] as const)(
+    "says that what is allowed always shows the part inside (%s)",
+    async (locale, shown, example) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      fireEvent.click(
+        within(document.getElementById("categories")!).getByRole("button", {
+          name: /^(Más detalle|More detail): (la misma parcela|the same farm)/,
+        })
+      );
+      const categories = (document.getElementById("categories")?.textContent ?? "")
+        .replace(/\s+/g, " ");
+      expect(categories.toLowerCase()).toContain(shown.toLowerCase());
+      expect(categories).toContain(example);
+      expect(categories).not.toMatch(/la parte fuera|the part outside/);
+    }
+  );
+});
+
+describe("MethodologyDocument polarity table", () => {
+  it.each([
+    [
+      "es",
+      ["La categoría marca…", "Lo que se debe evitar", "Lo permitido"],
+      ["Qué es una observación", "La parte de la parcela dentro de la capa", "La parte de la parcela fuera de la capa"],
+      "la observación es el 20% que queda fuera",
+    ],
+    [
+      "en",
+      ["The category marks…", "What to avoid", "What is allowed"],
+      ["What a finding is", "The part of the farm inside the layer", "The part of the farm outside the layer"],
+      "the finding is the 20% that falls outside",
+    ],
+  ] as const)("compares both polarities, with an example below (%s)", async (locale, headers, finding, example) => {
+    await renderDocument(locale, {}, await readDocumentation(locale));
+
+    const categories = document.getElementById("categories")!;
+    const table = within(categories).getByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual(headers);
+    const rows = within(table).getAllByRole("row");
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toContainEqual(finding);
+    expect(table.closest(".MuiAccordion-root")).toBeNull();
+
+    const paragraph = within(categories).getByText(
+      (_, element) =>
+        element?.classList.contains("MuiTypography-body1") === true &&
+        (element.textContent ?? "").includes(example)
+    );
+    expect(paragraph.closest(".MuiAccordion-root")).toBeNull();
+    expect(table.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("MethodologyDocument percentages", () => {
+  it.each([
+    ["es", "0% y < 0,1% indican que nada, o casi nada, de la parcela está dentro"],
+    ["en", "0% and < 0.1% mean that nothing, or almost nothing, of the farm is inside"],
+  ] as const)(
+    "says what a zero means for what is allowed (%s)",
+    async (locale, meaning) => {
+      await renderDocument(locale, {}, await readDocumentation(locale));
+      const calculation = document.getElementById("calculation")!;
+      fireEvent.click(
+        within(calculation).getByRole("button", {
+          name: /^(Más detalle: cómo se escriben|More detail: how the percentages)/,
+        })
+      );
+      expect((calculation.textContent ?? "").replace(/\s+/g, " ")).toContain(meaning);
+    }
+  );
+});
+
 describe("MethodologyDocument layers by country", () => {
   it("shows a tab per country, sorted by name, with its silhouette", async () => {
     await renderDocument();
@@ -313,6 +388,33 @@ describe("MethodologyDocument layers by country", () => {
       within(block).getByText(/Fuera de la frontera agrícola · fuera de la capa: más de 10%/)
     ).toBeTruthy();
   });
+
+  it.each([
+    ["es", "dentro de la capa: 0%", "dentro de la capa: más de 0%", "fuera de la capa: 0%", "fuera de la capa: más de 0%"],
+    ["en", "inside the layer: 0%", "inside the layer: above 0%", "outside the layer: 0%", "outside the layer: above 0%"],
+  ] as const)(
+    "doesn't speak of less than 0% with a threshold of 0 (%s)",
+    async (locale, avoidOk, avoidFlagged, requiredOk, requiredFlagged) => {
+      vi.mocked(getLayerCategories).mockResolvedValue([
+        { ...protectedAreas, thresholdPercentage: 0 },
+        { ...frontier, thresholdPercentage: 0 },
+      ]);
+      await renderDocument(locale);
+
+      const rulesOf = async (category: LayerCategory) => {
+        const block = await within(layersSection()).findByRole("region", {
+          name: category.name[locale],
+        });
+        return (["ok", "flagged"] as const).map((result) => {
+          const resultLabel = category.resultLabels[result][locale];
+          const chip = within(block).getByText((text) => text.startsWith(`${resultLabel} ·`));
+          return chip.textContent!.slice(`${resultLabel} · `.length);
+        });
+      };
+      expect(await rulesOf(protectedAreas)).toEqual([avoidOk, avoidFlagged]);
+      expect(await rulesOf(frontier)).toEqual([requiredOk, requiredFlagged]);
+    }
+  );
 
   it("explains each category's polarity, threshold and results", async () => {
     await renderDocument();
@@ -439,6 +541,18 @@ describe("MethodologyDocument scope and limits", () => {
     const considerations = await within(limitsSection()).findByText(/No distingue plantaciones/);
     expect(considerations.querySelector("b")).toBeNull();
     expect(within(limitsSection()).getByText("javascript:alert(1)").tagName).toBe("SPAN");
+  });
+
+  it("leaves a table's bars and tildes in a layer's considerations as text", async () => {
+    vi.mocked(getMaps).mockResolvedValue([
+      makeMap({ id: 2, name: "MAATE", country: "CO", considerations: "| Año | Valor |\n| --- | --- |\n| 2020 | ~10~ |" }),
+    ]);
+    await renderDocument();
+    fireEvent.click(await within(limitsSection()).findByRole("button", { name: /MAATE/ }));
+
+    const considerations = await within(limitsSection()).findByText(/\| 2020 \| ~10~ \|/);
+    expect(considerations.querySelector("table, del")).toBeNull();
+    expect(within(limitsSection()).queryByRole("table")).toBeNull();
   });
 
   it("links only the web addresses of a layer's considerations", async () => {

@@ -6,7 +6,10 @@
     "subtitle": "Ingresa la clave de administración para gestionar las capas y categorías de tu país.",
     "passkeyLabel": "Clave de administración",
     "submit": "Ingresar",
+    "show": "Mostrar clave",
+    "hide": "Ocultar clave",
     "errors": {
+      "required": "Ingresa la clave.",
       "invalid": "La clave no es correcta.",
       "tooManyAttempts": "Demasiados intentos fallidos. Vuelve a intentarlo en {{minutes}} minutos.",
       "notEnabled": "La administración de capas no está habilitada en este servidor.",
@@ -99,21 +102,28 @@
       "temporal": "Compara dos años",
       "ok": "Sin observaciones",
       "flagged": "Con observaciones",
-      "layers_one": "{{count}} capa",
-      "layers_other": "{{count}} capas",
-      "published_one": "{{count}} publicada",
-      "published_other": "{{count}} publicadas",
+      "publishedLayers_one": "{{count}} capa publicada",
+      "publishedLayers_other": "{{count}} capas publicadas",
+      "hiddenLayers_one": "{{count}} capa oculta",
+      "hiddenLayers_other": "{{count}} capas ocultas",
       "noLayers": "Todavía no tiene capas."
     },
     "polarity": {
       "avoid": "Marca lo que se debe evitar: la parte de una parcela sobre píxeles 1 es una observación.",
       "required": "Marca lo permitido: la parte de una parcela sobre píxeles 0 es una observación."
     },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "description": "Si vas a Capas ahora, se pierden los cambios que hiciste en esta categoría.",
+      "stay": "Seguir editando",
+      "leave": "Salir sin guardar"
+    },
     "locks": {
-      "enabled": "Tiene capas publicadas ({{layers}}). Ocúltalas para habilitar o deshabilitar la categoría.",
-      "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): sus resultados se leerían al revés. Ocúltalas primero.",
+      "enabled": "Oculta las capas publicadas para habilitar o deshabilitar esta categoría.",
+      "polarity": "No se puede cambiar mientras haya capas publicadas ({{layers}}): una parcela que hoy sale con observaciones podría salir sin ellas, y al revés. Oculta esas capas en Capas y vuelve a esta página.",
       "temporal": "No se puede cambiar porque la categoría tiene capas ({{layers}}): sus años dejarían de coincidir con ella.",
-      "delete": "La usan capas ({{layers}}). Muévelas a otra categoría o elimínalas para poder eliminarla.",
+      "delete": "Para eliminarla, mueve sus capas a otra categoría o elimínalas.",
+      "goToLayers": "Ir a capas",
       "unreadable": "El archivo de categorías no se puede leer.",
       "layerCount_one": "{{count}} capa",
       "layerCount_other": "{{count}} capas"
@@ -289,6 +299,8 @@
         "custom": "Propio"
       },
       "key": "Clave: {{key}}",
+      "alwaysEnabled": "Siempre activo",
+      "optional": "Opcional",
       "enabled": "Activo",
       "required": "Obligatorio",
       "inReport": "En el reporte",
@@ -643,7 +655,12 @@
       "title": "Tendencia semanal",
       "sessions": "Sesiones",
       "analyses": "Análisis",
-      "reportsDownloaded": "Reportes descargados"
+      "reportsDownloaded": "Reportes descargados",
+      "definitions": {
+        "sessions": "Pestañas del navegador que usaron Monbo esa semana. La misma persona en dos pestañas cuenta dos veces.",
+        "analyses": "Análisis territoriales que terminaron bien. Una sesión puede hacer varios, así que puede haber más análisis que sesiones.",
+        "reportsDownloaded": "Descargas de reportes, en un PDF o en un ZIP. Cada descarga cuenta una vez."
+      }
     },
     "notConfigured": "Las métricas de uso no están configuradas en este servidor.",
     "loadError": "No se pudieron cargar las cifras de uso.",

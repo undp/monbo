@@ -411,9 +411,29 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       "en"
     );
     expect(data.features[0].properties).toMatchObject({
-      "Agricultural frontier · UPRA — % finding": "18%",
+      "Agricultural frontier · UPRA — % inside the layer": "82%",
       "Agricultural frontier · UPRA — Result": "Outside the agricultural frontier",
     });
+  });
+
+  it("writes the part inside a required layer, whatever the result", async () => {
+    const data = generateGeoJsonFarmsDataWithLayerAnalysis(
+      [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      [makeMapResults(5, { F01: 1, F02: 0.82 })],
+      [makeMap({ id: 5, alias: "UPRA", categoryId: "agricultural_frontier" })],
+      categories,
+      await tFor("es"),
+      "es"
+    );
+    const property = (key: string) => data.features.map((f) => f.properties[key]);
+    expect(property("Frontera agrícola · UPRA — % dentro de la capa")).toEqual([
+      "100%",
+      "82%",
+    ]);
+    expect(property("Frontera agrícola · UPRA — Resultado")).toEqual([
+      "Dentro de la frontera agrícola",
+      "Fuera de la frontera agrícola",
+    ]);
   });
 
   it("adds the comment, under its localized name, only to the farm that has one", async () => {
@@ -430,17 +450,17 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       );
     const commented = await build("en", { F01: "Acta reservada" });
     expect(commented.features[0].properties).toMatchObject({
-      Comment: "Acta reservada",
+      Justification: "Acta reservada",
     });
-    expect(commented.features[1].properties).not.toHaveProperty("Comment");
+    expect(commented.features[1].properties).not.toHaveProperty("Justification");
     const spanish = await build("es", { F02: "Acta reservada" });
     expect(spanish.features[1].properties).toMatchObject({
-      Comentario: "Acta reservada",
+      Justificación: "Acta reservada",
     });
-    expect(spanish.features[0].properties).not.toHaveProperty("Comentario");
+    expect(spanish.features[0].properties).not.toHaveProperty("Justificación");
     const plain = await build("en");
     plain.features.forEach(({ properties }) =>
-      expect(properties).not.toHaveProperty("Comment")
+      expect(properties).not.toHaveProperty("Justification")
     );
   });
 
@@ -455,7 +475,7 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       null,
       {}
     );
-    expect(data.features[0].properties).not.toHaveProperty("Comment");
+    expect(data.features[0].properties).not.toHaveProperty("Justification");
   });
 
   it("says No data for a layer whose category is unknown", async () => {

@@ -28,7 +28,6 @@ import {
   TextField as TextFieldName,
   unitChoiceOf,
 } from "./ManualFarmModalForm";
-import { FIELD } from "@/components/reusable/inputs/fieldStyles";
 import { EYEBROW } from "./manualFarmStyles";
 import { ManualFarmForm } from "./useManualFarmForm";
 
@@ -84,8 +83,6 @@ export const ManualFarmFields: React.FC<{
       {...extra}
       // Every label sits above its field, as the date's does
       slotProps={{ ...extra?.slotProps, inputLabel: { shrink: true } }}
-      // A field's own sx adds to the shared look (MUI's array form)
-      sx={[FIELD, ...(Array.isArray(extra?.sx) ? extra.sx : [extra?.sx])]}
     />
   );
   const decimal = { slotProps: { htmlInput: { inputMode: "decimal" } } } as const;
@@ -120,7 +117,6 @@ export const ManualFarmFields: React.FC<{
                 }
                 size="small"
                 fullWidth
-                sx={FIELD}
               />
               <TextField
                 label={t("manualFarm:fields:documentUrl", { number: index + 1 })}
@@ -133,7 +129,6 @@ export const ManualFarmFields: React.FC<{
                 size="small"
                 fullWidth
                 slotProps={{ htmlInput: { inputMode: "url" } }}
-                sx={FIELD}
               />
             </Box>
             <IconButton
@@ -216,7 +211,6 @@ export const ManualFarmFields: React.FC<{
                 size="small"
                 fullWidth
                 slotProps={{ inputLabel: { shrink: true } }}
-                sx={FIELD}
               />
             )}
           </React.Fragment>
@@ -242,7 +236,6 @@ export const ManualFarmFields: React.FC<{
                   htmlInput: params.inputProps,
                   inputLabel: { ...params.InputLabelProps, shrink: true },
                 }}
-                sx={FIELD}
               />
             )}
             size="small"
@@ -278,7 +271,6 @@ export const ManualFarmFields: React.FC<{
         size="small"
         fullWidth
         slotProps={{ htmlInput: input, inputLabel: { shrink: true } }}
-        sx={FIELD}
       />
     );
   };

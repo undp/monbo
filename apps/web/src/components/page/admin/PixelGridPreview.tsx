@@ -163,7 +163,7 @@ export const PixelGridPreview: React.FC<Props> = ({ category }) => {
       </Text>
       {result.resultClass === "flagged" ? (
         <Box>
-          <ResultChip kind="flagged">{`${result.findingText} · ${result.label}`}</ResultChip>
+          <ResultChip kind="flagged">{`${result.shareLabel} · ${result.label}`}</ResultChip>
         </Box>
       ) : (
         <Box>

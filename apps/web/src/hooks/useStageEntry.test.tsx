@@ -5,20 +5,41 @@ import { router } from "@/test/navigation";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { useStageEntry } from "./useStageEntry";
 
-const withFarms = makeDataContext({ farmsData: [makeFarm()] });
+const withCountry = makeDataContext({ selectedCountry: "CO" });
+const withFarms = makeDataContext({ selectedCountry: "CO", farmsData: [makeFarm()] });
 
 describe("useStageEntry", () => {
   it.each([
     [1, "/polygons-validation/upload-data"],
     [2, "/territorial-analysis/upload-data"],
   ] as const)("opens stage %s's upload page without farms", async (stage, path) => {
-    const { result } = await renderHookWithData(() => useStageEntry(stage));
+    const { result } = await renderHookWithData(() => useStageEntry(stage), {
+      context: withCountry,
+    });
 
     act(() => result.current.enter());
 
     expect(router.push).toHaveBeenCalledWith(path);
     expect(result.current.modal.isOpen).toBe(false);
   });
+
+  it.each([1, 2] as const)(
+    "asks for a country first at stage %s, with or without farms",
+    async (stage) => {
+      for (const farmsData of [null, [makeFarm()]]) {
+        const context = makeDataContext({ farmsData });
+        const { result } = await renderHookWithData(() => useStageEntry(stage), {
+          context,
+        });
+
+        act(() => result.current.enter());
+
+        expect(context.setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(result.current.modal.isOpen).toBe(false);
+        expect(router.push).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it("asks first when farms are loaded", async () => {
     const { result } = await renderHookWithData(() => useStageEntry(1), {
@@ -73,6 +94,7 @@ describe("useStageEntry", () => {
   it("can't continue into the validation after a direct analysis", async () => {
     const { result } = await renderHookWithData(() => useStageEntry(1), {
       context: makeDataContext({
+        selectedCountry: "CO",
         farmsData: [makeFarm()],
         territorialAnalysisResults: [makeMapResults(1, {})],
       }),
@@ -84,6 +106,7 @@ describe("useStageEntry", () => {
   it("can't continue into the analysis with only a validation", async () => {
     const { result } = await renderHookWithData(() => useStageEntry(2), {
       context: makeDataContext({
+        selectedCountry: "CO",
         farmsData: [makeFarm()],
         polygonsValidationResults: makeValidationResults({}),
       }),

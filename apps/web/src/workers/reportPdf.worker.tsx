@@ -6,6 +6,7 @@ import i18nConfig from "@/i18nConfig";
 import { setRuntimeConfig } from "@/config/runtime";
 import {
   ReportDocument,
+  SummaryDocument,
   registerReportFonts,
   type ReportImage,
 } from "@/utils/report";
@@ -19,6 +20,7 @@ import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { UploadField } from "@/interfaces/UploadField";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { ResultComments } from "@/utils/resultComments";
+import { reportSummary, type ReportSummary } from "@/utils/reportSummary";
 import type { LayerImageBlob } from "@/utils/layerImages";
 import type {
   ReportPdfMessage,
@@ -106,6 +108,27 @@ const renderDocument = (params: {
     />
   ).toBlob();
 
+const renderSummary = (params: {
+  summary: ReportSummary;
+  maps: MapData[];
+  categories: LayerCategory[];
+  t: TFunction;
+  locale: Locale;
+  run: AnalysisRun;
+}) =>
+  pdf(
+    <SummaryDocument
+      summary={params.summary}
+      maps={params.maps}
+      categories={params.categories}
+      t={params.t}
+      language={params.locale}
+      run={params.run}
+    />
+  ).toBlob();
+
+const summaryFileName = (t: TFunction) => t("reportGeneration:summary:fileName");
+
 const zipComment = (run: AnalysisRun) => `Monbo analysis ${run.id}`;
 
 const zipFileName = (farm: FarmData) => `report_farm_${farm.id}.pdf`;
@@ -138,6 +161,23 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
     for (const farm of request.farms) {
       zip.file(zipFileName(farm), await document([farm]));
     }
+    if (request.farms.length > 1)
+      zip.file(
+        summaryFileName(t),
+        await renderSummary({
+          summary: reportSummary(
+            request.farms,
+            request.results,
+            request.maps,
+            request.categories
+          ),
+          maps: request.maps,
+          categories: request.categories,
+          t,
+          locale,
+          run: request.run,
+        })
+      );
     return zip.generateAsync({ type: "blob", comment: zipComment(request.run) });
   });
 };
@@ -156,6 +196,7 @@ interface ZipJob {
   uploadFields: UploadField[] | null;
   comments: ResultComments;
   run: AnalysisRun;
+  summary: ReportSummary | null;
   added: number;
 }
 const zipJobs = new Map<number, ZipJob>();
@@ -179,6 +220,7 @@ const runZipCommand = async (
       uploadFields: command.uploadFields,
       comments: command.comments,
       run: command.run,
+      summary: command.summary,
       added: 0,
     });
     return { added: 0 };
@@ -192,6 +234,18 @@ const runZipCommand = async (
   if (!state) throw new Error(`Unknown or cancelled ZIP job ${job}`);
   if (command.op === "finish") {
     zipJobs.delete(job);
+    if (state.summary)
+      state.zip.file(
+        summaryFileName(state.t),
+        await renderSummary({
+          summary: state.summary,
+          maps: state.maps,
+          categories: state.categories,
+          t: state.t,
+          locale: state.locale,
+          run: state.run,
+        })
+      );
     // STORE: the PDFs are already compressed (DCT images, Flate text).
     return {
       blob: await state.zip.generateAsync({

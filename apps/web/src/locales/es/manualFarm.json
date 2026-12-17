@@ -20,7 +20,7 @@
     "title": "Cómo dibujar la parcela",
     "alt": "Animación: se hace clic en el mapa satelital para marcar cada vértice de la parcela, luego en «Cerrar polígono», y se arrastra un vértice para ajustar el borde. Después se agrega una segunda parte al lado.",
     "steps": {
-      "1": "Escribe la latitud y longitud de la parcela y presiona «Ir», o mueve el mapa hasta ella.",
+      "1": "Presiona «Mi ubicación» si estás en la parcela, escribe su latitud y longitud y presiona «Ir», o mueve el mapa hasta ella.",
       "2": "Haz clic en el mapa para marcar cada vértice del borde de la parcela. Si conoces sus coordenadas, escríbelas y presiona «Agregar punto».",
       "3": "Presiona «Cerrar polígono», o haz clic en el primer vértice.",
       "4": "Para ajustar el borde, arrastra un vértice; para borrarlo, haz clic derecho sobre él.",
@@ -70,6 +70,13 @@
   "notEditable": {
     "format": "Esta parcela no tiene coordenadas GeoJSON: dibújala de nuevo para cambiar su geometría.",
     "invalid": "No se pudo leer la geometría de esta parcela: dibújala de nuevo."
+  },
+  "myLocation": {
+    "button": "Mi ubicación",
+    "locating": "Buscando tu ubicación… Si el navegador te pide permiso, acéptalo: se usa solo para centrar el mapa. Monbo no la recibe ni la guarda.",
+    "found": "Estás cerca de la marca azul (precisión ± {{accuracy}}). La marca no es parte de la parcela: dibújala sobre la imagen.",
+    "denied": "El navegador no tiene permiso para usar tu ubicación. Actívalo en la configuración del navegador o del teléfono y prueba de nuevo, o mueve el mapa hasta tu parcela.",
+    "unavailable": "No pudimos obtener tu ubicación. Prueba de nuevo al aire libre, o mueve el mapa hasta tu parcela."
   },
   "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la parcela.",
   "openRing": "Cierra o descarta la parte para agregar la parcela.",

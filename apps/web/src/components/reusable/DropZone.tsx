@@ -145,7 +145,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
       {...getRootProps()}
       sx={{
         flexGrow: 1,
-        border: "1px dashed #03689E",
+        border: `1px dashed ${FLOW_COLORS.blue}`,
         backgroundColor: "#3463761A",
         display: "flex",
         justifyContent: "center",

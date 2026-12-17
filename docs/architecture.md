@@ -282,7 +282,7 @@ drawn farms); with one it removes it at once.
 
 Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
 Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
-no Origen column, since the block names the file (the results keep Origen). It marks
+no origin column, since the block names the file, and neither has the results table. It marks
 each row that has problems of its own with an icon in its ID cell and a tint: the
 warning icon and background when the row only lacks mandatory data, the error ones
 otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
@@ -290,6 +290,26 @@ text colour. The icon's tooltip
 lists the row's problems, and it is focusable, with an accessible name that says the
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
+
+**The user's position.** The drawing map's "Mi ubicación" button asks the browser for
+the position once per press, never when the modal opens (`useMyLocation.ts` in
+`components/page/uploadData/manualFarm/`). The position only moves the map and draws a
+blue mark with its accuracy circle, which lets clicks through:
+
+- **It is never farm data.** It adds no vertex, places no point and fills in no field:
+  a GPS error of 10 m per vertex distorts a small farm and changes its percentage.
+- **Monbo doesn't receive it.** It lives in the modal's state, so closing the modal
+  forgets it; no API call or usage event carries it. Google gets the map area on
+  screen, now centred on the position, as when the user moves the map there by hand.
+  The text shown while searching promises this in both languages, so a change that
+  sends or stores the position changes that text too.
+- **The map frames the accuracy circle**, at least 300 m across, instead of using a
+  fixed zoom: a computer's position can be off by kilometres.
+- **There are two time limits.** The browser gives up after 15 seconds (`timeout`), but
+  that doesn't count the time its permission prompt is open, and some browsers never
+  answer when the prompt is ignored. So after 30 seconds (`GIVE_UP_AFTER`) the app shows
+  the "no position" message and the button works again. A late answer to the last press
+  still moves the map; an answer to an earlier press is ignored.
 
 **Production dates.** A farm has a production date and, only for a range, an end
 date: the templates' optional "Fecha fin producción" / "Production end date" column,
@@ -349,7 +369,7 @@ date or an end before the start. It returns `FarmData.productionPeriod` as
 `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
 `utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
-The sheet and the map pages also compare `productionPeriod.end` with each temporal
+The sheet and the summary page also compare `productionPeriod.end` with each temporal
 layer's `periodEnd`, as days read from the text and never through `Date`
 (`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
 
@@ -465,26 +485,27 @@ through `GET /download-geojson`:
   enabled field in the country's template columns. See "In the exports" in
   `docs/maps.md`.
 
-**Result comments in the downloads.** The comment a user writes on a polygon's stage 2
-results (`resultComments`, see `docs/onboarding.md` §2.2, step 5) goes with the results
-when they leave Monbo, headed "Comentario" / "Comment" in the user's language
-(`common:layerResults:commentHeader`):
+**Justifications in the downloads.** The justification a user writes on a polygon's
+stage 2 results (`resultComments` in the code, see `docs/onboarding.md` §2.2, step 5)
+goes with the results when they leave Monbo, headed "Justificación" / "Justification" in
+the user's language (`common:layerResults:commentHeader`):
 
 - **Stage 2 Excel** (`step2-results.xlsx`, `buildLayerSheets` in `utils/resultsExport.ts`):
   one last column, after the template's and the results' columns, empty for a farm
-  without a comment. It is there only when at least one exported farm has a comment, so
-  an export without comments is unchanged. An upload reads only the template's columns,
-  so the file still uploads as a farms file and the comments are not read back: the
-  field admin never gives a custom field a key or label equal to the comment header
+  without a justification. It is there only when at least one exported farm has one, so
+  an export without justifications is unchanged. An upload reads only the template's
+  columns, so the file still uploads as a farms file and the justifications are not read
+  back: the field admin never gives a custom field a label equal to the column's header
   (see "Managing fields in the admin" in `docs/maps.md`).
 - **Stage 2 and report GeoJSON** (`step2-results.geojson`, `report.geojson`,
   `generateGeoJsonFarmsDataWithLayerAnalysis` in `utils/geojson.ts`): one more property
-  on each feature whose farm has a comment, after the layer results; a feature without
+  on each feature whose farm has a justification, after the layer results; a feature without
   one has no such property. For the same reason, a re-upload doesn't read it back.
-- **Never in** stage 1's downloads (comments are written after the analysis) nor in the
-  per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`: that
-  link sends the farm to the API inside a URL, and comments never reach the API. The
-  sheet prints the comment itself (`utils/report.test.tsx` guards the link).
+- **Never in** stage 1's downloads (justifications are written after the analysis) nor in
+  the per-farm GeoJSON that each PDF farm sheet links through `GET /download-geojson`:
+  that link sends the farm to the API inside a URL, and justifications never reach the
+  API. The sheet prints the justification itself (`utils/report.test.tsx` guards the
+  link).
 
 ## A farm's declared country
 
@@ -649,8 +670,13 @@ the tiles that cover a farm are read from the share, not the whole file.
   under its centre, so a loss pixel's edges are drawn where the raster puts them.
 - At low zoom it reads the coarsest of the COG's overviews whose pixel is still
   finer than a tile pixel, instead of the full resolution.
-- It paints the loss pixels red on a transparent PNG. A tile outside the raster is
-  an empty PNG.
+- It paints the layer's `1` pixels on a transparent PNG: **green** when the layer's
+  category is enabled and marks what is allowed (polarity `required`, such as an
+  agricultural frontier), **red** in any other case, also when the category is
+  disabled or doesn't resolve. The color comes from the stored category
+  (`category_polarity`, an internal tag `LayersRoot` sets on each layer and no
+  response carries), never from the request, and changes neither which pixels are
+  painted nor the ratio. A tile outside the raster is an empty PNG.
 - The rasters stay open between requests, shared with the report images (see
   below).
 
@@ -660,14 +686,17 @@ Resampling twice drew the loss pixels up to one pixel (about 13 m around a test 
 in Ecuador) away from where they are.
 
 Tiles are cached by the browser for a day. The frontend adds the layer's `version`
-to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
+to the URL (`?v=<version>`), so a new raster isn't hidden behind cached tiles. For a
+layer of a `required` category it also adds `&p=required`, so a browser that cached the
+layer's red tiles asks for the green ones. The API ignores both: they only change the
+cache key.
 
 ### 4. Report images
 
 `POST /layer_analysis/generate-image` (feature, layer id, country, and for a point
 `pointRadiusMeters`) draws the raster around a farm on top of a Google Maps satellite image (Static Maps API, with
 the API's key and signature secret), for the PDF report. The farm is drawn last, so
-its outline stays visible over the loss. It returns a 640×420 JPEG (quality 85, no
+its outline stays visible over the layer. It returns a 640×420 JPEG (quality 85, no
 chroma subsampling), the aspect ratio of the map box on the PDF's map pages, which
 the report embeds as is.
 
@@ -677,14 +706,16 @@ the report embeds as is.
   a 400, a value out of range a 422; a polygon ignores it.
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
-  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its red share is
+  (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its painted share is
   an approximation of the ratio `/layer_analysis/analyze` computes from the native pixels.
 - **One satellite call per farm.** The satellite image depends only on the farm's
   center and zoom, not on the layer, so the API caches it in memory: bounded (256
   images), for 10 minutes, and shared by concurrent requests. A report's images for
   several layers make one Google call per farm. Failed calls aren't cached.
 - **The loss is drawn as on the map tiles.** It is reprojected in one step onto the
-  image's grid (the satellite image's), with `render_loss_mask`.
+  image's grid (the satellite image's), with `render_loss_mask`. It takes the same
+  color as the tiles, green or red by the layer's category (`MapColors.ALLOWED` and
+  `MapColors.DEFORESTATION`), and the caption under each of the PDF's maps names it.
 - **Rasters stay open.** The rasters, and the overviews read so far, are kept open
   between requests for the tiles and the report images (an LRU of 16,
   keyed by the versioned filename and checked against the file's mtime and size, so
@@ -699,6 +730,10 @@ The PDF itself is rendered by the frontend in a Web Worker (see
 1000 farm pages) is a ZIP with one PDF per farm, whose images are requested farm by
 farm while it's built: for 1000 farms × 5 layers, about 5000 requests over a few
 minutes, from one browser.
+
+The report page renders its preview on its own when it opens, so **every visit to it
+requests images**, not only the visits that download: one per farm and layer with a
+result, or only the first farm's for a large report.
 
 ### Raster versions and concurrency
 
@@ -781,12 +816,22 @@ sequenceDiagram
 
 In the frontend:
 
+- the login form shows an error where it can be fixed. An empty passkey (checked
+  without calling the API) or a rejected one (401, or 422 when it is too long) shows
+  under the field, which takes the focus. Too many attempts (429), an admin that isn't
+  enabled (404), an origin that isn't allowed (403) or no answer shows as an alert above
+  the button, because the problem isn't what was typed;
+- the passkey can be shown while typing. It is hidden again when the form is sent, so
+  the browser doesn't keep it as form history, and the field asks for no spell check, so
+  a shown passkey doesn't reach a spelling service. It is never stored or logged;
 - the token lives in `sessionStorage` (closing the tab signs out), and it is checked
   again with `GET /admin/session` when the page loads;
 - any 401 goes back to the login;
 - a sidebar on every signed-in page shows the administered country, the sections
   (Layers, Categories, Fields, Usage) and "Log out"; below 900 px they move into the
-  header's menu. The header itself shows only "Methodology" and the language.
+  header's menu. On every admin page, the login included, the header itself shows only
+  "Back to home", "Methodology" and the language. "Back to home" opens the start page
+  without ending the session.
 
 ### What an admin can touch
 
@@ -848,12 +893,13 @@ label, so reusing it would make old data read as a new item. Upload fields
 The `admin-deletion` spec states the convention. In the admin, deletion is a trash
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
 (`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
-categories and layers pages, which all delete. An off icon says why as visible text,
-except a published layer's trash and an upload field's pencil, which say why in their
-tooltip and as their accessible description (the `disabledReason` of
+categories and layers pages, which all delete. An off icon says why, or what to
+do, as visible text, except a published layer's trash and an upload field's pencil,
+which say why in their tooltip and as their accessible description (the `disabledReason` of
 `AdminIconButtons.tsx`). The fields page goes further: no row shows a lock reason as
-text, and its locked switches carry the reason the same way (see "Managing fields in
-the admin" in `docs/maps.md`).
+text, and its locked switches carry the reason the same way. A core field has no
+switches: its row says its fixed state as text (see "Managing fields in the admin" in
+`docs/maps.md`).
 
 Writes to the share hold one process-wide lock. Each file is written to a temporary
 name and renamed into place, retrying when the SMB mount refuses the rename because

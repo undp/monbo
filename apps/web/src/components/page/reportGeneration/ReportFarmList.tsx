@@ -49,7 +49,7 @@ const CategoryResultIcon: React.FC<{ result: FarmCategoryResult }> = ({ result }
   // "GFW" / "3,42 %", "TMF" / "Libre de deforestación", "IDEAM" / "Sin dato"
   const rows = layers.map(({ layer, value, scale }) => {
     const reading = layerResult(value, category, t, i18n.language, scale);
-    const text = reading.resultClass === "flagged" ? reading.findingText : reading.label;
+    const text = reading.resultClass === "flagged" ? reading.shareLabel : reading.label;
     return { key: layer.id, label: layerLabel(layer, "short"), text };
   });
   const findings = rows.map(({ label, text }) => `${label} ${text}`);

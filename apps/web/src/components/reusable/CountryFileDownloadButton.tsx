@@ -1,8 +1,10 @@
 "use client";
 
 import { Box, type SxProps, type Theme } from "@mui/material";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { FONT_SIZE } from "@/config/typeScale";
+import { DataContext } from "@/context/DataContext";
 import { useCountryFileDownload } from "@/hooks/useCountryFileDownload";
 import { getCountryName } from "@/utils/countries";
 import type { CountryFile } from "@/utils/countryFiles";
@@ -18,7 +20,8 @@ interface Props {
 
 /**
  * Downloads one of the selected country's generated files. Disabled while the
- * country's fields load, and, with a message, when they could not be loaded.
+ * country's fields load, and, with a message, when they could not be loaded. Without a
+ * country it stays enabled and a click explains that the country comes first.
  */
 export const CountryFileDownloadButton: React.FC<Props> = ({
   file,
@@ -29,6 +32,7 @@ export const CountryFileDownloadButton: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { status, country, download } = useCountryFileDownload(file);
+  const { setCountryPromptOpen } = useContext(DataContext);
   const countryName = country
     ? (getCountryName(country, i18n.language === "en" ? "en" : "es") ?? country)
     : "";
@@ -38,9 +42,11 @@ export const CountryFileDownloadButton: React.FC<Props> = ({
       <Box
         component="button"
         type="button"
-        disabled={status !== "ready"}
+        disabled={status !== "ready" && status !== "noCountry"}
         aria-busy={status === "loading"}
-        onClick={() => void download()}
+        onClick={() =>
+          status === "noCountry" ? setCountryPromptOpen(true) : void download()
+        }
         sx={[
           {
             padding: 0,

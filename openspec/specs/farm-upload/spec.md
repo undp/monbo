@@ -121,7 +121,9 @@ The step SHALL show the four ways to add farms side by side, as methods to choos
 3. a geo file plus an Excel joined by ID;
 4. drawing on the map.
 
-Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time, the Excel template first. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
+On a phone (a page under 600 px wide) drawing on the map SHALL come first and the other three SHALL follow it in the same order: no method SHALL be hidden.
+
+Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time: until the user chooses one, the first one shown, which is the Excel template, or drawing on the map on a phone. A method the user chose SHALL stay selected when the page's width changes. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
 
 A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
@@ -184,6 +186,16 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 
 - **WHEN** the user opens the upload step
 - **THEN** "Plantilla Excel" has a blue border, a blue tint and a check, and the other three methods are white with a neutral border and their usual colors
+
+#### Scenario: On a phone
+
+- **WHEN** the user opens the upload step on a 390 px wide screen
+- **THEN** "Dibujar en el mapa" is the first method and the selected one, the panel shows its steps and "Abrir mapa", and "Plantilla Excel", "Archivo geográfico" and "Archivo geográfico + Excel" follow it
+
+#### Scenario: A chosen method survives a rotation
+
+- **WHEN** the user chooses "Archivo geográfico" on a phone and turns it, so the page is 844 px wide
+- **THEN** "Archivo geográfico" is still the selected method
 
 ### Requirement: Option 3 has its own Excel template
 
@@ -420,17 +432,17 @@ When the farms of a source can't be read, or the upload is rejected, the errors 
 - the upload method: `excel`, `geoFile`, `geoFileWithExcel` or `manual`;
 - the file's name, null for a manual farm. A geo file joined to an Excel SHALL name the geo file.
 
-The web SHALL send each farm's origin. It SHALL show it as Origen in the results: the file's name, or "Dibujo" for a manual farm. The upload list SHALL NOT show it as a column: each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
+The web SHALL send each farm's origin. Neither the upload list nor the validation results SHALL show it as a column: in the upload list, each farm's file names its block. The API SHALL NOT store the origin or write it to the usage events. A file name longer than 255 characters SHALL be rejected with a 422, like any other body that breaks the model.
 
 #### Scenario: The origin comes back from the parser
 
 - **WHEN** the web sends a farm with `origin` `{"method": "geoFile", "fileName": "fincas.kml"}`
-- **THEN** `/farms/parse` returns that farm with the same `origin`, and its Origen in the results reads "fincas.kml"
+- **THEN** `/farms/parse` returns that farm with the same `origin`
 
 #### Scenario: A client that doesn't send it
 
 - **WHEN** a farm is sent without `origin`
-- **THEN** it is parsed as before, with `origin` null, and its Origen shows "—"
+- **THEN** it is parsed as before, with `origin` null
 
 #### Scenario: The upload list
 
@@ -1027,7 +1039,7 @@ SHALL be exposed to assistive technology as a radio group named by the section's
 tienes tus polígonos o puntos?"), each method a radio button checked when it is the selected one.
 Only the selected method SHALL be in the page's tab order. With the focus on a method, the right
 and down arrow keys SHALL select and focus the next method, and the left and up arrow keys the
-previous one, wrapping from the last to the first and back. Clicking a method or pressing Space on
+previous one, in the order the methods are shown, wrapping from the last to the first and back. Clicking a method or pressing Space on
 it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 #### Scenario: Assistive technology
@@ -1050,6 +1062,11 @@ it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 - **WHEN** the user tabs into the methods
 - **THEN** the focus lands on the selected method, and the next Tab leaves the group
+
+#### Scenario: Arrow keys on a phone
+
+- **WHEN** the page is 390 px wide, the focus is on "Dibujar en el mapa" and the user presses the right arrow
+- **THEN** "Plantilla Excel" is selected and focused
 
 ### Requirement: A drop shows what it added
 
@@ -1187,4 +1204,43 @@ All texts SHALL be in `es` and `en`.
 
 - **WHEN** the page is in English and the user drops `farms.xlsx` without coordinates on method 1
 - **THEN** the line reads "farms.xlsx has no coordinates." with the button "Use it in “Geo file + Excel”", and the notice reads "farms.xlsx has no coordinates"
+
+### Requirement: An Excel that can't be read says why
+
+When an Excel can't be opened (damaged, cut short or protected with a password), the step SHALL list
+it with the error "No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin
+contraseña" / "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a
+password". When none of its sheets has any text, the step SHALL list it with "El archivo está vacío" /
+"The file is empty". When its first sheet, the only one read, has no text but another sheet does, the
+step SHALL list it with "La primera hoja está vacía. Pon tus parcelas en la primera hoja del Excel" /
+"The first sheet is empty. Put your farms in the Excel's first sheet". In every case the file SHALL add no farms, SHALL NOT be uploadable, SHALL
+NOT be taken for an Excel without coordinates, and the step SHALL stop showing it as being read. An
+Excel attached to a geo file SHALL give the same errors on the geo file's block, which SHALL keep its
+geometries and still let the user change or remove the Excel.
+
+#### Scenario: A damaged Excel
+
+- **WHEN** the user drops on method 1 an .xlsx cut in half
+- **THEN** it is listed with the error that the file could not be read, and the step no longer says
+  "Leyendo…"
+
+#### Scenario: A blank Excel
+
+- **WHEN** the user drops an Excel with nothing written in it, or a 0-byte .xlsx
+- **THEN** it is listed with "El archivo está vacío", and no farm is added
+
+#### Scenario: The farms are on the second sheet
+
+- **WHEN** the user drops an Excel whose first sheet is blank and whose second sheet has the farms
+- **THEN** it is listed with the error that the first sheet is empty, and no farm is added
+
+#### Scenario: A damaged Excel next to a geo file
+
+- **WHEN** the user attaches a damaged Excel to a listed GeoJSON
+- **THEN** the GeoJSON's block shows the error, and attaching a valid Excel instead clears it
+
+#### Scenario: A template without farms
+
+- **WHEN** the user drops the template with its header rows and no farm
+- **THEN** it isn't reported as empty nor as unreadable
 

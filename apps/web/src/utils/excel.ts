@@ -8,6 +8,7 @@ import {
   isAmbiguousNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
+import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -248,15 +249,20 @@ export const readExcel = async (file: File): Promise<XLSX.WorkBook> => {
   const reader = new FileReader();
   return new Promise((resolve, reject) => {
     reader.onload = (event) => {
-      const binaryStr = event.target?.result;
-      const workbook = XLSX.read(binaryStr, {
-        type: "binary",
-        cellDates: true,
-        raw: true, // To prevent type conversion
-        cellText: true, // To get raw text values
-      });
+      // This runs in an event, outside the promise: an exception must be passed on
+      try {
+        const binaryStr = event.target?.result;
+        const workbook = XLSX.read(binaryStr, {
+          type: "binary",
+          cellDates: true,
+          raw: true, // To prevent type conversion
+          cellText: true, // To get raw text values
+        });
 
-      resolve(workbook);
+        resolve(workbook);
+      } catch (error) {
+        reject(error);
+      }
     };
     reader.onerror = (event) => {
       reject(event);
@@ -444,10 +450,10 @@ export interface SheetData {
  * This function:
  * - Creates a new Excel workbook using ExcelJS
  * - For each sheet:
- *   - Sets consistent column widths (30 for first 20 columns)
+ *   - Gives every column the same width (37)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
- *   - Makes first two rows bold
+ *   - Styles every cell in Monbo's Excel look
  * - Configures text wrapping and vertical alignment for all cells
  * - Adjusts row heights based on content (taller for wrapped text)
  *
@@ -466,12 +472,13 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
   Object.entries(data).forEach(([sheetName, sheetData]) => {
     const worksheet = workbook.addWorksheet(sheetName);
 
-    // Set column widths for first 20 columns
-    worksheet.columns = Array(20)
-      .fill(null)
-      .map(() => ({
-        width: 30,
-      }));
+    // The widest row: rows 1 and 3 are shorter than row 2 when the download adds
+    // a column per layer.
+    const width = sheetData.rows.reduce(
+      (wide, row) => Math.max(wide, row.length),
+      0
+    );
+    worksheet.columns = Array.from({ length: width }, () => ({ width: 37 }));
 
     // Add rows
     sheetData.rows.forEach((row, idx) => {
@@ -507,21 +514,17 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
       });
     }
 
-    // Apply bold formatting AFTER all rows are created and merged
-    // This ensures it doesn't get overwritten by any other operations
-    for (let rowIndex = 1; rowIndex <= 2; rowIndex++) {
-      const row = worksheet.getRow(rowIndex);
-      row.eachCell({ includeEmpty: true }, (cell) => {
-        // Create a completely new font object
-        cell.font = {
-          bold: true,
-          name: "Calibri",
-          size: 12,
-          color: { argb: "000000" },
-        };
-      });
-      row.commit();
-    }
+    // The look goes on AFTER the rows are created and merged, so no other operation
+    // overwrites it. It spans the widest row, so the short rows' last cells get it too.
+    sheetData.rows.forEach((_, idx) => {
+      for (let col = 1; col <= width; col++) {
+        styleSheetCell(worksheet.getCell(idx + 1, col), idx + 1);
+      }
+      if (idx < TEMPLATE_ROW_HEIGHTS.length) {
+        worksheet.getRow(idx + 1).height = TEMPLATE_ROW_HEIGHTS[idx];
+      }
+      worksheet.getRow(idx + 1).commit();
+    });
   });
 
   // Write to buffer and download
@@ -744,6 +747,19 @@ export const validateRows = ({
 export const validateData = (params: ValidateDataParams): string[] =>
   validateRows(params).flat();
 
+/** No sheet of the Excel has text in any cell. */
+export class EmptyExcelError extends Error {}
+
+/** The first sheet, the only one read, has no text, but another one does. */
+export class EmptyFirstSheetError extends Error {}
+
+const isBlankSheet = (sheet: XLSX.WorkSheet): boolean =>
+  !sheet["!ref"] ||
+  Object.entries(sheet).every(
+    ([address, cell]) =>
+      address.startsWith("!") || String(cell?.v ?? "").trim() === ""
+  );
+
 // SheetJS numbers rows from 0 and the template's example is its row 3.
 const EXAMPLE_ROW_NUM = 2;
 
@@ -790,7 +806,7 @@ const parseExcelData = (
     header: 1,
   });
 
-  const headers = headersData[1] as string[];
+  const headers = (headersData[1] ?? []) as string[];
 
   // Get all data
   const dataSheet = removeFirstNRow(worksheet, 1);
@@ -819,7 +835,7 @@ const disabledColumns = (fields: readonly UploadField[] | null): Set<string> =>
     )
   );
 
-interface LoadExcelFileReturn {
+export interface LoadExcelFileReturn {
   data: MappedData[];
   errorMessages: string[];
   /** What is wrong with each row of `data`, in the same order */
@@ -834,7 +850,7 @@ interface LoadExcelFileReturn {
   notices: string[];
 }
 
-interface LoadExcelFileOptions {
+export interface LoadExcelFileOptions {
   /** The selected country's upload fields; null when they couldn't be loaded, and
    * then only the core columns are required and no custom column is read. */
   fields?: readonly UploadField[] | null;
@@ -878,6 +894,10 @@ interface LoadExcelFileOptions {
  * - Validates mandatory fields of every row and returns any validation errors,
  *   by row
  *
+ * @throws {EmptyExcelError} If every sheet is blank
+ * @throws {EmptyFirstSheetError} If the first sheet is blank and another isn't
+ * @throws {Error} If the file can't be opened as an Excel
+ *
  * @example
  * const result = await loadExcelFileFarmsData(file, t, 'en', 'CO');
  * if (result.errorMessages.length > 0) {
@@ -900,6 +920,11 @@ export const loadExcelFileFarmsData = async (
 ): Promise<LoadExcelFileReturn> => {
   const excel = await readExcel(file);
   const worksheet = getSheetDataById(excel, 0);
+  if (isBlankSheet(worksheet)) {
+    throw Object.values(excel.Sheets).every(isBlankSheet)
+      ? new EmptyExcelError("Every sheet is empty")
+      : new EmptyFirstSheetError("The first sheet is empty");
+  }
   const { data, headers, rowNumbers, exampleRow } = parseExcelData(worksheet);
 
   // Create a mapping from Excel header to our internal key

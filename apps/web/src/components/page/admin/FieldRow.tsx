@@ -93,6 +93,7 @@ export const FieldRow: React.FC<Props> = ({
   const { t, i18n } = useTranslation();
   const language = adminLanguage(i18n.language);
   const name = localizedText(field.label, language);
+  const fixed = field.kind === "core";
   return (
     <Box
       component="article"
@@ -167,30 +168,44 @@ export const FieldRow: React.FC<Props> = ({
             )}
           </Box>
         </Box>
-        <FieldSwitch
-          checked={field.enabled}
-          lock={locks.enabled}
-          busy={busy}
-          onChange={onToggleEnabled}
-          label={t("admin:fields:row:enabled")}
-          ariaLabel={t("admin:fields:row:enabledLabel", { name, ...AS_TEXT })}
-        />
-        <FieldSwitch
-          checked={field.required}
-          lock={locks.required}
-          busy={busy}
-          onChange={onToggleRequired}
-          label={t("admin:fields:row:required")}
-          ariaLabel={t("admin:fields:row:requiredLabel", { name, ...AS_TEXT })}
-        />
-        <FieldSwitch
-          checked={field.inReport}
-          lock={locks.inReport}
-          busy={busy}
-          onChange={onToggleInReport}
-          label={t("admin:fields:row:inReport")}
-          ariaLabel={t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })}
-        />
+        {fixed ? (
+          <Box component="span" sx={{ fontSize: 14, color: FLOW_COLORS.muted }}>
+            {[
+              t("admin:fields:row:alwaysEnabled"),
+              field.required ? t("admin:fields:row:required") : t("admin:fields:row:optional"),
+              field.inReport ? t("admin:fields:row:inReport") : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Box>
+        ) : (
+          <>
+            <FieldSwitch
+              checked={field.enabled}
+              lock={locks.enabled}
+              busy={busy}
+              onChange={onToggleEnabled}
+              label={t("admin:fields:row:enabled")}
+              ariaLabel={t("admin:fields:row:enabledLabel", { name, ...AS_TEXT })}
+            />
+            <FieldSwitch
+              checked={field.required}
+              lock={locks.required}
+              busy={busy}
+              onChange={onToggleRequired}
+              label={t("admin:fields:row:required")}
+              ariaLabel={t("admin:fields:row:requiredLabel", { name, ...AS_TEXT })}
+            />
+            <FieldSwitch
+              checked={field.inReport}
+              lock={locks.inReport}
+              busy={busy}
+              onChange={onToggleInReport}
+              label={t("admin:fields:row:inReport")}
+              ariaLabel={t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })}
+            />
+          </>
+        )}
         <Box sx={{ display: "flex", width: 80, flex: "none" }}>
           <EditIconButton
             name={name}

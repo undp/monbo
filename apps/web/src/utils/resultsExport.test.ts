@@ -1,5 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { MONBO_COLORS } from "@/config/colors";
+import { argb } from "@/utils/excelLook";
 import geoReservedNames from "@/test/fixtures/geoReservedNames.json";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -481,22 +484,23 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
         es: [
           "Deforestación · GFW — % hallazgo",
           "Deforestación · GFW — Resultado",
-          "Frontera agrícola · UPRA — % hallazgo",
+          "Frontera agrícola · UPRA — % dentro de la capa",
           "Frontera agrícola · UPRA — Resultado",
         ],
         en: [
           "Deforestation · GFW — % finding",
           "Deforestation · GFW — Result",
-          "Agricultural frontier · UPRA — % finding",
+          "Agricultural frontier · UPRA — % inside the layer",
           "Agricultural frontier · UPRA — Result",
         ],
       }[locale]
     );
-    // The finding is a number in percent, the same in both languages
+    // The finding of an avoid layer and the part inside a required one are numbers in
+    // percent, the same in both languages
     expect(results(firstFarm)).toEqual(
       {
-        es: [10, "Con deforestación", 18, "Fuera de la frontera agrícola"],
-        en: [10, "With deforestation", 18, "Outside the agricultural frontier"],
+        es: [10, "Con deforestación", 82, "Fuera de la frontera agrícola"],
+        en: [10, "With deforestation", 82, "Outside the agricultural frontier"],
       }[locale]
     );
     const sheet = workbook.Sheets[sheetName];
@@ -508,10 +512,10 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     );
   });
 
-  it("ends the headers with Comment and each farm's row with its comment", async () => {
+  it("ends the headers with Justification and each farm's row with its comment", async () => {
     const sheets = await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta reservada" } });
     const [, headers, , first, second] = Object.values(sheets)[0].rows;
-    expect(headers[headers.length - 1]).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers[headers.length - 1]).toBe({ es: "Justificación", en: "Justification" }[locale]);
     expect(first[first.length - 1]).toBe("Acta reservada");
     expect(second[second.length - 1]).toBe("");
     expect(first).toHaveLength(headers.length);
@@ -524,7 +528,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(plain[1]).toHaveLength(TEMPLATE_COLUMNS.length + 4);
   });
 
-  it("adds no Comment column for a farm whose ID is an inherited property name", async () => {
+  it("adds no Justification column for a farm whose ID is an inherited property name", async () => {
     const { t } = await createTestI18n(locale);
     const farm = { ...FARMS[0], id: "constructor" };
     const farmResults = [{ farmId: "constructor", value: 0.1 }];
@@ -540,7 +544,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
         {}
       )
     )[0].rows;
-    expect(headers).not.toContain({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers).not.toContain({ es: "Justificación", en: "Justification" }[locale]);
   });
 
   it("uploads the export with comments again with every farm", async () => {
@@ -804,7 +808,7 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
     const templateWidth = TEMPLATE_COLUMNS.length + 1;
     expect(headers).toHaveLength(templateWidth + 4 + 1);
     expect(headers[2]).toBe(CERT_RFA.label[locale]);
-    expect(headers.at(-1)).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers.at(-1)).toBe({ es: "Justificación", en: "Justification" }[locale]);
     expect(firstFarm.at(-1)).toBe("Acta reservada");
     expect(secondFarm.at(-1)).toBe("");
 
@@ -873,17 +877,17 @@ describe("the validation export's own headers", () => {
 });
 
 describe("a custom field labelled like the results comment", () => {
-  // The key the field admin makes for «Comentarios»: `comentario` is reserved.
-  const COMENTARIOS = makeCustomField({
-    id: "comentar_2",
-    label: { es: "Comentarios", en: "Comments" },
+  // The key the field admin makes for «Justificaciones».
+  const JUSTIFICACIONES = makeCustomField({
+    id: "justificac",
+    label: { es: "Justificaciones", en: "Justifications" },
   });
 
   it("uploads the Spanish export again with the field's value, not the comment", async () => {
-    const fields = insertAfter("producer", COMENTARIOS);
+    const fields = insertAfter("producer", JUSTIFICACIONES);
     const farms = FARMS.map((farm) => ({
       ...farm,
-      attributes: { comentar_2: "Lote norte" },
+      attributes: { justificac: "Lote norte" },
     }));
     const sheets = await layerSheets("es", {
       fields,
@@ -899,7 +903,7 @@ describe("a custom field labelled like the results comment", () => {
     expect(result.errorMessages).toEqual([]);
     expect(result.fileErrors).toEqual([]);
     expect(result.data.map(({ attributes }) => attributes)).toEqual(
-      farms.map(() => ({ comentar_2: "Lote norte" }))
+      farms.map(() => ({ justificac: "Lote norte" }))
     );
   });
 });
@@ -938,5 +942,93 @@ describe("number and date custom fields across languages", () => {
       peso: 1234.5,
       fecha: "2024-03-15",
     });
+  });
+});
+
+const readStyled = async (sheet: SheetData) => {
+  const blob = await generateExcel({ Sheet: sheet });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await blob.arrayBuffer());
+  return workbook.worksheets[0];
+};
+
+const fillOf = (cell: ExcelJS.Cell) =>
+  (cell.fill as ExcelJS.FillPattern | undefined)?.fgColor?.argb;
+
+describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
+  const columnOf = (sheet: SheetData, header: string) =>
+    sheet.rows[1].findIndex((cell) => cell === header) + 1;
+
+  it("styles rows 1 to 3 like the template, across the widest row", async () => {
+    const data = Object.values(await layerSheets(locale))[0];
+    const sheet = await readStyled(data);
+    const width = data.rows[1].length;
+    for (let col = 1; col <= width; col++) {
+      expect(fillOf(sheet.getCell(1, col)), `row 1, column ${col}`).toBe(
+        argb(MONBO_COLORS.blue)
+      );
+      expect(fillOf(sheet.getCell(2, col))).toBe(argb(MONBO_COLORS.blueTint));
+      expect(sheet.getCell(2, col).font).toMatchObject({
+        bold: true,
+        color: { argb: argb(MONBO_COLORS.ink) },
+      });
+      expect(fillOf(sheet.getCell(3, col)), `row 3, column ${col}`).toBe(
+        argb(MONBO_COLORS.pageBackground)
+      );
+    }
+  });
+
+  it("gives the 21st column and later the same width as the first", async () => {
+    const headers = Array.from({ length: 27 }, (_, idx) => `Columna ${idx + 1}`);
+    const sheet = await readStyled({ rows: [[], headers, []], merges: [] });
+    for (let col = 1; col <= headers.length; col++) {
+      expect(sheet.getColumn(col).width, `column ${col}`).toBe(37);
+    }
+  });
+
+  it("keeps row 1 blue over the columns only a download has", async () => {
+    const data = Object.values(
+      await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta" } })
+    )[0];
+    const sheet = await readStyled(data);
+    const last = data.rows[1].length;
+    for (let col = TEMPLATE_COLUMNS.length + 1; col <= last; col++) {
+      expect(fillOf(sheet.getCell(1, col))).toBe(argb(MONBO_COLORS.blue));
+    }
+    const validation = (await validationSheets(locale))[
+      VALIDATION_SHEETS[locale].inconsistent
+    ];
+    const styled = await readStyled(validation);
+    for (let col = TEMPLATE_COLUMNS.length + 1; col <= validation.rows[1].length; col++) {
+      expect(fillOf(styled.getCell(1, col))).toBe(argb(MONBO_COLORS.blue));
+    }
+  });
+
+  it("borders each farm's row, up to the last farm and not below", async () => {
+    const data = Object.values(await layerSheets(locale))[0];
+    const sheet = await readStyled(data);
+    const lastRow = data.rows.length;
+    const line = { style: "thin", color: { argb: argb(MONBO_COLORS.fieldLine) } };
+    for (let col = 1; col <= data.rows[1].length; col++) {
+      expect(sheet.getCell(lastRow, col).border).toEqual({
+        left: line,
+        right: line,
+        top: line,
+        bottom: line,
+      });
+    }
+    expect(sheet.getCell(lastRow + 1, 1).border ?? {}).toEqual({});
+  });
+
+  it("keeps the overlap percentage merged, with rows 1 to 3 styled", async () => {
+    const data = (await validationSheets(locale))[
+      VALIDATION_SHEETS[locale].inconsistent
+    ];
+    const sheet = await readStyled(data);
+    const column = columnOf(data, "Porcentaje de Traslape\nOverlap Percentage");
+    expect(sheet.getCell(4, column).isMerged).toBe(true);
+    expect(sheet.getCell(5, column).isMerged).toBe(true);
+    expect(fillOf(sheet.getCell(2, column))).toBe(argb(MONBO_COLORS.blueTint));
+    expect(fillOf(sheet.getCell(1, column))).toBe(argb(MONBO_COLORS.blue));
   });
 });

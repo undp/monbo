@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import theme from "@/config/theme";
+import { focusByKeyboard } from "@/test/keyboardFocus";
 import { createTestI18n } from "@/test/i18n";
 import { makeCategory, makeMap } from "@/test/factories";
 import { LayerCategoryPicker } from "./LayerCategoryPicker";
@@ -26,14 +29,16 @@ const renderPicker = async (selected: number[], shown = layers) => {
   const onChange = vi.fn();
   const i18n = await createTestI18n("es");
   render(
-    <I18nextProvider i18n={i18n}>
-      <LayerCategoryPicker
-        layers={shown}
-        categories={categories}
-        selectedIds={new Set(selected)}
-        onChange={onChange}
-      />
-    </I18nextProvider>
+    <ThemeProvider theme={theme}>
+      <I18nextProvider i18n={i18n}>
+        <LayerCategoryPicker
+          layers={shown}
+          categories={categories}
+          selectedIds={new Set(selected)}
+          onChange={onChange}
+        />
+      </I18nextProvider>
+    </ThemeProvider>
   );
   return onChange;
 };
@@ -55,6 +60,17 @@ describe("LayerCategoryPicker", () => {
     ).toBeTruthy();
     expect(undated.textContent).not.toContain("2020 → 2023");
     expect(dated.textContent).not.toContain("2020 → 2023");
+  });
+
+  it("draws a checkbox's focus ring outside it, over the card's padding", async () => {
+    await renderPicker([]);
+    const checkbox = screen.getByRole("checkbox", { name: /Global Forest Watch/ });
+
+    focusByKeyboard(checkbox);
+
+    const style = getComputedStyle(checkbox.parentElement as HTMLElement);
+    expect(style.outline).toContain("3px solid");
+    expect(style.outlineOffset).toBe("2px");
   });
 
   it("outlines a ticked card in blue and keeps the others neutral on hover", async () => {
@@ -80,6 +96,19 @@ describe("LayerCategoryPicker", () => {
       expect(rule.style.borderColor).toBe("rgb(185, 211, 232)");
       expect(rule.cssText).not.toMatch(/#c62828|rgb\(198, 40, 40\)/i);
     }
+  });
+
+  it("moves the count and the button under the description when they don't fit beside it", async () => {
+    await renderPicker([1]);
+
+    const actions = screen.getByText("1 de 3 capas").parentElement as HTMLElement;
+    expect(within(actions).getByRole("button", { name: /Seleccionar todas/ })).toBeTruthy();
+    const header = actions.parentElement as HTMLElement;
+    expect(getComputedStyle(header).flexWrap).toBe("wrap");
+    const [text] = Array.from(header.children);
+    expect(text.textContent).toContain("Deforestación");
+    // Without a width of its own the description would shrink instead of wrapping
+    expect(parseInt(getComputedStyle(text).flexBasis)).toBeGreaterThanOrEqual(200);
   });
 
   it("ticks every layer of a category at once, and clears them", async () => {

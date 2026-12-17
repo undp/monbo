@@ -10,7 +10,9 @@ import {
 } from "@vis.gl/react-google-maps";
 import { GCP_MAPS_PLATFORM_API_KEY } from "@/config/env";
 import { Coordinates } from "@/interfaces/Map";
+import { MAP_FILL_OPACITY, MAP_LOCATION_COLOR } from "@/config/mapStyles";
 import { Drawing, ringAt, RingRef } from "@/utils/drawing";
+import type { MyLocation } from "./useMyLocation";
 
 // The manual farm modal's map: it draws the farm with Maps JavaScript API overlays
 // (Google's Drawing Library is gone) and reports the user's clicks and edits, with
@@ -43,8 +45,14 @@ export interface DrawingMapProps {
   references: { drawing: Drawing; radius: number }[];
   // Where the map opens; the world when null
   initialBounds: google.maps.LatLngBoundsLiteral | null;
-  // Pans there whenever `key` changes, and zooms in unless `keepZoom`
-  focus: { center: Coordinates; key: number; keepZoom?: boolean } | null;
+  // Moves there whenever `key` changes: to `bounds`, or to `center`, zooming in
+  // unless `keepZoom`
+  focus:
+    | { key: number; center: Coordinates; keepZoom?: boolean }
+    | { key: number; bounds: google.maps.LatLngBoundsLiteral }
+    | null;
+  // The user's position: drawn apart from the farm, and never clickable
+  location: MyLocation | null;
   onMapClick: (position: Coordinates) => void;
   onVertexClick: (vertex: VertexRef) => void;
   onVertexRightClick: (vertex: VertexRef) => void;
@@ -81,14 +89,22 @@ const toLiteral = (latLng: google.maps.LatLng): Coordinates => ({
   lng: latLng.lng(),
 });
 
-const Dot = ({ size, filled }: { size: number; filled: boolean }) => (
+const Dot = ({
+  size,
+  filled,
+  color = COLOR,
+}: {
+  size: number;
+  filled: boolean;
+  color?: string;
+}) => (
   <div
     style={{
       width: size,
       height: size,
       borderRadius: "50%",
-      border: `2px solid ${filled ? "#FFFFFF" : COLOR}`,
-      background: filled ? COLOR : "transparent",
+      border: `2px solid ${filled ? "#FFFFFF" : color}`,
+      background: filled ? color : "transparent",
       boxShadow: "0 0 2px rgba(0, 0, 0, 0.8)",
       pointerEvents: "none",
     }}
@@ -99,7 +115,8 @@ const DrawingLayer: React.FC<Omit<DrawingMapProps, "initialBounds">> = (
   props
 ) => {
   const map = useMap();
-  const { drawing, radius, selectedVertex, focus, references } = props;
+  const { drawing, radius, selectedVertex, focus, references, location } =
+    props;
   // The latest callbacks, for the listeners added once per overlay
   const latest = useRef(props);
   useEffect(() => {
@@ -130,9 +147,29 @@ const DrawingLayer: React.FC<Omit<DrawingMapProps, "initialBounds">> = (
 
   useEffect(() => {
     if (!map || !focus) return;
+    if ("bounds" in focus) {
+      map.fitBounds(focus.bounds);
+      return;
+    }
     if (!focus.keepZoom) map.setZoom(FOCUS_ZOOM);
     map.panTo(focus.center);
   }, [map, focus]);
+
+  useEffect(() => {
+    if (!map || !location) return;
+    const circle = new google.maps.Circle({
+      map,
+      center: location.center,
+      radius: location.accuracy,
+      strokeColor: MAP_LOCATION_COLOR,
+      strokeWeight: 1,
+      fillColor: MAP_LOCATION_COLOR,
+      fillOpacity: MAP_FILL_OPACITY,
+      clickable: false,
+      zIndex: 0,
+    });
+    return () => circle.setMap(null);
+  }, [map, location]);
 
   useEffect(() => {
     if (!map) return;
@@ -289,6 +326,15 @@ const DrawingLayer: React.FC<Omit<DrawingMapProps, "initialBounds">> = (
           clickable={false}
         >
           <Dot size={12} filled />
+        </AdvancedMarker>
+      )}
+      {location && (
+        <AdvancedMarker
+          position={location.center}
+          anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
+          clickable={false}
+        >
+          <Dot size={14} filled color={MAP_LOCATION_COLOR} />
         </AdvancedMarker>
       )}
       {selected && (

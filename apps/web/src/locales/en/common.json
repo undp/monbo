@@ -19,7 +19,8 @@
       "usage": "Usage",
       "navigation": "Admin",
       "session": "Admin session",
-      "logout": "Log out"
+      "logout": "Log out",
+      "backHome": "Back to home"
     },
     "navigation": "Main navigation",
     "menu": "Open the navigation menu",
@@ -87,6 +88,9 @@
     "moreUploadErrors_other": "And {{count}} more errors in the file"
   },
   "parseFileError": {
+    "emptyFile": "The file is empty",
+    "emptyFirstSheet": "The first sheet is empty. Put your farms in the Excel's first sheet",
+    "unreadableFile": "The file could not be read. Check that it is a valid Excel (.xlsx or .xls) without a password",
     "mandatoryDataMissing": "Missing mandatory data ({{header}}) in row {{row}}",
     "invalidCoordinatesFormat": "Invalid coordinates format in row {{row}}",
     "invalidGeometryType": "Invalid geometry type in row {{row}}",
@@ -341,11 +345,13 @@
   "layerResults": {
     "categoryLayer": "{{- category}} · {{- layer}}",
     "findingHeader": "{{- name}} — % finding",
+    "insideHeader": "{{- name}} — % inside the layer",
     "resultHeader": "{{- name}} — Result",
+    "insideShare": "{{share}} inside",
     "notAssessable": "Not assessable at {{size}} m",
     "findingOfArea": "{{finding}} of the area",
     "sheetName": "Territorial analysis",
-    "commentHeader": "Comment"
+    "commentHeader": "Justification"
   },
   "dataTable": {
     "search": "Search",

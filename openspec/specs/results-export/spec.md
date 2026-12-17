@@ -83,7 +83,7 @@ An Excel export SHALL be readable as a farms file in the same language and for t
 
 ### Requirement: Layer results are exported by category and layer
 
-The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: the finding percentage and the result label. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Frontera agrícola · UPRA 2023 — % hallazgo" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the finding, which in the Excel SHALL be a numeric cell in percent, so it can be sorted and filtered the same in any language. The finding cell SHALL keep the finding's precision, dropping only floating-point noise (12 significant digits): a finding above 0 SHALL never be written as `0`, so the cell never contradicts a flagged label. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the finding as formatted text ("18%", "< 2%"). When two analysed layers would get the same header (the same category, acronym and period), each of their names SHALL end with " #<layer id>" ("Deforestación · MAATE #2 — % hallazgo"), so no column is repeated and no GeoJSON property is overwritten; the headers of layers that do not collide SHALL NOT change.
+The Excel export of the layer analysis SHALL write, after the template's columns, two columns per analysed layer, in the order of the categories of `GET /categories` and then of the layers: a percentage and the result label. The percentage SHALL be the finding for an `avoid` category or a layer without one, and the share of the farm inside the layer (`value`) for a `required` category, whatever the result's class, so a column means the same in every row. Their headers SHALL be in the user's language and name the layer's category and the layer (for example "Deforestación · GFW 2021–2023 — % hallazgo", "Frontera agrícola · UPRA 2023 — % dentro de la capa" and "Frontera agrícola · UPRA 2023 — Resultado"). The values SHALL follow the report's classification (see `category-report`): the category's `ok` or `flagged` label, and the percentage, which in the Excel SHALL be a numeric cell in percent, so it can be sorted and filtered the same in any language. The percentage cell SHALL keep its precision, dropping only floating-point noise (12 significant digits): a finding above 0 SHALL never be written as `0`, so the cell never contradicts a flagged label. A `null` or missing result SHALL be "Sin dato" / "No data", as text, in both columns. The columns SHALL cover every analysed layer, also one whose category is no longer among the country's categories (disabled or broken after the analysis): its results are "No data" and its category is named "Sin categoría" / "No category". The sheet's name SHALL be in the user's language. The GeoJSON export SHALL add the same two values per layer to each feature's properties, under the same localized names, with the percentage as formatted text ("18%", "< 2%"). When two analysed layers would get the same header (the same category, acronym and period), each of their names SHALL end with " #<layer id>" ("Deforestación · MAATE #2 — % hallazgo"), so no column is repeated and no GeoJSON property is overwritten; the headers of layers that do not collide SHALL NOT change.
 
 #### Scenario: English Excel
 
@@ -93,7 +93,7 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 #### Scenario: Spanish GeoJSON
 
 - **WHEN** the layer results are exported to GeoJSON with the interface in Spanish
-- **THEN** each feature has, per layer, a property for the finding percentage and one for the result, named in Spanish with the category and the layer
+- **THEN** each feature has, per layer, a property for the percentage and one for the result, named in Spanish with the category and the layer
 
 #### Scenario: Null result
 
@@ -103,7 +103,8 @@ The Excel export of the layer analysis SHALL write, after the template's columns
 #### Scenario: Required category
 
 - **WHEN** a farm's result for a `required` layer with threshold 5 is `0.82`
-- **THEN** its finding cell is the number 18 and its result cell the category's flagged label
+- **THEN** its "% dentro de la capa" cell is the number 82 and its result cell the category's flagged label
+- **AND** a farm with a result of `1` has the number 100 and the category's ok label
 
 #### Scenario: Tiny finding over a 0 % threshold
 
@@ -293,61 +294,61 @@ When the country's fields could not be loaded, the export SHALL write `region` a
 - **WHEN** a farm with a production of 12.345 kg is exported to GeoJSON and the file is uploaded by method 2, in Spanish or English
 - **THEN** its feature has `"production": 12.345` as a number, and the farm comes back with a quantity of 12.345 and no ambiguous-number error
 
-### Requirement: Exports carry the polygon's comment
+### Requirement: Exports carry the polygon's justification
 
-The layer-analysis exports SHALL carry each farm's result comment (see `territorial-analysis`, "A
-polygon's result can carry a comment"), exactly as stored:
+The layer-analysis exports SHALL carry each farm's justification (see `territorial-analysis`, "A
+polygon's result can carry a justification"), exactly as stored:
 
 - The Excel export SHALL add one last column, after the country's upload template columns and the
-  results' columns, headed "Comentario" ("Comment" in English), with each farm's comment as text
+  results' columns, headed "Justificación" ("Justification" in English), with each farm's justification as text
   and an empty cell for a farm without one. The column SHALL be written only when at least one
-  exported farm has a comment.
+  exported farm has a justification.
 - The GeoJSON exports (the stage 2 download and the report's) SHALL add to the properties of each
-  feature whose farm has a comment a "Comentario" ("Comment") property with it. A feature whose farm
-  has no comment SHALL NOT have the property.
-- The report's per-farm GeoJSON link SHALL NOT carry the comment.
+  feature whose farm has a justification a "Justificación" ("Justification") property with it. A feature whose farm
+  has no justification SHALL NOT have the property.
+- The report's per-farm GeoJSON link SHALL NOT carry the justification.
 
-Uploading an Excel export with comments as a farms file SHALL give back the same farms, ignoring the
-comment column as it ignores the results' columns. An export without comments SHALL be written
+Uploading an Excel export with justifications as a farms file SHALL give back the same farms, ignoring the
+justification column as it ignores the results' columns. An export without justifications SHALL be written
 exactly as before this requirement.
 
-#### Scenario: Excel with a comment
+#### Scenario: Excel with a justification
 
-- **WHEN** CO-0002 has the comment "Acta adjunta.", CO-0003 has none, and the layer results are
+- **WHEN** CO-0002 has the justification "Acta adjunta.", CO-0003 has none, and the layer results are
   exported to Excel in Spanish
-- **THEN** the last header is "Comentario", CO-0002's last cell is "Acta adjunta." and CO-0003's
+- **THEN** the last header is "Justificación", CO-0002's last cell is "Acta adjunta." and CO-0003's
   is empty
 
-#### Scenario: Excel without comments
+#### Scenario: Excel without justifications
 
-- **WHEN** no exported farm has a comment
-- **THEN** the Excel has no "Comentario" column
+- **WHEN** no exported farm has a justification
+- **THEN** the Excel has no "Justificación" column
 
-#### Scenario: GeoJSON with a comment
+#### Scenario: GeoJSON with a justification
 
 - **WHEN** the same farms are exported to GeoJSON in English
-- **THEN** CO-0002's feature has `"Comment": "Acta adjunta."` and CO-0003's feature has no
-  `Comment` property
+- **THEN** CO-0002's feature has `"Justification": "Acta adjunta."` and CO-0003's feature has no
+  `Justification` property
 
 #### Scenario: The report's GeoJSON
 
 - **WHEN** the user downloads the report's GeoJSON with CO-0002 ticked
-- **THEN** CO-0002's feature has the "Comentario" property
+- **THEN** CO-0002's feature has the "Justificación" property
 
 #### Scenario: The PDF's GeoJSON link
 
-- **WHEN** CO-0002 has a comment and its sheet is printed
-- **THEN** the sheet's GeoJSON link does not contain the comment
+- **WHEN** CO-0002 has a justification and its sheet is printed
+- **THEN** the sheet's GeoJSON link does not contain the justification
 
 #### Scenario: Uploading the export again
 
-- **WHEN** an Excel export with comments is uploaded again as a farms file
-- **THEN** the farms parse as before, and no polygon has a comment
+- **WHEN** an Excel export with justifications is uploaded again as a farms file
+- **THEN** the farms parse as before, and no polygon has a justification
 
-#### Scenario: A comment with the country's custom fields
+#### Scenario: A justification with the country's custom fields
 
-- **WHEN** the country has the custom field `cert_rfa`, CO-0002 has the comment "Acta adjunta.",
+- **WHEN** the country has the custom field `cert_rfa`, CO-0002 has the justification "Acta adjunta.",
   and the layer results are exported to Excel and uploaded again with the same fields
-- **THEN** the "Comentario" column comes after the template's columns (`cert_rfa` among them) and
-  the results' columns, and the farms parse with their `cert_rfa` value and no comment
+- **THEN** the "Justificación" column comes after the template's columns (`cert_rfa` among them) and
+  the results' columns, and the farms parse with their `cert_rfa` value and no justification
 

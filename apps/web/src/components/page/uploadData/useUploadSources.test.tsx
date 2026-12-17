@@ -252,6 +252,33 @@ describe("useUploadSources notices", () => {
     expect(openSnackbar).not.toHaveBeenCalled();
   });
 
+  it("lists a damaged and a blank Excel with their error, and stops reading", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const openSnackbar = vi.fn<(params: OpenParams) => void>();
+    const { result } = await renderWithSnackbar(openSnackbar);
+    const template = readTemplateFixture("es");
+    const blank = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(blank, XLSX.utils.aoa_to_sheet([]), "Hoja1");
+
+    await act(() =>
+      result.current.addExcelFiles([
+        toFile(template.slice(0, template.length / 2), "cortado.xlsx"),
+        toFile(XLSX.write(blank, { type: "array", bookType: "xlsx" }), "blanco.xlsx"),
+      ])
+    );
+
+    expect(result.current.reading).toBe(false);
+    expect(result.current.sources.map(sourceErrors)).toEqual([
+      ["No se pudo leer el archivo. Revisa que sea un Excel (.xlsx o .xls) válido y sin contraseña"],
+      ["El archivo está vacío"],
+    ]);
+    expect(openSnackbar.mock.calls.map(([{ message }]) => message)).toEqual([
+      "1 error en cortado.xlsx",
+      "1 error en blanco.xlsx",
+    ]);
+    consoleError.mockRestore();
+  });
+
   it("opens no notice for a geo file whose only problem is missing data", async () => {
     const openSnackbar = vi.fn<(params: OpenParams) => void>();
     vi.mocked(importGeoFile).mockResolvedValue(COLOMBIAN_PLACEMARK);

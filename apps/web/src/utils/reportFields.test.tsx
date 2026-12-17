@@ -86,8 +86,11 @@ const renderReport = async ({
   });
 };
 
+const titled = (page: string, farmId: string) =>
+  new RegExp(`(Polígono|Polygon) ${farmId}( |$)`).test(page);
+
 const sheetOf = (pages: string[], farmId: string) =>
-  pages.find((page) => page.includes(`n°${farmId}`)) ?? "";
+  pages.find((page) => titled(page, farmId)) ?? "";
 
 beforeEach(() => {
   setRuntimeConfig(
@@ -236,6 +239,31 @@ describe("the farm sheet's builtin fields", () => {
         "F01"
       )
     ).toContain("Country / Department");
+  });
+
+  it("has no documentation card for a farm without documents, only for one with them", async () => {
+    const farms = [
+      makeFarm({
+        id: "F03",
+        documents: [
+          { name: "Permiso", url: "https://example.org/a" },
+          { name: "Escritura", url: "https://example.org/b" },
+        ],
+      }),
+      F02,
+    ];
+    const es = pagesText(await renderReport({ farms }));
+    const withDocuments = sheetOf(es, "F03");
+    expect(withDocuments).toContain("Documentación");
+    expect(withDocuments).toContain("Permiso");
+    expect(withDocuments).toContain("Escritura");
+    expect(sheetOf(es, "F02")).not.toContain("Documentación");
+    expect(sheetOf(es, "F02")).not.toContain("No disponible");
+
+    const en = pagesText(await renderReport({ farms, locale: "en" }));
+    expect(sheetOf(en, "F03")).toContain("Documentation");
+    expect(sheetOf(en, "F02")).not.toContain("Documentation");
+    expect(sheetOf(en, "F02")).not.toContain("Not available");
   });
 
   it("leaves the documentation card out when documents are not in the report", async () => {

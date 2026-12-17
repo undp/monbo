@@ -23,10 +23,12 @@
     "rules": {
       "avoid": {
         "ok": "dentro de la capa: {{threshold}} o menos",
+        "okAtZero": "dentro de la capa: {{threshold}}",
         "flagged": "dentro de la capa: más de {{threshold}}"
       },
       "required": {
         "ok": "fuera de la capa: {{threshold}} o menos",
+        "okAtZero": "fuera de la capa: {{threshold}}",
         "flagged": "fuera de la capa: más de {{threshold}}"
       }
     },

@@ -59,8 +59,20 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
 
 - **What an event holds:** the time, the step (upload, validation, analysis, report
   requested or downloaded), its outcome, an anonymous browser-tab session ID, the
-  country and counts. Never farm data: no IDs, producers, coordinates, result
-  comments, file names or IP addresses.
+  country and counts. Never farm data: no IDs, producers, coordinates,
+  justifications of the results, file names or IP addresses.
+- **What counts as a report requested:** the preview the report page renders on its
+  own, once per visit with a polygon and a layer ticked, and each "Actualizar vista
+  previa". So on the Usage page "Reportes pedidos" goes up just by opening the report
+  page, and "Pidieron un reporte" means that the session reached the report. Until
+  December 2026 the preview waited for a click: don't compare those two figures across
+  that change. A report downloaded is a PDF or a ZIP, never the GeoJSON.
+- **More analyses than sessions is not an error.** A session is a browser tab, counted
+  once per week however much it does (the same person in two tabs counts twice), while
+  every analysis that succeeds counts, and so does every report download. The Usage
+  page's "Tendencia semanal" card defines its three figures this way above the chart,
+  also when the chart has no data (`admin:usage:weekly:definitions`). The usage PDF
+  doesn't carry them.
 - **Backup:** it is on the share, so it is in the share's snapshots (and in the daily
   backup, where `share_backup_enabled` is on). The API also writes every event to
   stdout, so Log Analytics keeps a copy for its retention (30 days by default).
@@ -126,7 +138,8 @@ Each country's `index.json` is a list with one entry per layer:
   layers. A disabled layer still resolves by id, so analyses and tiles that
   reference it keep working (a deleted one doesn't). Missing means `true`.
 - **version**: Goes up by one with every successful raster upload. The frontend adds
-  it to tile URLs (`?v=<version>`), so a new raster isn't hidden behind cached tiles.
+  it to tile URLs (`?v=<version>`), so a new raster isn't hidden behind cached tiles
+  (see "Map tiles" in `docs/architecture.md`).
   If a version or calculation field changes during an open analysis, the browser
   discards the old results and recalculates them before showing the map or report.
   A layer created in the admin starts at `0`, before it has a raster. Missing means
@@ -235,14 +248,16 @@ from the period"), and the admin form refuses it first ("Escribe solo la sigla: 
 años salen del período"). Aliases saved before this rule are cleaned by the
 [layer texts command](#cleaning-layer-texts-alias-and-obsolete-keys).
 
-The report also compares `period_end` with the production date. For each layer of a
-temporal category, the farm sheet and the map pages compare it with the last day of the farm's production period
-and print "Cobertura incompleta" with the gap in calendar months when production ends
-later, or "Cobertura de la capa no informada por la fuente" when `period_end` is
-`null`. A temporal layer without `period_end` on a share therefore prints the "no
-informada" line on every farm sheet until its country's admin fills it in the layer
-form or the next release fills it from the years. The line never changes a result or
-a verdict (see `docs/onboarding.md`, step 8).
+The report also compares `period_end` with the production date. In each temporal
+category, the farm sheet compares its layers' `period_end` with the last day of the
+farm's production period and says it once, at the end of the category's card:
+"Cobertura incompleta" with the layers and the gap in calendar months when production
+ends later, or "Cobertura no informada por la fuente" with the layers whose
+`period_end` is `null`. The summary page says it once for the whole report, and the map
+pages don't say it. A temporal layer without `period_end` on a share therefore shows
+as "no informada" on every farm sheet and on the summary until its country's admin
+fills it in the layer form or the next release fills it from the years. The notice
+never changes a result or a verdict (see `docs/onboarding.md`, step 8).
 
 The Git-tracked `index.json` fills them for GFW and TMF (period `2021-01-01` to
 `2023-12-31`, versions `GFC-2023-v1.11` and `TMF v1_2023`, from the providers' own
@@ -445,14 +460,29 @@ the layer's `1` pixels. The category tells the web what that means:
   is `1 - value`, the part of the farm on `0` pixels. The raster is painted the same
   way under both: `1` where the layer's subject is (the loss, the protected area, the
   area where production is allowed), `0` elsewhere. The polarity alone decides
-  whether lying on the `1`s is good or bad.
+  whether lying on the `1`s is good or bad. It also decides two things the user sees:
+  - the **color** of the `1` pixels on the map, its legend and the report's images:
+    green under `required`, red under `avoid`. The category's own `color` doesn't
+    paint pixels;
+  - the **name of the percentage** shown with a result. The percentage is always the
+    part of the farm inside the layer, with findings or without them. Under `avoid`
+    that part is the finding. Under `required` it is the part that complies, so it is
+    named ("82% dentro" / "82% inside"; "Dentro de la capa" in the PDF), while the
+    threshold still applies to the part outside, 18% here. The downloads carry the same
+    part (see [In the exports](#in-the-exports)).
 - **threshold**: a farm has findings when `100 × finding > threshold_percentage`.
+  Under `required`, a `value` within 1e-10 of 1 counts as full coverage, with no
+  finding (see "From the ratio to a result" in `docs/deforestation_calculation.md`).
   Without one, the global `DEFORESTATION_THRESHOLD_PERCENTAGE` applies. Dev and prod
   set it to 0 (`infra/terraform/apps/envs/*.tfvars`), so such a category flags any
   finding: give a category its own threshold when it should tolerate some, as CO's
   agricultural frontier should (it used to inherit the former global 2).
 - **result labels**: the wording of a result without findings (`ok`) and with
-  findings (`flagged`), in both languages.
+  findings (`flagged`), in both languages. They are the category's data, edited in the
+  admin, and a change applies at once, without recalculating. The `flagged` label reads
+  next to the percentage, so under `required` word it to agree with the part inside:
+  "58,9% dentro · Con área fuera de la frontera agrícola" is clear, while "58,9% dentro
+  · Fuera de la frontera agrícola" reads as a contradiction.
 
 **Nodata and the area outside the raster count as `0`.** The analysis counts only the
 pixels equal to `1` (`get_loss_area_fraction` in
@@ -613,11 +643,28 @@ types: a `references` link that isn't http(s) is not caught here.
 
 **The admin UI explains these rules before the admin hits them.** On the Categories
 page and in the category editor (`/admin/categories/new` and
-`/admin/categories/<id>`, a page of its own), a control that a rule blocks (the enable switch, the
-polarity, "layers compare two years", a published layer's category in the layer
-form) is locked and says why, naming the layers to hide first. The polarity has no
-default: a new category can't be saved until the admin chooses it, and the editor's
-preview, beside the form, classifies two example polygons with the app's own classifier, so it shows
+`/admin/categories/<id>`, a page of its own), a control that a rule blocks is locked,
+with a text beside it:
+
+- **On a category's card**, the enable switch and the trash icon. The card names each
+  layer once, published and hidden apart ("2 capas publicadas: A, B · 1 capa oculta:
+  C"; a group whose names didn't load shows only its count), so the locks' texts only
+  say what to do: hide the published layers, or move or delete the category's layers.
+  One "Ir a capas" link to the layers page follows them.
+- **In the category editor**, the polarity and "layers compare two years". Both texts
+  name the layers, because the editor lists them nowhere else. The polarity's also says
+  what the change would do (a farm with findings today could come out without them, and
+  the other way round) and has the "Ir a capas" link. With unsaved changes the link
+  asks first ("¿Salir sin guardar?"), unless it is opened in another tab. No other way
+  out of the editor asks: "Cancelar", the way back and the sidebar drop the changes.
+- **In the layer form**, a published layer's category: hide the layer first.
+
+The link is `AdminLayersLink.tsx`, and the texts are `admin:categories:locks`
+(`describeLock` in `categoryRules.ts`). The link opens in the same tab because the
+admin session lives in the tab's `sessionStorage`.
+
+The polarity has no default: a new category can't be saved until the admin chooses it,
+and the editor's preview, beside the form, classifies two example polygons with the app's own classifier, so it shows
 which polygon gets the observation. The editor states the polarity, the threshold and
 the result texts in terms of the raster: under `avoid` the finding is the farm's part
 on `1` pixels, under `required` its part on `0` pixels, nodata and the area outside
@@ -626,7 +673,9 @@ is chosen they name no pixels). The preview adds a 6×6 pixel grid
 (`PixelGridPreview.tsx`, geometry in `pixelGridExample.ts`) with a farm outline over
 it: the part that counts as a finding is hatched, with its percentage and the result
 chip the classifier gives it under the form's threshold, and switching the polarity
-moves the hatching from the `1`s to the `0`s. The Categories page's cards state each
+moves the hatching from the `1`s to the `0`s. A chip with findings reads as a result
+does in the app: under `required` it names the part inside the layer, while the
+hatched part is what lies outside it. The Categories page's cards state each
 polarity the same way. Below its generic "0 outside, 1 inside" text, a layer's Raster
 section says, for the layer's saved category, what to paint with `1` and how nodata
 counts under its polarity; when the category doesn't resolve, only the generic text
@@ -783,7 +832,7 @@ of the share:
     `producer`, `production` or `region` (the web matches template headers
     case-insensitively, so a key can't collide with a core or builtin column). The
     file accepts any other key, but the admin never makes one equal to a name the geo
-    file reader or the exports already use (`cultivo`, `status`, `comentario`: see
+    file reader or the exports already use (`cultivo`, `status`: see
     [Managing fields in the admin](#managing-fields-in-the-admin));
   - `type`: `text`, `number`, `date` or `link`;
   - `label`: `es` and `en`, 1 to 60 characters each;
@@ -1000,16 +1049,30 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
   custom field is marked when its `required` is true. A required `documents` marks
   only "Enlace documento 1" / "Document link 1": it means at least one link.
-- **Look:** the static files' fills, fonts and borders down to row 940, and every date
-  column (the production dates and each custom `date` field) formatted as text, so a
-  spreadsheet doesn't turn a typed date into a number or a month-first date.
+- **Look:** Monbo's, down to row 940. `styleSheetCell` in `utils/excelLook.ts` defines it
+  once, with the colors of `config/colors.ts`, for the templates, the Excel examples and
+  the Excel results downloads:
+
+  | Row | Fill | Text |
+  |---|---|---|
+  | 1, the required marks | `blue`, over every column | `white`, italic |
+  | 2, the headers | `blueTint` | `ink`, bold |
+  | 3, the example | `pageBackground` | `muted`, italic |
+  | 4 and below, the farms | none | `ink` |
+
+  In a template, rows 2 and 3 wrap their text. Every cell is in Arial 12 with a thin `fieldLine` border. To change the look, edit
+  that file: no other one sets a color, a font or a border.
+- **Dates:** every date column (the production dates and each custom `date` field) is
+  formatted as text, so a spreadsheet doesn't turn a typed date into a number or a
+  month-first date.
 - **File name:** `m1-upload-file-template-<cc>-<lang>.xlsx`, or
   `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, the country in lower
   case.
 
-With the default configuration the generated templates have, cell for cell, rows 1 to
-3 of the four templates Monbo served before, now test fixtures in
+With the default configuration the generated templates have, cell for cell, the text of
+rows 1 to 3 of the four templates Monbo served before, now test fixtures in
 `apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`). The
+fixtures keep their old colors: the tests compare text, not the look. The
 results Excel exports build their farm columns with the same function, so they read no
 template file either (see [In the exports](#in-the-exports)).
 
@@ -1017,8 +1080,10 @@ template file either (see [In the exports](#in-the-exports)).
 `components/reusable/CountryFileDownloadButton.tsx`, shared with the generated examples
 of [In the upload examples](#in-the-upload-examples)) is offered in methods 1 and 3 and
 on the start page's step 1 card (method 1's template), for the country selected in the
-header or with the start page's pills. It is off, and marked busy, without a country
-or while `GET /fields` loads. When the fields fail to load it stays off and says so:
+header or with the start page's pills. Without a country (the `noCountry` status, only
+possible on the start page) it stays on, and pressing it downloads nothing: it opens the
+modal that asks to choose the country first. It is off, and marked busy, until the tab's
+stored country has been read and while `GET /fields` loads. When the fields fail to load it stays off and says so:
 "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la
 plantilla." on the start page, and in the upload step one message per method for all
 its generated files: "No pudimos cargar los campos de {{country}}. Recarga la página
@@ -1354,9 +1419,8 @@ by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan`
   label>" / "Country / <region label>" with the country and the region (or the
   country alone when the farm has none). Otherwise it reads "País" / "Country" with
   the country alone. The country alert note stays under it either way.
-- **Documents:** the Documentation block shows only when `documents` is in the report.
-  When it shows, a farm without documents still reads "No disponible" / "Not
-  available", as before.
+- **Documents:** the Documentation block shows only when `documents` is in the report
+  and the farm has at least one document. A farm without documents gets no block.
 - **Custom fields:** each custom field in the report for which the farm has a value is
   one more cell of the sheet's data, after "Superficie total" / "Total area", in the
   country's order and under its label in the report's language. A field the farm left
@@ -1428,21 +1492,34 @@ farm columns of the country's generated method 1 template: `exportColumns` in
 - **The columns only the export has** come after the template's, as before: the
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
-  analysed layer, headed "<category> · <short name> — % hallazgo" and
-  "… — Resultado" ("Deforestación · GFW 2021–2023 — % hallazgo"; the short name is
-  the [alias with the coverage years](#the-index)). When two layers would get the same
+  analysed layer, a percentage and the result. The percentage's header says what it
+  measures: "<category> · <short name> — % hallazgo" ("… — % finding") for an `avoid`
+  category, and "… — % dentro de la capa" ("… — % inside the layer") for a `required`
+  one ("Deforestación · GFW 2021–2023 — % hallazgo", "Frontera agrícola · UPRA 2023 —
+  % dentro de la capa"; the short name is the [alias with the coverage
+  years](#the-index)). The result's header is "… — Resultado". The part inside the
+  layer is written whether the farm complies or not, so the column means the same in
+  every row: a farm 82% inside reads `82` beside its `flagged` label. Before December
+  2026 that column was "% hallazgo" and held the part outside (`18`), so whoever reads
+  it by name must update it. A layer whose category is no longer listed keeps
+  "% hallazgo", with "Sin dato" in every row. When two layers would get the same
   header (the same category, acronym and period), each name ends with " #<layer id>"
   ("Deforestación · MAATE #2 — % hallazgo"), so no column repeats and no GeoJSON
   property is overwritten; the other layers' headers don't change
   (`layerResultColumns` in `utils/layerCategories.ts`).
-- **The results comment** (stage 2 only, see "Result comments in the downloads" in
+- **The justification** (stage 2 only, see "Justifications in the downloads" in
   `docs/architecture.md`) is one last column of `step2-results.xlsx`, after the
   columns an upload reads and the layer columns, headed
-  `common:layerResults:commentHeader` («Comentario» / «Comment») and empty for a farm
-  without a comment. It is there only when at least one exported farm has a comment.
+  `common:layerResults:commentHeader` («Justificación» / «Justification») and empty for
+  a farm without one. It is there only when at least one exported farm has one.
+- **The look is the template's** (`generateExcel` in `utils/excel.ts` calls
+  `styleSheetCell`, see
+  [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), over
+  every column, the ones only the export has included. Every column is 37 wide, for
+  the layers' long headers.
 - **It uploads again** as method 1 with the same farms and the same custom values:
   the reader matches the country's labels, and the export writes every column the
-  template marks as required. The comment and the validation columns are not read
+  template marks as required. The justification and the validation columns are not read
   back, because the field admin keeps every custom field's key and labels off their
   headers (see [Managing fields in the admin](#managing-fields-in-the-admin)). A file exported before an admin added a required field
   doesn't have that column, so it gets the reader's missing-column problem.
@@ -1466,15 +1543,18 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **`production` is a JSON number**, never text: a quantity written as `"12.345"`
   would read back as an ambiguous text number (one separator and three digits), so
   the export writes `12.345` and the file uploads again.
-- **The results comment** of a farm that has one is one more property of the stage 2
+- **The layer results** of the stage 2, report and per-farm GeoJSON are the Excel's two
+  values per layer, under the same names, with the percentage as text ("18%", "< 2%",
+  and for a `required` layer the part inside: "82%", "> 99,9%").
+- **The justification** of a farm that has one is one more property of the stage 2
   and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
-  results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A
-  farm without a comment has no such property.
-- **The export's own properties win.** Stage 1's `status`, stage 2's layer results
-  and the comment are spread after the farm's, so a custom key equal to one of them is
-  overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`,
-  a core property or the comment header, nor accepts a label equal to one, so a
-  re-upload never reads the comment as a custom field. The layer result names come
+  results, named `common:layerResults:commentHeader` («Justificación» /
+  «Justification»). A farm without one has no such property.
+- **The export's own properties win.** Stage 1's `status`, stage 2's layer results and
+  the justification are spread after the farm's, so a custom key equal to one of them is
+  overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`, a
+  core property or the justification header, nor accepts a label equal to one, so a
+  re-upload never reads the justification as a custom field. The layer result names come
   from the category and layer names, so no fixed list reserves them; a key (lowercase
   ASCII, at most 10 characters) can't plausibly equal one.
 
@@ -1518,7 +1598,7 @@ a field of that country answers 404.
   included), equals another field's Spanish or English label as the Excel reader compares
   headers, or equals one of the reserved geo and export names below, gets `_2`,
   `_3`..., with the base shortened to stay within 10 characters ("Cultivo." →
-  `cultivo_2`, "Status:" → `status_2`, "Comentarios" → `comentar_2`).
+  `cultivo_2`, "Status:" → `status_2`).
   The response (201) returns the field with its key.
 - `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
   `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
@@ -1555,7 +1635,7 @@ wrong, when:
 | Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
 | Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
 | Create, or set or restore a label | the label is a name the geo file reader reads for a fixed column (its GeoJSON name, Shapefile name or alias: `productionDate`, `CANTIDAD`, `ProducerName`), unless it belongs to the field's own column (`association` may be "ASOCIACION"). The message names the field that owns it |
-| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the results comment header («Comentario», «Comment») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
+| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
 | Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
 | Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
 
@@ -1613,7 +1693,7 @@ The geo file reader claims its fixed names first too (see
 [In the geo file reader](#in-the-geo-file-reader)), so a custom field named like one is
 never read from a geo file, and a required one fails every geo file. The exports write
 their own properties and columns over or beside the farm's, so a custom field named
-like the comment or a validation column would read it back when the export is
+like the justification or a validation column would read it back when the export is
 uploaded again. Those names are `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`,
 `RESULT_COMMENT_HEADERS` and `VALIDATION_EXPORT_HEADERS` in the same file; an API test
 and web tests check them, and the web's `geoAttributeMappings`, stage 1 GeoJSON
@@ -1657,17 +1737,21 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   «Núcleo», «Predefinido» and «Nuevo»; what each allows didn't change (`fieldRules.ts`).
 - One row per field, in order: its label in the admin's language, its kind («Fijo»,
   «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
-  up and down arrows, switches for enabled, required and in the report, a pencil icon
-  to edit the field and, on a custom field's row only, a trash icon to delete it. An
-  arrow moves the field one place and sends the whole order. Each icon is named, as
+  up and down arrows, switches for enabled, required and in the report (text on a fixed
+  field, see below), a pencil icon to edit the field and, on a custom field's row only,
+  a trash icon to delete it. An arrow moves the field one place and sends the whole order. Each icon is named, as
   its accessible name and its tooltip, by the action and the field ("Edit
   Certificación RFA", "Delete Certificación RFA").
+- A fixed (core) field has no switches, because its state never changes: its row says it
+  as text, «Siempre activo · Obligatorio · En el reporte», or «Opcional» in the middle
+  for a field the app doesn't require, such as the ID. It reads the same when the fields
+  file can't be read.
 - A disabled field shows a red warning chip «No activo» / «Not active» next to its
   label.
 - A control that can't be used says why in its tooltip, never as text in the row, and
   the reason is also its accessible description (`aria-describedby` to a hidden
   span), so a screen reader hears it while the control keeps its name: a core field's
-  switches and pencil («La app necesita este campo: sólo puedes cambiar su
+  pencil («La app necesita este campo: sólo puedes cambiar su
   posición.»), the required and report switches of a disabled field («Activa el campo
   para cambiar esto.») and the pencil of `documents` («Los nombres de sus columnas son
   fijos: no se puede editar.»). The pencil uses the `disabledReason` of
