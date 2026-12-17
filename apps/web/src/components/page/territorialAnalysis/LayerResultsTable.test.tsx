@@ -76,10 +76,12 @@ describe("LayerResultsTable", () => {
     expect(screen.getAllByText("Libre de deforestación")).toHaveLength(3);
     expect(screen.getAllByText("5% del área · Con deforestación")).toHaveLength(1);
     expect(screen.getAllByText("Sin dato")).toHaveLength(1);
-    // The footer counter agrees with the cells.
-    expect(screen.getByText("3")).toBeTruthy();
+    // The footer counters agree with the cells, and the three add up to the farms.
     const footer = screen.getAllByRole("rowgroup").find((group) => group.tagName === "TFOOT")!;
-    expect(within(footer).getByText("Total sin observaciones")).toBeTruthy();
+    expect(within(footer).getByText("Total")).toBeTruthy();
+    expect(within(footer).getByLabelText("Libre de deforestación: 3")).toBeTruthy();
+    expect(within(footer).getByLabelText("Con deforestación: 1")).toBeTruthy();
+    expect(within(footer).getByText("1 sin dato")).toBeTruthy();
   });
 
   it("heads a layer's column with its alias and coverage years", async () => {
@@ -315,7 +317,7 @@ describe("LayerResultsTable", () => {
       expect(bodyIds()).toEqual(["F04"]);
       expect(screen.getByRole("button", { name: "Filtrar GFW (filtro aplicado)" })).toBeTruthy();
       expect(screen.queryByText("3")).toBeNull();
-      expect(screen.queryByText("Total sin observaciones")).toBeNull();
+      expect(screen.queryByText("Total")).toBeNull();
     });
 
     it("filters the ID and the producer, and a layer without category by no data", async () => {
@@ -459,7 +461,7 @@ describe("LayerResultsTable", () => {
 
     it("filters by comment, counting each side, and hides the footer", async () => {
       await renderWithComments({ F02: COMMENT });
-      expect(screen.getByText("Total sin observaciones")).toBeTruthy();
+      expect(screen.getByText("Total")).toBeTruthy();
 
       fireEvent.click(screen.getByRole("button", { name: "Filtrar Justificación" }));
       const listed = screen
@@ -472,7 +474,7 @@ describe("LayerResultsTable", () => {
       await waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
 
       expect(bodyIds()).toEqual(["F01", "F03"]);
-      expect(screen.queryByText("Total sin observaciones")).toBeNull();
+      expect(screen.queryByText("Total")).toBeNull();
     });
 
     it("does not sort by comment", async () => {

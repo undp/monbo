@@ -259,7 +259,7 @@ ID and Productor SHALL filter by value. Justificación SHALL filter by "Con just
 justificación". Each layer column SHALL
 filter by result class, listing the category's `ok` label, its `flagged` label and "Sin dato" with
 how many farms have each; a layer without a category lists only "Sin dato". The table SHALL keep
-its search and its footer row with each layer's `ok` counter; the footer SHALL be hidden while the
+its search and its footer row with each layer's counters by result class; the footer SHALL be hidden while the
 search or any column filter narrows the rows, since the counters count every farm.
 
 #### Scenario: A farm outside the agricultural frontier
@@ -322,11 +322,10 @@ search or any column filter narrows the rows, since the counters count every far
 
 The stage 2 map view SHALL name its farm groups with the selected layer's category labels
 (`flagged`, `ok`, and "Sin dato" when it has farms), classify farms with that category's rule,
-and group the layer selector by category, with the category's color and icon. A layer's counter
-of farms without findings SHALL show the category's icon in white on the theme's success color
-(green), never on the category's color, so it doesn't read as a finding. The icon SHALL be white
-wherever the counter is shown: in the layer selector, open or closed, and in the results table's
-footer. A farm with no data SHALL read "Sin dato" in its group, its chip and the counters alike.
+and group the layer selector by category, with the category's color and icon. Each
+layer in the selector, open or closed, SHALL show the same counters by result class as the results
+table's footer (see "The results table totals each layer's results by class"). A farm with no data
+SHALL read "Sin dato" in its group, its chip and the counters alike.
 The layer's tiles and the legend's swatch SHALL share one color: green for a `required` category, red
 for any other and for a layer without a category. Tiles cached before a layer's color changed SHALL
 NOT be reused.
@@ -340,8 +339,8 @@ NOT be reused.
 #### Scenario: The counter in the closed selector
 
 - **WHEN** the user opens "Ver mapa" after viewing the results table, and the selector shows the
-  chosen layer with its counter
-- **THEN** the counter's category icon is white on the green, as in the table's footer
+  chosen layer with its counters
+- **THEN** it shows the same counters, in the same colors, as that layer's column in the table's footer
 
 #### Scenario: The color of an allowed layer
 
@@ -504,30 +503,6 @@ layer is ticked, "Analizar" SHALL be off and the footer SHALL say "Elige al meno
 
 - **WHEN** the polygons were validated and the user presses "Volver"
 - **THEN** the browser goes to `/polygons-validation`
-
-### Requirement: The results table labels its totals and links to how to read the layers
-
-The stage 2 results table's footer row of counters SHALL be labelled "Total sin observaciones" in
-its Productor cell, so the counters under the layer columns read as totals. The label SHALL be
-generic, since each category names its `ok` result differently. The cell of the category row over
-the ID and Productor columns SHALL hold one link, "Cómo leer cada capa", to the methodology's layers
-section (`/documentation#layers`, in the UI's language), opening in a new tab. The table SHALL have
-no per-row explanation of why layers disagree.
-
-#### Scenario: The total row
-
-- **WHEN** the results show the footer row of counters, with 3 farms free of deforestation in GFW
-- **THEN** the row reads "Total sin observaciones" under Productor and "3" under GFW
-
-#### Scenario: The footer row is hidden
-
-- **WHEN** the user searches a farm
-- **THEN** neither the counters nor "Total sin observaciones" show
-
-#### Scenario: How to read the layers
-
-- **WHEN** the user presses "Cómo leer cada capa" above the ID and Productor headers
-- **THEN** the methodology's layers section opens in a new tab
 
 ### Requirement: Left-out polygons can be validated from the subset banner
 
@@ -1075,4 +1050,64 @@ new farms, on stage 1's or stage 2's upload, SHALL drop every justification toge
 
 - **WHEN** CO-0002 has a justification and the user uploads farms again on stage 1 or on stage 2
 - **THEN** no polygon has a justification
+
+### Requirement: The results table totals each layer's results by class
+
+The stage 2 results table's footer row SHALL be labelled "Total" in its Productor cell. Under each
+layer column it SHALL show how many of the table's farms have each result on that layer:
+
+- a green counter with the farms that are `ok`, always, also when it is 0;
+- a red counter with the farms that are `flagged`, always, also when it is 0;
+- a gray counter that reads "N sin dato" ("N no data" in English) with the farms that are `unknown`
+  (without a result or not assessable), only when there is at least one.
+
+The green and red counters SHALL use the colors of the table's own result pills, and SHALL differ by
+an icon too (a check and an exclamation mark), not by color alone. Each of them SHALL have as its
+tooltip and accessible name the category's own label for the class and the number, such as "Libre de
+deforestación: 9", since each category names its results differently. The three counters of a layer
+SHALL add up to the farms of the table. A layer where every farm is `unknown`, or whose category is
+missing, SHALL show one gray "Sin dato" chip and no counter.
+
+The cell of the category row over the farm columns SHALL hold one link, "Cómo leer cada
+capa", to the methodology's layers section (`/documentation#layers`, in the UI's language), opening
+in a new tab. The table SHALL have no per-row explanation of why layers disagree.
+
+#### Scenario: Free and flagged farms
+
+- **WHEN** 12 farms were analysed and GFW has 9 "Libre de deforestación" and 3 "Con deforestación"
+- **THEN** the row reads "Total" under Productor, and a green "9" and a red "3" under GFW, with no
+  gray counter
+
+#### Scenario: Some farms have no data
+
+- **WHEN** 12 farms were analysed and TMF has 8 `ok`, 2 `flagged`, 1 without a result and 1 not
+  assessable
+- **THEN** TMF's total shows a green "8", a red "2" and a gray "2 sin dato"
+
+#### Scenario: No farm is flagged
+
+- **WHEN** every one of 12 farms is `ok` on Áreas protegidas
+- **THEN** its total shows a green "12" and a red "0"
+
+#### Scenario: Another category's labels
+
+- **WHEN** Áreas protegidas names its results "Fuera de un área protegida" and "Dentro de un área
+  protegida", and 1 farm is flagged
+- **THEN** the red counter's tooltip reads "Dentro de un área protegida: 1", and nothing in that
+  column mentions deforestation
+
+#### Scenario: No farm has data
+
+- **WHEN** no farm has a result on a layer
+- **THEN** its total shows one "Sin dato" chip, and neither a "0" in green nor in red
+
+#### Scenario: The footer row is hidden
+
+- **WHEN** the user searches a farm
+- **THEN** neither the counters nor "Total" show
+
+#### Scenario: How to read the layers
+
+- **WHEN** the user presses "Cómo leer cada capa" above the ID and Productor headers
+- **THEN** the methodology's layers section opens in a new tab
 

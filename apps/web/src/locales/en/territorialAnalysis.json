@@ -68,7 +68,9 @@
     "uncategorized": "No category"
   },
   "results": {
-    "totalNoObservations": "Total with no findings",
+    "total": "Total",
+    "noDataCount": "{{value}} no data",
+    "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} layer",
     "layerCount_other": "{{count}} layers",
     "title": "Territorial analysis results",
