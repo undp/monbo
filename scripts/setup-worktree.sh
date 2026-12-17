@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Copies the git-ignored env files from the main checkout into the current worktree.
+# Copies the git-ignored env files and the local layers (apps/api/.local-maps) from
+# the main checkout into the current worktree.
 #
 # Usage (from anywhere inside the worktree):
 #   scripts/setup-worktree.sh            # copy the files that are missing
@@ -15,13 +16,15 @@ ENV_FILES=(
   "apps/web/.env.development"
   "infra/envs/dev.secrets.env"
 )
+# Only needed when apps/api/.env sets MAPS_ROOT=.local-maps, so it may be missing.
+LOCAL_MAPS="apps/api/.local-maps"
 
 force=false
 case "${1:-}" in
   "") ;;
   -f | --force) force=true ;;
   -h | --help)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)
@@ -64,6 +67,26 @@ for rel in "${ENV_FILES[@]}"; do
   cp -p "$src" "$dst"
   echo "  copied   $rel"
 done
+
+maps_src="$source_root/$LOCAL_MAPS"
+maps_dst="$target/$LOCAL_MAPS"
+if [[ ! -d "$maps_src" ]]; then
+  echo "  skipped  $LOCAL_MAPS (not in the source checkout; optional)"
+elif [[ -e "$maps_dst" && "$force" != true ]]; then
+  echo "  kept     $LOCAL_MAPS (already exists; --force overwrites it)"
+else
+  # Copied aside and then moved, so an interrupted copy is never taken as complete.
+  maps_tmp="$maps_dst.partial"
+  rm -rf "$maps_tmp"
+  # -c clones on macOS (APFS): instant, and it takes no space until a file changes.
+  if ! cp -cRp "$maps_src" "$maps_tmp" 2>/dev/null; then
+    rm -rf "$maps_tmp"
+    cp -Rp "$maps_src" "$maps_tmp"
+  fi
+  rm -rf "$maps_dst"
+  mv "$maps_tmp" "$maps_dst"
+  echo "  copied   $LOCAL_MAPS"
+fi
 
 if ((missing > 0)); then
   echo "$missing file(s) missing in the source; create them from the templates (docs/onboarding.md §4)." >&2
