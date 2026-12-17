@@ -59,8 +59,8 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
 
 - **What an event holds:** the time, the step (upload, validation, analysis, report
   requested or downloaded), its outcome, an anonymous browser-tab session ID, the
-  country and counts. Never farm data: no IDs, producers, coordinates, result
-  comments, file names or IP addresses.
+  country and counts. Never farm data: no IDs, producers, coordinates,
+  justifications of the results, file names or IP addresses.
 - **What counts as a report requested:** the preview the report page renders on its
   own, once per visit with a polygon and a layer ticked, and each "Actualizar vista
   previa". So on the Usage page "Reportes pedidos" goes up just by opening the report
@@ -832,7 +832,7 @@ of the share:
     `producer`, `production` or `region` (the web matches template headers
     case-insensitively, so a key can't collide with a core or builtin column). The
     file accepts any other key, but the admin never makes one equal to a name the geo
-    file reader or the exports already use (`cultivo`, `status`, `comentario`: see
+    file reader or the exports already use (`cultivo`, `status`: see
     [Managing fields in the admin](#managing-fields-in-the-admin));
   - `type`: `text`, `number`, `date` or `link`;
   - `label`: `es` and `en`, 1 to 60 characters each;
@@ -1049,16 +1049,30 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
   custom field is marked when its `required` is true. A required `documents` marks
   only "Enlace documento 1" / "Document link 1": it means at least one link.
-- **Look:** the static files' fills, fonts and borders down to row 940, and every date
-  column (the production dates and each custom `date` field) formatted as text, so a
-  spreadsheet doesn't turn a typed date into a number or a month-first date.
+- **Look:** Monbo's, down to row 940. `styleSheetCell` in `utils/excelLook.ts` defines it
+  once, with the colors of `config/colors.ts`, for the templates, the Excel examples and
+  the Excel results downloads:
+
+  | Row | Fill | Text |
+  |---|---|---|
+  | 1, the required marks | `blue`, over every column | `white`, italic |
+  | 2, the headers | `blueTint` | `ink`, bold |
+  | 3, the example | `pageBackground` | `muted`, italic |
+  | 4 and below, the farms | none | `ink` |
+
+  In a template, rows 2 and 3 wrap their text. Every cell is in Arial 12 with a thin `fieldLine` border. To change the look, edit
+  that file: no other one sets a color, a font or a border.
+- **Dates:** every date column (the production dates and each custom `date` field) is
+  formatted as text, so a spreadsheet doesn't turn a typed date into a number or a
+  month-first date.
 - **File name:** `m1-upload-file-template-<cc>-<lang>.xlsx`, or
   `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, the country in lower
   case.
 
-With the default configuration the generated templates have, cell for cell, rows 1 to
-3 of the four templates Monbo served before, now test fixtures in
+With the default configuration the generated templates have, cell for cell, the text of
+rows 1 to 3 of the four templates Monbo served before, now test fixtures in
 `apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`). The
+fixtures keep their old colors: the tests compare text, not the look. The
 results Excel exports build their farm columns with the same function, so they read no
 template file either (see [In the exports](#in-the-exports)).
 
@@ -1493,14 +1507,19 @@ farm columns of the country's generated method 1 template: `exportColumns` in
   ("Deforestación · MAATE #2 — % hallazgo"), so no column repeats and no GeoJSON
   property is overwritten; the other layers' headers don't change
   (`layerResultColumns` in `utils/layerCategories.ts`).
-- **The results comment** (stage 2 only, see "Result comments in the downloads" in
+- **The justification** (stage 2 only, see "Justifications in the downloads" in
   `docs/architecture.md`) is one last column of `step2-results.xlsx`, after the
   columns an upload reads and the layer columns, headed
-  `common:layerResults:commentHeader` («Comentario» / «Comment») and empty for a farm
-  without a comment. It is there only when at least one exported farm has a comment.
+  `common:layerResults:commentHeader` («Justificación» / «Justification») and empty for
+  a farm without one. It is there only when at least one exported farm has one.
+- **The look is the template's** (`generateExcel` in `utils/excel.ts` calls
+  `styleSheetCell`, see
+  [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), over
+  every column, the ones only the export has included. Every column is 37 wide, for
+  the layers' long headers.
 - **It uploads again** as method 1 with the same farms and the same custom values:
   the reader matches the country's labels, and the export writes every column the
-  template marks as required. The comment and the validation columns are not read
+  template marks as required. The justification and the validation columns are not read
   back, because the field admin keeps every custom field's key and labels off their
   headers (see [Managing fields in the admin](#managing-fields-in-the-admin)). A file exported before an admin added a required field
   doesn't have that column, so it gets the reader's missing-column problem.
@@ -1527,15 +1546,15 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **The layer results** of the stage 2, report and per-farm GeoJSON are the Excel's two
   values per layer, under the same names, with the percentage as text ("18%", "< 2%",
   and for a `required` layer the part inside: "82%", "> 99,9%").
-- **The results comment** of a farm that has one is one more property of the stage 2
+- **The justification** of a farm that has one is one more property of the stage 2
   and report GeoJSON (`generateGeoJsonFarmsDataWithLayerAnalysis`), after the layer
-  results, named `common:layerResults:commentHeader` («Comentario» / «Comment»). A
-  farm without a comment has no such property.
-- **The export's own properties win.** Stage 1's `status`, stage 2's layer results
-  and the comment are spread after the farm's, so a custom key equal to one of them is
-  overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`,
-  a core property or the comment header, nor accepts a label equal to one, so a
-  re-upload never reads the comment as a custom field. The layer result names come
+  results, named `common:layerResults:commentHeader` («Justificación» /
+  «Justification»). A farm without one has no such property.
+- **The export's own properties win.** Stage 1's `status`, stage 2's layer results and
+  the justification are spread after the farm's, so a custom key equal to one of them is
+  overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`, a
+  core property or the justification header, nor accepts a label equal to one, so a
+  re-upload never reads the justification as a custom field. The layer result names come
   from the category and layer names, so no fixed list reserves them; a key (lowercase
   ASCII, at most 10 characters) can't plausibly equal one.
 
@@ -1579,7 +1598,7 @@ a field of that country answers 404.
   included), equals another field's Spanish or English label as the Excel reader compares
   headers, or equals one of the reserved geo and export names below, gets `_2`,
   `_3`..., with the base shortened to stay within 10 characters ("Cultivo." →
-  `cultivo_2`, "Status:" → `status_2`, "Comentarios" → `comentar_2`).
+  `cultivo_2`, "Status:" → `status_2`).
   The response (201) returns the field with its key.
 - `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
   `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
@@ -1616,7 +1635,7 @@ wrong, when:
 | Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
 | Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
 | Create, or set or restore a label | the label is a name the geo file reader reads for a fixed column (its GeoJSON name, Shapefile name or alias: `productionDate`, `CANTIDAD`, `ProducerName`), unless it belongs to the field's own column (`association` may be "ASOCIACION"). The message names the field that owns it |
-| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the results comment header («Comentario», «Comment») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
+| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
 | Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
 | Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
 
@@ -1674,7 +1693,7 @@ The geo file reader claims its fixed names first too (see
 [In the geo file reader](#in-the-geo-file-reader)), so a custom field named like one is
 never read from a geo file, and a required one fails every geo file. The exports write
 their own properties and columns over or beside the farm's, so a custom field named
-like the comment or a validation column would read it back when the export is
+like the justification or a validation column would read it back when the export is
 uploaded again. Those names are `GEO_ATTRIBUTE_NAMES`, `GEOJSON_EXPORT_PROPERTIES`,
 `RESULT_COMMENT_HEADERS` and `VALIDATION_EXPORT_HEADERS` in the same file; an API test
 and web tests check them, and the web's `geoAttributeMappings`, stage 1 GeoJSON

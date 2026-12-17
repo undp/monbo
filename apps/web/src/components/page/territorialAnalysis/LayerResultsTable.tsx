@@ -13,9 +13,9 @@ import { Box, Chip, Link } from "@mui/material";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { localizedPath } from "@/utils/languageChange";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
-import { useNoObservationsCountByMap } from "@/hooks/useNoObservationsCountByMap";
+import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
 import { useLayerRules } from "@/hooks/useLayerRules";
-import { NoObservationsCounterChip } from "@/components/page/territorialAnalysis/NoObservationsCounterChip";
+import { ResultCounterChips } from "@/components/page/territorialAnalysis/ResultCounterChips";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
@@ -110,7 +110,7 @@ export const LayerResultsTable: React.FC = () => {
     null
   );
 
-  const noObservationsCountByMap = useNoObservationsCountByMap();
+  const resultCountsByMap = useResultCountsByMap();
 
   const filteredData = useSearch(farmsData, searchValue ?? "", SEARCH_OPTIONS);
 
@@ -283,12 +283,12 @@ export const LayerResultsTable: React.FC = () => {
     if (!territorialAnalysisResults || !!searchValue) return undefined;
     if (hasActiveFilters(filteredData, columns, filters)) return undefined;
 
-    return noObservationsCountByMap.reduce<Record<string, React.ReactNode>>(
+    return resultCountsByMap.reduce<Record<string, React.ReactNode>>(
       (acc, current) => ({
         ...acc,
         [current.attr]: (
-          <NoObservationsCounterChip
-            count={current.count}
+          <ResultCounterChips
+            counts={current.counts}
             category={current.category}
           />
         ),
@@ -296,7 +296,7 @@ export const LayerResultsTable: React.FC = () => {
       {
         producer: (
           <Box component="span" sx={{ fontWeight: 700, color: FLOW_COLORS.ink }}>
-            {t("territorialAnalysis:results.totalNoObservations")}
+            {t("territorialAnalysis:results.total")}
           </Box>
         ),
       }
@@ -305,7 +305,7 @@ export const LayerResultsTable: React.FC = () => {
     t,
     searchValue,
     territorialAnalysisResults,
-    noObservationsCountByMap,
+    resultCountsByMap,
     filteredData,
     columns,
     filters,

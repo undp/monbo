@@ -382,20 +382,17 @@ describe("ValidationResultsTable", () => {
     expect(tab(ERROR_TAB)).toBeTruthy();
   });
 
-  it("shows the area after the validation, and its origin", async () => {
+  it("shows the area after the validation", async () => {
     await renderTable();
 
-    expect(within(rowOf("CO-007")).getByText("Dibujo")).toBeTruthy();
-
     fireEvent.click(tab(ERROR_TAB));
-    // Without area or origin
-    expect(within(rowOf("CO-005")).getAllByText("—")).toHaveLength(2);
+    // Without area
+    expect(within(rowOf("CO-005")).getAllByText("—")).toHaveLength(1);
     // An area that failed is not a number
-    expect(within(rowOf("CO-009")).getAllByText("—")).toHaveLength(2);
+    expect(within(rowOf("CO-009")).getAllByText("—")).toHaveLength(1);
 
     fireEvent.click(tab(READY_TAB));
     expect(within(rowOf("CO-001")).getByText("1 ha")).toBeTruthy();
-    expect(within(rowOf("CO-001")).getByText("fincas.xlsx")).toBeTruthy();
     // A small polygon in m², not "0 ha"
     expect(within(rowOf("CO-008")).getByText("36 m² (estimado)")).toBeTruthy();
   });
@@ -416,21 +413,28 @@ describe("ValidationResultsTable", () => {
     );
   });
 
-  it("clamps the origin, with its full text on hover, and sorts Tipo and Origen", async () => {
+  it("sorts Tipo", async () => {
     setSearchParams({ status: "ready" });
     await renderTable();
 
-    expect(within(rowOf("CO-001")).getByText("fincas.xlsx").getAttribute("title")).toBe(
-      "fincas.xlsx"
-    );
-    ["Tipo", "Origen"].forEach((name) =>
+    expect(
+      within(screen.getByRole("columnheader", { name: /Tipo/ })).getByRole("button", {
+        name: "Tipo",
+      })
+    ).toBeTruthy();
+  });
+
+  it("does not show which file a farm came from, in any tab", async () => {
+    await renderTable();
+
+    [READY_TAB, OVERLAP_TAB, ERROR_TAB].forEach((name) => {
+      fireEvent.click(tab(name));
       expect(
-        within(screen.getByRole("columnheader", { name: new RegExp(name) })).getByRole(
-          "button",
-          { name }
-        )
-      ).toBeTruthy()
-    );
+        screen.getAllByRole("columnheader").map((header) => header.textContent?.trim())
+      ).toEqual(["ID", "Productor", "Cultivo", "Producción", "Área", "Tipo", "Estado"]);
+      expect(screen.queryByText("fincas.xlsx")).toBeNull();
+      expect(screen.queryByText("Dibujo")).toBeNull();
+    });
   });
 
   it("validates a farm with two neighbours from its review, which moves it to the valid tab", async () => {

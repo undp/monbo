@@ -37,7 +37,7 @@
     "title": "¿Quitar {{id}}?",
     "description": "Se quita de la lista y de los resultados. Sus superposiciones con otros polígonos dejan de contar.",
     "confirm": "Quitar",
-    "commentDiscarded": "También se descarta su comentario.",
+    "commentDiscarded": "También se descarta su justificación.",
     "done": "{{id}} se quitó de la lista"
   },
   "uploadDataPage": {
@@ -91,7 +91,6 @@
       "error": "No hay polígonos con error de geometría."
     },
     "addMore": "Agregar más polígonos",
-    "drawn": "Dibujo",
     "columns": {
       "id": "ID",
       "producer": "Productor",
@@ -99,7 +98,6 @@
       "production": "Producción",
       "area": "Área",
       "type": "Tipo",
-      "origin": "Origen",
       "status": "Estado"
     },
     "status": {

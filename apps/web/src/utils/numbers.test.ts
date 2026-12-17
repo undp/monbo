@@ -6,6 +6,7 @@ import {
   formatFindingPercentage,
   formatInsideShare,
   formatDeclaredNumber,
+  formatAccuracy,
   formatNumber,
   formatOverlapPercentage,
   formatPercentage,
@@ -32,6 +33,20 @@ describe("formatNumber", () => {
   it("drops trailing zeros", () => {
     expect(formatNumber(48.5, 2, "es")).toBe("48,5");
     expect(formatNumber(48, 2, "en")).toBe("48");
+  });
+});
+
+describe("formatAccuracy", () => {
+  it("rounds metres up, at least 1 m", () => {
+    expect(formatAccuracy(11.2, "es")).toBe("12 m");
+    expect(formatAccuracy(0, "es")).toBe("1 m");
+  });
+
+  it("reads in kilometres from 1,000 m, rounded up", () => {
+    expect(formatAccuracy(999.4, "es")).toBe("1 km");
+    expect(formatAccuracy(2400, "es")).toBe("2,4 km");
+    expect(formatAccuracy(2400, "en")).toBe("2.4 km");
+    expect(formatAccuracy(2410, "es")).toBe("2,5 km");
   });
 });
 
