@@ -438,35 +438,6 @@ The web SHALL send each farm's declared `country` to `POST /polygons_validation/
 - **WHEN** a farm with a country alert is removed from the results
 - **THEN** the results no longer hold its alert
 
-### Requirement: Removing a farm discards its comment
-
-Removing a farm (see "A farm can be removed from the results") SHALL drop that farm's result
-comment and keep every other farm's comment. When the farm has a comment, the "¿Quitar <ID>?"
-confirmation SHALL add, after its description, "También se descarta su comentario." ("Its comment
-is discarded too." in English). Without a comment the confirmation SHALL read as before.
-Cancelling SHALL keep the comment.
-
-#### Scenario: Removing a farm with a comment
-
-- **WHEN** CO-0002 and CO-0005 have a comment and the user presses "Quitar" on CO-0002
-- **THEN** the confirmation ends with "También se descarta su comentario."
-
-#### Scenario: Confirming
-
-- **WHEN** the user confirms
-- **THEN** CO-0002 has no comment, and CO-0005 keeps its comment through the recalculation that
-  follows
-
-#### Scenario: A farm without a comment
-
-- **WHEN** the user presses "Quitar" on a farm without a comment
-- **THEN** the confirmation does not mention comments
-
-#### Scenario: Cancelling
-
-- **WHEN** the user presses "Quitar" on CO-0002 and then "Cancelar"
-- **THEN** CO-0002 keeps its comment
-
 ### Requirement: Three tabs repeat the summary cards
 
 The stage 1 results page (`/polygons-validation`) SHALL show three tabs above the results table,
@@ -520,4 +491,33 @@ polygons.", "There are no overlapping polygons.", "There are no polygons with a 
 
 - **WHEN** the user opens `/polygons-validation?status=inconsistent`
 - **THEN** the page shows the default tab
+
+### Requirement: Removing a farm discards its justification
+
+Removing a farm (see "A farm can be removed from the results") SHALL drop that farm's result
+justification and keep every other farm's justification. When the farm has a justification, the "¿Quitar <ID>?"
+confirmation SHALL add, after its description, "También se descarta su justificación." ("Its justification
+is discarded too." in English). Without a justification the confirmation SHALL read as before.
+Cancelling SHALL keep the justification.
+
+#### Scenario: Removing a farm with a justification
+
+- **WHEN** CO-0002 and CO-0005 have a justification and the user presses "Quitar" on CO-0002
+- **THEN** the confirmation ends with "También se descarta su justificación."
+
+#### Scenario: Confirming
+
+- **WHEN** the user confirms
+- **THEN** CO-0002 has no justification, and CO-0005 keeps its justification through the recalculation that
+  follows
+
+#### Scenario: A farm without a justification
+
+- **WHEN** the user presses "Quitar" on a farm without a justification
+- **THEN** the confirmation does not mention justifications
+
+#### Scenario: Cancelling
+
+- **WHEN** the user presses "Quitar" on CO-0002 and then "Cancelar"
+- **THEN** CO-0002 keeps its justification
 

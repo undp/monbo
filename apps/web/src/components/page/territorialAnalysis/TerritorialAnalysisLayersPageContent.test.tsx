@@ -374,8 +374,8 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       fireEvent.click(analyzeButton());
       await settle();
 
-      const dialog = screen.getByRole("dialog", { name: "Se descartarán los comentarios" });
-      expect(within(dialog).getByText(/Hay 3 polígonos con comentario/)).toBeTruthy();
+      const dialog = screen.getByRole("dialog", { name: "Se descartarán las justificaciones" });
+      expect(within(dialog).getByText(/Hay 3 polígonos con justificación/)).toBeTruthy();
       expect(analyzeLayers).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Analizar y descartar" }));
@@ -389,7 +389,7 @@ describe("TerritorialAnalysisLayersPageContent", () => {
 
       fireEvent.click(analyzeButton());
 
-      expect(await screen.findByText(/Hay 1 polígono con comentario/)).toBeTruthy();
+      expect(await screen.findByText(/Hay 1 polígono con justificación/)).toBeTruthy();
     });
 
     it("changes nothing when the user cancels", async () => {

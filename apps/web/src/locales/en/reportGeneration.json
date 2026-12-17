@@ -104,7 +104,7 @@
     "resultsTitle": "Results by category",
     "finding": "Finding",
     "shareInside": "Inside the layer",
-    "comment": "Comment",
+    "comment": "Justification",
     "categoriesWithoutFindings_one": "{{ok}} of {{count}} category without findings",
     "categoriesWithoutFindings_other": "{{ok}} of {{count}} categories without findings",
     "document": "Document {{number}}",

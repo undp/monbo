@@ -509,10 +509,10 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     );
   });
 
-  it("ends the headers with Comment and each farm's row with its comment", async () => {
+  it("ends the headers with Justification and each farm's row with its comment", async () => {
     const sheets = await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta reservada" } });
     const [, headers, , first, second] = Object.values(sheets)[0].rows;
-    expect(headers[headers.length - 1]).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers[headers.length - 1]).toBe({ es: "Justificación", en: "Justification" }[locale]);
     expect(first[first.length - 1]).toBe("Acta reservada");
     expect(second[second.length - 1]).toBe("");
     expect(first).toHaveLength(headers.length);
@@ -525,7 +525,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
     expect(plain[1]).toHaveLength(TEMPLATE_COLUMNS.length + 4);
   });
 
-  it("adds no Comment column for a farm whose ID is an inherited property name", async () => {
+  it("adds no Justification column for a farm whose ID is an inherited property name", async () => {
     const { t } = await createTestI18n(locale);
     const farm = { ...FARMS[0], id: "constructor" };
     const farmResults = [{ farmId: "constructor", value: 0.1 }];
@@ -541,7 +541,7 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
         {}
       )
     )[0].rows;
-    expect(headers).not.toContain({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers).not.toContain({ es: "Justificación", en: "Justification" }[locale]);
   });
 
   it("uploads the export with comments again with every farm", async () => {
@@ -805,7 +805,7 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
     const templateWidth = TEMPLATE_COLUMNS.length + 1;
     expect(headers).toHaveLength(templateWidth + 4 + 1);
     expect(headers[2]).toBe(CERT_RFA.label[locale]);
-    expect(headers.at(-1)).toBe({ es: "Comentario", en: "Comment" }[locale]);
+    expect(headers.at(-1)).toBe({ es: "Justificación", en: "Justification" }[locale]);
     expect(firstFarm.at(-1)).toBe("Acta reservada");
     expect(secondFarm.at(-1)).toBe("");
 
@@ -874,17 +874,17 @@ describe("the validation export's own headers", () => {
 });
 
 describe("a custom field labelled like the results comment", () => {
-  // The key the field admin makes for «Comentarios»: `comentario` is reserved.
-  const COMENTARIOS = makeCustomField({
-    id: "comentar_2",
-    label: { es: "Comentarios", en: "Comments" },
+  // The key the field admin makes for «Justificaciones».
+  const JUSTIFICACIONES = makeCustomField({
+    id: "justificac",
+    label: { es: "Justificaciones", en: "Justifications" },
   });
 
   it("uploads the Spanish export again with the field's value, not the comment", async () => {
-    const fields = insertAfter("producer", COMENTARIOS);
+    const fields = insertAfter("producer", JUSTIFICACIONES);
     const farms = FARMS.map((farm) => ({
       ...farm,
-      attributes: { comentar_2: "Lote norte" },
+      attributes: { justificac: "Lote norte" },
     }));
     const sheets = await layerSheets("es", {
       fields,
@@ -900,7 +900,7 @@ describe("a custom field labelled like the results comment", () => {
     expect(result.errorMessages).toEqual([]);
     expect(result.fileErrors).toEqual([]);
     expect(result.data.map(({ attributes }) => attributes)).toEqual(
-      farms.map(() => ({ comentar_2: "Lote norte" }))
+      farms.map(() => ({ justificac: "Lote norte" }))
     );
   });
 });
