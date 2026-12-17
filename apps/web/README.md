@@ -396,8 +396,7 @@ automerged. See the root README for the full policy.
 
 ### Outside Dependabot's reach
 
-Three dependencies need a manual check, because Dependabot can't update them: `xlsx`, and
-the two that `pnpm.overrides` raises.
+Two dependencies need a manual check, because Dependabot can't update them:
 
 - **`xlsx` (SheetJS) comes from SheetJS's CDN**, not npm: SheetJS stopped publishing to
   npm at 0.18.5, which has known vulnerabilities (prototype pollution, ReDoS), and
@@ -414,17 +413,11 @@ the two that `pnpm.overrides` raises.
     (`apps/web/vendor/xlsx-<version>.tgz`, declared as `file:vendor/...`, and copied
     into both Dockerfiles before `pnpm install`): pnpm then records its `sha512` and
     `--frozen-lockfile` fails if it changes.
-- **`pnpm.overrides` in `package.json`** raises two dependencies past the range that
-  `exceljs` 4.4.0 (its latest release) asks for. The browser loads `exceljs`'s
-  prebundled build, so neither reaches it.
-  - **`"exceljs>uuid": "^11.1.1"`**: `exceljs` asks for `^8.3.0`, and the fix for
-    GHSA-w5hq-g745-h8pq is in 11.1.1. `exceljs` only calls `v4()`, which `uuid` 11
-    keeps. **Remove it** when `exceljs` allows `uuid >= 11.1.1`.
-  - **`"exceljs>unzipper": "^0.12.5"`**: `exceljs` asks for `^0.10.11`, and the fix for
-    GHSA-2756-j7rr-9464 is in 0.12.5. Only `exceljs`'s streaming reader uses it, which
-    the app never calls (in 4.4.0 it fails at random with any `unzipper`).
-    `src/utils/exceljsOverrides.test.ts` checks the version and the calls that reader
-    makes. **Remove it** when `exceljs` allows `unzipper >= 0.12.5`.
+- **`pnpm.overrides` in `package.json`:** `"exceljs>uuid": "^11.1.1"`. `exceljs` 4.4.0
+  (its latest release) asks for `uuid ^8.3.0`, and the fix for GHSA-w5hq-g745-h8pq is
+  in 11.1.1. `exceljs` only calls `v4()`, which `uuid` 11 keeps, and the browser loads
+  `exceljs`'s prebundled build anyway. **Remove it** when `exceljs` allows
+  `uuid >= 11.1.1`.
 
 Other transitive alerts are fixed by refreshing the lockfile within the parents'
 ranges (`pnpm update <package> --depth Infinity`), not by overrides.
@@ -432,6 +425,11 @@ ranges (`pnpm update <package> --depth Infinity`), not by overrides.
 `vitest`. Add it as a dev dependency at the patched version and remove it again
 (`pnpm add -D "vite@~<version>"`, then `pnpm remove vite`): the lockfile keeps the
 version and `package.json` doesn't change.
+
+Don't override `unzipper` (under `exceljs`) to fix GHSA-2756-j7rr-9464: 0.12.5 requires
+`@aws-sdk/client-s3`, which isn't installed, and `next build` fails because the server
+side of the pages bundles `exceljs`'s Node entry. The alert is dismissed: the flaw is in
+`Extract`, which `exceljs` never calls.
 
 ## Deploy
 

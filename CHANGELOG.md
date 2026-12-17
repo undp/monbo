@@ -2,7 +2,7 @@
 
 ### Security
 
-- Update vulnerable transitive dependencies of the web app: `vite` (under `vitest`, tests only) to 8.3.8, `cross-spawn` (under `eslint`, lint only) to 7.1.2 and, through an override, `unzipper` (under `exceljs`) to 0.12.5
+- Update vulnerable transitive development dependencies of the web app: `vite` (under `vitest`) to 8.3.8 and `cross-spawn` (under `eslint`) to 7.1.2
 
 ## [2.1.0] - 2026-12-15
 

@@ -110,7 +110,7 @@ A JavaScript dependency SHALL come from outside the npm registry only when the r
 
 ### Requirement: Overrides only for transitive fixes
 
-A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override. This includes a peer that pnpm installs automatically. Each override SHALL be listed in its package's README with the reason and the condition to remove it, and the calls its parent makes to the overridden dependency SHALL be exercised by an automated test or by a check recorded in the change.
+A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override. This includes a peer that pnpm installs automatically. Each override SHALL be listed in its package's README with the reason and the condition to remove it, and the calls its parent makes to the overridden dependency SHALL be exercised by an automated test or by a check recorded in the change. An override that breaks the production build SHALL NOT be kept: its alert is dismissed under the policy in `automated-dependency-updates` when the vulnerable code isn't reached.
 
 #### Scenario: Fix within the parent's range
 
@@ -129,6 +129,6 @@ A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` on
 
 #### Scenario: Override outside the parent's range
 
-- **WHEN** an override raises a dependency past its parent's range, as `exceljs>unzipper` does
-- **THEN** a test checks the version the parent loads and the calls the parent makes to it, so losing the override or an incompatible version fails CI
+- **WHEN** an override would break the production build, as `exceljs>unzipper` 0.12.5 does because it requires `@aws-sdk/client-s3`
+- **THEN** the override isn't added, the README says why, and the alert is dismissed with a comment saying why the vulnerable code isn't reached
 
