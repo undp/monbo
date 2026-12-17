@@ -479,6 +479,37 @@ describe("FarmsUploadStep", () => {
       expect(titles()[0]).toBe("Plantilla Excel");
     });
 
+    it("keeps drawing selected once its map was opened", async () => {
+      await renderStep(uploadState());
+      fireEvent.click(drawArea());
+
+      setWidth(844);
+
+      expect(method(/Dibujar en el mapa/).getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("keeps the Excel template selected once a file was dropped on it", async () => {
+      width = 844;
+      const upload = uploadState();
+      vi.mocked(upload.addExcelFiles).mockResolvedValue({
+        added: [],
+        withoutCoordinates: [new File(["x"], "fincas.xlsx")],
+      });
+      await renderStep(upload);
+      await act(async () => {
+        fireEvent.change(document.querySelector("input[type=file]")!, {
+          target: { files: [new File(["x"], "fincas.xlsx")] },
+        });
+      });
+      const offer = { name: "Usarlo en «Archivo geográfico + Excel»" };
+      await screen.findByRole("button", offer);
+
+      setWidth(390);
+
+      expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
+      expect(screen.getByRole("button", offer)).toBeTruthy();
+    });
+
     it("follows the width while nothing is chosen", async () => {
       await renderStep(uploadState());
       setWidth(844);

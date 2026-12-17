@@ -21,7 +21,10 @@ describe("useMyLocation", () => {
     getCurrentPosition.mockReset();
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("asks for nothing on mount", () => {
     const { result } = renderHook(() => useMyLocation());
@@ -67,6 +70,55 @@ describe("useMyLocation", () => {
       reason: "unavailable",
     });
     expect(onFound).not.toHaveBeenCalled();
+  });
+
+  it("gives up when the browser never answers, and still takes a late answer", () => {
+    vi.useFakeTimers();
+    const onFound = vi.fn();
+    const { result } = renderHook(() => useMyLocation());
+    act(() => result.current.locate(onFound));
+
+    act(() => vi.advanceTimersByTime(29_999));
+    expect(result.current.state).toEqual({ status: "locating" });
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.state).toEqual({
+      status: "failed",
+      reason: "unavailable",
+    });
+
+    answer({ latitude: 1, longitude: 2, accuracy: 5 });
+    expect(result.current.state.status).toBe("found");
+    expect(onFound).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't give up on a position it already has", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useMyLocation());
+    act(() => result.current.locate(vi.fn()));
+    answer({ latitude: 1, longitude: 2, accuracy: 5 });
+
+    act(() => vi.advanceTimersByTime(60_000));
+
+    expect(result.current.state.status).toBe("found");
+  });
+
+  it("ignores an answer to an earlier press", () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const { result } = renderHook(() => useMyLocation());
+    act(() => result.current.locate(first));
+    act(() => vi.advanceTimersByTime(30_000));
+    act(() => result.current.locate(vi.fn()));
+
+    act(() =>
+      (getCurrentPosition.mock.calls[0][1] as Failure)({
+        code: 1,
+        PERMISSION_DENIED: 1,
+      })
+    );
+
+    expect(result.current.state).toEqual({ status: "locating" });
+    expect(first).not.toHaveBeenCalled();
   });
 
   it("is unavailable in a browser without geolocation", () => {

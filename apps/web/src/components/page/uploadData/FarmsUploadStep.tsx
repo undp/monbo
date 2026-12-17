@@ -189,7 +189,8 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
         (a, b) => Number(b.key === "manual") - Number(a.key === "manual")
       )
     : METHODS;
-  // Until the user chooses, the first one shown; a choice survives a change of width
+  // Until the user chooses or uses one, the first one shown; then it survives a
+  // change of width
   const [chosen, setMethod] = useState<Method | null>(null);
   const method = chosen ?? methods[0].key;
   const [manualFarm, setManualFarm] = useState<{
@@ -352,12 +353,13 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           appearance="flow"
           multiple
           disabled={disabled}
-          onDrop={(files) =>
+          onDrop={(files) => {
+            setMethod("excel");
             void upload.addExcelFiles(files).then(({ added, withoutCoordinates }) => {
               remember("excel")(added);
               setExcelWithoutCoordinates(withoutCoordinates);
-            })
-          }
+            });
+          }}
           summary={dropSummary("excel")}
           accept={EXCEL_ACCEPT}
           invalidTypeMessage={t("common:farmsUpload:cards:excel:wrongType")}
@@ -436,7 +438,10 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
     manual: (
       <DrawArea
         disabled={disabled}
-        onClick={() => setManualFarm({ open: true, editing: null })}
+        onClick={() => {
+          setMethod("manual");
+          setManualFarm({ open: true, editing: null });
+        }}
       />
     ),
   };

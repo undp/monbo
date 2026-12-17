@@ -14,8 +14,16 @@ const fakeMap = {
 vi.mock("@vis.gl/react-google-maps", () => ({
   APIProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   Map: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  AdvancedMarker: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="marker">{children}</div>
+  AdvancedMarker: ({
+    children,
+    clickable,
+  }: {
+    children: React.ReactNode;
+    clickable?: boolean;
+  }) => (
+    <div data-testid="marker" data-clickable={String(clickable)}>
+      {children}
+    </div>
   ),
   AdvancedMarkerAnchorPoint: { CENTER: "CENTER" },
   useMap: () => fakeMap,
@@ -100,8 +108,8 @@ describe("DrawingMap", () => {
     });
 
     it("marks it with a dot that is not clickable", () => {
-      const { getAllByTestId } = render(<DrawingMap {...props({ location })} />);
-      expect(getAllByTestId("marker")).toHaveLength(1);
+      const { getByTestId } = render(<DrawingMap {...props({ location })} />);
+      expect(getByTestId("marker").dataset.clickable).toBe("false");
     });
 
     it("removes the circle when the location goes", () => {

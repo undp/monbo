@@ -917,12 +917,17 @@ describe("ManualFarmModal's My location", () => {
     expect(map().location).toBeNull();
   });
 
-  it("says what the position is for while it searches, and disables the button", async () => {
+  it("says what the position is for while it searches, and ignores more presses", async () => {
     await renderModal();
+    locateButton().focus();
+    fireEvent.click(locateButton());
     fireEvent.click(locateButton());
 
     expect(getCurrentPosition).toHaveBeenCalledOnce();
-    expect(locateButton()).toHaveProperty("disabled", true);
+    expect(locateButton().getAttribute("aria-disabled")).toBe("true");
+    // Not `disabled`: the browser would take the focus away from the pressed button
+    expect(locateButton()).toHaveProperty("disabled", false);
+    expect(document.activeElement).toBe(locateButton());
     expect(locationStatus().textContent).toContain(
       "Monbo no la recibe ni la guarda"
     );
@@ -941,7 +946,7 @@ describe("ManualFarmModal's My location", () => {
     expect(locationStatus().textContent).toContain(
       "La marca no es parte de la parcela"
     );
-    expect(locateButton()).toHaveProperty("disabled", false);
+    expect(locateButton().getAttribute("aria-disabled")).toBe("false");
   });
 
   it("frames a rough position's whole circle, in kilometres", async () => {
@@ -1010,7 +1015,7 @@ describe("ManualFarmModal's My location", () => {
 
     expect(screen.getByRole("alert").textContent).toMatch(message);
     expect(map().location).toBeNull();
-    expect(locateButton()).toHaveProperty("disabled", false);
+    expect(locateButton().getAttribute("aria-disabled")).toBe("false");
 
     act(() => map().onMapClick(square[0]));
     expect(map().drawing).toEqual(opened([square[0]]));

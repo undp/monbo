@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Coordinates } from "@/interfaces/Map";
 
 export type MyLocation = { center: Coordinates; accuracy: number };
@@ -16,12 +16,18 @@ const OPTIONS: PositionOptions = {
   maximumAge: 0,
 };
 
+// The browser's timeout doesn't count the time its permission prompt is open, and some
+// never answer when it is ignored: the button must come back anyway
+const GIVE_UP_AFTER = 30_000;
+
 /**
  * The user's position, asked for once per press. It only lives in this state: it
  * is never part of the farm.
  */
 export const useMyLocation = () => {
   const [state, setState] = useState<MyLocationState>({ status: "idle" });
+  // Only the last press counts: an earlier one may still be answered
+  const lastPress = useRef(0);
 
   const locate = useCallback((onFound: (location: MyLocation) => void) => {
     setState({ status: "locating" });
@@ -29,8 +35,15 @@ export const useMyLocation = () => {
       setState({ status: "failed", reason: "unavailable" });
       return;
     }
+    const press = ++lastPress.current;
+    const giveUp = setTimeout(() => {
+      if (press === lastPress.current)
+        setState({ status: "failed", reason: "unavailable" });
+    }, GIVE_UP_AFTER);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        clearTimeout(giveUp);
+        if (press !== lastPress.current) return;
         const location = {
           center: { lat: coords.latitude, lng: coords.longitude },
           accuracy: coords.accuracy,
@@ -38,12 +51,15 @@ export const useMyLocation = () => {
         setState({ status: "found", location });
         onFound(location);
       },
-      (error) =>
+      (error) => {
+        clearTimeout(giveUp);
+        if (press !== lastPress.current) return;
         setState({
           status: "failed",
           reason:
             error.code === error.PERMISSION_DENIED ? "denied" : "unavailable",
-        }),
+        });
+      },
       OPTIONS
     );
   }, []);

@@ -16,10 +16,12 @@ export const MyLocationButton: React.FC<{
   onClick: () => void;
 }> = ({ state, onClick }) => {
   const { t } = useTranslation();
+  const locating = state.status === "locating";
   return (
     <Button
-      onClick={onClick}
-      disabled={state.status === "locating"}
+      onClick={locating ? undefined : onClick}
+      // Not `disabled`, which would take the focus away from the pressed button
+      aria-disabled={locating}
       startIcon={<MyLocationIcon aria-hidden />}
       sx={{
         ...SECONDARY_BUTTON,
@@ -29,9 +31,11 @@ export const MyLocationButton: React.FC<{
         zIndex: 1,
         fontSize: FONT_SIZE.sm,
         padding: "6px 12px",
-        "&.Mui-disabled": {
+        '&[aria-disabled="true"], &[aria-disabled="true"]:hover': {
           backgroundColor: FLOW_COLORS.white,
+          borderColor: FLOW_COLORS.fieldLine,
           color: FLOW_COLORS.muted,
+          cursor: "default",
         },
       }}
     >
