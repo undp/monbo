@@ -453,7 +453,7 @@ const hasText = (value: SheetData["rows"][number][number] | undefined) =>
  * This function:
  * - Creates a new Excel workbook using ExcelJS
  * - For each sheet:
- *   - Sets consistent column widths (30 for first 20 columns)
+ *   - Gives every column the same width (30)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
  *   - Styles every cell in Monbo's Excel look
@@ -475,12 +475,13 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
   Object.entries(data).forEach(([sheetName, sheetData]) => {
     const worksheet = workbook.addWorksheet(sheetName);
 
-    // Set column widths for first 20 columns
-    worksheet.columns = Array(20)
-      .fill(null)
-      .map(() => ({
-        width: 30,
-      }));
+    // The widest row: rows 1 and 3 are shorter than row 2 when the download adds
+    // a column per layer.
+    const width = sheetData.rows.reduce(
+      (wide, row) => Math.max(wide, row.length),
+      0
+    );
+    worksheet.columns = Array.from({ length: width }, () => ({ width: 30 }));
 
     // Add rows
     sheetData.rows.forEach((row, idx) => {
@@ -517,12 +518,7 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
     }
 
     // The look goes on AFTER the rows are created and merged, so no other operation
-    // overwrites it. It spans the widest row: rows 1 and 3 are shorter than row 2
-    // when the download adds columns, and their last cells need it too.
-    const width = sheetData.rows.reduce(
-      (wide, row) => Math.max(wide, row.length),
-      0
-    );
+    // overwrites it. It spans the widest row, so the short rows' last cells get it too.
     const marks = sheetData.rows[0] ?? [];
     sheetData.rows.forEach((_, idx) => {
       for (let col = 1; col <= width; col++) {

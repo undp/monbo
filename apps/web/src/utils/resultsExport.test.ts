@@ -979,6 +979,14 @@ describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
     }
   });
 
+  it("gives the 21st column and later the same width as the first", async () => {
+    const headers = Array.from({ length: 27 }, (_, idx) => `Columna ${idx + 1}`);
+    const sheet = await readStyled({ rows: [[], headers, []], merges: [] });
+    for (let col = 1; col <= headers.length; col++) {
+      expect(sheet.getColumn(col).width, `column ${col}`).toBe(30);
+    }
+  });
+
   it("tints the columns only a download has in row 1", async () => {
     const data = Object.values(
       await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta" } })

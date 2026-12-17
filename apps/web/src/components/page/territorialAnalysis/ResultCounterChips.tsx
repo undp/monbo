@@ -47,7 +47,15 @@ export const ResultCounterChips: React.FC<ResultCounterChipsProps> = ({
       />
     );
   return (
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: "4px", ...sx }}>
+    <Box
+      sx={{
+        display: "inline-flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: "4px",
+        ...sx,
+      }}
+    >
       {(["ok", "flagged"] as const).map((resultClass) => {
         const Icon = CLASS_ICONS[resultClass];
         const value = formatNumber(counts[resultClass], 0);

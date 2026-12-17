@@ -126,6 +126,12 @@ describe("ResultCounterChips", () => {
     });
   });
 
+  it("keeps the counters together, so the cell's alignment centers them", async () => {
+    await renderChips({ ok: 9, flagged: 3, unknown: 0 });
+    const row = screen.getByText("9").closest(".MuiChip-root")!.parentElement!;
+    expect(getComputedStyle(row).display).toBe("inline-flex");
+  });
+
   it("shows one no-data chip and no counter when no farm has a result", async () => {
     await renderChips(null);
     expect(screen.getAllByText("Sin dato")).toHaveLength(1);

@@ -7,7 +7,10 @@ export const TEMPLATE_ROW_HEIGHTS = [16.5, 36.75, 48] as const;
 export const argb = (hex: string): string =>
   `FF${hex.replace("#", "").toUpperCase()}`;
 
-const side = { style: "thin", color: { argb: argb(MONBO_COLORS.fieldLine) } };
+const side: Partial<ExcelJS.Border> = {
+  style: "thin",
+  color: { argb: argb(MONBO_COLORS.fieldLine) },
+};
 
 const BORDER: Partial<ExcelJS.Borders> = {
   left: side,
