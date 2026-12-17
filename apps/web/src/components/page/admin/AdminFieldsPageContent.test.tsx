@@ -94,25 +94,41 @@ describe("AdminFieldsPageContent", () => {
     ).toBeTruthy();
   });
 
-  it("locks producer, crop type and production and gives the core reason as their description", async () => {
+  it("says the fixed state of a core field as text, without switches, and gives the core reason to its pencil", async () => {
     const reason = "The app needs this field: you can only change its position.";
     await renderPage();
     await screen.findByRole("article", { name: "Producer name" });
-    for (const name of ["Producer name", "Crop type", "Production"]) {
+    const states: Record<string, string> = {
+      "Producer name": "Always enabled · Required · In report",
+      "Crop type": "Always enabled · Required · In report",
+      Production: "Always enabled · Required · In report",
+      ID: "Always enabled · Optional · In report",
+    };
+    for (const [name, state] of Object.entries(states)) {
       const card = row(name);
+      expect(card.getByText(state)).toBeTruthy();
       expect(card.queryByText(reason, VISIBLE)).toBeNull();
-      for (const label of [
-        `Enable the field ${name}`,
-        `Make the field ${name} required`,
-        `Include the field ${name} in the report`,
-      ]) {
-        const sw = card.getByRole("switch", { name: label, description: reason });
-        expect(isDisabled(sw)).toBe(true);
-      }
+      expect(card.queryAllByRole("switch")).toHaveLength(0);
       const pencil = card.getByRole("button", { name: `Edit ${name}`, description: reason });
       expect(isDisabled(pencil)).toBe(true);
-      expect(isDisabled(card.getByRole("button", { name: `Move ${name} down` }))).toBe(false);
     }
+    for (const name of ["Producer name", "Crop type", "Production"]) {
+      expect(isDisabled(row(name).getByRole("button", { name: `Move ${name} down` }))).toBe(false);
+    }
+  });
+
+  it("keeps the three switches of a suggested field", async () => {
+    await renderPage();
+    await screen.findByRole("article", { name: "Region" });
+    expect(row("Region").getAllByRole("switch")).toHaveLength(3);
+  });
+
+  it("still says the state of a core field when the fields file can't be written", async () => {
+    await renderPage(makeAdminUploadFields({ errors: ["entry 3 ('lote'): type: bad"] }));
+    await screen.findByRole("article", { name: "ID" });
+    const card = row("ID");
+    expect(card.getByText("Always enabled · Optional · In report")).toBeTruthy();
+    expect(card.queryAllByRole("switch")).toHaveLength(0);
   });
 
   it("disables a field and then flags it as not active with the reason on its switches", async () => {
