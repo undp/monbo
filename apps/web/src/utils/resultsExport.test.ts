@@ -1,5 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { MONBO_COLORS } from "@/config/colors";
+import { argb } from "@/utils/excelLook";
 import geoReservedNames from "@/test/fixtures/geoReservedNames.json";
 import { readTemplateFixture, toFile } from "@/test/files";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -939,5 +942,86 @@ describe("number and date custom fields across languages", () => {
       peso: 1234.5,
       fecha: "2024-03-15",
     });
+  });
+});
+
+const readStyled = async (sheet: SheetData) => {
+  const blob = await generateExcel({ Sheet: sheet });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await blob.arrayBuffer());
+  return workbook.worksheets[0];
+};
+
+const fillOf = (cell: ExcelJS.Cell) =>
+  (cell.fill as ExcelJS.FillPattern | undefined)?.fgColor?.argb;
+
+describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
+  const columnOf = (sheet: SheetData, header: string) =>
+    sheet.rows[1].findIndex((cell) => cell === header) + 1;
+
+  it("styles rows 1 to 3 like the template, across the widest row", async () => {
+    const data = Object.values(await layerSheets(locale))[0];
+    const sheet = await readStyled(data);
+    const width = data.rows[1].length;
+    for (let col = 1; col <= width; col++) {
+      const marked = data.rows[0][col - 1] !== undefined && data.rows[0][col - 1] !== "";
+      expect(fillOf(sheet.getCell(1, col)), `row 1, column ${col}`).toBe(
+        argb(marked ? MONBO_COLORS.blue : MONBO_COLORS.blueTint)
+      );
+      expect(fillOf(sheet.getCell(2, col))).toBe(argb(MONBO_COLORS.blueTint));
+      expect(sheet.getCell(2, col).font).toMatchObject({
+        bold: true,
+        color: { argb: argb(MONBO_COLORS.ink) },
+      });
+      expect(fillOf(sheet.getCell(3, col)), `row 3, column ${col}`).toBe(
+        argb(MONBO_COLORS.pageBackground)
+      );
+    }
+  });
+
+  it("tints the columns only a download has in row 1", async () => {
+    const data = Object.values(
+      await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta" } })
+    )[0];
+    const sheet = await readStyled(data);
+    const last = data.rows[1].length;
+    for (let col = TEMPLATE_COLUMNS.length + 1; col <= last; col++) {
+      expect(fillOf(sheet.getCell(1, col))).toBe(argb(MONBO_COLORS.blueTint));
+    }
+    const validation = (await validationSheets(locale))[
+      VALIDATION_SHEETS[locale].inconsistent
+    ];
+    const styled = await readStyled(validation);
+    for (let col = TEMPLATE_COLUMNS.length + 1; col <= validation.rows[1].length; col++) {
+      expect(fillOf(styled.getCell(1, col))).toBe(argb(MONBO_COLORS.blueTint));
+    }
+  });
+
+  it("borders each farm's row, up to the last farm and not below", async () => {
+    const data = Object.values(await layerSheets(locale))[0];
+    const sheet = await readStyled(data);
+    const lastRow = data.rows.length;
+    const line = { style: "thin", color: { argb: argb(MONBO_COLORS.fieldLine) } };
+    for (let col = 1; col <= data.rows[1].length; col++) {
+      expect(sheet.getCell(lastRow, col).border).toEqual({
+        left: line,
+        right: line,
+        top: line,
+        bottom: line,
+      });
+    }
+    expect(sheet.getCell(lastRow + 1, 1).border ?? {}).toEqual({});
+  });
+
+  it("keeps the overlap percentage merged, with rows 1 to 3 styled", async () => {
+    const data = (await validationSheets(locale))[
+      VALIDATION_SHEETS[locale].inconsistent
+    ];
+    const sheet = await readStyled(data);
+    const column = columnOf(data, "Porcentaje de Traslape\nOverlap Percentage");
+    expect(sheet.getCell(4, column).isMerged).toBe(true);
+    expect(sheet.getCell(5, column).isMerged).toBe(true);
+    expect(fillOf(sheet.getCell(2, column))).toBe(argb(MONBO_COLORS.blueTint));
+    expect(fillOf(sheet.getCell(1, column))).toBe(argb(MONBO_COLORS.blueTint));
   });
 });

@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import type { TFunction } from "i18next";
 import type { UploadField } from "@/interfaces/UploadField";
 import type { TemplateColumn } from "./excel";
+import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "./excelLook";
 import { FIELD_COLUMNS } from "./uploadFields";
 
 /** Method 1's template (with coordinates) or method 3's (without them, ID required). */
@@ -117,20 +118,6 @@ export const templateColumns = (
   });
 };
 
-const BORDER: Partial<ExcelJS.Borders> = {
-  left: { style: "thin", color: { argb: "FF000000" } },
-  right: { style: "thin", color: { argb: "FF000000" } },
-  top: { style: "thin", color: { argb: "FF000000" } },
-  bottom: { style: "thin", color: { argb: "FF000000" } },
-};
-
-const solidFill = (argb: string): ExcelJS.Fill => ({
-  type: "pattern",
-  pattern: "solid",
-  fgColor: { argb },
-  bgColor: { argb },
-});
-
 const WIDE_COLUMNS: Record<string, number> = {
   farmCoordinates: 36,
   id: 21,
@@ -141,7 +128,7 @@ const DEFAULT_COLUMN_WIDTH = 24;
 export type TemplateCell = string | number | null;
 
 /**
- * The template as an .xlsx file, styled like the static templates it replaces, with
+ * The template as an .xlsx file, in Monbo's look, with
  * `rows` from row 4 (an example file's farms).
  */
 export const buildUploadTemplate = async (
@@ -160,9 +147,9 @@ export const buildUploadTemplate = async (
   sheet.addRow(columns.map((column) => column.header));
   sheet.addRow(columns.map((column) => column.example));
   rows.forEach((row) => sheet.addRow([...row]));
-  sheet.getRow(1).height = 16.5;
-  sheet.getRow(2).height = 36.75;
-  sheet.getRow(3).height = 48;
+  TEMPLATE_ROW_HEIGHTS.forEach((height, idx) => {
+    sheet.getRow(idx + 1).height = height;
+  });
 
   columns.forEach((column, idx) => {
     sheet.getColumn(idx + 1).width =
@@ -170,26 +157,10 @@ export const buildUploadTemplate = async (
 
     for (let row = 1; row <= TEMPLATE_LAST_ROW; row++) {
       const cell = sheet.getCell(row, idx + 1);
-      cell.border = BORDER;
-      if (row === 1) {
-        cell.fill = solidFill("FF0B5394");
-        cell.font = {
-          name: "Arial",
-          italic: true,
-          size: 12,
-          color: { argb: "FFFFFFFF" },
-        };
-      } else if (row === 2) {
-        cell.fill = solidFill("FFA6C9EB");
-        cell.font = { name: "Arial", bold: true, size: 12 };
+      styleSheetCell(cell, row, column.mandatory);
+      if (row === 2) {
         cell.alignment = { vertical: "middle" };
       } else if (row === 3) {
-        cell.font = {
-          name: "Arial",
-          italic: true,
-          size: 12,
-          color: { argb: "FF999999" },
-        };
         cell.alignment = {
           vertical: "middle",
           wrapText: true,

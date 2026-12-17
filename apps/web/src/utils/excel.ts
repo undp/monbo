@@ -8,6 +8,7 @@ import {
   isAmbiguousNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
+import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
 import { AS_TEXT } from "@/utils/asText";
 import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
@@ -439,6 +440,9 @@ export interface SheetData {
   merges?: XLSX.Range[];
 }
 
+const hasText = (value: SheetData["rows"][number][number] | undefined) =>
+  value !== undefined && value !== null && String(value) !== "";
+
 /**
  * Generates an Excel workbook with multiple sheets from provided data.
  *
@@ -452,7 +456,7 @@ export interface SheetData {
  *   - Sets consistent column widths (30 for first 20 columns)
  *   - Adds rows with proper text wrapping and height adjustment
  *   - Applies any cell merges specified
- *   - Makes first two rows bold
+ *   - Styles every cell in Monbo's Excel look
  * - Configures text wrapping and vertical alignment for all cells
  * - Adjusts row heights based on content (taller for wrapped text)
  *
@@ -512,21 +516,25 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
       });
     }
 
-    // Apply bold formatting AFTER all rows are created and merged
-    // This ensures it doesn't get overwritten by any other operations
-    for (let rowIndex = 1; rowIndex <= 2; rowIndex++) {
-      const row = worksheet.getRow(rowIndex);
-      row.eachCell({ includeEmpty: true }, (cell) => {
-        // Create a completely new font object
-        cell.font = {
-          bold: true,
-          name: "Calibri",
-          size: 12,
-          color: { argb: "000000" },
-        };
-      });
-      row.commit();
-    }
+    // The look goes on AFTER the rows are created and merged, so no other operation
+    // overwrites it. It spans the widest row: rows 1 and 3 are shorter than row 2
+    // when the download adds columns, and their last cells need it too.
+    const width = sheetData.rows.reduce(
+      (wide, row) => Math.max(wide, row.length),
+      0
+    );
+    const marks = sheetData.rows[0] ?? [];
+    sheetData.rows.forEach((_, idx) => {
+      for (let col = 1; col <= width; col++) {
+        const cell = worksheet.getCell(idx + 1, col);
+        const mandatory = hasText(marks[col - 1]);
+        styleSheetCell(cell, idx + 1, mandatory);
+      }
+      if (idx < TEMPLATE_ROW_HEIGHTS.length) {
+        worksheet.getRow(idx + 1).height = TEMPLATE_ROW_HEIGHTS[idx];
+      }
+      worksheet.getRow(idx + 1).commit();
+    });
   });
 
   // Write to buffer and download
