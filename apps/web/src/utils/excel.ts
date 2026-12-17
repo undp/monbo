@@ -440,9 +440,6 @@ export interface SheetData {
   merges?: XLSX.Range[];
 }
 
-const hasText = (value: SheetData["rows"][number][number] | undefined) =>
-  value !== undefined && value !== null && String(value) !== "";
-
 /**
  * Generates an Excel workbook with multiple sheets from provided data.
  *
@@ -519,12 +516,9 @@ export const generateExcel = async (data: Record<string, SheetData>) => {
 
     // The look goes on AFTER the rows are created and merged, so no other operation
     // overwrites it. It spans the widest row, so the short rows' last cells get it too.
-    const marks = sheetData.rows[0] ?? [];
     sheetData.rows.forEach((_, idx) => {
       for (let col = 1; col <= width; col++) {
-        const cell = worksheet.getCell(idx + 1, col);
-        const mandatory = hasText(marks[col - 1]);
-        styleSheetCell(cell, idx + 1, mandatory);
+        styleSheetCell(worksheet.getCell(idx + 1, col), idx + 1);
       }
       if (idx < TEMPLATE_ROW_HEIGHTS.length) {
         worksheet.getRow(idx + 1).height = TEMPLATE_ROW_HEIGHTS[idx];

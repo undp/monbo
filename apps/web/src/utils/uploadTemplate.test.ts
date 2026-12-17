@@ -260,14 +260,9 @@ describe.each(LOCALES)("the %s upload template's look", (locale) => {
       const [one, two, three] = [1, 2, 3].map((row) =>
         sheet.getCell(row, idx + 1)
       );
-      if (column.mandatory) {
-        expect(one.value).toBe(MARK[locale]);
-        expect(fillOf(one)).toBe(argb(MONBO_COLORS.blue));
-        expect(one.font?.color?.argb).toBe(argb(MONBO_COLORS.white));
-      } else {
-        expect(one.value ?? null).toBeNull();
-        expect(fillOf(one)).toBe(argb(MONBO_COLORS.blueTint));
-      }
+      expect(one.value ?? null).toBe(column.mandatory ? MARK[locale] : null);
+      expect(fillOf(one), `row 1, ${column.key}`).toBe(argb(MONBO_COLORS.blue));
+      expect(one.font?.color?.argb).toBe(argb(MONBO_COLORS.white));
       expect(fillOf(two)).toBe(argb(MONBO_COLORS.blueTint));
       expect(two.font).toMatchObject({
         bold: true,
@@ -293,8 +288,26 @@ describe.each(LOCALES)("the %s upload template's look", (locale) => {
     const required = await rfaAt(true);
     expect(required.value).toBe(MARK[locale]);
     expect(fillOf(required)).toBe(argb(MONBO_COLORS.blue));
-    expect(fillOf(await rfaAt(false))).toBe(argb(MONBO_COLORS.blueTint));
+    const optional = await rfaAt(false);
+    expect(optional.value ?? null).toBeNull();
+    expect(fillOf(optional)).toBe(argb(MONBO_COLORS.blue));
   });
+
+  it.each(VARIANTS)(
+    "wraps the %s template's headers and aligns every example the same way",
+    async (variant) => {
+      const { columns, sheet } = await styledSheet(fields, variant, locale);
+      columns.forEach((column, idx) => {
+        for (const row of [2, 3]) {
+          const { alignment } = sheet.getCell(row, idx + 1);
+          expect(alignment, `row ${row}, ${column.key}`).toEqual({
+            vertical: "middle",
+            wrapText: true,
+          });
+        }
+      });
+    }
+  );
 
   it.each(VARIANTS)(
     "borders every column of the %s template on rows 1, 4 and the last",

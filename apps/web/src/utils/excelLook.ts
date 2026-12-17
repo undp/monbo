@@ -41,14 +41,10 @@ const font = (
  * marks, 2 the headers, 3 the example, and the farms below. It never touches the
  * value, the number format or the alignment.
  */
-export const styleSheetCell = (
-  cell: ExcelJS.Cell,
-  row: number,
-  mandatory: boolean
-): void => {
+export const styleSheetCell = (cell: ExcelJS.Cell, row: number): void => {
   cell.border = BORDER;
   if (row === 1) {
-    cell.fill = solidFill(mandatory ? MONBO_COLORS.blue : MONBO_COLORS.blueTint);
+    cell.fill = solidFill(MONBO_COLORS.blue);
     cell.font = font(MONBO_COLORS.white, { italic: true });
   } else if (row === 2) {
     cell.fill = solidFill(MONBO_COLORS.blueTint);

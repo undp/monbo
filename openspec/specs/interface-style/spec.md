@@ -503,11 +503,11 @@ upload templates of methods 1 and 3, their Excel examples, and the Excel downloa
 results and of the analysis results. Its colors SHALL be Monbo's shared ones (see "Components inherit
 Monbo's colors"), read from where the web defines them, not written again:
 
-- Row 1 (the mandatory marks) SHALL be Monbo's blue with white text over a mandatory column, and the
-  light blue tint over any other, so the mandatory columns stand out. A mandatory column SHALL keep
-  its "OBLIGATORIO" / "MANDATORY" text: the color is never the only sign.
+- Row 1 (the mandatory marks) SHALL be Monbo's blue over every column, with white text, the columns
+  only an export has included. The "OBLIGATORIO" / "MANDATORY" text SHALL be what tells a mandatory
+  column from any other.
 - Row 2 (the headers) SHALL be the light blue tint with bold text in Monbo's ink, the columns only an
-  export has included.
+  export has included. A header longer than its column SHALL wrap, not be cut.
 - Row 3 (the example) SHALL be the page background's color with italic text in Monbo's secondary text
   color.
 - The borders SHALL be thin, in the fields' border color, down to row 940 in a template or an
@@ -521,8 +521,8 @@ is uploaded.
 
 - **WHEN** the user downloads CO's template for method 1 in Spanish
 - **THEN** "OBLIGATORIO" over "Nombre productor" is white on Monbo's blue (`#0D64A0`), the cell over
-  "Región" is empty on the light blue tint (`#E8F1FA`), the headers are ink on that tint, and the
-  example row is muted on `#F6FAF8`
+  "Región" is empty on the same blue, the headers are ink on the light blue tint (`#E8F1FA`), with
+  "Unidad cantidad producción" whole in two lines, and the example row is muted on `#F6FAF8`
 
 #### Scenario: A country that requires a custom field
 
@@ -533,8 +533,8 @@ is uploaded.
 #### Scenario: The analysis results in Excel
 
 - **WHEN** the user downloads the analysis results in Excel
-- **THEN** rows 1 to 3 look like the template's, the layers' result columns have the tint in rows 1
-  and 2, and each farm's row has the thin borders
+- **THEN** rows 1 to 3 look like the template's, the layers' result columns have the blue in row 1
+  and the tint in row 2, and each farm's row has the thin borders
 
 #### Scenario: Uploading a file with the new look
 

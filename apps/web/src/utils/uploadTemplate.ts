@@ -157,15 +157,9 @@ export const buildUploadTemplate = async (
 
     for (let row = 1; row <= TEMPLATE_LAST_ROW; row++) {
       const cell = sheet.getCell(row, idx + 1);
-      styleSheetCell(cell, row, column.mandatory);
-      if (row === 2) {
-        cell.alignment = { vertical: "middle" };
-      } else if (row === 3) {
-        cell.alignment = {
-          vertical: "middle",
-          wrapText: true,
-          horizontal: column.textFormat ? "right" : undefined,
-        };
+      styleSheetCell(cell, row);
+      if (row === 2 || row === 3) {
+        cell.alignment = { vertical: "middle", wrapText: true };
       }
       if (row >= 3 && column.textFormat) cell.numFmt = "@";
     }

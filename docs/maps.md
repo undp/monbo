@@ -1055,13 +1055,12 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
 
   | Row | Fill | Text |
   |---|---|---|
-  | 1, over a required column | `blue` | `white`, italic |
-  | 1, over any other column | `blueTint` | none |
+  | 1, the required marks | `blue`, over every column | `white`, italic |
   | 2, the headers | `blueTint` | `ink`, bold |
   | 3, the example | `pageBackground` | `muted`, italic |
   | 4 and below, the farms | none | `ink` |
 
-  Every cell is in Arial 12 with a thin `fieldLine` border. To change the look, edit
+  In a template, rows 2 and 3 wrap their text. Every cell is in Arial 12 with a thin `fieldLine` border. To change the look, edit
   that file: no other one sets a color, a font or a border.
 - **Dates:** every date column (the production dates and each custom `date` field) is
   formatted as text, so a spreadsheet doesn't turn a typed date into a number or a

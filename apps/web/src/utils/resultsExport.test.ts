@@ -964,9 +964,8 @@ describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
     const sheet = await readStyled(data);
     const width = data.rows[1].length;
     for (let col = 1; col <= width; col++) {
-      const marked = data.rows[0][col - 1] !== undefined && data.rows[0][col - 1] !== "";
       expect(fillOf(sheet.getCell(1, col)), `row 1, column ${col}`).toBe(
-        argb(marked ? MONBO_COLORS.blue : MONBO_COLORS.blueTint)
+        argb(MONBO_COLORS.blue)
       );
       expect(fillOf(sheet.getCell(2, col))).toBe(argb(MONBO_COLORS.blueTint));
       expect(sheet.getCell(2, col).font).toMatchObject({
@@ -987,21 +986,21 @@ describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
     }
   });
 
-  it("tints the columns only a download has in row 1", async () => {
+  it("keeps row 1 blue over the columns only a download has", async () => {
     const data = Object.values(
       await layerSheets(locale, { comments: { [FARMS[0].id]: "Acta" } })
     )[0];
     const sheet = await readStyled(data);
     const last = data.rows[1].length;
     for (let col = TEMPLATE_COLUMNS.length + 1; col <= last; col++) {
-      expect(fillOf(sheet.getCell(1, col))).toBe(argb(MONBO_COLORS.blueTint));
+      expect(fillOf(sheet.getCell(1, col))).toBe(argb(MONBO_COLORS.blue));
     }
     const validation = (await validationSheets(locale))[
       VALIDATION_SHEETS[locale].inconsistent
     ];
     const styled = await readStyled(validation);
     for (let col = TEMPLATE_COLUMNS.length + 1; col <= validation.rows[1].length; col++) {
-      expect(fillOf(styled.getCell(1, col))).toBe(argb(MONBO_COLORS.blueTint));
+      expect(fillOf(styled.getCell(1, col))).toBe(argb(MONBO_COLORS.blue));
     }
   });
 
@@ -1030,6 +1029,6 @@ describe.each(LOCALES)("the %s Excel downloads' look", (locale) => {
     expect(sheet.getCell(4, column).isMerged).toBe(true);
     expect(sheet.getCell(5, column).isMerged).toBe(true);
     expect(fillOf(sheet.getCell(2, column))).toBe(argb(MONBO_COLORS.blueTint));
-    expect(fillOf(sheet.getCell(1, column))).toBe(argb(MONBO_COLORS.blueTint));
+    expect(fillOf(sheet.getCell(1, column))).toBe(argb(MONBO_COLORS.blue));
   });
 });

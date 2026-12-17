@@ -3,9 +3,9 @@ import type ExcelJS from "exceljs";
 import { MONBO_COLORS } from "@/config/colors";
 import { argb, styleSheetCell } from "./excelLook";
 
-const styled = (row: number, mandatory = false) => {
+const styled = (row: number) => {
   const cell = {} as ExcelJS.Cell;
-  styleSheetCell(cell, row, mandatory);
+  styleSheetCell(cell, row);
   return cell;
 };
 
@@ -33,23 +33,15 @@ describe("argb", () => {
 
 describe("the Excel look's text colors", () => {
   it.each([
-    ["a mandatory mark", 1, true],
-    ["the headers", 2, false],
-    ["the example", 3, false],
-    ["a farm", 4, false],
-  ])("have 4.5:1 contrast on the fill of %s", (_, row, mandatory) => {
-    const cell = styled(row, mandatory);
+    ["the mandatory marks", 1],
+    ["the headers", 2],
+    ["the example", 3],
+    ["a farm", 4],
+  ])("have 4.5:1 contrast on the fill of %s", (_, row) => {
+    const cell = styled(row);
     const fill =
       cell.fill?.type === "pattern" ? cell.fill.fgColor?.argb : undefined;
     const text = cell.font?.color?.argb as string;
     expect(contrast(text, fill ?? argb(MONBO_COLORS.white))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("puts the tint, not the blue, over an optional column's mark", () => {
-    const fill = (styled(1, false).fill as ExcelJS.FillPattern).fgColor?.argb;
-    expect(fill).toBe(argb(MONBO_COLORS.blueTint));
-    expect((styled(1, true).fill as ExcelJS.FillPattern).fgColor?.argb).toBe(
-      argb(MONBO_COLORS.blue)
-    );
   });
 });
