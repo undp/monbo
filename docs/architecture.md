@@ -291,6 +291,26 @@ lists the row's problems, and it is focusable, with an accessible name that says
 farm and its problems. A drawn farm and the rows of an Excel joined to a geo file get
 no icon: the joined Excel's problems belong to the whole file.
 
+**The user's position.** The drawing map's "Mi ubicación" button asks the browser for
+the position once per press, never when the modal opens (`useMyLocation.ts` in
+`components/page/uploadData/manualFarm/`). The position only moves the map and draws a
+blue mark with its accuracy circle, which lets clicks through:
+
+- **It is never farm data.** It adds no vertex, places no point and fills in no field:
+  a GPS error of 10 m per vertex distorts a small farm and changes its percentage.
+- **Monbo doesn't receive it.** It lives in the modal's state, so closing the modal
+  forgets it; no API call or usage event carries it. Google gets the map area on
+  screen, now centred on the position, as when the user moves the map there by hand.
+  The text shown while searching promises this in both languages, so a change that
+  sends or stores the position changes that text too.
+- **The map frames the accuracy circle**, at least 300 m across, instead of using a
+  fixed zoom: a computer's position can be off by kilometres.
+- **There are two time limits.** The browser gives up after 15 seconds (`timeout`), but
+  that doesn't count the time its permission prompt is open, and some browsers never
+  answer when the prompt is ignored. So after 30 seconds (`GIVE_UP_AFTER`) the app shows
+  the "no position" message and the button works again. A late answer to the last press
+  still moves the map; an answer to an earlier press is ignored.
+
 **Production dates.** A farm has a production date and, only for a range, an end
 date: the templates' optional "Fecha fin producción" / "Production end date" column,
 right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
