@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   Accordion,
   AccordionSummary,
+  Box,
   Button,
   Checkbox,
   Chip,
@@ -26,9 +27,10 @@ import { contrastRatio } from "@/test/contrast";
 import { focusByKeyboard } from "@/test/keyboardFocus";
 import { SRC, sourceFiles } from "@/test/sourceFiles";
 import { MONBO_COLORS } from "./colors";
+import { FOCUS_RING_ON_DARK } from "./focusRing";
 import theme from "./theme";
 
-const RING = "3px solid var(--monbo-focus-ring, #0d64a0)";
+const RING = "3px solid rgb(13, 100, 160)";
 
 const renderThemed = (ui: React.ReactElement) =>
   render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
@@ -52,6 +54,20 @@ describe("keyboard focus ring on a control", () => {
     const element = screen.getByRole("button");
     focusByKeyboard(element);
     expect(ringOf(element)).toEqual(OUTSIDE);
+  });
+
+  it("draws a white ring on a control inside a dark surface", () => {
+    renderThemed(
+      <Box sx={FOCUS_RING_ON_DARK}>
+        <Button>Guardar</Button>
+      </Box>
+    );
+    const element = screen.getByRole("button");
+    focusByKeyboard(element);
+    expect(ringOf(element)).toEqual({
+      outline: "3px solid rgb(255, 255, 255)",
+      offset: "2px",
+    });
   });
 
   it("keeps the ring on a control that sets its own outline", () => {

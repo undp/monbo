@@ -530,7 +530,7 @@ describe("MethodologyDocument scope and limits", () => {
       (span) => span.textContent === ", "
     );
     expect(separator).toBeTruthy();
-    expect(getComputedStyle(separator as Element).clip).toBe("rect(0px)");
+    expect(getComputedStyle(separator as Element).clip).toBe("rect(0px 0px 0px 0px)");
   });
 
   it("shows HTML and non-web references as text", async () => {

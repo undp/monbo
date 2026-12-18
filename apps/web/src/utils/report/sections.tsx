@@ -855,7 +855,7 @@ export const SummaryPage = ({
   language: string;
   runId: string;
 }) => {
-  const s = (key: string, options?: Record<string, unknown>) =>
+  const s = (key: string, options: Record<string, unknown> = {}) =>
     t(`reportGeneration:summary:${key}`, options);
   const columns = summary.categories.map(({ categoryId }) =>
     categoryId ? (categories.find(({ id }) => id === categoryId) ?? null) : null
