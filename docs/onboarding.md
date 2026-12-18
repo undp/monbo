@@ -328,7 +328,7 @@ Install these on your machine first (examples for Fedora; adjust for your OS):
 |---|---|---|
 | **git** + **git-lfs** | any recent | git-lfs is required to download the rasters (it is **not** installed by default) |
 | **Python** | **3.13** | backend |
-| **Node.js** | **24** | Both the frontend package and the root orchestrator require Node 24 (`engines.node >=24` in `apps/web/package.json`; the pinned `concurrently` needs ≥22). Docker images are `node:24-alpine` and CI pins `actions/setup-node` to 24, so 24 is what the app is built and shipped on. `engine-strict` is off, so an older interpreter warns rather than fails — but the warning is the only thing standing between you and a mismatch, so match it. |
+| **Node.js** | **24.15 or later** | The frontend package requires Node 24.15 or later (`engines.node >=24.15` in `apps/web/package.json`, because jsdom 31, its test DOM, needs it); the root orchestrator needs ≥22 (the pinned `concurrently`). Docker images are `node:24-alpine` and CI pins `actions/setup-node` to 24, both the newest 24.x, so 24 is what the app is built and shipped on. `engine-strict` is off, so an older interpreter warns rather than fails — but the warning is the only thing standing between you and a mismatch, so match it: on 24.0–24.14 the install only warns and the web tests can break in ways that are hard to trace back. |
 | **pnpm** | latest | package manager for both apps |
 | A **Google Maps Platform API key** | — | so the map actually renders in module 2/3 |
 
@@ -336,7 +336,7 @@ Install these on your machine first (examples for Fedora; adjust for your OS):
 # Fedora           # Debian/Ubuntu            # macOS (Homebrew)
 sudo dnf install \  sudo apt install \         brew install \
   git git-lfs        git git-lfs                git git-lfs python@3.13 node pnpm
-# Python 3.13 + Node 24 + pnpm: install via your OS package manager, pyenv/nvm, or corepack
+# Python 3.13 + Node 24.15+ + pnpm: install via your OS package manager, pyenv/nvm, or corepack
 ```
 
 ### 4.1 Clone the repo and download the rasters (Git LFS)
@@ -444,6 +444,7 @@ Trace a single farm through the whole pipeline to internalize §2.2 and §2.3 �
 - 🗣️ **In Spanish the unit is a "parcela", never a "finca".** The Spanish interface, the in-app methodology (`src/content/documentation/es/`), the template's coordinates header ("Coordenadas parcela") and the Spanish example files (`ejemplo-parcelas-*`) say "parcela", the EUDR's own Spanish word; English keeps "farm", and code identifiers (`farm`, `farmId`, `manualFarm`) don't change. `src/locales/locales.test.ts` fails on "finca" in any `es/` locale and `utils/documentation.test.ts` on "finca" in the Spanish documentation. On the methodology page, "polígono" / "polygon" is only the shape ("una parcela puede ser un polígono o un punto") or a name quoted from the app ("Validación de polígonos"), never the unit; the same test checks it in the summaries of the calculation and area sections, the calculation's main formulas and the area's headings. The rest of the app and the PDF report still say "polígono" for the unit in places ("Valida tus polígonos"). The Excel reader still accepts the old header "Coordenadas finca" (see "How farms come in" in `docs/architecture.md`).
 - 🔠 **A font size off the scale fails `pnpm test`.** `config/typeScale.test.ts` scans every `fontSize` and `font:` shorthand in `apps/web/src` (except the PDF report in `utils/report/` and the tests) and accepts only the six sizes of `config/typeScale.ts`. Use `FONT_SIZE` or a theme variant; size an illustration with `width`/`height`, not `fontSize`.
 - ⌨️ **A component with its own `outline` fails `pnpm test`.** `config/focusRing.test.tsx` scans `apps/web/src` (same exceptions as the font sizes) and names the file. Use the constants of `config/focusRing.ts` (see "Colors, fields and keyboard focus" in §3.3). The two exceptions are listed in the test: `StepCard.tsx`, where the card shows the ring for its button, and `CategoryForm.tsx`, where the outline marks the chosen color and not the focus.
+- 🟢 **A dependency that needs a newer Node 24 than the floor fails `pnpm test`.** `config/nodeEngines.test.ts` reads the `engines.node` of every direct dependency installed in `apps/web/node_modules` and fails, naming the package and the release it needs, when one admits Node 24 only from a release above `engines.node` in `apps/web/package.json`, or doesn't admit Node 24 at all. When a Dependabot bump trips it, raise the floor (`>=24.m`) in the same PR, with the root `README.md` and §4.0. It parses only the shapes in use (`^M.m.p`, `>=M[.m[.p]]`, joined by `||`) and throws on any other, such as `24.x`, so extend the parser then. Transitive dependencies aren't checked.
 
 ### 4.8 Trying the layers admin locally
 
