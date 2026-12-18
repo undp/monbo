@@ -4,6 +4,10 @@
 
 - Update vulnerable transitive development dependencies of the web app: `vite` (under `vitest`) to 8.3.8 and `cross-spawn` (under `eslint`) to 7.1.2
 
+### Changed
+
+- Update `jsdom`, the web tests' DOM, to 31
+
 ## [2.1.0] - 2026-12-15
 
 It changes things that 2.0.1 users or API callers may depend on: the analysis routes move to `/layer_analysis` without aliases, the stage 2 pages change URL, `GET /maps` drops two fields and the deforestation threshold goes from 2 % to 0 %. It brings per-country layer categories, the EUDR report (undp/monbo#192), per-country upload fields (undp/monbo#236) and the design review of December 2026.

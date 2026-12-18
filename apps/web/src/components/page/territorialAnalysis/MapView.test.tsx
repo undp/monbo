@@ -420,7 +420,7 @@ describe("MapView", () => {
       .flatMap((sheet) => Array.from(sheet.cssRules))
       .filter(
         (rule): rule is CSSMediaRule =>
-          rule instanceof CSSMediaRule && rule.conditionText === "(min-width:0px)"
+          rule instanceof CSSMediaRule && rule.conditionText.replace(/\s/g, "") === "(min-width:0px)"
       )
       .flatMap((rule) => Array.from(rule.cssRules) as CSSStyleRule[])
       .filter((rule) => mapBox.matches(rule.selectorText));
