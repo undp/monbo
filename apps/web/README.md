@@ -98,46 +98,66 @@ pnpm start:standalone
 
 ## Dependencies
 
+The versions live in `package.json` and `pnpm-lock.yaml`, which Dependabot keeps up to date; this list only says what each package is for.
+
 ### Production Dependencies
 
-| Package                      | Version  | Description                                     |
-| ---------------------------- | -------- | ----------------------------------------------- |
-| @emotion/cache               | ^11.14.0 | Emotion's cache for CSS-in-JS                   |
-| @emotion/react               | ^11.14.0 | CSS-in-JS library for React                     |
-| @emotion/styled              | ^11.14.0 | Styled components for Emotion                   |
-| @fontsource/roboto           | ^5.1.0   | Self-hosted Roboto font files                   |
-| @googlemaps/markerclusterer  | ^2.5.3   | Marker clustering for Google Maps               |
-| @mui/icons-material          | ^6.3.0   | Material UI icons library                       |
-| @mui/material                | ^6.3.0   | Material UI component library                   |
-| @mui/material-nextjs         | ^6.3.0   | Material UI integration for Next.js             |
-| @vis.gl/react-google-maps    | ^1.4.2   | React components for Google Maps                |
-| file-saver                   | ^2.0.5   | File saving functionality for browsers          |
-| fuse.js                      | ^7.0.0   | Lightweight fuzzy-search library                |
-| i18next                      | ^24.2.0  | Internationalization framework                  |
-| i18next-resources-to-backend | ^1.2.1   | i18next backend for resource files              |
-| lodash                       | ^4.17.21 | JavaScript utility library                      |
-| next                         | 15.1.2   | React framework for production                  |
-| next-i18n-router             | ^5.5.1   | i18n routing for Next.js                        |
-| react                        | ^19.0.0  | JavaScript library for building user interfaces |
-| react-dom                    | ^19.0.0  | React package for DOM rendering                 |
-| react-dropzone               | ^14.3.5  | Drag and drop file upload for React             |
-| react-i18next                | ^15.4.0  | i18next integration for React                   |
-| react-markdown               | ^10.0.0  | Markdown renderer for React                     |
-| xlsx                         | ^0.18.5  | Excel file parser and generator                 |
+| Package                      | Purpose                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| @emotion/cache               | Emotion's cache for CSS-in-JS                                    |
+| @emotion/react               | CSS-in-JS library for React                                      |
+| @emotion/styled              | Styled components for Emotion                                    |
+| @fontsource/roboto           | Self-hosted Roboto font files                                    |
+| @googlemaps/markerclusterer  | Marker clustering for Google Maps (not imported in `src/` today) |
+| @mui/icons-material          | Material UI icons                                                |
+| @mui/material                | Material UI components                                           |
+| @mui/material-nextjs         | Material UI integration for Next.js                              |
+| @mui/x-charts                | Charts of the admin's usage page                                 |
+| @react-pdf/renderer          | PDF report, rendered in a Web Worker                             |
+| @tanstack/react-virtual      | Virtualized long lists and tables                                |
+| @vis.gl/react-google-maps    | React components for Google Maps                                 |
+| date-fns                     | Date formatting and arithmetic                                   |
+| exceljs                      | Writes the Excel templates and result downloads                  |
+| file-saver                   | Saves generated files in the browser                             |
+| fuse.js                      | Fuzzy search                                                     |
+| i18next                      | Internationalization framework                                   |
+| i18next-resources-to-backend | Loads the bundled translation files                              |
+| jszip                        | ZIP of the per-farm PDF reports                                  |
+| lodash                       | JavaScript utility library                                       |
+| next                         | React framework (App Router)                                     |
+| next-i18n-router             | Locale routing (`/[locale]`)                                     |
+| p-limit                      | Limits concurrent requests (report map images)                   |
+| react                        | UI library                                                       |
+| react-dom                    | React DOM rendering                                              |
+| react-dropzone               | Drag-and-drop file upload                                        |
+| react-hook-form              | Admin forms (layers, categories)                                 |
+| react-i18next                | i18next bindings for React                                       |
+| react-markdown               | Renders Markdown (layer metadata, methodology)                   |
+| remark-directive             | Markdown directives of the methodology page                      |
+| remark-gfm                   | GitHub-flavored Markdown (tables)                                |
+| xlsx                         | Reads uploaded Excel files (SheetJS, pinned tarball)             |
 
 ### Development Dependencies
 
-| Package            | Version  | Description                           |
-| ------------------ | -------- | ------------------------------------- |
-| @eslint/eslintrc   | ^3       | ESLint configuration utility          |
-| @types/file-saver  | ^2.0.7   | TypeScript definitions for file-saver |
-| @types/lodash      | ^4.17.13 | TypeScript definitions for lodash     |
-| @types/node        | ^20      | TypeScript definitions for Node.js    |
-| @types/react       | ^19      | TypeScript definitions for React      |
-| @types/react-dom   | ^19      | TypeScript definitions for React DOM  |
-| eslint             | ^9       | JavaScript linting utility            |
-| eslint-config-next | 15.1.2   | ESLint configuration for Next.js      |
-| typescript         | ^5       | JavaScript with syntax for types      |
+| Package                | Purpose                                                |
+| ---------------------- | ------------------------------------------------------ |
+| @testing-library/dom   | DOM queries for tests                                  |
+| @testing-library/react | React rendering for tests                              |
+| @types/file-saver      | Types for file-saver                                   |
+| @types/google.maps     | Types for the Google Maps API                          |
+| @types/lodash          | Types for lodash                                       |
+| @types/mdast           | Types for the Markdown syntax tree                     |
+| @types/node            | Types for Node.js 24                                   |
+| @types/react           | Types for React                                        |
+| @types/react-dom       | Types for React DOM                                    |
+| eslint                 | Linter                                                 |
+| eslint-config-next     | ESLint rules for Next.js                               |
+| jsdom                  | DOM for the unit tests                                 |
+| openapi-typescript     | Generates `src/api/schema.d.ts` from the API's OpenAPI |
+| remark-parse           | Parses Markdown in tests                               |
+| typescript             | Type-checker                                           |
+| unified                | Markdown processing in tests                           |
+| vitest                 | Unit-test runner                                       |
 
 ## Internationalization (i18n)
 
