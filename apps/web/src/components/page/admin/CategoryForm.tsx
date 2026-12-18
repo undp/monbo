@@ -54,6 +54,7 @@ import { localizedText } from "@/utils/localizedText";
 import type { Polarity } from "@/utils/layerResults";
 import { formatThreshold } from "@/utils/numbers";
 import { apiRefusalReason } from "./adminErrors";
+import { AdminLayersLink } from "./AdminLayersLink";
 import { CategoryPreview } from "./CategoryPreview";
 import {
   CATEGORY_COLOR_SWATCHES,
@@ -510,6 +511,9 @@ export const CategoryForm: React.FC<CategoryFormProps> = ({
                     )}
                     {locks.polarity && (
                       <FormHelperText>{describeLock(locks.polarity, "polarity", t)}</FormHelperText>
+                    )}
+                    {locks.polarity?.reason === "publishedLayers" && (
+                      <AdminLayersLink confirmLeave={formState.isDirty} />
                     )}
                   </Field>
                 )}

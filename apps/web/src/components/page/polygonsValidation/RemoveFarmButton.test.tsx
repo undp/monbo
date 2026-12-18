@@ -28,7 +28,7 @@ const renderButton = async (overrides: Partial<DataContextValue> = {}) => {
   return { context, onRemoved };
 };
 
-const COMMENT_SENTENCE = "También se descarta su comentario.";
+const COMMENT_SENTENCE = "También se descarta su justificación.";
 
 describe("RemoveFarmButton", () => {
   it("says the comment is discarded too when the farm has one", async () => {

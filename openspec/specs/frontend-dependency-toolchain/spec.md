@@ -28,7 +28,7 @@ The `monbo-front` package, in `apps/web`, SHALL continue to use pnpm with a comm
 
 ### Requirement: Node 24 LTS runtime baseline
 
-The frontend SHALL target Node 24 LTS — the active LTS line, whose maintenance window runs to 2028-04-30. Both frontend Dockerfiles SHALL use `node:24-alpine`, replacing the end-of-life Node 20 base image. The frontend CI workflow SHALL pin `actions/setup-node` to the same major, so the runtime the application is validated on is the runtime it ships on. Node 22 SHALL NOT be the final target: it left active LTS on 2025-10-21 and reaches end of life on 2027-04-30, within a year of this change completing.
+The frontend SHALL target Node 24 LTS — the active LTS line, whose maintenance window runs to 2028-04-30. Both frontend Dockerfiles SHALL use `node:24-alpine`, replacing the end-of-life Node 20 base image. The frontend CI workflow SHALL pin `actions/setup-node` to the same major, so the runtime the application is validated on is the runtime it ships on. Node 22 SHALL NOT be the final target: it left active LTS on 2025-10-21 and reaches end of life on 2027-04-30, within a year of this change completing. The `engines.node` floor of `apps/web/package.json` SHALL be at least the newest Node 24 release that any direct dependency requires in its own `engines.node`, and every direct dependency SHALL admit Node 24.
 
 #### Scenario: Docker images run on Node 24
 
@@ -39,6 +39,11 @@ The frontend SHALL target Node 24 LTS — the active LTS line, whose maintenance
 
 - **WHEN** the frontend workflow runs after the runtime baseline is established
 - **THEN** `actions/setup-node` selects the same Node major as the Dockerfiles and the `engines` floor
+
+#### Scenario: A dependency needs a newer Node 24
+
+- **WHEN** a direct dependency's `engines.node` admits Node 24 only from a release above the web's `engines.node` floor
+- **THEN** the web suite fails and names that dependency and the Node 24 release it needs
 
 ### Requirement: Next 16 build and lint behavior
 
@@ -61,7 +66,7 @@ The frontend SHALL build on Next 16. Because `next lint` is removed in Next 16, 
 
 ### Requirement: Current frontend dependency set with satisfied peers
 
-Frontend dependencies SHALL be upgraded to their target versions with all peer-dependency constraints satisfied. Coupled upgrades SHALL be applied together in a single commit: React and its `@types/react`(-dom), and i18next 26 with react-i18next 17 (which requires i18next >= 26.2). TypeScript SHALL be raised to 6.0.3 — the head of the v6 line — and eslint to 10 (requiring Node 20.19 / 22.13 / 24+). TypeScript SHALL NOT be raised to 7.x while `typescript-eslint`, on which `eslint-config-next` depends, caps its `typescript` peer below 6.1, since that would break the blocking lint step. `@types/node` SHALL be aligned to the real Node 24 runtime, not a higher major.
+Frontend dependencies SHALL be upgraded to their target versions with all peer-dependency constraints satisfied. Coupled upgrades SHALL be applied together in a single commit: React and its `@types/react`(-dom), and i18next 27 with react-i18next 18 (which requires i18next >= 27.0.1). TypeScript SHALL be raised to 6.0.3 — the head of the v6 line — and eslint to 10 (requiring Node 20.19 / 22.13 / 24+). TypeScript SHALL NOT be raised to 7.x while `typescript-eslint`, on which `eslint-config-next` depends, caps its `typescript` peer below 6.1, since that would break the blocking lint step. `@types/node` SHALL be aligned to the real Node 24 runtime, not a higher major.
 
 #### Scenario: TypeScript stays within the lintable range
 
@@ -78,6 +83,11 @@ Frontend dependencies SHALL be upgraded to their target versions with all peer-d
 
 - **WHEN** `tsc --noEmit` runs after the TypeScript 6.0.3 / eslint 10 upgrade
 - **THEN** it completes with no type errors, including the i18next `TFunction`-typed files
+
+#### Scenario: A helper around t() with optional values
+
+- **WHEN** a helper wraps `t()` and its interpolation values are optional
+- **THEN** it passes an object (empty when there are none), never `undefined`, so the type-check passes under i18next 27
 
 ### Requirement: MUI 7 migration
 
@@ -110,7 +120,7 @@ A JavaScript dependency SHALL come from outside the npm registry only when the r
 
 ### Requirement: Overrides only for transitive fixes
 
-A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override.
+A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` only to raise a transitive dependency to a patched version that its parent's declared range excludes, scoped to that parent where pnpm allows it. A fix available within the parent's range SHALL be applied by updating the lockfile, not by an override. This includes a peer that pnpm installs automatically. Each override SHALL be listed in its package's README with the reason and the condition to remove it. An override that breaks the production build SHALL NOT be kept: its alert is dismissed under the policy in `automated-dependency-updates` when the vulnerable code isn't reached.
 
 #### Scenario: Fix within the parent's range
 
@@ -121,4 +131,14 @@ A pnpm project (`apps/web` or the repository root) SHALL use `pnpm.overrides` on
 
 - **WHEN** a parent pins a vulnerable version, as `concurrently` 10.0.5 pins `shell-quote` 1.9.0
 - **THEN** an override raises it, and the frozen install, lint and build still succeed
+
+#### Scenario: Automatically installed peer
+
+- **WHEN** the vulnerable package is a peer that pnpm installs automatically, as `vite` is for `vitest`, and the patched version is in the peer range
+- **THEN** the lockfile is updated to it, and `package.json` declares neither the peer nor an override
+
+#### Scenario: Override outside the parent's range
+
+- **WHEN** an override would break the production build, as `exceljs>unzipper` 0.12.5 does because it requires `@aws-sdk/client-s3`
+- **THEN** the override isn't added, the README says why, and the alert is dismissed with a comment saying why the vulnerable code isn't reached
 

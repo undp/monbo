@@ -7,7 +7,9 @@
 :::
 
 :::details[Más detalle: qué prueba el reporte para la EUDR]
-Reglamento (UE) 2023/1115 ([texto consolidado](https://eur-lex.europa.eu/eli/reg/2023/1115/2026-09-18)). El operador presenta la declaración de diligencia debida y responde por ella: el reporte es información que puede usar en ese trabajo.
+Artículos revisados contra el [texto consolidado](https://eur-lex.europa.eu/eli/reg/2023/1115/2026-09-18) del Reglamento (UE) 2023/1115 vigente al 18 de septiembre de 2026.
+
+El operador presenta la declaración de diligencia debida y responde por ella: el reporte es información que puede usar en ese trabajo.
 
 **Entrega**
 

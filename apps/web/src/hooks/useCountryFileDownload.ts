@@ -6,12 +6,13 @@ import { useUploadFields } from "@/hooks/useUploadFields";
 import { buildCountryFile, type CountryFile } from "@/utils/countryFiles";
 import type { TemplateLanguage } from "@/utils/uploadTemplate";
 
-export type CountryFileStatus = "loading" | "unavailable" | "ready";
+export type CountryFileStatus = "loading" | "noCountry" | "unavailable" | "ready";
 
 /**
  * One of the selected country's generated upload files, a template or an example:
  * whether it can be downloaded now and the download itself. It is never taken from a
- * static file.
+ * static file. `noCountry` is a country not chosen yet, as opposed to `loading`, which
+ * also covers the country not being read from the tab yet.
  */
 export function useCountryFileDownload(file: CountryFile): {
   status: CountryFileStatus;
@@ -19,15 +20,18 @@ export function useCountryFileDownload(file: CountryFile): {
   download: () => Promise<void>;
 } {
   const { t, i18n } = useTranslation();
-  const { selectedCountry } = useContext(DataContext);
+  const { selectedCountry, countryHydrated } = useContext(DataContext);
   const { fields, error } = useUploadFields();
   const language: TemplateLanguage = i18n.language === "en" ? "en" : "es";
 
-  const status: CountryFileStatus = error
-    ? "unavailable"
-    : selectedCountry === null || fields === null
-      ? "loading"
-      : "ready";
+  const status: CountryFileStatus =
+    selectedCountry === null && countryHydrated
+      ? "noCountry"
+      : error
+        ? "unavailable"
+        : selectedCountry === null || fields === null
+          ? "loading"
+          : "ready";
 
   const download = useCallback(async () => {
     if (selectedCountry === null || fields === null) return;

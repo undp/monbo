@@ -13,7 +13,7 @@ import { RestartAnalysisModal } from "./Modals/RestartAnalysisModal";
 
 // The analysis country, in the header. Changes go through useCountryChange, which
 // asks for a restart once an analysis exists. It takes the header's colour, dark or
-// white, and shows on every page.
+// white. The header shows it on every page but the start page and the admin's.
 export const CountryMenu: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedCountry } = useContext(DataContext);

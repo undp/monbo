@@ -11,6 +11,8 @@ export const MAP_NEIGHBOUR_COLORS = [
   "#ce93d8",
 ] as const;
 export const MAP_ISSUE_COLOR = "#e2231a";
+/** The user's position on the drawing map: not part of the farm. */
+export const MAP_LOCATION_COLOR = "#1a73e8";
 
 /** 0 is the farm under review; 1… its neighbours, cycling. */
 export const mapColorAt = (index: number): string =>

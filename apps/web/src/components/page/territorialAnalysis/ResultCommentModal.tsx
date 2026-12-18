@@ -40,7 +40,7 @@ export const ResultCommentModal: React.FC<Props> = ({
   onClose,
 }) => {
   const { t, i18n } = useTranslation();
-  const text = (key: string, options?: Record<string, unknown>) =>
+  const text = (key: string, options: Record<string, unknown> = {}) =>
     t(`territorialAnalysis:results.comment.${key}`, options);
 
   const [draft, setDraft] = useState(initial);

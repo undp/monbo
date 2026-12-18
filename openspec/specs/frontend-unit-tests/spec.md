@@ -118,7 +118,7 @@ For every translation namespace, the English and Spanish files SHALL define the 
 
 ### Requirement: Hooks that read the data context are covered
 
-The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForAnalysisPage`, `useValidFarmsDataForValidationPage`, `useNoObservationsCountByMap`, `useCountryChange`, `useModuleRouter`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
+The suite SHALL cover the hooks that derive values from `DataContext` without owning state: `useVisibleDataForAnalysisPage`, `useValidFarmsDataForValidationPage`, `useResultCountsByMap`, `useCountryChange`, `useModuleRouter`, `useAvailableCountries` and `useSelectedMap` (in `useSelectedMapName.tsx`), plus the context-free `useSearch` and `useSortedTable`. These hooks SHALL be tested with an injected context value built by a shared helper, not with the real `DataProvider`.
 
 #### Scenario: Invalid farms are hidden when the analysis covers valid polygons
 
@@ -302,4 +302,18 @@ also cover that a `null` rule or a `null` value is painted as `unknown`.
 - **WHEN** the colour tests run
 - **THEN** `ok` is painted with the `ok` colour and background and `flagged` with the
   `flagged` ones, never swapped, and a result with a `null` rule with the `unknown` ones
+
+### Requirement: The keyboard focus ring's colour is covered
+
+The web suite SHALL check the keyboard focus ring on a rendered control by its computed style, with CSS variables resolved: a 3 px solid ring in the site's blue (`rgb(13, 100, 160)`) by default, and in white (`rgb(255, 255, 255)`) when the control sits inside an element styled with `FOCUS_RING_ON_DARK`.
+
+#### Scenario: Default ring
+
+- **WHEN** a themed `Button` receives the keyboard focus
+- **THEN** its computed `outline` is `3px solid rgb(13, 100, 160)`
+
+#### Scenario: Ring on a dark surface
+
+- **WHEN** a themed `Button` inside an element styled with `FOCUS_RING_ON_DARK` receives the keyboard focus
+- **THEN** its computed `outline` is `3px solid rgb(255, 255, 255)`
 

@@ -748,8 +748,8 @@ GEO_NAME_CASES = [
     ("DOC1_URL", "documents"),
     ("Status", "status"),
     ("ProductionPlace", "ProductionPlace"),
-    ("Comentario", "Comentario"),
-    ("comment", "Comment"),
+    ("Justificación", "Justificación"),
+    ("justification", "Justification"),
     ("  cultivo ", "cropType"),
     *(
         case
@@ -823,13 +823,22 @@ class TestGeoAttributeNames:
         assert_reserved_name(response.json()["detail"], named)
         assert raw_bytes(colombia.root) == before
 
+    def test_the_old_result_comment_name_is_free(self, client, admin_headers, colombia):
+        response = client.post(
+            "/admin/fields",
+            json=create_body(es="Comentario", en="Comment"),
+            headers=admin_headers,
+        )
+        assert response.status_code == 201
+
     @pytest.mark.parametrize(
         ("es", "key"),
         [
             ("Cultivo.", "cultivo_2"),
             ("Área (ha)", "area_ha_2"),
             ("Status:", "status_2"),
-            ("Comentarios", "comentar_2"),
+            ("Comentarios", "comentario"),
+            ("Justificaciones", "justificac"),
         ],
     )
     def test_a_key_is_never_a_reserved_name(

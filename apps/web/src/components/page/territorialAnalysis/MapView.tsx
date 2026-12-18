@@ -38,6 +38,7 @@ export const MapView: React.FC = () => {
   >(null);
   const [group, setGroup] = useState<ResultClass>("flagged");
   const [opacity, setOpacity] = useState(LAYER_TILE_OPACITY);
+  const opacityLabelId = useId();
   const [legendOpen, setLegendOpen] = useState(true);
   const legendBodyId = useId();
 
@@ -305,6 +306,10 @@ export const MapView: React.FC = () => {
                     {categoryName}
                   </Box>
                 </Box>
+                <Box sx={{ marginTop: 1, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
+                  <span id={opacityLabelId}>{t("territorialAnalysis:layerOpacity")}</span>
+                  {`: ${Math.round(opacity * 100)}%`}
+                </Box>
                 <Slider
                   size="small"
                   min={0}
@@ -312,10 +317,9 @@ export const MapView: React.FC = () => {
                   step={0.1}
                   value={opacity}
                   onChange={(_, value) => setOpacity(value as number)}
-                  aria-label={t("territorialAnalysis:layerOpacity")}
-                  valueLabelDisplay="auto"
-                  valueLabelFormat={(value) => `${Math.round(value * 100)}%`}
-                  sx={{ marginTop: 0.5 }}
+                  aria-labelledby={opacityLabelId}
+                  getAriaValueText={(value) => `${Math.round(value * 100)}%`}
+                  sx={{ marginTop: 0 }}
                 />
                 <Box sx={{ marginTop: 0.75, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
                   {t("territorialAnalysis:satelliteImageryDisclaimer")}

@@ -450,17 +450,17 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       );
     const commented = await build("en", { F01: "Acta reservada" });
     expect(commented.features[0].properties).toMatchObject({
-      Comment: "Acta reservada",
+      Justification: "Acta reservada",
     });
-    expect(commented.features[1].properties).not.toHaveProperty("Comment");
+    expect(commented.features[1].properties).not.toHaveProperty("Justification");
     const spanish = await build("es", { F02: "Acta reservada" });
     expect(spanish.features[1].properties).toMatchObject({
-      Comentario: "Acta reservada",
+      Justificación: "Acta reservada",
     });
-    expect(spanish.features[0].properties).not.toHaveProperty("Comentario");
+    expect(spanish.features[0].properties).not.toHaveProperty("Justificación");
     const plain = await build("en");
     plain.features.forEach(({ properties }) =>
-      expect(properties).not.toHaveProperty("Comment")
+      expect(properties).not.toHaveProperty("Justification")
     );
   });
 
@@ -475,7 +475,7 @@ describe("generateGeoJsonFarmsDataWithLayerAnalysis", () => {
       null,
       {}
     );
-    expect(data.features[0].properties).not.toHaveProperty("Comment");
+    expect(data.features[0].properties).not.toHaveProperty("Justification");
   });
 
   it("says No data for a layer whose category is unknown", async () => {

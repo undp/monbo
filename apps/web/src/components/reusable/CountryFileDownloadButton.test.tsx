@@ -1,9 +1,10 @@
+import { useContext } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { UploadField } from "@/interfaces/UploadField";
-import type { DataContextValue } from "@/context/DataContext";
+import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { renderLanding } from "@/test/renderLanding";
 import { CountryFileDownloadButton } from "./CountryFileDownloadButton";
 
@@ -38,6 +39,26 @@ describe("CountryFileDownloadButton", () => {
       "No pudimos cargar los campos de Colombia. Recarga la página para descargar la plantilla."
     );
     fireEvent.click(button());
+    expect(saveAs).not.toHaveBeenCalled();
+  });
+
+  it("is enabled without a country and a click asks for one instead of downloading", async () => {
+    const Probe = () => (
+      <output>{useContext(DataContext).countryPromptOpen ? "prompt" : "no prompt"}</output>
+    );
+    await renderLanding(
+      <>
+        <CountryFileDownloadButton file="template" label="Plantilla" />
+        <Probe />
+      </>
+    );
+    expect(screen.getByRole("status").textContent).toBe("no prompt");
+
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    expect(button().getAttribute("aria-busy")).toBe("false");
+    fireEvent.click(button());
+
+    expect(screen.getByRole("status").textContent).toBe("prompt");
     expect(saveAs).not.toHaveBeenCalled();
   });
 

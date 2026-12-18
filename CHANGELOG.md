@@ -1,5 +1,34 @@
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-18
+
+Read **Downloads** before deploying if anyone reads Monbo's Excel or GeoJSON downloads with a script: a column and a property change name. No API route, model or calculation changes.
+
+### Added
+
+- The start page no longer preselects a country: "Empezar", the stage cards and "Descargar plantilla" ask for the country of production first, in a dialog that leads to "¿Dónde produces?" (#290). A direct link to a stage without a country also explains why it goes back to the start page, and the header's country selector no longer shows on the start page
+- A "Mi ubicación" button on the map for drawing a farm centers it where the person is and shows how precise that position is; it never adds a vertex (#293). On a phone, "Dibujar en el mapa" is the first upload method and comes selected
+- The totals row of the analysis results counts the farms without findings (green), with findings (red) and, when there are any, without data (gray); the map's layer selector shows the same counts (#294)
+
+### Changed
+
+- **Downloads:** the text the user writes about a result is called "Justificación" ("Justification" in English) instead of "Comentario" ("Comment"), on the screens, in the PDF report, in the Excel column and in the GeoJSON property (#294). The admin reserves the new names for upload fields, and the old ones are free
+- The validation results table drops the "Origen" column (#294). `POST /farms/parse` still returns `origin`
+- The upload templates, the upload examples and the Excel downloads share one look in Monbo's colors, with the same blue first row in every column and every column wide enough for its title (#294)
+- The admin says what each locked thing means and what to do: a builtin field shows its state instead of three disabled switches, a category names its published and hidden layers and its locks link to the layers page, warning before unsaved changes are lost, and the usage page defines sessions, analyses and downloaded reports (#291)
+- The territorial analysis map's legend shows the layer's opacity as a percentage (#291)
+- The methodology page explains the percentage with a simpler worked example and a drawing of the whole farm, compares the two kinds of category in a table, writes the rule for a 0% threshold as "0%", and dates the consolidated text of Regulation (EU) 2023/1115 its EUDR articles were checked against (#292)
+- The web app requires Node 24.15 or later (`engines`), which jsdom 31 needs; a test fails when a direct dependency needs a newer Node 24 than the floor (#298)
+- Update `i18next` to 27 and `react-i18next` to 18. A date or any value with a `/` interpolated in a text now shows as written (#297)
+- Update `jsdom`, the web tests' DOM, to 31 (#297)
+- Update Next.js to 16.5.1 and other web dependencies (#279), FastAPI to 0.168.1, uvicorn to 0.57.0, httpx to 0.29.0 and geopandas to 1.2.1 (#284), `earthengine-api` and `geemap` in the offline raster job (#135), `concurrently` (#112), the CI actions (#251) and the Terraform `azurerm` provider to 5.16.0, with no infrastructure changes (#146)
+
+### Security
+
+- Update vulnerable transitive development dependencies of the web app: `vite` (under `vitest`) to 8.3.8 and `cross-spawn` (under `eslint`) to 7.1.2 (#296)
+- Update `minimatch`, under `exceljs`, in the web app (#279)
+- Update `opentelemetry-api` in the API to 1.45.2 (#110) and `tornado` in the offline raster job to 6.6.1 (#111)
+
 ## [2.1.0] - 2026-12-15
 
 It changes things that 2.0.1 users or API callers may depend on: the analysis routes move to `/layer_analysis` without aliases, the stage 2 pages change URL, `GET /maps` drops two fields and the deforestation threshold goes from 2 % to 0 %. It brings per-country layer categories, the EUDR report (undp/monbo#192), per-country upload fields (undp/monbo#236) and the design review of December 2026.

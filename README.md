@@ -112,7 +112,7 @@ pnpm build   # builds the frontend production bundle
 pnpm contracts  # regenerates the API contract (apps/api/openapi.json) and the frontend's types from it
 ```
 
-> **Node 24 required.** `monbo-front` declares `engines.node >=24`, both frontend Docker images are `node:24-alpine`, and CI pins `actions/setup-node` to 24 — so 24 is the version the app is built and shipped on. The root orchestrator needs at least 22 (its pinned `concurrently` declares `engines.node >=22`), which 24 satisfies. Because pnpm's `engine-strict` is off, running on an older Node prints an engine warning instead of failing; use 24 so the warning stays meaningful.
+> **Node 24.15 or later required.** `monbo-front` declares `engines.node >=24.15` (jsdom 31, its test DOM, needs it), both frontend Docker images are `node:24-alpine`, and CI pins `actions/setup-node` to 24 — so 24 is the version the app is built and shipped on. The root orchestrator needs at least 22 (its pinned `concurrently` declares `engines.node >=22`), which 24 satisfies. Because pnpm's `engine-strict` is off, running on an older Node prints an engine warning instead of failing; use 24.15 or later so the warning stays meaningful.
 
 ## Continuous Integration
 

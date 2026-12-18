@@ -25,16 +25,26 @@ const CountryState = ({
   children: ReactNode;
 }) => {
   const [selectedCountry, setSelectedCountry] = useState(initial);
+  const [countryPromptOpen, setCountryPromptOpen] = useState(
+    context.countryPromptOpen ?? false
+  );
   const value = useMemo(
-    () => makeDataContext({ ...context, selectedCountry, setSelectedCountry }),
-    [context, selectedCountry]
+    () =>
+      makeDataContext({
+        ...context,
+        selectedCountry,
+        setSelectedCountry,
+        countryPromptOpen,
+        setCountryPromptOpen,
+      }),
+    [context, selectedCountry, countryPromptOpen]
   );
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 };
 
 /**
  * Renders a start page component with the app's theme and translations, the
- * countries CO, CR and EC available, and a selected country held in real state.
+ * countries CO, CR and EC available, and a selected country and the country prompt held in real state.
  */
 export const renderLanding = async (
   ui: ReactElement,
