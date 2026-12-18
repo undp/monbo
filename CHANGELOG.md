@@ -7,6 +7,7 @@
 ### Changed
 
 - Update `jsdom`, the web tests' DOM, to 31
+- The web app requires Node 24.15 or later (`engines`), which jsdom 31 needs; a test fails when a direct dependency needs a newer Node 24 than the floor
 - Update `i18next` to 27 and `react-i18next` to 18. A date or any value with a `/` interpolated in a text now shows as written
 
 ## [2.1.0] - 2026-12-15
