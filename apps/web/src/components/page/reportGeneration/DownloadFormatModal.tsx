@@ -192,7 +192,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
     event.currentTarget.querySelectorAll<HTMLElement>("[data-format-card]")[next]?.focus();
   };
 
-  const text = (key: string, options?: Record<string, unknown>) =>
+  const text = (key: string, options: Record<string, unknown> = {}) =>
     t(`reportGeneration:downloadFormatModal.${key}`, options);
 
   const description = (value: Option) =>

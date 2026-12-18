@@ -7,6 +7,7 @@
 ### Changed
 
 - Update `jsdom`, the web tests' DOM, to 31
+- Update `i18next` to 27 and `react-i18next` to 18. A date or any value with a `/` interpolated in a text now shows as written
 
 ## [2.1.0] - 2026-12-15
 
