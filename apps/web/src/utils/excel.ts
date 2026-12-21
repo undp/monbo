@@ -3,9 +3,11 @@ import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
 import { getCountryName } from "@/utils/countries";
 import {
-  AMBIGUOUS_CORE_COLUMNS,
+  CORE_NUMBER_COLUMNS,
   echoFieldValue,
   isAmbiguousNumber,
+  isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
@@ -107,6 +109,57 @@ const validateWKTCoordinates = (coordinates: string): boolean => {
   //   /^(POINT|LINESTRING|POLYGON|MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION)\s*\(/i;
   const wktRegex = /^(POINT|POLYGON|MULTIPOLYGON)\s*\(/i;
   return wktRegex.test(coordinates.trim());
+};
+
+const isOpenRing = (ring: unknown[]): boolean => {
+  const first = ring[0] as unknown[];
+  const last = ring[ring.length - 1] as unknown[];
+  return first[0] !== last[0] || first[1] !== last[1];
+};
+
+const isPositionList = (value: unknown): value is unknown[][] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every(
+    (position) => Array.isArray(position) && typeof position[0] === "number"
+  );
+
+const geoJSONRings = (parsed: unknown): unknown[] => {
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((item) =>
+    isPositionList(item) ? [item] : geoJSONRings(item)
+  );
+};
+
+const wktRings = (coordinates: string): number[][][] =>
+  [...coordinates.matchAll(/\(([^()]+)\)/g)].map((match) =>
+    match[1]
+      .split(",")
+      .map((position) => position.trim().split(/\s+/).slice(0, 2).map(Number))
+  );
+
+/**
+ * True when a polygon or multipolygon has a ring whose last position differs from its first.
+ * Unreadable input is false: the coordinates check reports it.
+ */
+export const hasOpenRing = (
+  coordinatesFormat: string,
+  coordinates: string
+): boolean => {
+  const text = coordinates.trim();
+  if (coordinatesFormat === "GeoJSON") {
+    try {
+      return geoJSONRings(JSON.parse(text)).some((ring) =>
+        isOpenRing(ring as unknown[])
+      );
+    } catch {
+      return false;
+    }
+  }
+  if (coordinatesFormat === "WKT" && /^(POLYGON|MULTIPOLYGON)\s*\(/i.test(text)) {
+    return wktRings(text).some(isOpenRing);
+  }
+  return false;
 };
 
 /**
@@ -739,6 +792,8 @@ export const validateRows = ({
           row: rowIdx,
         });
         errorMessages.push(errorMsg);
+      } else if (hasOpenRing(coordinatesFormat, coordinates)) {
+        errorMessages.push(t("common:parseFileError:openRing", { row: rowIdx }));
       }
     }
     return errorMessages;
@@ -1034,17 +1089,25 @@ export const loadExcelFileFarmsData = async (
 
     const rowNumber = rowNumbers[index];
     const customValues: Record<string, string | number> = {};
-    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
-      isAmbiguousNumber(newRow[key])
-    );
-    const problems: string[] = ambiguousCore.map((key) =>
-      t("common:parseFileError:ambiguousNumber", {
-        field: columnHeader(key),
-        value: echoFieldValue(newRow[key]),
-        row: rowNumber,
-        ...AS_TEXT,
-      })
-    );
+    const problems: string[] = CORE_NUMBER_COLUMNS.flatMap((key) => {
+      const message = isAmbiguousNumber(newRow[key])
+        ? "common:parseFileError:ambiguousNumber"
+        : isInvalidCoreNumber(newRow[key], language)
+          ? "common:parseFileError:invalidNumber"
+          : isOutOfRangeCoreNumber(newRow[key], language)
+            ? "common:parseFileError:outOfRangeNumber"
+            : null;
+      return message
+        ? [
+            t(message, {
+              field: columnHeader(key),
+              value: echoFieldValue(newRow[key]),
+              row: rowNumber,
+              ...AS_TEXT,
+            }),
+          ]
+        : [];
+    });
     customFields.forEach((field, column) => {
       const cell = customCells[column];
       const read = readCustomValue(cell, field.type, language);
@@ -1074,12 +1137,17 @@ export const loadExcelFileFarmsData = async (
         );
       } else {
         problems.push(
-          t("common:parseFileError:invalidFieldValue", {
-            field: label,
-            value: echoFieldValue(cell),
-            row: rowNumber,
-            ...AS_TEXT,
-          })
+          t(
+            field.type === "number"
+              ? "common:parseFileError:invalidNumber"
+              : "common:parseFileError:invalidFieldValue",
+            {
+              field: label,
+              value: echoFieldValue(cell),
+              row: rowNumber,
+              ...AS_TEXT,
+            }
+          )
         );
       }
     });

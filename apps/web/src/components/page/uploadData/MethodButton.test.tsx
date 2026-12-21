@@ -53,7 +53,7 @@ describe("MethodButton", () => {
       </I18nextProvider>
     );
 
-    expect(getComputedStyle(screen.getByText("0 de 5 válidas")).color).toBe(
+    expect(getComputedStyle(screen.getByText("0 de 5 cargadas")).color).toBe(
       "rgb(138, 77, 0)"
     );
   });

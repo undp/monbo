@@ -18,6 +18,7 @@ import { useUploadSources } from "@/components/page/uploadData/useUploadSources"
 import { FarmRow } from "@/interfaces/FarmRow";
 import { DropAnalysisModal } from "@/components/reusable/Modals/DropAnalysisModal";
 import { localizedPath } from "@/utils/languageChange";
+import { parseRefusalMessage } from "@/utils/parseRefusalMessage";
 
 const LAYERS_PAGE = "/territorial-analysis/layers";
 
@@ -103,7 +104,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
         console.error(error);
         if (!mountedRef.current) return;
         openSnackbar({
-          message: t("common:snackbarAlerts:parsingFarmsDataError"),
+          message: parseRefusalMessage(error, t),
           type: "error",
         });
         setLoading(false);

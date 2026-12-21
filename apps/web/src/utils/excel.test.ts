@@ -332,6 +332,29 @@ describe("loadExcelFileFarmsData and the example row", () => {
     expect(errorMessages).toEqual(["Coordenadas inválidas en la fila 5"]);
   });
 
+  it.each<[string, unknown, string]>([
+    ["a negative quantity", -3, "-3"],
+    ["a text of 400 nines", "9".repeat(400), `${"9".repeat(40)}…`],
+  ])("marks %s of a farm as out of range, naming its row", async (_label, value, shown) => {
+    const row = farm("QA-1");
+    row[3] = value;
+    const { data, rowNumbers, errorMessages } = await read([blank, row]);
+
+    expect(rowNumbers).toEqual([4]);
+    expect(data).toHaveLength(1);
+    expect(errorMessages).toEqual([
+      `«Cantidad producción» (${shown}) en la fila 4 debe ser un número positivo y finito.`,
+    ]);
+  });
+
+  it("does not mark a quantity of 0 as out of range", async () => {
+    const row = farm("QA-1");
+    row[3] = 0;
+    const { errorMessages } = await read([blank, row]);
+
+    expect(errorMessages.join("\n")).not.toContain("positivo y finito");
+  });
+
   it("numbers a farm after a blank row by its row in the file", async () => {
     const { data, rowNumbers, errorMessages } = await read([
       TEMPLATE_EXAMPLE,

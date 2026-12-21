@@ -1,7 +1,13 @@
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel
 
-from app.models.farms import FarmData, ImportedFile, ImportIssue, InputFarmData
+from app.models.farms import (
+    FarmData,
+    ImportedFile,
+    ImportIssue,
+    InputFarmData,
+    ParseRefusalResponse,
+)
 from app.modules.usage.tracking import note_usage
 
 from . import geo_import
@@ -11,12 +17,20 @@ from .validations import parse_farms_validation, validate_locale
 router = APIRouter()
 
 
-@router.post("/parse", response_model=list[FarmData])
+@router.post(
+    "/parse",
+    response_model=list[FarmData],
+    responses={400: {"model": ParseRefusalResponse}},
+)
 def parse_farms(
     request: Request,
     body: list[InputFarmData],
     locale: str = Query(
-        "en", description="Locale for number parsing, e.g., 'en' or 'es'"
+        "en",
+        description=(
+            "Locale of text numbers and of the field labels in error messages: "
+            "'es' reads 1.234,5, 'en' reads 1,234.5"
+        ),
     ),
 ) -> list[FarmData]:
     """
@@ -26,13 +40,15 @@ def parse_farms(
         body (list[InputFarmData]): List of unprocessed farm data. Each farm may
             carry its `origin` (the upload method and file name), echoed back as
             is and never stored
-        locale (str): Locale for number parsing, either 'en' or 'es'. Defaults to 'en'
+        locale (str): Locale of text numbers and of the field labels in error
+            messages, either 'en' or 'es'. Defaults to 'en'
 
     Returns:
         list[FarmData]: List of processed farm data with polygon information
 
     Raises:
-        HTTPException: If there is an error in:
+        HTTPException: A 400 whose `detail` is a coded refusal (`code`, `message`,
+            `params`) if there is an error in:
             - Parsing farm coordinates
             - Generating polygons
             - Invalid locale format

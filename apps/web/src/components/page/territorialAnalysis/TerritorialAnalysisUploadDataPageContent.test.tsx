@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
-import { generateFarmsData } from "@/api/farms";
+import { SnackbarContext } from "@/context/SnackbarContext";
+import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { analyzeLayers } from "@/api/layerAnalysis";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
@@ -10,7 +11,10 @@ import { router, setPathname } from "@/test/navigation";
 import { makeFarm, makeMapResults, makeValidationResults } from "@/test/factories";
 import { TerritorialAnalysisUploadDataPageContent } from "./TerritorialAnalysisUploadDataPageContent";
 
-vi.mock("@/api/farms", () => ({ generateFarmsData: vi.fn() }));
+vi.mock("@/api/farms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/farms")>()),
+  generateFarmsData: vi.fn(),
+}));
 vi.mock("@/api/layerAnalysis", () => ({ analyzeLayers: vi.fn() }));
 // The upload step itself is covered elsewhere: here it only hands rows over.
 vi.mock("@/components/page/uploadData/FarmsUploadStep", () => ({
@@ -25,14 +29,18 @@ vi.mock("@/components/page/uploadData/FarmsUploadStep", () => ({
   ),
 }));
 
+const openSnackbar = vi.fn();
+
 const renderPage = async (overrides: Partial<DataContextValue>) => {
   const context = makeDataContext({ selectedCountry: "CO", ...overrides });
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <DataContext.Provider value={context}>
-        <TerritorialAnalysisUploadDataPageContent />
-      </DataContext.Provider>
+      <SnackbarContext.Provider value={{ openSnackbar }}>
+        <DataContext.Provider value={context}>
+          <TerritorialAnalysisUploadDataPageContent />
+        </DataContext.Provider>
+      </SnackbarContext.Provider>
     </I18nextProvider>
   );
   return context;
@@ -204,5 +212,42 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     );
     expect(context.setFarmsData).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("says which farm the parser refused and why", async () => {
+    openSnackbar.mockClear();
+    vi.mocked(generateFarmsData).mockRejectedValue(
+      new ParseFarmsRequestError({
+        code: "open_ring",
+        message: "Farm OPEN-RING-01: the polygon ring is not closed.",
+        params: { farmId: "OPEN-RING-01" },
+      })
+    );
+    await renderPage({ farmsData: null });
+
+    await pressContinue();
+
+    await waitFor(() =>
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message:
+          "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera.",
+        type: "error",
+      })
+    );
+  });
+
+  it("keeps the generic text when the parser fails without a refusal", async () => {
+    openSnackbar.mockClear();
+    vi.mocked(generateFarmsData).mockRejectedValue(new Error("Error on parse farms"));
+    await renderPage({ farmsData: null });
+
+    await pressContinue();
+
+    await waitFor(() =>
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "No se pudieron procesar los datos de las parcelas",
+        type: "error",
+      })
+    );
   });
 });

@@ -255,7 +255,7 @@ describe("SourceBlock's drawn farms", () => {
     const table = within(block).getByRole("table", { name: "Parcelas dibujadas" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
-    rows.forEach((tr) => expect(within(tr).getByText("Válida")).toBeTruthy());
+    rows.forEach((tr) => expect(within(tr).getByText("Cargada")).toBeTruthy());
     expect(within(table).getAllByRole("button", { name: /^Editar/ })).toHaveLength(2);
   });
 });

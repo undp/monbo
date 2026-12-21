@@ -972,7 +972,7 @@ custom fields, in the country's order, normalized:
 
 | `type` | Accepted | Returned as |
 |---|---|---|
-| `number` | a JSON number, or a string read with the request's `locale`, like the production quantity; it must be finite | a float |
+| `number` | a JSON number, or a string in the request's `locale` format (`es` `1.234,5`, `en` `1,234.5`), like the production quantity; it must be finite | a float |
 | `date` | a string as `yyyy-mm-dd` or `dd/mm/yyyy` (day first) naming a day that exists, like the production date | a `yyyy-mm-dd` string |
 | `link` | a string that is an `http` or `https` URL with a host | the trimmed string |
 | `text` | a string of at most 500 characters once trimmed | the trimmed string |
@@ -981,22 +981,25 @@ A missing key, `null` and a blank string are empty and left out, so a farm with 
 custom value has `attributes: {}`. Any string value longer than 2048 characters is
 rejected before it is read.
 
-**The route answers 400**, naming the farm and the field (or the key), at the first of
+**The route answers 400** with a coded refusal (see "When `/farms/parse` refuses" in
+`docs/architecture.md`), naming the farm and the field (or the key), at the first of
 these:
 
-- `attributes` has more than 10 entries (the custom-field limit), or a key that is
-  not one of the country's custom fields and was never one (a deleted key is not
-  unknown, see below);
+- `attributes` has more than 10 entries (the custom-field limit, `too_many_attributes`),
+  or a key that is not one of the country's custom fields and was never one
+  (`unknown_attribute`; a deleted key is not unknown, see below);
 - a builtin field the country made required is empty: `region` or `association`
-  missing or blank, or `documents` an empty list;
-- a required custom field is empty;
-- a custom value doesn't match its type or is longer than its cap.
+  missing or blank, or `documents` an empty list (`field_required`);
+- a required custom field is empty (`field_required`);
+- a custom value doesn't match its type (`field_invalid_number`, `field_invalid_date`,
+  `field_invalid_link`, `field_invalid_text`) or is longer than its cap
+  (`field_too_long`).
 
 Unknown and oversized entries are checked first, then each field in the country's
-order. A message names the field by its label in the request's locale and its key
-(`Farm F01: the field 'Departamento' (region) is required.`); an unknown key is
-repeated truncated to 40 characters (`Farm F03: unknown attribute 'color'.`), never
-the whole value.
+order. The English `message` names the field by its label in the request's locale and
+its key (`Farm F01: the field 'Departamento' (region) is required.`), and `params`
+carries the same as `farmId`, `field` and `key`; an unknown key is repeated truncated
+to 40 characters (`Farm F03: unknown attribute 'color'.`), never the whole value.
 
 **A disabled field is dropped, never an error**, whatever its value: a disabled
 `region` or `association` comes back `null`, disabled `documents` come back `[]`
@@ -1018,8 +1021,10 @@ events. Every source of the web sends `attributes`: an Excel, a geo file and the
 manual form. Each checks them first with the same rules (`readCustomValue` in
 `utils/fieldValues.ts`, see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), so a
-bad value is a problem of its row or field before anything is sent. The web shows its
-generic error for any 400 of `/farms/parse`.
+bad value is a problem of its row or field before anything is sent. A 400 that still
+gets through shows the code's own sentence in the page language, «Falta
+«Departamento» en la parcela F01.» (`common:parseRefusals:<code>`), instead of the
+generic error it showed before.
 
 ### In the template and the Excel reader
 
@@ -1041,9 +1046,12 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   coordinates) and the six document columns use fixed headers, the i18n keys
   `common:uploadTemplate:columns:*`.
 - **Examples:** the core and builtin columns use fixed i18n examples
-  (`common:uploadTemplate:examples:*`; method 3's ID has its own). A custom field uses
-  its `example` in that language or, without one, a hint for its type: "Texto" /
-  "Text", "Número" / "Number", "dd/mm/aaaa" / "dd/mm/yyyy", "https://…".
+  (`common:uploadTemplate:examples:*`; method 3's ID has its own). The production
+  quantity and the area say how the language writes decimals: «Decimales con coma»
+  above `48,5` and `5,57` in Spanish, "Decimal point" above `48.5` and `5.57` in
+  English. A custom field uses its `example` in that language or, without one, a hint
+  for its type: "Texto" / "Text", «Número (decimales con coma: 1,5)» / "Number
+  (decimal point: 1.5)", "dd/mm/aaaa" / "dd/mm/yyyy", "https://…".
 - **Required marks:** producer, production date, production quantity and unit, and
   crop type always; the three coordinate columns in method 1's template, the ID instead
   in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
@@ -1149,7 +1157,7 @@ downloaded before the deletion) are ignored.
   - a required field left empty is a missing value, like a core column;
   - `number`: a number cell as it is, or text in the page language's format (the two
     patterns of `apps/api/app/utils/numbers.py`), sent as text for the API to read,
-    unless it is ambiguous (see below);
+    unless it is ambiguous or in the wrong format (see below);
   - `date`: `dd/mm/aaaa` or `aaaa-mm-dd`, day first, or a date cell, sent as
     `yyyy-mm-dd` (`readProductionDay`, the production date's reader);
   - `link`: an `http` or `https` URL with a host (`isHttpUrl`, shared with the farm
@@ -1165,12 +1173,46 @@ downloaded before the deletion) are ignored.
   locale `"1.200"` is 1.2 in English and `"1,200"` is 1.2 in Spanish. It is not
   converted: its row gets an error that names the column, the value and the row and
   asks to write the number without a thousands separator (1200), and the file can't
-  be uploaded until it is fixed (`isAmbiguousNumber` and `AMBIGUOUS_CORE_COLUMNS` in
-  `utils/fieldValues.ts`). A number cell is never ambiguous, and plain decimals
-  (`"1200.5"`, `"1.5"`), a leading `0` group (`"0.500"`) and two kinds of separator
-  (`"1.200,5"`, `"1,200.5"`) are read as before. The manual farm form, whose numbers
-  are typed in number inputs, and `POST /farms/parse`, which still reads text numbers
-  in the request's locale, don't apply this rule: the browser's readers do.
+  be uploaded until it is fixed (`isAmbiguousNumber` and `CORE_NUMBER_COLUMNS` in
+  `utils/fieldValues.ts`). A number cell is never ambiguous, and a leading `0` group
+  (`"0.500"`) is not: no group of thousands starts with zero, so it is a number in
+  the wrong format (below). The manual farm form, where the user types in the page's own
+  language, and `POST /farms/parse`, which reads text numbers in the request's locale,
+  don't apply this rule: the browser's readers do.
+- **Text numbers follow the page language.** Text in the production quantity, the
+  area or a custom `number` field is read as the page language writes numbers: in
+  Spanish a decimal comma and, optionally, `.` between thousands (`1.234,5`, `1200,5`),
+  in English a decimal point and, optionally, `,` (`1,234.5`, `1200.5`)
+  (`NUMBER_FORMATS`, `isTextNumber` and `parseTextNumber` in `utils/fieldValues.ts`,
+  the API's two patterns). A text that is not ambiguous and not in that format, such
+  as `3.50` or `1,234.5` on the Spanish page, is an error of its row that names the
+  column, the value and the row and states the rule: ««Superficie [hectáreas]» (3.50)
+  en la fila 7 no es un número válido: en español los decimales se escriben con coma
+  y, si quieres, los miles con punto (1.234,5).» (`isInvalidCoreNumber`,
+  `common:parseFileError:invalidNumber`; a custom number uses the same key instead of
+  the generic invalid value). Before December 2026 the core columns were not checked,
+  so such a value reached `POST /farms/parse` and came back as a generic error. A file
+  written for the other language is not converted: the user fixes it or switches the
+  page language. The first group of thousands never starts with zero, as in the API:
+  `"0.500"` on the Spanish page and `"0,500"` on the English page get this error,
+  while `"0,5"` (es) and `"0.5"` (en) are read. Before December 2026 they were read as
+  500.
+- **A negative or infinite production quantity or area is an error of its row.** A
+  number cell, or a text in the page language's format, below zero or not finite (a
+  text of more than 308 digits) gets ««Superficie [hectáreas]» (-3) en la fila 7 debe
+  ser un número positivo y finito.» (`isOutOfRangeCoreNumber` in
+  `utils/fieldValues.ts`, `common:parseFileError:outOfRangeNumber`), checked after the
+  ambiguous and wrong-format tests, so a cell gets one message. Zero is accepted: an
+  area of 0 means "not given". `POST /farms/parse` refuses the same values
+  (`area_out_of_range`, `production_quantity_out_of_range`). A custom `number` may be
+  negative. Before December 2026 such a row said «Cargada» and failed only on
+  validation, or not at all for a negative quantity.
+- **An open polygon ring is an error of its row.** A polygon or multipolygon, in
+  GeoJSON or WKT, whose ring's last position differs from its first gets «El polígono
+  de la fila N no está cerrado: la última coordenada debe ser igual a la primera.»
+  (`hasOpenRing` in `utils/excel.ts`), only when its coordinates are otherwise valid:
+  invalid ones keep the one "Coordenadas inválidas" error. The ring is never closed
+  for the user (see "A farm's geometry" in `docs/architecture.md`).
 - **Without fields** (`GET /fields` failed), the reader keeps the core rules and the
   fixed names: builtin columns are optional and custom columns are ignored. The API
   still checks every farm against the country's fields.
@@ -1217,8 +1259,13 @@ feature could lose a required value and the file was rejected.
   (its geo and Shapefile names for the core ones, its label for a custom field), the
   value and the feature, with the Excel reader's rule (see
   [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
-  Before, `"1.200"` was read as 1.2 without a warning. A JSON number or a Shapefile
-  numeric attribute is never ambiguous, except in a GeoJSON column that mixes numbers
+  Before, `"1.200"` was read as 1.2 without a warning. Any other text number not in
+  the page language's format (`"1,5"` on the English page) is an error of its feature
+  with the Excel reader's message (`common:geoFile:invalidNumber`); a plain machine
+  decimal (`"1200.5"`) is sent as a number first, so it is never one. A negative or
+  infinite production quantity or area, number or text, is an error of its feature
+  with the Excel reader's rule (`common:geoFile:outOfRangeNumber`). A JSON number or
+  a Shapefile numeric attribute is never ambiguous, except in a GeoJSON column that mixes numbers
   and text: `POST /farms/import` returns every value of such a column as the file's
   text (see "How farms come in" in `docs/architecture.md`), so `"1.200"` reaches the
   check and plain numbers (`1500` → `"1500"`) are read back as numbers. GDAL keeps no
@@ -1359,6 +1406,15 @@ country's fields, in two sections: "Datos de producción" with the mandatory fie
 
 Values are checked with the Excel reader's rules (`readCustomValue`; a `number` in the
 page language's format, sent as a number), and each error shows under its field. The
+production quantity, a point's area and a custom number are read with the readers'
+parser (`parseTextNumber`), so the same text means the same number in the form and in
+a file; a number that isn't one says how the language writes decimals: «Escribe los
+decimales con coma, por ejemplo 1200,5» / "Write decimals with a point, e.g. 1200.5".
+The production quantity and a point's area must be greater than zero and finite;
+otherwise the field says «Debe ser un número positivo y finito» / "Must be a positive,
+finite number" (before December 2026, «Debe ser mayor que 0», and an infinite value
+was accepted). Unlike a file, the form refuses zero.
+Editing a farm shows its numbers in the page language. The
 footer's "missing data" line lists the empty mandatory fields, configurable ones
 included. Custom values go to the row's `attributes`. Editing a drawn farm loads its
 custom values, so saving keeps them. Without fields, the form shows the fields it had

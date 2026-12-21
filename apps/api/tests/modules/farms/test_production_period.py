@@ -73,14 +73,14 @@ def test_end_before_start_is_a_400_naming_the_farm() -> None:
     response = parse([farm("F01", "2024-06-30", productionDateEnd="2024-01-01")])
 
     assert response.status_code == 400
-    assert "F01" in response.json()["detail"]
+    assert "F01" in response.json()["detail"]["message"]
 
 
 def test_invalid_text_is_a_400_naming_the_farm_and_formats() -> None:
     response = parse([farm("F02", "March 2024")])
 
     assert response.status_code == 400
-    detail = response.json()["detail"]
+    detail = response.json()["detail"]["message"]
     assert "F02" in detail
     assert "yyyy-mm-dd" in detail
     assert "dd/mm/yyyy" in detail
@@ -90,12 +90,12 @@ def test_invalid_end_date_is_a_400_naming_the_farm() -> None:
     response = parse([farm("F03", "2024-01-01", productionDateEnd="31/02/2024")])
 
     assert response.status_code == 400
-    assert "F03" in response.json()["detail"]
-    assert "end date" in response.json()["detail"]
+    assert "F03" in response.json()["detail"]["message"]
+    assert "end date" in response.json()["detail"]["message"]
 
 
 def test_a_huge_invalid_date_is_cut_in_the_error() -> None:
     response = parse([farm("F04", "x" * 500)])
 
     assert response.status_code == 400
-    assert len(response.json()["detail"]) < 200
+    assert len(response.json()["detail"]["message"]) < 200

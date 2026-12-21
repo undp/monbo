@@ -107,8 +107,8 @@
   },
   "fieldErrors": {
     "required": "Dato obligatorio",
-    "number": "Escribe un número, por ejemplo 1.200,5",
-    "positive": "Debe ser mayor que 0",
+    "number": "Escribe los decimales con coma, por ejemplo 1200,5",
+    "positive": "Debe ser un número positivo y finito",
     "url": "Escribe un enlace que empiece con http:// o https://",
     "beforeStart": "No puede ser anterior a la fecha de inicio",
     "date": "Escribe una fecha válida",

@@ -538,13 +538,15 @@ export interface paths {
          *         body (list[InputFarmData]): List of unprocessed farm data. Each farm may
          *             carry its `origin` (the upload method and file name), echoed back as
          *             is and never stored
-         *         locale (str): Locale for number parsing, either 'en' or 'es'. Defaults to 'en'
+         *         locale (str): Locale of text numbers and of the field labels in error
+         *             messages, either 'en' or 'es'. Defaults to 'en'
          *
          *     Returns:
          *         list[FarmData]: List of processed farm data with polygon information
          *
          *     Raises:
-         *         HTTPException: If there is an error in:
+         *         HTTPException: A 400 whose `detail` is a coded refusal (`code`, `message`,
+         *             `params`) if there is an error in:
          *             - Parsing farm coordinates
          *             - Generating polygons
          *             - Invalid locale format
@@ -1952,6 +1954,31 @@ export interface components {
              */
             type: "overlap";
         };
+        /**
+         * ParseRefusal
+         * @description Why `/farms/parse` refused a batch. The web translates it by `code` (with
+         *     `params`); `message` is the English fallback.
+         */
+        ParseRefusal: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "invalid_locale" | "duplicate_ids" | "too_many_farms_without_id" | "invalid_production_date" | "invalid_production_date_end" | "production_end_before_start" | "invalid_production_quantity" | "invalid_area" | "area_out_of_range" | "production_quantity_out_of_range" | "invalid_country" | "open_ring" | "coordinates_out_of_range" | "geometry_type_mismatch" | "invalid_coordinates" | "invalid_document_url" | "field_required" | "field_invalid_number" | "field_invalid_date" | "field_invalid_link" | "field_invalid_text" | "field_too_long" | "too_many_attributes" | "unknown_attribute" | "polygon_generation_error";
+            /** Message */
+            message: string;
+            /** Params */
+            params: {
+                [key: string]: string | number;
+            };
+        };
+        /**
+         * ParseRefusalResponse
+         * @description Body of a refused parse: the first problem of the batch.
+         */
+        ParseRefusalResponse: {
+            detail: components["schemas"]["ParseRefusal"];
+        };
         /** PointAreaOverLimitData */
         PointAreaOverLimitData: {
             /** Areahectares */
@@ -3227,7 +3254,7 @@ export interface operations {
     parse_farms_farms_parse_post: {
         parameters: {
             query?: {
-                /** @description Locale for number parsing, e.g., 'en' or 'es' */
+                /** @description Locale of text numbers and of the field labels in error messages: 'es' reads 1.234,5, 'en' reads 1,234.5 */
                 locale?: string;
             };
             header?: never;
@@ -3247,6 +3274,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FarmData"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseRefusalResponse"];
                 };
             };
             /** @description Validation Error */
