@@ -598,7 +598,7 @@ describe("FarmsUploadStep", () => {
     };
     await renderStep(uploadState([rejected]));
 
-    expect(within(method(/Plantilla Excel/)).getByText("0 de 5 sin errores")).toBeTruthy();
+    expect(within(method(/Plantilla Excel/)).getByText("0 de 5 cargadas")).toBeTruthy();
 
     const valid: ExcelSource = {
       ...excel([row("G1"), row("G2"), row("G3")]),
@@ -608,7 +608,7 @@ describe("FarmsUploadStep", () => {
     cleanup();
     await renderStep(uploadState([rejected, valid]));
 
-    expect(within(method(/Plantilla Excel/)).getByText("3 de 8 sin errores")).toBeTruthy();
+    expect(within(method(/Plantilla Excel/)).getByText("3 de 8 cargadas")).toBeTruthy();
     expect(
       screen.getByText("3 parcelas: 3 polígonos · 1 fuente con problemas")
     ).toBeTruthy();
@@ -731,7 +731,7 @@ describe("FarmsUploadStep", () => {
 
       await dropExcel(upload);
 
-      await zone().findByText("fincas.xlsx · 0 de 3 sin errores");
+      await zone().findByText("fincas.xlsx · 0 de 3 cargadas");
     });
 
     it("counts the files of a drop of several", async () => {
