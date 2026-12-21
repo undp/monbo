@@ -292,13 +292,15 @@ describe("a custom field in the form", () => {
       });
 
     it("sends a number as a number, read in the page's locale", async () => {
-      expect((await check("number", "1.234,5")).row!.attributes).toEqual({
-        x: 1234.5,
-      });
+      const values = { ...baseValues(), attributes: { x: "1,234.5" } };
+      const { row } = await validateWith(optionalField("number"), values, "en");
+      expect(row!.attributes).toEqual({ x: 1234.5 });
     });
 
-    it("reads an ambiguous number in the page's locale instead of rejecting it", async () => {
-      expect((await check("number", "1.200")).row!.attributes).toEqual({ x: 1200 });
+    it("rejects a number written with the decimal comma of the other convention", async () => {
+      const { row, fieldErrors } = await check("number", "1.234,5");
+      expect(fieldErrors["attr.x"]).toBe("number");
+      expect(row).toBeNull();
     });
 
     it.each([
@@ -391,11 +393,11 @@ describe("rowToValues with custom values", () => {
         documents: [],
         attributes,
       } as FarmRow,
-      "es"
+      "en"
     );
-    expect(values.attributes).toEqual({ cert_rfa: "RFA-123", arboles: "1234,5" });
+    expect(values.attributes).toEqual({ cert_rfa: "RFA-123", arboles: "1234.5" });
 
-    const { row } = await validateWith(fields, values);
+    const { row } = await validateWith(fields, values, "en");
     expect(row!.attributes).toEqual(attributes);
   });
 });

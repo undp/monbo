@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   echoFieldValue,
   formatFieldValue,
-  isAmbiguousNumber,
+  isInvalidCoreNumber,
+  isTextNumber,
   isHttpUrl,
   readCustomValue,
 } from "./fieldValues";
@@ -82,82 +83,75 @@ describe("formatFieldValue", () => {
   });
 });
 
-describe("isAmbiguousNumber", () => {
-  it.each(["1.200", "12,500", "-3.400", " 1.200 ", "123.456", "1 .200"])(
+describe("isTextNumber", () => {
+  it.each(["3.50", "1,234.5", "1.200", "1,200", "-2.5", " 1 234.5 ", "1200", "0.5"])(
     "is true for %j",
     (text) => {
-      expect(isAmbiguousNumber(text)).toBe(true);
+      expect(isTextNumber(text)).toBe(true);
     }
   );
 
-  it.each([
-    "1200.5",
-    "1.5",
-    "0.500",
-    "1200.500",
-    "1.200,5",
-    "1,200.5",
-    "1200",
-    "1.2000",
-    "",
-    1200,
-    null,
-    undefined,
-  ])("is false for %j", (value) => {
-    expect(isAmbiguousNumber(value)).toBe(false);
+  it.each(["3,50", "1.234,5", "1,23", "abc", "", "1,2345", "1.", ".5", 3.5, null])(
+    "is false for %j",
+    (value) => {
+      expect(isTextNumber(value)).toBe(false);
+    }
+  );
+});
+
+describe("isInvalidCoreNumber", () => {
+  it.each(["3,50", "1.234,5", "abc"])("is true for the text %j", (text) => {
+    expect(isInvalidCoreNumber(text)).toBe(true);
   });
+
+  it.each(["3.50", "1,234.5", "", "  ", 3.5, null, undefined])(
+    "is false for %j",
+    (value) => {
+      expect(isInvalidCoreNumber(value)).toBe(false);
+    }
+  );
 });
 
 describe("readCustomValue", () => {
-  it("flags a number text with one separator and three digits as ambiguous", () => {
-    expect(readCustomValue("1.200", "number", "es")).toEqual({ kind: "ambiguous" });
-    expect(readCustomValue("1,200", "number", "en")).toEqual({ kind: "ambiguous" });
-    expect(readCustomValue("1.234,5", "number", "es")).toEqual({
-      kind: "value",
-      value: "1.234,5",
-    });
-    expect(readCustomValue(1200, "number", "es")).toEqual({ kind: "value", value: 1200 });
-  });
-
-  it("reads a number as the page language writes it", () => {
-    expect(readCustomValue("1.234,5", "number", "es")).toEqual({
-      kind: "value",
-      value: "1.234,5",
-    });
-    expect(readCustomValue("1,234.5", "number", "en")).toEqual({
+  it("reads a number as text written with a decimal point", () => {
+    expect(readCustomValue("1,234.5", "number")).toEqual({
       kind: "value",
       value: "1,234.5",
     });
-    expect(readCustomValue("1,234.5", "number", "es")).toEqual({ kind: "invalid" });
-    expect(readCustomValue("1.234,5", "number", "en")).toEqual({ kind: "invalid" });
-    expect(readCustomValue(12.5, "number", "es")).toEqual({ kind: "value", value: 12.5 });
-    expect(readCustomValue(Infinity, "number", "es")).toEqual({ kind: "invalid" });
+    expect(readCustomValue(" 3.50 ", "number")).toEqual({ kind: "value", value: "3.50" });
+    expect(readCustomValue("1.200", "number")).toEqual({ kind: "value", value: "1.200" });
+    expect(readCustomValue("1,200", "number")).toEqual({ kind: "value", value: "1,200" });
+    expect(readCustomValue("1.234,5", "number")).toEqual({ kind: "invalid" });
+    expect(readCustomValue("2,5", "number")).toEqual({ kind: "invalid" });
+    expect(readCustomValue(1200, "number")).toEqual({ kind: "value", value: 1200 });
+    expect(readCustomValue(12.5, "number")).toEqual({ kind: "value", value: 12.5 });
+    expect(readCustomValue(Infinity, "number")).toEqual({ kind: "invalid" });
   });
 
   it("reads a date as its day, and a link only when it is http(s)", () => {
-    expect(readCustomValue("31/12/2024", "date", "es")).toEqual({
+    expect(readCustomValue("31/12/2024", "date")).toEqual({
       kind: "value",
       value: "2024-12-31",
     });
-    expect(readCustomValue("31/02/2024", "date", "es")).toEqual({ kind: "invalid" });
-    expect(readCustomValue("https://example.org/a", "link", "es")).toEqual({
+    expect(readCustomValue("31/02/2024", "date")).toEqual({ kind: "invalid" });
+    expect(readCustomValue("https://example.org/a", "link")).toEqual({
       kind: "value",
       value: "https://example.org/a",
     });
-    expect(readCustomValue("javascript:alert(1)", "link", "es")).toEqual({
+    expect(readCustomValue("javascript:alert(1)", "link")).toEqual({
       kind: "invalid",
     });
   });
 
   it("treats blanks as empty and long values as too long", () => {
-    expect(readCustomValue(null, "text", "es")).toEqual({ kind: "empty" });
-    expect(readCustomValue("  ", "text", "es")).toEqual({ kind: "empty" });
-    expect(readCustomValue("x".repeat(501), "text", "es")).toEqual({
+    expect(readCustomValue(null, "text")).toEqual({ kind: "empty" });
+    expect(readCustomValue("  ", "text")).toEqual({ kind: "empty" });
+    expect(readCustomValue("x".repeat(501), "text")).toEqual({
       kind: "tooLong",
       max: 500,
     });
-    expect(readCustomValue("x".repeat(500), "text", "es")).toMatchObject({ kind: "value" });
-    expect(readCustomValue("x".repeat(2049), "link", "es")).toEqual({
+    expect(readCustomValue("x".repeat(500), "text")).toMatchObject({ kind: "value" });
+    expect(readCustomValue("x".repeat(2049), "link")).toEqual({
       kind: "tooLong",
       max: 2048,
     });

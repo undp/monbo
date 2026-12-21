@@ -730,7 +730,7 @@ The Excel reader of methods 1 and 3 SHALL take the selected country's upload fie
 
 A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL instead be left out of the list with the offer to use it in method 3 (see "An Excel without coordinates offers method 3"), not with a missing column per row.
 
-A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
+A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text written with a decimal point (see "Text numbers are written with a decimal point"); a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
 
 With the default configuration, a file SHALL be read exactly as before per-country fields.
 
@@ -786,49 +786,8 @@ With the default configuration, a file SHALL be read exactly as before per-count
 
 #### Scenario: A custom number in the wrong format
 
-- **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
-- **THEN** that row has an error naming the field and the row
-
-### Requirement: Ambiguous text numbers are rejected
-
-A number written as text with a single separator, `.` or `,`, followed by exactly three digits, after one to three digits that don't start with 0 (`"1.200"`, `"12,500"`, `"-3.400"`), SHALL be ambiguous: it can be a thousands separator or a decimal one. In the production quantity, the area and each custom `number` field, an ambiguous value SHALL NOT be converted to a number nor sent as a value: it SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and asking to write the number without a thousands separator. A source with such an error SHALL NOT be uploadable.
-
-A number cell of an Excel and a number of a geo file's attributes SHALL never be ambiguous. Text with no separator, with a separator followed by other than three digits (`"1200.5"`, `"1.5"`), with a leading group of `0` (`"0.500"`) or with two kinds of separator (`"1.200,5"`, `"1,200.5"`) SHALL be read as before.
-
-#### Scenario: A GeoJSON with an ambiguous quantity
-
-- **WHEN** the user drops a GeoJSON whose first feature has `"productionQuantity": "1.200"`
-- **THEN** that row shows the error icon, its message names the production quantity, the value `1.200` and the feature and asks to write the number without a thousands separator, and the file can't be uploaded
-
-#### Scenario: A plain decimal in a GeoJSON
-
-- **WHEN** a feature has `"productionQuantity": "1200.5"`
-- **THEN** its farm is sent with the production quantity 1200.5, in Spanish and in English
-
-#### Scenario: A comma in a Shapefile
-
-- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,200"` as text, and the page is in Spanish
-- **THEN** that feature has the ambiguous-number error instead of being read as 1.2
-
-#### Scenario: A custom number in a geo file
-
-- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2.500"`
-- **THEN** that feature has the ambiguous-number error naming the field's label, and its farm has no `peso` attribute
-
-#### Scenario: A text cell in an Excel
-
-- **WHEN** the page is in English and row 4 of an Excel has the text `"1.200"` in "Production quantity"
-- **THEN** the source shows an error naming "Production quantity", the value and row 4, and can't be uploaded
-
-#### Scenario: A number cell in an Excel
-
-- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
-- **THEN** its farm is sent with the production quantity 1200 and no error
-
-#### Scenario: The area
-
-- **WHEN** a point's feature has `"area": "2.500"`
-- **THEN** that feature has the ambiguous-number error naming the area
+- **WHEN** CO has the number field `peso`, the page is in Spanish or in English, and a row has the text "1.234,5" in it
+- **THEN** that row has an error naming the field, the value and the row, and saying to write decimals with a point
 
 ### Requirement: The Excel examples are generated from the country's fields
 
@@ -995,20 +954,6 @@ When a geo file names the same attribute with different case or spacing in diffe
 
 - **WHEN** the import answers a feature with `CERTIFICAC` `RFA-G-103` followed by `certificac` null
 - **THEN** that farm has `attributes` `{"certificac": "RFA-G-103"}`
-
-### Requirement: A geo file's mixed column keeps the ambiguity check
-
-An ambiguous text number in a GeoJSON column whose other features hold numbers SHALL be rejected as any other ambiguous text number (see "Ambiguous text numbers are rejected"): the upload SHALL NOT read it as a decimal.
-
-#### Scenario: The review's file 07
-
-- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1500`, and one, `QA-G-202`, has `"productionQuantity": "1.200"`
-- **THEN** the row of `QA-G-202` shows the ambiguous-number error naming the production quantity and the value `1.200`, the file can't be uploaded, and the other farms have the production quantity 1500
-
-#### Scenario: A number with three decimals in a mixed column is read as text
-
-- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1.234` as a JSON number, and one has `"productionQuantity": "2.5"` as text
-- **THEN** the import answers `1.234` as the text "1.234", because GDAL keeps no difference between a number and a text in a mixed column, and the upload rejects it as an ambiguous number even though the file wrote a number
 
 ### Requirement: The Spanish interface calls the unit a "parcela"
 
@@ -1243,4 +1188,40 @@ geometries and still let the user change or remove the Excel.
 
 - **WHEN** the user drops the template with its header rows and no farm
 - **THEN** it isn't reported as empty nor as unreadable
+
+### Requirement: Text numbers are written with a decimal point
+
+The upload readers SHALL read a number written as text with one format in every page language, the one `POST /farms/parse` reads (see `upload-fields`, "Text numbers are written with a decimal point"): a point for decimals and an optional comma between thousands (`1234.5`, `1,234.5`, `3.50`). `1.200` SHALL be read as 1.2 and `1,200` as 1200, without an error.
+
+In the production quantity, the area and each custom `number` field, a text value in any other format (`3,50`, `1.234,5`, `abc`) SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and saying to write decimals with a point and, optionally, to separate thousands with a comma. A source with such an error SHALL NOT be uploadable. A number cell of an Excel and a number of a geo file's attributes SHALL be read as they are.
+
+#### Scenario: The reported Excel
+
+- **WHEN** the page is in Spanish and row 5 of an Excel has the text `"3.50"` in "Superficie [hectáreas]"
+- **THEN** that row has no error and its farm is sent with the area `"3.50"`
+
+#### Scenario: A decimal comma in an Excel
+
+- **WHEN** the page is in Spanish and row 5 of an Excel has the text `"3,50"` in "Superficie [hectáreas]"
+- **THEN** the source shows an error naming "Superficie [hectáreas]", the value `3,50` and row 5, saying to write decimals with a point, and can't be uploaded
+
+#### Scenario: A point followed by three digits
+
+- **WHEN** a GeoJSON's feature has `"productionQuantity": "1.200"`
+- **THEN** that feature has no error and its farm is sent with that production quantity, which the API reads as 1.2
+
+#### Scenario: A decimal comma in a Shapefile
+
+- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,5"` as text
+- **THEN** that feature has an error naming the production quantity and the value `1,5`, saying to write decimals with a point
+
+#### Scenario: A custom number in a geo file
+
+- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2,5"`
+- **THEN** that feature has the error naming the field's label and the value, and its farm has no `peso` attribute
+
+#### Scenario: A number cell
+
+- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
+- **THEN** its farm is sent with the production quantity 1200 and no error
 

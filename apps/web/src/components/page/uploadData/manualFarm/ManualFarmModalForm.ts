@@ -390,7 +390,7 @@ export const validateManualFarm = ({
   const attributes: Record<string, string | number> = {};
   customFields(fields).forEach((field) => {
     const typed = values.attributes[field.id] ?? "";
-    const result = readCustomValue(typed, field.type, language);
+    const result = readCustomValue(typed, field.type);
     const name: AttributeField = `attr.${field.id}`;
     if (result.kind === "empty") {
       if (field.required) fieldErrors[name] = "required";
@@ -398,9 +398,6 @@ export const validateManualFarm = ({
       fieldErrors[name] = INVALID_BY_TYPE[field.type];
     } else if (result.kind === "tooLong") {
       fieldErrors[name] = "tooLong";
-    } else if (result.kind === "ambiguous") {
-      // Typed in the page's own locale, so "1.200" has one reading here.
-      attributes[field.id] = parseLocaleNumber(typed, language) ?? typed.trim();
     } else {
       attributes[field.id] =
         field.type === "number"

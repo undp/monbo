@@ -340,10 +340,10 @@ describe("custom values", () => {
   });
 
   it.each<[TestLocale, string, boolean]>([
-    ["es", "1.234,5", true],
-    ["en", "1.234,5", false],
+    ["es", "1,234.5", true],
     ["en", "1,234.5", true],
-    ["es", "1,234.5", false],
+    ["es", "1.234,5", false],
+    ["en", "1.234,5", false],
     ["es", "12abc", false],
   ])("reads the number text in a %s page: %j valid is %s", async (locale, text, valid) => {
     const { errorMessages, data } = await readValue("number", text, locale);
@@ -435,7 +435,7 @@ describe("mandatoryColumns", () => {
   });
 });
 
-describe("ambiguous text numbers", () => {
+describe("text numbers written with a decimal point", () => {
   const withCell = (locale: TestLocale, header: string, value: unknown) => {
     const headers = [...HEADERS[locale]];
     const row = farm("F1");
@@ -443,28 +443,61 @@ describe("ambiguous text numbers", () => {
     return read(sheetFile(headers, [row]), null, locale);
   };
 
-  it("rejects a production quantity written as the text 1.200, naming column, value and row", async () => {
+  it("rejects an area written with a decimal comma, naming column, value and row", async () => {
     const { errorMessages, rowProblems } = await withCell(
-      "en",
-      "Production quantity",
-      "1.200"
+      "es",
+      "Superficie [hectáreas]",
+      "3,50"
     );
 
     expect(errorMessages).toEqual([
-      '"Production Quantity" (1.200) in row 4 can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).',
+      "«Superficie [hectáreas]» (3,50) en la fila 4 no es un número válido. Escribe los decimales con punto y, si quieres, separa los miles con coma (1,234.5).",
     ]);
     expect(rowProblems[0].errors).toHaveLength(1);
   });
 
-  it("rejects an area written as the text 2,500 in a Spanish page", async () => {
-    const { errorMessages } = await withCell("es", "Superficie [hectáreas]", "2,500");
+  it("rejects a production quantity written with a decimal comma in an English page", async () => {
+    const { errorMessages } = await withCell("en", "Production quantity", "1,5");
 
     expect(errorMessages).toEqual([
-      "«Superficie [hectáreas]» (2,500) en la fila 4 puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+      '"Production Quantity" (1,5) in row 4 is not a valid number. Write decimals with a point and, optionally, separate thousands with a comma (1,234.5).',
     ]);
   });
 
-  it("rejects a custom number text of 1.200 as ambiguous, not invalid", async () => {
+  it.each<[TestLocale, string]>([
+    ["es", "Cantidad producción"],
+    ["en", "Production quantity"],
+  ])("reads the text 1.200 as a number, not an error, in %s", async (locale, header) => {
+    const { errorMessages, data } = await withCell(locale, header, "1.200");
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].productionQuantity).toBe("1.200");
+  });
+
+  it("reads the reported 3.50 area in a Spanish page", async () => {
+    const { errorMessages, data } = await withCell("es", "Superficie [hectáreas]", "3.50");
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].area).toBe("3.50");
+  });
+
+  it("names a custom number written with a decimal comma", async () => {
+    const field = custom("campo", "number", "Mi campo");
+    const headers = [...HEADERS.es, "Mi campo"];
+
+    const { errorMessages, data } = await read(
+      sheetFile(headers, [farm("F1", ["1.234,5"])]),
+      fieldsWith([field])
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("Mi campo");
+    expect(errorMessages[0]).toContain("1.234,5");
+    expect(errorMessages[0]).toContain("no es un número válido");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("reads a custom number text of 1.200 as a value", async () => {
     const field = custom("campo", "number", "Mi campo");
     const headers = [...HEADERS.es, "Mi campo"];
 
@@ -473,11 +506,8 @@ describe("ambiguous text numbers", () => {
       fieldsWith([field])
     );
 
-    expect(errorMessages).toHaveLength(1);
-    expect(errorMessages[0]).toContain("Mi campo");
-    expect(errorMessages[0]).toContain("separador de miles");
-    expect(errorMessages[0]).not.toContain("Valor inválido");
-    expect(data[0]).not.toHaveProperty("attributes");
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ campo: "1.200" });
   });
 
   it("accepts a number cell and a plain decimal text", async () => {

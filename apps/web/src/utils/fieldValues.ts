@@ -46,25 +46,22 @@ export const TEXT_MAX_LENGTH = 500;
 export const VALUE_MAX_LENGTH = 2048;
 export const MAX_ECHOED = 40;
 
-// The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
-// An invalid one is the API's 400, so keep them the same.
-export const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
-  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
-  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
-};
+// The API's number format (apps/api/app/utils/numbers.py, NUMBER_FORMAT), spaces
+// already removed. A text that fails it is the API's 400, so keep them identical.
+export const NUMBER_FORMAT = /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/;
 
-// One separator, "." or ",", followed by exactly three digits, after one to three
-// digits that don't start with 0: "1.200" is 1200 for some and 1.2 for others.
-const AMBIGUOUS_NUMBER = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
-export const isAmbiguousNumber = (raw: unknown): boolean =>
-  typeof raw === "string" && AMBIGUOUS_NUMBER.test(raw.trim().replace(/ /g, ""));
+export const isTextNumber = (raw: unknown): boolean =>
+  typeof raw === "string" && NUMBER_FORMAT.test(raw.trim().replace(/ /g, ""));
 
-/** The core columns whose text numbers a reader checks for ambiguity. */
-export const AMBIGUOUS_CORE_COLUMNS = ["productionQuantity", "area"] as const;
+/** The core columns whose text numbers a reader checks. */
+export const CORE_NUMBER_COLUMNS = ["productionQuantity", "area"] as const;
+
+/** A core number that is text, not blank and not written as the API reads it. */
+export const isInvalidCoreNumber = (raw: unknown): boolean =>
+  typeof raw === "string" && raw.trim() !== "" && !isTextNumber(raw);
 
 export type CustomValue =
   | { kind: "empty" }
-  | { kind: "ambiguous" }
   | { kind: "value"; value: string | number }
   | { kind: "invalid" }
   | { kind: "tooLong"; max: number };
@@ -72,8 +69,7 @@ export type CustomValue =
 /** A custom field's cell as `POST /farms/parse` reads it (apps/api/app/modules/farms/fields.py). */
 export const readCustomValue = (
   raw: unknown,
-  type: CustomUploadField["type"],
-  language: string
+  type: CustomUploadField["type"]
 ): CustomValue => {
   if (raw === null || raw === undefined) return { kind: "empty" };
   if (typeof raw === "string") {
@@ -85,12 +81,8 @@ export const readCustomValue = (
   if (type === "number") {
     if (typeof raw === "number")
       return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
-    if (isAmbiguousNumber(raw)) return { kind: "ambiguous" };
-    const text = typeof raw === "string" ? raw.trim() : "";
-    return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
-      text.replace(/ /g, "")
-    )
-      ? { kind: "value", value: text }
+    return isTextNumber(raw)
+      ? { kind: "value", value: (raw as string).trim() }
       : { kind: "invalid" };
   }
 

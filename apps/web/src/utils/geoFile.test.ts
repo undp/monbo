@@ -570,7 +570,7 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
 
     expect(ok.data[0].attributes).toEqual({ volumen: 1200.5 });
     expect(bad.rowProblems.map(({ errors }) => errors)).toEqual([
-      ["Valor inválido en «Volumen» (abc) en el elemento 1"],
+      ["«Volumen» (abc) en el elemento 1 no es un número válido. Escribe los decimales con punto y, si quieres, separa los miles con coma (1,234.5)."],
       ["Valor inválido en «Informe» (javascript:alert(1)) en el elemento 2"],
       ["Valor inválido en «Auditoría» (31/02/2024) en el elemento 3"],
     ]);
@@ -687,7 +687,7 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
   });
 });
 
-describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
+describe("geoFeaturesToFarmRows' text numbers", () => {
   const PESO = makeCustomField({
     id: "peso",
     type: "number",
@@ -698,60 +698,69 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
   it.each<[TestLocale, string]>([
     [
       "es",
-      "«productionQuantity / CANTIDAD» (1.200) en el elemento 1 puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+      "«productionQuantity / CANTIDAD» (1,5) en el elemento 1 no es un número válido. Escribe los decimales con punto y, si quieres, separa los miles con coma (1,234.5).",
     ],
     [
       "en",
-      "“productionQuantity / CANTIDAD” (1.200) in feature 1 can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
+      "“productionQuantity / CANTIDAD” (1,5) in feature 1 is not a valid number. Write decimals with a point and, optionally, separate thousands with a comma (1,234.5).",
     ],
-  ])("rejects a production quantity of 1.200 in %s", async (language, message) => {
+  ])("rejects a production quantity of 1,5 in %s", async (language, message) => {
     const { data, errorMessages } = await toRows(
-      [feature({ ...COMPLETE, productionQuantity: "1.200" })],
+      [feature({ ...COMPLETE, productionQuantity: "1,5" })],
       { language }
     );
 
     expect(errorMessages).toEqual([message]);
-    expect(data[0].productionQuantity).toBe("1.200");
-  });
-
-  it("rejects an area of 2.500", async () => {
-    const { data, errorMessages } = await toRows([
-      feature({ ...COMPLETE, area: "2.500" }),
-    ]);
-
-    expect(errorMessages).toHaveLength(1);
-    expect(errorMessages[0]).toContain("area / AREA_HA");
-    expect(errorMessages[0]).toContain("2.500");
-    expect(data[0].area).toBe("2.500");
+    expect(data[0].productionQuantity).toBe("1,5");
   });
 
   it.each<TestLocale>(["es", "en"])(
-    "rejects a Shapefile's CANTIDAD of 1,200 in %s",
+    "reads a production quantity of 1.200 without an error in %s",
     async (language) => {
       const { data, errorMessages } = await toRows(
-        [feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "1,200" })],
+        [feature({ ...COMPLETE, productionQuantity: "1.200" })],
         { language }
       );
 
-      expect(errorMessages).toHaveLength(1);
-      expect(errorMessages[0]).toContain("1,200");
-      expect(data[0].productionQuantity).toBe("1,200");
+      expect(errorMessages).toEqual([]);
+      expect(data[0].productionQuantity).toBe(1.2);
     }
   );
+
+  it("rejects a Shapefile's CANTIDAD of 1,5 naming the field and the value", async () => {
+    const { errorMessages } = await toRows([
+      feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "1,5" }),
+    ]);
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("1,5");
+    expect(errorMessages[0]).toContain("no es un número válido");
+  });
 
   it.each<[TestLocale, string]>([
     ["es", "Peso"],
     ["en", "Weight"],
-  ])("rejects a custom number of 2.500 naming its label in %s", async (language, label) => {
+  ])("rejects a custom number of 2,5 naming its label in %s", async (language, label) => {
     const { data, errorMessages } = await toRows(
-      [feature({ ...COMPLETE, peso: "2.500" })],
+      [feature({ ...COMPLETE, peso: "2,5" })],
       { fields: WITH_PESO, language }
     );
 
     expect(errorMessages).toHaveLength(1);
     expect(errorMessages[0]).toContain(label);
-    expect(errorMessages[0]).toContain("2.500");
+    expect(errorMessages[0]).toContain("2,5");
+    expect(errorMessages[0]).toMatch(/no es un número válido|is not a valid number/);
     expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("reads a custom number of 2.500 as a value", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2.500" })],
+      { fields: WITH_PESO }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ peso: 2.5 });
   });
 
   it.each<TestLocale>(["es", "en"])(
@@ -771,13 +780,13 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
     }
   );
 
-  it("keeps a number with two kinds of separator for the API", async () => {
-    const { data, errorMessages } = await toRows([
+  it("rejects a number with the decimal comma of the other convention", async () => {
+    const { errorMessages } = await toRows([
       feature({ ...COMPLETE, productionQuantity: "1.234,5" }),
     ]);
 
-    expect(errorMessages).toEqual([]);
-    expect(data[0].productionQuantity).toBe("1.234,5");
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("1.234,5");
   });
 });
 
@@ -817,15 +826,13 @@ describe("geoFeaturesToFarmRows' attribute names written in different case", () 
     expect(data[0].attributes).toEqual({ certificac: "RFA-FIRST" });
   });
 
-  it("reads a mixed column as the API answers it: plain numbers, and the ambiguous one rejected", async () => {
+  it("reads a mixed column as the API answers it: every text by the one rule", async () => {
     const { data, errorMessages } = await toRows([
       feature({ ...COMPLETE, productionQuantity: "1500" }),
       feature({ ...COMPLETE, productionQuantity: "1.200" }, { position: 2 }),
     ]);
 
-    expect(data[0].productionQuantity).toBe(1500);
-    expect(errorMessages).toHaveLength(1);
-    expect(errorMessages[0]).toContain("1.200");
-    expect(errorMessages[0]).toContain("elemento 2");
+    expect(errorMessages).toEqual([]);
+    expect(data.map((row) => row.productionQuantity)).toEqual([1500, 1.2]);
   });
 });

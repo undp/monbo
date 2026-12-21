@@ -3,9 +3,9 @@ import ExcelJS from "exceljs";
 import { TFunction } from "i18next";
 import { getCountryName } from "@/utils/countries";
 import {
-  AMBIGUOUS_CORE_COLUMNS,
+  CORE_NUMBER_COLUMNS,
   echoFieldValue,
-  isAmbiguousNumber,
+  isInvalidCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
@@ -1034,11 +1034,11 @@ export const loadExcelFileFarmsData = async (
 
     const rowNumber = rowNumbers[index];
     const customValues: Record<string, string | number> = {};
-    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
-      isAmbiguousNumber(newRow[key])
+    const invalidCore = CORE_NUMBER_COLUMNS.filter((key) =>
+      isInvalidCoreNumber(newRow[key])
     );
-    const problems: string[] = ambiguousCore.map((key) =>
-      t("common:parseFileError:ambiguousNumber", {
+    const problems: string[] = invalidCore.map((key) =>
+      t("common:parseFileError:invalidNumber", {
         field: columnHeader(key),
         value: echoFieldValue(newRow[key]),
         row: rowNumber,
@@ -1047,7 +1047,7 @@ export const loadExcelFileFarmsData = async (
     );
     customFields.forEach((field, column) => {
       const cell = customCells[column];
-      const read = readCustomValue(cell, field.type, language);
+      const read = readCustomValue(cell, field.type);
       const label = field.label[lang];
       if (read.kind === "value") {
         customValues[field.id] = read.value;
@@ -1063,23 +1063,19 @@ export const loadExcelFileFarmsData = async (
             ...AS_TEXT,
           })
         );
-      } else if (read.kind === "ambiguous") {
-        problems.push(
-          t("common:parseFileError:ambiguousNumber", {
-            field: label,
-            value: echoFieldValue(cell),
-            row: rowNumber,
-            ...AS_TEXT,
-          })
-        );
       } else {
         problems.push(
-          t("common:parseFileError:invalidFieldValue", {
-            field: label,
-            value: echoFieldValue(cell),
-            row: rowNumber,
-            ...AS_TEXT,
-          })
+          t(
+            field.type === "number"
+              ? "common:parseFileError:invalidNumber"
+              : "common:parseFileError:invalidFieldValue",
+            {
+              field: label,
+              value: echoFieldValue(cell),
+              row: rowNumber,
+              ...AS_TEXT,
+            }
+          )
         );
       }
     });
