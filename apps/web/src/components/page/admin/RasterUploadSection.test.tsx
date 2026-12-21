@@ -209,4 +209,46 @@ describe("RasterUploadSection upload failures", () => {
     expect(await screen.findByText(/tiene un “version” inválido/)).toBeTruthy();
     expect(screen.queryByText(/The layer's index field/)).toBeNull();
   });
+
+  const failWith = (error: IngestionJob["error"]) => {
+    vi.mocked(uploadLayerRaster).mockResolvedValueOnce({ jobId: "j1" });
+    vi.mocked(getIngestionJob).mockResolvedValue({
+      jobId: "j1",
+      country: "CO",
+      layerId: 9,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      status: "failed",
+      phase: null,
+      progress: null,
+      rasterFilename: null,
+      version: null,
+      requestedNodata: null,
+      report: null,
+      warnings: [],
+      error,
+    });
+  };
+
+  it("interpolates a job param named like an i18next option", async () => {
+    failWith({
+      code: "invalid_fields",
+      message: "The layer's index field 'version' is invalid",
+      params: { field: "version", lng: 5 },
+    });
+    const container = await renderSection("es");
+    await upload(container, "Subir y validar");
+    expect(await screen.findByText(/tiene un “version” inválido/)).toBeTruthy();
+  });
+
+  it("shows the API's message for an unknown code, whatever its params say", async () => {
+    failWith({
+      code: "brand_new",
+      message: "Something new went wrong",
+      params: { defaultValue: "x", context: "y" },
+    });
+    const container = await renderSection("en");
+    await upload(container, "Upload and validate");
+    expect(await screen.findByText(/Something new went wrong/)).toBeTruthy();
+  });
 });

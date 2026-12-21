@@ -18,6 +18,7 @@ import {
 import {
   geoFeatureId,
   geoFeaturesToFarmRows,
+  geoIssueText,
   isGeoFile,
   UPLOAD_FILE_ACCEPT,
 } from "./geoFile";
@@ -890,5 +891,27 @@ describe("geoFeaturesToFarmRows' attribute names written in different case", () 
     expect(errorMessages).toHaveLength(1);
     expect(errorMessages[0]).toContain("1.200");
     expect(errorMessages[0]).toContain("elemento 2");
+  });
+});
+
+describe("geoIssueText", () => {
+  it("interpolates a param named like an i18next option", async () => {
+    const { t } = await createTestI18n("en");
+    const issue = {
+      code: "unsupported_geometry",
+      message: "The feature is a LineString",
+      params: { geometryType: "LineString", lng: -200 },
+    };
+
+    expect(geoIssueText(t, issue)).toBe(
+      geoIssueText(t, { ...issue, params: { geometryType: "LineString" } })
+    );
+  });
+
+  it("falls back to the API's message for an unknown code", async () => {
+    const { t } = await createTestI18n("en");
+    const issue = { code: "brand_new", message: "Brand new", params: { lng: 5 } };
+
+    expect(geoIssueText(t, issue, "Feature 2")).toBe("Feature 2: Brand new");
   });
 });

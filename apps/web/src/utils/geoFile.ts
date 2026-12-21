@@ -1,4 +1,5 @@
 import { TFunction } from "i18next";
+import { apiParamsOptions } from "@/utils/apiParams";
 import { AS_TEXT } from "@/utils/asText";
 import { uniq } from "lodash";
 import { Accept } from "react-dropzone";
@@ -111,8 +112,7 @@ export const geoIssueText = (
   feature?: string
 ): string =>
   t(`common:geoFile:issues:${issue.code}`, {
-    ...issue.params,
-    feature,
+    ...apiParamsOptions({ ...issue.params, feature }),
     ...AS_TEXT,
     defaultValue: feature ? `${feature}: ${issue.message}` : issue.message,
   });

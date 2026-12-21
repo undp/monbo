@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { ParseFarmsRequestError } from "@/api/farms";
 import type { ParseRefusal } from "@/interfaces/Farm";
+import { apiParamsOptions } from "@/utils/apiParams";
 import { AS_TEXT } from "@/utils/asText";
 
 // Every code the API can answer: a new one fails `tsc` until it has a text.
@@ -42,18 +43,9 @@ const PLACEHOLDER_NAME: Record<string, string> = {
   lat: "latitude",
 };
 
-// `replace` keeps the API's params out of i18next's own options (`lng`, `ns`,
-// `context`, `defaultValue`...); only `count` is passed on, for the plural form.
 const refusalText = (refusal: ParseRefusal, t: TFunction): string => {
-  const values = Object.fromEntries(
-    Object.entries(refusal.params).map(([key, value]) => [
-      PLACEHOLDER_NAME[key] ?? key,
-      value,
-    ]),
-  );
   return t(`common:parseRefusals:${refusal.code}`, {
-    replace: values,
-    ...("count" in values ? { count: Number(values.count) } : {}),
+    ...apiParamsOptions(refusal.params, PLACEHOLDER_NAME),
     ...AS_TEXT,
   });
 };
