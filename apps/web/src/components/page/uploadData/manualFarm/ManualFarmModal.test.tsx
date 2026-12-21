@@ -13,7 +13,7 @@ import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
 import type { DrawingMapProps } from "./DrawingMap";
 import { ManualFarmModal } from "./ManualFarmModal";
 import {
-  parseLocaleNumber,
+  parseFormNumber,
   validateManualFarm,
   emptyValues,
 } from "./ManualFarmModalForm";
@@ -87,7 +87,7 @@ const pickUnit = (option: string) => {
 const fillMandatoryFields = () => {
   type(/^Nombre productor/, "Juana Pérez");
   type(/^Fecha producción \(inicio\)/, "2024-05-01");
-  type(/^Cantidad producción/, "1.200,5");
+  type(/^Cantidad producción/, "1200.5");
   pickUnit("kg (kilogramos)");
   type(/^Tipo de cultivo/, "Café");
 };
@@ -438,7 +438,7 @@ describe("ManualFarmModal", () => {
     expect(field(/^Tipo de cultivo/).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Dato obligatorio")).toBeTruthy();
     expect(
-      screen.getByText("Escribe un número, por ejemplo 1.200,5")
+      screen.getByText("Escribe un número, por ejemplo 1200.5")
     ).toBeTruthy();
     expect(screen.getByText(/empiece con http:\/\/ o https:\/\//)).toBeTruthy();
 
@@ -483,7 +483,7 @@ describe("ManualFarmModal", () => {
     expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
     expect(field(/^Fecha producción \(inicio\)/).value).toBe("2024-05-01");
     expect(field(/^Fecha producción \(fin/).value).toBe("2024-10-31");
-    expect(field(/^Cantidad producción/).value).toBe("1200,5");
+    expect(field(/^Cantidad producción/).value).toBe("1200.5");
     expect(field(/^Enlace documento 1/).value).toBe(
       "https://example.org/t.pdf"
     );
@@ -1152,17 +1152,26 @@ describe("ManualFarmModal with the country's fields", () => {
   });
 });
 
-describe("parseLocaleNumber", () => {
-  it("reads numbers as the API does, by language", () => {
-    expect(parseLocaleNumber("1.234,5", "es")).toBe(1234.5);
-    expect(parseLocaleNumber("2,5", "es")).toBe(2.5);
-    expect(parseLocaleNumber("1,234.5", "en")).toBe(1234.5);
-    expect(parseLocaleNumber("2.5", "en")).toBe(2.5);
-    // Ambiguous or malformed
-    expect(parseLocaleNumber("2.5", "es")).toBeNull();
-    expect(parseLocaleNumber("1,2,3", "en")).toBeNull();
-    expect(parseLocaleNumber("abc", "es")).toBeNull();
+describe("parseFormNumber", () => {
+  it.each([
+    ["3.5", 3.5],
+    ["3,5", 3.5],
+    ["1,234.5", 1234.5],
+    ["1,234,567", 1234567],
+    ["1,200", 1.2],
+    ["1.200", 1.2],
+    [" 1 200.5 ", 1200.5],
+    ["-2.5", -2.5],
+  ])("reads %j as %d", (text, value) => {
+    expect(parseFormNumber(text)).toBe(value);
   });
+
+  it.each(["1.234,5", "1,2,3", "1.2.3", "abc", "", "1,"])(
+    "rejects %j",
+    (text) => {
+      expect(parseFormNumber(text)).toBeNull();
+    }
+  );
 });
 
 describe("validateManualFarm", () => {

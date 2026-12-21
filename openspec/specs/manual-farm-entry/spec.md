@@ -17,7 +17,7 @@ The production quantity SHALL accept only digits and decimal separators. The uni
 
 The modal's footer SHALL list, as the user works, what is still missing to add the farm: the drawing, and the mandatory fields left empty, by their labels; a required `documents` with no document link SHALL be listed as "Documentos". "Cerrar polígono" SHALL say, in a tooltip, the minimum number of vertices and how many the ring has.
 
-Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` not in the page locale's number format, a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. A required `documents` with no document link SHALL mark the documents and SHALL not add the farm. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
+Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` the form can't read as a number (see "The form reads decimals with a point or a lone comma"), a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. A required `documents` with no document link SHALL mark the documents and SHALL not add the farm. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
 
 The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
 
@@ -303,4 +303,33 @@ The position SHALL only move the map. It SHALL NOT add a vertex, place the point
 
 - **WHEN** the user clicks inside the blue circle
 - **THEN** a vertex is added there, as anywhere else on the map
+
+### Requirement: The form reads decimals with a point or a lone comma
+
+The manual farm form SHALL read the production quantity, a point's area and each custom `number` value with the upload's rule in every page language (a point for decimals and an optional comma between thousands, see `farm-upload` "Text numbers are written with a decimal point"), except that a value with no point and exactly one comma SHALL read that comma as the decimal separator, so a phone's decimal keypad that shows only a comma can be used. Spaces SHALL be ignored. Any other value SHALL mark its field with a message that gives `1200.5` as an example. A number SHALL be sent as a JSON number. In edit mode, a stored number SHALL be shown with a point in every language.
+
+#### Scenario: A decimal point
+
+- **WHEN** the page is in Spanish and the user types `3.5` as a point's area
+- **THEN** the farm is added with the area 3.5
+
+#### Scenario: A lone comma from the phone keypad
+
+- **WHEN** the user types `3,5` as the production quantity
+- **THEN** the farm is added with the production quantity 3.5
+
+#### Scenario: Thousands and decimals
+
+- **WHEN** the user types `1,234.5` as the production quantity
+- **THEN** the farm is added with the production quantity 1234.5
+
+#### Scenario: A Spanish-formatted number
+
+- **WHEN** the user types `1.234,5` as the production quantity
+- **THEN** the field is marked with the message "Escribe un número, por ejemplo 1200.5" and the farm is not added
+
+#### Scenario: Editing a listed farm
+
+- **WHEN** the page is in Spanish and the user edits a listed point with the area 2.5
+- **THEN** the area field shows `2.5`
 

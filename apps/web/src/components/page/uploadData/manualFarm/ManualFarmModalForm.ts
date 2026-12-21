@@ -10,6 +10,7 @@ import type {
 } from "@/interfaces/UploadField";
 import {
   isHttpUrl,
+  NUMBER_FORMAT,
   readCustomValue,
   TEXT_MAX_LENGTH,
   VALUE_MAX_LENGTH,
@@ -245,55 +246,41 @@ export const emptyValues = (): ManualFarmValues => ({
 });
 
 /**
- * A number as users write it, with the API's rules (utils/numbers.py): in Spanish
- * "1.234,5" or "1234,5", in English "1,234.5" or "1234.5". Null if it isn't one.
+ * A number as the upload files write it (utils/fieldValues.ts NUMBER_FORMAT), plus
+ * a lone comma as the decimal separator, which is all a phone's decimal keypad in
+ * Spanish offers. Null if it isn't one.
  */
-export const parseLocaleNumber = (
-  value: string,
-  language: string
-): number | null => {
-  const text = value.replace(/\s/g, "");
-  if (language === "es") {
-    if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(text)) return null;
-    return Number(text.replace(/\./g, "").replace(",", "."));
-  }
-  if (!/^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/.test(text)) return null;
+export const parseFormNumber = (value: string): number | null => {
+  let text = value.replace(/\s/g, "");
+  if (!text.includes(".") && text.split(",").length === 2)
+    text = text.replace(",", ".");
+  if (!NUMBER_FORMAT.test(text)) return null;
   return Number(text.replace(/,/g, ""));
 };
-
-const formatLocaleNumber = (value: number, language: string) =>
-  language === "es" ? String(value).replace(".", ",") : String(value);
 
 const text = (value: unknown) =>
   value === null || value === undefined ? "" : String(value);
 
 /** A listed row's data as the form's values, for edit mode. */
-export const rowToValues = (
-  row: FarmRow,
-  language: string
-): ManualFarmValues => {
-  const number = (value: unknown) =>
-    typeof value === "number"
-      ? formatLocaleNumber(value, language)
-      : text(value);
+export const rowToValues = (row: FarmRow): ManualFarmValues => {
   return {
     id: text(row.id),
     producerName: text(row.producerName),
     productionDate: readProductionDay(row.productionDate) ?? "",
     productionDateEnd: readProductionDay(row.productionDateEnd) ?? "",
-    productionQuantity: number(row.productionQuantity),
+    productionQuantity: text(row.productionQuantity),
     productionQuantityUnit: text(row.productionQuantityUnit),
     cropType: text(row.cropType),
     region: text(row.region),
     association: text(row.association),
-    area: row.geometryType === "Point" ? number(row.area) : "",
+    area: row.geometryType === "Point" ? text(row.area) : "",
     documents: row.documents
       .slice(0, MAX_DOCUMENTS)
       .map(({ name, url }) => ({ name, url })),
     attributes: Object.fromEntries(
       Object.entries(row.attributes ?? {})
         .filter(([, value]) => value !== null)
-        .map(([key, value]) => [key, number(value)])
+        .map(([key, value]) => [key, text(value)])
     ),
   };
 };
@@ -355,7 +342,7 @@ export const validateManualFarm = ({
       fieldErrors[field] = "required";
       return null;
     }
-    const value = parseLocaleNumber(trimmed(field), language);
+    const value = parseFormNumber(trimmed(field));
     if (value === null) fieldErrors[field] = "number";
     else if (value <= 0) fieldErrors[field] = "positive";
     return value;
@@ -392,17 +379,18 @@ export const validateManualFarm = ({
     const typed = values.attributes[field.id] ?? "";
     const result = readCustomValue(typed, field.type);
     const name: AttributeField = `attr.${field.id}`;
-    if (result.kind === "empty") {
+    if (field.type === "number" && typed.trim()) {
+      const value = parseFormNumber(typed);
+      if (value === null) fieldErrors[name] = INVALID_BY_TYPE.number;
+      else attributes[field.id] = value;
+    } else if (result.kind === "empty") {
       if (field.required) fieldErrors[name] = "required";
     } else if (result.kind === "invalid") {
       fieldErrors[name] = INVALID_BY_TYPE[field.type];
     } else if (result.kind === "tooLong") {
       fieldErrors[name] = "tooLong";
     } else {
-      attributes[field.id] =
-        field.type === "number"
-          ? (parseLocaleNumber(typed, language) ?? result.value)
-          : result.value;
+      attributes[field.id] = result.value;
     }
   });
 

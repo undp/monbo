@@ -408,13 +408,13 @@
       "producerName": "Santiago Ramírez",
       "productionDate": "dd/mm/aaaa\n25/11/2024",
       "productionDateEnd": "dd/mm/aaaa\n(solo si es un rango)",
-      "productionQuantity": "48.5",
+      "productionQuantity": "Decimales con punto\n48.5",
       "productionQuantityUnit": "kg",
       "region": "Bosque",
       "coordinatesFormat": "WKT o GeoJSON",
       "geometryType": "Point o Polygon",
       "farmCoordinates": "Ejemplo de GeoJSON Polygon:\n[[[-84.3752215666988, 10.14538073039277],[-84.37413039878913, 10.146085611928038],[-84.3704136080969, 10.145867434475802],[-84.37147067700938, 10.143182161350728],[-84.37155592450235, 10.140731829977492],[-84.37631273460845, 10.142913632799782],[-84.3752215666988, 10.14538073039277]]]",
-      "area": "5.57",
+      "area": "Decimales con punto\n5.57",
       "cropType": "Café Arábica",
       "association": "Cooperativa Cafetalera Tierra de Sabores",
       "documentName1": "Declaración Jurada",
@@ -427,7 +427,7 @@
     },
     "hints": {
       "text": "Texto",
-      "number": "Número",
+      "number": "Número (decimales con punto: 1.5)",
       "date": "dd/mm/aaaa",
       "link": "https://…"
     }
