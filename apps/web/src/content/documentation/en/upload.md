@@ -31,7 +31,7 @@ The **area declared** in the Excel or in the geo file, or **4 ha** if none is gi
 In English, decimals take a **point** (`3.5`); in Spanish, a **comma** (`3,5`).
 
 :::details[More detail: numbers and errors]
-In a file, a number in another format is an error, and the message explains the rule of the page's language; the template's example row shows the format. A number in a file that can be read as a thousand or as a decimal, such as "1.200" or "1,200", is rejected too: write it without a thousands separator (1200). When drawing, the number is read in the format of the page's language. Numbers in an Excel number cell, and decimals with a point in a geo file, are read as they are.
+In a file, a number in another format is an error, and the message explains the rule of the page's language; the template's example row shows the format. A number in a file that can be read as a thousand or as a decimal, such as "1.200" or "1,200", is rejected too: write it without a thousands separator (1200). A group of thousands never starts with zero: "0,500" is an error, and a half is written "0.5". The area and the production quantity can't be negative. When drawing, the number is read in the format of the page's language. Numbers in an Excel number cell, and decimals with a point in a geo file, are read as they are.
 
 A row with a problem of its own says **Error**, and its icon explains what to fix. A file with any error is not uploaded: its other rows are **Excluded**, and an error of the whole file, such as a missing column, is listed in the file's errors. Only the rows of a file without errors say **Loaded**. If a farm is refused when validating, the notice says which one and what to fix.
 :::

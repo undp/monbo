@@ -1175,7 +1175,8 @@ downloaded before the deletion) are ignored.
   asks to write the number without a thousands separator (1200), and the file can't
   be uploaded until it is fixed (`isAmbiguousNumber` and `CORE_NUMBER_COLUMNS` in
   `utils/fieldValues.ts`). A number cell is never ambiguous, and a leading `0` group
-  (`"0.500"`) is not. The manual farm form, where the user types in the page's own
+  (`"0.500"`) is not: no group of thousands starts with zero, so it is a number in
+  the wrong format (below). The manual farm form, where the user types in the page's own
   language, and `POST /farms/parse`, which reads text numbers in the request's locale,
   don't apply this rule: the browser's readers do.
 - **Text numbers follow the page language.** Text in the production quantity, the
@@ -1192,7 +1193,20 @@ downloaded before the deletion) are ignored.
   the generic invalid value). Before December 2026 the core columns were not checked,
   so such a value reached `POST /farms/parse` and came back as a generic error. A file
   written for the other language is not converted: the user fixes it or switches the
-  page language.
+  page language. The first group of thousands never starts with zero, as in the API:
+  `"0.500"` on the Spanish page and `"0,500"` on the English page get this error,
+  while `"0,5"` (es) and `"0.5"` (en) are read. Before December 2026 they were read as
+  500.
+- **A negative or infinite production quantity or area is an error of its row.** A
+  number cell, or a text in the page language's format, below zero or not finite (a
+  text of more than 308 digits) gets ««Superficie [hectáreas]» (-3) en la fila 7 debe
+  ser un número positivo y finito.» (`isOutOfRangeCoreNumber` in
+  `utils/fieldValues.ts`, `common:parseFileError:outOfRangeNumber`), checked after the
+  ambiguous and wrong-format tests, so a cell gets one message. Zero is accepted: an
+  area of 0 means "not given". `POST /farms/parse` refuses the same values
+  (`area_out_of_range`, `production_quantity_out_of_range`). A custom `number` may be
+  negative. Before December 2026 such a row said «Cargada» and failed only on
+  validation, or not at all for a negative quantity.
 - **An open polygon ring is an error of its row.** A polygon or multipolygon, in
   GeoJSON or WKT, whose ring's last position differs from its first gets «El polígono
   de la fila N no está cerrado: la última coordenada debe ser igual a la primera.»
@@ -1248,7 +1262,9 @@ feature could lose a required value and the file was rejected.
   Before, `"1.200"` was read as 1.2 without a warning. Any other text number not in
   the page language's format (`"1,5"` on the English page) is an error of its feature
   with the Excel reader's message (`common:geoFile:invalidNumber`); a plain machine
-  decimal (`"1200.5"`) is sent as a number first, so it is never one. A JSON number or
+  decimal (`"1200.5"`) is sent as a number first, so it is never one. A negative or
+  infinite production quantity or area, number or text, is an error of its feature
+  with the Excel reader's rule (`common:geoFile:outOfRangeNumber`). A JSON number or
   a Shapefile numeric attribute is never ambiguous, except in a GeoJSON column that mixes numbers
   and text: `POST /farms/import` returns every value of such a column as the file's
   text (see "How farms come in" in `docs/architecture.md`), so `"1.200"` reaches the
@@ -1394,6 +1410,10 @@ production quantity, a point's area and a custom number are read with the reader
 parser (`parseTextNumber`), so the same text means the same number in the form and in
 a file; a number that isn't one says how the language writes decimals: «Escribe los
 decimales con coma, por ejemplo 1200,5» / "Write decimals with a point, e.g. 1200.5".
+The production quantity and a point's area must be greater than zero and finite;
+otherwise the field says «Debe ser un número positivo y finito» / "Must be a positive,
+finite number" (before December 2026, «Debe ser mayor que 0», and an infinite value
+was accepted). Unlike a file, the form refuses zero.
 Editing a farm shows its numbers in the page language. The
 footer's "missing data" line lists the empty mandatory fields, configurable ones
 included. Custom values go to the row's `attributes`. Editing a drawn farm loads its

@@ -31,7 +31,7 @@ La **superficie declarada** en el Excel o en el archivo geográfico, o **4 ha** 
 En español, los decimales van con **coma** (`3,5`); en inglés, con **punto** (`3.5`).
 
 :::details[Más detalle: números y errores]
-En un archivo, un número con otro formato es un error, y el mensaje explica la regla del idioma de la página; la fila de ejemplo de la plantilla muestra el formato. También se rechaza un número de un archivo que puede leerse como mil o como decimal, como «1.200» o «1,200»: escríbelo sin separador de miles (1200). Al dibujar, el número se lee en el formato del idioma de la página. Los números de una celda numérica de Excel, y los decimales con punto de un archivo geográfico, se leen tal cual.
+En un archivo, un número con otro formato es un error, y el mensaje explica la regla del idioma de la página; la fila de ejemplo de la plantilla muestra el formato. También se rechaza un número de un archivo que puede leerse como mil o como decimal, como «1.200» o «1,200»: escríbelo sin separador de miles (1200). Un grupo de miles nunca empieza con cero: «0.500» es un error, y medio se escribe «0,5». La superficie y la cantidad de producción no pueden ser negativas. Al dibujar, el número se lee en el formato del idioma de la página. Los números de una celda numérica de Excel, y los decimales con punto de un archivo geográfico, se leen tal cual.
 
 Una fila con un problema propio dice **Con error**, y su ícono explica qué corregir. Un archivo con algún error no se carga: sus demás filas quedan **Excluidas**, y un error del archivo entero, como una columna que falta, se lista en los errores del archivo. Solo las filas de un archivo sin errores dicen **Cargada**. Si la validación rechaza una parcela, el aviso dice cuál y qué corregir.
 :::

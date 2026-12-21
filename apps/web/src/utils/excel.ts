@@ -7,6 +7,7 @@ import {
   echoFieldValue,
   isAmbiguousNumber,
   isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import { styleSheetCell, TEMPLATE_ROW_HEIGHTS } from "@/utils/excelLook";
@@ -1093,7 +1094,9 @@ export const loadExcelFileFarmsData = async (
         ? "common:parseFileError:ambiguousNumber"
         : isInvalidCoreNumber(newRow[key], language)
           ? "common:parseFileError:invalidNumber"
-          : null;
+          : isOutOfRangeCoreNumber(newRow[key], language)
+            ? "common:parseFileError:outOfRangeNumber"
+            : null;
       return message
         ? [
             t(message, {

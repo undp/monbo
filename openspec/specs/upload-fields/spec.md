@@ -697,8 +697,8 @@ The fixed headers a label SHALL NOT equal (see "Rules shared by the field admin 
 
 `POST /farms/parse` SHALL read a number sent as text (the production quantity, the area and each custom `number` value) in the format of the request's `locale`, after removing spaces:
 
-- `es`: an optional `-`, digits, optionally grouped by `.` in threes, and an optional `,` followed by digits (`1234,5`, `1.234,5`, `3,50`); the points SHALL be removed and the comma SHALL be the decimal separator;
-- `en`: an optional `-`, digits, optionally grouped by `,` in threes, and an optional `.` followed by digits (`1234.5`, `1,234.5`, `3.50`); the commas SHALL be removed and the point SHALL be the decimal separator.
+- `es`: an optional `-`, digits, optionally grouped by `.` in threes after a first group of one to three digits that doesn't start with `0`, and an optional `,` followed by digits (`1234,5`, `1.234,5`, `3,50`); the points SHALL be removed and the comma SHALL be the decimal separator;
+- `en`: an optional `-`, digits, optionally grouped by `,` in threes after a first group of one to three digits that doesn't start with `0`, and an optional `.` followed by digits (`1234.5`, `1,234.5`, `3.50`); the commas SHALL be removed and the point SHALL be the decimal separator.
 
 A JSON number SHALL be taken as it is, in either locale. A text number in any other format SHALL be answered with 400, never 500, with a message that names the data (the production quantity, the area, or the custom field as in "The parse route validates each farm against its country's fields"), quotes the value and says how the request's locale writes decimals: with a comma and an optional point between thousands for `es` (`1.234,5`), with a point and an optional comma between thousands for `en` (`1,234.5`).
 
@@ -727,6 +727,21 @@ A JSON number SHALL be taken as it is, in either locale. A text number in any ot
 - **WHEN** a farm is sent with `locale=es` and `productionQuantity` `3.5` as a JSON number
 - **THEN** its production quantity is 3.5
 
+#### Scenario: A zero-led group in Spanish
+
+- **WHEN** a farm is sent with `locale=es` and `area` `"0.500"`
+- **THEN** the API answers 400 with `invalid_area`, and the message quotes `0.500` and says that in Spanish decimals are written with a comma
+
+#### Scenario: A zero-led group in English
+
+- **WHEN** a farm is sent with `locale=en` and `productionQuantity` `"0,500"`
+- **THEN** the API answers 400 with `invalid_production_quantity`
+
+#### Scenario: A decimal below one
+
+- **WHEN** a farm is sent once with `locale=es` and `area` `"0,5"`, and once with `locale=en` and `area` `"0.5"`
+- **THEN** both answers have the declared area 0.5 ha
+
 ### Requirement: Coded refusals of the parse route
 
 Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "message", "params" }`: `code` names the rule, `message` is an English sentence that names the farm when the refusal is about one, and `params` carries the farm's ID as `farmId` (when the refusal is about one farm) and what the user needs to fix it. Echoed values SHALL be cut to 40 characters. The route SHALL declare this 400 in the OpenAPI. The codes and their params SHALL be:
@@ -737,6 +752,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `invalid_production_date`, `invalid_production_date_end`: `farmId`, `value`.
 - `production_end_before_start`: `farmId`, `start`, `end` (as `yyyy-mm-dd`).
 - `invalid_production_quantity`, `invalid_area`, `invalid_country`: `farmId`, `value`.
+- `production_quantity_out_of_range`, `area_out_of_range`: `farmId`, `value` (a negative or non-finite production quantity or area, see "Out-of-range area and production quantity are refused").
 - `open_ring`: `farmId`.
 - `coordinates_out_of_range`: `farmId`, `lng`, `lat`.
 - `geometry_type_mismatch`: `farmId`, `declared` (the farm's `geometryType`), `actual` (the coordinates' type).
@@ -748,7 +764,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `unknown_attribute`: `farmId`, `key`.
 - `polygon_generation_error`: `farmId`.
 
-The route SHALL keep refusing exactly what it refused before, at the first problem, in the same order. A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
+The route SHALL refuse at the first problem, in the same order as before. Besides what it refused before, it SHALL refuse a negative or non-finite area or production quantity with the codes above, and a text number whose first group of thousands starts with `0` as a number in the wrong format (`invalid_area`, `invalid_production_quantity` or `field_invalid_number`), see "Text numbers follow the request's locale". A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
 
 #### Scenario: The reported open ring
 
@@ -774,4 +790,38 @@ The route SHALL keep refusing exactly what it refused before, at the first probl
 
 - **WHEN** a farm `F05` is sent with the WKT `POINT (200 10)`
 - **THEN** the API answers 400 with the code `coordinates_out_of_range`, `params.farmId` `F05` and `params.lng` 200
+
+#### Scenario: A negative area
+
+- **WHEN** a farm `F06` is sent with `area` `"-3"`
+- **THEN** the API answers 400 with the code `area_out_of_range` and params `{"farmId": "F06", "value": "-3"}`
+
+### Requirement: Out-of-range area and production quantity are refused
+
+`POST /farms/parse` SHALL refuse, with 400, a farm whose area or production quantity is negative or not finite, whether it was sent as text or as a JSON number: with the code `area_out_of_range` or `production_quantity_out_of_range`, the params `farmId` and `value` (the value as sent, cut to 40 characters), and an English message that says it must be a positive, finite number. An area of 0 SHALL keep meaning the default point area, and a production quantity of 0 SHALL be accepted. A custom `number` field SHALL keep its own rules.
+
+#### Scenario: A negative area
+
+- **WHEN** a farm is sent with `locale=es` and `area` `"-3"`
+- **THEN** the API answers 400 with `area_out_of_range`, `farmId` the farm's ID and `value` `-3`, never `polygon_generation_error`
+
+#### Scenario: An overflowing production quantity
+
+- **WHEN** a farm is sent with a `productionQuantity` of 400 nines as text
+- **THEN** the API answers 400 with `production_quantity_out_of_range`, and `value` is its first 40 characters
+
+#### Scenario: An overflowing area
+
+- **WHEN** a farm is sent with an `area` of 400 nines as text
+- **THEN** the API answers 400 with `area_out_of_range`, never 200 with a null area
+
+#### Scenario: A negative JSON production quantity
+
+- **WHEN** a farm is sent with `productionQuantity` the JSON number `-5`
+- **THEN** the API answers 400 with `production_quantity_out_of_range`
+
+#### Scenario: Zero
+
+- **WHEN** a point is sent with `area` `0` and `productionQuantity` `0`
+- **THEN** the API answers 200, the point has the default point area and the production quantity is 0
 

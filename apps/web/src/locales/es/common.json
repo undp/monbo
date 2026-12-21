@@ -96,6 +96,8 @@
     "production_end_before_start": "En la parcela {{farmId}}, la fecha de fin de producción ({{end}}) es anterior a la de inicio ({{start}}).",
     "invalid_production_quantity": "La cantidad de producción de la parcela {{farmId}} ({{value}}) no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
     "invalid_area": "La superficie de la parcela {{farmId}} ({{value}}) no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
+    "area_out_of_range": "La superficie de la parcela {{farmId}} ({{value}}) debe ser un número positivo y finito.",
+    "production_quantity_out_of_range": "La cantidad de producción de la parcela {{farmId}} ({{value}}) debe ser un número positivo y finito.",
     "invalid_country": "La parcela {{farmId}} tiene un país inválido ({{value}}).",
     "open_ring": "El polígono de la parcela {{farmId}} no está cerrado: la última coordenada debe ser igual a la primera.",
     "coordinates_out_of_range": "La parcela {{farmId}} tiene coordenadas fuera de rango (longitud {{longitude}}, latitud {{latitude}}). La longitud va de -180 a 180 y la latitud de -90 a 90.",
@@ -128,6 +130,7 @@
     "missingColumn": "Falta la columna obligatoria «{{column}}».",
     "ambiguousNumber": "«{{field}}» ({{value}}) en la fila {{row}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
     "invalidNumber": "«{{field}}» ({{value}}) en la fila {{row}} no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
+    "outOfRangeNumber": "«{{field}}» ({{value}}) en la fila {{row}} debe ser un número positivo y finito.",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
@@ -155,6 +158,7 @@
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
     "ambiguousNumber": "«{{field}}» ({{value}}) en el {{feature}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
     "invalidNumber": "«{{field}}» ({{value}}) en el {{feature}} no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
+    "outOfRangeNumber": "«{{field}}» ({{value}}) en el {{feature}} debe ser un número positivo y finito.",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en el {{feature}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en el {{feature}}",
     "issues": {

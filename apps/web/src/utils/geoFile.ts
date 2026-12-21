@@ -1,4 +1,5 @@
 import { TFunction } from "i18next";
+import { apiParamsOptions } from "@/utils/apiParams";
 import { AS_TEXT } from "@/utils/asText";
 import { uniq } from "lodash";
 import { Accept } from "react-dropzone";
@@ -13,6 +14,7 @@ import {
   echoFieldValue,
   isAmbiguousNumber,
   isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import {
@@ -110,8 +112,7 @@ export const geoIssueText = (
   feature?: string
 ): string =>
   t(`common:geoFile:issues:${issue.code}`, {
-    ...issue.params,
-    feature,
+    ...apiParamsOptions({ ...issue.params, feature }),
     ...AS_TEXT,
     defaultValue: feature ? `${feature}: ${issue.message}` : issue.message,
   });
@@ -350,7 +351,9 @@ export const geoFeaturesToFarmRows = (
         ? "common:geoFile:ambiguousNumber"
         : isInvalidCoreNumber(row[key], language)
           ? "common:geoFile:invalidNumber"
-          : null;
+          : isOutOfRangeCoreNumber(row[key], language)
+            ? "common:geoFile:outOfRangeNumber"
+            : null;
       if (!message) return [];
       const column = columns.find((candidate) => candidate.column === key);
       return [

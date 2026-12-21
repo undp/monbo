@@ -48,3 +48,9 @@ def test_english_rejects_with_its_rule(text: str) -> None:
 def test_unsupported_locale_raises() -> None:
     with pytest.raises(ValueError, match="Unsupported locale"):
         parse_float_string("1", "fr")
+
+
+@pytest.mark.parametrize(("locale", "text"), [("es", "0.500"), ("en", "0,500")])
+def test_a_group_of_thousands_never_starts_with_zero(locale: str, text: str) -> None:
+    with pytest.raises(ValueError, match="Invalid number format"):
+        parse_float_string(text, locale)

@@ -90,6 +90,21 @@ def test_an_unreadable_production_quantity() -> None:
     assert detail["params"] == {"farmId": "F01", "value": "abc"}
 
 
+@pytest.mark.parametrize(
+    ("field", "code"),
+    [
+        ("area", "area_out_of_range"),
+        ("productionQuantity", "production_quantity_out_of_range"),
+    ],
+)
+def test_a_negative_number_is_out_of_range(field: str, code: str) -> None:
+    detail = refusal([farm("F02", **{field: "-3"})], "en")
+
+    assert detail["code"] == code
+    assert detail["params"] == {"farmId": "F02", "value": "-3"}
+    assert "F02" in detail["message"]
+
+
 def test_a_required_custom_field_names_its_label(country_root) -> None:
     country_root.register("CO")
     write_fields(

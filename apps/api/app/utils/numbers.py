@@ -1,8 +1,8 @@
 import re
 
 NUMBER_FORMATS: dict[str, re.Pattern[str]] = {
-    "en": re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$"),
-    "es": re.compile(r"^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$"),
+    "en": re.compile(r"^-?[1-9]\d{0,2}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$"),
+    "es": re.compile(r"^-?[1-9]\d{0,2}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$"),
 }
 
 NUMBER_FORMAT_HINTS: dict[str, str] = {
@@ -20,8 +20,9 @@ NUMBER_FORMAT_HINTS: dict[str, str] = {
 def parse_float_string(value: str | float | int, locale: str) -> float:
     """
     Parses a number written as text in the format of the locale: 'en' reads
-    1,234.5 and 'es' reads 1.234,5. Spaces are removed. A JSON number is taken
-    as it is. Raises ValueError, with how the locale writes decimals, for any
+    1,234.5 and 'es' reads 1.234,5, where the first group
+    of thousands never starts with zero. Spaces are removed. A JSON number is
+    taken as it is. Raises ValueError, with how the locale writes decimals, for any
     other format.
     """
     if isinstance(value, float) or isinstance(value, int):

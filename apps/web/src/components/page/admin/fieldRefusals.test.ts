@@ -44,6 +44,12 @@ describe("fieldRefusalMessage", () => {
     );
   });
 
+  it("interpolates a param named like an i18next option", async () => {
+    expect(await message(refusal("label_line_break", { lng: 5 }), "es")).toBe(
+      "El nombre no puede tener saltos de línea."
+    );
+  });
+
   it("shows the key of a field the page doesn't know", async () => {
     expect(await message(refusal("label_used", { field: "ghost" }), "es")).toBe(
       "El campo «ghost» ya usa este nombre. Elige otro nombre."

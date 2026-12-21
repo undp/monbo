@@ -49,8 +49,8 @@ export const MAX_ECHOED = 40;
 // The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
 // An invalid one is the API's 400, so keep them the same.
 export const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
-  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
-  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
+  en: /^-?[1-9]\d{0,2}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
+  es: /^-?[1-9]\d{0,2}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
 };
 
 const withoutSpaces = (raw: string) => raw.trim().replace(/ /g, "");
@@ -87,6 +87,13 @@ export const isInvalidCoreNumber = (raw: unknown, language: string): boolean =>
   raw.trim() !== "" &&
   !isAmbiguousNumber(raw) &&
   !isTextNumber(raw, language);
+
+/** A core number, as a number or as page-format text, that is negative or not finite. */
+export const isOutOfRangeCoreNumber = (raw: unknown, language: string): boolean => {
+  const value =
+    typeof raw === "string" ? parseTextNumber(raw, language) : raw;
+  return typeof value === "number" && (!Number.isFinite(value) || value < 0);
+};
 
 export type CustomValue =
   | { kind: "empty" }

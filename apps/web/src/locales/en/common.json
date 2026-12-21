@@ -96,6 +96,8 @@
     "production_end_before_start": "In farm {{farmId}}, the production end date ({{end}}) is before the start date ({{start}}).",
     "invalid_production_quantity": "The production quantity of farm {{farmId}} ({{value}}) is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
     "invalid_area": "The area of farm {{farmId}} ({{value}}) is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
+    "area_out_of_range": "The area of farm {{farmId}} ({{value}}) must be a positive, finite number.",
+    "production_quantity_out_of_range": "The production quantity of farm {{farmId}} ({{value}}) must be a positive, finite number.",
     "invalid_country": "Farm {{farmId}} has an invalid country ({{value}}).",
     "open_ring": "The polygon of farm {{farmId}} is not closed: the last coordinate must equal the first.",
     "coordinates_out_of_range": "Farm {{farmId}} has coordinates out of range (longitude {{longitude}}, latitude {{latitude}}). Longitude goes from -180 to 180 and latitude from -90 to 90.",
@@ -128,6 +130,7 @@
     "missingColumn": "The mandatory column \"{{column}}\" is missing.",
     "ambiguousNumber": "\"{{field}}\" ({{value}}) in row {{row}} can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
     "invalidNumber": "\"{{field}}\" ({{value}}) in row {{row}} is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
+    "outOfRangeNumber": "\"{{field}}\" ({{value}}) in row {{row}} must be a positive, finite number.",
     "invalidFieldValue": "Invalid value in \"{{field}}\" ({{value}}) in row {{row}}",
     "fieldTooLong": "The value of \"{{field}}\" is longer than {{max}} characters in row {{row}}"
   },
@@ -155,6 +158,7 @@
     "mandatoryAttributeMissing": "Missing mandatory data ({{attribute}}) in {{feature}}",
     "ambiguousNumber": "“{{field}}” ({{value}}) in {{feature}} can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
     "invalidNumber": "“{{field}}” ({{value}}) in {{feature}} is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
+    "outOfRangeNumber": "“{{field}}” ({{value}}) in {{feature}} must be a positive, finite number.",
     "invalidFieldValue": "Invalid value in “{{field}}” ({{value}}) in {{feature}}",
     "fieldTooLong": "The value of “{{field}}” is longer than {{max}} characters in {{feature}}",
     "issues": {

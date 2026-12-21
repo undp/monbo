@@ -39,6 +39,7 @@ import { Text } from "@/components/reusable/Text";
 import { AdminLayer, JobIssue } from "@/interfaces/AdminLayer";
 import type { Polarity } from "@/utils/layerResults";
 import { formatNumber } from "@/utils/numbers";
+import { apiParamsOptions } from "@/utils/apiParams";
 import { AS_TEXT } from "@/utils/asText";
 import {
   dropKept,
@@ -62,11 +63,13 @@ type Phase = (typeof PHASES)[number];
  * fallback for codes this UI doesn't know yet. */
 const issueText = (t: TFunction, issue: JobIssue) =>
   t(`admin:raster:issues:${issue.code}`, {
-    ...Object.fromEntries(
-      Object.entries(issue.params).map(([key, value]) => [
-        key,
-        Array.isArray(value) ? value.join(", ") : value,
-      ])
+    ...apiParamsOptions(
+      Object.fromEntries(
+        Object.entries(issue.params).map(([key, value]) => [
+          key,
+          Array.isArray(value) ? value.join(", ") : value,
+        ])
+      )
     ),
     defaultValue: issue.message,
     ...AS_TEXT,

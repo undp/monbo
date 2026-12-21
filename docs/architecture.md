@@ -378,9 +378,22 @@ layer's `periodEnd`, as days read from the text and never through `Date`
 **Text numbers follow the language.** `/farms/parse?locale=` reads a production
 quantity, an area or a custom `number` sent as text in that locale's format, and the
 web sends the page language: `es` reads `1.234,5` (decimal comma, optional `.`
-between thousands), `en` reads `1,234.5` (decimal point, optional `,`). A JSON number
+between thousands), `en` reads `1,234.5` (decimal point, optional `,`). The first
+group of thousands never starts with zero: `"0.500"` in Spanish and `"0,500"` in
+English are refused as a wrong format, while `"0,5"` (es), `"0.5"` (en) and `"0500"`
+are read. Until December 2026 both were read as 500. A JSON number
 is taken as it is. Anything else is refused, and the English `message` ends with the
 locale's rule (`NUMBER_FORMATS` and `NUMBER_FORMAT_HINTS` in `app/utils/numbers.py`).
+Once read, an area or a production quantity must be finite and not negative, text or
+JSON number alike (`validate_area` and `validate_production_quantity` in
+`app/modules/farms/validations.py`): `-3` or a text of more than 308 digits, which
+`float` reads as infinity, is refused with `area_out_of_range` or
+`production_quantity_out_of_range`. Zero keeps its meaning: an area of 0 is "not
+given" (the point gets the default area), and a production quantity of 0 is accepted.
+Before December 2026 an infinite value was answered with 200 and came out as `null`,
+the "could not be computed" sentinel; a negative area failed as
+`polygon_generation_error`, and a negative quantity was accepted. A custom `number`
+follows the same format but may be negative (see "Upload fields" in `docs/maps.md`).
 The browser's readers check the same formats first (`NUMBER_FORMATS` in
 `utils/fieldValues.ts`, which must stay identical), so a number in the wrong format
 for the page, such as `3.50` in Spanish, is an error of its row or feature before
@@ -408,6 +421,7 @@ An echoed value is cut to 40 characters.
 | `invalid_production_date` / `invalid_production_date_end` | the date isn't `yyyy-mm-dd` or `dd/mm/yyyy`, or names no real day | `farmId`, `value` |
 | `production_end_before_start` | the end date is before the start date | `farmId`, `start`, `end` (ISO days) |
 | `invalid_production_quantity` / `invalid_area` | a text number not in the locale's format | `farmId`, `value` |
+| `production_quantity_out_of_range` / `area_out_of_range` | the number, text or JSON, is negative or not finite | `farmId`, `value` |
 | `invalid_country` | not an ISO 3166-1 alpha-2 code | `farmId`, `value` |
 | `open_ring` | a ring's last position differs from its first (WKT or GeoJSON) | `farmId` |
 | `coordinates_out_of_range` | a longitude outside ±180 or a latitude outside ±90 | `farmId`, `lng`, `lat` |
@@ -450,10 +464,15 @@ problems are already caught per row by the readers.
 The `params` reach the text through i18next's `replace` option, never spread as
 options of `t`: a param named like one of i18next's own options (`lng`, `ns`,
 `context`, `defaultValue`) would be taken as that option. Only `count` is passed as
-an option too, for the plural form. The API names the coordinates of
+an option too, for the plural form. `apiParamsOptions(params, rename?)`
+(`utils/apiParams.ts`) builds those options, and every text built from an API's params
+uses it: the parse refusals, the geo import's issues (`geoIssueText`), the field
+admin's refusals (`fieldRefusalMessage`) and the raster issues of the layer editor
+(`RasterUploadSection`, `AdminLayerEditorPageContent`). A caller adds its own options
+next to it (`AS_TEXT`, a `defaultValue`). The API names the coordinates of
 `coordinates_out_of_range` `lng` and `lat`, so the web renames them `longitude` and
 `latitude`, the placeholders of `common:parseRefusals:coordinates_out_of_range`
-(`PLACEHOLDER_NAME` in `utils/parseRefusalMessage.ts`). Until December 2026 the
+(`PLACEHOLDER_NAME` in `utils/parseRefusalMessage.ts`, passed as `rename`). Until December 2026 the
 params were spread: i18next read the numeric `lng` as the language, threw, and the
 page stayed on «Cargando los datos». `parseRefusalMessage` never throws: if the
 translation fails, it logs the error and shows the generic notice, so the page always
