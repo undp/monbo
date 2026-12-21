@@ -123,6 +123,7 @@
     "invalidProductionDateEnd": "Invalid production end date ({{value}}) in row {{row}}. Use dd/mm/yyyy or yyyy-mm-dd",
     "productionDateRange": "The production end date is before the start date in row {{row}}",
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
+    "openRing": "The polygon in row {{row}} is not closed: its last coordinate must equal the first.",
     "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country.",
     "missingColumn": "The mandatory column \"{{column}}\" is missing.",
     "ambiguousNumber": "\"{{field}}\" ({{value}}) in row {{row}} can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",

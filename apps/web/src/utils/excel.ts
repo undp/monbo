@@ -110,6 +110,57 @@ const validateWKTCoordinates = (coordinates: string): boolean => {
   return wktRegex.test(coordinates.trim());
 };
 
+const isOpenRing = (ring: unknown[]): boolean => {
+  const first = ring[0] as unknown[];
+  const last = ring[ring.length - 1] as unknown[];
+  return first[0] !== last[0] || first[1] !== last[1];
+};
+
+const isPositionList = (value: unknown): value is unknown[][] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every(
+    (position) => Array.isArray(position) && typeof position[0] === "number"
+  );
+
+const geoJSONRings = (parsed: unknown): unknown[] => {
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((item) =>
+    isPositionList(item) ? [item] : geoJSONRings(item)
+  );
+};
+
+const wktRings = (coordinates: string): number[][][] =>
+  [...coordinates.matchAll(/\(([^()]+)\)/g)].map((match) =>
+    match[1]
+      .split(",")
+      .map((position) => position.trim().split(/\s+/).slice(0, 2).map(Number))
+  );
+
+/**
+ * True when a polygon or multipolygon has a ring whose last position differs from its first.
+ * Unreadable input is false: the coordinates check reports it.
+ */
+export const hasOpenRing = (
+  coordinatesFormat: string,
+  coordinates: string
+): boolean => {
+  const text = coordinates.trim();
+  if (coordinatesFormat === "GeoJSON") {
+    try {
+      return geoJSONRings(JSON.parse(text)).some((ring) =>
+        isOpenRing(ring as unknown[])
+      );
+    } catch {
+      return false;
+    }
+  }
+  if (coordinatesFormat === "WKT" && /^(POLYGON|MULTIPOLYGON)\s*\(/i.test(text)) {
+    return wktRings(text).some(isOpenRing);
+  }
+  return false;
+};
+
 /**
  * Validates GeoJSON Point coordinate format.
  * Format: [-84.00230098, 9.87830771]
@@ -740,6 +791,8 @@ export const validateRows = ({
           row: rowIdx,
         });
         errorMessages.push(errorMsg);
+      } else if (hasOpenRing(coordinatesFormat, coordinates)) {
+        errorMessages.push(t("common:parseFileError:openRing", { row: rowIdx }));
       }
     }
     return errorMessages;

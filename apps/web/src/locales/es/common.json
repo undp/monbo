@@ -123,6 +123,7 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en la fila {{row}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en la fila {{row}}",
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
+    "openRing": "El polígono de la fila {{row}} no está cerrado: la última coordenada debe ser igual a la primera.",
     "otherCountry": "Este archivo tiene parcelas en {{countries}}. Monbo analiza un país a la vez: sube solo las parcelas de {{country}}, o elige otro país.",
     "missingColumn": "Falta la columna obligatoria «{{column}}».",
     "ambiguousNumber": "«{{field}}» ({{value}}) en la fila {{row}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",

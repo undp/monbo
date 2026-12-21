@@ -537,3 +537,75 @@ describe("ambiguous text numbers", () => {
     expect(text.errorMessages).toEqual([]);
   });
 });
+
+describe("an open polygon ring", () => {
+  const OPEN_ROW = "El polígono de la fila 5 no está cerrado: la última coordenada debe ser igual a la primera.";
+  const withCoordinates = (format: string, type: string, coordinates: string) => {
+    const cells = farm("F2");
+    cells.splice(7, 3, format, type, coordinates);
+    return cells;
+  };
+  const readRows = (...rows: unknown[][]) =>
+    read(sheetFile(HEADERS.es, [farm("F1"), ...rows]), null);
+
+  it("is an error of its row when a GeoJSON polygon has 4 positions and the last differs", async () => {
+    const open = "[[[-74.0801,4.6101],[-74.0794,4.6096],[-74.0797,4.6090],[-74.0806,4.6094]]]";
+
+    const { errorMessages } = await readRows(withCoordinates("GeoJSON", "Polygon", open));
+
+    expect(errorMessages).toEqual([OPEN_ROW]);
+  });
+
+  it("is an error of its row when a WKT polygon is open", async () => {
+    const { errorMessages } = await readRows(
+      withCoordinates("WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 1))")
+    );
+
+    expect(errorMessages).toEqual([OPEN_ROW]);
+  });
+
+  it("is an error when the second polygon of a GeoJSON MultiPolygon is open", async () => {
+    const multi =
+      "[[[[0,0],[1,0],[1,1],[0,0]]],[[[2,2],[3,2],[3,3],[2,3]]]]";
+
+    const { errorMessages } = await readRows(withCoordinates("GeoJSON", "MultiPolygon", multi));
+
+    expect(errorMessages).toEqual([OPEN_ROW]);
+  });
+
+  it("is an error when a WKT MultiPolygon has an open ring", async () => {
+    const wkt = "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)), ((2 2, 3 2, 3 3, 2 3)))";
+
+    const { errorMessages } = await readRows(withCoordinates("WKT", "MultiPolygon", wkt));
+
+    expect(errorMessages).toEqual([OPEN_ROW]);
+  });
+
+  it("says the same in English", async () => {
+    const file = sheetFile(HEADERS.en, [
+      farm("F1"),
+      withCoordinates("WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 1))"),
+    ]);
+
+    const { errorMessages } = await read(file, null, "en");
+
+    expect(errorMessages).toEqual([
+      "The polygon in row 5 is not closed: its last coordinate must equal the first.",
+    ]);
+  });
+
+  it("gives no error to a closed GeoJSON or WKT polygon", async () => {
+    const { errorMessages } = await readRows(
+      withCoordinates("WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 0))"),
+      withCoordinates("GeoJSON", "Polygon", "[[[0,0],[1,0],[1,1],[0,0]]]")
+    );
+
+    expect(errorMessages).toEqual([]);
+  });
+
+  it("keeps only the invalid-coordinates error for unreadable GeoJSON", async () => {
+    const { errorMessages } = await readRows(withCoordinates("GeoJSON", "Polygon", "[[[0,0],[1,0"));
+
+    expect(errorMessages).toEqual(["Coordenadas inválidas en la fila 5"]);
+  });
+});
