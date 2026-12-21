@@ -187,6 +187,19 @@ describe("ManualFarmModal", () => {
       expect(map().references).toHaveLength(2);
     });
 
+    it("reads a listed farm's text area as the files do: a comma groups thousands", async () => {
+      const point: FarmRow = {
+        ...listed("F4", -50),
+        geometryType: "Point",
+        farmCoordinates: "[-50,-33]",
+        area: "1,500",
+      };
+      await renderModal({ referenceRows: [point] });
+
+      // r = sqrt(15,000,000 m² / π), not the 1.5 ha circle of a decimal comma
+      expect(map().references[0].radius).toBe(2185.1);
+    });
+
     it("opens on the farm being edited, not on the listed ones", async () => {
       await renderModal({ initialRow: first, referenceRows: [first, second] });
 

@@ -27,6 +27,7 @@ import {
   unionBounds,
 } from "@/utils/drawing";
 import { getCountryBounds } from "@/utils/countryBounds";
+import { parseTextNumber } from "@/utils/fieldValues";
 import { CoordinatesInput } from "./CoordinatesInput";
 import { DrawingCoordinates } from "./DrawingCoordinates";
 import { DrawingMap, DrawingMapProps } from "./DrawingMap";
@@ -177,7 +178,7 @@ const ManualFarmModalContent: React.FC<
       const hectares =
         typeof row.area === "number"
           ? row.area
-          : parseFormNumber(String(row.area ?? "").trim());
+          : parseTextNumber(String(row.area ?? ""));
       return [
         {
           drawing: listed.drawing,

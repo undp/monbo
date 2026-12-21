@@ -281,7 +281,8 @@ def parse_farms_validation(
 
     Args:
         body (list[InputFarmData]): List of raw farm data to validate
-        locale (str): Locale string for number parsing (e.g. 'en', 'es')
+        locale (str): Locale string that only names labels (e.g. 'en', 'es');
+            text numbers use a decimal point in every language
 
     Returns:
         list[PreProcessedFarmData]: List of validated and preprocessed farm data
@@ -290,10 +291,10 @@ def parse_farms_validation(
         HTTPException: If validation fails for any of the following:
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
-            - Invalid production quantity number format for the given locale
+            - Invalid production quantity number format
             - Invalid country code (must be ISO 3166-1 alpha-2)
             - Invalid farm coordinates format
-            - Invalid area number format for the given locale
+            - Invalid area number format
             - Invalid document URLs
             - A field the farm's country made required that is empty, an unknown or
               too many `attributes`, or a custom value of the wrong type or too long

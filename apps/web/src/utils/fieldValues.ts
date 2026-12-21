@@ -53,6 +53,12 @@ export const NUMBER_FORMAT = /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/;
 export const isTextNumber = (raw: unknown): boolean =>
   typeof raw === "string" && NUMBER_FORMAT.test(raw.trim().replace(/ /g, ""));
 
+/** A text number as the upload files and the API read it, or null if it isn't one. */
+export const parseTextNumber = (raw: string): number | null => {
+  const text = raw.trim().replace(/ /g, "");
+  return NUMBER_FORMAT.test(text) ? Number(text.replace(/,/g, "")) : null;
+};
+
 /** The core columns whose text numbers a reader checks. */
 export const CORE_NUMBER_COLUMNS = ["productionQuantity", "area"] as const;
 
