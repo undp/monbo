@@ -173,20 +173,18 @@ def validate_production_period(
     return ProductionPeriod(start=start, end=end)
 
 
-def validate_production_quantity(
-    production_quantity: str | float | int, locale: str
-) -> float:
+def validate_production_quantity(production_quantity: str | float | int) -> float:
     """
-    Validates and parses production quantity string based on locale.
-    Returns float value or raises HTTPException if invalid.
+    Validates and parses the production quantity (a decimal point, an optional
+    comma between thousands). Returns float value or raises HTTPException if invalid.
     """
     try:
-        return parse_float_string(production_quantity, locale)
+        return parse_float_string(production_quantity)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
             detail=f"Production quantity must be a valid number: {e}",
-        )
+        ) from e
 
 
 def validate_country_code(country_code: str) -> str:
@@ -233,26 +231,25 @@ def validate_farm_coordinates(
         )
 
 
-def validate_area(area: str | int | float | None, locale: str) -> float | None:
+def validate_area(area: str | int | float | None) -> float | None:
     """
-    Validates and parses farm area value based on locale.
+    Validates and parses farm area value (a decimal point, an optional comma
+    between thousands).
 
     Args:
         area: Area value to validate, can be string, int, float or None
-        locale: Locale string for number parsing (e.g. 'en', 'es')
 
     Returns:
         float | None: Parsed area value in hectares, or None when the area is
         missing, blank or zero (a point then gets the default point area)
 
     Raises:
-        HTTPException: If area value cannot be parsed as a valid number for the given
-        locale
+        HTTPException: If area value cannot be parsed as a valid number
     """
     if area is None or area == "":
         return None
     try:
-        parsed = parse_float_string(area, locale)
+        parsed = parse_float_string(area)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -313,7 +310,7 @@ def parse_farms_validation(
         farm_coordinates = validate_farm_coordinates(
             farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
-        area = validate_area(farm.area, locale)
+        area = validate_area(farm.area)
         country = validate_country_code(farm.country)
         country_key = country.upper()
         if country_key not in fields_by_country:
@@ -332,7 +329,7 @@ def parse_farms_validation(
                     str(farm.id), farm.productionDate, farm.productionDateEnd
                 ),
                 productionQuantity=validate_production_quantity(
-                    farm.productionQuantity, locale
+                    farm.productionQuantity
                 ),
                 productionQuantityUnit=farm.productionQuantityUnit,
                 country=country,

@@ -538,7 +538,8 @@ export interface paths {
          *         body (list[InputFarmData]): List of unprocessed farm data. Each farm may
          *             carry its `origin` (the upload method and file name), echoed back as
          *             is and never stored
-         *         locale (str): Locale for number parsing, either 'en' or 'es'. Defaults to 'en'
+         *         locale (str): Language of the field labels in error messages, either 'en'
+         *             or 'es'. Defaults to 'en'
          *
          *     Returns:
          *         list[FarmData]: List of processed farm data with polygon information
@@ -548,14 +549,15 @@ export interface paths {
          *             - Parsing farm coordinates
          *             - Generating polygons
          *             - Invalid locale format
-         *             - Invalid number formats for the given locale
+         *             - Invalid number formats (text numbers use a decimal point in every
+         *               locale)
          *             - Invalid country codes
          *             - Invalid document URLs
          *             - Duplicate farm IDs (if IDs are provided)
          *
          *     The endpoint performs the following steps:
          *     1. Validates the locale and farm data inputs
-         *     2. Parses and validates all numeric values according to the locale
+         *     2. Parses and validates all numeric values, with a decimal point
          *     3. Validates country codes, coordinates format, and document URLs
          *     4. Generates polygon information based on the parsed coordinates
          *     5. Auto-generates IDs if needed:
@@ -3227,7 +3229,7 @@ export interface operations {
     parse_farms_farms_parse_post: {
         parameters: {
             query?: {
-                /** @description Locale for number parsing, e.g., 'en' or 'es' */
+                /** @description Language of the field labels in error messages: 'en' or 'es' */
                 locale?: string;
             };
             header?: never;
