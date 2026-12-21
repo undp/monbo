@@ -12,11 +12,8 @@ import { getCountryBounds } from "@/utils/countryBounds";
 import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
 import type { DrawingMapProps } from "./DrawingMap";
 import { ManualFarmModal } from "./ManualFarmModal";
-import {
-  parseFormNumber,
-  validateManualFarm,
-  emptyValues,
-} from "./ManualFarmModalForm";
+import { parseTextNumber } from "@/utils/fieldValues";
+import { validateManualFarm, emptyValues } from "./ManualFarmModalForm";
 
 // jsdom has no Google Maps: the map is replaced by a stub that records its props,
 // and the tests play the map's events through them.
@@ -87,7 +84,7 @@ const pickUnit = (option: string) => {
 const fillMandatoryFields = () => {
   type(/^Nombre productor/, "Juana Pérez");
   type(/^Fecha producción \(inicio\)/, "2024-05-01");
-  type(/^Cantidad producción/, "1200.5");
+  type(/^Cantidad producción/, "1.200,5");
   pickUnit("kg (kilogramos)");
   type(/^Tipo de cultivo/, "Café");
 };
@@ -185,19 +182,6 @@ describe("ManualFarmModal", () => {
         unionBounds([boundsOf(first), boundsOf(second)])
       );
       expect(map().references).toHaveLength(2);
-    });
-
-    it("reads a listed farm's text area as the files do: a comma groups thousands", async () => {
-      const point: FarmRow = {
-        ...listed("F4", -50),
-        geometryType: "Point",
-        farmCoordinates: "[-50,-33]",
-        area: "1,500",
-      };
-      await renderModal({ referenceRows: [point] });
-
-      // r = sqrt(15,000,000 m² / π), not the 1.5 ha circle of a decimal comma
-      expect(map().references[0].radius).toBe(2185.1);
     });
 
     it("opens on the farm being edited, not on the listed ones", async () => {
@@ -451,7 +435,7 @@ describe("ManualFarmModal", () => {
     expect(field(/^Tipo de cultivo/).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Dato obligatorio")).toBeTruthy();
     expect(
-      screen.getByText("Escribe un número, por ejemplo 1200.5")
+      screen.getByText("Escribe los decimales con coma, por ejemplo 1200,5")
     ).toBeTruthy();
     expect(screen.getByText(/empiece con http:\/\/ o https:\/\//)).toBeTruthy();
 
@@ -496,7 +480,7 @@ describe("ManualFarmModal", () => {
     expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
     expect(field(/^Fecha producción \(inicio\)/).value).toBe("2024-05-01");
     expect(field(/^Fecha producción \(fin/).value).toBe("2024-10-31");
-    expect(field(/^Cantidad producción/).value).toBe("1200.5");
+    expect(field(/^Cantidad producción/).value).toBe("1200,5");
     expect(field(/^Enlace documento 1/).value).toBe(
       "https://example.org/t.pdf"
     );
@@ -1111,7 +1095,7 @@ describe("ManualFarmModal with the country's fields", () => {
     type(/^Árboles/, "abc");
     fireEvent.click(addButton());
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText(/Escribe un número/)).toBeTruthy();
+    expect(screen.getByText(/Escribe los decimales con coma/)).toBeTruthy();
   });
 
   it("asks for a document when documents are required", async () => {
@@ -1165,26 +1149,17 @@ describe("ManualFarmModal with the country's fields", () => {
   });
 });
 
-describe("parseFormNumber", () => {
-  it.each([
-    ["3.5", 3.5],
-    ["3,5", 3.5],
-    ["1,234.5", 1234.5],
-    ["1,234,567", 1234567],
-    ["1,200", 1.2],
-    ["1.200", 1.2],
-    [" 1 200.5 ", 1200.5],
-    ["-2.5", -2.5],
-  ])("reads %j as %d", (text, value) => {
-    expect(parseFormNumber(text)).toBe(value);
+describe("parseTextNumber", () => {
+  it("reads numbers as the API does, by language", () => {
+    expect(parseTextNumber("1.234,5", "es")).toBe(1234.5);
+    expect(parseTextNumber("2,5", "es")).toBe(2.5);
+    expect(parseTextNumber("1,234.5", "en")).toBe(1234.5);
+    expect(parseTextNumber("2.5", "en")).toBe(2.5);
+    // Ambiguous or malformed
+    expect(parseTextNumber("2.5", "es")).toBeNull();
+    expect(parseTextNumber("1,2,3", "en")).toBeNull();
+    expect(parseTextNumber("abc", "es")).toBeNull();
   });
-
-  it.each(["1.234,5", "1,2,3", "1.2.3", "abc", "", "1,"])(
-    "rejects %j",
-    (text) => {
-      expect(parseFormNumber(text)).toBeNull();
-    }
-  );
 });
 
 describe("validateManualFarm", () => {

@@ -11,6 +11,7 @@ import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import {
   CORE_NUMBER_COLUMNS,
   echoFieldValue,
+  isAmbiguousNumber,
   isInvalidCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
@@ -161,11 +162,15 @@ const cleanValue = (value: PropertyValue): string | number | boolean | null => {
   return trimmed === "" ? null : trimmed;
 };
 
-// Geo files hold machine-written numbers ("1200.5"), so plain decimals are kept
-// numeric in the row. Anything else stays text for the format check and /farms/parse.
+// Geo files hold machine-written numbers ("1200.5"), not the user's locale format:
+// /farms/parse would read "1200.5" as 12005 in Spanish, so plain decimals are sent
+// as numbers. An ambiguous one ("1.200") stays text and is an error of its feature.
+// Anything else stays text for the format check and /farms/parse in the user's locale.
 const MACHINE_NUMBER = /^-?\d+(\.\d+)?$/;
 const toNumberIfMachineFormatted = (value: unknown) =>
-  typeof value === "string" && MACHINE_NUMBER.test(value)
+  typeof value === "string" &&
+  MACHINE_NUMBER.test(value) &&
+  !isAmbiguousNumber(value)
     ? Number(value)
     : value;
 
@@ -275,7 +280,8 @@ export const geoFeaturesToFarmRows = (
       const field = column.field as CustomUploadField;
       const read = readCustomValue(
         field.type === "number" ? toNumberIfMachineFormatted(raw) : raw,
-        field.type
+        field.type,
+        language
       );
       if (read.kind === "value") customValues[field.id] = read.value;
       else if (read.kind === "empty") emptyCustom.add(field.id);
@@ -284,6 +290,15 @@ export const geoFeaturesToFarmRows = (
           t("common:geoFile:fieldTooLong", {
             field: field.label[fieldLanguage],
             max: read.max,
+            feature: label,
+            ...AS_TEXT,
+          })
+        );
+      else if (read.kind === "ambiguous")
+        customProblems.push(
+          t("common:geoFile:ambiguousNumber", {
+            field: field.label[fieldLanguage],
+            value: echoFieldValue(raw),
             feature: label,
             ...AS_TEXT,
           })
@@ -330,17 +345,22 @@ export const geoFeaturesToFarmRows = (
     const missingHere = missingColumns.map(({ column }) => column);
     const start = readProductionDay(row.productionDate);
     const end = readProductionDay(row.productionDateEnd);
-    const invalidCore = CORE_NUMBER_COLUMNS.filter((key) =>
-      isInvalidCoreNumber(row[key])
-    );
-    const invalidNumberErrors = invalidCore.map((key) => {
+    const invalidNumberErrors = CORE_NUMBER_COLUMNS.flatMap((key) => {
+      const message = isAmbiguousNumber(row[key])
+        ? "common:geoFile:ambiguousNumber"
+        : isInvalidCoreNumber(row[key], language)
+          ? "common:geoFile:invalidNumber"
+          : null;
+      if (!message) return [];
       const column = columns.find((candidate) => candidate.column === key);
-      return t("common:geoFile:invalidNumber", {
-        field: column ? `${column.geoFile} / ${column.shapefile}` : key,
-        value: echoFieldValue(row[key]),
-        feature: label,
-        ...AS_TEXT,
-      });
+      return [
+        t(message, {
+          field: column ? `${column.geoFile} / ${column.shapefile}` : key,
+          value: echoFieldValue(row[key]),
+          feature: label,
+          ...AS_TEXT,
+        }),
+      ];
     });
     const dateErrors = [
       ...(row.productionDate && !start

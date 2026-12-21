@@ -135,7 +135,7 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     const at = columns.findIndex((column) => column.key === "peso");
     expect(examples[at]).toBe(
       locale === "es"
-        ? "Número (decimales con punto: 1.5)"
+        ? "Número (decimales con coma: 1,5)"
         : "Number (decimal point: 1.5)"
     );
   });

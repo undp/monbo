@@ -100,7 +100,8 @@
     "invalidCoordinates": "Invalid coordinates in row {{row}}",
     "otherCountry": "This file has farms in {{countries}}. Monbo analyzes one country at a time: upload only the farms in {{country}}, or choose another country.",
     "missingColumn": "The mandatory column \"{{column}}\" is missing.",
-    "invalidNumber": "\"{{field}}\" ({{value}}) in row {{row}} is not a valid number. Write decimals with a point and, optionally, separate thousands with a comma (1,234.5).",
+    "ambiguousNumber": "\"{{field}}\" ({{value}}) in row {{row}} can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
+    "invalidNumber": "\"{{field}}\" ({{value}}) in row {{row}} is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
     "invalidFieldValue": "Invalid value in \"{{field}}\" ({{value}}) in row {{row}}",
     "fieldTooLong": "The value of \"{{field}}\" is longer than {{max}} characters in row {{row}}"
   },
@@ -126,7 +127,8 @@
     "invalidProductionDateEnd": "Invalid production end date ({{value}}) in {{feature}}. Use dd/mm/yyyy or yyyy-mm-dd",
     "productionDateRange": "The production end date is before the start date in {{feature}}",
     "mandatoryAttributeMissing": "Missing mandatory data ({{attribute}}) in {{feature}}",
-    "invalidNumber": "“{{field}}” ({{value}}) in {{feature}} is not a valid number. Write decimals with a point and, optionally, separate thousands with a comma (1,234.5).",
+    "ambiguousNumber": "“{{field}}” ({{value}}) in {{feature}} can be read as a thousand or as a decimal. Write the number without a thousands separator (1200).",
+    "invalidNumber": "“{{field}}” ({{value}}) in {{feature}} is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
     "invalidFieldValue": "Invalid value in “{{field}}” ({{value}}) in {{feature}}",
     "fieldTooLong": "The value of “{{field}}” is longer than {{max}} characters in {{feature}}",
     "issues": {

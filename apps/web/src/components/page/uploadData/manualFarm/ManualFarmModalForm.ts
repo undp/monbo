@@ -10,7 +10,7 @@ import type {
 } from "@/interfaces/UploadField";
 import {
   isHttpUrl,
-  NUMBER_FORMAT,
+  parseTextNumber,
   readCustomValue,
   TEXT_MAX_LENGTH,
   VALUE_MAX_LENGTH,
@@ -245,42 +245,39 @@ export const emptyValues = (): ManualFarmValues => ({
   attributes: {},
 });
 
-/**
- * A number as the upload files write it (utils/fieldValues.ts NUMBER_FORMAT), plus
- * a lone comma as the decimal separator, which is all a phone's decimal keypad in
- * Spanish offers. Null if it isn't one.
- */
-export const parseFormNumber = (value: string): number | null => {
-  let text = value.replace(/\s/g, "");
-  if (!text.includes(".") && text.split(",").length === 2)
-    text = text.replace(",", ".");
-  if (!NUMBER_FORMAT.test(text)) return null;
-  return Number(text.replace(/,/g, ""));
-};
+const formatLocaleNumber = (value: number, language: string) =>
+  language === "es" ? String(value).replace(".", ",") : String(value);
 
 const text = (value: unknown) =>
   value === null || value === undefined ? "" : String(value);
 
 /** A listed row's data as the form's values, for edit mode. */
-export const rowToValues = (row: FarmRow): ManualFarmValues => {
+export const rowToValues = (
+  row: FarmRow,
+  language: string
+): ManualFarmValues => {
+  const number = (value: unknown) =>
+    typeof value === "number"
+      ? formatLocaleNumber(value, language)
+      : text(value);
   return {
     id: text(row.id),
     producerName: text(row.producerName),
     productionDate: readProductionDay(row.productionDate) ?? "",
     productionDateEnd: readProductionDay(row.productionDateEnd) ?? "",
-    productionQuantity: text(row.productionQuantity),
+    productionQuantity: number(row.productionQuantity),
     productionQuantityUnit: text(row.productionQuantityUnit),
     cropType: text(row.cropType),
     region: text(row.region),
     association: text(row.association),
-    area: row.geometryType === "Point" ? text(row.area) : "",
+    area: row.geometryType === "Point" ? number(row.area) : "",
     documents: row.documents
       .slice(0, MAX_DOCUMENTS)
       .map(({ name, url }) => ({ name, url })),
     attributes: Object.fromEntries(
       Object.entries(row.attributes ?? {})
         .filter(([, value]) => value !== null)
-        .map(([key, value]) => [key, text(value)])
+        .map(([key, value]) => [key, number(value)])
     ),
   };
 };
@@ -342,7 +339,7 @@ export const validateManualFarm = ({
       fieldErrors[field] = "required";
       return null;
     }
-    const value = parseFormNumber(trimmed(field));
+    const value = parseTextNumber(trimmed(field), language);
     if (value === null) fieldErrors[field] = "number";
     else if (value <= 0) fieldErrors[field] = "positive";
     return value;
@@ -377,20 +374,23 @@ export const validateManualFarm = ({
   const attributes: Record<string, string | number> = {};
   customFields(fields).forEach((field) => {
     const typed = values.attributes[field.id] ?? "";
-    const result = readCustomValue(typed, field.type);
+    const result = readCustomValue(typed, field.type, language);
     const name: AttributeField = `attr.${field.id}`;
-    if (field.type === "number" && typed.trim()) {
-      const value = parseFormNumber(typed);
-      if (value === null) fieldErrors[name] = INVALID_BY_TYPE.number;
-      else attributes[field.id] = value;
-    } else if (result.kind === "empty") {
+    if (result.kind === "empty") {
       if (field.required) fieldErrors[name] = "required";
     } else if (result.kind === "invalid") {
       fieldErrors[name] = INVALID_BY_TYPE[field.type];
     } else if (result.kind === "tooLong") {
       fieldErrors[name] = "tooLong";
+    } else if (result.kind === "ambiguous") {
+      // Typed in the page's own locale, so "1.200" has one reading here.
+      attributes[field.id] =
+        parseTextNumber(typed, language) ?? typed.trim();
     } else {
-      attributes[field.id] = result.value;
+      attributes[field.id] =
+        field.type === "number"
+          ? (parseTextNumber(typed, language) ?? result.value)
+          : result.value;
     }
   });
 

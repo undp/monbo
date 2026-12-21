@@ -100,7 +100,8 @@
     "invalidCoordinates": "Coordenadas inválidas en la fila {{row}}",
     "otherCountry": "Este archivo tiene parcelas en {{countries}}. Monbo analiza un país a la vez: sube solo las parcelas de {{country}}, o elige otro país.",
     "missingColumn": "Falta la columna obligatoria «{{column}}».",
-    "invalidNumber": "«{{field}}» ({{value}}) en la fila {{row}} no es un número válido. Escribe los decimales con punto y, si quieres, separa los miles con coma (1,234.5).",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en la fila {{row}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    "invalidNumber": "«{{field}}» ({{value}}) en la fila {{row}} no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en la fila {{row}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en la fila {{row}}"
   },
@@ -126,7 +127,8 @@
     "invalidProductionDateEnd": "Fecha de fin de producción inválida ({{value}}) en el {{feature}}. Usa dd/mm/aaaa o aaaa-mm-dd",
     "productionDateRange": "La fecha de fin de producción es anterior a la de inicio en el {{feature}}",
     "mandatoryAttributeMissing": "Falta dato obligatorio ({{attribute}}) en el {{feature}}",
-    "invalidNumber": "«{{field}}» ({{value}}) en el {{feature}} no es un número válido. Escribe los decimales con punto y, si quieres, separa los miles con coma (1,234.5).",
+    "ambiguousNumber": "«{{field}}» ({{value}}) en el {{feature}} puede leerse como mil o como decimal. Escribe el número sin separador de miles (1200).",
+    "invalidNumber": "«{{field}}» ({{value}}) en el {{feature}} no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
     "invalidFieldValue": "Valor inválido en «{{field}}» ({{value}}) en el {{feature}}",
     "fieldTooLong": "El valor de «{{field}}» supera los {{max}} caracteres en el {{feature}}",
     "issues": {
@@ -408,13 +410,13 @@
       "producerName": "Santiago Ramírez",
       "productionDate": "dd/mm/aaaa\n25/11/2024",
       "productionDateEnd": "dd/mm/aaaa\n(solo si es un rango)",
-      "productionQuantity": "Decimales con punto\n48.5",
+      "productionQuantity": "Decimales con coma\n48,5",
       "productionQuantityUnit": "kg",
       "region": "Bosque",
       "coordinatesFormat": "WKT o GeoJSON",
       "geometryType": "Point o Polygon",
       "farmCoordinates": "Ejemplo de GeoJSON Polygon:\n[[[-84.3752215666988, 10.14538073039277],[-84.37413039878913, 10.146085611928038],[-84.3704136080969, 10.145867434475802],[-84.37147067700938, 10.143182161350728],[-84.37155592450235, 10.140731829977492],[-84.37631273460845, 10.142913632799782],[-84.3752215666988, 10.14538073039277]]]",
-      "area": "Decimales con punto\n5.57",
+      "area": "Decimales con coma\n5,57",
       "cropType": "Café Arábica",
       "association": "Cooperativa Cafetalera Tierra de Sabores",
       "documentName1": "Declaración Jurada",
@@ -427,7 +429,7 @@
     },
     "hints": {
       "text": "Texto",
-      "number": "Número (decimales con punto: 1.5)",
+      "number": "Número (decimales con coma: 1,5)",
       "date": "dd/mm/aaaa",
       "link": "https://…"
     }

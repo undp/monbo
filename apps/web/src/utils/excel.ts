@@ -5,6 +5,7 @@ import { getCountryName } from "@/utils/countries";
 import {
   CORE_NUMBER_COLUMNS,
   echoFieldValue,
+  isAmbiguousNumber,
   isInvalidCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
@@ -1034,20 +1035,26 @@ export const loadExcelFileFarmsData = async (
 
     const rowNumber = rowNumbers[index];
     const customValues: Record<string, string | number> = {};
-    const invalidCore = CORE_NUMBER_COLUMNS.filter((key) =>
-      isInvalidCoreNumber(newRow[key])
-    );
-    const problems: string[] = invalidCore.map((key) =>
-      t("common:parseFileError:invalidNumber", {
-        field: columnHeader(key),
-        value: echoFieldValue(newRow[key]),
-        row: rowNumber,
-        ...AS_TEXT,
-      })
-    );
+    const problems: string[] = CORE_NUMBER_COLUMNS.flatMap((key) => {
+      const message = isAmbiguousNumber(newRow[key])
+        ? "common:parseFileError:ambiguousNumber"
+        : isInvalidCoreNumber(newRow[key], language)
+          ? "common:parseFileError:invalidNumber"
+          : null;
+      return message
+        ? [
+            t(message, {
+              field: columnHeader(key),
+              value: echoFieldValue(newRow[key]),
+              row: rowNumber,
+              ...AS_TEXT,
+            }),
+          ]
+        : [];
+    });
     customFields.forEach((field, column) => {
       const cell = customCells[column];
-      const read = readCustomValue(cell, field.type);
+      const read = readCustomValue(cell, field.type, language);
       const label = field.label[lang];
       if (read.kind === "value") {
         customValues[field.id] = read.value;
@@ -1059,6 +1066,15 @@ export const loadExcelFileFarmsData = async (
           t("common:parseFileError:fieldTooLong", {
             field: label,
             max: read.max,
+            row: rowNumber,
+            ...AS_TEXT,
+          })
+        );
+      } else if (read.kind === "ambiguous") {
+        problems.push(
+          t("common:parseFileError:ambiguousNumber", {
+            field: label,
+            value: echoFieldValue(cell),
             row: rowNumber,
             ...AS_TEXT,
           })

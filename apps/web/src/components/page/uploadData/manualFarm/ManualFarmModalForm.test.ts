@@ -73,21 +73,75 @@ describe.each(TIME_ZONES)("a manual farm's production dates in %s", (zone) => {
   it("loads a row's days into the form, and an ISO instant as its local day", () => {
     const base = { documents: [] } as unknown as FarmRow;
     expect(
-      rowToValues({
-        ...base,
-        productionDate: "2025-01-15",
-        productionDateEnd: "2025-03-01",
-      })
+      rowToValues(
+        {
+          ...base,
+          productionDate: "2025-01-15",
+          productionDateEnd: "2025-03-01",
+        },
+        "es"
+      )
     ).toMatchObject({
       productionDate: "2025-01-15",
       productionDateEnd: "2025-03-01",
     });
     expect(
-      rowToValues({
-        ...base,
-        productionDate: new Date(2024, 4, 1).toISOString(),
-      })
+      rowToValues(
+        { ...base, productionDate: new Date(2024, 4, 1).toISOString() },
+        "es"
+      )
     ).toMatchObject({ productionDate: "2024-05-01", productionDateEnd: "" });
+  });
+});
+
+describe("a manual farm's numbers in the page language", () => {
+  const validate = async (
+    language: "es" | "en",
+    patch: { productionQuantity?: string; area?: string }
+  ) => {
+    const t = (await createTestI18n(language)).getFixedT(language) as TFunction;
+    return validateManualFarm({
+      values: {
+        ...emptyValues(),
+        producerName: "Ana Pérez",
+        productionDate: "2025-01-15",
+        productionQuantity: "100",
+        productionQuantityUnit: "kg",
+        cropType: "Café",
+        area: "1",
+        ...patch,
+      },
+      drawing: { type: "point", center: { lat: 10.1, lng: -84.3 } },
+      t,
+      language,
+    });
+  };
+
+  it("reads a decimal comma as the area in Spanish", async () => {
+    const { row, fieldErrors } = await validate("es", { area: "3,5" });
+    expect(fieldErrors).toEqual({});
+    expect(row!.area).toBe(3.5);
+  });
+
+  it("rejects a decimal point in Spanish, saying decimals take a comma", async () => {
+    const { row, fieldErrors } = await validate("es", { productionQuantity: "3.5" });
+    expect(fieldErrors.productionQuantity).toBe("number");
+    expect(row).toBeNull();
+  });
+
+  it("reads thousands with a comma and decimals with a point in English", async () => {
+    const { row } = await validate("en", { productionQuantity: "1,234.5" });
+    expect(row!.productionQuantity).toBe(1234.5);
+  });
+
+  it("shows a listed point's area in the page language", () => {
+    const row = {
+      geometryType: "Point",
+      area: 2.5,
+      documents: [],
+    } as unknown as FarmRow;
+    expect(rowToValues(row, "es").area).toBe("2,5");
+    expect(rowToValues(row, "en").area).toBe("2.5");
   });
 });
 
@@ -288,16 +342,14 @@ describe("a custom field in the form", () => {
         attributes: { x: text },
       });
 
-    it("sends a number as a number, read with the file's rule in Spanish", async () => {
-      expect((await check("number", "1,234.5")).row!.attributes).toEqual({
+    it("sends a number as a number, read in the page's locale", async () => {
+      expect((await check("number", "1.234,5")).row!.attributes).toEqual({
         x: 1234.5,
       });
     });
 
-    it("rejects a number written with a decimal comma after a thousands point", async () => {
-      const { row, fieldErrors } = await check("number", "1.234,5");
-      expect(fieldErrors["attr.x"]).toBe("number");
-      expect(row).toBeNull();
+    it("reads an ambiguous number in the page's locale instead of rejecting it", async () => {
+      expect((await check("number", "1.200")).row!.attributes).toEqual({ x: 1200 });
     });
 
     it.each([
@@ -389,71 +441,12 @@ describe("rowToValues with custom values", () => {
         area: 1,
         documents: [],
         attributes,
-      } as FarmRow
+      } as FarmRow,
+      "es"
     );
-    expect(values.attributes).toEqual({ cert_rfa: "RFA-123", arboles: "1234.5" });
+    expect(values.attributes).toEqual({ cert_rfa: "RFA-123", arboles: "1234,5" });
 
     const { row } = await validateWith(fields, values);
     expect(row!.attributes).toEqual(attributes);
-  });
-});
-
-describe("the numbers the form reads, in every page language", () => {
-  const typed = (
-    values: Partial<ReturnType<typeof baseValues>>,
-    language: "es" | "en" = "es",
-    fields: readonly UploadField[] | null = null
-  ) => validateWith(fields, { ...baseValues(), ...values }, language);
-
-  it("reads a decimal point in Spanish", async () => {
-    const { row, fieldErrors } = await typed({ area: "3.5" });
-    expect(fieldErrors).toEqual({});
-    expect(row!.area).toBe(3.5);
-  });
-
-  it("reads thousands with a comma and decimals with a point in Spanish", async () => {
-    const { row } = await typed({ productionQuantity: "1,234.5" });
-    expect(row!.productionQuantity).toBe(1234.5);
-  });
-
-  it("rejects a Spanish-formatted number in Spanish", async () => {
-    const { row, fieldErrors } = await typed({ productionQuantity: "1.234,5" });
-    expect(fieldErrors.productionQuantity).toBe("number");
-    expect(row).toBeNull();
-  });
-
-  it.each(["es", "en"] as const)(
-    "reads a lone comma as the decimal separator in %s",
-    async (language) => {
-      expect((await typed({ productionQuantity: "3,5" }, language)).row)
-        .toMatchObject({ productionQuantity: 3.5 });
-      expect((await typed({ productionQuantity: "1,200" }, language)).row)
-        .toMatchObject({ productionQuantity: 1.2 });
-    }
-  );
-
-  it.each(["es", "en"] as const)(
-    "reads a custom number with a lone comma in %s",
-    async (language) => {
-      const fields = [
-        ...defaultUploadFields,
-        makeCustomField({ id: "peso", type: "number" }),
-      ];
-      const { row } = await typed({ attributes: { peso: "2,5" } }, language, fields);
-      expect(row!.attributes).toEqual({ peso: 2.5 });
-    }
-  );
-
-  it("shows a stored number with a point in Spanish", () => {
-    const row = {
-      geometryType: "Point",
-      area: 2.5,
-      productionQuantity: 10.5,
-      documents: [],
-    } as unknown as FarmRow;
-    expect(rowToValues(row)).toMatchObject({
-      area: "2.5",
-      productionQuantity: "10.5",
-    });
   });
 });

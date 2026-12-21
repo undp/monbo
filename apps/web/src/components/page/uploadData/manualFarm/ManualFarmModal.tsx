@@ -42,7 +42,6 @@ import {
   emptyValues,
   fieldLabel,
   missingFields,
-  parseFormNumber,
   rowToValues,
 } from "./ManualFarmModalForm";
 import { FONT_SIZE } from "@/config/typeScale";
@@ -140,7 +139,7 @@ const ManualFarmModalContent: React.FC<
   const [initial] = useState(() => {
     const rowDrawing = initialRow ? farmRowToDrawing(initialRow) : null;
     return {
-      values: initialRow ? rowToValues(initialRow) : emptyValues(),
+      values: initialRow ? rowToValues(initialRow, language) : emptyValues(),
       drawing: rowDrawing?.editable ? rowDrawing.drawing : null,
       notEditable:
         rowDrawing && !rowDrawing.editable ? rowDrawing.reason : null,
@@ -166,7 +165,7 @@ const ManualFarmModalContent: React.FC<
       if (bounds) setFocus({ key: Date.now(), bounds });
     });
 
-  const area = parseFormNumber(form.values.area.trim());
+  const area = parseTextNumber(form.values.area.trim(), language);
   const radius = areaToRadius(
     area && area > 0 ? area : DEFAULT_POINT_AREA_HECTARES
   );
@@ -178,7 +177,7 @@ const ManualFarmModalContent: React.FC<
       const hectares =
         typeof row.area === "number"
           ? row.area
-          : parseTextNumber(String(row.area ?? ""));
+          : parseTextNumber(String(row.area ?? "").trim(), language);
       return [
         {
           drawing: listed.drawing,
