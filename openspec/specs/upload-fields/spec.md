@@ -752,6 +752,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `invalid_production_date`, `invalid_production_date_end`: `farmId`, `value`.
 - `production_end_before_start`: `farmId`, `start`, `end` (as `yyyy-mm-dd`).
 - `invalid_production_quantity`, `invalid_area`, `invalid_country`: `farmId`, `value`.
+- `production_quantity_out_of_range`, `area_out_of_range`: `farmId`, `value` (a negative or non-finite production quantity or area, see "Out-of-range area and production quantity are refused").
 - `open_ring`: `farmId`.
 - `coordinates_out_of_range`: `farmId`, `lng`, `lat`.
 - `geometry_type_mismatch`: `farmId`, `declared` (the farm's `geometryType`), `actual` (the coordinates' type).
@@ -763,7 +764,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `unknown_attribute`: `farmId`, `key`.
 - `polygon_generation_error`: `farmId`.
 
-The route SHALL keep refusing exactly what it refused before, at the first problem, in the same order. A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
+The route SHALL refuse at the first problem, in the same order as before. Besides what it refused before, it SHALL refuse a negative or non-finite area or production quantity with the codes above, and a text number whose first group of thousands starts with `0` as a number in the wrong format (`invalid_area`, `invalid_production_quantity` or `field_invalid_number`), see "Text numbers follow the request's locale". A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
 
 #### Scenario: The reported open ring
 
@@ -789,6 +790,11 @@ The route SHALL keep refusing exactly what it refused before, at the first probl
 
 - **WHEN** a farm `F05` is sent with the WKT `POINT (200 10)`
 - **THEN** the API answers 400 with the code `coordinates_out_of_range`, `params.farmId` `F05` and `params.lng` 200
+
+#### Scenario: A negative area
+
+- **WHEN** a farm `F06` is sent with `area` `"-3"`
+- **THEN** the API answers 400 with the code `area_out_of_range` and params `{"farmId": "F06", "value": "-3"}`
 
 ### Requirement: Out-of-range area and production quantity are refused
 
