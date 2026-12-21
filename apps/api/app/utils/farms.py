@@ -281,7 +281,7 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
             )
 
     except Exception as e:
-        logger.warning("Polygon generation failed for farm %s: %s", farm.id, e)
+        logger.warning("Polygon generation failed: %s", type(e).__name__)
         raise refuse(
             "polygon_generation_error",
             f"Farm {farm.id}: the polygon could not be generated: {e}",

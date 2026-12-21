@@ -1,12 +1,14 @@
 """Every 400 of `/farms/parse` is a coded refusal: `code`, `message` and `params`."""
 
 import json
+import logging
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.modules.farms import validations
 from tests.modules.layers.test_fields import custom, write_fields
 
 client = TestClient(app)
@@ -195,3 +197,109 @@ def test_a_nan_coordinate_stays_a_400() -> None:
 
     assert detail["code"] == "coordinates_out_of_range"
     assert detail["params"]["lng"] == "nan"
+
+
+def configure(root, *entries: dict[str, Any]) -> None:
+    root.register("CO")
+    write_fields(root, list(entries))
+
+
+@pytest.mark.parametrize(
+    ("entry", "value", "code", "extra"),
+    [
+        (custom("peso", type="number"), "abc", "field_invalid_number", {}),
+        (custom("peso", type="number"), "nan", "field_invalid_number", {}),
+        (custom("cosecha", type="date"), "not a date", "field_invalid_date", {}),
+        (custom("cert", type="link"), "ftp://x.org/a", "field_invalid_link", {}),
+        (custom("lote"), 7, "field_invalid_text", {}),
+        (custom("lote"), "x" * 501, "field_too_long", {"max": 500}),
+        (custom("lote"), "x" * 2049, "field_too_long", {"max": 2048}),
+    ],
+)
+def test_a_custom_field_value_the_field_cannot_hold(
+    country_root, entry, value, code, extra
+) -> None:
+    configure(country_root, entry)
+
+    detail = refusal([farm("F13", attributes={entry["id"]: value})], "en")
+
+    assert detail["code"] == code
+    assert detail["params"] == {
+        "farmId": "F13",
+        "key": entry["id"],
+        "field": entry["label"]["en"],
+        **extra,
+    }
+
+
+def test_a_required_builtin_field_is_coded(country_root) -> None:
+    configure(country_root, {"id": "region", "required": True})
+
+    detail = refusal([farm("F14")])
+
+    assert detail["code"] == "field_required"
+    assert detail["params"] == {"farmId": "F14", "key": "region", "field": "Region"}
+
+
+def test_too_many_attributes(country_root) -> None:
+    configure(country_root, custom("lote"))
+
+    detail = refusal([farm("F15", attributes={f"k{i}": "x" for i in range(11)})])
+
+    assert detail["code"] == "too_many_attributes"
+    assert detail["params"] == {"farmId": "F15", "count": 11, "max": 10}
+
+
+def test_an_unknown_attribute(country_root) -> None:
+    configure(country_root, custom("lote"))
+
+    detail = refusal([farm("F16", attributes={"color": "rojo"})])
+
+    assert detail["code"] == "unknown_attribute"
+    assert detail["params"] == {"farmId": "F16", "key": "color"}
+
+
+def test_too_many_farms_without_id(monkeypatch) -> None:
+    monkeypatch.setattr(validations, "MAX_RANDOM_ID_BATCH", 1)
+
+    without_id = {key: value for key, value in farm().items() if key != "id"}
+
+    detail = refusal([farm("F17"), without_id, dict(without_id)])
+
+    assert detail["code"] == "too_many_farms_without_id"
+    assert detail["params"] == {"max": 1}
+
+
+def test_an_unreadable_production_date() -> None:
+    detail = refusal([farm("F18", productionDate="soon")])
+
+    assert detail["code"] == "invalid_production_date"
+    assert detail["params"] == {"farmId": "F18", "value": "soon"}
+
+
+def test_an_unreadable_production_end_date() -> None:
+    detail = refusal([farm("F19", productionDateEnd="later")])
+
+    assert detail["code"] == "invalid_production_date_end"
+    assert detail["params"] == {"farmId": "F19", "value": "later"}
+
+
+def test_a_polygon_that_cannot_be_generated_is_coded_and_logged_without_the_id(
+    monkeypatch, caplog
+) -> None:
+    def boom(_geometry: Any) -> float:
+        raise RuntimeError("GEOS failed near -74.5 4.5")
+
+    monkeypatch.setattr(
+        "app.utils.farms.GeometryCalculator.calculate_polygon_area", boom
+    )
+    caplog.set_level(logging.WARNING, logger="app")
+
+    detail = refusal([farm("PRODUCER-ANA-01")])
+
+    assert detail["code"] == "polygon_generation_error"
+    assert detail["params"] == {"farmId": "PRODUCER-ANA-01"}
+    assert "PRODUCER-ANA-01" in detail["message"]
+    assert "Polygon generation failed: RuntimeError" in caplog.text
+    assert "PRODUCER-ANA-01" not in caplog.text
+    assert "-74.5" not in caplog.text
