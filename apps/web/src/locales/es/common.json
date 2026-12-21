@@ -98,7 +98,7 @@
     "invalid_area": "La superficie de la parcela {{farmId}} ({{value}}) no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
     "invalid_country": "La parcela {{farmId}} tiene un país inválido ({{value}}).",
     "open_ring": "El polígono de la parcela {{farmId}} no está cerrado: la última coordenada debe ser igual a la primera.",
-    "coordinates_out_of_range": "La parcela {{farmId}} tiene coordenadas fuera de rango (longitud {{lng}}, latitud {{lat}}). La longitud va de -180 a 180 y la latitud de -90 a 90.",
+    "coordinates_out_of_range": "La parcela {{farmId}} tiene coordenadas fuera de rango (longitud {{longitude}}, latitud {{latitude}}). La longitud va de -180 a 180 y la latitud de -90 a 90.",
     "geometry_type_mismatch": "El tipo de geometría de la parcela {{farmId}} ({{declared}}) no coincide con sus coordenadas ({{actual}}).",
     "invalid_coordinates": "No se pudieron leer las coordenadas de la parcela {{farmId}}. Revisa que estén en WKT o GeoJSON.",
     "invalid_document_url": "La parcela {{farmId}} tiene un enlace de documento inválido ({{url}}). Usa un enlace que empiece con http o https.",

@@ -270,6 +270,24 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     });
   });
 
+  it("shows the coordinates of a refusal that the API sends as numbers", async () => {
+    vi.mocked(generateFarmsData).mockRejectedValue(
+      new ParseFarmsRequestError({
+        code: "coordinates_out_of_range",
+        message: "Farm F-DEMO-02: coordinates out of range.",
+        params: { farmId: "F-DEMO-02", lng: -184.37, lat: 10.14 },
+      })
+    );
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: expect.stringMatching(/F-DEMO-02.*-184\.37.*10\.14/),
+      type: "error",
+    });
+  });
+
   it("keeps the generic text when the parser fails without a refusal", async () => {
     vi.mocked(generateFarmsData).mockRejectedValue(new Error("Error on parse farms"));
     await renderPage();

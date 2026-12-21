@@ -1301,7 +1301,7 @@ In the production quantity, the area and each custom `number` field, a text valu
 
 ### Requirement: A refused upload says which farm failed and why
 
-When `POST /farms/parse` refuses the farms with a coded refusal (see `upload-fields`, "Coded refusals of the parse route"), the upload page (the polygons validation and the territorial analysis) SHALL show, in its error notice, a message in the page's language for that code, built from its params: it SHALL name the farm by its ID when the refusal is about one farm, and say what to fix. The English `message` SHALL NOT be shown. Any other failure (no answer, a 5xx, a 422, or a body that isn't a coded refusal) SHALL keep the message "No se pudieron procesar los datos de las parcelas" / its English counterpart. Every code of the API SHALL have a message in Spanish and in English.
+When `POST /farms/parse` refuses the farms with a coded refusal (see `upload-fields`, "Coded refusals of the parse route"), the upload page (the polygons validation and the territorial analysis) SHALL show, in its error notice, a message in the page's language for that code, built from its params: it SHALL name the farm by its ID when the refusal is about one farm, and say what to fix. The English `message` SHALL NOT be shown. Any other failure (no answer, a 5xx, a 422, or a body that isn't a coded refusal) SHALL keep the message "No se pudieron procesar los datos de las parcelas" / its English counterpart. Every code of the API SHALL have a message in Spanish and in English. Building the message SHALL NOT fail: if the translation throws, the notice SHALL be the generic message, so the page always leaves its loading state.
 
 #### Scenario: The reported open ring
 
@@ -1317,6 +1317,11 @@ When `POST /farms/parse` refuses the farms with a coded refusal (see `upload-fie
 
 - **WHEN** the page is in English and the API refuses with `invalid_area` for `F02` and the value `3,50`
 - **THEN** the notice names `F02` and `3,50` and says that in English decimals are written with a point
+
+#### Scenario: Coordinates out of range
+
+- **WHEN** the page is in Spanish and the API refuses with `coordinates_out_of_range` for `F-DEMO-02` with longitude `-184.37` and latitude `10.14` as numbers
+- **THEN** the notice names `F-DEMO-02`, `-184.37` and `10.14` and the page leaves its loading state
 
 #### Scenario: No coded refusal
 

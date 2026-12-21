@@ -98,7 +98,7 @@
     "invalid_area": "The area of farm {{farmId}} ({{value}}) is not a valid number: in English, decimals are written with a point and, optionally, thousands with a comma (1,234.5).",
     "invalid_country": "Farm {{farmId}} has an invalid country ({{value}}).",
     "open_ring": "The polygon of farm {{farmId}} is not closed: the last coordinate must equal the first.",
-    "coordinates_out_of_range": "Farm {{farmId}} has coordinates out of range (longitude {{lng}}, latitude {{lat}}). Longitude goes from -180 to 180 and latitude from -90 to 90.",
+    "coordinates_out_of_range": "Farm {{farmId}} has coordinates out of range (longitude {{longitude}}, latitude {{latitude}}). Longitude goes from -180 to 180 and latitude from -90 to 90.",
     "geometry_type_mismatch": "The geometry type of farm {{farmId}} ({{declared}}) does not match its coordinates ({{actual}}).",
     "invalid_coordinates": "The coordinates of farm {{farmId}} could not be read. Check that they are in WKT or GeoJSON.",
     "invalid_document_url": "Farm {{farmId}} has an invalid document link ({{url}}). Use a link that starts with http or https.",

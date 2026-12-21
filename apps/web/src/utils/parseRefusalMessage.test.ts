@@ -22,11 +22,25 @@ const refusal = (code: string, params: Record<string, string | number> = {}) =>
     params,
   } as never);
 
+// The names the API sends for the placeholders that read differently in the text.
+const API_NAME: Record<string, string> = { longitude: "lng", latitude: "lat" };
+// The API sends these as numbers, so the test must too.
+const NUMERIC: Record<string, number> = {
+  lng: -184.37,
+  lat: 10.14,
+  max: 7,
+  count: 12,
+};
+
 // One distinct value per placeholder of the Spanish text, which every locale shares.
 const sampleParams = (code: string) => {
   const text = (esCommon.parseRefusals as Record<string, string>)[code];
-  const keys = [...text.matchAll(/{{(\w+)}}/g)].map(([, key]) => key);
-  return Object.fromEntries(keys.map((key) => [key, `v-${key}`]));
+  const keys = [...text.matchAll(/{{(\w+)}}/g)].map(
+    ([, key]) => API_NAME[key] ?? key,
+  );
+  return Object.fromEntries(
+    keys.map((key) => [key, NUMERIC[key] ?? `v-${key}`]),
+  );
 };
 
 describe.each<TestLocale>(["es", "en"])(
@@ -41,7 +55,7 @@ describe.each<TestLocale>(["es", "en"])(
       expect(message).not.toContain("parseRefusals");
       expect(message).not.toBe(GENERIC[locale]);
       for (const value of Object.values(params))
-        expect(message).toContain(value);
+        expect(message).toContain(String(value));
     });
 
     it("gives the generic text for an unknown code", async () => {
@@ -74,6 +88,34 @@ describe.each<TestLocale>(["es", "en"])(
 );
 
 describe("parseRefusalMessage texts", () => {
+  it("names the farm and the numbers of coordinates out of range", async () => {
+    const { t } = await createTestI18n("es");
+
+    const message = parseRefusalMessage(
+      refusal("coordinates_out_of_range", {
+        farmId: "F-DEMO-02",
+        lng: -184.37,
+        lat: 10.14,
+      }),
+      t,
+    );
+
+    expect(message).toContain("F-DEMO-02");
+    expect(message).toContain("-184.37");
+    expect(message).toContain("10.14");
+  });
+
+  it("gives the generic text when the translation throws", () => {
+    const t = ((key: string) => {
+      if (key.startsWith("common:parseRefusals")) throw new TypeError("boom");
+      return `generic:${key}`;
+    }) as never;
+
+    expect(
+      parseRefusalMessage(refusal("open_ring", { farmId: "F01" }), t),
+    ).toBe("generic:common:snackbarAlerts:parsingFarmsDataError");
+  });
+
   it("says the reported open ring in Spanish", async () => {
     const { t } = await createTestI18n("es");
 
