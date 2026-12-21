@@ -20,14 +20,24 @@ Al elegir un método, el panel «Cómo hacerlo» muestra sus pasos, su plantilla
 - **Polígonos** sin **huecos**, de una o **varias partes**. Con huecos se cargan como error de geometría y no se analizan ([Validación de polígonos](#validation)).
 - **Puntos**, cuando solo se conoce la ubicación de la parcela.
 
-Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Una línea, o una coordenada fuera de rango, se rechaza al cargar.
+Las coordenadas son longitud y latitud en grados (WGS84, el sistema del GPS). Un polígono debe terminar en su primera coordenada. Una línea, o una coordenada fuera de rango, se rechaza al cargar.
 
 ### ¿Qué superficie tiene un punto?
 
 La **superficie declarada** en el Excel o en el archivo geográfico, o **4 ha** si no se indica. Al dibujar un punto, la superficie es obligatoria. Ver [Superficie de las parcelas](#area).
 
+### ¿Cómo escribo los números?
+
+En español, los decimales van con **coma** (`3,5`); en inglés, con **punto** (`3.5`).
+
+:::details[Más detalle: números y errores]
+Un número con otro formato se marca como error en su fila, y el mensaje explica la regla del idioma de la página; la fila de ejemplo de la plantilla muestra el formato. También se rechaza un número que puede leerse como mil o como decimal, como «1.200» o «1,200»: escríbelo sin separador de miles (1200). Los números de una celda numérica de Excel y los de un archivo geográfico se leen tal cual.
+
+Una fila con un problema dice **Con error**, y su ícono explica qué corregir. Las demás filas del archivo quedan **Excluidas**, porque un archivo con errores no se carga; las que se pueden validar dicen **Cargada**. Si la validación rechaza una parcela, el aviso dice cuál y qué corregir.
+:::
+
 :::details[Más detalle: nombres de atributos, sistemas de coordenadas y límites]
-**Datos por país.** La plantilla y los ejemplos de cada método se hacen para el país que elegiste al comienzo: sus columnas, las que son «OBLIGATORIO» y los campos que el país agregó. Un país puede exigir región, asociación o documentos, o desactivarlos; un dato desactivado no se lee. Las descargas esperan a que carguen los campos del país y, si fallan, piden recargar la página. Un número escrito como texto, como «1.200» o «1,200», se rechaza porque puede significar mil doscientos o uno coma dos: escríbelo sin separador de miles (1200).
+**Datos por país.** La plantilla y los ejemplos de cada método se hacen para el país que elegiste al comienzo: sus columnas, las que son «OBLIGATORIO» y los campos que el país agregó. Un país puede exigir región, asociación o documentos, o desactivarlos; un dato desactivado no se lee. Las descargas esperan a que carguen los campos del país y, si fallan, piden recargar la página.
 
 **Nombres de atributos.** En «Archivo geográfico», los datos de cada parcela se leen de estos atributos (en GeoJSON, KML o KMZ · en Shapefile). Las mayúsculas no importan.
 
