@@ -19,6 +19,7 @@ import {
 import { FarmData } from "@/interfaces/Farm";
 import type { ExcludedFarm } from "@/utils/analysisExclusions";
 import type { AnalysisRun } from "@/utils/analysisRun";
+import type { CountryFile } from "@/utils/countryFiles";
 import type { UploadSource } from "@/utils/uploadSources";
 import type { ResultComments } from "@/utils/resultComments";
 import {
@@ -50,6 +51,10 @@ import {
  * the current results were analysed with: editing never changes the results or the
  * report until "Analizar" runs a new analysis.
  */
+export type CountryPromptResume =
+  | { type: "navigate"; path: string } // a path without the locale prefix
+  | { type: "download"; file: CountryFile };
+
 export interface AnalysisDraft {
   polygonsSubset: "all" | "valid";
   selectedMapIds: number[];
@@ -126,9 +131,10 @@ export interface DataContextValue {
   setSelectedCountry: (code: string | null) => void;
   // False until `selectedCountry` has been read from sessionStorage.
   countryHydrated: boolean;
-  // Whether the "choose your country first" explanation is showing.
-  countryPromptOpen: boolean;
-  setCountryPromptOpen: (open: boolean) => void;
+  // What the "choose your country first" prompt resumes once a country is
+  // chosen; `null` means the prompt is closed.
+  countryPrompt: CountryPromptResume | null;
+  setCountryPrompt: (resume: CountryPromptResume | null) => void;
   /** The flow's upload list: both stages' upload pages show and edit it, so it
    * is still there when the user comes back to add or remove polygons. */
   uploadSources: UploadSource[];
@@ -240,8 +246,8 @@ export const DataContext = createContext<DataContextValue>({
   selectedCountry: null,
   setSelectedCountry: () => {},
   countryHydrated: false,
-  countryPromptOpen: false,
-  setCountryPromptOpen: () => {},
+  countryPrompt: null,
+  setCountryPrompt: () => {},
   uploadSources: [],
   setUploadSources: () => {},
   uploadSourcesRevision: 0,
@@ -435,7 +441,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     () => true,
     () => false
   );
-  const [countryPromptOpen, setCountryPromptOpen] = useState(false);
+  const [countryPrompt, setCountryPrompt] = useState<CountryPromptResume | null>(null);
 
   useEffect(() => {
     try {
@@ -825,8 +831,8 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       selectedCountry,
       setSelectedCountry: writeSelectedCountry,
       countryHydrated,
-      countryPromptOpen,
-      setCountryPromptOpen,
+      countryPrompt,
+      setCountryPrompt,
       uploadSources,
       setUploadSources,
       uploadSourcesRevision,
@@ -870,7 +876,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     availableCountriesError,
     selectedCountry,
     countryHydrated,
-    countryPromptOpen,
+    countryPrompt,
     uploadSources,
     setUploadSources,
     uploadSourcesRevision,

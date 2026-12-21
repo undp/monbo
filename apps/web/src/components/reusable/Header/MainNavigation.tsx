@@ -65,7 +65,7 @@ export const MainNavigation: React.FC = () => {
   const startPage = useIsStartPage();
   const colors = useTheme().palette.landing;
   const analysisPath = useAnalysisPath();
-  const { selectedCountry, countryHydrated, setCountryPromptOpen } =
+  const { selectedCountry, countryHydrated, setCountryPrompt } =
     useContext(DataContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const locale = i18n.language;
@@ -125,7 +125,7 @@ export const MainNavigation: React.FC = () => {
     )
       return;
     event.preventDefault();
-    setCountryPromptOpen(true);
+    setCountryPrompt({ type: "navigate", path: analysisPath });
   };
 
   return (

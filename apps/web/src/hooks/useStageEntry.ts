@@ -22,7 +22,7 @@ const STAGES = {
 
 /**
  * Opening stage 1 or 2 from the start page. Without a country it asks for one
- * (`countryPromptOpen`) and goes nowhere. Without farms it goes to the stage's
+ * (`countryPrompt`, resuming the stage's upload page) and goes nowhere. Without farms it goes to the stage's
  * upload page. With farms loaded it first asks, through `modal` (props for
  * ActionModal), whether to continue with the same data or upload new data.
  */
@@ -31,7 +31,7 @@ export function useStageEntry(stage: EntryStage) {
   const {
     farmsData,
     selectedCountry,
-    setCountryPromptOpen,
+    setCountryPrompt,
     polygonsValidationResults,
     territorialAnalysisResults,
     resetAnalysis,
@@ -42,10 +42,11 @@ export function useStageEntry(stage: EntryStage) {
   const [isOpen, setIsOpen] = useState(false);
 
   const enter = useCallback(() => {
-    if (!selectedCountry) setCountryPromptOpen(true);
+    if (!selectedCountry)
+      setCountryPrompt({ type: "navigate", path: `${path}/upload-data` });
     else if (farmsData) setIsOpen(true);
     else goToStage();
-  }, [farmsData, goToStage, selectedCountry, setCountryPromptOpen]);
+  }, [farmsData, goToStage, selectedCountry, path, setCountryPrompt]);
 
   // The same data can't continue into a stage whose results it lacks while the
   // other stage has them (e.g. analysed directly, without a validation).

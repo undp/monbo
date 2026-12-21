@@ -14,8 +14,10 @@
   "landing": {
     "countryPrompt": {
       "title": "Choose your country of production first",
-      "description": "The country sets the analysis layers and the data you have to upload. Choose it under “{{where}}” on this page.",
-      "close": "Got it"
+      "description": "The country sets the analysis layers and the data you have to upload.",
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "continueIn": "Continue in {{country}}"
     },
     "badges": {
       "free": "Free and open access",
