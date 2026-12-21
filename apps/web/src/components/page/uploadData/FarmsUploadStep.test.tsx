@@ -598,7 +598,7 @@ describe("FarmsUploadStep", () => {
     };
     await renderStep(uploadState([rejected]));
 
-    expect(within(method(/Plantilla Excel/)).getByText("0 de 5 válidas")).toBeTruthy();
+    expect(within(method(/Plantilla Excel/)).getByText("0 de 5 sin errores")).toBeTruthy();
 
     const valid: ExcelSource = {
       ...excel([row("G1"), row("G2"), row("G3")]),
@@ -608,7 +608,7 @@ describe("FarmsUploadStep", () => {
     cleanup();
     await renderStep(uploadState([rejected, valid]));
 
-    expect(within(method(/Plantilla Excel/)).getByText("3 de 8 válidas")).toBeTruthy();
+    expect(within(method(/Plantilla Excel/)).getByText("3 de 8 sin errores")).toBeTruthy();
     expect(
       screen.getByText("3 parcelas: 3 polígonos · 1 fuente con problemas")
     ).toBeTruthy();
@@ -731,7 +731,7 @@ describe("FarmsUploadStep", () => {
 
       await dropExcel(upload);
 
-      await zone().findByText("fincas.xlsx · 0 de 3 válidas");
+      await zone().findByText("fincas.xlsx · 0 de 3 sin errores");
     });
 
     it("counts the files of a drop of several", async () => {
@@ -1029,12 +1029,12 @@ describe("FarmsUploadStep", () => {
         );
     const fileTable = screen.getByRole("table", { name: "Parcelas de fincas.xlsx" });
     expect(cells(fileTable)).toEqual([
-      ["F1", "Ana", "Cacao", "48,5 kg", "Polígono", "Válida"],
-      ["F2", "Ana", "Cacao", "48,5 kg", "Punto", "Válida"],
+      ["F1", "Ana", "Cacao", "48,5 kg", "Polígono", "Cargada"],
+      ["F2", "Ana", "Cacao", "48,5 kg", "Punto", "Cargada"],
     ]);
     const drawnTable = screen.getByRole("table", { name: "Parcelas dibujadas" });
     expect(cells(drawnTable)).toEqual([
-      ["F4", "José", "Cacao", "48,5 kg", "Polígono", "Válida"],
+      ["F4", "José", "Cacao", "48,5 kg", "Polígono", "Cargada"],
     ]);
     expect(screen.queryByRole("columnheader", { name: "Origen" })).toBeNull();
     expect(within(fileTable).getByRole("columnheader", { name: "Estado" })).toBeTruthy();

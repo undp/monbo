@@ -330,8 +330,8 @@
     "browse": "búscalo en tu equipo",
     "loadedCount_one": "{{count}} cargada",
     "loadedCount_other": "{{count}} cargadas",
-    "validOfLoaded_one": "{{valid}} de {{count}} válida",
-    "validOfLoaded_other": "{{valid}} de {{count}} válidas",
+    "validOfLoaded_one": "{{valid}} de {{count}} sin errores",
+    "validOfLoaded_other": "{{valid}} de {{count}} sin errores",
     "errorSummary_one": "{{count}} error en {{name}}",
     "errorSummary_other": "{{count}} errores en {{name}}",
     "emptyHint": "Usa uno o varios métodos de arriba y tus polígonos aparecerán aquí.",
@@ -354,7 +354,7 @@
       "type": "Tipo",
       "state": "Estado",
       "states": {
-        "valid": "Válida",
+        "valid": "Cargada",
         "error": "Con error",
         "excluded": "Excluida"
       },

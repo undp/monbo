@@ -125,7 +125,7 @@ On a phone (a page under 600 px wide) drawing on the map SHALL come first and th
 
 Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time: until the user chooses one, the first one shown, which is the Excel template, or drawing on the map on a phone. A method the user chose SHALL stay selected when the page's width changes. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
 
-A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
+A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N sin errores" ("V of N without errors") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -150,12 +150,12 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: A rejected file on its method
 
 - **WHEN** the list has, from method 1, an Excel of 5 farms one of which has an error
-- **THEN** "Plantilla Excel" shows "0 de 5 válidas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
+- **THEN** "Plantilla Excel" shows "0 de 5 sin errores" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
 
 #### Scenario: A rejected file next to a valid one
 
 - **WHEN** the list has, from method 1, an Excel of 3 valid farms and an Excel of 5 farms with an error
-- **THEN** "Plantilla Excel" shows "3 de 8 válidas" in the warning colour
+- **THEN** "Plantilla Excel" shows "3 de 8 sin errores" in the warning colour
 
 #### Scenario: No digits on stage 1
 
@@ -597,7 +597,7 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list SHALL show its state in the Estado column: "Válida" ("Valid") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Válida". The Spanish states SHALL be feminine, after "parcela".
+Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada". The Spanish states SHALL be feminine, after "parcela".
 
 A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
 
@@ -614,12 +614,17 @@ A row with problems of its own SHALL also show an icon in its ID cell: the warni
 #### Scenario: After deleting a row
 
 - **WHEN** the user deletes the second farm of that Excel
-- **THEN** the other two rows read "Válida", with no icon and no tint
+- **THEN** the other two rows read "Cargada", with no icon and no tint
 
 #### Scenario: A valid file and a drawn farm
 
 - **WHEN** the list has a valid Excel and a drawn farm
-- **THEN** every row reads "Válida"
+- **THEN** every row reads "Cargada"
+
+#### Scenario: The loaded state doesn't claim a validation
+
+- **WHEN** the page is in Spanish and a row's file can be uploaded
+- **THEN** its state reads "Cargada" in the green of good states, never "Válida", because the polygons haven't been validated yet
 
 ### Requirement: The upload page's footer shows from the empty list
 
@@ -1017,7 +1022,7 @@ it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 When the files dropped on a method's drop zone have been read and at least one of them was listed, the step SHALL do two things:
 
-- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N válidas" ("V of N valid") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
+- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N sin errores" ("V of N without errors") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
 - **Scroll the page to the block of the first file the drop listed**, smoothly, or without animation when the user's system asks for reduced motion. The block SHALL end up below the application header, not under it.
 
 A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to; method 1 shows it on its own line under the drop zone (see "An Excel without coordinates offers method 3"). Opening the page with a list that is already there SHALL NOT scroll it.
@@ -1030,7 +1035,7 @@ A file that isn't listed (an Excel without coordinates on method 1) SHALL be lef
 #### Scenario: A rejected file
 
 - **WHEN** the dropped Excel has 5 farms, one of which has an error
-- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 válidas" in the warning colour
+- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 sin errores" in the warning colour
 
 #### Scenario: Several files
 
