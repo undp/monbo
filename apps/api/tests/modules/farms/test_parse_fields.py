@@ -58,7 +58,7 @@ def configure(root, *entries: dict) -> None:
 def rejected(response: Any, *names: str) -> None:
     assert response.status_code == 400, response.text
     for name in names:
-        assert name in response.json()["detail"]
+        assert name in response.json()["detail"]["message"]
 
 
 class TestBuiltinFields:
@@ -82,8 +82,8 @@ class TestBuiltinFields:
     def test_message_uses_the_locale_label(self, co):
         configure(co, {"id": "region", "required": True})
 
-        assert "'Región' (region)" in parse([farm()], "es").json()["detail"]
-        assert "'Region' (region)" in parse([farm()], "en").json()["detail"]
+        assert "'Región' (region)" in parse([farm()], "es").json()["detail"]["message"]
+        assert "'Region' (region)" in parse([farm()], "en").json()["detail"]["message"]
 
     def test_required_documents_cannot_be_empty(self, co):
         configure(co, {"id": "documents", "required": True})
@@ -230,10 +230,10 @@ class TestCustomFields:
         response = parse([farm(attributes={key: "x"})])
 
         assert response.status_code == 400
-        detail = response.json()["detail"]
+        detail = response.json()["detail"]["message"]
         assert "k" * (MAX_ECHOED - 1) in detail  # the repr's opening quote counts
         assert "k" * MAX_ECHOED not in detail
-        assert len(response.json()["detail"]) < 200
+        assert len(response.json()["detail"]["message"]) < 200
 
     def test_too_many_entries_are_rejected(self, co):
         configure(co, LOTE)

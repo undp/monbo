@@ -42,7 +42,7 @@ def test_spanish_area_with_a_point_says_why() -> None:
     response = parse("es", area="3.50")
 
     assert response.status_code == 400
-    detail = response.json()["detail"]
+    detail = response.json()["detail"]["message"]
     assert "3.50" in detail
     assert "In Spanish, write decimals with a comma" in detail
 

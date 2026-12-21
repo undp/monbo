@@ -1,7 +1,13 @@
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel
 
-from app.models.farms import FarmData, ImportedFile, ImportIssue, InputFarmData
+from app.models.farms import (
+    FarmData,
+    ImportedFile,
+    ImportIssue,
+    InputFarmData,
+    ParseRefusalResponse,
+)
 from app.modules.usage.tracking import note_usage
 
 from . import geo_import
@@ -11,7 +17,11 @@ from .validations import parse_farms_validation, validate_locale
 router = APIRouter()
 
 
-@router.post("/parse", response_model=list[FarmData])
+@router.post(
+    "/parse",
+    response_model=list[FarmData],
+    responses={400: {"model": ParseRefusalResponse}},
+)
 def parse_farms(
     request: Request,
     body: list[InputFarmData],
@@ -37,7 +47,8 @@ def parse_farms(
         list[FarmData]: List of processed farm data with polygon information
 
     Raises:
-        HTTPException: If there is an error in:
+        HTTPException: A 400 whose `detail` is a coded refusal (`code`, `message`,
+            `params`) if there is an error in:
             - Parsing farm coordinates
             - Generating polygons
             - Invalid locale format

@@ -5,7 +5,6 @@ from datetime import date
 from typing import Literal
 
 import pycountry
-from fastapi import HTTPException
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry import Point as ShapelyPoint
 
@@ -20,8 +19,13 @@ from app.modules.farms.fields import validate_farm_fields
 from app.modules.layers.fields import FieldsFile
 from app.modules.layers.store import get_layers_root
 from app.utils.dates import parse_production_day
-from app.utils.farms import GeometryType, parse_farm_coordinates_string
+from app.utils.farms import (
+    CoordinatesError,
+    GeometryType,
+    parse_farm_coordinates_string,
+)
 from app.utils.numbers import parse_float_string
+from app.utils.refusals import refuse
 from app.utils.url import is_valid_url
 
 MAX_RANDOM_ID_BATCH = 10_000
@@ -41,16 +45,17 @@ def validate_locale(locale: str) -> None:
     Validates that a locale follows the ISO 639-1 standard.
     """
     if locale not in ["en", "es"]:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid locale: {locale}. Must be 'en' or 'es'.",
+        raise refuse(
+            "invalid_locale",
+            f"Invalid locale: {locale[:MAX_ECHOED_DATE]}. Must be 'en' or 'es'.",
+            locale=locale[:MAX_ECHOED_DATE],
         )
 
 
 def validate_unique_ids(body: list[InputFarmData]) -> None:
     """
     Validates that all farm IDs in the input list are unique.
-    Raises HTTPException if duplicate IDs are found.
+    Raises HTTPException (400, `duplicate_ids`) if duplicate IDs are found.
     """
     # Collect all non-None IDs
     ids = [farm.id for farm in body if farm.id is not None]
@@ -59,10 +64,8 @@ def validate_unique_ids(body: list[InputFarmData]) -> None:
     # Find duplicates
     duplicates = [id_ for id_, count in id_counts.items() if count > 1]
     if duplicates:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Duplicate farm IDs found: {duplicates}",
-        )
+        found = ", ".join(str(id_) for id_ in duplicates)[:MAX_ECHOED_DATE]
+        raise refuse("duplicate_ids", f"Duplicate farm IDs found: {found}", ids=found)
 
 
 def ensure_farm_ids(farms_data: list[InputFarmData]) -> None:
@@ -112,12 +115,11 @@ def ensure_farm_ids(farms_data: list[InputFarmData]) -> None:
     # many less IDs could cause performance degradation. So the limit of records
     # this code can handle will be set to 10,000.
     if needed_ids > MAX_RANDOM_ID_BATCH:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "The maximum number of farms for generating random IDs is 10,000. "
-                "Please reduce the number of farms or process the data in batches."
-            ),
+        raise refuse(
+            "too_many_farms_without_id",
+            "The maximum number of farms for generating random IDs is 10,000. "
+            "Please reduce the number of farms or process the data in batches.",
+            max=MAX_RANDOM_ID_BATCH,
         )
 
     # Generate all random IDs at once
@@ -140,41 +142,47 @@ def validate_production_period(
     """
     Validates a farm's production date and optional end date.
     A blank or missing end date means a single date (`end == start`).
-    Raises HTTPException (400) naming the farm if a date is invalid or the end
+    Raises a coded refusal (400) naming the farm if a date is invalid or the end
     date is before the start date.
     """
 
-    def read(value: str, label: str) -> date:
+    def read(
+        value: str,
+        label: str,
+        code: Literal["invalid_production_date", "invalid_production_date_end"],
+    ) -> date:
         try:
             return parse_production_day(value)
         except ValueError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Farm {farm_id}: invalid {label} "
-                    f"'{value[:MAX_ECHOED_DATE]}'. Use yyyy-mm-dd or dd/mm/yyyy."
-                ),
+            echoed = value[:MAX_ECHOED_DATE]
+            raise refuse(
+                code,
+                f"Farm {farm_id}: invalid {label} '{echoed}'. "
+                "Use yyyy-mm-dd or dd/mm/yyyy.",
+                farmId=farm_id,
+                value=echoed,
             ) from exc
 
-    start = read(start_text, "production date")
+    start = read(start_text, "production date", "invalid_production_date")
     end = (
-        read(end_text, "production end date")
+        read(end_text, "production end date", "invalid_production_date_end")
         if end_text and end_text.strip()
         else start
     )
     if end < start:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Farm {farm_id}: the production end date {end} is before "
-                f"the start date {start}."
-            ),
+        raise refuse(
+            "production_end_before_start",
+            f"Farm {farm_id}: the production end date {end} is before "
+            f"the start date {start}.",
+            farmId=farm_id,
+            start=start.isoformat(),
+            end=end.isoformat(),
         )
     return ProductionPeriod(start=start, end=end)
 
 
 def validate_production_quantity(
-    production_quantity: str | float | int, locale: str
+    farm_id: str, production_quantity: str | float | int, locale: str
 ) -> float:
     """
     Validates and parses the production quantity in the number format of the
@@ -183,17 +191,20 @@ def validate_production_quantity(
     try:
         return parse_float_string(production_quantity, locale)
     except ValueError as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Production quantity must be a valid number: {e}",
+        raise refuse(
+            "invalid_production_quantity",
+            f"Farm {farm_id}: production quantity must be a valid number: {e}",
+            farmId=farm_id,
+            value=str(production_quantity)[:MAX_ECHOED_DATE],
         ) from e
 
 
-def validate_country_code(country_code: str) -> str:
+def validate_country_code(farm_id: str, country_code: str) -> str:
     """
     Validates that a country code follows the ISO 3166-1 alpha-2 standard.
 
     Args:
+        farm_id: The farm's ID, for the refusal
         country_code: A string representing a country code to validate
 
     Returns:
@@ -205,15 +216,20 @@ def validate_country_code(country_code: str) -> str:
     """
     country = pycountry.countries.get(alpha_2=country_code)
     if not country:
-        raise HTTPException(
-            status_code=400,
-            detail=f"'{country_code}' is not a valid ISO 3166-1 alpha-2 country code",
+        echoed = country_code[:MAX_ECHOED_DATE]
+        raise refuse(
+            "invalid_country",
+            f"Farm {farm_id}: '{echoed}' is not a valid ISO 3166-1 alpha-2 "
+            "country code",
+            farmId=farm_id,
+            value=echoed,
         )
 
     return country_code
 
 
 def validate_farm_coordinates(
+    farm_id: str,
     coordinates_format: Literal["WKT", "GeoJSON"],
     geometry_type: GeometryType,
     coordinates: str,
@@ -226,18 +242,29 @@ def validate_farm_coordinates(
         return parse_farm_coordinates_string(
             coordinates_format, geometry_type, coordinates
         )
+    except CoordinatesError as e:
+        raise refuse(
+            e.reason,
+            f"Farm {farm_id}: Invalid farm coordinates: {e}",
+            farmId=farm_id,
+            **e.params,
+        ) from e
     except ValueError as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid farm coordinates: {e}",
-        )
+        raise refuse(
+            "invalid_coordinates",
+            f"Farm {farm_id}: Invalid farm coordinates: {e}",
+            farmId=farm_id,
+        ) from e
 
 
-def validate_area(area: str | int | float | None, locale: str) -> float | None:
+def validate_area(
+    farm_id: str, area: str | int | float | None, locale: str
+) -> float | None:
     """
     Validates and parses farm area value in the number format of the locale.
 
     Args:
+        farm_id: The farm's ID, for the refusal
         area: Area value to validate, can be string, int, float or None
         locale: Locale string for number parsing (e.g. 'en', 'es')
 
@@ -254,23 +281,28 @@ def validate_area(area: str | int | float | None, locale: str) -> float | None:
     try:
         parsed = parse_float_string(area, locale)
     except ValueError as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Area must be a valid number: {e}",
+        raise refuse(
+            "invalid_area",
+            f"Farm {farm_id}: area must be a valid number: {e}",
+            farmId=farm_id,
+            value=str(area)[:MAX_ECHOED_DATE],
         ) from e
     return parsed if parsed != 0 else None
 
 
-def validate_documents(documents: list[Document]) -> list[Document]:
+def validate_documents(farm_id: str, documents: list[Document]) -> list[Document]:
     """
     Validates list of document URLs.
     Raises HTTPException if any URL is invalid.
     """
     for document in documents:
         if not is_valid_url(document.url):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid document URL: {document.url}",
+            echoed = document.url[:MAX_ECHOED_DATE]
+            raise refuse(
+                "invalid_document_url",
+                f"Farm {farm_id}: invalid document URL: {echoed}",
+                farmId=farm_id,
+                url=echoed,
             )
     return documents
 
@@ -290,7 +322,8 @@ def parse_farms_validation(
         list[PreProcessedFarmData]: List of validated and preprocessed farm data
 
     Raises:
-        HTTPException: If validation fails for any of the following:
+        HTTPException: A coded refusal (400, see `ParseRefusal`) if validation fails
+        for any of the following:
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
             - Invalid production quantity number format for the given locale
@@ -310,11 +343,12 @@ def parse_farms_validation(
     fields_by_country: dict[str, FieldsFile] = {}
 
     for farm in body:
+        farm_id = str(farm.id)
         farm_coordinates = validate_farm_coordinates(
-            farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
+            farm_id, farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
-        area = validate_area(farm.area, locale)
-        country = validate_country_code(farm.country)
+        area = validate_area(farm_id, farm.area, locale)
+        country = validate_country_code(farm_id, farm.country)
         country_key = country.upper()
         if country_key not in fields_by_country:
             fields_by_country[country_key] = get_layers_root().country_fields_file(
@@ -326,13 +360,13 @@ def parse_farms_validation(
         )
         data.append(
             PreProcessedFarmData(
-                id=str(farm.id),
+                id=farm_id,
                 producerName=farm.producerName,
                 productionPeriod=validate_production_period(
-                    str(farm.id), farm.productionDate, farm.productionDateEnd
+                    farm_id, farm.productionDate, farm.productionDateEnd
                 ),
                 productionQuantity=validate_production_quantity(
-                    farm.productionQuantity, locale
+                    farm_id, farm.productionQuantity, locale
                 ),
                 productionQuantityUnit=farm.productionQuantityUnit,
                 country=country,
@@ -346,7 +380,7 @@ def parse_farms_validation(
                     FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area
                 ),
                 areaEstimated=area is None,
-                documents=validate_documents(farm_fields.documents),
+                documents=validate_documents(farm_id, farm_fields.documents),
                 origin=farm.origin,
                 attributes=farm_fields.attributes,
             )
