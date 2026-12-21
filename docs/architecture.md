@@ -246,7 +246,7 @@ shows it (`utils/uploadSources.ts`):
   its file can't be uploaded. A drawn farm is always valid.
 - `rowCounts` gives a set of sources' listed farms and their valid ones (those of the
   uploadable sources). The method cards' pill and the drop summary use it: "5
-  cargadas" in the success colour, or "0 de 5 válidas" in the warning colour when a
+  cargadas" in the success colour, or "0 de 5 cargadas" in the warning colour when a
   file of that method can't be uploaded. The step's summary counts only valid farms.
 - `sourceProblemLines` gives a source's problems in `sourceErrors`' order (the
   file's own first, then its rows' in order), each marked with the template that fixes
@@ -272,7 +272,7 @@ change open none. Only the step's button keeps the old summary: an upload it ref
 
 When a drop has been read, the method's drop zone summarizes it under its call to
 action ("03_fincas.xlsx · 5 parcelas" or "3 archivos · 12 parcelas" with a check, or
-"… · 0 de 5 válidas" in the warning colour), until those files leave the list or the next drop
+"… · 0 de 5 cargadas" in the warning colour), until those files leave the list or the next drop
 replaces it, and the page scrolls to the block of the first file the drop listed
 (`revealElement` in `utils/scroll.ts`: smooth, or a jump under reduced motion; the
 block's scroll margin keeps it clear of the sticky header). Opening the page with a
@@ -281,8 +281,9 @@ list already there neither summarizes nor scrolls. "Quitar todos" asks first, in
 drawn farms); with one it removes it at once.
 
 Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
-Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
-no origin column, since the block names the file, and neither has the results table. It marks
+Producción, Tipo and Estado ("Cargada", "Con error" or "Excluida"; "Cargada" is a
+`valid` row, not called "Válida" because the farm is only validated in step 3); the
+upload list has no origin column, since the block names the file, and neither has the results table. It marks
 each row that has problems of its own with an icon in its ID cell and a tint: the
 warning icon and background when the row only lacks mandatory data, the error ones
 otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
