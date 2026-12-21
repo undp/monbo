@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import { DataContext, type CountryPromptResume } from "@/context/DataContext";
 import type { UploadField } from "@/interfaces/UploadField";
@@ -53,6 +53,9 @@ const open = (
 
 describe("CountryPromptModal", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
 
   it("lists the countries with none marked, and cannot continue", async () => {
     await open();
@@ -122,6 +125,8 @@ describe("CountryPromptModal", () => {
     ["the close button", () => fireEvent.click(modal().getByRole("button", { name: "Cerrar" }))],
     ["Escape", () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })],
   ])("closes with %s without choosing or moving", async (_name, close) => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     await open();
     await screen.findByRole("dialog");
     fireEvent.click(pill("Ecuador"));
@@ -131,6 +136,8 @@ describe("CountryPromptModal", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /^Empezar/ }).textContent).not.toContain("Ecuador");
+    expect(document.activeElement?.closest("button[aria-pressed]")).toBeNull();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("reopens with nothing marked", async () => {

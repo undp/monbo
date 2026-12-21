@@ -45,16 +45,17 @@ import {
   ON_DEMAND_REFRESH_MIN_GAP,
 } from "@/config/constants";
 
+/** What the country prompt resumes once a country is chosen. */
+export type CountryPromptResume =
+  | { type: "navigate"; path: string } // a path without the locale prefix
+  | { type: "download"; file: CountryFile };
+
 /**
  * What the stage 2 page is editing: the polygon subset and the layers (by id) of
  * the next analysis. Kept apart from `territorialAnalysisParams`, which is what
  * the current results were analysed with: editing never changes the results or the
  * report until "Analizar" runs a new analysis.
  */
-export type CountryPromptResume =
-  | { type: "navigate"; path: string } // a path without the locale prefix
-  | { type: "download"; file: CountryFile };
-
 export interface AnalysisDraft {
   polygonsSubset: "all" | "valid";
   selectedMapIds: number[];

@@ -176,6 +176,21 @@ describe("LandingPageContent", () => {
       expect(router.push).toHaveBeenCalledExactlyOnceWith("/territorial-analysis/upload-data");
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
+
+    it("does not ask again after closing the prompt and choosing in the start bar", async () => {
+      await renderLanding(<LandingPageContent />);
+      fireEvent.click(stepButton("Análisis territorial"));
+      await explanation();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(router.push).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Ecuador" }));
+      fireEvent.click(stepButton("Análisis territorial"));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith("/territorial-analysis/upload-data");
+    });
   });
 
   it("asks about the loaded data before opening a stage", async () => {
