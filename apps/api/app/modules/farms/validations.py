@@ -1,3 +1,4 @@
+import math
 import random
 import string
 from collections import Counter
@@ -189,7 +190,7 @@ def validate_production_quantity(
     locale. Returns float value or raises HTTPException if invalid.
     """
     try:
-        return parse_float_string(production_quantity, locale)
+        parsed = parse_float_string(production_quantity, locale)
     except ValueError as e:
         raise refuse(
             "invalid_production_quantity",
@@ -197,6 +198,16 @@ def validate_production_quantity(
             farmId=farm_id,
             value=str(production_quantity)[:MAX_ECHOED_DATE],
         ) from e
+    if not math.isfinite(parsed) or parsed < 0:
+        value = str(production_quantity)[:MAX_ECHOED_DATE]
+        raise refuse(
+            "production_quantity_out_of_range",
+            f"Farm {farm_id}: production quantity must be a positive, finite "
+            f"number: {value}",
+            farmId=farm_id,
+            value=value,
+        )
+    return parsed
 
 
 def validate_country_code(farm_id: str, country_code: str) -> str:
@@ -274,7 +285,7 @@ def validate_area(
 
     Raises:
         HTTPException: If area value cannot be parsed as a valid number for the given
-        locale
+        locale, or is negative or not finite
     """
     if area is None or area == "":
         return None
@@ -287,6 +298,14 @@ def validate_area(
             farmId=farm_id,
             value=str(area)[:MAX_ECHOED_DATE],
         ) from e
+    if not math.isfinite(parsed) or parsed < 0:
+        value = str(area)[:MAX_ECHOED_DATE]
+        raise refuse(
+            "area_out_of_range",
+            f"Farm {farm_id}: area must be a positive, finite number: {value}",
+            farmId=farm_id,
+            value=value,
+        )
     return parsed if parsed != 0 else None
 
 

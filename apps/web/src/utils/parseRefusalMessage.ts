@@ -13,6 +13,8 @@ export const PARSE_REFUSAL_CODES = {
   production_end_before_start: true,
   invalid_production_quantity: true,
   invalid_area: true,
+  area_out_of_range: true,
+  production_quantity_out_of_range: true,
   invalid_country: true,
   open_ring: true,
   coordinates_out_of_range: true,

@@ -169,6 +169,8 @@ ParseRefusalCode = Literal[
     "production_end_before_start",
     "invalid_production_quantity",
     "invalid_area",
+    "area_out_of_range",
+    "production_quantity_out_of_range",
     "invalid_country",
     "open_ring",
     "coordinates_out_of_range",

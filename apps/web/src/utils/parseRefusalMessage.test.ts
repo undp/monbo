@@ -143,4 +143,33 @@ describe("parseRefusalMessage texts", () => {
       ),
     ).toMatch(/F02.*3,50.*decimals are written with a point/);
   });
+
+  it("says an out-of-range area in Spanish", async () => {
+    const { t } = await createTestI18n("es");
+
+    expect(
+      parseRefusalMessage(
+        refusal("area_out_of_range", { farmId: "F02", value: "-3" }),
+        t,
+      ),
+    ).toBe(
+      "La superficie de la parcela F02 (-3) debe ser un número positivo y finito.",
+    );
+  });
+
+  it("says an out-of-range production quantity in English", async () => {
+    const { t } = await createTestI18n("en");
+
+    expect(
+      parseRefusalMessage(
+        refusal("production_quantity_out_of_range", {
+          farmId: "F02",
+          value: "-5",
+        }),
+        t,
+      ),
+    ).toBe(
+      "The production quantity of farm F02 (-5) must be a positive, finite number.",
+    );
+  });
 });
