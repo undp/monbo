@@ -123,6 +123,15 @@ describe("a manual farm's numbers in the page language", () => {
     expect(row!.area).toBe(3.5);
   });
 
+  it.each(["9".repeat(400), "0", "-3"])(
+    "refuses an area of %j as not positive and finite",
+    async (area) => {
+      const { row, fieldErrors } = await validate("es", { area });
+      expect(fieldErrors.area).toBe("positive");
+      expect(row).toBeNull();
+    }
+  );
+
   it("rejects a decimal point in Spanish, saying decimals take a comma", async () => {
     const { row, fieldErrors } = await validate("es", { productionQuantity: "3.5" });
     expect(fieldErrors.productionQuantity).toBe("number");

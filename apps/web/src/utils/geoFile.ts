@@ -13,6 +13,7 @@ import {
   echoFieldValue,
   isAmbiguousNumber,
   isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import {
@@ -350,7 +351,9 @@ export const geoFeaturesToFarmRows = (
         ? "common:geoFile:ambiguousNumber"
         : isInvalidCoreNumber(row[key], language)
           ? "common:geoFile:invalidNumber"
-          : null;
+          : isOutOfRangeCoreNumber(row[key], language)
+            ? "common:geoFile:outOfRangeNumber"
+            : null;
       if (!message) return [];
       const column = columns.find((candidate) => candidate.column === key);
       return [

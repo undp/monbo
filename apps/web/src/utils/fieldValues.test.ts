@@ -5,6 +5,8 @@ import {
   isAmbiguousNumber,
   isHttpUrl,
   isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
+  isTextNumber,
   parseTextNumber,
   readCustomValue,
 } from "./fieldValues";
@@ -133,12 +135,44 @@ describe("isInvalidCoreNumber", () => {
     ["3.50", "en", false],
     ["1.200", "es", false],
     ["1,200", "en", false],
+    ["0.500", "es", true],
+    ["0,500", "en", true],
     ["", "es", false],
     ["  ", "es", false],
     [3.5, "es", false],
     [null, "es", false],
   ])("is invalid for %j in %s: %s", (value, language, expected) => {
     expect(isInvalidCoreNumber(value, language)).toBe(expected);
+  });
+});
+
+describe("isTextNumber", () => {
+  it.each<[string, string, boolean]>([
+    ["0.500", "es", false],
+    ["0,500", "en", false],
+    ["0,5", "es", true],
+    ["0.5", "en", true],
+    ["1.234,5", "es", true],
+    ["1,234.5", "en", true],
+  ])("reads %j in %s: %s", (text, language, expected) => {
+    expect(isTextNumber(text, language)).toBe(expected);
+  });
+});
+
+describe("isOutOfRangeCoreNumber", () => {
+  it.each<[unknown, string, boolean]>([
+    [-3, "es", true],
+    ["-3", "es", true],
+    [Number.POSITIVE_INFINITY, "es", true],
+    ["9".repeat(400), "es", true],
+    [0, "es", false],
+    ["0", "es", false],
+    [3.5, "es", false],
+    ["3,5", "es", false],
+    ["abc", "es", false],
+    [null, "es", false],
+  ])("is out of range for %j in %s: %s", (value, language, expected) => {
+    expect(isOutOfRangeCoreNumber(value, language)).toBe(expected);
   });
 });
 

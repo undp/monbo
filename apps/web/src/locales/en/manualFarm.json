@@ -108,7 +108,7 @@
   "fieldErrors": {
     "required": "Mandatory",
     "number": "Write decimals with a point, e.g. 1200.5",
-    "positive": "Must be greater than 0",
+    "positive": "Must be a positive, finite number",
     "url": "Enter a link starting with http:// or https://",
     "beforeStart": "Can't be before the start date",
     "date": "Enter a valid date",

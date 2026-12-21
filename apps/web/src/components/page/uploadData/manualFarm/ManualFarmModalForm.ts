@@ -341,7 +341,7 @@ export const validateManualFarm = ({
     }
     const value = parseTextNumber(trimmed(field), language);
     if (value === null) fieldErrors[field] = "number";
-    else if (value <= 0) fieldErrors[field] = "positive";
+    else if (!Number.isFinite(value) || value <= 0) fieldErrors[field] = "positive";
     return value;
   };
   const productionQuantity = positiveNumber("productionQuantity");

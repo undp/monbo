@@ -714,6 +714,16 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
     expect(data[0].productionQuantity).toBe("1.200");
   });
 
+  it("marks a negative area of a feature as out of range, and not a zero", async () => {
+    const negative = await toRows([feature({ ...COMPLETE, area: -3 })]);
+    const zero = await toRows([feature({ ...COMPLETE, area: 0 })]);
+
+    expect(negative.errorMessages).toEqual([
+      "«area / AREA_HA» (-3) en el elemento 1 debe ser un número positivo y finito.",
+    ]);
+    expect(zero.errorMessages).toEqual([]);
+  });
+
   it("rejects an area of 2.500", async () => {
     const { data, errorMessages } = await toRows([
       feature({ ...COMPLETE, area: "2.500" }),
