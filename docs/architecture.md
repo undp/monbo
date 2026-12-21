@@ -447,6 +447,18 @@ code with `satisfies Record<ParseRefusal["code"], true>`, so a code added to the
 the farm by the ID the user wrote; it doesn't mark the row, since most of these
 problems are already caught per row by the readers.
 
+The `params` reach the text through i18next's `replace` option, never spread as
+options of `t`: a param named like one of i18next's own options (`lng`, `ns`,
+`context`, `defaultValue`) would be taken as that option. Only `count` is passed as
+an option too, for the plural form. The API names the coordinates of
+`coordinates_out_of_range` `lng` and `lat`, so the web renames them `longitude` and
+`latitude`, the placeholders of `common:parseRefusals:coordinates_out_of_range`
+(`PLACEHOLDER_NAME` in `utils/parseRefusalMessage.ts`). Until December 2026 the
+params were spread: i18next read the numeric `lng` as the language, threw, and the
+page stayed on «Cargando los datos». `parseRefusalMessage` never throws: if the
+translation fails, it logs the error and shows the generic notice, so the page always
+leaves its loading state.
+
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is
 in `apps/web/src/content/documentation/{es,en}/upload.md`: update it whenever the
