@@ -125,7 +125,7 @@ On a phone (a page under 600 px wide) drawing on the map SHALL come first and th
 
 Each method SHALL show an icon, its title and when to use it. One method SHALL be selected at a time: until the user chooses one, the first one shown, which is the Excel template, or drawing on the map on a phone. A method the user chose SHALL stay selected when the page's width changes. The methods not selected SHALL look active, not disabled: a white background, a neutral border and their usual icon and text colors; the selected one SHALL have a blue border, a blue tint and a check; choosing another one SHALL NOT drop what is already listed. The methods SHALL NOT be numbered, since they are alternatives and not steps; a line under the section's title SHALL say that one is chosen and several can be used. Methods 2 and 3 SHALL name their input the same way ("geo file") and list the geo file extensions in the same order.
 
-A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N válidas" ("V of N valid") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
+A method whose farms are in the list SHALL show a pill with how many it loaded. A file with any error uploads none of its farms, so the pill SHALL count as valid only the farms of the method's sources that can be uploaded: when they all can, it SHALL read "N cargadas" ("N loaded") in the success colour; when a source of that method can't be uploaded, it SHALL read "V de N cargadas" ("V of N loaded") in the warning colour, where N counts every listed farm of the method and V only those of its uploadable sources. The Spanish pill SHALL be feminine, after "parcela".
 
 Under the methods, a "how to" panel SHALL show the selected method's steps (at most 3), its downloads and its own upload control:
 - method 1: a drop zone for Excel files;
@@ -150,12 +150,12 @@ A drop zone SHALL reject a file of another kind with a message naming, by its ti
 #### Scenario: A rejected file on its method
 
 - **WHEN** the list has, from method 1, an Excel of 5 farms one of which has an error
-- **THEN** "Plantilla Excel" shows "0 de 5 válidas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
+- **THEN** "Plantilla Excel" shows "0 de 5 cargadas" in the warning colour, and the list's summary reads "0 parcelas · 1 fuente con problemas"
 
 #### Scenario: A rejected file next to a valid one
 
 - **WHEN** the list has, from method 1, an Excel of 3 valid farms and an Excel of 5 farms with an error
-- **THEN** "Plantilla Excel" shows "3 de 8 válidas" in the warning colour
+- **THEN** "Plantilla Excel" shows "3 de 8 cargadas" in the warning colour
 
 #### Scenario: No digits on stage 1
 
@@ -597,7 +597,7 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list SHALL show its state in the Estado column: "Válida" ("Valid") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Válida". The Spanish states SHALL be feminine, after "parcela".
+Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada". The Spanish states SHALL be feminine, after "parcela".
 
 A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
 
@@ -614,12 +614,17 @@ A row with problems of its own SHALL also show an icon in its ID cell: the warni
 #### Scenario: After deleting a row
 
 - **WHEN** the user deletes the second farm of that Excel
-- **THEN** the other two rows read "Válida", with no icon and no tint
+- **THEN** the other two rows read "Cargada", with no icon and no tint
 
 #### Scenario: A valid file and a drawn farm
 
 - **WHEN** the list has a valid Excel and a drawn farm
-- **THEN** every row reads "Válida"
+- **THEN** every row reads "Cargada"
+
+#### Scenario: The loaded state doesn't claim a validation
+
+- **WHEN** the page is in Spanish and a row's file can be uploaded
+- **THEN** its state reads "Cargada" in the green of good states, never "Válida", because the polygons haven't been validated yet
 
 ### Requirement: The upload page's footer shows from the empty list
 
@@ -730,7 +735,7 @@ The Excel reader of methods 1 and 3 SHALL take the selected country's upload fie
 
 A required column missing from the file SHALL be one error of the file that names the column in the page's language, as the current template prints it, and asks to download the updated template; it SHALL NOT also be reported on each row. An Excel without any coordinates on method 1 SHALL instead be left out of the list with the offer to use it in method 3 (see "An Excel without coordinates offers method 3"), not with a missing column per row.
 
-A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page locale's number format; a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
+A custom value SHALL be checked as `POST /farms/parse` checks it, and each problem SHALL be an error of its row that names the field's label and the row: a required field left empty; a `number` that is neither a number cell nor text in the page language's number format (see "Text numbers follow the page language"); a `date` that isn't `dd/mm/aaaa` or `aaaa-mm-dd` or doesn't exist; a `link` that isn't an `http` or `https` URL with a host; a `text` longer than 500 characters once trimmed, or any value longer than 2048. A date cell SHALL be sent as `yyyy-mm-dd`, and a number cell of a `text` or `link` field as its text.
 
 With the default configuration, a file SHALL be read exactly as before per-country fields.
 
@@ -787,48 +792,7 @@ With the default configuration, a file SHALL be read exactly as before per-count
 #### Scenario: A custom number in the wrong format
 
 - **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
-- **THEN** that row has an error naming the field and the row
-
-### Requirement: Ambiguous text numbers are rejected
-
-A number written as text with a single separator, `.` or `,`, followed by exactly three digits, after one to three digits that don't start with 0 (`"1.200"`, `"12,500"`, `"-3.400"`), SHALL be ambiguous: it can be a thousands separator or a decimal one. In the production quantity, the area and each custom `number` field, an ambiguous value SHALL NOT be converted to a number nor sent as a value: it SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and asking to write the number without a thousands separator. A source with such an error SHALL NOT be uploadable.
-
-A number cell of an Excel and a number of a geo file's attributes SHALL never be ambiguous. Text with no separator, with a separator followed by other than three digits (`"1200.5"`, `"1.5"`), with a leading group of `0` (`"0.500"`) or with two kinds of separator (`"1.200,5"`, `"1,200.5"`) SHALL be read as before.
-
-#### Scenario: A GeoJSON with an ambiguous quantity
-
-- **WHEN** the user drops a GeoJSON whose first feature has `"productionQuantity": "1.200"`
-- **THEN** that row shows the error icon, its message names the production quantity, the value `1.200` and the feature and asks to write the number without a thousands separator, and the file can't be uploaded
-
-#### Scenario: A plain decimal in a GeoJSON
-
-- **WHEN** a feature has `"productionQuantity": "1200.5"`
-- **THEN** its farm is sent with the production quantity 1200.5, in Spanish and in English
-
-#### Scenario: A comma in a Shapefile
-
-- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,200"` as text, and the page is in Spanish
-- **THEN** that feature has the ambiguous-number error instead of being read as 1.2
-
-#### Scenario: A custom number in a geo file
-
-- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2.500"`
-- **THEN** that feature has the ambiguous-number error naming the field's label, and its farm has no `peso` attribute
-
-#### Scenario: A text cell in an Excel
-
-- **WHEN** the page is in English and row 4 of an Excel has the text `"1.200"` in "Production quantity"
-- **THEN** the source shows an error naming "Production quantity", the value and row 4, and can't be uploaded
-
-#### Scenario: A number cell in an Excel
-
-- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
-- **THEN** its farm is sent with the production quantity 1200 and no error
-
-#### Scenario: The area
-
-- **WHEN** a point's feature has `"area": "2.500"`
-- **THEN** that feature has the ambiguous-number error naming the area
+- **THEN** that row has an error naming the field, the value and the row, and saying that in English decimals are written with a point
 
 ### Requirement: The Excel examples are generated from the country's fields
 
@@ -996,20 +960,6 @@ When a geo file names the same attribute with different case or spacing in diffe
 - **WHEN** the import answers a feature with `CERTIFICAC` `RFA-G-103` followed by `certificac` null
 - **THEN** that farm has `attributes` `{"certificac": "RFA-G-103"}`
 
-### Requirement: A geo file's mixed column keeps the ambiguity check
-
-An ambiguous text number in a GeoJSON column whose other features hold numbers SHALL be rejected as any other ambiguous text number (see "Ambiguous text numbers are rejected"): the upload SHALL NOT read it as a decimal.
-
-#### Scenario: The review's file 07
-
-- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1500`, and one, `QA-G-202`, has `"productionQuantity": "1.200"`
-- **THEN** the row of `QA-G-202` shows the ambiguous-number error naming the production quantity and the value `1.200`, the file can't be uploaded, and the other farms have the production quantity 1500
-
-#### Scenario: A number with three decimals in a mixed column is read as text
-
-- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1.234` as a JSON number, and one has `"productionQuantity": "2.5"` as text
-- **THEN** the import answers `1.234` as the text "1.234", because GDAL keeps no difference between a number and a text in a mixed column, and the upload rejects it as an ambiguous number even though the file wrote a number
-
 ### Requirement: The Spanish interface calls the unit a "parcela"
 
 Every Spanish interface string SHALL call the unit of analysis "parcela" (plural "parcelas"),
@@ -1072,7 +1022,7 @@ it SHALL select it. Selecting a method SHALL NOT drop anything already listed.
 
 When the files dropped on a method's drop zone have been read and at least one of them was listed, the step SHALL do two things:
 
-- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N válidas" ("V of N valid") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
+- **Summarize the drop in that method's drop zone**, under its call to action: the file's name, or "N archivos" ("N files") for several, then " · " and the farms they listed ("5 parcelas", with a check) when they can all be uploaded, or "V de N cargadas" ("V of N loaded") in the warning colour when one of them can't. Method 3 SHALL show the line under its two drop zones. The line SHALL go away when none of those files is in the list any more, and SHALL be replaced by the next drop's. It SHALL show only on the method the files were dropped on.
 - **Scroll the page to the block of the first file the drop listed**, smoothly, or without animation when the user's system asks for reduced motion. The block SHALL end up below the application header, not under it.
 
 A file that isn't listed (an Excel without coordinates on method 1) SHALL be left out of the line and SHALL NOT be scrolled to; method 1 shows it on its own line under the drop zone (see "An Excel without coordinates offers method 3"). Opening the page with a list that is already there SHALL NOT scroll it.
@@ -1085,7 +1035,7 @@ A file that isn't listed (an Excel without coordinates on method 1) SHALL be lef
 #### Scenario: A rejected file
 
 - **WHEN** the dropped Excel has 5 farms, one of which has an error
-- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 válidas" in the warning colour
+- **THEN** the drop zone reads "03_fincas.xlsx · 0 de 5 cargadas" in the warning colour
 
 #### Scenario: Several files
 
@@ -1243,4 +1193,157 @@ geometries and still let the user change or remove the Excel.
 
 - **WHEN** the user drops the template with its header rows and no farm
 - **THEN** it isn't reported as empty nor as unreadable
+
+### Requirement: The template shows how to write numbers
+
+The upload template's example row (row 3) SHALL say, in the template's language, how decimals are written, above the example value, in the production quantity and the area: in Spanish `Decimales con coma`, then `48,5` and `5,57`; in English `Decimal point`, then `48.5` and `5.57`. A custom `number` field without its own example SHALL have the hint `Número (decimales con coma: 1,5)` / `Number (decimal point: 1.5)`. The example row SHALL stay dropped by position (see "The Excel's example row is dropped by position").
+
+#### Scenario: The Spanish template
+
+- **WHEN** the user downloads the Spanish template for method 1
+- **THEN** row 3 shows "Decimales con coma" and `48,5` under "Cantidad producción", and "Decimales con coma" and `5,57` under "Superficie [hectáreas]"
+
+#### Scenario: The English template
+
+- **WHEN** the user downloads the English template for method 1
+- **THEN** row 3 shows "Decimal point" and `48.5` under "Production quantity", and "Decimal point" and `5.57` under the area
+
+#### Scenario: A custom number field
+
+- **WHEN** CO has the custom `number` field `peso` without an example and its Spanish template is generated
+- **THEN** row 3 of that column shows "Número (decimales con coma: 1,5)"
+
+#### Scenario: The example row is not data
+
+- **WHEN** the user uploads the template with its example row untouched and one farm in row 4
+- **THEN** only the farm of row 4 is read, with no error from row 3
+
+### Requirement: Ambiguous text numbers are rejected
+
+A number written as text with a single separator, `.` or `,`, followed by exactly three digits, after one to three digits that don't start with 0 (`"1.200"`, `"12,500"`, `"-3.400"`), SHALL be ambiguous: it can be a thousands separator or a decimal one. In the production quantity, the area and each custom `number` field, an ambiguous value SHALL NOT be converted to a number nor sent as a value: it SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3), naming the field, the value and the row or feature, and asking to write the number without a thousands separator. A source with such an error SHALL NOT be uploadable.
+
+A number cell of an Excel and a number of a geo file's attributes SHALL never be ambiguous. Text with no separator, with a separator followed by other than three digits (`"1200.5"`, `"1.5"`), with a leading group of `0` (`"0.500"`) or with two kinds of separator (`"1.200,5"`, `"1,200.5"`) SHALL be read as before.
+
+#### Scenario: A GeoJSON with an ambiguous quantity
+
+- **WHEN** the user drops a GeoJSON whose first feature has `"productionQuantity": "1.200"`
+- **THEN** that row shows the error icon, its message names the production quantity, the value `1.200` and the feature and asks to write the number without a thousands separator, and the file can't be uploaded
+
+#### Scenario: A plain decimal in a GeoJSON
+
+- **WHEN** a feature has `"productionQuantity": "1200.5"`
+- **THEN** its farm is sent with the production quantity 1200.5, in Spanish and in English
+
+#### Scenario: A comma in a Shapefile
+
+- **WHEN** a Shapefile's feature has `CANTIDAD` `"1,200"` as text, and the page is in Spanish
+- **THEN** that feature has the ambiguous-number error instead of being read as 1.2
+
+#### Scenario: A custom number in a geo file
+
+- **WHEN** CO has the `number` custom field `peso` and a feature has `peso` `"2.500"`
+- **THEN** that feature has the ambiguous-number error naming the field's label, and its farm has no `peso` attribute
+
+#### Scenario: A text cell in an Excel
+
+- **WHEN** the page is in English and row 4 of an Excel has the text `"1.200"` in "Production quantity"
+- **THEN** the source shows an error naming "Production quantity", the value and row 4, and can't be uploaded
+
+#### Scenario: A number cell in an Excel
+
+- **WHEN** row 4 has the number cell 1200 in "Cantidad producción"
+- **THEN** its farm is sent with the production quantity 1200 and no error
+
+#### Scenario: The area
+
+- **WHEN** a point's feature has `"area": "2.500"`
+- **THEN** that feature has the ambiguous-number error naming the area
+
+### Requirement: A geo file's mixed column keeps the ambiguity check
+
+An ambiguous text number in a GeoJSON column whose other features hold numbers SHALL be rejected as any other ambiguous text number (see "Ambiguous text numbers are rejected"): the upload SHALL NOT read it as a decimal.
+
+#### Scenario: The review's file 07
+
+- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1500`, and one, `QA-G-202`, has `"productionQuantity": "1.200"`
+- **THEN** the row of `QA-G-202` shows the ambiguous-number error naming the production quantity and the value `1.200`, the file can't be uploaded, and the other farms have the production quantity 1500
+
+#### Scenario: A number with three decimals in a mixed column is read as text
+
+- **WHEN** the user drops a GeoJSON whose features have `"productionQuantity": 1.234` as a JSON number, and one has `"productionQuantity": "2.5"` as text
+- **THEN** the import answers `1.234` as the text "1.234", because GDAL keeps no difference between a number and a text in a mixed column, and the upload rejects it as an ambiguous number even though the file wrote a number
+
+### Requirement: Text numbers follow the page language
+
+The upload readers SHALL read a number written as text in the page language's format, the one `POST /farms/parse` reads for the `locale` the web sends (see `upload-fields`, "Text numbers follow the request's locale"): in Spanish a comma for decimals and an optional point between thousands (`3,50`, `1.234,5`); in English a point for decimals and an optional comma between thousands (`3.50`, `1,234.5`). A number cell of an Excel, a number of a geo file's attributes, and a geo file's plain decimal (`1200.5`, see "Ambiguous text numbers are rejected") SHALL be read as they are.
+
+In the production quantity, the area and each custom `number` field, a text value that is not ambiguous and is not in the page language's format SHALL be an error of its row in the Excel reader (methods 1 and 3) and of its feature in a geo file (methods 2 and 3). The error SHALL name the field, the value and the row or feature, and SHALL say why: in Spanish, that decimals are written with a comma and thousands, optionally, with a point (`1.234,5`); in English, that decimals are written with a point and thousands, optionally, with a comma (`1,234.5`). A source with such an error SHALL NOT be uploadable.
+
+#### Scenario: The reported Excel
+
+- **WHEN** the page is in Spanish and row 5 of an Excel has the text `"3.50"` in "Superficie [hectáreas]"
+- **THEN** the source shows an error naming "Superficie [hectáreas]", the value `3.50` and row 5, saying that in Spanish decimals are written with a comma, and can't be uploaded
+
+#### Scenario: A decimal comma in Spanish
+
+- **WHEN** the page is in Spanish and row 5 has the text `"3,50"` in "Superficie [hectáreas]"
+- **THEN** that row has no error and its farm is sent with the area `"3,50"`
+
+#### Scenario: A decimal comma in English
+
+- **WHEN** the page is in English and row 5 has the text `"3,50"` in the area
+- **THEN** the source shows an error naming the area, the value `3,50` and row 5, saying that in English decimals are written with a point
+
+#### Scenario: A custom number in a geo file
+
+- **WHEN** CO has the `number` custom field `peso`, the page is in English, and a feature has `peso` `"2,5"`
+- **THEN** that feature has the error naming the field's label and the value, saying that decimals are written with a point, and its farm has no `peso` attribute
+
+### Requirement: A refused upload says which farm failed and why
+
+When `POST /farms/parse` refuses the farms with a coded refusal (see `upload-fields`, "Coded refusals of the parse route"), the upload page (the polygons validation and the territorial analysis) SHALL show, in its error notice, a message in the page's language for that code, built from its params: it SHALL name the farm by its ID when the refusal is about one farm, and say what to fix. The English `message` SHALL NOT be shown. Any other failure (no answer, a 5xx, a 422, or a body that isn't a coded refusal) SHALL keep the message "No se pudieron procesar los datos de las parcelas" / its English counterpart. Every code of the API SHALL have a message in Spanish and in English. Building the message SHALL NOT fail: if the translation throws, the notice SHALL be the generic message, so the page always leaves its loading state.
+
+#### Scenario: The reported open ring
+
+- **WHEN** the page is in Spanish and the API refuses with `open_ring` for `OPEN-RING-01`
+- **THEN** the notice says "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera."
+
+#### Scenario: A number in Spanish
+
+- **WHEN** the page is in Spanish and the API refuses with `invalid_area` for `F02` and the value `3.50`
+- **THEN** the notice names `F02` and `3.50` and says that in Spanish decimals are written with a comma
+
+#### Scenario: A number in English
+
+- **WHEN** the page is in English and the API refuses with `invalid_area` for `F02` and the value `3,50`
+- **THEN** the notice names `F02` and `3,50` and says that in English decimals are written with a point
+
+#### Scenario: Coordinates out of range
+
+- **WHEN** the page is in Spanish and the API refuses with `coordinates_out_of_range` for `F-DEMO-02` with longitude `-184.37` and latitude `10.14` as numbers
+- **THEN** the notice names `F-DEMO-02`, `-184.37` and `10.14` and the page leaves its loading state
+
+#### Scenario: No coded refusal
+
+- **WHEN** the request fails without an answer, or with a 500
+- **THEN** the notice says "No se pudieron procesar los datos de las parcelas"
+
+### Requirement: An open polygon ring is an error of its Excel row
+
+In the Excel reader (methods 1 and 3 with coordinates), a farm whose polygon or multipolygon has a ring whose last position differs from its first, in GeoJSON or in WKT, SHALL be an error of its row that says the polygon isn't closed and that its last coordinate must equal the first. The reader SHALL NOT close the ring. A source with such an error SHALL NOT be uploadable. Coordinates that can't be read at all SHALL keep the invalid-coordinates error alone.
+
+#### Scenario: The reported farm
+
+- **WHEN** the page is in Spanish and row 8 of an Excel has GeoJSON Polygon coordinates with 4 positions whose last differs from the first
+- **THEN** the source shows "El polígono de la fila 8 no está cerrado: la última coordenada debe ser igual a la primera." and can't be uploaded
+
+#### Scenario: An open WKT ring
+
+- **WHEN** a row has the WKT `POLYGON ((0 0, 1 0, 1 1, 0 1))`
+- **THEN** that row has the open-polygon error
+
+#### Scenario: A closed ring
+
+- **WHEN** a row's polygon repeats its first position at the end
+- **THEN** that row has no coordinates error
 

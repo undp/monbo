@@ -528,7 +528,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 - a custom field whose effective `required` is true is empty;
 - `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
 - a custom value doesn't match its field's type:
-  - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read); it SHALL be finite;
+  - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read, see "Text numbers follow the request's locale"); it SHALL be finite;
   - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
   - `link`: a string that is an `http` or `https` URL with a host;
   - `text`: a string;
@@ -560,6 +560,11 @@ The value of a deleted key SHALL be dropped from the farm, as a disabled field's
 
 - **WHEN** CO deleted the custom field `certificac` and a farm of CO is sent with `attributes` `{"certificac": "RFA-1"}`
 - **THEN** the API answers 200 and the farm's `attributes` doesn't have `certificac`
+
+#### Scenario: A number with a decimal comma
+
+- **WHEN** CO has the number field `peso`, and a farm `F04` of CO is sent with `locale=en` and `attributes` `{"peso": "1,5"}`
+- **THEN** the API answers 400 and the message names `F04` and `peso`
 
 #### Scenario: A number in the wrong locale
 
@@ -687,4 +692,86 @@ The fixed headers a label SHALL NOT equal (see "Rules shared by the field admin 
 
 - **WHEN** a CO admin relabels a custom field "coordenadas parcela" in Spanish
 - **THEN** the response is 400 `label_fixed_header` naming the field `coordinates` and the name "coordenadas parcela"
+
+### Requirement: Text numbers follow the request's locale
+
+`POST /farms/parse` SHALL read a number sent as text (the production quantity, the area and each custom `number` value) in the format of the request's `locale`, after removing spaces:
+
+- `es`: an optional `-`, digits, optionally grouped by `.` in threes, and an optional `,` followed by digits (`1234,5`, `1.234,5`, `3,50`); the points SHALL be removed and the comma SHALL be the decimal separator;
+- `en`: an optional `-`, digits, optionally grouped by `,` in threes, and an optional `.` followed by digits (`1234.5`, `1,234.5`, `3.50`); the commas SHALL be removed and the point SHALL be the decimal separator.
+
+A JSON number SHALL be taken as it is, in either locale. A text number in any other format SHALL be answered with 400, never 500, with a message that names the data (the production quantity, the area, or the custom field as in "The parse route validates each farm against its country's fields"), quotes the value and says how the request's locale writes decimals: with a comma and an optional point between thousands for `es` (`1.234,5`), with a point and an optional comma between thousands for `en` (`1,234.5`).
+
+#### Scenario: The reported area
+
+- **WHEN** a farm of CO is sent with `locale=es` and `area` `"3.50"`
+- **THEN** the API answers 400 and the message names the area, quotes `3.50` and says that in Spanish decimals are written with a comma
+
+#### Scenario: A decimal comma in Spanish
+
+- **WHEN** a farm is sent with `locale=es` and `area` `"3,50"`
+- **THEN** the API answers 200 and the farm's declared area is 3.5 ha
+
+#### Scenario: Thousands in each locale
+
+- **WHEN** a farm is sent once with `locale=es` and `productionQuantity` `"1.234,5"`, and once with `locale=en` and `"1,234.5"`
+- **THEN** both answers have the production quantity 1234.5
+
+#### Scenario: A decimal point in English
+
+- **WHEN** a farm is sent with `locale=en` and `area` `"3.50"`
+- **THEN** the API answers 200 and the farm's declared area is 3.5 ha
+
+#### Scenario: A JSON number
+
+- **WHEN** a farm is sent with `locale=es` and `productionQuantity` `3.5` as a JSON number
+- **THEN** its production quantity is 3.5
+
+### Requirement: Coded refusals of the parse route
+
+Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "message", "params" }`: `code` names the rule, `message` is an English sentence that names the farm when the refusal is about one, and `params` carries the farm's ID as `farmId` (when the refusal is about one farm) and what the user needs to fix it. Echoed values SHALL be cut to 40 characters. The route SHALL declare this 400 in the OpenAPI. The codes and their params SHALL be:
+
+- `invalid_locale`: `locale`.
+- `duplicate_ids`: `ids` (the repeated IDs, joined with ", ").
+- `too_many_farms_without_id`: `max` (10000).
+- `invalid_production_date`, `invalid_production_date_end`: `farmId`, `value`.
+- `production_end_before_start`: `farmId`, `start`, `end` (as `yyyy-mm-dd`).
+- `invalid_production_quantity`, `invalid_area`, `invalid_country`: `farmId`, `value`.
+- `open_ring`: `farmId`.
+- `coordinates_out_of_range`: `farmId`, `lng`, `lat`.
+- `geometry_type_mismatch`: `farmId`, `declared` (the farm's `geometryType`), `actual` (the coordinates' type).
+- `invalid_coordinates`: `farmId` (coordinates that can't be read for any other reason).
+- `invalid_document_url`: `farmId`, `url`.
+- `field_required`, `field_invalid_number`, `field_invalid_date`, `field_invalid_link`, `field_invalid_text`: `farmId`, `key`, `field` (the field's label in the request's locale).
+- `field_too_long`: `farmId`, `key`, `field`, `max`.
+- `too_many_attributes`: `farmId`, `count`, `max`.
+- `unknown_attribute`: `farmId`, `key`.
+- `polygon_generation_error`: `farmId`.
+
+The route SHALL keep refusing exactly what it refused before, at the first problem, in the same order. A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
+
+#### Scenario: The reported open ring
+
+- **WHEN** a farm `OPEN-RING-01` is sent with the GeoJSON coordinates `[[[-74.0801, 4.6101], [-74.0795, 4.6096], [-74.0798, 4.6091], [-74.0806, 4.6094]]]`
+- **THEN** the API answers 400 with `detail.code` `open_ring`, `detail.params.farmId` `OPEN-RING-01`, and a `detail.message` that names `OPEN-RING-01`
+
+#### Scenario: A number that isn't one
+
+- **WHEN** a farm `F02` is sent with `locale=es` and `area` `"3.50"`
+- **THEN** the API answers 400 with the code `invalid_area` and params `{"farmId": "F02", "value": "3.50"}`
+
+#### Scenario: A required custom field
+
+- **WHEN** CO requires the custom field `lote` labelled "Lote", and a farm `F03` of CO is sent with `locale=es` and no `lote`
+- **THEN** the API answers 400 with the code `field_required` and params `{"farmId": "F03", "key": "lote", "field": "Lote"}`
+
+#### Scenario: Repeated IDs
+
+- **WHEN** two farms are sent with the ID `F04`
+- **THEN** the API answers 400 with the code `duplicate_ids` and `params.ids` `F04`
+
+#### Scenario: Coordinates out of range
+
+- **WHEN** a farm `F05` is sent with the WKT `POINT (200 10)`
+- **THEN** the API answers 400 with the code `coordinates_out_of_range`, `params.farmId` `F05` and `params.lng` 200
 

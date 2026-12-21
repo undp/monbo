@@ -160,6 +160,51 @@ class ImportIssue(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+ParseRefusalCode = Literal[
+    "invalid_locale",
+    "duplicate_ids",
+    "too_many_farms_without_id",
+    "invalid_production_date",
+    "invalid_production_date_end",
+    "production_end_before_start",
+    "invalid_production_quantity",
+    "invalid_area",
+    "invalid_country",
+    "open_ring",
+    "coordinates_out_of_range",
+    "geometry_type_mismatch",
+    "invalid_coordinates",
+    "invalid_document_url",
+    "field_required",
+    "field_invalid_number",
+    "field_invalid_date",
+    "field_invalid_link",
+    "field_invalid_text",
+    "field_too_long",
+    "too_many_attributes",
+    "unknown_attribute",
+    "polygon_generation_error",
+]
+
+
+class ParseRefusal(BaseModel):
+    """Why `/farms/parse` refused a batch. The web translates it by `code` (with
+    `params`); `message` is the English fallback."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    code: ParseRefusalCode
+    message: str
+    params: dict[str, str | int | float] = Field(default_factory=dict)
+
+
+class ParseRefusalResponse(BaseModel):
+    """Body of a refused parse: the first problem of the batch."""
+
+    detail: ParseRefusal
+
+
 class ImportedFeature(BaseModel):
     """One feature of an imported geo file, with its geometry as WKT so it can be
     sent unchanged to `/farms/parse`. Geometry fields are null when the feature has

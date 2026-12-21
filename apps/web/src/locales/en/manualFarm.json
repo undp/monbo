@@ -107,7 +107,7 @@
   },
   "fieldErrors": {
     "required": "Mandatory",
-    "number": "Enter a number, e.g. 1,200.5",
+    "number": "Write decimals with a point, e.g. 1200.5",
     "positive": "Must be greater than 0",
     "url": "Enter a link starting with http:// or https://",
     "beforeStart": "Can't be before the start date",

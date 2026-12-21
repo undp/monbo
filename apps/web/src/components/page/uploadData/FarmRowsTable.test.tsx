@@ -47,8 +47,8 @@ const manual = (): ManualSource => ({
   row: row("M01"),
 });
 
-const renderTable = async (sources: UploadSource[]) => {
-  const i18n = await createTestI18n("es");
+const renderTable = async (sources: UploadSource[], language: "es" | "en" = "es") => {
+  const i18n = await createTestI18n(language);
   render(
     <I18nextProvider i18n={i18n}>
       <FarmRowsTable label="Parcelas" sources={sources} onRemoveRow={vi.fn()} onEdit={vi.fn()} />
@@ -82,6 +82,18 @@ describe("FarmRowsTable's row problems", () => {
 
     expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
   });
+
+  it("draws the loaded state in the green of FLOW_COLORS.ok, in both languages", async () => {
+    await renderTable([manual()]);
+    expect(getComputedStyle(within(rowOf("M01")).getByText("Cargada")).color).toBe(
+      "rgb(30, 122, 69)"
+    );
+  });
+
+  it("reads Loaded in English", async () => {
+    await renderTable([manual()], "en");
+    expect(within(rowOf("M01")).getByText("Loaded")).toBeTruthy();
+  });
 });
 
 describe("FarmRowsTable's row state", () => {
@@ -101,10 +113,10 @@ describe("FarmRowsTable's row state", () => {
     });
   });
 
-  it("shows a valid source's rows as valid, untinted and in the ink colour", async () => {
+  it("shows a source's rows without error as loaded, untinted and in the ink colour", async () => {
     await renderTable([manual()]);
 
-    expect(within(rowOf("M01")).getByText("Válida")).toBeTruthy();
+    expect(within(rowOf("M01")).getByText("Cargada")).toBeTruthy();
     expect(getComputedStyle(rowOf("M01")).backgroundColor).not.toBe("rgb(253, 236, 235)");
     expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
   });

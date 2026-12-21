@@ -126,6 +126,20 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     expect(examples[at + 1]).toBe(locale === "es" ? "Texto" : "Text");
   });
 
+  it("hints how to write a custom number field without an example", async () => {
+    const { columns, examples } = await build(
+      withCustom(rfa({ id: "peso", type: "number" } as Partial<UploadField>)),
+      "coordinates",
+      locale
+    );
+    const at = columns.findIndex((column) => column.key === "peso");
+    expect(examples[at]).toBe(
+      locale === "es"
+        ? "Número (decimales con coma: 1,5)"
+        : "Number (decimal point: 1.5)"
+    );
+  });
+
   it("uses a custom field's example when it has one", async () => {
     const { columns, examples } = await build(
       withCustom(rfa({ example: { es: "Sí", en: "Yes" } } as Partial<UploadField>)),

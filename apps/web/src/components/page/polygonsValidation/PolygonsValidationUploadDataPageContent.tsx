@@ -28,6 +28,7 @@ import {
   manualValidationsOf,
   reconcileManualValidations,
 } from "@/utils/validationResults";
+import { parseRefusalMessage } from "@/utils/parseRefusalMessage";
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -190,7 +191,7 @@ export function PolygonsValidationUploadDataPageContent() {
       } catch (error) {
         console.error(error);
         openSnackbar({
-          message: t("common:snackbarAlerts:parsingFarmsDataError"),
+          message: parseRefusalMessage(error, t),
           type: "error",
         });
         setLoading(false);

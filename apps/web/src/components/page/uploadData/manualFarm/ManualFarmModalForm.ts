@@ -10,6 +10,7 @@ import type {
 } from "@/interfaces/UploadField";
 import {
   isHttpUrl,
+  parseTextNumber,
   readCustomValue,
   TEXT_MAX_LENGTH,
   VALUE_MAX_LENGTH,
@@ -244,23 +245,6 @@ export const emptyValues = (): ManualFarmValues => ({
   attributes: {},
 });
 
-/**
- * A number as users write it, with the API's rules (utils/numbers.py): in Spanish
- * "1.234,5" or "1234,5", in English "1,234.5" or "1234.5". Null if it isn't one.
- */
-export const parseLocaleNumber = (
-  value: string,
-  language: string
-): number | null => {
-  const text = value.replace(/\s/g, "");
-  if (language === "es") {
-    if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(text)) return null;
-    return Number(text.replace(/\./g, "").replace(",", "."));
-  }
-  if (!/^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/.test(text)) return null;
-  return Number(text.replace(/,/g, ""));
-};
-
 const formatLocaleNumber = (value: number, language: string) =>
   language === "es" ? String(value).replace(".", ",") : String(value);
 
@@ -355,7 +339,7 @@ export const validateManualFarm = ({
       fieldErrors[field] = "required";
       return null;
     }
-    const value = parseLocaleNumber(trimmed(field), language);
+    const value = parseTextNumber(trimmed(field), language);
     if (value === null) fieldErrors[field] = "number";
     else if (value <= 0) fieldErrors[field] = "positive";
     return value;
@@ -400,11 +384,12 @@ export const validateManualFarm = ({
       fieldErrors[name] = "tooLong";
     } else if (result.kind === "ambiguous") {
       // Typed in the page's own locale, so "1.200" has one reading here.
-      attributes[field.id] = parseLocaleNumber(typed, language) ?? typed.trim();
+      attributes[field.id] =
+        parseTextNumber(typed, language) ?? typed.trim();
     } else {
       attributes[field.id] =
         field.type === "number"
-          ? (parseLocaleNumber(typed, language) ?? result.value)
+          ? (parseTextNumber(typed, language) ?? result.value)
           : result.value;
     }
   });

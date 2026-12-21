@@ -1,14 +1,15 @@
 import json
+import math
 from typing import Literal
 
 import numpy as np
 import shapely
-from fastapi import HTTPException
 from shapely import wkt
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 
+from app.config.logger import logger
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.models.farms import (
     FarmData,
@@ -26,8 +27,36 @@ from app.utils.polygons import (
     get_point_area_and_radius,
     parts_to_geometry,
 )
+from app.utils.refusals import refuse
 
 GeometryType = Literal["Point", "Polygon", "MultiPolygon"]
+
+
+CoordinatesReason = Literal[
+    "open_ring",
+    "coordinates_out_of_range",
+    "geometry_type_mismatch",
+    "invalid_coordinates",
+]
+
+
+class CoordinatesError(ValueError):
+    """Farm coordinates that can't be used, with the reason and what the user needs
+    to fix them. The message is the English text of the problem."""
+
+    def __init__(
+        self,
+        reason: CoordinatesReason,
+        message: str,
+        params: dict[str, str | float] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.reason: CoordinatesReason = reason
+        self.params: dict[str, str | float] = params or {}
+
+
+def _echo(value: float) -> str | float:
+    return value if math.isfinite(value) else str(value)
 
 
 class FarmDetailsMismatchError(ValueError):
@@ -80,11 +109,14 @@ def parse_farm_coordinates_string(
         # Polygon with one hole
 
     Raises:
-        ValueError: If the coordinates are empty, can't be parsed, aren't a point,
-            polygon or multipolygon, or disagree with ``geometry_type``.
+        CoordinatesError (a ValueError): If the coordinates are empty, can't be
+            parsed, aren't a point, polygon or multipolygon, or disagree with
+            ``geometry_type``; its ``reason`` says which.
     """
     if not farm_coordinates.strip():
-        raise ValueError("Farm coordinates cannot be empty")
+        raise CoordinatesError(
+            "invalid_coordinates", "Farm coordinates cannot be empty"
+        )
 
     try:
         geometry: BaseGeometry
@@ -97,8 +129,15 @@ def parse_farm_coordinates_string(
         geometry = _check_geometry_type(geometry_type, geometry)
         _check_coordinates_in_range(geometry)
         return geometry
+    except CoordinatesError as e:
+        raise CoordinatesError(
+            e.reason, f"Error parsing coordinates: {e}", e.params
+        ) from e
     except Exception as e:
-        raise ValueError(f"Error parsing coordinates: {str(e)}") from e
+        reason: CoordinatesReason = (
+            "open_ring" if "closed linestring" in str(e) else "invalid_coordinates"
+        )
+        raise CoordinatesError(reason, f"Error parsing coordinates: {e}") from e
 
 
 def _check_geometry_type(
@@ -107,9 +146,11 @@ def _check_geometry_type(
     if not isinstance(geometry, (ShapelyPoint, Polygon, MultiPolygon)):
         raise ValueError(f"Unsupported geometry type: {geometry.geom_type}")
     if isinstance(geometry, ShapelyPoint) != (geometry_type == "Point"):
-        raise ValueError(
+        raise CoordinatesError(
+            "geometry_type_mismatch",
             f"Inconsistent geometry type '{geometry_type}' and "
-            f"{geometry.geom_type} coordinates"
+            f"{geometry.geom_type} coordinates",
+            {"declared": geometry_type, "actual": geometry.geom_type},
         )
     return shapely.force_2d(geometry)
 
@@ -126,9 +167,11 @@ def _check_coordinates_in_range(geometry: BaseGeometry) -> None:
     outside = ~((np.abs(lng) <= 180) & (np.abs(lat) <= 90))
     if outside.any():
         bad_lng, bad_lat = coordinates[outside][0]
-        raise ValueError(
+        raise CoordinatesError(
+            "coordinates_out_of_range",
             "Coordinates must be WGS84 degrees, longitude from -180 to 180 and "
-            f"latitude from -90 to 90: got longitude {bad_lng}, latitude {bad_lat}"
+            f"latitude from -90 to 90: got longitude {bad_lng}, latitude {bad_lat}",
+            {"lng": _echo(float(bad_lng)), "lat": _echo(float(bad_lat))},
         )
 
 
@@ -183,9 +226,10 @@ def _geojson_polygon(rings: object) -> Polygon:
             raise ValueError("Each ring in a GeoJSON polygon must be an array")
         positions = [_position(coordinate) for coordinate in ring]
         if positions and positions[0] != positions[-1]:
-            raise ValueError(
+            raise CoordinatesError(
+                "open_ring",
                 "A GeoJSON linear ring must be closed: "
-                "its last position must equal its first"
+                "its last position must equal its first",
             )
         parsed.append(positions)
     exterior, *holes = parsed
@@ -207,7 +251,7 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
 
     Raises:
         HTTPException: If there is an error generating the polygon. Returns a 400
-                      status code with error details.
+                      with the coded refusal `polygon_generation_error`.
     """
     summary: PointSummary | PolygonShapeSummary
     try:
@@ -237,15 +281,12 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
             )
 
     except Exception as e:
-        print(e)
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "id": farm.id,
-                "error": "polygon-generation-error",
-                "message": str(e),
-            },
-        )
+        logger.warning("Polygon generation failed: %s", type(e).__name__)
+        raise refuse(
+            "polygon_generation_error",
+            f"Farm {farm.id}: the polygon could not be generated: {e}",
+            farmId=farm.id,
+        ) from e
 
     return FarmData(
         id=farm.id,

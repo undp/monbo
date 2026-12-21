@@ -246,7 +246,7 @@ shows it (`utils/uploadSources.ts`):
   its file can't be uploaded. A drawn farm is always valid.
 - `rowCounts` gives a set of sources' listed farms and their valid ones (those of the
   uploadable sources). The method cards' pill and the drop summary use it: "5
-  cargadas" in the success colour, or "0 de 5 válidas" in the warning colour when a
+  cargadas" in the success colour, or "0 de 5 cargadas" in the warning colour when a
   file of that method can't be uploaded. The step's summary counts only valid farms.
 - `sourceProblemLines` gives a source's problems in `sourceErrors`' order (the
   file's own first, then its rows' in order), each marked with the template that fixes
@@ -272,7 +272,7 @@ change open none. Only the step's button keeps the old summary: an upload it ref
 
 When a drop has been read, the method's drop zone summarizes it under its call to
 action ("03_fincas.xlsx · 5 parcelas" or "3 archivos · 12 parcelas" with a check, or
-"… · 0 de 5 válidas" in the warning colour), until those files leave the list or the next drop
+"… · 0 de 5 cargadas" in the warning colour), until those files leave the list or the next drop
 replaces it, and the page scrolls to the block of the first file the drop listed
 (`revealElement` in `utils/scroll.ts`: smooth, or a jump under reduced motion; the
 block's scroll margin keeps it clear of the sticky header). Opening the page with a
@@ -281,8 +281,9 @@ list already there neither summarizes nor scrolls. "Quitar todos" asks first, in
 drawn farms); with one it removes it at once.
 
 Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
-Producción, Tipo and Estado ("Válida", "Con error" or "Excluida"); the upload list has
-no origin column, since the block names the file, and neither has the results table. It marks
+Producción, Tipo and Estado ("Cargada", "Con error" or "Excluida"; "Cargada" is a
+`valid` row, not called "Válida" because the farm is only validated in step 3); the
+upload list has no origin column, since the block names the file, and neither has the results table. It marks
 each row that has problems of its own with an icon in its ID cell and a tint: the
 warning icon and background when the row only lacks mandatory data, the error ones
 otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
@@ -363,15 +364,100 @@ use it without pulling them into its worker (`utils/templateHeaders.test.ts` wal
 both import graphs).
 
 `/farms/parse` checks the same two formats again (`validate_production_period` in
-`app/modules/farms/validations.py`) and answers 400, naming the farm, for an invalid
-date or an end before the start. It returns `FarmData.productionPeriod` as
-`{start, end}` days; a single date has `end` equal to `start`, and there is no
-`productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
+`app/modules/farms/validations.py`) and refuses an invalid date or an end before the
+start, naming the farm (`invalid_production_date`, `invalid_production_date_end`,
+`production_end_before_start`; see "When `/farms/parse` refuses" below). It returns
+`FarmData.productionPeriod` as `{start, end}` days; a single date has `end` equal to
+`start`, and there is no `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
 `utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
 The sheet and the summary page also compare `productionPeriod.end` with each temporal
 layer's `periodEnd`, as days read from the text and never through `Date`
 (`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
+
+**Text numbers follow the language.** `/farms/parse?locale=` reads a production
+quantity, an area or a custom `number` sent as text in that locale's format, and the
+web sends the page language: `es` reads `1.234,5` (decimal comma, optional `.`
+between thousands), `en` reads `1,234.5` (decimal point, optional `,`). A JSON number
+is taken as it is. Anything else is refused, and the English `message` ends with the
+locale's rule (`NUMBER_FORMATS` and `NUMBER_FORMAT_HINTS` in `app/utils/numbers.py`).
+The browser's readers check the same formats first (`NUMBER_FORMATS` in
+`utils/fieldValues.ts`, which must stay identical), so a number in the wrong format
+for the page, such as `3.50` in Spanish, is an error of its row or feature before
+anything is sent. Before December 2026 only a custom number was checked there, and a
+core quantity or area in the wrong format came back from the API as the generic
+notice. See "In the template and the Excel reader" in `docs/maps.md` for the reader's
+rules, the ambiguity check (`1.200`) included.
+
+**When `/farms/parse` refuses.** Every 400 of the route answers `detail` as a coded
+refusal, in the shape of the geo import's `ImportIssue` and the field admin's
+`FieldRefusal`: `code` names the rule, `message` is the English sentence (it names the
+farm, and is the fallback for logs and other clients), and `params` carries what the
+user needs to fix it (`ParseRefusal` in `app/models/farms.py`, built by `refuse` in
+`app/utils/refusals.py`; the route declares the 400 as `ParseRefusalResponse`). The
+route stops at the first problem of the batch: the locale and the IDs first, then
+each farm in order (coordinates, area, country, fields, dates, quantity, documents),
+then the polygons.
+An echoed value is cut to 40 characters.
+
+| `code` | Refused when | `params` |
+|---|---|---|
+| `invalid_locale` | `locale` is not `es` or `en` | `locale` |
+| `duplicate_ids` | two farms share an ID | `ids` (joined with ", ") |
+| `too_many_farms_without_id` | more than 10,000 farms need a generated ID | `max` |
+| `invalid_production_date` / `invalid_production_date_end` | the date isn't `yyyy-mm-dd` or `dd/mm/yyyy`, or names no real day | `farmId`, `value` |
+| `production_end_before_start` | the end date is before the start date | `farmId`, `start`, `end` (ISO days) |
+| `invalid_production_quantity` / `invalid_area` | a text number not in the locale's format | `farmId`, `value` |
+| `invalid_country` | not an ISO 3166-1 alpha-2 code | `farmId`, `value` |
+| `open_ring` | a ring's last position differs from its first (WKT or GeoJSON) | `farmId` |
+| `coordinates_out_of_range` | a longitude outside ±180 or a latitude outside ±90 | `farmId`, `lng`, `lat` |
+| `geometry_type_mismatch` | the declared geometry type disagrees with the coordinates | `farmId`, `declared`, `actual` |
+| `invalid_coordinates` | any other unreadable coordinates, empty ones included | `farmId` |
+| `invalid_document_url` | a document link isn't an `http` or `https` URL | `farmId`, `url` |
+| `field_required` | a field the country made required is empty | `farmId`, `key`, `field` (its label in the request's locale) |
+| `field_invalid_number` / `field_invalid_date` / `field_invalid_link` / `field_invalid_text` | a custom value doesn't match its type | `farmId`, `key`, `field` |
+| `field_too_long` | a value is over its cap (500 characters of text, 2048 for any string) | `farmId`, `key`, `field`, `max` |
+| `too_many_attributes` | `attributes` has more than 10 entries | `farmId`, `count`, `max` |
+| `unknown_attribute` | a key that is not, and never was, one of the country's custom fields | `farmId`, `key` |
+| `polygon_generation_error` | the farm's polygon or circle could not be built | `farmId` |
+
+```json
+{"detail": {"code": "invalid_area",
+            "message": "Farm F-001: area must be a valid number: Invalid number format for locale 'es': 3.50. In Spanish, write decimals with a comma and, optionally, a point between thousands (1.234,5)",
+            "params": {"farmId": "F-001", "value": "3.50"}}}
+```
+
+The coordinate reasons come from `CoordinatesError` (a `ValueError` with a `reason`
+and `params`) in `app/utils/farms.py`. An open WKT ring fails inside GEOS, so it is
+recognised by GEOS's "closed linestring" text; a test pins that wording. A failed
+polygon logs a warning with only the exception's type, never the farm's coordinates.
+A 422 (wrong JSON types) keeps FastAPI's shape.
+
+The web reads the refusal in `generateFarmsData` (`api/farms.ts`), which throws a
+`ParseFarmsRequestError` carrying it, and both upload pages show
+`parseRefusalMessage(error, t)` (`utils/parseRefusalMessage.ts`) in the error notice,
+which stays until closed: the key `common:parseRefusals:<code>` with the `params`,
+such as «La superficie de la parcela F-001 (3.50) no es un número válido: en español
+los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).» The
+number texts state the page language's rule, since the page sends its language as the
+locale. A network error, a 5xx, a 422 or a body that isn't a refusal keeps the generic
+«No se pudieron procesar los datos de las parcelas». `PARSE_REFUSAL_CODES` lists every
+code with `satisfies Record<ParseRefusal["code"], true>`, so a code added to the API's
+`ParseRefusalCode` fails `tsc` until it has a text in both locales. The notice names
+the farm by the ID the user wrote; it doesn't mark the row, since most of these
+problems are already caught per row by the readers.
+
+The `params` reach the text through i18next's `replace` option, never spread as
+options of `t`: a param named like one of i18next's own options (`lng`, `ns`,
+`context`, `defaultValue`) would be taken as that option. Only `count` is passed as
+an option too, for the plural form. The API names the coordinates of
+`coordinates_out_of_range` `lng` and `lat`, so the web renames them `longitude` and
+`latitude`, the placeholders of `common:parseRefusals:coordinates_out_of_range`
+(`PLACEHOLDER_NAME` in `utils/parseRefusalMessage.ts`). Until December 2026 the
+params were spread: i18next read the numeric `lng` as the language, threw, and the
+page stayed on «Cargando los datos». `parseRefusalMessage` never throws: if the
+translation fails, it logs the error and shows the generic notice, so the page always
+leaves its loading state.
 
 The user-facing explanation of the four ways, the accepted formats and geometries,
 and a point's area is the documentation page (`/documentation#upload`). Its text is
@@ -425,8 +511,13 @@ an `exterior` ring and its `holes`:
 Uploads accept WKT and GeoJSON coordinates for Polygons and MultiPolygons, with or
 without holes: a farm with holes is parsed and listed, and validation flags it as
 above. Every ring must be closed (its last position equal to its first) in both
-formats; `/farms/parse` rejects an open ring with a 400 "Invalid farm coordinates:
-…". The geometry type is read from the coordinates, so `Polygon` and
+formats; `/farms/parse` refuses an open ring with the code `open_ring` and never
+closes it. The Excel reader (methods 1 and 3) checks it first: a polygon or
+multipolygon whose coordinates are otherwise valid and that has an open ring is an
+error of its row, «El polígono de la fila N no está cerrado: la última coordenada debe
+ser igual a la primera.» (`hasOpenRing` in `utils/excel.ts`,
+`common:parseFileError:openRing`). The WKT check reads only plain numeric positions;
+anything stranger, and a geo file's geometry, is left to the API's refusal. The geometry type is read from the coordinates, so `Polygon` and
 `MultiPolygon` are interchangeable in the template's geometry type column.
 
 `app/utils/polygons.py` is the only crossing between Shapely and the contract:

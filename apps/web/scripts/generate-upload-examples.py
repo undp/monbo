@@ -57,8 +57,8 @@ LANGUAGES = ("es", "en")
 # Every zip member and Excel gets this time, so the files only change with content
 FIXED_TIME = (2026, 11, 1, 0, 0, 0)
 
-# The main template's columns, 1-based: G, H and I place the farm
-FIRST_COORDINATE_COLUMN = 7
+# The main template's columns, 1-based: H, I and J place the farm
+FIRST_COORDINATE_COLUMN = 8
 COORDINATE_COLUMN_COUNT = 3
 FIRST_DATA_ROW = 4
 
@@ -282,6 +282,7 @@ def common_cells(farm: Farm, language: str) -> tuple[list, list]:
         farm.id,
         producer.name,
         datetime.combine(producer.production_date, datetime.min.time()),
+        None,
         producer.quantity,
         UNIT,
         farm.region,

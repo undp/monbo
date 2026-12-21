@@ -94,6 +94,57 @@ describe.each(TIME_ZONES)("a manual farm's production dates in %s", (zone) => {
   });
 });
 
+describe("a manual farm's numbers in the page language", () => {
+  const validate = async (
+    language: "es" | "en",
+    patch: { productionQuantity?: string; area?: string }
+  ) => {
+    const t = (await createTestI18n(language)).getFixedT(language) as TFunction;
+    return validateManualFarm({
+      values: {
+        ...emptyValues(),
+        producerName: "Ana Pérez",
+        productionDate: "2025-01-15",
+        productionQuantity: "100",
+        productionQuantityUnit: "kg",
+        cropType: "Café",
+        area: "1",
+        ...patch,
+      },
+      drawing: { type: "point", center: { lat: 10.1, lng: -84.3 } },
+      t,
+      language,
+    });
+  };
+
+  it("reads a decimal comma as the area in Spanish", async () => {
+    const { row, fieldErrors } = await validate("es", { area: "3,5" });
+    expect(fieldErrors).toEqual({});
+    expect(row!.area).toBe(3.5);
+  });
+
+  it("rejects a decimal point in Spanish, saying decimals take a comma", async () => {
+    const { row, fieldErrors } = await validate("es", { productionQuantity: "3.5" });
+    expect(fieldErrors.productionQuantity).toBe("number");
+    expect(row).toBeNull();
+  });
+
+  it("reads thousands with a comma and decimals with a point in English", async () => {
+    const { row } = await validate("en", { productionQuantity: "1,234.5" });
+    expect(row!.productionQuantity).toBe(1234.5);
+  });
+
+  it("shows a listed point's area in the page language", () => {
+    const row = {
+      geometryType: "Point",
+      area: 2.5,
+      documents: [],
+    } as unknown as FarmRow;
+    expect(rowToValues(row, "es").area).toBe("2,5");
+    expect(rowToValues(row, "en").area).toBe("2.5");
+  });
+});
+
 describe("missingFields", () => {
   it("lists the five mandatory fields, in order, for an empty form", () => {
     expect(missingFields(emptyValues(), false)).toEqual([

@@ -570,7 +570,7 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
 
     expect(ok.data[0].attributes).toEqual({ volumen: 1200.5 });
     expect(bad.rowProblems.map(({ errors }) => errors)).toEqual([
-      ["Valor inválido en «Volumen» (abc) en el elemento 1"],
+      ["«Volumen» (abc) en el elemento 1 no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5)."],
       ["Valor inválido en «Informe» (javascript:alert(1)) en el elemento 2"],
       ["Valor inválido en «Auditoría» (31/02/2024) en el elemento 3"],
     ]);
@@ -778,6 +778,59 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
 
     expect(errorMessages).toEqual([]);
     expect(data[0].productionQuantity).toBe("1.234,5");
+  });
+});
+
+describe("geoFeaturesToFarmRows' numbers in the wrong format for the page", () => {
+  const PESO = makeCustomField({
+    id: "peso",
+    type: "number",
+    label: { es: "Peso", en: "Weight" },
+  });
+  const WITH_PESO: UploadField[] = [...defaultUploadFields, PESO];
+
+  it("rejects a production quantity of 1,234.5 in Spanish, saying decimals take a comma", async () => {
+    const { errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: "1,234.5" })],
+      { language: "es" }
+    );
+
+    expect(errorMessages).toEqual([
+      "«productionQuantity / CANTIDAD» (1,234.5) en el elemento 1 no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
+    ]);
+  });
+
+  it("rejects a Shapefile's CANTIDAD of 3,50 in English, saying decimals take a point", async () => {
+    const { errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "3,50" })],
+      { language: "en" }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("3,50");
+    expect(errorMessages[0]).toContain("in English, decimals are written with a point");
+  });
+
+  it("rejects a custom number of 2,5 in English naming its label", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2,5" })],
+      { fields: WITH_PESO, language: "en" }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("Weight");
+    expect(errorMessages[0]).toContain("is not a valid number");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("reads a custom number of 2,5 in Spanish", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2,5" })],
+      { fields: WITH_PESO, language: "es" }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ peso: "2,5" });
   });
 });
 
