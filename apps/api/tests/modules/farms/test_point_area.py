@@ -52,7 +52,7 @@ def test_point_without_area_is_estimated_as_4_ha() -> None:
     assert polygon["areaEstimated"] is True
 
 
-@pytest.mark.parametrize("area", [None, "", 0, "0", "0.0"])
+@pytest.mark.parametrize("area", [None, "", 0, "0", "0,0"])
 def test_point_with_blank_or_zero_area_is_estimated_as_4_ha(area: Any) -> None:
     polygon = parse_polygon(point(area=area), locale="es")
 

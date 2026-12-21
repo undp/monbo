@@ -507,7 +507,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 
 #### Scenario: Normalized values
 
-- **WHEN** CO has the custom fields `lote` (text), `peso` (number), `cosecha` (date) and `cert` (link), and a farm of CO is sent with `locale=es` and `attributes` `{"lote": " L-204 ", "peso": "1,234.5", "cosecha": "15/03/2024", "cert": "https://example.org/c.pdf"}`
+- **WHEN** CO has the custom fields `lote` (text), `peso` (number), `cosecha` (date) and `cert` (link), and a farm of CO is sent with `locale=es` and `attributes` `{"lote": " L-204 ", "peso": "1.234,5", "cosecha": "15/03/2024", "cert": "https://example.org/c.pdf"}`
 - **THEN** its `FarmData` has `attributes` `{"lote": "L-204", "peso": 1234.5, "cosecha": "2024-03-15", "cert": "https://example.org/c.pdf"}`
 
 #### Scenario: No custom values
@@ -528,7 +528,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 - a custom field whose effective `required` is true is empty;
 - `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
 - a custom value doesn't match its field's type:
-  - `number`: a JSON number, or a string written with a point for decimals and an optional comma between thousands, whatever the request's locale (as the production quantity is read, see "Text numbers are written with a decimal point"); it SHALL be finite;
+  - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read, see "Text numbers follow the request's locale"); it SHALL be finite;
   - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
   - `link`: a string that is an `http` or `https` URL with a host;
   - `text`: a string;
@@ -563,7 +563,7 @@ The value of a deleted key SHALL be dropped from the farm, as a disabled field's
 
 #### Scenario: A number with a decimal comma
 
-- **WHEN** CO has the number field `peso`, and a farm `F04` of CO is sent with `locale=es` and `attributes` `{"peso": "1.234,5"}`
+- **WHEN** CO has the number field `peso`, and a farm `F04` of CO is sent with `locale=en` and `attributes` `{"peso": "1,5"}`
 - **THEN** the API answers 400 and the message names `F04` and `peso`
 
 #### Scenario: A number in the wrong locale
@@ -693,29 +693,37 @@ The fixed headers a label SHALL NOT equal (see "Rules shared by the field admin 
 - **WHEN** a CO admin relabels a custom field "coordenadas parcela" in Spanish
 - **THEN** the response is 400 `label_fixed_header` naming the field `coordinates` and the name "coordenadas parcela"
 
-### Requirement: Text numbers are written with a decimal point
+### Requirement: Text numbers follow the request's locale
 
-`POST /farms/parse` SHALL read a number sent as text (the production quantity, the area and each custom `number` value) with one format in every locale: after removing spaces, an optional `-`, digits, optionally grouped by `,` in threes, and an optional `.` followed by digits (`1234.5`, `1,234.5`, `3.50`, `-2.5`). A comma SHALL only separate thousands and SHALL be removed; a point SHALL be the decimal separator. `1.200` SHALL be read as 1.2 and `1,200` as 1200. A JSON number SHALL be taken as it is.
+`POST /farms/parse` SHALL read a number sent as text (the production quantity, the area and each custom `number` value) in the format of the request's `locale`, after removing spaces:
 
-A text number in any other format (`3,50`, `1.234,5`, `1,23`, `abc`) SHALL be answered with 400, never 500, with a message that names the data (the production quantity, the area, or the custom field as in "The parse route validates each farm against its country's fields"), quotes the value and says to write decimals with a point and, optionally, a comma between thousands. The `locale` query parameter SHALL only choose the language of the field labels in messages.
+- `es`: an optional `-`, digits, optionally grouped by `.` in threes, and an optional `,` followed by digits (`1234,5`, `1.234,5`, `3,50`); the points SHALL be removed and the comma SHALL be the decimal separator;
+- `en`: an optional `-`, digits, optionally grouped by `,` in threes, and an optional `.` followed by digits (`1234.5`, `1,234.5`, `3.50`); the commas SHALL be removed and the point SHALL be the decimal separator.
+
+A JSON number SHALL be taken as it is, in either locale. A text number in any other format SHALL be answered with 400, never 500, with a message that names the data (the production quantity, the area, or the custom field as in "The parse route validates each farm against its country's fields"), quotes the value and says how the request's locale writes decimals: with a comma and an optional point between thousands for `es` (`1.234,5`), with a point and an optional comma between thousands for `en` (`1,234.5`).
 
 #### Scenario: The reported area
 
 - **WHEN** a farm of CO is sent with `locale=es` and `area` `"3.50"`
-- **THEN** the API answers 200 and the farm's declared area is 3.5 ha
+- **THEN** the API answers 400 and the message names the area, quotes `3.50` and says that in Spanish decimals are written with a comma
 
-#### Scenario: Thousands with a comma in both languages
-
-- **WHEN** a farm is sent with `productionQuantity` `"1,234.5"`, once with `locale=es` and once with `locale=en`
-- **THEN** both answers have the production quantity 1234.5
-
-#### Scenario: A point followed by three digits
-
-- **WHEN** a farm is sent with `locale=es` and `productionQuantity` `"1.200"`
-- **THEN** its production quantity is 1.2
-
-#### Scenario: A decimal comma
+#### Scenario: A decimal comma in Spanish
 
 - **WHEN** a farm is sent with `locale=es` and `area` `"3,50"`
-- **THEN** the API answers 400 and the message names the area, quotes `3,50` and says to write decimals with a point
+- **THEN** the API answers 200 and the farm's declared area is 3.5 ha
+
+#### Scenario: Thousands in each locale
+
+- **WHEN** a farm is sent once with `locale=es` and `productionQuantity` `"1.234,5"`, and once with `locale=en` and `"1,234.5"`
+- **THEN** both answers have the production quantity 1234.5
+
+#### Scenario: A decimal point in English
+
+- **WHEN** a farm is sent with `locale=en` and `area` `"3.50"`
+- **THEN** the API answers 200 and the farm's declared area is 3.5 ha
+
+#### Scenario: A JSON number
+
+- **WHEN** a farm is sent with `locale=es` and `productionQuantity` `3.5` as a JSON number
+- **THEN** its production quantity is 3.5
 

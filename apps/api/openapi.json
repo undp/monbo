@@ -5485,17 +5485,17 @@
     },
     "/farms/parse": {
       "post": {
-        "description": "Endpoint to parse farm data and generate polygon information.\n\nArgs:\n    body (list[InputFarmData]): List of unprocessed farm data. Each farm may\n        carry its `origin` (the upload method and file name), echoed back as\n        is and never stored\n    locale (str): Language of the field labels in error messages, either 'en'\n        or 'es'. Defaults to 'en'\n\nReturns:\n    list[FarmData]: List of processed farm data with polygon information\n\nRaises:\n    HTTPException: If there is an error in:\n        - Parsing farm coordinates\n        - Generating polygons\n        - Invalid locale format\n        - Invalid number formats (text numbers use a decimal point in every\n          locale)\n        - Invalid country codes\n        - Invalid document URLs\n        - Duplicate farm IDs (if IDs are provided)\n\nThe endpoint performs the following steps:\n1. Validates the locale and farm data inputs\n2. Parses and validates all numeric values, with a decimal point\n3. Validates country codes, coordinates format, and document URLs\n4. Generates polygon information based on the parsed coordinates\n5. Auto-generates IDs if needed:\n   - If all farms are missing IDs, sequential numbers are assigned\n   - If some farms have IDs, IDs matching the existing pattern are generated for\n   those missing IDs\n   - If all farms have IDs, no changes are made\n\nEach farm data includes:\n- Basic information such as id, producer, crop type, production details, etc.\n- Polygon type (either \"polygon\" or \"point\")\n- Polygon details including coordinates, area and other geometric properties",
+        "description": "Endpoint to parse farm data and generate polygon information.\n\nArgs:\n    body (list[InputFarmData]): List of unprocessed farm data. Each farm may\n        carry its `origin` (the upload method and file name), echoed back as\n        is and never stored\n    locale (str): Locale of text numbers and of the field labels in error\n        messages, either 'en' or 'es'. Defaults to 'en'\n\nReturns:\n    list[FarmData]: List of processed farm data with polygon information\n\nRaises:\n    HTTPException: If there is an error in:\n        - Parsing farm coordinates\n        - Generating polygons\n        - Invalid locale format\n        - Invalid number formats for the given locale\n        - Invalid country codes\n        - Invalid document URLs\n        - Duplicate farm IDs (if IDs are provided)\n\nThe endpoint performs the following steps:\n1. Validates the locale and farm data inputs\n2. Parses and validates all numeric values according to the locale\n3. Validates country codes, coordinates format, and document URLs\n4. Generates polygon information based on the parsed coordinates\n5. Auto-generates IDs if needed:\n   - If all farms are missing IDs, sequential numbers are assigned\n   - If some farms have IDs, IDs matching the existing pattern are generated for\n   those missing IDs\n   - If all farms have IDs, no changes are made\n\nEach farm data includes:\n- Basic information such as id, producer, crop type, production details, etc.\n- Polygon type (either \"polygon\" or \"point\")\n- Polygon details including coordinates, area and other geometric properties",
         "operationId": "parse_farms_farms_parse_post",
         "parameters": [
           {
-            "description": "Language of the field labels in error messages: 'en' or 'es'",
+            "description": "Locale of text numbers and of the field labels in error messages: 'es' reads 1.234,5, 'en' reads 1,234.5",
             "in": "query",
             "name": "locale",
             "required": false,
             "schema": {
               "default": "en",
-              "description": "Language of the field labels in error messages: 'en' or 'es'",
+              "description": "Locale of text numbers and of the field labels in error messages: 'es' reads 1.234,5, 'en' reads 1,234.5",
               "title": "Locale",
               "type": "string"
             }

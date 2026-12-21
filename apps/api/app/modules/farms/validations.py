@@ -173,13 +173,15 @@ def validate_production_period(
     return ProductionPeriod(start=start, end=end)
 
 
-def validate_production_quantity(production_quantity: str | float | int) -> float:
+def validate_production_quantity(
+    production_quantity: str | float | int, locale: str
+) -> float:
     """
-    Validates and parses the production quantity (a decimal point, an optional
-    comma between thousands). Returns float value or raises HTTPException if invalid.
+    Validates and parses the production quantity in the number format of the
+    locale. Returns float value or raises HTTPException if invalid.
     """
     try:
-        return parse_float_string(production_quantity)
+        return parse_float_string(production_quantity, locale)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -231,25 +233,26 @@ def validate_farm_coordinates(
         )
 
 
-def validate_area(area: str | int | float | None) -> float | None:
+def validate_area(area: str | int | float | None, locale: str) -> float | None:
     """
-    Validates and parses farm area value (a decimal point, an optional comma
-    between thousands).
+    Validates and parses farm area value in the number format of the locale.
 
     Args:
         area: Area value to validate, can be string, int, float or None
+        locale: Locale string for number parsing (e.g. 'en', 'es')
 
     Returns:
         float | None: Parsed area value in hectares, or None when the area is
         missing, blank or zero (a point then gets the default point area)
 
     Raises:
-        HTTPException: If area value cannot be parsed as a valid number
+        HTTPException: If area value cannot be parsed as a valid number for the given
+        locale
     """
     if area is None or area == "":
         return None
     try:
-        parsed = parse_float_string(area)
+        parsed = parse_float_string(area, locale)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -281,8 +284,7 @@ def parse_farms_validation(
 
     Args:
         body (list[InputFarmData]): List of raw farm data to validate
-        locale (str): Locale string that only names labels (e.g. 'en', 'es');
-            text numbers use a decimal point in every language
+        locale (str): Locale string for number parsing (e.g. 'en', 'es')
 
     Returns:
         list[PreProcessedFarmData]: List of validated and preprocessed farm data
@@ -291,10 +293,10 @@ def parse_farms_validation(
         HTTPException: If validation fails for any of the following:
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
-            - Invalid production quantity number format
+            - Invalid production quantity number format for the given locale
             - Invalid country code (must be ISO 3166-1 alpha-2)
             - Invalid farm coordinates format
-            - Invalid area number format
+            - Invalid area number format for the given locale
             - Invalid document URLs
             - A field the farm's country made required that is empty, an unknown or
               too many `attributes`, or a custom value of the wrong type or too long
@@ -311,7 +313,7 @@ def parse_farms_validation(
         farm_coordinates = validate_farm_coordinates(
             farm.coordinatesFormat, farm.geometryType, farm.farmCoordinates
         )
-        area = validate_area(farm.area)
+        area = validate_area(farm.area, locale)
         country = validate_country_code(farm.country)
         country_key = country.upper()
         if country_key not in fields_by_country:
@@ -330,7 +332,7 @@ def parse_farms_validation(
                     str(farm.id), farm.productionDate, farm.productionDateEnd
                 ),
                 productionQuantity=validate_production_quantity(
-                    farm.productionQuantity
+                    farm.productionQuantity, locale
                 ),
                 productionQuantityUnit=farm.productionQuantityUnit,
                 country=country,

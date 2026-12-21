@@ -1,21 +1,44 @@
 import re
 
-NUMBER_FORMAT = re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$")
+NUMBER_FORMATS: dict[str, re.Pattern[str]] = {
+    "en": re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$"),
+    "es": re.compile(r"^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$"),
+}
+
+NUMBER_FORMAT_HINTS: dict[str, str] = {
+    "en": (
+        "In English, write decimals with a point and, optionally, a comma "
+        "between thousands (1,234.5)"
+    ),
+    "es": (
+        "In Spanish, write decimals with a comma and, optionally, a point "
+        "between thousands (1.234,5)"
+    ),
+}
 
 
-def parse_float_string(value: str | float | int) -> float:
+def parse_float_string(value: str | float | int, locale: str) -> float:
     """
-    Parses a number written as text, the same way in every language: a point
-    separates decimals and an optional comma separates thousands (1,234.5).
-    Spaces are removed. A decimal comma (3,50) is invalid.
+    Parses a number written as text in the format of the locale: 'en' reads
+    1,234.5 and 'es' reads 1.234,5. Spaces are removed. A JSON number is taken
+    as it is. Raises ValueError, with how the locale writes decimals, for any
+    other format.
     """
     if isinstance(value, float) or isinstance(value, int):
         return float(value)
 
+    pattern = NUMBER_FORMATS.get(locale)
+    if pattern is None:
+        raise ValueError(f"Unsupported locale: {locale}")
+
     text = value.replace(" ", "")
-    if not NUMBER_FORMAT.fullmatch(text):
+    if not pattern.fullmatch(text):
         raise ValueError(
-            f"Invalid number format: {value}. Write decimals with a point (3.5) "
-            "and, optionally, a comma between thousands (1,234.5)"
+            f"Invalid number format for locale '{locale}': {value}. "
+            f"{NUMBER_FORMAT_HINTS[locale]}"
         )
-    return float(text.replace(",", ""))
+    if locale == "es":
+        text = text.replace(".", "").replace(",", ".")
+    else:
+        text = text.replace(",", "")
+    return float(text)

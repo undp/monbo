@@ -90,7 +90,7 @@ def validate_farm_fields(
             if field["required"] and _is_blank(raw):
                 raise fail("is required", field)
             if not _is_blank(raw):
-                attributes[field["id"]] = _read_value(raw, field, fail)
+                attributes[field["id"]] = _read_value(raw, field, locale, fail)
     return FarmFields(
         region=builtin["region"],
         association=builtin["association"],
@@ -99,12 +99,12 @@ def validate_farm_fields(
     )
 
 
-def _read_value(raw: Any, field: dict, fail: Any) -> str | float:
+def _read_value(raw: Any, field: dict, locale: str, fail: Any) -> str | float:
     kind = field["type"]
     if isinstance(raw, str) and len(raw) > VALUE_MAX_LENGTH:
         raise fail(f"is longer than {VALUE_MAX_LENGTH} characters", field)
     if kind == "number":
-        return _read_number(raw, field, fail)
+        return _read_number(raw, field, locale, fail)
     if not isinstance(raw, str):
         raise fail("must be text", field)
     text = raw.strip()
@@ -120,9 +120,9 @@ def _read_value(raw: Any, field: dict, fail: Any) -> str | float:
     return text
 
 
-def _read_number(raw: Any, field: dict, fail: Any) -> float:
+def _read_number(raw: Any, field: dict, locale: str, fail: Any) -> float:
     try:
-        number = parse_float_string(raw)
+        number = parse_float_string(raw, locale)
     except (ValueError, OverflowError) as exc:
         raise fail("must be a valid number", field) from exc
     if not math.isfinite(number):

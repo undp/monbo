@@ -141,7 +141,7 @@ class TestCustomFields:
                 farm(
                     attributes={
                         "lote": " L-204 ",
-                        "peso": "1,234.5",
+                        "peso": "1.234,5",
                         "cosecha": "15/03/2024",
                         "cert": " https://example.org/c.pdf ",
                     }
@@ -258,25 +258,18 @@ class TestNumber:
     @pytest.mark.parametrize(
         ("value", "locale", "expected"),
         [
-            ("1,234.5", "es", 1234.5),
+            ("1.234,5", "es", 1234.5),
             ("1,234.5", "en", 1234.5),
             (7, "en", 7.0),
             (7.5, "es", 7.5),
         ],
     )
-    def test_reads_a_decimal_point_in_every_locale(self, co, value, locale, expected):
+    def test_reads_the_request_locale(self, co, value, locale, expected):
         configure(co, PESO)
 
         response = parse([farm(attributes={"peso": value})], locale)
 
         assert attributes_of(response) == {"peso": expected}
-
-    def test_rejects_a_decimal_comma_in_spanish(self, co):
-        configure(co, PESO)
-
-        rejected(
-            parse([farm("F04", attributes={"peso": "1.234,5"})], "es"), "F04", "peso"
-        )
 
     @pytest.mark.parametrize("value", ["1.234,5", "abc"])
     def test_rejects_the_wrong_format(self, co, value):
