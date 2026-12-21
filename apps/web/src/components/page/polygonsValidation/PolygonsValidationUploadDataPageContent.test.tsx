@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { generateFarmsData } from "@/api/farms";
+import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
 import { DataContext, readFlowGeneration } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
@@ -23,7 +23,10 @@ vi.mock("@/context/DataContext", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/context/DataContext")>();
   return { ...actual, readFlowGeneration: vi.fn(actual.readFlowGeneration) };
 });
-vi.mock("@/api/farms", () => ({ generateFarmsData: vi.fn() }));
+vi.mock("@/api/farms", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/farms")>()),
+  generateFarmsData: vi.fn(),
+}));
 vi.mock("@/api/polygonValidation", () => ({ validatePolygons: vi.fn() }));
 // The upload step itself is covered elsewhere: here it only hands rows over.
 vi.mock("@/components/page/uploadData/FarmsUploadStep", () => ({
@@ -246,6 +249,37 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     expect(statusOf("A")).toBe("VALID_MANUALLY");
     expect(statusOf("N")).toBe("VALID");
+  });
+
+  it("says which farm the parser refused and why", async () => {
+    vi.mocked(generateFarmsData).mockRejectedValue(
+      new ParseFarmsRequestError({
+        code: "open_ring",
+        message: "Farm OPEN-RING-01: the polygon ring is not closed.",
+        params: { farmId: "OPEN-RING-01" },
+      })
+    );
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message:
+        "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera.",
+      type: "error",
+    });
+  });
+
+  it("keeps the generic text when the parser fails without a refusal", async () => {
+    vi.mocked(generateFarmsData).mockRejectedValue(new Error("Error on parse farms"));
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message: "No se pudieron procesar los datos de las parcelas",
+      type: "error",
+    });
   });
 
   it("shows no earlier results on the new farms when the validation fails, and a retry keeps the manual validation", async () => {

@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { ParseFarmsRequestError } from "@/api/farms";
+import esCommon from "@/locales/es/common.json";
+import { createTestI18n, type TestLocale } from "@/test/i18n";
+import {
+  PARSE_REFUSAL_CODES,
+  parseRefusalMessage,
+} from "./parseRefusalMessage";
+
+const CODES = Object.keys(
+  PARSE_REFUSAL_CODES,
+) as (keyof typeof PARSE_REFUSAL_CODES)[];
+const GENERIC = {
+  es: "No se pudieron procesar los datos de las parcelas",
+  en: "An error occurred while processing the farms data",
+};
+
+const refusal = (code: string, params: Record<string, string | number> = {}) =>
+  new ParseFarmsRequestError({
+    code,
+    message: "English fallback",
+    params,
+  } as never);
+
+// One distinct value per placeholder of the Spanish text, which every locale shares.
+const sampleParams = (code: string) => {
+  const text = (esCommon.parseRefusals as Record<string, string>)[code];
+  const keys = [...text.matchAll(/{{(\w+)}}/g)].map(([, key]) => key);
+  return Object.fromEntries(keys.map((key) => [key, `v-${key}`]));
+};
+
+describe.each<TestLocale>(["es", "en"])(
+  "parseRefusalMessage in %s",
+  (locale) => {
+    it.each(CODES)("says %s with every value it was given", async (code) => {
+      const { t } = await createTestI18n(locale);
+      const params = sampleParams(code);
+
+      const message = parseRefusalMessage(refusal(code, params), t);
+
+      expect(message).not.toContain("parseRefusals");
+      expect(message).not.toBe(GENERIC[locale]);
+      for (const value of Object.values(params))
+        expect(message).toContain(value);
+    });
+
+    it("gives the generic text for an unknown code", async () => {
+      const { t } = await createTestI18n(locale);
+
+      expect(parseRefusalMessage(refusal("brand_new_code"), t)).toBe(
+        GENERIC[locale],
+      );
+    });
+
+    it("gives the generic text for a plain error", async () => {
+      const { t } = await createTestI18n(locale);
+
+      expect(parseRefusalMessage(new Error("Error on parse farms"), t)).toBe(
+        GENERIC[locale],
+      );
+    });
+
+    it("does not escape the values it shows", async () => {
+      const { t } = await createTestI18n(locale);
+
+      const message = parseRefusalMessage(
+        refusal("open_ring", { farmId: "Finca d'Ana" }),
+        t,
+      );
+
+      expect(message).toContain("Finca d'Ana");
+    });
+  },
+);
+
+describe("parseRefusalMessage texts", () => {
+  it("says the reported open ring in Spanish", async () => {
+    const { t } = await createTestI18n("es");
+
+    expect(
+      parseRefusalMessage(refusal("open_ring", { farmId: "OPEN-RING-01" }), t),
+    ).toBe(
+      "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera.",
+    );
+  });
+
+  it("explains the decimal rule of the page's language", async () => {
+    const es = (await createTestI18n("es")).t;
+    const en = (await createTestI18n("en")).t;
+
+    expect(
+      parseRefusalMessage(
+        refusal("invalid_area", { farmId: "F02", value: "3.50" }),
+        es,
+      ),
+    ).toMatch(/F02.*3\.50.*decimales se escriben con coma/);
+    expect(
+      parseRefusalMessage(
+        refusal("invalid_area", { farmId: "F02", value: "3,50" }),
+        en,
+      ),
+    ).toMatch(/F02.*3,50.*decimals are written with a point/);
+  });
+});
