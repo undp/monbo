@@ -7,6 +7,7 @@ import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { makeDataContext } from "@/test/renderWithData";
 import type { UploadField } from "@/interfaces/UploadField";
 import { createTestI18n } from "@/test/i18n";
+import { stubViewportWidth } from "@/test/viewport";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import {
@@ -391,28 +392,9 @@ describe("FarmsUploadStep", () => {
   });
 
   describe("on a phone", () => {
-    const listeners = new Set<() => void>();
-    let width = 390;
-    // jsdom has no matchMedia: it answers the width queries MUI's breakpoints make
-    const setWidth = (next: number) => {
-      width = next;
-      act(() => listeners.forEach((listener) => listener()));
-    };
+    let setWidth: (next: number) => void;
     beforeEach(() => {
-      listeners.clear();
-      width = 390;
-      vi.stubGlobal("matchMedia", (query: string) => {
-        const max = Number(/max-width:\s*([\d.]+)px/.exec(query)?.[1] ?? Infinity);
-        return {
-          get matches() {
-            return width <= max;
-          },
-          media: query,
-          addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-          removeEventListener: (_: string, listener: () => void) =>
-            listeners.delete(listener),
-        };
-      });
+      setWidth = stubViewportWidth(390);
     });
     afterEach(() => vi.unstubAllGlobals());
 
@@ -489,7 +471,7 @@ describe("FarmsUploadStep", () => {
     });
 
     it("keeps the Excel template selected once a file was dropped on it", async () => {
-      width = 844;
+      setWidth(844);
       const upload = uploadState();
       vi.mocked(upload.addExcelFiles).mockResolvedValue({
         added: [],

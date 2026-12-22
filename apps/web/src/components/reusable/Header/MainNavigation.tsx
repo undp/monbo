@@ -3,10 +3,12 @@
 import { useContext, useState, type MouseEvent } from "react";
 import {
   Box,
+  Divider,
   IconButton,
   ListSubheader,
   Menu,
   MenuItem,
+  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -15,6 +17,7 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext } from "@/context/DataContext";
+import { LANGUAGES, useChangeLanguage } from "@/hooks/useChangeLanguage";
 import { useAdminLogout } from "@/hooks/useAdminLogout";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
 import { resumePath } from "@/utils/flowStages";
@@ -63,7 +66,10 @@ export const MainNavigation: React.FC = () => {
   const { t, i18n } = useTranslation();
   const pathname = usePathname();
   const startPage = useIsStartPage();
-  const colors = useTheme().palette.landing;
+  const theme = useTheme();
+  const colors = theme.palette.landing;
+  const phone = useMediaQuery(theme.breakpoints.down("sm"));
+  const { changeLanguage } = useChangeLanguage();
   const analysisPath = useAnalysisPath();
   const { selectedCountry, countryHydrated, setCountryPrompt } =
     useContext(DataContext);
@@ -207,6 +213,22 @@ export const MainNavigation: React.FC = () => {
               {t("common:header:admin:logout")}
             </MenuItem>
           )}
+          {phone && <Divider />}
+          {phone && <ListSubheader>{t("common:language:select")}</ListSubheader>}
+          {phone &&
+            LANGUAGES.map(({ name, locale: code }) => (
+              <MenuItem
+                key={code}
+                lang={code}
+                selected={code === locale}
+                onClick={() => {
+                  setAnchorEl(null);
+                  changeLanguage(code);
+                }}
+              >
+                {t(name)}
+              </MenuItem>
+            ))}
         </Menu>
       </Box>
     </>

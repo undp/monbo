@@ -1,13 +1,22 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  type BoundFunctions,
+  type queries,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { makeMapResults, makeValidationResults } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { router, setPathname } from "@/test/navigation";
+import { stubViewportWidth } from "@/test/viewport";
 import { makeDataContext } from "@/test/renderWithData";
 import { MainNavigation } from "./MainNavigation";
 
@@ -256,6 +265,94 @@ describe("MainNavigation", () => {
     fireEvent.click(menu.getByRole("menuitem", { name: "Cerrar sesión" }));
     expect(logout).toHaveBeenCalledOnce();
     expect(router.replace).toHaveBeenCalledWith("/admin");
+  });
+
+  describe("languages in the menu", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const openMenu = async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Abrir el menú de navegación", hidden: true })
+      );
+      return within(await screen.findByRole("menu"));
+    };
+    const items = (menu: BoundFunctions<typeof queries>) =>
+      menu.getAllByRole("menuitem").map((item) => item.textContent);
+
+    it("lists the languages after the links on a phone, and switches from the menu", async () => {
+      stubViewportWidth(375);
+      setPathname("/");
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual([
+        "Inicio",
+        "Análisis",
+        "Metodología",
+        "Español",
+        "English",
+      ]);
+      expect(menu.getByText("Idioma")).toBeTruthy();
+      expect(
+        menu.getByRole("menuitem", { name: "Español" }).classList.contains("Mui-selected")
+      ).toBe(true);
+      expect(menu.getByRole("menuitem", { name: "English" }).getAttribute("lang")).toBe("en");
+
+      fireEvent.click(menu.getByRole("menuitem", { name: "English" }));
+
+      expect(router.push).toHaveBeenCalledWith("/en?");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    });
+
+    it("lists only the links on a tablet", async () => {
+      stubViewportWidth(768);
+      setPathname("/");
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual(["Inicio", "Análisis", "Metodología"]);
+    });
+
+    it("lists the admin's sections and Log out before the languages on a phone", async () => {
+      stubViewportWidth(375);
+      setPathname("/es/admin/categories");
+      const i18n = await createTestI18n("es");
+      render(
+        <ThemeProvider theme={theme}>
+          <I18nextProvider i18n={i18n}>
+            <AdminSessionContext.Provider
+              value={{
+                session: { token: "t", expiresAt: "2099-01-01T00:00:00Z", country: "CO" },
+                ready: true,
+                login: vi.fn(),
+                logout: vi.fn(),
+                withToken: vi.fn(),
+              }}
+            >
+              <DataContext.Provider value={makeDataContext()}>
+                <MainNavigation />
+              </DataContext.Provider>
+            </AdminSessionContext.Provider>
+          </I18nextProvider>
+        </ThemeProvider>
+      );
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual([
+        "Capas",
+        "Categorías",
+        "Campos",
+        "Uso",
+        "Volver al inicio",
+        "Metodología",
+        "Cerrar sesión",
+        "Español",
+        "English",
+      ]);
+    });
   });
 
   describe("Analysis without a country", () => {
