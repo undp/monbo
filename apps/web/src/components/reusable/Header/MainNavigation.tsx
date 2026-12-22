@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState, type MouseEvent } from "react";
+import { Suspense, useContext, useState, type MouseEvent } from "react";
 import {
   Box,
   Divider,
@@ -57,6 +57,38 @@ const useAnalysisPath = () => {
 };
 
 /**
+ * The language choices of the phone's menu. Their own component: `useChangeLanguage`
+ * reads the search params, which suspend while a page is prerendered, so they need a
+ * boundary of their own.
+ */
+const LanguageItems: React.FC<{ locale: string; onPick: () => void }> = ({
+  locale,
+  onPick,
+}) => {
+  const { t } = useTranslation();
+  const { changeLanguage } = useChangeLanguage();
+  return (
+    <>
+      <Divider />
+      <ListSubheader>{t("common:language:select")}</ListSubheader>
+      {LANGUAGES.map(({ name, locale: code }) => (
+        <MenuItem
+          key={code}
+          lang={code}
+          selected={code === locale}
+          onClick={() => {
+            onPick();
+            changeLanguage(code);
+          }}
+        >
+          {t(name)}
+        </MenuItem>
+      ))}
+    </>
+  );
+};
+
+/**
  * The header's main links: Home, Analysis and Methodology. The admin pages show
  * "Back to home" and Methodology: their sidebar holds the sections. Below 900 px the links move
  * into a menu, which on the admin pages also holds the admin's country, sections
@@ -69,7 +101,6 @@ export const MainNavigation: React.FC = () => {
   const theme = useTheme();
   const colors = theme.palette.landing;
   const phone = useMediaQuery(theme.breakpoints.down("sm"));
-  const { changeLanguage } = useChangeLanguage();
   const analysisPath = useAnalysisPath();
   const { selectedCountry, countryHydrated, setCountryPrompt } =
     useContext(DataContext);
@@ -213,22 +244,11 @@ export const MainNavigation: React.FC = () => {
               {t("common:header:admin:logout")}
             </MenuItem>
           )}
-          {phone && <Divider />}
-          {phone && <ListSubheader>{t("common:language:select")}</ListSubheader>}
-          {phone &&
-            LANGUAGES.map(({ name, locale: code }) => (
-              <MenuItem
-                key={code}
-                lang={code}
-                selected={code === locale}
-                onClick={() => {
-                  setAnchorEl(null);
-                  changeLanguage(code);
-                }}
-              >
-                {t(name)}
-              </MenuItem>
-            ))}
+          {phone && (
+            <Suspense fallback={null}>
+              <LanguageItems locale={locale} onPick={() => setAnchorEl(null)} />
+            </Suspense>
+          )}
         </Menu>
       </Box>
     </>

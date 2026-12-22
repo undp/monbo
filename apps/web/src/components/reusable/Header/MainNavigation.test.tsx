@@ -15,7 +15,7 @@ import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { makeMapResults, makeValidationResults } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { router, setPathname } from "@/test/navigation";
+import { navigationMock, router, setPathname } from "@/test/navigation";
 import { stubViewportWidth } from "@/test/viewport";
 import { makeDataContext } from "@/test/renderWithData";
 import { MainNavigation } from "./MainNavigation";
@@ -303,6 +303,20 @@ describe("MainNavigation", () => {
 
       expect(router.push).toHaveBeenCalledWith("/en?");
       await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    });
+
+    it("keeps the links when the search params suspend, as in a prerendered page", async () => {
+      stubViewportWidth(375);
+      setPathname("/");
+      const suspended = vi.spyOn(navigationMock, "useSearchParams").mockImplementation(() => {
+        throw new Promise(() => {});
+      });
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual(["Inicio", "Análisis", "Metodología"]);
+      suspended.mockRestore();
     });
 
     it("lists only the links on a tablet", async () => {
