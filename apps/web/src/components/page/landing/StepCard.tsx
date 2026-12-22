@@ -48,6 +48,9 @@ export const StepCard: React.FC<StepCardProps> = ({
   const linkSx = {
     position: "relative",
     zIndex: 1,
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 24,
     alignSelf: "flex-start",
     marginTop: "auto",
     paddingTop: "10px",

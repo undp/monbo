@@ -117,7 +117,7 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "1fr auto 1fr auto 1fr" },
+          gridTemplateColumns: { xs: "1fr", sm: "1fr auto 1fr auto 1fr" },
           alignItems: "stretch",
           "& > article:nth-of-type(1)": entrance(ENTRANCE_DELAYS.cards[0]),
           "& > article:nth-of-type(2)": entrance(ENTRANCE_DELAYS.cards[1]),
