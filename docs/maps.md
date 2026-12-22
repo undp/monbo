@@ -622,11 +622,17 @@ that category, whose index fields have valid types and whose raster file exists.
 other layer is hidden, logged once as an error naming the country, the layer and the
 reason, and shown in the admin with `category_issue` or `layer_issue`. One bad layer
 never takes down the listing of its country or of any other. Like any hidden layer,
-it still resolves by id for analyses already open, with two exceptions: an entry
+it still resolves by id for analyses already open, with three exceptions: an entry
 whose `id` isn't an integer is skipped by every lookup by id (analysis, tiles,
 images and the admin; a boolean never counts as an id), so the rest of its country
-keeps working, and an analysis of a layer whose `version` is invalid answers 400
-naming the layer and `version`.
+keeps working; an analysis of a layer whose `version` is invalid answers 400
+naming the layer and `version`; and the map tiles and report images
+(`GET /layer_analysis/tiles/...`, `POST /layer_analysis/generate-image`) of a layer
+whose `raster_filename` is present but neither `null` nor a string (`5`,
+`["loss.tif"]`) answer 400 naming the layer and `raster_filename`, rather than a 500.
+A layer without a raster (`raster_filename` missing, `null` or empty) still answers
+404 "Map raster not found" there, and an analysis of either kind of layer still
+answers 200 with `value: null` for every farm, the intended per-map failure.
 
 | `layer_issue` | Why |
 |---|---|

@@ -876,3 +876,48 @@ def test_analyze_refuses_a_layer_whose_version_is_invalid(country_root):
     assert response.status_code == 400
     detail = response.json()["detail"]
     assert "[0]" in detail and "'version'" in detail
+
+
+INVALID_RASTER_FILENAMES = [5, ["loss.tif"], True]
+
+
+@pytest.mark.parametrize("raster_filename", INVALID_RASTER_FILENAMES)
+@patch("app.modules.layer_analysis.router.get_tile")
+def test_tiles_refuse_a_layer_whose_raster_filename_is_invalid(
+    mock_get_tile, raster_filename, country_root
+):
+    _write_country_loss_layer(country_root, raster_filename=raster_filename)
+
+    response = client.get("/layer_analysis/tiles/CO/0/dynamic/12/1/1.png")
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Layer 0" in detail and "'raster_filename'" in detail
+    mock_get_tile.assert_not_called()
+
+
+@pytest.mark.parametrize("raster_filename", INVALID_RASTER_FILENAMES)
+@patch("app.modules.layer_analysis.router.MapImageGenerator.generate")
+def test_generate_image_refuses_a_layer_whose_raster_filename_is_invalid(
+    mock_generate, raster_filename, country_root
+):
+    _write_country_loss_layer(country_root, raster_filename=raster_filename)
+
+    response = client.post(
+        IMAGE_URL,
+        json={"mapId": 0, "country": "CO", "feature": GENERATE_IMAGE_FEATURE},
+    )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Layer 0" in detail and "'raster_filename'" in detail
+    mock_generate.assert_not_called()
+
+
+def test_tiles_of_a_layer_without_raster_filename_are_not_found(country_root):
+    _write_country_loss_layer(country_root, raster_filename=None)
+
+    response = client.get("/layer_analysis/tiles/CO/0/dynamic/12/1/1.png")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Map raster not found"}

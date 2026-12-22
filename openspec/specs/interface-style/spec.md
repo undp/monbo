@@ -37,7 +37,7 @@ The web's notices (snackbars), its loading screen and its progress dialogs SHALL
 
 #### Scenario: A notice after the validation
 
-- **WHEN** the validation finishes and the page says "Datos analizados correctamente"
+- **WHEN** the validation finishes with every polygon ready and the page says "Validación lista: …"
 - **THEN** the notice is a white card with a green check and a green left edge
 
 #### Scenario: Waiting for the validation
