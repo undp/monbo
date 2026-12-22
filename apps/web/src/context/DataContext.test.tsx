@@ -165,15 +165,15 @@ describe("DataProvider selected country", () => {
 });
 
 describe("DataProvider country prompt", () => {
-  it("starts closed and is opened and closed by its setter", async () => {
+  it("starts closed and holds what to resume until closed", async () => {
     const { result } = await renderWithDataProvider();
-    expect(result.current.countryPromptOpen).toBe(false);
+    expect(result.current.countryPrompt).toBeNull();
 
-    act(() => result.current.setCountryPromptOpen(true));
-    expect(result.current.countryPromptOpen).toBe(true);
+    act(() => result.current.setCountryPrompt({ type: "download", file: "template" }));
+    expect(result.current.countryPrompt).toEqual({ type: "download", file: "template" });
 
-    act(() => result.current.setCountryPromptOpen(false));
-    expect(result.current.countryPromptOpen).toBe(false);
+    act(() => result.current.setCountryPrompt(null));
+    expect(result.current.countryPrompt).toBeNull();
   });
 });
 

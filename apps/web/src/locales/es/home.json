@@ -14,8 +14,10 @@
   "landing": {
     "countryPrompt": {
       "title": "Primero elige el país de producción",
-      "description": "El país define las capas del análisis y los datos que tienes que cargar. Elígelo en «{{where}}», en esta página.",
-      "close": "Entendido"
+      "description": "El país define las capas del análisis y los datos que tienes que cargar.",
+      "cancel": "Cancelar",
+      "continue": "Continuar",
+      "continueIn": "Continuar en {{country}}"
     },
     "badges": {
       "free": "Gratis y de libre acceso",

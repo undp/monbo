@@ -268,13 +268,16 @@ describe("MainNavigation", () => {
       "opens the country explanation instead of navigating, from the bar on %s",
       async (pathname) => {
         setPathname(pathname);
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPrompt }));
 
         const notPrevented = fireEvent.click(link(analysis(pathname)));
 
         expect(notPrevented).toBe(false);
-        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(setCountryPrompt).toHaveBeenCalledExactlyOnceWith({
+          type: "navigate",
+          path: "/polygons-validation/upload-data",
+        });
       }
     );
 
@@ -289,8 +292,8 @@ describe("MainNavigation", () => {
       "opens the explanation from the narrow-screen menu on %s, which closes",
       async (pathname) => {
         setPathname(pathname);
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPrompt }));
         fireEvent.click(screen.getByRole("button", { name: /menu|menú/i, hidden: true }));
         const item = within(await screen.findByRole("menu")).getByRole("menuitem", {
           name: analysis(pathname),
@@ -299,7 +302,10 @@ describe("MainNavigation", () => {
         const notPrevented = fireEvent.click(item);
 
         expect(notPrevented).toBe(false);
-        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(setCountryPrompt).toHaveBeenCalledExactlyOnceWith({
+          type: "navigate",
+          path: "/polygons-validation/upload-data",
+        });
         await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
       }
     );
@@ -310,41 +316,41 @@ describe("MainNavigation", () => {
       ["before the stored country is read", "/", { countryHydrated: false }],
     ])("lets the click through %s", async (_name, pathname, overrides) => {
       setPathname(pathname);
-      const setCountryPromptOpen = vi.fn();
+      const setCountryPrompt = vi.fn();
       await renderNavigation(
         "es",
-        withoutCountry({ ...overrides, setCountryPromptOpen } as Partial<DataContextValue>)
+        withoutCountry({ ...overrides, setCountryPrompt } as Partial<DataContextValue>)
       );
 
       const notPrevented = fireEvent.click(link("Análisis"));
 
       expect(notPrevented).toBe(true);
-      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+      expect(setCountryPrompt).not.toHaveBeenCalled();
     });
 
     it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
       "lets a click with %s through",
       async (modifier) => {
         setPathname("/");
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation("es", withoutCountry({ setCountryPrompt }));
 
         const notPrevented = fireEvent.click(link("Análisis"), { [modifier]: true });
 
         expect(notPrevented).toBe(true);
-        expect(setCountryPromptOpen).not.toHaveBeenCalled();
+        expect(setCountryPrompt).not.toHaveBeenCalled();
       }
     );
 
     it.each(["Inicio", "Metodología"])("never intercepts %s", async (name) => {
       setPathname("/");
-      const setCountryPromptOpen = vi.fn();
-      await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+      const setCountryPrompt = vi.fn();
+      await renderNavigation("es", withoutCountry({ setCountryPrompt }));
 
       const notPrevented = fireEvent.click(link(name));
 
       expect(notPrevented).toBe(true);
-      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+      expect(setCountryPrompt).not.toHaveBeenCalled();
     });
   });
 });

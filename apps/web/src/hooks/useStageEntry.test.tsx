@@ -34,7 +34,10 @@ describe("useStageEntry", () => {
 
         act(() => result.current.enter());
 
-        expect(context.setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(context.setCountryPrompt).toHaveBeenCalledExactlyOnceWith({
+          type: "navigate",
+          path: stage === 1 ? "/polygons-validation/upload-data" : "/territorial-analysis/upload-data",
+        });
         expect(result.current.modal.isOpen).toBe(false);
         expect(router.push).not.toHaveBeenCalled();
       }
