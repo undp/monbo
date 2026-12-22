@@ -17,6 +17,7 @@
   "actions": {
     "barLabel": "Report actions",
     "updatePreview": "Update preview",
+    "updatePreviewShort": "Update",
     "noFarms": "Choose at least one polygon.",
     "noLayers": "Choose at least one layer.",
     "upToDate": "The preview is up to date.",

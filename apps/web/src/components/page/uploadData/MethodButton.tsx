@@ -3,7 +3,7 @@
 import { Box, ButtonBase } from "@mui/material";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import { useTranslation } from "react-i18next";
-import { FLOW_COLORS, HEADING_FONT } from "@/components/page/flow/flowStyles";
+import { FLOW_COLORS, HEADING_FONT, VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 
 interface MethodButtonProps {
   icon: React.ReactNode;
@@ -14,6 +14,8 @@ interface MethodButtonProps {
   /** Farms of this method's sources that can be uploaded */
   valid: number;
   selected: boolean;
+  /** A phone: the description is only read aloud and the count sits under the title. */
+  compact?: boolean;
   onClick: () => void;
 }
 
@@ -25,6 +27,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
   loaded,
   valid,
   selected,
+  compact,
   onClick,
 }) => {
   const { t } = useTranslation();
@@ -100,7 +103,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
       <Box
         component="span"
         className="method-description"
-        sx={{ fontSize: 12, lineHeight: 1.35 }}
+        sx={{ fontSize: 12, lineHeight: 1.35, ...(compact && VISUALLY_HIDDEN) }}
       >
         {description}
       </Box>
@@ -108,7 +111,7 @@ export const MethodButton: React.FC<MethodButtonProps> = ({
         <Box
           component="span"
           sx={{
-            position: "absolute",
+            position: compact ? "static" : "absolute",
             top: 12,
             right: 12,
             display: "inline-flex",

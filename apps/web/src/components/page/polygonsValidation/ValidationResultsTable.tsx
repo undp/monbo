@@ -465,6 +465,9 @@ export const ValidationResultsTable: React.FC = () => {
       <Tabs
         value={tab}
         onChange={(_, value: ValidationTab) => setTab(value)}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
         aria-label={t("polygonValidation:results:title")}
         slotProps={{ indicator: { sx: { height: 3, backgroundColor: FLOW_COLORS.blue } } }}
         sx={{ minHeight: 0, borderBottom: `1px solid ${FLOW_COLORS.line}`, mb: 2 }}

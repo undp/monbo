@@ -187,6 +187,12 @@ describe("ValidationResultsTable", () => {
     );
   });
 
+  it("scrolls the tabs sideways when they don't fit", async () => {
+    await renderTable();
+
+    expect(tab(OVERLAP_TAB).closest(".MuiTabs-scrollableX")).not.toBeNull();
+  });
+
   it("opens on the error tab when no farm overlaps", async () => {
     await renderTable({
       results: {

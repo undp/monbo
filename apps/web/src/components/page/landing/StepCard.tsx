@@ -6,6 +6,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
+import { VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 
 export type StepLink =
   | {
@@ -123,7 +124,7 @@ export const StepCard: React.FC<StepCardProps> = ({
           color: colors.ink,
         }}
       >
-        <Box component="span" sx={visuallyHidden}>
+        <Box component="span" sx={VISUALLY_HIDDEN}>
           {t("home:landing:stepNumber", { step })}{" "}
         </Box>
         {onOpen ? (
@@ -190,7 +191,7 @@ export const StepCard: React.FC<StepCardProps> = ({
           sx={linkSx}
         >
           {link.label} <span aria-hidden>↗</span>
-          <Box component="span" sx={visuallyHidden}>
+          <Box component="span" sx={VISUALLY_HIDDEN}>
             {" "}
             {t("home:landing:opensInNewTab")}
           </Box>
@@ -199,16 +200,3 @@ export const StepCard: React.FC<StepCardProps> = ({
     </Box>
   );
 };
-
-// Read by screen readers only. Pinned to the card's corner, so it never overflows.
-const visuallyHidden = {
-  position: "absolute",
-  top: 0,
-  left: 0,
-  margin: -1,
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
