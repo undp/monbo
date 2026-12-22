@@ -178,6 +178,9 @@ export const LandingHero: React.FC = memo(function LandingHero() {
               href={localizedPath("/documentation", i18n.language)}
               sx={{
                 color: "common.white",
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: 24,
                 fontWeight: 600,
                 fontSize: 16,
                 whiteSpace: "nowrap",

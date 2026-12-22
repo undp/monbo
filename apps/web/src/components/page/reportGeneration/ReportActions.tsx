@@ -67,6 +67,7 @@ export const ReportActions: React.FC = () => {
   };
   const preview: StepFooterAction = {
     label: t("reportGeneration:actions.updatePreview"),
+    shortLabel: t("reportGeneration:actions.updatePreviewShort"),
     onClick: onPreview,
     disabled: !!reason || rendering,
     icon: "preview",

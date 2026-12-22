@@ -43,7 +43,9 @@ export const LandingStart: React.FC<LandingStartProps> = ({ onStart }) => {
   return (
     <Box
       sx={{
-        marginTop: 1.5,
+        marginTop: { xs: 0, md: 1.5 },
+        marginBottom: { xs: 1.5, md: 0 },
+        order: { xs: -1, md: 0 },
         display: "flex",
         alignItems: "center",
         gap: 1.5,
@@ -110,7 +112,13 @@ export const LandingStart: React.FC<LandingStartProps> = ({ onStart }) => {
             {...(CONTACT_URL.startsWith("mailto:")
               ? {}
               : { target: "_blank", rel: "noopener noreferrer" })}
-            sx={{ color: colors.muted, fontSize: 14 }}
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 24,
+              color: colors.muted,
+              fontSize: 14,
+            }}
           >
             {t("home:landing:contact")}
           </Box>

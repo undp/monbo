@@ -16,8 +16,9 @@ import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlin
 import EditLocationAltOutlinedIcon from "@mui/icons-material/EditLocationAltOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import TipsAndUpdatesOutlinedIcon from "@mui/icons-material/TipsAndUpdatesOutlined";
-import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { FLOW_COLORS, VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 import { FarmRow } from "@/interfaces/FarmRow";
+import { useTouchScreen } from "@/hooks/useTouchScreen";
 import { useUploadFields } from "@/hooks/useUploadFields";
 import {
   areaToRadius,
@@ -106,6 +107,7 @@ export const ManualFarmModal: React.FC<ManualFarmModalProps> = ({
       <ManualFarmModalContent
         mapReady={mapReady}
         subtitleId={subtitleId}
+        fullScreen={fullScreen}
         onCancel={onCancel}
         {...props}
       />
@@ -121,7 +123,11 @@ const MissingLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const ManualFarmModalContent: React.FC<
-  Omit<ManualFarmModalProps, "open"> & { mapReady: boolean; subtitleId: string }
+  Omit<ManualFarmModalProps, "open"> & {
+    mapReady: boolean;
+    subtitleId: string;
+    fullScreen: boolean;
+  }
 > = ({
   country,
   initialRow,
@@ -130,7 +136,9 @@ const ManualFarmModalContent: React.FC<
   onSave,
   mapReady,
   subtitleId,
+  fullScreen,
 }) => {
+  const touch = useTouchScreen();
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const editing = !!initialRow;
@@ -204,6 +212,11 @@ const ManualFarmModalContent: React.FC<
     fields: missingFields(form.values, farm.mode === "point", fields),
   };
   const footerId = useId();
+  const missingFieldsText = t("manualFarm:missingFields", {
+    fields: missing.fields
+      .map((field) => fieldLabel(field, fields, t, language))
+      .join(", "),
+  });
 
   const submit = () => {
     const row = form.validate(drawing);
@@ -243,7 +256,7 @@ const ManualFarmModalContent: React.FC<
             <Box
               sx={{
                 position: "relative",
-                height: { xs: 300, md: 440 },
+                height: { xs: "max(300px, 50svh)", sm: 300, md: 440 },
                 borderRadius: "12px",
                 border: `1px solid ${FLOW_COLORS.line}`,
                 overflow: "hidden",
@@ -293,7 +306,9 @@ const ManualFarmModalContent: React.FC<
                 aria-hidden
                 sx={{ fontSize: 20, marginTop: "1px", color: FLOW_COLORS.leafDark }}
               />
-              {t(`manualFarm:instructions:${farm.instructionsKey}`)}
+              {t(
+                `manualFarm:${touch ? "instructionsTouch" : "instructions"}:${farm.instructionsKey}`
+              )}
             </Box>
             {initial.notEditable && !drawing && (
               <Alert severity="info" sx={{ borderRadius: "10px" }}>
@@ -362,6 +377,7 @@ const ManualFarmModalContent: React.FC<
           id={footerId}
           role="status"
           sx={{
+            position: "relative",
             display: "flex",
             flexDirection: "column",
             gap: 0.5,
@@ -381,11 +397,18 @@ const ManualFarmModalContent: React.FC<
           )}
           {missing.fields.length > 0 && (
             <MissingLine>
-              {t("manualFarm:missingFields", {
-                fields: missing.fields
-                  .map((field) => fieldLabel(field, fields, t, language))
-                  .join(", "),
-              })}
+              {fullScreen ? (
+                <>
+                  {t("manualFarm:missingFieldsCount", {
+                    count: missing.fields.length,
+                  })}
+                  <Box component="span" sx={VISUALLY_HIDDEN}>
+                    {missingFieldsText}
+                  </Box>
+                </>
+              ) : (
+                missingFieldsText
+              )}
             </MissingLine>
           )}
         </Box>

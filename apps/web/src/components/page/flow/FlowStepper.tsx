@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useContext } from "react";
-import { Box, ButtonBase } from "@mui/material";
+import { Box, ButtonBase, type Theme } from "@mui/material";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -19,9 +19,15 @@ import {
   HEADING_FONT,
   REDUCED_MOTION,
   STEPPER_ENTRANCE,
+  VISUALLY_HIDDEN,
   fill,
   rise,
 } from "./flowStyles";
+
+/** Below 600 px the stepper is one row: the text it hides stays in the stage's name. */
+const hiddenOnPhone = (theme: Theme) => ({
+  [theme.breakpoints.down("sm")]: VISUALLY_HIDDEN,
+});
 
 const StageDot: React.FC<{ stage: FlowStage; state: FlowStageView["state"] }> = ({
   stage,
@@ -128,7 +134,8 @@ export const FlowStepper: React.FC = () => {
           sx={{
             listStyle: "none",
             margin: 0,
-            display: "grid",
+            display: { xs: "flex", sm: "grid" },
+            justifyContent: "space-between",
             gridTemplateColumns: { xs: "1fr", md: "auto 1fr auto 1fr auto" },
             alignItems: "center",
             gap: { xs: 0.75, md: 0 },
@@ -143,7 +150,13 @@ export const FlowStepper: React.FC = () => {
             const content = (
               <>
                 <StageDot stage={stage} state={state} />
-                <Box component="span" sx={{ textAlign: "left" }}>
+                <Box
+                  component="span"
+                  sx={(theme) => ({
+                    textAlign: "left",
+                    ...(state !== "current" && hiddenOnPhone(theme)),
+                  })}
+                >
                   <Box
                     component="span"
                     sx={{
@@ -159,12 +172,13 @@ export const FlowStepper: React.FC = () => {
                   </Box>
                   <Box
                     component="span"
-                    sx={{
+                    sx={(theme) => ({
                       display: "block",
                       fontSize: 12,
                       opacity: 0.7,
                       marginTop: 0.25,
-                    }}
+                      ...hiddenOnPhone(theme),
+                    })}
                   >
                     {t(`flow:${labelKey}`)}
                   </Box>

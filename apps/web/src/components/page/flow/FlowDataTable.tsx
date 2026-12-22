@@ -13,6 +13,8 @@ import {
   TableRow,
   TableSortLabel,
   Theme,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import FilterAltIcon from "@mui/icons-material/FilterAlt";
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
@@ -45,6 +47,8 @@ export interface FlowColumn<T> extends DataColumn<T> {
 export const VIRTUALIZE_FROM = 100;
 /** A one-line row; longer texts wrap, and each row is measured once drawn. */
 const ESTIMATED_ROW_HEIGHT = 57;
+/** A card: a title line, a status and a detail line. */
+const ESTIMATED_CARD_HEIGHT = 140;
 
 interface FlowDataTableProps<T> {
   /** What the page lists, after its own search and tab. */
@@ -59,6 +63,10 @@ interface FlowDataTableProps<T> {
   filters: ColumnFilters;
   onFiltersChange: (filters: ColumnFilters) => void;
   onRowClick?: (row: T) => void;
+  /** Below `sm`, the rows are listed as these cards instead of a table. */
+  renderCard?: (row: T) => React.ReactNode;
+  /** Shown above the cards. */
+  cardSummary?: React.ReactNode;
   /** Shown when no row passes the filters. */
   empty: React.ReactNode;
   "aria-label": string;
@@ -81,11 +89,17 @@ export function FlowDataTable<T>({
   filters,
   onFiltersChange,
   onRowClick,
+  renderCard,
+  cardSummary,
   empty,
   "aria-label": ariaLabel,
 }: FlowDataTableProps<T>) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  const asCards = !!(isPhone && renderCard);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
   const [menu, setMenu] = useState<{
     column: FlowColumn<T>;
@@ -101,7 +115,7 @@ export function FlowDataTable<T>({
   // eslint-disable-next-line react-hooks/incompatible-library -- its functions are read during render, never memoized
   const virtualizer = useWindowVirtualizer({
     count: shown.length,
-    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    estimateSize: () => (asCards ? ESTIMATED_CARD_HEIGHT : ESTIMATED_ROW_HEIGHT),
     overscan: 8,
     enabled: virtualize,
     scrollMargin,
@@ -112,13 +126,13 @@ export function FlowDataTable<T>({
   // The body's distance from the document's top: rows are placed from there.
   useLayoutEffect(() => {
     const measure = () => {
-      const body = bodyRef.current;
+      const body = asCards ? listRef.current : bodyRef.current;
       if (body) setScrollMargin(body.getBoundingClientRect().top + window.scrollY);
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [shown.length]);
+  }, [shown.length, asCards]);
 
   const items = virtualize ? virtualizer.getVirtualItems() : null;
   const positions = items
@@ -146,6 +160,46 @@ export function FlowDataTable<T>({
         : "common:dataTable.filterColumn",
       { column: column.headerText, interpolation: { escapeValue: false } }
     );
+
+  if (asCards && renderCard) {
+    return (
+      <Box data-testid="results-cards">
+        {cardSummary}
+        {shown.length === 0 ? (
+          empty
+        ) : (
+          <Box
+            component="ul"
+            role="list"
+            ref={listRef}
+            aria-label={ariaLabel}
+            sx={{
+              listStyle: "none",
+              margin: 0,
+              padding: 0,
+              paddingTop: `${spaceAbove}px`,
+              paddingBottom: `${spaceBelow}px`,
+            }}
+          >
+            {positions.map((position) => {
+              const row = shown[position];
+              return (
+                <Box
+                  component="li"
+                  key={rowKey(row)}
+                  data-index={position}
+                  ref={virtualize ? virtualizer.measureElement : undefined}
+                  sx={{ paddingBottom: 1.5 }}
+                >
+                  {renderCard(row)}
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+    );
+  }
 
   return (
     <Box

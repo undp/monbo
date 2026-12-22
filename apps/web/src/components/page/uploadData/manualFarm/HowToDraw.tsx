@@ -8,6 +8,7 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { ModalHeader } from "@/components/reusable/Modals/ModalHeader";
+import { useTouchScreen } from "@/hooks/useTouchScreen";
 import { MODAL_PAPER } from "@/components/reusable/Modals/modalStyles";
 
 // The size of the "How to draw" GIFs (public/images/manual-farm-drawing-*.gif),
@@ -21,6 +22,7 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
   onClose,
 }) => {
   const { t, i18n } = useTranslation();
+  const touch = useTouchScreen();
   const language = i18n.language === "en" ? "en" : "es";
   return (
     <Dialog
@@ -84,7 +86,11 @@ export const HowToDraw: React.FC<{ open: boolean; onClose: () => void }> = ({
                 aria-hidden
                 sx={{ fontSize: 20, marginTop: "2px", color: FLOW_COLORS.leafDark }}
               />
-              {t(`manualFarm:howTo:steps:${step}`)}
+              {t(
+                touch && step !== "1" && step !== "5"
+                  ? `manualFarm:howTo:stepsTouch:${step}`
+                  : `manualFarm:howTo:steps:${step}`
+              )}
             </Box>
           ))}
         </Box>

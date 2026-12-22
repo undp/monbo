@@ -13,10 +13,10 @@ export const StepArrow: React.FC<{ delay: number }> = ({ delay }) => {
       sx={{
         display: "grid",
         placeItems: "center",
-        width: { xs: "auto", md: 34 },
-        height: { xs: 30, md: "auto" },
+        width: { xs: "auto", sm: 34 },
+        height: { xs: 30, sm: "auto" },
         color: colors.leaf,
-        "& svg": { rotate: { xs: "90deg", md: "0deg" } },
+        "& svg": { rotate: { xs: "90deg", sm: "0deg" } },
         ...entrance(delay),
       }}
     >
