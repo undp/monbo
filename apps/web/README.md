@@ -254,6 +254,10 @@ pnpm test:watch   # re-runs the affected tests on save
   - the upload-file helpers (`files.ts`);
   - `focusByKeyboard` (`keyboardFocus.ts`), which focuses an MUI control as the Tab key
     does, so it gets `Mui-focusVisible`. A plain `element.focus()` doesn't in jsdom;
+  - `stubViewportWidth` (`viewport.ts`), which stubs the `matchMedia` jsdom lacks so
+    MUI's breakpoints answer for a given width, and returns `setWidth` to resize (as when
+    a phone is turned). `{ touch: true }` also answers the touch screen query of
+    `useTouchScreen`. Undo it with `vi.unstubAllGlobals()`;
   - `sourceFiles` (`sourceFiles.ts`), the files of `src/` that the style guards scan
     (`config/typeScale.test.ts`, `focusRing.test.tsx` and `theme.test.tsx`).
 - **What they cover:**
