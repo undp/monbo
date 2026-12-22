@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Download and process GFW/TMF forest-change data from Google Earth Engine"
 requires-python = ">=3.13"
 dependencies = [
-    "earthengine-api==1.7.56",
+    "earthengine-api==1.7.57",
     "geemap==0.39.1",
     # The GDAL Python bindings must match the system libgdal they build against,
     # so this is deliberately a range the operator narrows to their own install
