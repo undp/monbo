@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FLOW_TABLE_COMPACT_SX, FLOW_TABLE_FRAME } from "@/components/page/flow/flowTable";
+import { useTouchScreen } from "@/hooks/useTouchScreen";
 import { Coordinates } from "@/interfaces/Map";
 import { Drawing, PolygonDrawing, RingRef, sameRing } from "@/utils/drawing";
 import { VertexRef } from "./DrawingMap";
@@ -100,6 +101,7 @@ export const DrawingCoordinates: React.FC<{
     drawing.type === "polygon"
       ? coordinateGroups(drawing, t)
       : [{ title: "", ring: "open" as const, vertices: [drawing.center] }];
+  const touch = useTouchScreen();
   const selectable = drawing.type === "polygon" && !drawing.open;
   const count = groups.reduce((sum, group) => sum + group.vertices.length, 0);
   const title =
@@ -120,7 +122,11 @@ export const DrawingCoordinates: React.FC<{
         </Box>
         {selectable && (
           <Box component="span" sx={{ fontSize: 12, color: FLOW_COLORS.muted }}>
-            {t("manualFarm:coordinates:selectHint")}
+            {t(
+              touch
+                ? "manualFarm:coordinates:selectHintTouch"
+                : "manualFarm:coordinates:selectHint"
+            )}
           </Box>
         )}
       </Box>

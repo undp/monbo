@@ -6,6 +6,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import { makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
+import { stubViewportWidth } from "@/test/viewport";
 import { defaultUploadFields } from "@/test/uploadFields";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { getCountryBounds } from "@/utils/countryBounds";
@@ -1180,5 +1181,84 @@ describe("validateManualFarm", () => {
       "productionQuantity",
       "productionQuantityUnit",
     ]);
+  });
+});
+
+describe("ManualFarmModal on a phone", () => {
+  const MISSING = [
+    "Nombre productor",
+    "Fecha producción (inicio)",
+    "Cantidad producción",
+    "Unidad cantidad producción",
+    "Tipo de cultivo",
+  ];
+  const description = () =>
+    document.getElementById(addButton().getAttribute("aria-describedby")!)!
+      .textContent;
+
+  it("counts the missing fields in one line", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    drawSquare();
+
+    expect(footerStatus().textContent).toContain("Faltan 5 datos.");
+    type(/^Nombre productor/, "Juana Pérez");
+    expect(footerStatus().textContent).toContain("Faltan 4 datos.");
+  });
+
+  it("keeps the list for screen readers and the add button's description", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    drawSquare();
+
+    MISSING.forEach((label) => expect(description()).toContain(label));
+  });
+
+  it("gives the map half of the screen's height, at least 300 px", async () => {
+    await renderModal();
+
+    // jsdom applies no media queries: the rule is read from the injected styles
+    const styles = Array.from(document.querySelectorAll("style"))
+      .map((element) => element.textContent)
+      .join("");
+    expect(styles).toContain("height:max(300px, 50svh)");
+  });
+
+  it("lists the missing fields from 600 px up", async () => {
+    stubViewportWidth(1440);
+    await renderModal();
+    drawSquare();
+
+    expect(footerStatus().textContent).toContain(
+      `Faltan datos: ${MISSING.join(", ")}.`
+    );
+    expect(footerStatus().textContent).not.toContain("Faltan 5 datos");
+  });
+});
+
+describe("ManualFarmModal's touch wording", () => {
+  it("says Toca on a touch screen", async () => {
+    stubViewportWidth(375, { touch: true });
+    await renderModal();
+
+    expect(screen.getByText(/^Toca el mapa para marcar cada vértice/)).toBeTruthy();
+    expect(screen.queryByText(/Haz clic/)).toBeNull();
+  });
+
+  it("explains deleting a vertex without a right-click on a touch screen", async () => {
+    stubViewportWidth(375, { touch: true });
+    await renderModal();
+    drawSquare();
+
+    expect(screen.getByText(/tócalo para seleccionarlo y presiona «Borrar vértice»/)).toBeTruthy();
+    expect(screen.queryByText(/clic derecho/)).toBeNull();
+  });
+
+  it("says Haz clic with a mouse", async () => {
+    stubViewportWidth(1440);
+    await renderModal();
+
+    expect(screen.getByText(/^Haz clic en el mapa para marcar cada vértice/)).toBeTruthy();
+    expect(screen.queryByText(/Toca el mapa/)).toBeNull();
   });
 });
