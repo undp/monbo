@@ -134,9 +134,9 @@ polygon subset the user didn't choose. For the same reason no dialog stands betw
 stage 3: the report page is the step that chooses what the report covers, and it renders nothing
 until the user asks.
 
-Confirming a changed upload list on stage 2 ("Continuar") SHALL drop the validation results of
+Confirming a changed upload list on stage 2 ("Elegir capas") SHALL drop the validation results of
 the farms loaded before: they don't describe the new farms. Stage 1 then shows "Sin realizar ·
-opcional", and no new farm is hidden as invalid. Confirming the list unchanged SHALL keep them.
+recomendado", and no new farm is hidden as invalid. Confirming the list unchanged SHALL keep them.
 
 The current stage SHALL be marked as the current step for assistive technologies.
 
@@ -159,13 +159,13 @@ The current stage SHALL be marked as the current step for assistive technologies
 #### Scenario: New farms on stage 2 after a validation
 
 - **WHEN** the polygons of one file were validated, and on the stage 2 upload page the user adds
-  another file to the list and presses "Continuar"
-- **THEN** the earlier validation results are dropped and stage 1 shows "Sin realizar · opcional"
+  another file to the list and presses "Elegir capas"
+- **THEN** the earlier validation results are dropped and stage 1 shows "Sin realizar · recomendado"
 
 #### Scenario: The list confirmed unchanged
 
 - **WHEN** the polygons were validated, the user opens the stage 2 upload page and presses
-  "Continuar" without changing the list
+  "Elegir capas" without changing the list
 - **THEN** the validation results are kept and stage 1 still shows "Completada"
 
 #### Scenario: Stage 2 pressed on stage 2
