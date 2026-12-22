@@ -4,10 +4,10 @@ version = "2.1.2"
 description = "FastAPI application"
 requires-python = ">=3.13"
 dependencies = [
-    "fastapi[standard]==0.168.1",
+    "fastapi[standard]==0.168.3",
     "shapely==2.2.0",
     "pyproj==3.8.0",
-    "uvicorn==0.57.0",
+    "uvicorn==0.58.0",
     "httpx==0.29.0",
     "geopandas==1.2.1",
     "rasterio==1.5.2",
@@ -25,9 +25,9 @@ azure = [
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "black==26.12.0",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "memory-profiler==0.61.0",
     "openpyxl==3.1.5",
 ]
