@@ -138,6 +138,10 @@ CI runs these per app (`.github/workflows/ci.yml`):
 - A flow page moves forward through `StepFooter` (`components/page/flow/`): one primary button,
   and a visible reason when it is off. Results tables use `FlowDataTable`. See
   `docs/onboarding.md` §2.2.
+- Phones start below the theme's `sm` (600 px). There a results list is cards, through
+  `FlowDataTable`'s `renderCard` (built on `FlowResultCard`), never a new table; click wording
+  follows `useTouchScreen`, not the width; tests set the width with `stubViewportWidth`
+  (`src/test/viewport.ts`). See `docs/onboarding.md` §3.3, "Phones".
 
 ### Map layers
 

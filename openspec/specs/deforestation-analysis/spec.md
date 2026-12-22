@@ -143,6 +143,12 @@ The analysis SHALL be served at `POST /layer_analysis/analyze`, `POST /layer_ana
 - **WHEN** a client requests `/deforestation_analysis/tiles/EC/1/dynamic/0/0/0.png`
 - **THEN** the response is 404
 
+#### Scenario: The regression tooling doesn't fall back to the old route
+
+- **WHEN** `tests.regression.parity` posts an analysis to a deployed API whose
+  `/layer_analysis/analyze` answers 404
+- **THEN** the run fails with that error and posts nothing to `/deforestation_analysis/analize`
+
 ### Requirement: A point without an area is analysed as 4 ha
 
 When `POST /farms/parse` receives a point farm whose `area` is missing, `null`, blank, or a number equal to zero (`0`, `"0"`, `"0,0"`), it SHALL give the point an area of 4 ha, the area TRACES assigns to a point without one, and SHALL build its circle from it: a radius of √(40,000 m² / π), rounded to 2 decimals (112.84 m). The point's `polygon` SHALL then carry `areaEstimated: true`. A point that declares a positive area SHALL keep it and SHALL carry `areaEstimated: false`. `areaEstimated` SHALL always be present in a point's `polygon`, and SHALL NOT exist in a polygon farm's. A polygon farm's area SHALL still be computed from its geometry, whatever its `area` field says.

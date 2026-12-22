@@ -10,6 +10,8 @@ import {
   TableHead,
   TableRow,
   Tooltip,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -24,6 +26,7 @@ import {
   FLOW_TABLE_ID,
   FLOW_TABLE_SX,
 } from "@/components/page/flow/flowTable";
+import { FarmRowCard } from "@/components/page/uploadData/FarmRowCard";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { formatNumber } from "@/utils/numbers";
 import {
@@ -72,6 +75,10 @@ const MAX_HEIGHT = 520;
 export const VIRTUALIZE_FROM = 100;
 /** A one-line row; longer texts wrap, and each row is measured once drawn. */
 const ESTIMATED_ROW_HEIGHT = 53;
+/** A card on a phone: title, type and state, and a detail line; measured once drawn. */
+const ESTIMATED_CARD_HEIGHT = 120;
+// On a phone the cards scroll inside, shorter than the screen so a swipe outside still moves the page
+const PHONE_FRAME = { maxHeight: "min(520px, 60svh)", overflowY: "auto" } as const;
 
 interface FarmRowsTableProps {
   label: string;
@@ -94,6 +101,8 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
   onEdit,
 }) => {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = sources.flatMap((source) =>
     sourceListedRows(source).map(({ row, index }) => ({ source, row, index }))
@@ -103,7 +112,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    estimateSize: () => (isPhone ? ESTIMATED_CARD_HEIGHT : ESTIMATED_ROW_HEIGHT),
     overscan: 8,
     enabled: virtualize,
     // Before the first measure (and in tests): the frame's full height
@@ -125,6 +134,108 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
         <td colSpan={COLUMNS} style={{ height, padding: 0, border: 0 }} />
       </tr>
     );
+
+  const derive = (position: number) => {
+    const { source, row, index } = rows[position];
+    const id = row.id ? String(row.id) : null;
+    const name = id ?? row.producerName ?? t("common:farmsUpload:manualFarm");
+    const mark = rowMark(source, index);
+    const state = rowState(source, index);
+    const tint = state === "error" ? ROW_TINT[mark?.tone ?? "bad"] : undefined;
+    const stateColor =
+      state === "error" ? FLOW_COLORS[mark?.tone ?? "bad"] : STATE_COLOR[state];
+    return { source, row, index, id, name, mark, state, tint, stateColor };
+  };
+
+  const renderActions = (
+    source: UploadSource,
+    index: number,
+    name: string,
+    inCard: boolean
+  ) => {
+    const size = inCard ? "medium" : "small";
+    const withTooltip = (title: string, button: React.ReactElement) =>
+      inCard ? button : <Tooltip title={title}>{button}</Tooltip>;
+    return (
+      <>
+        {source.kind === "manual" &&
+          withTooltip(
+            t("common:farmsUpload:edit"),
+            <IconButton
+              size={size}
+              aria-label={t("common:farmsUpload:table:editRow", {
+                name,
+                interpolation: { escapeValue: false },
+              })}
+              onClick={() => onEdit(source)}
+            >
+              <EditOutlinedIcon fontSize={size} />
+            </IconButton>
+          )}
+        {withTooltip(
+          t("common:farmsUpload:remove"),
+          <IconButton
+            size={size}
+            aria-label={t("common:farmsUpload:table:removeRow", {
+              name,
+              interpolation: { escapeValue: false },
+            })}
+            onClick={() => onRemoveRow(source, index)}
+          >
+            <DeleteOutlineIcon fontSize={size} />
+          </IconButton>
+        )}
+      </>
+    );
+  };
+
+  if (isPhone) {
+    return (
+      <Box ref={scrollRef} sx={PHONE_FRAME}>
+        <Box
+          component="ul"
+          role="list"
+          aria-label={label}
+          sx={{
+            listStyle: "none",
+            m: 0,
+            p: 0,
+            paddingTop: `${spaceAbove}px`,
+            paddingBottom: `${spaceBelow}px`,
+          }}
+        >
+          {shown.map((position) => {
+            const { source, row, index, id, name, mark, state, tint, stateColor } =
+              derive(position);
+            return (
+              <Box
+                component="li"
+                key={`${source.key}-${index}`}
+                data-index={position}
+                ref={virtualize ? virtualizer.measureElement : undefined}
+                aria-setsize={virtualize ? rows.length : undefined}
+                aria-posinset={virtualize ? position + 1 : undefined}
+                sx={{ paddingBottom: 1.5 }}
+              >
+                <FarmRowCard
+                  id={id}
+                  producer={row.producerName ?? ""}
+                  point={row.geometryType === "Point"}
+                  state={state}
+                  stateColor={stateColor}
+                  mark={mark}
+                  tint={tint}
+                  crop={row.cropType ?? ""}
+                  production={productionText(row, i18n.language)}
+                  actions={renderActions(source, index, name, true)}
+                />
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
+    );
+  }
 
   const header = (key: string) => t(`common:farmsUpload:table:${key}`);
   return (
@@ -154,14 +265,8 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
         <TableBody>
           {spacer(spaceAbove)}
           {shown.map((position) => {
-            const { source, row, index } = rows[position];
-            const id = row.id ? String(row.id) : null;
-            const name = id ?? row.producerName ?? t("common:farmsUpload:manualFarm");
-            const mark = rowMark(source, index);
-            const state = rowState(source, index);
-            const tint = state === "error" ? ROW_TINT[mark?.tone ?? "bad"] : undefined;
-            const stateColor =
-              state === "error" ? FLOW_COLORS[mark?.tone ?? "bad"] : STATE_COLOR[state];
+            const { source, row, index, id, name, mark, state, tint, stateColor } =
+              derive(position);
             return (
               <TableRow
                 key={`${source.key}-${index}`}
@@ -240,32 +345,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
                     paddingX: "8px !important",
                   }}
                 >
-                  {source.kind === "manual" && (
-                    <Tooltip title={t("common:farmsUpload:edit")}>
-                      <IconButton
-                        size="small"
-                        aria-label={t("common:farmsUpload:table:editRow", {
-                          name,
-                          interpolation: { escapeValue: false },
-                        })}
-                        onClick={() => onEdit(source)}
-                      >
-                        <EditOutlinedIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  <Tooltip title={t("common:farmsUpload:remove")}>
-                    <IconButton
-                      size="small"
-                      aria-label={t("common:farmsUpload:table:removeRow", {
-                        name,
-                        interpolation: { escapeValue: false },
-                      })}
-                      onClick={() => onRemoveRow(source, index)}
-                    >
-                      <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  {renderActions(source, index, name, false)}
                 </TableCell>
               </TableRow>
             );

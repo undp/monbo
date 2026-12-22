@@ -48,6 +48,8 @@ export const LandingPageContent: React.FC = () => {
         sx={{
           position: "relative",
           zIndex: 2,
+          display: "flex",
+          flexDirection: "column",
           maxWidth: 1280,
           width: "100%",
           margin: { xs: "0 auto", md: "-92px auto 0" },

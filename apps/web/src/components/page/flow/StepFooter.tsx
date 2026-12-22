@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { Box, Button } from "@mui/material";
+import { Box, Button, useMediaQuery, useTheme } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
@@ -15,6 +15,8 @@ const FOOTER_HEIGHT_VAR = "--monbo-step-footer-height";
 
 export interface StepFooterAction {
   label: string;
+  /** Replaces `label` below 600 px, where the actions share one line. */
+  shortLabel?: string;
   onClick: () => void;
   disabled?: boolean;
   /** forward: an end arrow; download, preview: a start icon. */
@@ -60,6 +62,7 @@ export const StepFooter: React.FC<StepFooterProps> = ({
   wide,
 }) => {
   const rootRef = useRef<HTMLElement>(null);
+  const isPhone = useMediaQuery(useTheme().breakpoints.down("sm"));
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -95,8 +98,11 @@ export const StepFooter: React.FC<StepFooterProps> = ({
       paddingX: 2.5,
       paddingY: 1.25,
       flex: { xs: 1, sm: "none" },
+      ...(isPhone && { whiteSpace: "nowrap" }),
     },
   });
+  const labelOf = (action: StepFooterAction) =>
+    isPhone && action.shortLabel ? action.shortLabel : action.label;
 
   return (
     <Box
@@ -128,7 +134,7 @@ export const StepFooter: React.FC<StepFooterProps> = ({
           paddingY: 1.5,
         }}
       >
-        {counters}
+        {isPhone && reason ? null : counters}
         {reason ? (
           <Box
             component="p"
@@ -164,11 +170,11 @@ export const StepFooter: React.FC<StepFooterProps> = ({
           ) : null}
           {secondary ? (
             <Button variant="outlined" {...actionProps(secondary)}>
-              {secondary.label}
+              {labelOf(secondary)}
             </Button>
           ) : null}
           <Button variant="contained" {...actionProps(primary)}>
-            {primary.label}
+            {labelOf(primary)}
           </Button>
         </Box>
       </Box>

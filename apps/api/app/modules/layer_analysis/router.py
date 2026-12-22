@@ -113,6 +113,17 @@ def analyze(body: AnalyzeBody, request: Request):
     return sorted(results, key=lambda x: x["mapId"])
 
 
+def _refuse_invalid_raster_filename(map_data: dict, country: str | None) -> None:
+    """400 when the layer's raster file name isn't text (a hand edit of the index):
+    building its path would answer 500."""
+    if "raster_filename" in invalid_index_fields(map_data):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Layer {map_data['id']} of {country or 'the request'} can't be "
+            "drawn: its index field 'raster_filename' is invalid",
+        )
+
+
 @router.get("/tiles/{country}/{map_id}/dynamic/{z}/{x}/{y}.png")
 async def serve_tile(
     country: Annotated[str, PathParam(pattern=COUNTRY_CODE_PATTERN)],
@@ -127,6 +138,7 @@ async def serve_tile(
     map = await run_in_threadpool(get_map_by_id, map_id, country)
     if map is None:
         raise HTTPException(status_code=404, detail="Map not found")
+    _refuse_invalid_raster_filename(map, country)
 
     try:
         asset_path = get_map_raster_path(map)
@@ -195,6 +207,7 @@ async def generate_image(
     map_data = await run_in_threadpool(get_map_by_id, body.mapId, body.country)
     if map_data is None:
         raise HTTPException(status_code=404, detail="Map not found")
+    _refuse_invalid_raster_filename(map_data, body.country)
     if body.version is not None and body.version != map_data["version"]:
         raise HTTPException(
             status_code=409,

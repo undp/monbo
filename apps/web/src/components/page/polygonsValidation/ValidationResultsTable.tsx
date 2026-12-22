@@ -15,6 +15,7 @@ import type { RowData, SortBy } from "@/components/reusable/Table";
 import { Text } from "@/components/reusable/Text";
 import { MomboIcon } from "@/components/icons/MomboIcon";
 import { FarmTypeLabel } from "@/components/page/flow/FarmTypeLabel";
+import { FlowResultCard } from "@/components/page/flow/FlowResultCard";
 import { FlowSection } from "@/components/page/flow/FlowSection";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
@@ -465,6 +466,9 @@ export const ValidationResultsTable: React.FC = () => {
       <Tabs
         value={tab}
         onChange={(_, value: ValidationTab) => setTab(value)}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
         aria-label={t("polygonValidation:results:title")}
         slotProps={{ indicator: { sx: { height: 3, backgroundColor: FLOW_COLORS.blue } } }}
         sx={{ minHeight: 0, borderBottom: `1px solid ${FLOW_COLORS.line}`, mb: 2 }}
@@ -497,6 +501,27 @@ export const ValidationResultsTable: React.FC = () => {
           filters={filters}
           onFiltersChange={setFilters}
           onRowClick={({ farm }) => setDetail({ cells: {}, data: farm })}
+          renderCard={(view) => {
+            const render = (attr: string) =>
+              columns.find((column) => column.attr === attr)!.render(view);
+            return (
+              <FlowResultCard
+                title={render("id")}
+                subtitle={render("producer")}
+                onOpen={() => setDetail({ cells: {}, data: view.farm })}
+              >
+                {render("status")}
+                <Box sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
+                  {["type", "cropType", "production", "area"].map((attr, index) => (
+                    <React.Fragment key={attr}>
+                      {index > 0 && " · "}
+                      {render(attr)}
+                    </React.Fragment>
+                  ))}
+                </Box>
+              </FlowResultCard>
+            );
+          }}
           empty={empty}
           aria-label={t("polygonValidation:results:title")}
         />

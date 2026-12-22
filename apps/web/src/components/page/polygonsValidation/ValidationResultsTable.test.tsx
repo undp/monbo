@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
@@ -14,6 +14,7 @@ import { makeFarm, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router, setPathname, setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
+import { stubViewportWidth } from "@/test/viewport";
 import type { ManualSource, UploadSource } from "@/utils/uploadSources";
 import { ValidationResultsTable } from "./ValidationResultsTable";
 
@@ -172,6 +173,8 @@ const filterKeeping = (column: string, hide: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
 };
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("ValidationResultsTable", () => {
   it("opens on the overlap tab, with the count of each tab", async () => {
     await renderTable();
@@ -185,6 +188,12 @@ describe("ValidationResultsTable", () => {
     expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
       tab(OVERLAP_TAB).id
     );
+  });
+
+  it("scrolls the tabs sideways when they don't fit", async () => {
+    await renderTable();
+
+    expect(tab(OVERLAP_TAB).closest(".MuiTabs-scrollableX")).not.toBeNull();
   });
 
   it("opens on the error tab when no farm overlaps", async () => {
@@ -724,5 +733,51 @@ describe("ValidationResultsTable", () => {
     const frame = within(region).getByTestId("results-frame");
     expect(getComputedStyle(frame).overflowY).toBe("visible");
     expect(getComputedStyle(frame.querySelector("thead")!).position).toBe("sticky");
+  });
+
+  describe("on a phone", () => {
+    const cardOf = (id: string) =>
+      within(screen.getByRole("list", { name: "Resultado de la validación" }))
+        .getAllByRole("listitem")
+        .find((item) => within(item).queryByText(id))!;
+
+    it("lists each farm as a card with its status and its details line", async () => {
+      stubViewportWidth(375);
+      await renderTable();
+      fireEvent.click(tab(READY_TAB));
+
+      expect(screen.queryByRole("table")).toBeNull();
+      const card = cardOf("CO-001");
+      expect(within(card).getByText("Ana Gómez")).toBeTruthy();
+      expect(within(card).getByText("Listo")).toBeTruthy();
+      expect(within(card).getByText("Punto")).toBeTruthy();
+      expect(card.textContent).toContain("Punto · Café");
+    });
+
+    it("opens the farm's detail from its ID", async () => {
+      stubViewportWidth(375);
+      await renderTable();
+      fireEvent.click(tab(READY_TAB));
+
+      fireEvent.click(within(cardOf("CO-001")).getByRole("button", { name: "CO-001" }));
+
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("offers the overlap review on an overlapping farm's card", async () => {
+      setRuntimeConfig(
+        makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 })
+      );
+      stubViewportWidth(375);
+      await renderTable();
+
+      fireEvent.click(
+        within(cardOf("CO-003")).getByRole("button", {
+          name: "Validar manualmente CO-003",
+        })
+      );
+
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
   });
 });

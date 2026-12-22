@@ -1,11 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubViewportWidth } from "@/test/viewport";
 import { StepFooter } from "./StepFooter";
 
 const HEIGHT_VAR = "--monbo-step-footer-height";
 const rootHeight = () => document.documentElement.style.getPropertyValue(HEIGHT_VAR);
 
 describe("StepFooter", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("names the off button's reason as its description", () => {
     render(
       <StepFooter
@@ -64,5 +67,75 @@ describe("StepFooter", () => {
 
     unmount();
     expect(rootHeight()).toBe("");
+  });
+
+  it("on a phone drops the counters while the button is off, and keeps the reason as its description", () => {
+    stubViewportWidth(375);
+    render(
+      <StepFooter
+        label="Avance"
+        counters={<span>3 polígonos</span>}
+        reason="Elige al menos una capa."
+        primary={{ label: "Analizar", onClick: vi.fn(), disabled: true }}
+      />
+    );
+
+    const region = screen.getByRole("region", { name: "Avance" });
+    expect(region.textContent).not.toContain("3 polígonos");
+    expect(region.textContent).toContain("Elige al menos una capa.");
+    const button = screen.getByRole("button", { name: "Analizar" });
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Elige al menos una capa."
+    );
+  });
+
+  it("on a phone shows the counters when the button is on", () => {
+    stubViewportWidth(375);
+    render(
+      <StepFooter
+        label="Avance"
+        counters={<span>3 polígonos</span>}
+        primary={{ label: "Analizar", onClick: vi.fn() }}
+      />
+    );
+
+    expect(screen.getByText("3 polígonos")).toBeTruthy();
+  });
+
+  it("names an action by its short label on a phone and by its label from 600 px", () => {
+    const setWidth = stubViewportWidth(375);
+    render(
+      <StepFooter
+        label="Avance"
+        secondary={{
+          label: "Actualizar vista previa",
+          shortLabel: "Actualizar",
+          onClick: vi.fn(),
+        }}
+        primary={{ label: "Descargar reporte", onClick: vi.fn() }}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Actualizar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Actualizar vista previa" })).toBeNull();
+
+    setWidth(1440);
+    expect(screen.getByRole("button", { name: "Actualizar vista previa" })).toBeTruthy();
+  });
+
+  it("from 600 px shows the counters and the reason together", () => {
+    stubViewportWidth(1440);
+    render(
+      <StepFooter
+        label="Avance"
+        counters={<span>3 polígonos</span>}
+        reason="Elige al menos una capa."
+        primary={{ label: "Analizar", onClick: vi.fn(), disabled: true }}
+      />
+    );
+
+    const region = screen.getByRole("region", { name: "Avance" });
+    expect(region.textContent).toContain("3 polígonos");
+    expect(region.textContent).toContain("Elige al menos una capa.");
   });
 });

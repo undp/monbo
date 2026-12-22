@@ -134,9 +134,9 @@ polygon subset the user didn't choose. For the same reason no dialog stands betw
 stage 3: the report page is the step that chooses what the report covers, and it renders nothing
 until the user asks.
 
-Confirming a changed upload list on stage 2 ("Continuar") SHALL drop the validation results of
+Confirming a changed upload list on stage 2 ("Elegir capas") SHALL drop the validation results of
 the farms loaded before: they don't describe the new farms. Stage 1 then shows "Sin realizar ·
-opcional", and no new farm is hidden as invalid. Confirming the list unchanged SHALL keep them.
+recomendado", and no new farm is hidden as invalid. Confirming the list unchanged SHALL keep them.
 
 The current stage SHALL be marked as the current step for assistive technologies.
 
@@ -159,13 +159,13 @@ The current stage SHALL be marked as the current step for assistive technologies
 #### Scenario: New farms on stage 2 after a validation
 
 - **WHEN** the polygons of one file were validated, and on the stage 2 upload page the user adds
-  another file to the list and presses "Continuar"
-- **THEN** the earlier validation results are dropped and stage 1 shows "Sin realizar · opcional"
+  another file to the list and presses "Elegir capas"
+- **THEN** the earlier validation results are dropped and stage 1 shows "Sin realizar · recomendado"
 
 #### Scenario: The list confirmed unchanged
 
 - **WHEN** the polygons were validated, the user opens the stage 2 upload page and presses
-  "Continuar" without changing the list
+  "Elegir capas" without changing the list
 - **THEN** the validation results are kept and stage 1 still shows "Completada"
 
 #### Scenario: Stage 2 pressed on stage 2
@@ -198,8 +198,10 @@ a check instead of its number, and a skipped stage a dashed outline. The stages 
 after another, and the bars SHALL fill after them, with a CSS animation only: each stage's rise and
 each bar's fill SHALL last 0.25 s, with delays from 0 to 0.12 s, so the whole entrance ends within
 400 ms of its start. A stage's base style SHALL NOT hide it. Users who ask the system for reduced
-motion SHALL get the final state without animation. On a narrow screen the stages SHALL stack, the
-bars SHALL be hidden, and the flow header SHALL fit the viewport's width.
+motion SHALL get the final state without animation. Below 600 px wide the stages SHALL sit in one
+row, the bars SHALL be hidden, only the current stage SHALL show its name, every other stage name
+and every state line SHALL be visually hidden but kept in the accessible names, the layout SHALL be
+decided by CSS alone, and the flow header SHALL fit the viewport's width.
 
 #### Scenario: The entrance is short
 
@@ -213,9 +215,15 @@ bars SHALL be hidden, and the flow header SHALL fit the viewport's width.
 
 #### Scenario: Phone width
 
-- **WHEN** the viewport is 390 px wide
-- **THEN** the three stages are stacked, and the flow header and the stepper add no horizontal
-  scroll
+- **WHEN** the viewport is 375 px wide on stage 1
+- **THEN** the three stage dots are in one row, "Validación" is the only stage name shown, the
+  stepper is at most 72 px tall, and the flow header and the stepper add no horizontal scroll
+
+#### Scenario: Phone keeps the names for assistive technology
+
+- **WHEN** the viewport is 375 px wide on stage 2 with stage 1 done
+- **THEN** the button for stage 1 is still named "Validación" with its state "Completada", although
+  only "Análisis territorial" is shown
 
 ### Requirement: The application header has no stage buttons
 
@@ -261,7 +269,10 @@ The footer SHALL show the page's counts at its left and its actions at its right
 "Continuar"). Only the report page MAY add a second, outlined, button. When the filled button is
 off, the footer SHALL say why next to the counts, and the button SHALL point at that text as its
 description. The page SHALL leave room under its content at least as tall as the footer, so its
-last row can always be scrolled above the footer.
+last row can always be scrolled above the footer. Below 600 px wide the footer SHALL be two rows:
+the first SHALL show the reason when the filled button is off and the counts otherwise, never
+both; the second SHALL hold the actions on one line, and no action label SHALL wrap. An action MAY
+define a short label, which SHALL replace its label below 600 px.
 
 #### Scenario: The button is off
 
@@ -278,6 +289,24 @@ last row can always be scrolled above the footer.
 
 - **WHEN** any flow page shows its footer
 - **THEN** the footer has exactly one contained (filled) button
+
+#### Scenario: Phone with the button off
+
+- **WHEN** the upload page is opened at 375 px with an empty list
+- **THEN** the footer shows "Sube o dibuja al menos una parcela." and not the counters, and below
+  it the "Validar polígonos" button
+
+#### Scenario: Phone with the button on
+
+- **WHEN** the results page is opened at 375 px with results
+- **THEN** the footer shows the counters and not a reason, and below them "Cambiar capas" and
+  "Ir al reporte" on one line
+
+#### Scenario: Short label on a phone
+
+- **WHEN** the report page is opened at 375 px
+- **THEN** the outlined button reads "Actualizar" and the filled one "Descargar reporte", each on
+  one line; at 1440 px the outlined button reads "Actualizar vista previa"
 
 ### Requirement: The progress bars fill only with finished stages
 
