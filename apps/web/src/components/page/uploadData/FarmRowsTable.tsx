@@ -194,6 +194,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
       <Box ref={scrollRef} sx={PHONE_FRAME}>
         <Box
           component="ul"
+          role="list"
           aria-label={label}
           sx={{
             listStyle: "none",

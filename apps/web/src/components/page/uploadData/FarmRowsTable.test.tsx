@@ -164,6 +164,24 @@ describe("FarmRowsTable on a phone", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
+  it("switches between cards and table at 600 px", async () => {
+    const resize = stubViewportWidth(599);
+    await renderTable([manual()]);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("list", { name: "Parcelas" })).toBeTruthy();
+
+    resize(600);
+    expect(screen.getByRole("table", { name: "Parcelas" })).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("marks the card list with an explicit list role", async () => {
+    stubViewportWidth(375);
+    await renderTable([manual()]);
+
+    expect(screen.getByRole("list", { name: "Parcelas" }).getAttribute("role")).toBe("list");
+  });
+
   it("shows a row's problems as text, without hovering", async () => {
     stubViewportWidth(375);
     await renderTable([excel([])]);

@@ -396,6 +396,13 @@ describe("FlowDataTable cards", () => {
     ]);
   });
 
+  it("marks the card list with an explicit list role", async () => {
+    stubViewportWidth(375);
+    await renderTable({ renderCard: card });
+
+    expect(screen.getByRole("list", { name: "Filas" }).getAttribute("role")).toBe("list");
+  });
+
   it("keeps the table from 600 px up", async () => {
     stubViewportWidth(1440);
     await renderTable({ renderCard: card });

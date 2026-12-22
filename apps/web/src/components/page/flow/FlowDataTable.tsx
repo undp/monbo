@@ -170,6 +170,7 @@ export function FlowDataTable<T>({
         ) : (
           <Box
             component="ul"
+            role="list"
             ref={listRef}
             aria-label={ariaLabel}
             sx={{
