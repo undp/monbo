@@ -4,30 +4,30 @@ import type { HeaderGroup, SortBy } from "@/components/reusable/Table";
 import { DataContext, DataContextValue } from "@/context/DataContext";
 import { useSearch } from "@/hooks/useSearch";
 import { FarmData } from "@/interfaces/Farm";
-import { layerResultText } from "@/utils/resultLabels";
 import { removeDiacritics } from "@/utils/strings";
 import { useSearchParams } from "next/navigation";
 import { useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Chip, Link } from "@mui/material";
+import { Box, Link, useMediaQuery, useTheme } from "@mui/material";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { localizedPath } from "@/utils/languageChange";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
-import { useLayerRules } from "@/hooks/useLayerRules";
+import { useLayerReading, useLayerRules } from "@/hooks/useLayerRules";
+import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { ResultCounterChips } from "@/components/page/territorialAnalysis/ResultCounterChips";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
-import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import {
   classifyResult,
   findingRatio,
+  groupFarmsByResult,
   groupLayersByCategory,
   notAssessableAt,
   resultScale,
   type ResultClass,
 } from "@/utils/layerResults";
-import { FLOW_RESULT_PILL, FLOW_TABLE_ID } from "@/components/page/flow/flowTable";
+import { FLOW_TABLE_ID } from "@/components/page/flow/flowTable";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { layerLabel } from "@/utils/layerLabel";
 import { localizedText } from "@/utils/localizedText";
@@ -36,6 +36,14 @@ import { hasActiveFilters, type ColumnFilters } from "@/utils/dataTable";
 import { farmCategoryResults } from "@/utils/farmCategoryResults";
 import { commentOf, withComment, withoutComment } from "@/utils/resultComments";
 import { ResultCommentCell } from "@/components/page/territorialAnalysis/ResultCommentCell";
+import { LayerResultCard } from "@/components/page/territorialAnalysis/LayerResultCard";
+import {
+  LayerResultChips,
+  layerResultGroups,
+} from "@/components/page/territorialAnalysis/LayerResultChips";
+import { LayerResultPill } from "@/components/page/territorialAnalysis/LayerResultPill";
+import { LayerResultsSummary } from "@/components/page/territorialAnalysis/LayerResultsSummary";
+import { ResultsMapSelector } from "@/components/page/territorialAnalysis/ResultsMapSelector";
 import { ResultCommentModal } from "@/components/page/territorialAnalysis/ResultCommentModal";
 
 type Results = NonNullable<DataContextValue["territorialAnalysisResults"]>;
@@ -48,27 +56,6 @@ const indexResults = (results: Results) =>
       new Map(layer.farmResults.map(({ farmId, value }) => [farmId, value])),
     ])
   );
-
-// A result pill: the class's color on its tint. Category labels can be long: the
-// pill wraps them instead of widening the column.
-const RESULT_CHIP_SX = {
-  height: "auto",
-  maxWidth: 220,
-  borderRadius: "999px",
-  textTransform: "none",
-  fontSize: 14,
-  fontWeight: 600,
-  "& .MuiChip-label": {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 0.5,
-    whiteSpace: "normal",
-    textAlign: "center",
-    paddingY: 0.5,
-    paddingX: 1.25,
-  },
-};
-
 
 // A line between categories.
 const GROUP_START_SX = { borderLeft: "1px solid", borderLeftColor: "divider" };
@@ -111,6 +98,11 @@ export const LayerResultsTable: React.FC = () => {
   );
 
   const resultCountsByMap = useResultCountsByMap();
+  const isPhone = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const [chip, setChip] = useState<ResultClass | "all">("all");
+  const { id: selectedMapId } = useSelectedMap();
+  const { category: chipCategory, rule: chipRule, layer: chipLayer } =
+    useLayerReading(selectedMapId);
 
   const filteredData = useSearch(farmsData, searchValue ?? "", SEARCH_OPTIONS);
 
@@ -134,6 +126,27 @@ export const LayerResultsTable: React.FC = () => {
     () => indexResults(territorialAnalysisResults ?? []),
     [territorialAnalysisResults]
   );
+
+  // Below `sm` a chip lists the farms of one class for the chosen layer, as on the
+  // map; it is hidden, and ignored, while a search narrows the list.
+  const farmsByResult = useMemo(
+    () =>
+      groupFarmsByResult(
+        filteredData,
+        territorialAnalysisResults.find(({ mapId }) => mapId === selectedMapId),
+        chipRule,
+        chipLayer
+      ),
+    [filteredData, territorialAnalysisResults, selectedMapId, chipRule, chipLayer]
+  );
+  const chipGroups = useMemo(
+    () => layerResultGroups(chipCategory, farmsByResult, t, i18n.language),
+    [chipCategory, farmsByResult, t, i18n.language]
+  );
+  const showChips = isPhone && !searchValue && layers.length > 0;
+  const shownChip = chipGroups.some(({ id }) => id === chip) ? chip : "all";
+  const rows =
+    showChips && shownChip !== "all" ? farmsByResult[shownChip] : filteredData;
 
   const columns = useMemo<FlowColumn<FarmData>[]>(() => {
     const allIdsAreNumbers = filteredData.every(({ id }) => !isNaN(Number(id)));
@@ -207,29 +220,13 @@ export const LayerResultsTable: React.FC = () => {
           render: (farm) => {
             const value = valueOf(farm);
             const scale = scaleOf(farm);
-            const resultClass = classifyResult(value, rule, scale);
-            const isPoint = farm.polygon.type === "point";
-            const text = layerResultText(
-              value,
-              category,
-              t,
-              i18n.language,
-              scale,
-              isPoint
-            );
             return (
-              <Chip
-                label={
-                  resultClass === "ok" ? (
-                    <>
-                      <CheckRoundedIcon sx={{ fontSize: 16 }} aria-hidden />
-                      {text}
-                    </>
-                  ) : (
-                    text
-                  )
-                }
-                sx={{ minWidth: 55, ...RESULT_CHIP_SX, ...FLOW_RESULT_PILL[resultClass] }}
+              <LayerResultPill
+                value={value}
+                category={category}
+                rule={rule}
+                scale={scale}
+                isPoint={farm.polygon.type === "point"}
               />
             );
           },
@@ -365,14 +362,42 @@ export const LayerResultsTable: React.FC = () => {
     [groups, i18n.language, t]
   );
 
+  const cardSummary = (
+    <>
+      {footer && <LayerResultsSummary groups={groups} />}
+      {!searchValue && layers.length > 0 && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 1.5 }}>
+          <ResultsMapSelector />
+          <LayerResultChips
+            all={{ label: t("territorialAnalysis:results.allChip"), count: filteredData.length }}
+            groups={chipGroups}
+            value={shownChip}
+            onChange={setChip}
+          />
+        </Box>
+      )}
+    </>
+  );
+
   return (
     <>
       <FlowDataTable
-        rows={filteredData}
+        rows={rows}
         rowKey={(farm) => farm.id}
         columns={columns}
         headerGroups={headerGroups}
         footer={footer}
+        renderCard={(farm) => (
+          <LayerResultCard
+            farm={farm}
+            groups={groups}
+            readLayer={readLayer}
+            valueOf={(row, layerId) => resultsByMap.get(layerId)?.get(row.id) ?? null}
+            comment={commentOf(resultComments, farm.id)}
+            onEditComment={() => setEditing({ farm, open: true })}
+          />
+        )}
+        cardSummary={cardSummary}
         sort={sort}
         onSortChange={setSort}
         filters={filters}

@@ -7,7 +7,6 @@ from tests.regression.parity import compare_clients
 from tests.regression.pipeline import (
     ANALYZE_PATH,
     FIXTURE_MAPS_ROOT,
-    LEGACY_ANALYZE_PATH,
     post_analysis,
 )
 
@@ -69,23 +68,16 @@ class _RouteClient:
         return _Response()
 
 
-def test_a_deployed_api_before_the_rename_gets_the_legacy_route():
-    client = _RouteClient(served=LEGACY_ANALYZE_PATH)
-
-    assert post_analysis(client, {"maps": [0]}, in_process=False)[0]["mapId"] == 0
-    assert client.calls == [ANALYZE_PATH, LEGACY_ANALYZE_PATH]
-
-
 def test_a_deployed_api_after_the_rename_gets_only_the_new_route():
     client = _RouteClient(served=ANALYZE_PATH)
 
-    post_analysis(client, {"maps": [0]}, in_process=False)
+    post_analysis(client, {"maps": [0]})
     assert client.calls == [ANALYZE_PATH]
 
 
-def test_in_process_there_is_no_fallback():
-    client = _RouteClient(served=LEGACY_ANALYZE_PATH)
+def test_a_deployed_api_without_the_route_fails_without_a_fallback():
+    client = _RouteClient(served="/deforestation_analysis/analize")
 
     with pytest.raises(AssertionError):
-        post_analysis(client, {"maps": [0]}, in_process=True)
+        post_analysis(client, {"maps": [0]})
     assert client.calls == [ANALYZE_PATH]

@@ -14,7 +14,9 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
+import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
+import { stubViewportWidth } from "@/test/viewport";
 import type { ResultComments } from "@/utils/resultComments";
 import { LayerResultsTable } from "./LayerResultsTable";
 
@@ -482,6 +484,118 @@ describe("LayerResultsTable", () => {
 
       expect(screen.queryByRole("button", { name: "Justificación" })).toBeNull();
       expect(screen.getByRole("button", { name: "Filtrar Justificación" })).toBeTruthy();
+    });
+  });
+
+  describe("on a phone", () => {
+    const phoneContext: Partial<DataContextValue> = {
+      farmsData: [
+        makePolygonFarm({ id: "F01", producer: "Ana" }),
+        makePolygonFarm({ id: "F02", producer: "Beto" }),
+        makePolygonFarm({ id: "F03", producer: "Cata" }),
+        makePolygonFarm({ id: "F04", producer: "Dani" }),
+      ],
+      territorialAnalysisParams: {
+        polygonsSubset: "all",
+        selectedMaps: [gfw, tmf],
+        excludedFarms: [],
+        countryAlerts: [],
+      },
+      territorialAnalysisResults: [
+        makeMapResults(1, { F01: 0, F02: 0.05, F03: 0.05, F04: null }),
+        makeMapResults(2, { F01: 0.05, F02: 0, F03: 0, F04: 0 }),
+      ],
+      availableCategories: [deforestation],
+    };
+    const cardIds = () =>
+      within(screen.getByRole("list", { name: "Resultado por polígono y capa" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent!.slice(0, 3));
+
+    it("lists a card per farm with each layer's result, and no table", async () => {
+      stubViewportWidth(375);
+      await renderTable(phoneContext);
+
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(cardIds()).toEqual(["F01", "F02", "F03", "F04"]);
+      const card = screen.getAllByRole("listitem")[1];
+      expect(within(card).getByText("Beto")).toBeTruthy();
+      expect(within(card).getByText("GFW")).toBeTruthy();
+      expect(within(card).getByText("TMF")).toBeTruthy();
+      expect(within(card).getByText("5% del área · Con deforestación")).toBeTruthy();
+    });
+
+    it("lists only the farms flagged by the chosen layer, counting them in the chip", async () => {
+      stubViewportWidth(375);
+      await renderTable(phoneContext);
+      expect(screen.getByRole("button", { name: "Todas (4)" }).getAttribute("aria-pressed")).toBe(
+        "true"
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Con deforestación (2)" }));
+
+      expect(cardIds()).toEqual(["F02", "F03"]);
+      expect(screen.getByRole("button", { name: "Con deforestación (2)" }).getAttribute("aria-pressed")).toBe(
+        "true"
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Sin dato (1)" }));
+      expect(cardIds()).toEqual(["F04"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Todas (4)" }));
+      expect(cardIds()).toHaveLength(4);
+    });
+
+    it("filters by the layer chosen in the map's selector", async () => {
+      stubViewportWidth(375);
+      setSearchParams({ selectedMap: "2" });
+      await renderTable(phoneContext);
+
+      fireEvent.click(screen.getByRole("button", { name: "Con deforestación (1)" }));
+
+      expect(cardIds()).toEqual(["F01"]);
+    });
+
+    it("sums each layer's counts in a summary above the cards", async () => {
+      stubViewportWidth(375);
+      await renderTable(phoneContext);
+
+      const summary = screen.getByText("Total").parentElement!;
+      expect(within(summary).getByText("GFW")).toBeTruthy();
+      expect(within(summary).getByText("TMF")).toBeTruthy();
+      expect(within(summary).getByLabelText("Libre de deforestación: 1")).toBeTruthy();
+      expect(within(summary).getByLabelText("Con deforestación: 2")).toBeTruthy();
+      expect(within(summary).getByText("1 sin dato")).toBeTruthy();
+      expect(within(summary).getByLabelText("Libre de deforestación: 3")).toBeTruthy();
+    });
+
+    it("hides the summary and the chips while a search narrows the list", async () => {
+      stubViewportWidth(375);
+      setSearchParams({ search: "Beto" });
+      await renderTable(phoneContext);
+
+      expect(screen.queryByText("Total")).toBeNull();
+      expect(screen.queryByRole("group", { name: "Filtrar por resultado" })).toBeNull();
+      expect(cardIds()).toEqual(["F02"]);
+    });
+
+    it("opens the justification from a card", async () => {
+      stubViewportWidth(375);
+      await renderTable(phoneContext);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Agregar justificación al polígono F03" })
+      );
+
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("keeps the table, without chips, from 600 px up", async () => {
+      stubViewportWidth(1440);
+      await renderTable(phoneContext);
+
+      expect(screen.getByRole("table")).toBeTruthy();
+      expect(screen.queryByRole("group", { name: "Filtrar por resultado" })).toBeNull();
     });
   });
 });

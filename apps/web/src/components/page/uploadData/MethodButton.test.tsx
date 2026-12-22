@@ -70,4 +70,41 @@ describe("MethodButton", () => {
       "rgb(30, 122, 69)"
     );
   });
+
+  it("keeps a compact method's description in its accessible name", async () => {
+    const i18n = await createTestI18n("es");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MethodButton compact icon={null} title="Uno" description="Primero" loaded={0} valid={0} selected onClick={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    expect(screen.getByRole("radio", { name: "Uno Primero" })).toBeTruthy();
+    expect(getComputedStyle(screen.getByText("Primero")).clip).toBe("rect(0px 0px 0px 0px)");
+  });
+
+  it("puts a compact method's count under its title, not over its corner", async () => {
+    const i18n = await createTestI18n("es");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MethodButton compact icon={null} title="Uno" description="Primero" loaded={5} valid={5} selected onClick={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    const title = screen.getByText("Uno");
+    const pill = screen.getByText("5 cargadas");
+    expect(title.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(getComputedStyle(pill).position).toBe("static");
+  });
+
+  it("keeps the count over the corner when not compact", async () => {
+    const i18n = await createTestI18n("es");
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MethodButton icon={null} title="Uno" description="Primero" loaded={5} valid={5} selected onClick={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    expect(getComputedStyle(screen.getByText("5 cargadas")).position).toBe("absolute");
+  });
 });

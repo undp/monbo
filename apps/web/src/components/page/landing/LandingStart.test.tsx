@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { rulesOf } from "@/test/injectedRules";
 import { makeMapResults } from "@/test/factories";
 import { renderLanding } from "@/test/renderLanding";
 import { LandingStart } from "./LandingStart";
@@ -141,6 +142,7 @@ describe("LandingStart", () => {
 
     const link = screen.getByRole("link", { name: "¿Tu país no está? Escríbenos" });
     expect(link.getAttribute("href")).toBe("mailto:monbo@example.org");
+    expect(rulesOf(link)).toMatch(/min-height:24px/);
     env.contactUrl = null;
   });
 

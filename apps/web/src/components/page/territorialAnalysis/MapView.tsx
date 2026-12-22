@@ -1,7 +1,7 @@
 "use client";
 
 import { SearchBar } from "@/components/reusable/inputs/SearchBar";
-import { Box, ButtonBase, IconButton, Slider } from "@mui/material";
+import { Box, IconButton, Slider } from "@mui/material";
 import { Suspense, useCallback, useId, useMemo, useState } from "react";
 import { FarmsList } from "@/components/page/territorialAnalysis/FarmsList";
 import { FarmDetails } from "@/components/page/territorialAnalysis/FarmDetails";
@@ -21,7 +21,10 @@ import { FONT_SIZE } from "@/config/typeScale";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
-import { FLOW_RESULT_PILL } from "@/components/page/flow/flowTable";
+import {
+  LayerResultChips,
+  layerResultGroups,
+} from "@/components/page/territorialAnalysis/LayerResultChips";
 
 /**
  * The results on the map, for the layer chosen in the section's header: at the
@@ -70,23 +73,8 @@ export const MapView: React.FC = () => {
   // The groups are named with the layer's category labels. "No data" only shows
   // when it has farms; a layer without them falls back to the first group.
   const groups = useMemo(
-    () =>
-      [
-        {
-          id: "flagged" as const,
-          label: category
-            ? localizedText(category.resultLabels.flagged, i18n.language)
-            : t("territorialAnalysis:results.flagged"),
-        },
-        {
-          id: "ok" as const,
-          label: category
-            ? localizedText(category.resultLabels.ok, i18n.language)
-            : t("territorialAnalysis:results.ok"),
-        },
-        { id: "unknown" as const, label: t("territorialAnalysis:noDataShortText") },
-      ].filter(({ id }) => id !== "unknown" || farmsByResult.unknown.length > 0),
-    [category, i18n.language, t, farmsByResult.unknown.length]
+    () => layerResultGroups(category, farmsByResult, t, i18n.language),
+    [category, farmsByResult, i18n.language, t]
   );
   const shownGroup = groups.some(({ id }) => id === group) ? group : "flagged";
 
@@ -141,48 +129,12 @@ export const MapView: React.FC = () => {
             />
           </Suspense>
           {!searchValue && (
-            // Filters of the list below: each one shows its farms
-            <Box
-              role="group"
-              aria-label={t("territorialAnalysis:mapFilters")}
-              sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, marginTop: 1.25 }}
-            >
-              {groups.map(({ id, label }) => {
-                const selected = shownGroup === id;
-                const count = farmsByResult[id].length;
-                return (
-                  <ButtonBase
-                    key={id}
-                    aria-pressed={selected}
-                    aria-label={`${label} (${count})`}
-                    onClick={() => onGroupChange(id)}
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 0.75,
-                      padding: "5px 10px",
-                      borderRadius: "999px",
-                      fontFamily: "inherit",
-                      fontSize: 14,
-                      fontWeight: selected ? 600 : 500,
-                      textAlign: "left",
-                      border: "1px solid",
-                      borderColor: selected
-                        ? FLOW_RESULT_PILL[id].color
-                        : FLOW_COLORS.line,
-                      color: selected ? FLOW_RESULT_PILL[id].color : FLOW_COLORS.ink2,
-                      backgroundColor: selected
-                        ? FLOW_RESULT_PILL[id].backgroundColor
-                        : FLOW_COLORS.white,
-                    }}
-                  >
-                    {label}
-                    <Box component="b" sx={{ fontWeight: 700 }}>
-                      {count}
-                    </Box>
-                  </ButtonBase>
-                );
-              })}
+            <Box sx={{ marginTop: 1.25 }}>
+              <LayerResultChips
+                groups={groups}
+                value={shownGroup}
+                onChange={(next) => next !== "all" && onGroupChange(next)}
+              />
             </Box>
           )}
         </Box>

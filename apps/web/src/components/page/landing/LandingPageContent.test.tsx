@@ -74,6 +74,24 @@ describe("LandingPageContent", () => {
     expect(screen.queryByText(/mapas disponibles/i)).toBeNull();
   });
 
+  it("keeps the steps before the start bar in the DOM and puts the start bar first below md", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const steps = screen.getByTestId("step-1");
+    const startBar = screen.getByRole("group", { name: "¿Dónde produces?" }).parentElement!;
+    const wrapper = startBar.parentElement!;
+    expect(wrapper.contains(steps)).toBe(true);
+    expect(
+      steps.compareDocumentPosition(startBar) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(rulesOf(wrapper)).toMatch(/flex-direction:column/);
+    expect(rulesOf(startBar)).toMatch(/order:-1/);
+    expect(rulesOf(startBar)).toMatch(/order:0/);
+    expect(rulesOf(steps.parentElement!)).toMatch(
+      /min-width:600px\)\{[^}]*grid-template-columns:1fr auto 1fr auto 1fr/
+    );
+  });
+
   it("changes the country without rendering the steps again", async () => {
     await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
     const firstCard = screen.getByTestId("step-1");

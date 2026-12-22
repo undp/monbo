@@ -475,8 +475,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
           display: "grid",
           gap: 1.5,
           gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, minmax(0, 1fr))",
+            xs: "repeat(2, minmax(0, 1fr))",
             lg: "repeat(4, minmax(0, 1fr))",
           },
         }}
@@ -492,6 +491,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
               loaded={counts.listed}
               valid={counts.valid}
               selected={key === method}
+              compact={isPhone}
               onClick={() => setMethod(key)}
             />
           );
