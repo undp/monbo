@@ -41,10 +41,6 @@ WEB_FIXTURE_PATH: Path | None = next(
 )
 
 ANALYZE_PATH = "/layer_analysis/analyze"
-# The route before the rename to /layer_analysis, which kept no alias. Only for
-# `parity` against a deployed API that predates the rename; remove it once
-# production serves /layer_analysis.
-LEGACY_ANALYZE_PATH = "/deforestation_analysis/analize"
 
 # Pinned so results don't depend on the local .env: the value deployed in Azure.
 OVERLAP_THRESHOLD_PERCENTAGE = 1.0
@@ -129,12 +125,11 @@ def read_farm_rows(path: Path = EXCEL_PATH) -> list[dict[str, Any]]:
     return rows
 
 
-def post_analysis(client, body: dict[str, Any], in_process: bool) -> Any:
-    """The analysis results. A deployed API that answers 404 on the current route
-    predates the rename, and gets the legacy one; in process there is no fallback."""
+def post_analysis(client, body: dict[str, Any]) -> Any:
+    """The analysis results. The route before the rename to /layer_analysis was
+    removed without an alias, and production serves the new one since 2.0.0, so a
+    deployed API that answers an error here fails the run."""
     response = client.post(ANALYZE_PATH, json=body)
-    if response.status_code == 404 and not in_process:
-        response = client.post(LEGACY_ANALYZE_PATH, json=body)
     response.raise_for_status()
     return response.json()
 
@@ -182,7 +177,7 @@ def run_pipeline(
     if country is not None:
         # Per-country layout: layer ids are numbered within each country.
         analysis_body["country"] = country
-    analysis = post_analysis(client, analysis_body, in_process)
+    analysis = post_analysis(client, analysis_body)
 
     pinned_threshold = (
         patch(
