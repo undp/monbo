@@ -504,6 +504,22 @@ describe("FarmsUploadStep", () => {
       ]);
       expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
     });
+
+    it("lists each block's farms as cards on a phone", async () => {
+      const source = excel([row("F1"), row("F2", "Point")]);
+      const upload = uploadState([source, manual({ ...row("F4"), producerName: "José" })]);
+      await renderStep(upload);
+
+      expect(screen.queryByRole("table", { name: /^Parcelas/ })).toBeNull();
+      const fileList = screen.getByRole("list", { name: "Parcelas de fincas.xlsx" });
+      expect(fileList.children).toHaveLength(2);
+      expect(screen.getByRole("list", { name: "Parcelas dibujadas" }).children).toHaveLength(1);
+
+      fireEvent.click(
+        within(fileList as HTMLElement).getByRole("button", { name: "Quitar F2 de la lista" })
+      );
+      expect(upload.removeRow).toHaveBeenCalledWith(source, 1);
+    });
   });
 
   it("starts on a wide page with the Excel template, in the order of today", async () => {

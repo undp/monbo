@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { createTestI18n } from "@/test/i18n";
+import { stubViewportWidth } from "@/test/viewport";
 import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import { ExcelSource, ManualSource, UploadSource } from "@/utils/uploadSources";
 import { FarmRowsTable } from "./FarmRowsTable";
@@ -47,11 +48,20 @@ const manual = (): ManualSource => ({
   row: row("M01"),
 });
 
-const renderTable = async (sources: UploadSource[], language: "es" | "en" = "es") => {
+const renderTable = async (
+  sources: UploadSource[],
+  language: "es" | "en" = "es",
+  { onRemoveRow = vi.fn(), onEdit = vi.fn() } = {}
+) => {
   const i18n = await createTestI18n(language);
   render(
     <I18nextProvider i18n={i18n}>
-      <FarmRowsTable label="Parcelas" sources={sources} onRemoveRow={vi.fn()} onEdit={vi.fn()} />
+      <FarmRowsTable
+        label="Parcelas"
+        sources={sources}
+        onRemoveRow={onRemoveRow}
+        onEdit={onEdit}
+      />
     </I18nextProvider>
   );
 };
@@ -122,3 +132,110 @@ describe("FarmRowsTable's row state", () => {
   });
 });
 
+
+describe("FarmRowsTable on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const itemsOf = () =>
+    Array.from(screen.getByRole("list", { name: "Parcelas" }).children) as HTMLElement[];
+  const itemOf = (id: string) => screen.getByText(id).closest("li") as HTMLElement;
+
+  it("lists each farm as a card, with its crop and production", async () => {
+    stubViewportWidth(375);
+    await renderTable([manual()]);
+
+    expect(screen.queryByRole("table")).toBeNull();
+    const items = itemsOf();
+    expect(items).toHaveLength(1);
+    const item = within(items[0]);
+    expect(getComputedStyle(item.getByText("M01")).color).toBe("rgb(11, 37, 69)");
+    expect(item.getByText("Ana")).toBeTruthy();
+    expect(item.getByText("Polígono")).toBeTruthy();
+    expect(getComputedStyle(item.getByText("Cargada")).color).toBe("rgb(30, 122, 69)");
+    expect(item.getByText("Cacao · 48,5 kg")).toBeTruthy();
+  });
+
+  it("keeps the table from 600 px up", async () => {
+    stubViewportWidth(1440);
+    await renderTable([manual()]);
+
+    expect(screen.getByRole("table", { name: "Parcelas" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Estado" })).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("shows a row's problems as text, without hovering", async () => {
+    stubViewportWidth(375);
+    await renderTable([excel([])]);
+
+    expect(itemsOf().map((item) => item.textContent?.includes("F0"))).toEqual([true, true, true]);
+    const withError = within(itemOf("F02"));
+    expect(withError.getByText(ERROR)).toBeTruthy();
+    expect(withError.getByText("Con error")).toBeTruthy();
+    expect(within(itemOf("F01")).queryByText(ERROR)).toBeNull();
+    expect(within(itemOf("F03")).queryByText(ERROR)).toBeNull();
+  });
+
+  it("tints the card with an error, with no mark to hover", async () => {
+    stubViewportWidth(375);
+    await renderTable([excel([])]);
+
+    const card = itemOf("F02").firstElementChild as HTMLElement;
+    expect(getComputedStyle(card).backgroundColor).toBe("rgb(253, 236, 235)");
+    expect(within(itemOf("F02")).queryByRole("img")).toBeNull();
+    expect(
+      getComputedStyle(itemOf("F01").firstElementChild as HTMLElement).backgroundColor
+    ).not.toBe("rgb(253, 236, 235)");
+  });
+
+  it("mutes the excluded cards", async () => {
+    stubViewportWidth(375);
+    await renderTable([excel([])]);
+
+    ["F01", "F03"].forEach((id) => {
+      expect(within(itemOf(id)).getByText("Excluida")).toBeTruthy();
+      expect(getComputedStyle(screen.getByText(id)).color).toBe("rgb(84, 106, 128)");
+    });
+  });
+
+  it("gives each card its buttons, and they act on their own farm", async () => {
+    stubViewportWidth(375);
+    const source = excel([]);
+    const drawn = manual();
+    const onRemoveRow = vi.fn();
+    const onEdit = vi.fn();
+    await renderTable([source, drawn], "es", { onRemoveRow, onEdit });
+
+    const drawnCard = within(itemOf("M01"));
+    expect(drawnCard.getByRole("button", { name: "Quitar M01 de la lista" })).toBeTruthy();
+    expect(within(itemOf("F02")).queryByRole("button", { name: /^Editar/ })).toBeNull();
+
+    fireEvent.click(within(itemOf("F02")).getByRole("button", { name: "Quitar F02 de la lista" }));
+    expect(onRemoveRow).toHaveBeenCalledWith(source, 1);
+    fireEvent.click(drawnCard.getByRole("button", { name: "Editar M01" }));
+    expect(onEdit).toHaveBeenCalledWith(drawn);
+  });
+
+  describe("when the list is long", () => {
+    const long = () => {
+      const rows = Array.from({ length: 2000 }, (_, at) => row(`F${at + 1}`));
+      return { ...excel([]), rows, rowProblems: rows.map(() => NO_ROW_PROBLEMS), errorMessages: [] };
+    };
+
+    it("puts only the cards in view in the page, and says how many there are", async () => {
+      stubViewportWidth(375);
+      // jsdom lays nothing out: a 520 px frame, and cards of 120 px each
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(520);
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
+      await renderTable([long()]);
+      vi.restoreAllMocks();
+
+      const items = itemsOf();
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.length).toBeLessThan(100);
+      expect(within(items[0]).getByText("F1")).toBeTruthy();
+      expect(items[0].getAttribute("aria-setsize")).toBe("2000");
+      expect(items[0].getAttribute("aria-posinset")).toBe("1");
+    });
+  });
+});
