@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { makeDataContext } from "@/test/renderWithData";
-import { router, setParams } from "@/test/navigation";
+import { router, setParams, setPathname } from "@/test/navigation";
 import { NavigateHomepageWhenEmptyData } from "./NavigateHomepageWhenEmptyData";
 import { RequireCountry } from "./RequireCountry";
 
@@ -38,30 +38,34 @@ describe("RequireCountry", () => {
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 
-  it("asks for the country explanation along with the redirect", () => {
-    const setCountryPromptOpen = vi.fn();
+  it.each([
+    ["/en/territorial-analysis/upload-data", "/territorial-analysis/upload-data"],
+    ["/polygons-validation", "/polygons-validation"],
+  ])("asks for the country, resuming %s, along with the redirect", (pathname, path) => {
+    const setCountryPrompt = vi.fn();
+    setPathname(pathname);
 
-    renderRequireCountry({ setCountryPromptOpen });
+    renderRequireCountry({ setCountryPrompt });
 
-    expect(setCountryPromptOpen).toHaveBeenCalledWith(true);
+    expect(setCountryPrompt).toHaveBeenCalledExactlyOnceWith({ type: "navigate", path });
     expect(router.replace).toHaveBeenCalled();
   });
 
   it("neither redirects nor asks before the stored country is read", () => {
-    const setCountryPromptOpen = vi.fn();
+    const setCountryPrompt = vi.fn();
 
-    renderRequireCountry({ countryHydrated: false, setCountryPromptOpen });
+    renderRequireCountry({ countryHydrated: false, setCountryPrompt });
 
-    expect(setCountryPromptOpen).not.toHaveBeenCalled();
+    expect(setCountryPrompt).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("neither redirects nor asks with a country", () => {
-    const setCountryPromptOpen = vi.fn();
+    const setCountryPrompt = vi.fn();
 
-    renderRequireCountry({ selectedCountry: "CO", setCountryPromptOpen });
+    renderRequireCountry({ selectedCountry: "CO", setCountryPrompt });
 
-    expect(setCountryPromptOpen).not.toHaveBeenCalled();
+    expect(setCountryPrompt).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
 });

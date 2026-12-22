@@ -106,3 +106,16 @@ export const STEPPER_ENTRANCE = {
 
 /** No entrance animation for users who ask for reduced motion. */
 export const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";
+
+/** Read by screen readers only. Pinned to its box's corner, so it never overflows. */
+export const VISUALLY_HIDDEN = {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  margin: -1,
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;

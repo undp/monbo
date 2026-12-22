@@ -17,6 +17,7 @@
   "actions": {
     "barLabel": "Acciones del reporte",
     "updatePreview": "Actualizar vista previa",
+    "updatePreviewShort": "Actualizar",
     "noFarms": "Elige al menos un polígono.",
     "noLayers": "Elige al menos una capa.",
     "upToDate": "La vista previa está al día.",

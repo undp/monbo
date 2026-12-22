@@ -1,9 +1,10 @@
-import { useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { render } from "@testing-library/react";
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { act, render } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import theme from "@/config/theme";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
+import type { UploadField } from "@/interfaces/UploadField";
 import { createTestI18n, type TestLocale } from "./i18n";
 import { makeDataContext } from "./renderWithData";
 
@@ -15,36 +16,52 @@ interface RenderLandingOptions {
   context?: Partial<DataContextValue>;
 }
 
+type SetUploadFields = (fields: UploadField[] | null, error: boolean) => void;
+
 const CountryState = ({
   initial,
   context,
+  onFieldsControl,
   children,
 }: {
   initial: string | null;
   context: Partial<DataContextValue>;
+  onFieldsControl: (set: SetUploadFields) => void;
   children: ReactNode;
 }) => {
   const [selectedCountry, setSelectedCountry] = useState(initial);
-  const [countryPromptOpen, setCountryPromptOpen] = useState(
-    context.countryPromptOpen ?? false
+  const [countryPrompt, setCountryPrompt] = useState(context.countryPrompt ?? null);
+  const [uploadFields, setUploadFields] = useState(context.uploadFields ?? null);
+  const [uploadFieldsError, setUploadFieldsError] = useState(
+    context.uploadFieldsError ?? false
   );
+  useEffect(() => {
+    onFieldsControl((fields, error) => {
+      setUploadFields(fields);
+      setUploadFieldsError(error);
+    });
+  }, [onFieldsControl]);
   const value = useMemo(
     () =>
       makeDataContext({
         ...context,
         selectedCountry,
         setSelectedCountry,
-        countryPromptOpen,
-        setCountryPromptOpen,
+        countryPrompt,
+        setCountryPrompt,
+        uploadFields,
+        uploadFieldsError,
       }),
-    [context, selectedCountry, countryPromptOpen]
+    [context, selectedCountry, countryPrompt, uploadFields, uploadFieldsError]
   );
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 };
 
 /**
  * Renders a start page component with the app's theme and translations, the
- * countries CO, CR and EC available, and a selected country and the country prompt held in real state.
+ * countries CO, CR and EC available, and a selected country, the country prompt (with
+ * what it resumes) and the upload fields held in real state. The result's
+ * `setUploadFields` changes the fields afterwards, as `GET /fields` answering would.
  */
 export const renderLanding = async (
   ui: ReactElement,
@@ -56,13 +73,23 @@ export const renderLanding = async (
     availableCountriesLoaded: true,
     ...context,
   };
-  return render(
+  let setFields: SetUploadFields | undefined;
+  const rendered = render(
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
-        <CountryState initial={selectedCountry} context={fullContext}>
+        <CountryState
+          initial={selectedCountry}
+          context={fullContext}
+          onFieldsControl={(set) => {
+            setFields = set;
+          }}
+        >
           {ui}
         </CountryState>
       </I18nextProvider>
     </ThemeProvider>
   );
+  const setUploadFields = (fields: UploadField[] | null, error = false) =>
+    act(() => setFields?.(fields, error));
+  return { ...rendered, setUploadFields };
 };

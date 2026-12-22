@@ -25,6 +25,11 @@
       "3": "Press “Close polygon”, or click on the first vertex.",
       "4": "To adjust the boundary, drag a vertex; to delete it, right-click it.",
       "5": "If the farm has another plot, press “Add part” and draw it apart."
+    },
+    "stepsTouch": {
+      "2": "Tap the map to place each vertex of the farm's boundary. If you know their coordinates, type them and press “Add point”.",
+      "3": "Press “Close polygon”, or tap the first vertex.",
+      "4": "To adjust the boundary, drag a vertex; to delete it, tap it to select it and press “Delete vertex”."
     }
   },
   "actions": {
@@ -55,7 +60,8 @@
     "number": "No.",
     "selectHint": "Click a row to select that vertex.",
     "part": "Part {{number}}",
-    "hole": "Part {{part}} · Hole {{number}}"
+    "hole": "Part {{part}} · Hole {{number}}",
+    "selectHintTouch": "Tap a row to select that vertex."
   },
   "drawingErrors": {
     "crossing": "That vertex would make the polygon's edges cross.",
@@ -81,6 +87,8 @@
   "missingGeometry": "Draw the polygon or place the point to add the farm.",
   "openRing": "Close or discard the part to add the farm.",
   "missingFields": "Missing: {{fields}}.",
+  "missingFieldsCount_one": "{{count}} field missing.",
+  "missingFieldsCount_other": "{{count}} fields missing.",
   "fields": {
     "mandatoryTitle": "Production data",
     "optionalTitle": "Optional",
@@ -123,5 +131,11 @@
     "rubber": "Rubber",
     "wood": "Wood",
     "cattle": "Cattle"
+  },
+  "instructionsTouch": {
+    "polygon": "Tap the map to mark each vertex, or type its latitude and longitude and press \"Add point\". Finish with \"Close polygon\" or by tapping the first vertex.",
+    "polygonClosed": "Drag a vertex to move it, or an edge's midpoint to add one. To delete a vertex, tap it to select it and press \"Delete vertex\". Use \"Add part\" for another plot of the farm.",
+    "point": "Tap the map to place the farm, or type its latitude and longitude and press \"Add point\". The circle has the area you enter, and you can drag it.",
+    "newPart": "Draw the new part away from the others: tap each vertex and finish with \"Close polygon\"."
   }
 }

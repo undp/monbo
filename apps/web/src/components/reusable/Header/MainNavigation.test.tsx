@@ -1,13 +1,22 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  type BoundFunctions,
+  type queries,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { makeMapResults, makeValidationResults } from "@/test/factories";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
-import { router, setPathname } from "@/test/navigation";
+import { navigationMock, router, setPathname } from "@/test/navigation";
+import { stubViewportWidth } from "@/test/viewport";
 import { makeDataContext } from "@/test/renderWithData";
 import { MainNavigation } from "./MainNavigation";
 
@@ -258,6 +267,108 @@ describe("MainNavigation", () => {
     expect(router.replace).toHaveBeenCalledWith("/admin");
   });
 
+  describe("languages in the menu", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const openMenu = async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Abrir el menú de navegación", hidden: true })
+      );
+      return within(await screen.findByRole("menu"));
+    };
+    const items = (menu: BoundFunctions<typeof queries>) =>
+      menu.getAllByRole("menuitem").map((item) => item.textContent);
+
+    it("lists the languages after the links on a phone, and switches from the menu", async () => {
+      stubViewportWidth(375);
+      setPathname("/");
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual([
+        "Inicio",
+        "Análisis",
+        "Metodología",
+        "Español",
+        "English",
+      ]);
+      expect(menu.getByText("Idioma")).toBeTruthy();
+      expect(
+        menu.getByRole("menuitem", { name: "Español" }).classList.contains("Mui-selected")
+      ).toBe(true);
+      expect(menu.getByRole("menuitem", { name: "English" }).getAttribute("lang")).toBe("en");
+
+      fireEvent.click(menu.getByRole("menuitem", { name: "English" }));
+
+      expect(router.push).toHaveBeenCalledWith("/en?");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    });
+
+    it("keeps the links when the search params suspend, as in a prerendered page", async () => {
+      stubViewportWidth(375);
+      setPathname("/");
+      const suspended = vi.spyOn(navigationMock, "useSearchParams").mockImplementation(() => {
+        throw new Promise(() => {});
+      });
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual(["Inicio", "Análisis", "Metodología"]);
+      suspended.mockRestore();
+    });
+
+    it("lists only the links on a tablet", async () => {
+      stubViewportWidth(768);
+      setPathname("/");
+      await renderNavigation("es");
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual(["Inicio", "Análisis", "Metodología"]);
+    });
+
+    it("lists the admin's sections and Log out before the languages on a phone", async () => {
+      stubViewportWidth(375);
+      setPathname("/es/admin/categories");
+      const i18n = await createTestI18n("es");
+      render(
+        <ThemeProvider theme={theme}>
+          <I18nextProvider i18n={i18n}>
+            <AdminSessionContext.Provider
+              value={{
+                session: { token: "t", expiresAt: "2099-01-01T00:00:00Z", country: "CO" },
+                ready: true,
+                login: vi.fn(),
+                logout: vi.fn(),
+                withToken: vi.fn(),
+              }}
+            >
+              <DataContext.Provider value={makeDataContext()}>
+                <MainNavigation />
+              </DataContext.Provider>
+            </AdminSessionContext.Provider>
+          </I18nextProvider>
+        </ThemeProvider>
+      );
+
+      const menu = await openMenu();
+
+      expect(items(menu)).toEqual([
+        "Capas",
+        "Categorías",
+        "Campos",
+        "Uso",
+        "Volver al inicio",
+        "Metodología",
+        "Cerrar sesión",
+        "Español",
+        "English",
+      ]);
+    });
+  });
+
   describe("Analysis without a country", () => {
     const withoutCountry = (overrides: Partial<DataContextValue> = {}) =>
       makeDataContext({ countryHydrated: true, selectedCountry: null, ...overrides });
@@ -268,13 +379,16 @@ describe("MainNavigation", () => {
       "opens the country explanation instead of navigating, from the bar on %s",
       async (pathname) => {
         setPathname(pathname);
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPrompt }));
 
         const notPrevented = fireEvent.click(link(analysis(pathname)));
 
         expect(notPrevented).toBe(false);
-        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(setCountryPrompt).toHaveBeenCalledExactlyOnceWith({
+          type: "navigate",
+          path: "/polygons-validation/upload-data",
+        });
       }
     );
 
@@ -289,8 +403,8 @@ describe("MainNavigation", () => {
       "opens the explanation from the narrow-screen menu on %s, which closes",
       async (pathname) => {
         setPathname(pathname);
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation(localeOf(pathname), withoutCountry({ setCountryPrompt }));
         fireEvent.click(screen.getByRole("button", { name: /menu|menú/i, hidden: true }));
         const item = within(await screen.findByRole("menu")).getByRole("menuitem", {
           name: analysis(pathname),
@@ -299,7 +413,10 @@ describe("MainNavigation", () => {
         const notPrevented = fireEvent.click(item);
 
         expect(notPrevented).toBe(false);
-        expect(setCountryPromptOpen).toHaveBeenCalledExactlyOnceWith(true);
+        expect(setCountryPrompt).toHaveBeenCalledExactlyOnceWith({
+          type: "navigate",
+          path: "/polygons-validation/upload-data",
+        });
         await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
       }
     );
@@ -310,41 +427,41 @@ describe("MainNavigation", () => {
       ["before the stored country is read", "/", { countryHydrated: false }],
     ])("lets the click through %s", async (_name, pathname, overrides) => {
       setPathname(pathname);
-      const setCountryPromptOpen = vi.fn();
+      const setCountryPrompt = vi.fn();
       await renderNavigation(
         "es",
-        withoutCountry({ ...overrides, setCountryPromptOpen } as Partial<DataContextValue>)
+        withoutCountry({ ...overrides, setCountryPrompt } as Partial<DataContextValue>)
       );
 
       const notPrevented = fireEvent.click(link("Análisis"));
 
       expect(notPrevented).toBe(true);
-      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+      expect(setCountryPrompt).not.toHaveBeenCalled();
     });
 
     it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
       "lets a click with %s through",
       async (modifier) => {
         setPathname("/");
-        const setCountryPromptOpen = vi.fn();
-        await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+        const setCountryPrompt = vi.fn();
+        await renderNavigation("es", withoutCountry({ setCountryPrompt }));
 
         const notPrevented = fireEvent.click(link("Análisis"), { [modifier]: true });
 
         expect(notPrevented).toBe(true);
-        expect(setCountryPromptOpen).not.toHaveBeenCalled();
+        expect(setCountryPrompt).not.toHaveBeenCalled();
       }
     );
 
     it.each(["Inicio", "Metodología"])("never intercepts %s", async (name) => {
       setPathname("/");
-      const setCountryPromptOpen = vi.fn();
-      await renderNavigation("es", withoutCountry({ setCountryPromptOpen }));
+      const setCountryPrompt = vi.fn();
+      await renderNavigation("es", withoutCountry({ setCountryPrompt }));
 
       const notPrevented = fireEvent.click(link(name));
 
       expect(notPrevented).toBe(true);
-      expect(setCountryPromptOpen).not.toHaveBeenCalled();
+      expect(setCountryPrompt).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,12 +1,14 @@
 "use client";
 
-import { useContext, useState, type MouseEvent } from "react";
+import { Suspense, useContext, useState, type MouseEvent } from "react";
 import {
   Box,
+  Divider,
   IconButton,
   ListSubheader,
   Menu,
   MenuItem,
+  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -15,6 +17,7 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { DataContext } from "@/context/DataContext";
+import { LANGUAGES, useChangeLanguage } from "@/hooks/useChangeLanguage";
 import { useAdminLogout } from "@/hooks/useAdminLogout";
 import { useIsStartPage } from "@/hooks/useIsStartPage";
 import { resumePath } from "@/utils/flowStages";
@@ -54,6 +57,38 @@ const useAnalysisPath = () => {
 };
 
 /**
+ * The language choices of the phone's menu. Their own component: `useChangeLanguage`
+ * reads the search params, which suspend while a page is prerendered, so they need a
+ * boundary of their own.
+ */
+const LanguageItems: React.FC<{ locale: string; onPick: () => void }> = ({
+  locale,
+  onPick,
+}) => {
+  const { t } = useTranslation();
+  const { changeLanguage } = useChangeLanguage();
+  return (
+    <>
+      <Divider />
+      <ListSubheader>{t("common:language:select")}</ListSubheader>
+      {LANGUAGES.map(({ name, locale: code }) => (
+        <MenuItem
+          key={code}
+          lang={code}
+          selected={code === locale}
+          onClick={() => {
+            onPick();
+            changeLanguage(code);
+          }}
+        >
+          {t(name)}
+        </MenuItem>
+      ))}
+    </>
+  );
+};
+
+/**
  * The header's main links: Home, Analysis and Methodology. The admin pages show
  * "Back to home" and Methodology: their sidebar holds the sections. Below 900 px the links move
  * into a menu, which on the admin pages also holds the admin's country, sections
@@ -63,9 +98,11 @@ export const MainNavigation: React.FC = () => {
   const { t, i18n } = useTranslation();
   const pathname = usePathname();
   const startPage = useIsStartPage();
-  const colors = useTheme().palette.landing;
+  const theme = useTheme();
+  const colors = theme.palette.landing;
+  const phone = useMediaQuery(theme.breakpoints.down("sm"));
   const analysisPath = useAnalysisPath();
-  const { selectedCountry, countryHydrated, setCountryPromptOpen } =
+  const { selectedCountry, countryHydrated, setCountryPrompt } =
     useContext(DataContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const locale = i18n.language;
@@ -125,7 +162,7 @@ export const MainNavigation: React.FC = () => {
     )
       return;
     event.preventDefault();
-    setCountryPromptOpen(true);
+    setCountryPrompt({ type: "navigate", path: analysisPath });
   };
 
   return (
@@ -206,6 +243,11 @@ export const MainNavigation: React.FC = () => {
             >
               {t("common:header:admin:logout")}
             </MenuItem>
+          )}
+          {phone && (
+            <Suspense fallback={null}>
+              <LanguageItems locale={locale} onPick={() => setAnchorEl(null)} />
+            </Suspense>
           )}
         </Menu>
       </Box>

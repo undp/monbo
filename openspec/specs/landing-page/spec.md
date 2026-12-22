@@ -161,7 +161,7 @@ Choosing another country on the start page SHALL update only the pills, the star
 
 ### Requirement: Fits a 1366×768 screen and adapts to phones
 
-At a 1366×768 viewport the hero, the three step cards and the start button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the step cards SHALL stack in one column and the start bar SHALL wrap so that no content overflows horizontally. The entrance animation SHALL be skipped when the user prefers reduced motion.
+At a 1366×768 viewport the hero, the three step cards and the start button SHALL be fully visible without scrolling. On a taller screen the page SHALL fill its height: the hero SHALL grow into the spare height with its content centered, so that no blank band is left under the trust row. Below 900 px wide the start bar SHALL be shown right after the hero, before the step cards, and SHALL wrap so that no content overflows horizontally. From 600 px to 900 px the step cards SHALL sit in three columns with the arrows between them; below 600 px they SHALL stack in one column. The layout SHALL be decided by CSS alone. The entrance animation SHALL be skipped when the user prefers reduced motion.
 
 #### Scenario: Laptop screen
 
@@ -175,8 +175,13 @@ At a 1366×768 viewport the hero, the three step cards and the start button SHAL
 
 #### Scenario: Phone
 
-- **WHEN** the start page is opened at a 390×844 viewport
-- **THEN** the step cards are stacked, the page has no horizontal scroll, and every action is reachable by scrolling down
+- **WHEN** the start page is opened at a 375×812 viewport
+- **THEN** the start bar comes right after the hero and its "Empezar" button starts within the first 1000 px of the page, the step cards are stacked after it, and the page has no horizontal scroll
+
+#### Scenario: Tablet
+
+- **WHEN** the start page is opened at a 768×1024 viewport
+- **THEN** "Empezar" is visible without scrolling, and the three step cards sit side by side after the start bar
 
 ### Requirement: The sample reports link GeoJSON to the production API
 
@@ -277,22 +282,66 @@ keep "↓". The arrows SHALL be hidden from assistive technology.
 
 ### Requirement: Country explanation before starting
 
-When the user tries to start without a selected country, the start page SHALL show a modal titled "Primero elige el país de producción" ("Choose your country of production first" in English). It SHALL say that the country sets the analysis layers and the data to upload, and that it is chosen under "¿Dónde produces?" on the same page. It SHALL only explain: it SHALL NOT list countries, and its only action SHALL be "Entendido" ("Got it"), which closes it. The close button, Escape and a click outside SHALL do the same.
+When the user tries to start without a selected country, the start page SHALL show a modal titled "Primero elige el país de producción" ("Choose your country of production first" in English). It SHALL say that the country sets the analysis layers and the data to upload. Under the label "¿Dónde produces?" it SHALL list one pill per available country, as the start bar does: its name in the current language and its silhouette. While the list loads the modal SHALL show placeholders, and when it fails or is empty it SHALL say so with the start bar's messages.
 
-Once closed, the page SHALL bring the start bar into view, without a smooth scroll when the user prefers reduced motion, and SHALL move the keyboard focus to the first country pill when there is one. Closing SHALL NOT select a country or resume the action that opened the modal: the user chooses a pill and presses the step again. The modal SHALL NOT show while a country is selected.
+Pressing a pill SHALL only mark it, and at most one pill SHALL be marked: it SHALL NOT select the country yet. No pill SHALL be marked when the modal opens. The modal's actions SHALL be "Cancelar" ("Cancel") and a primary button that reads "Continuar en {país}" ("Continue in {country}") with a pill marked, and "Continuar" ("Continue"), disabled, without one. The modal SHALL NOT show while a country is selected.
+
+"Continuar en {país}" SHALL select the marked country exactly as the start bar's pill does, close the modal and resume the action that opened it:
+
+- "Empezar", step card 1 and step card 2 SHALL open their stage's upload page (`/polygons-validation/upload-data`, `/territorial-analysis/upload-data`);
+- "Análisis" in the header SHALL open the page that link points to;
+- "Descargar plantilla" SHALL save the chosen country's template once that country's upload fields arrive, without leaving the page. If they can't be loaded, no file SHALL be saved and the card SHALL show its message. If the selected country changes before they arrive, no file SHALL be saved;
+- a flow page opened without a country SHALL open that page (`country-selection`, "Module pages require a selected country").
+
+"Cancelar", the close button, Escape and a click outside SHALL close the modal without selecting a country, without resuming the action and without moving the page.
+
+#### Scenario: Choose and continue
+
+- **WHEN** no country is selected, the user presses step card 2, marks the Ecuador pill in the modal and presses "Continuar en Ecuador"
+- **THEN** Ecuador is the selected country and the browser opens `/territorial-analysis/upload-data`
 
 #### Scenario: Explain, choose and start
 
-- **WHEN** no country is selected, the user presses step card 2, closes the modal with "Entendido", chooses the Ecuador pill and presses step card 2 again
+- **WHEN** no country is selected, the user presses step card 2, closes the modal with "Cancelar", chooses the Ecuador pill in the start bar and presses step card 2 again
 - **THEN** the modal does not open the second time and the browser opens `/territorial-analysis/upload-data`
 
 #### Scenario: Focus after closing
 
-- **WHEN** the user closes the modal with Escape and the countries are listed
-- **THEN** the start bar is in view and the first country pill has the focus
+- **WHEN** the user closes the modal with Escape
+- **THEN** the page does not scroll to the start bar and no country pill takes the focus
+
+#### Scenario: Continue needs a country
+
+- **WHEN** the modal opens
+- **THEN** no pill is marked and the primary button reads "Continuar" and is disabled
+
+#### Scenario: Marking is not choosing
+
+- **WHEN** the user marks the Costa Rica pill in the modal and presses "Cancelar"
+- **THEN** the modal closes, no country is selected and the browser stays on the start page
+
+#### Scenario: Template after choosing
+
+- **WHEN** no country is selected, the user presses "Descargar plantilla", marks Colombia and presses "Continuar en Colombia"
+- **THEN** once Colombia's upload fields arrive, Colombia's template is saved and the browser stays on the start page
+
+#### Scenario: Template whose fields fail
+
+- **WHEN** the user chooses Colombia from the modal opened by "Descargar plantilla" and `GET /fields` fails for Colombia
+- **THEN** no file is saved and "Descargar plantilla" shows that the template can't be downloaded now
 
 #### Scenario: English
 
-- **WHEN** the user on `/en` without a country presses "Start"
-- **THEN** the modal is titled "Choose your country of production first" and its button reads "Got it"
+- **WHEN** the user on `/en` without a country presses "Start" and marks the Ecuador pill
+- **THEN** the modal is titled "Choose your country of production first" and its buttons read "Cancel" and "Continue in Ecuador"
+
+### Requirement: The start page's text links are easy to tap
+
+The start page's text links ("Cómo funciona", each step card's link and "¿Tu país no está?
+Escríbenos") SHALL have a target at least 24 px tall, with their text size unchanged.
+
+#### Scenario: Phone
+
+- **WHEN** the start page is opened at 375 px
+- **THEN** each of those links measures at least 24 px tall
 

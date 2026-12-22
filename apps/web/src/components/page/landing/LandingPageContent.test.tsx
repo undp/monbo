@@ -1,6 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import type { UploadField } from "@/interfaces/UploadField";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
@@ -74,6 +74,24 @@ describe("LandingPageContent", () => {
     expect(screen.queryByText(/mapas disponibles/i)).toBeNull();
   });
 
+  it("keeps the steps before the start bar in the DOM and puts the start bar first below md", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
+
+    const steps = screen.getByTestId("step-1");
+    const startBar = screen.getByRole("group", { name: "¿Dónde produces?" }).parentElement!;
+    const wrapper = startBar.parentElement!;
+    expect(wrapper.contains(steps)).toBe(true);
+    expect(
+      steps.compareDocumentPosition(startBar) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(rulesOf(wrapper)).toMatch(/flex-direction:column/);
+    expect(rulesOf(startBar)).toMatch(/order:-1/);
+    expect(rulesOf(startBar)).toMatch(/order:0/);
+    expect(rulesOf(steps.parentElement!)).toMatch(
+      /min-width:600px\)\{[^}]*grid-template-columns:1fr auto 1fr auto 1fr/
+    );
+  });
+
   it("changes the country without rendering the steps again", async () => {
     await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
     const firstCard = screen.getByTestId("step-1");
@@ -133,14 +151,6 @@ describe("LandingPageContent", () => {
   });
 
   describe("without a country", () => {
-    const original = Element.prototype.scrollIntoView;
-    beforeEach(() => {
-      Element.prototype.scrollIntoView = vi.fn();
-    });
-    afterEach(() => {
-      Element.prototype.scrollIntoView = original;
-    });
-
     const explanation = () => screen.findByText("Primero elige el país de producción");
 
     it.each([
@@ -148,7 +158,7 @@ describe("LandingPageContent", () => {
       "Valida tus polígonos",
       "Análisis territorial",
       /^Descargar plantilla/,
-    ])("%s explains that the country comes first", async (name) => {
+    ])("%s opens the country prompt", async (name) => {
       await renderLanding(<LandingPageContent />);
 
       fireEvent.click(screen.getByRole("button", { name }));
@@ -158,7 +168,7 @@ describe("LandingPageContent", () => {
       expect(saveAs).not.toHaveBeenCalled();
     });
 
-    it("opens the explanation without rendering the steps again", async () => {
+    it("opens the prompt without rendering the steps again", async () => {
       await renderLanding(<LandingPageContent />);
       const rendersBefore = stepRenders.mock.calls.length;
       const cardsBefore = cardRenders.mock.calls.length;
@@ -170,19 +180,34 @@ describe("LandingPageContent", () => {
       expect(cardRenders.mock.calls.length).toBe(cardsBefore);
     });
 
-    it("lets the user choose a country and press the card again", async () => {
+    it("lets the user choose a country and continue without pressing the card again", async () => {
       await renderLanding(<LandingPageContent />);
 
       fireEvent.click(stepButton("Análisis territorial"));
       await explanation();
-      fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+      const modal = within(screen.getByRole("dialog"));
+      expect(router.push).not.toHaveBeenCalled();
+
+      fireEvent.click(modal.getByRole("button", { name: "Ecuador" }));
+      fireEvent.click(modal.getByRole("button", { name: "Continuar en Ecuador" }));
+
+      expect(router.push).toHaveBeenCalledExactlyOnceWith("/territorial-analysis/upload-data");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("does not ask again after closing the prompt and choosing in the start bar", async () => {
+      await renderLanding(<LandingPageContent />);
+      fireEvent.click(stepButton("Análisis territorial"));
+      await explanation();
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(router.push).not.toHaveBeenCalled();
 
-      fireEvent.click(stepButton("Ecuador"));
+      fireEvent.click(screen.getByRole("button", { name: "Ecuador" }));
       fireEvent.click(stepButton("Análisis territorial"));
 
-      expect(router.push).toHaveBeenCalledWith("/territorial-analysis/upload-data");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith("/territorial-analysis/upload-data");
     });
   });
 
