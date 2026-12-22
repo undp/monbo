@@ -4,6 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SortBy } from "@/components/reusable/Table";
 import { createTestI18n } from "@/test/i18n";
+import { stubViewportWidth } from "@/test/viewport";
 import type { ColumnFilters } from "@/utils/dataTable";
 import { FlowDataTable, type FlowColumn } from "./FlowDataTable";
 import { APP_HEADER_HEIGHT } from "./flowLayoutSizes";
@@ -55,9 +56,17 @@ interface HarnessProps {
   rows?: Row[];
   footer?: Record<string, React.ReactNode>;
   onRowClick?: (row: Row) => void;
+  renderCard?: (row: Row) => React.ReactNode;
+  cardSummary?: React.ReactNode;
 }
 
-const Harness = ({ rows = ROWS, footer, onRowClick }: HarnessProps) => {
+const Harness = ({
+  rows = ROWS,
+  footer,
+  onRowClick,
+  renderCard,
+  cardSummary,
+}: HarnessProps) => {
   const [sort, setSort] = useState<SortBy | null>(null);
   const [filters, setFilters] = useState<ColumnFilters>({});
   return (
@@ -71,6 +80,8 @@ const Harness = ({ rows = ROWS, footer, onRowClick }: HarnessProps) => {
       filters={filters}
       onFiltersChange={setFilters}
       onRowClick={onRowClick}
+      renderCard={renderCard}
+      cardSummary={cardSummary}
       empty="Nada"
       aria-label="Filas"
     />
@@ -106,6 +117,7 @@ const manyRows = (length: number): Row[] =>
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
 });
 
@@ -363,5 +375,67 @@ describe("ColumnFilterMenu", () => {
     press("Limpiar");
     await menuClosed();
     expect(column(0)).toEqual(["1", "2", "3", "4", "5"]);
+  });
+});
+
+describe("FlowDataTable cards", () => {
+  const card = (row: Row) => <span>{`${row.producer} · ${row.crop}`}</span>;
+  const cardItems = () => within(screen.getByRole("list", { name: "Filas" })).getAllByRole("listitem");
+
+  it("lists the rows as cards on a phone, in the table's order", async () => {
+    stubViewportWidth(375);
+    await renderTable({ renderCard: card });
+
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(cardItems().map((item) => item.textContent)).toEqual([
+      "Ana Gómez · Café",
+      "Luis · Cacao",
+      "Ana Gómez · Cacao",
+      "Marta · Café",
+      "Luis · Maíz",
+    ]);
+  });
+
+  it("keeps the table from 600 px up", async () => {
+    stubViewportWidth(1440);
+    await renderTable({ renderCard: card });
+
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("keeps the table on a phone without a card renderer", async () => {
+    stubViewportWidth(375);
+    await renderTable();
+
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("renders only the cards in view from 100 rows on", async () => {
+    stubViewportWidth(375);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(140);
+    await renderTable({ rows: manyRows(500), renderCard: card });
+
+    expect(cardItems().length).toBeGreaterThan(0);
+    expect(cardItems().length).toBeLessThan(100);
+  });
+
+  it("shows the summary above the first card", async () => {
+    stubViewportWidth(375);
+    await renderTable({ renderCard: card, cardSummary: <p>Resumen</p> });
+
+    const summary = screen.getByText("Resumen");
+    expect(
+      summary.compareDocumentPosition(cardItems()[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("shows the empty message when no row passes the filters", async () => {
+    stubViewportWidth(375);
+    await renderTable({ rows: [], renderCard: card });
+
+    expect(screen.getByText("Nada")).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 });
