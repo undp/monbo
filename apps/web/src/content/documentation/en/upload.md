@@ -20,14 +20,24 @@ In the upload you choose a method, and the "How to do it" panel shows its steps,
 - **Polygons** without **holes**, in one or **several parts**. With holes they are read, but they are a geometry error and are not analysed ([Polygon validation](#validation)).
 - **Points**, when only the farm's location is known.
 
-Coordinates are longitude and latitude in degrees (WGS84, the GPS system). A line, or a coordinate out of range, is rejected on upload.
+Coordinates are longitude and latitude in degrees (WGS84, the GPS system). A polygon must end on its first coordinate. A line, or a coordinate out of range, is rejected on upload.
 
 ### What area does a point have?
 
 The **area declared** in the Excel or in the geo file, or **4 ha** if none is given. When drawing a point, its area is required. See [Farm area](#area).
 
+### How do I write numbers?
+
+In English, decimals take a **point** (`3.5`); in Spanish, a **comma** (`3,5`).
+
+:::details[More detail: numbers and errors]
+In a file, a number in another format is an error, and the message explains the rule of the page's language; the template's example row shows the format. A number in a file that can be read as a thousand or as a decimal, such as "1.200" or "1,200", is rejected too: write it without a thousands separator (1200). A group of thousands never starts with zero: "0,500" is an error, and a half is written "0.5". The area and the production quantity can't be negative. When drawing, the number is read in the format of the page's language. Numbers in an Excel number cell, and decimals with a point in a geo file, are read as they are.
+
+A row with a problem of its own says **Error**, and its icon explains what to fix. A file with any error is not uploaded: its other rows are **Excluded**, and an error of the whole file, such as a missing column, is listed in the file's errors. Only the rows of a file without errors say **Loaded**. If a farm is refused when validating, the notice says which one and what to fix.
+:::
+
 :::details[More detail: attribute names, coordinate systems and limits]
-**Data by country.** The template and the examples of each method are made for the country you chose at the start: its columns, which of them are "MANDATORY", and the fields the country added. A country can require region, association or documents, or turn them off; a turned-off one is not read. The downloads wait for the country's fields to load and, if they fail, ask you to reload the page. A number written as text, such as "1.200" or "1,200", is rejected because it can mean one thousand two hundred or one point two: write it without a thousands separator (1200).
+**Data by country.** The template and the examples of each method are made for the country you chose at the start: its columns, which of them are "MANDATORY", and the fields the country added. A country can require region, association or documents, or turn them off; a turned-off one is not read. The downloads wait for the country's fields to load and, if they fail, ask you to reload the page.
 
 **Attribute names.** In "Geo file", each farm's data is read from these attributes (in GeoJSON, KML or KMZ · in a Shapefile). Case doesn't matter.
 

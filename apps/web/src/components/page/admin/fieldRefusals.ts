@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import { AdminApiError } from "@/api/adminLayers";
 import type { FieldRefusal, UploadField } from "@/interfaces/UploadField";
+import { apiParamsOptions } from "@/utils/apiParams";
+import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
 
 const CODES: readonly FieldRefusal["code"][] = [
@@ -40,7 +42,7 @@ export const fieldRefusalMessage = (
     const other = fields.find((field) => field.id === key);
     params.field = other ? localizedText(other.label, language) : key;
   }
-  return t(`admin:fields:refusals:${detail.code}`, { ...params, interpolation: { escapeValue: false } });
+  return t(`admin:fields:refusals:${detail.code}`, { ...apiParamsOptions(params), ...AS_TEXT });
 };
 
 /** The English message of a coded refusal the web has no sentence for. */

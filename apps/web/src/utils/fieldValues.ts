@@ -49,18 +49,51 @@ export const MAX_ECHOED = 40;
 // The API's number formats (apps/api/app/utils/numbers.py), spaces already removed.
 // An invalid one is the API's 400, so keep them the same.
 export const NUMBER_FORMATS: Record<"es" | "en", RegExp> = {
-  en: /^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
-  es: /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
+  en: /^-?[1-9]\d{0,2}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/,
+  es: /^-?[1-9]\d{0,2}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/,
+};
+
+const withoutSpaces = (raw: string) => raw.trim().replace(/ /g, "");
+
+/** A string written as the page language writes numbers. */
+export const isTextNumber = (raw: unknown, language: string): boolean =>
+  typeof raw === "string" &&
+  NUMBER_FORMATS[language === "es" ? "es" : "en"].test(withoutSpaces(raw));
+
+/** A text number in the page language's format, or null if it isn't one. */
+export const parseTextNumber = (
+  raw: string,
+  language: string
+): number | null => {
+  if (!isTextNumber(raw, language)) return null;
+  const text = withoutSpaces(raw);
+  return Number(
+    language === "es" ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "")
+  );
 };
 
 // One separator, "." or ",", followed by exactly three digits, after one to three
 // digits that don't start with 0: "1.200" is 1200 for some and 1.2 for others.
 const AMBIGUOUS_NUMBER = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
 export const isAmbiguousNumber = (raw: unknown): boolean =>
-  typeof raw === "string" && AMBIGUOUS_NUMBER.test(raw.trim().replace(/ /g, ""));
+  typeof raw === "string" && AMBIGUOUS_NUMBER.test(withoutSpaces(raw));
 
-/** The core columns whose text numbers a reader checks for ambiguity. */
-export const AMBIGUOUS_CORE_COLUMNS = ["productionQuantity", "area"] as const;
+/** The core columns whose text numbers a reader checks. */
+export const CORE_NUMBER_COLUMNS = ["productionQuantity", "area"] as const;
+
+/** A core number that is text, not blank, not ambiguous and not in the page's format. */
+export const isInvalidCoreNumber = (raw: unknown, language: string): boolean =>
+  typeof raw === "string" &&
+  raw.trim() !== "" &&
+  !isAmbiguousNumber(raw) &&
+  !isTextNumber(raw, language);
+
+/** A core number, as a number or as page-format text, that is negative or not finite. */
+export const isOutOfRangeCoreNumber = (raw: unknown, language: string): boolean => {
+  const value =
+    typeof raw === "string" ? parseTextNumber(raw, language) : raw;
+  return typeof value === "number" && (!Number.isFinite(value) || value < 0);
+};
 
 export type CustomValue =
   | { kind: "empty" }
@@ -86,11 +119,8 @@ export const readCustomValue = (
     if (typeof raw === "number")
       return Number.isFinite(raw) ? { kind: "value", value: raw } : { kind: "invalid" };
     if (isAmbiguousNumber(raw)) return { kind: "ambiguous" };
-    const text = typeof raw === "string" ? raw.trim() : "";
-    return NUMBER_FORMATS[language === "es" ? "es" : "en"].test(
-      text.replace(/ /g, "")
-    )
-      ? { kind: "value", value: text }
+    return isTextNumber(raw, language)
+      ? { kind: "value", value: (raw as string).trim() }
       : { kind: "invalid" };
   }
 

@@ -18,6 +18,7 @@ import {
 import {
   geoFeatureId,
   geoFeaturesToFarmRows,
+  geoIssueText,
   isGeoFile,
   UPLOAD_FILE_ACCEPT,
 } from "./geoFile";
@@ -570,7 +571,7 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
 
     expect(ok.data[0].attributes).toEqual({ volumen: 1200.5 });
     expect(bad.rowProblems.map(({ errors }) => errors)).toEqual([
-      ["Valor inválido en «Volumen» (abc) en el elemento 1"],
+      ["«Volumen» (abc) en el elemento 1 no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5)."],
       ["Valor inválido en «Informe» (javascript:alert(1)) en el elemento 2"],
       ["Valor inválido en «Auditoría» (31/02/2024) en el elemento 3"],
     ]);
@@ -714,6 +715,16 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
     expect(data[0].productionQuantity).toBe("1.200");
   });
 
+  it("marks a negative area of a feature as out of range, and not a zero", async () => {
+    const negative = await toRows([feature({ ...COMPLETE, area: -3 })]);
+    const zero = await toRows([feature({ ...COMPLETE, area: 0 })]);
+
+    expect(negative.errorMessages).toEqual([
+      "«area / AREA_HA» (-3) en el elemento 1 debe ser un número positivo y finito.",
+    ]);
+    expect(zero.errorMessages).toEqual([]);
+  });
+
   it("rejects an area of 2.500", async () => {
     const { data, errorMessages } = await toRows([
       feature({ ...COMPLETE, area: "2.500" }),
@@ -781,6 +792,59 @@ describe("geoFeaturesToFarmRows' ambiguous numbers", () => {
   });
 });
 
+describe("geoFeaturesToFarmRows' numbers in the wrong format for the page", () => {
+  const PESO = makeCustomField({
+    id: "peso",
+    type: "number",
+    label: { es: "Peso", en: "Weight" },
+  });
+  const WITH_PESO: UploadField[] = [...defaultUploadFields, PESO];
+
+  it("rejects a production quantity of 1,234.5 in Spanish, saying decimals take a comma", async () => {
+    const { errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: "1,234.5" })],
+      { language: "es" }
+    );
+
+    expect(errorMessages).toEqual([
+      "«productionQuantity / CANTIDAD» (1,234.5) en el elemento 1 no es un número válido: en español los decimales se escriben con coma y, si quieres, los miles con punto (1.234,5).",
+    ]);
+  });
+
+  it("rejects a Shapefile's CANTIDAD of 3,50 in English, saying decimals take a point", async () => {
+    const { errorMessages } = await toRows(
+      [feature({ ...COMPLETE, productionQuantity: null, CANTIDAD: "3,50" })],
+      { language: "en" }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("3,50");
+    expect(errorMessages[0]).toContain("in English, decimals are written with a point");
+  });
+
+  it("rejects a custom number of 2,5 in English naming its label", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2,5" })],
+      { fields: WITH_PESO, language: "en" }
+    );
+
+    expect(errorMessages).toHaveLength(1);
+    expect(errorMessages[0]).toContain("Weight");
+    expect(errorMessages[0]).toContain("is not a valid number");
+    expect(data[0]).not.toHaveProperty("attributes");
+  });
+
+  it("reads a custom number of 2,5 in Spanish", async () => {
+    const { data, errorMessages } = await toRows(
+      [feature({ ...COMPLETE, peso: "2,5" })],
+      { fields: WITH_PESO, language: "es" }
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0].attributes).toEqual({ peso: "2,5" });
+  });
+});
+
 describe("geoFeaturesToFarmRows' attribute names written in different case", () => {
   const fields: UploadField[] = [
     ...defaultUploadFields,
@@ -827,5 +891,27 @@ describe("geoFeaturesToFarmRows' attribute names written in different case", () 
     expect(errorMessages).toHaveLength(1);
     expect(errorMessages[0]).toContain("1.200");
     expect(errorMessages[0]).toContain("elemento 2");
+  });
+});
+
+describe("geoIssueText", () => {
+  it("interpolates a param named like an i18next option", async () => {
+    const { t } = await createTestI18n("en");
+    const issue = {
+      code: "unsupported_geometry",
+      message: "The feature is a LineString",
+      params: { geometryType: "LineString", lng: -200 },
+    };
+
+    expect(geoIssueText(t, issue)).toBe(
+      geoIssueText(t, { ...issue, params: { geometryType: "LineString" } })
+    );
+  });
+
+  it("falls back to the API's message for an unknown code", async () => {
+    const { t } = await createTestI18n("en");
+    const issue = { code: "brand_new", message: "Brand new", params: { lng: 5 } };
+
+    expect(geoIssueText(t, issue, "Feature 2")).toBe("Feature 2: Brand new");
   });
 });

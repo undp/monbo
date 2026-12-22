@@ -27,6 +27,7 @@ import {
   unionBounds,
 } from "@/utils/drawing";
 import { getCountryBounds } from "@/utils/countryBounds";
+import { parseTextNumber } from "@/utils/fieldValues";
 import { CoordinatesInput } from "./CoordinatesInput";
 import { DrawingCoordinates } from "./DrawingCoordinates";
 import { DrawingMap, DrawingMapProps } from "./DrawingMap";
@@ -41,7 +42,6 @@ import {
   emptyValues,
   fieldLabel,
   missingFields,
-  parseLocaleNumber,
   rowToValues,
 } from "./ManualFarmModalForm";
 import { FONT_SIZE } from "@/config/typeScale";
@@ -165,7 +165,7 @@ const ManualFarmModalContent: React.FC<
       if (bounds) setFocus({ key: Date.now(), bounds });
     });
 
-  const area = parseLocaleNumber(form.values.area.trim(), language);
+  const area = parseTextNumber(form.values.area.trim(), language);
   const radius = areaToRadius(
     area && area > 0 ? area : DEFAULT_POINT_AREA_HECTARES
   );
@@ -177,7 +177,7 @@ const ManualFarmModalContent: React.FC<
       const hectares =
         typeof row.area === "number"
           ? row.area
-          : parseLocaleNumber(String(row.area ?? "").trim(), language);
+          : parseTextNumber(String(row.area ?? "").trim(), language);
       return [
         {
           drawing: listed.drawing,

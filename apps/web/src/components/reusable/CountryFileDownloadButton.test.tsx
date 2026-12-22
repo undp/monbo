@@ -42,25 +42,30 @@ describe("CountryFileDownloadButton", () => {
     expect(saveAs).not.toHaveBeenCalled();
   });
 
-  it("is enabled without a country and a click asks for one instead of downloading", async () => {
-    const Probe = () => (
-      <output>{useContext(DataContext).countryPromptOpen ? "prompt" : "no prompt"}</output>
-    );
-    await renderLanding(
-      <>
-        <CountryFileDownloadButton file="template" label="Plantilla" />
-        <Probe />
-      </>
-    );
-    expect(screen.getByRole("status").textContent).toBe("no prompt");
+  it.each(["template", "exampleGeo"] as const)(
+    "is enabled without a country and a click asks for one to resume the %s download",
+    async (file) => {
+      const Probe = () => (
+        <output>{JSON.stringify(useContext(DataContext).countryPrompt)}</output>
+      );
+      await renderLanding(
+        <>
+          <CountryFileDownloadButton file={file} label="Plantilla" />
+          <Probe />
+        </>
+      );
+      expect(screen.getByRole("status").textContent).toBe("null");
 
-    expect((button() as HTMLButtonElement).disabled).toBe(false);
-    expect(button().getAttribute("aria-busy")).toBe("false");
-    fireEvent.click(button());
+      expect((button() as HTMLButtonElement).disabled).toBe(false);
+      expect(button().getAttribute("aria-busy")).toBe("false");
+      fireEvent.click(button());
 
-    expect(screen.getByRole("status").textContent).toBe("prompt");
-    expect(saveAs).not.toHaveBeenCalled();
-  });
+      expect(screen.getByRole("status").textContent).toBe(
+        JSON.stringify({ type: "download", file })
+      );
+      expect(saveAs).not.toHaveBeenCalled();
+    }
+  );
 
   it("saves the template once when ready", async () => {
     await renderButton({ uploadFields: defaultFields as UploadField[] });

@@ -1,4 +1,5 @@
 import { TFunction } from "i18next";
+import { apiParamsOptions } from "@/utils/apiParams";
 import { AS_TEXT } from "@/utils/asText";
 import { uniq } from "lodash";
 import { Accept } from "react-dropzone";
@@ -9,9 +10,11 @@ import { readProductionDay } from "@/utils/productionDate";
 import { RowProblems, problemMessages } from "@/utils/rowProblems";
 import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
 import {
-  AMBIGUOUS_CORE_COLUMNS,
+  CORE_NUMBER_COLUMNS,
   echoFieldValue,
   isAmbiguousNumber,
+  isInvalidCoreNumber,
+  isOutOfRangeCoreNumber,
   readCustomValue,
 } from "@/utils/fieldValues";
 import {
@@ -109,8 +112,7 @@ export const geoIssueText = (
   feature?: string
 ): string =>
   t(`common:geoFile:issues:${issue.code}`, {
-    ...issue.params,
-    feature,
+    ...apiParamsOptions({ ...issue.params, feature }),
     ...AS_TEXT,
     defaultValue: feature ? `${feature}: ${issue.message}` : issue.message,
   });
@@ -164,10 +166,12 @@ const cleanValue = (value: PropertyValue): string | number | boolean | null => {
 // Geo files hold machine-written numbers ("1200.5"), not the user's locale format:
 // /farms/parse would read "1200.5" as 12005 in Spanish, so plain decimals are sent
 // as numbers. An ambiguous one ("1.200") stays text and is an error of its feature.
-// Anything else is left for /farms/parse to read in the user's locale.
+// Anything else stays text for the format check and /farms/parse in the user's locale.
 const MACHINE_NUMBER = /^-?\d+(\.\d+)?$/;
 const toNumberIfMachineFormatted = (value: unknown) =>
-  typeof value === "string" && MACHINE_NUMBER.test(value) && !isAmbiguousNumber(value)
+  typeof value === "string" &&
+  MACHINE_NUMBER.test(value) &&
+  !isAmbiguousNumber(value)
     ? Number(value)
     : value;
 
@@ -302,12 +306,17 @@ export const geoFeaturesToFarmRows = (
         );
       else if (read.kind === "invalid")
         customProblems.push(
-          t("common:geoFile:invalidFieldValue", {
-            field: field.label[fieldLanguage],
-            value: echoFieldValue(raw),
-            feature: label,
-            ...AS_TEXT,
-          })
+          t(
+            field.type === "number"
+              ? "common:geoFile:invalidNumber"
+              : "common:geoFile:invalidFieldValue",
+            {
+              field: field.label[fieldLanguage],
+              value: echoFieldValue(raw),
+              feature: label,
+              ...AS_TEXT,
+            }
+          )
         );
     });
     (["productionDate", "productionDateEnd"] as const).forEach((key) => {
@@ -337,17 +346,24 @@ export const geoFeaturesToFarmRows = (
     const missingHere = missingColumns.map(({ column }) => column);
     const start = readProductionDay(row.productionDate);
     const end = readProductionDay(row.productionDateEnd);
-    const ambiguousCore = AMBIGUOUS_CORE_COLUMNS.filter((key) =>
-      isAmbiguousNumber(row[key])
-    );
-    const ambiguousErrors = ambiguousCore.map((key) => {
+    const invalidNumberErrors = CORE_NUMBER_COLUMNS.flatMap((key) => {
+      const message = isAmbiguousNumber(row[key])
+        ? "common:geoFile:ambiguousNumber"
+        : isInvalidCoreNumber(row[key], language)
+          ? "common:geoFile:invalidNumber"
+          : isOutOfRangeCoreNumber(row[key], language)
+            ? "common:geoFile:outOfRangeNumber"
+            : null;
+      if (!message) return [];
       const column = columns.find((candidate) => candidate.column === key);
-      return t("common:geoFile:ambiguousNumber", {
-        field: column ? `${column.geoFile} / ${column.shapefile}` : key,
-        value: echoFieldValue(row[key]),
-        feature: label,
-        ...AS_TEXT,
-      });
+      return [
+        t(message, {
+          field: column ? `${column.geoFile} / ${column.shapefile}` : key,
+          value: echoFieldValue(row[key]),
+          feature: label,
+          ...AS_TEXT,
+        }),
+      ];
     });
     const dateErrors = [
       ...(row.productionDate && !start
@@ -386,7 +402,7 @@ export const geoFeaturesToFarmRows = (
           })
         ),
         ...dateErrors,
-        ...ambiguousErrors,
+        ...invalidNumberErrors,
         ...customProblems,
       ],
       missing: missingHere,

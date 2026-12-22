@@ -856,6 +856,7 @@ def test_open_geojson_ring_is_a_bad_request():
         json=[_upload_row("GeoJSON", json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]))],
     )
     assert response.status_code == 400, response.text
+    assert response.json()["detail"]["code"] == "open_ring"
     assert "Invalid farm coordinates" in response.text
 
 

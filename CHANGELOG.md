@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-22
+
+A refused farm upload now says which farm failed and why, and numbers that used to load wrong without a warning are refused (#304, #305). The start page's country dialog now picks the country and carries on with what the user pressed (#307). No calculation changes. Read the entry marked **Contract** if a script calls `POST /farms/parse` and reads its 400s.
+
+### Changed
+
+- Without a country, the dialog "Primero elige el país de producción" lists the countries as the start page's pills and asks to confirm with "Continuar en {país}" ("Continue in {country}"). It then sets the country and carries on with what opened it: stage 1 or 2's upload page, the page behind "Análisis", the template download, or the flow page a direct link asked for. "Cancelar", Escape, ✕ and a click outside only close it (#307). Before, the dialog only explained, and the user had to pick in "¿Dónde produces?" and press again
+- A text number that doesn't follow the page language's rule (in Spanish a comma for decimals, `3,5` or `1.234,5`; in English a point, `3.5` or `1,234.5`) is an error of its Excel row that says how to write it, in the area and the production quantity too. The Spanish template's example row shows `48,5` and `5,57` (#304)
+- A row of the upload list without errors says "Cargada" ("Loaded") instead of "Válida", because the polygons aren't validated yet, and the summary says "V de N cargadas" ("V of N loaded") (#304)
+- The manual farm form says «Debe ser un número positivo y finito» ("Must be a positive, finite number") instead of «Debe ser mayor que 0» for a production quantity or area that is 0, negative or infinite (#305)
+- The upload guide explains how to write numbers, that a polygon must end on its first coordinate, and what "Con error", "Excluida" and "Cargada" mean (#304, #305)
+
+### Fixed
+
+- **Contract:** a refused upload says which farm failed and why, in the page language, instead of "No se pudieron procesar los datos de las parcelas". Every 400 of `POST /farms/parse` answers `detail` as an object `{code, message, params}` (`ParseRefusal`) instead of a text, and the web translates each code (#304). Adds the codes `area_out_of_range` and `production_quantity_out_of_range` (#305)
+- A number whose first group of thousands starts with zero is refused as a number in the wrong format: in Spanish `"0.500"` was read as 500 ha (#305)
+- A negative or infinite area or production quantity is refused and marked in its row before validating. Before, an infinite value (a text of more than 308 digits) loaded with an empty area or quantity, and a negative area failed with a generic error. Zero keeps its meaning: an area of 0 takes the default 4 ha (#305)
+- A polygon whose last coordinate differs from the first is an error of its Excel row, instead of a refusal at validation (#304)
+- A refusal with coordinates out of range no longer leaves the upload page loading, and a text built from API params can no longer be broken by a param named like an i18next option, such as `lng` (#304, #305)
+
 ## [2.1.1] - 2026-12-18
 
 Read **Downloads** before deploying if anyone reads Monbo's Excel or GeoJSON downloads with a script: a column and a property change name. No API route, model or calculation changes.

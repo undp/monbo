@@ -21,7 +21,7 @@ interface Props {
 /**
  * Downloads one of the selected country's generated files. Disabled while the
  * country's fields load, and, with a message, when they could not be loaded. Without a
- * country it stays enabled and a click explains that the country comes first.
+ * country it stays enabled and a click asks for the country and resumes this download once it is chosen.
  */
 export const CountryFileDownloadButton: React.FC<Props> = ({
   file,
@@ -32,7 +32,7 @@ export const CountryFileDownloadButton: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { status, country, download } = useCountryFileDownload(file);
-  const { setCountryPromptOpen } = useContext(DataContext);
+  const { setCountryPrompt } = useContext(DataContext);
   const countryName = country
     ? (getCountryName(country, i18n.language === "en" ? "en" : "es") ?? country)
     : "";
@@ -45,7 +45,9 @@ export const CountryFileDownloadButton: React.FC<Props> = ({
         disabled={status !== "ready" && status !== "noCountry"}
         aria-busy={status === "loading"}
         onClick={() =>
-          status === "noCountry" ? setCountryPromptOpen(true) : void download()
+          status === "noCountry"
+            ? setCountryPrompt({ type: "download", file })
+            : void download()
         }
         sx={[
           {

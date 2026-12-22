@@ -61,15 +61,15 @@ def test_the_configuration_is_in_force(configured):
 def test_farms_without_the_required_field_are_rejected(configured):
     response = parse(rows(cert_rfa=False))
     assert response.status_code == 400, response.text
-    assert "F01" in response.json()["detail"]
-    assert "cert_rfa" in response.json()["detail"]
+    assert "F01" in response.json()["detail"]["message"]
+    assert "cert_rfa" in response.json()["detail"]["message"]
 
 
 def test_each_farm_is_checked_for_the_required_field(configured):
     response = parse(rows(skip="F05"))
     assert response.status_code == 400, response.text
-    assert "F05" in response.json()["detail"]
-    assert "cert_rfa" in response.json()["detail"]
+    assert "F05" in response.json()["detail"]["message"]
+    assert "cert_rfa" in response.json()["detail"]["message"]
 
 
 def test_the_configuration_changes_only_the_configurable_values(co):
