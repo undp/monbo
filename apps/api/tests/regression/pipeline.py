@@ -127,7 +127,7 @@ def read_farm_rows(path: Path = EXCEL_PATH) -> list[dict[str, Any]]:
 
 def post_analysis(client, body: dict[str, Any]) -> Any:
     """The analysis results. The route before the rename to /layer_analysis was
-    removed without an alias, and production serves the new one since 2.0.0, so a
+    removed without an alias, and production serves the new one since 2.1.0, so a
     deployed API that answers an error here fails the run."""
     response = client.post(ANALYZE_PATH, json=body)
     response.raise_for_status()
