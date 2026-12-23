@@ -9,6 +9,7 @@ import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import { setParams, setPathname, setSearchParams } from "@/test/navigation";
 import { stubObjectUrls } from "@/test/objectUrls";
+import { stubViewportWidth } from "@/test/viewport";
 import { makeAnalysisRun, makeCategory, makeFarm, makeFrontierCategory, makeMap, makeMapResults, makeRuntimeConfig } from "@/test/factories";
 import { fetchFarmImages, fetchLayerImages, type LayerImageBlob } from "@/utils/layerImages";
 import { deferred } from "@/test/deferred";
@@ -331,6 +332,21 @@ describe("ReportPageContent", () => {
     expect((screen.getByRole("button", { name: "Descargar reporte" }) as HTMLButtonElement).disabled).toBe(
       true
     );
+  });
+
+  it("announces the stale preview from a 1 px status region on a phone", async () => {
+    stubViewportWidth(375);
+    await renderPage();
+    await waitFor(() => expect(selectAll().checked).toBe(true));
+    await shown();
+
+    fireEvent.click(layerBox(/Tropical Moist Forests/));
+
+    const announcer = screen.getByTestId("stale-announcer");
+    expect(announcer.textContent).toBe("La vista previa no refleja los últimos cambios.");
+    const style = getComputedStyle(announcer);
+    expect(style.width).toBe("1px");
+    expect(style.height).toBe("1px");
   });
 
   it("renders the preview on entry, once, and marks it stale after a change", async () => {

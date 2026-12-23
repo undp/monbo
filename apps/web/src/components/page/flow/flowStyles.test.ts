@@ -1,7 +1,13 @@
+import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import { render, screen } from "@testing-library/react";
+import { Box, ThemeProvider } from "@mui/material";
 import { describe, expect, it } from "vitest";
 import theme from "@/config/theme";
 import { contrastRatio } from "@/test/contrast";
-import { FLOW_COLORS, STEPPER_ENTRANCE } from "./flowStyles";
+import { SRC, sourceFiles } from "@/test/sourceFiles";
+import { FLOW_COLORS, STEPPER_ENTRANCE, VISUALLY_HIDDEN } from "./flowStyles";
 
 const MIN_RATIO = 4.5;
 
@@ -77,5 +83,31 @@ describe("STEPPER_ENTRANCE", () => {
   it("ends every stage and bar within 400 ms", () => {
     const last = Math.max(...STEPPER_ENTRANCE.stageDelays, ...STEPPER_ENTRANCE.barDelays);
     expect(last + STEPPER_ENTRANCE.seconds).toBeLessThan(0.4);
+  });
+});
+
+describe("VISUALLY_HIDDEN", () => {
+  it("measures 1 px by 1 px with a -1 px margin, never a fraction or a theme spacing", () => {
+    render(
+      createElement(
+        ThemeProvider,
+        { theme },
+        createElement(Box, { role: "status", sx: VISUALLY_HIDDEN })
+      )
+    );
+
+    const style = getComputedStyle(screen.getByRole("status"));
+    expect(style.width).toBe("1px");
+    expect(style.height).toBe("1px");
+    expect(style.margin).toBe("-1px");
+  });
+
+  it("is the only screen-reader-only style in the source", () => {
+    const own = sourceFiles(SRC)
+      .map((file) => ({ path: relative(SRC, file), source: readFileSync(file, "utf8") }))
+      .filter(({ path, source }) => path !== "components/page/flow/flowStyles.ts" && source.includes('clip: "rect(0 0 0 0)"'))
+      .map(({ path }) => path);
+
+    expect(own).toEqual([]);
   });
 });
