@@ -148,7 +148,7 @@ Each PDF in the ZIP of separated reports SHALL contain the same sections as the 
 
 ### Requirement: The farm sheet shows the production date that was uploaded
 
-The farm sheet SHALL show the farm's production period (`productionPeriod` from `/farms/parse`) as the calendar days the user uploaded, whatever the browser's time zone. Each day is a `yyyy-mm-dd` value and SHALL be read as that day, never as UTC midnight. A day SHALL be printed "d MMM yyyy" with the month abbreviated in the report's language ("15 ene 2025" in Spanish, "15 Jan 2025" in English). A single date (`start` equal to `end`) SHALL be printed as one day. A range SHALL be printed as "<start> a <end>" in Spanish and "<start> to <end>" in English, under the same label.
+The farm sheet SHALL show the farm's production period (`productionPeriod` from `/farms/parse`) as the calendar days the user uploaded, whatever the browser's time zone. Each day is a `yyyy-mm-dd` value and SHALL be read as that day, never as UTC midnight. A day SHALL be printed "d MMM yyyy" with the month abbreviated in the report's language ("15 ene 2025" in Spanish, "15 Jan 2025" in English). A single date (`start` equal to `end`) SHALL be printed as one day. A range SHALL be printed as "<start> a <end>" in Spanish and "<start> to <end>" in English, under the same label. When the country's `productionDateEnd` is not in the report, only the start day SHALL be printed, even for a range. When the farm has no production period (`productionPeriod` null), the cell SHALL read "N/D" / "N/A". When `productionDate` is not in the report, the sheet SHALL have no production date cell (see "The report follows the country's upload fields").
 
 #### Scenario: A text date west of UTC
 
@@ -169,6 +169,16 @@ The farm sheet SHALL show the farm's production period (`productionPeriod` from 
 
 - **WHEN** the same day, January 15 2025, arrives as an Excel text cell, as an Excel date cell and from the manual farm form, in `America/Bogota`, `UTC` or `Asia/Tokyo`
 - **THEN** the three farms have the production period 2025-01-15 to 2025-01-15 and show `15 ene 2025` in Spanish
+
+#### Scenario: No production period
+
+- **WHEN** a farm's `productionPeriod` is null and `productionDate` is in the report, in Spanish
+- **THEN** its sheet's "Fecha de producción" cell reads "N/D"
+
+#### Scenario: The end date kept out of the report
+
+- **WHEN** a farm's production period is 2024-01-01 to 2024-06-30 and `productionDateEnd` is not in the report, in Spanish
+- **THEN** its sheet reads `1 ene 2024` under "Fecha de producción"
 
 #### Scenario: A date that cannot be read
 
@@ -203,9 +213,16 @@ The methodology page SHALL include, in its "Hallazgo y umbral" / "Finding and th
 ### Requirement: A layer's coverage is compared with the production period
 
 On a farm's sheet, each layer whose category is temporal SHALL compare the layer's coverage end
-(`periodEnd`) with the last day of the farm's production period (`productionPeriod.end`, which
-equals the start for a single date). Both are `yyyy-mm-dd` days and SHALL be compared as days,
-whatever the browser's time zone.
+(`periodEnd`) with the last day of the farm's production period as the sheet prints it: the
+period's `end` (which equals the start for a single date), or its `start` when the country's
+`productionDateEnd` is not in the report. Both are `yyyy-mm-dd` days and SHALL be compared as
+days, whatever the browser's time zone.
+
+The comparison SHALL only happen when the farm has a production period and the country's
+`productionDate` is in the report. Otherwise the sheet SHALL print no coverage line at all, not
+even the line about layers whose coverage the source doesn't report. A missing production date
+SHALL never be compared as an empty or default day, so it can never count as a production
+within the coverage.
 
 The sheet SHALL print the result once per category, at the end of the category's card, never on
 each layer's row:
@@ -285,6 +302,21 @@ categories without findings.
 
 - **WHEN** a farm's deforestation layers have no loss and their coverage is incomplete
 - **THEN** the layers and the category keep their "ok" label, and the count of categories without findings is the same as without the line
+
+#### Scenario: A farm without a production date
+
+- **WHEN** a farm's `productionPeriod` is null, and Deforestación's GFW has `periodEnd` 2023-12-31 and IDEAM `periodEnd` null
+- **THEN** the Deforestación card of its sheet has no coverage line
+
+#### Scenario: The production date kept out of the report
+
+- **WHEN** the country's `productionDate` is not in the report and a farm produced until 2025-06-15, and GFW has `periodEnd` 2023-12-31
+- **THEN** the sheet has no coverage line
+
+#### Scenario: The end date kept out of the report
+
+- **WHEN** the country's `productionDateEnd` is not in the report, a farm's production period is 2023-06-01 to 2024-02-10, and the layer's `periodEnd` is 2023-12-31
+- **THEN** the sheet has no coverage line, since the printed day, 1 jun 2023, is within the coverage
 
 #### Scenario: The map page
 
@@ -397,14 +429,15 @@ numbers).
 
 The report SHALL print the farm data that the selected country's upload fields (`GET /fields`) put in the report. A field is in the report when it is enabled and its `inReport` is true.
 
-- **Core data:** ID, producer with its producer ID, crop, production with its unit, production date, country and area SHALL always be on the sheet, with today's cells, order, labels and formats.
+- **Core data:** ID, producer with its producer ID, country and area SHALL always be on the sheet, with today's cells, order, labels and formats.
+- **Crop, production and production date:** each SHALL be on the sheet, in today's cell, order, label and format, only when its field (`cropType`, `production`, `productionDate`) is in the report. A farm without a value SHALL print "N/D" / "N/A" in that cell, never 0 and never an empty cell. `productionDateEnd` out of the report SHALL print the period's start day only (see "The farm sheet shows the production date that was uploaded").
 - **Region:**
   - When `region` is in the report, the sheet's place cell SHALL read "País / <region label>" / "Country / <region label>", with the farm's country and region, or the country alone when the farm has no region.
   - Otherwise it SHALL read "País" / "Country" with the country alone.
   - The country alert, when there is one, SHALL stay under it.
-- **Documents:**
-  - When `documents` is in the report and the farm has at least one document, the sheet SHALL show the Documentation block as before.
-  - When the farm has no document, or `documents` is not in the report, the sheet SHALL have no Documentation block, and no sheet SHALL print "No disponible" / "Not available".
+- **Documents** (a core field, always in the report):
+  - When the farm has at least one document, the sheet SHALL show the Documentation block as before.
+  - When the farm has no document, the sheet SHALL have no Documentation block, and no sheet SHALL print "No disponible" / "Not available".
 - **Association** SHALL only be on the cover, as that requirement says.
 - **Custom fields:**
   - Each custom field in the report for which the farm has a value SHALL be one item of the sheet's data, after the area, in the order of the country's fields, under its label in the report's language.
@@ -439,12 +472,27 @@ The report SHALL print the farm data that the selected country's upload fields (
 
 #### Scenario: Documents disabled
 
-- **WHEN** CO's `documents` field is not in the report
-- **THEN** no sheet has the "Documentación" block nor "No disponible"
+- **WHEN** CO's `documents` field is stored as disabled or not in the report, and a farm has a document
+- **THEN** its sheet still shows the "Documentación" block, and no sheet shows "No disponible"
+
+#### Scenario: Stored flags can't hide the documents
+
+- **WHEN** CO's `fields.json` stores `documents` with `in_report: false` and a farm has a document
+- **THEN** its sheet shows the "Documentación" block
+
+#### Scenario: Crop and production kept out of the report
+
+- **WHEN** CO's `cropType` and `production` are not in the report, in Spanish
+- **THEN** no sheet has a "Tipo de cultivo" or "Producción" cell
+
+#### Scenario: A crop type that wasn't declared
+
+- **WHEN** `cropType` and `production` are in the report and a farm's `cropType`, `production` and `productionQuantityUnit` are null, in Spanish
+- **THEN** its sheet reads "N/D" under "Tipo de cultivo" and under "Producción"
 
 #### Scenario: A farm without documents
 
-- **WHEN** `documents` is in the report, farm F01 has two documents and farm F02 has none
+- **WHEN** farm F01 has two documents and farm F02 has none
 - **THEN** F01's sheet shows the "Documentación" block with its two documents, and F02's sheet has no "Documentación" block and no "No disponible"
 
 #### Scenario: A country's own region label
@@ -491,20 +539,25 @@ after the cover, and SHALL show:
     least one category "Sin dato" or "No evaluable".
   The three SHALL add up to the polygons analysed, and the page SHALL print what each means.
   A category's result for a polygon SHALL be the one its sheet's category card shows.
-- **Total production:** one total per unit, never converted between units, joined by " · "
+- **Total production**, only when the country's `production` is in the report: one total per unit, never converted between units, joined by " · "
   ("12.400 kg · 3 t"). Units that differ only in case or surrounding spaces SHALL be one unit,
   printed as first spelled. A polygon whose production is not a positive number SHALL NOT be
   added, and the page SHALL say how many polygons have no declared production. With no declared
   production at all, the total SHALL read "N/D" / "N/A". Sums SHALL be exact to the declared
   decimals (0,1 + 0,2 reads "0,3").
-- **Coverage, once for the report:** for each temporal category, one line per coverage end of
-  its layers that at least one polygon's production period ends after, naming the layers ("las
+- **Coverage, once for the report**, only when the country's `productionDate` is in the report
+  and at least one polygon has a production period: for each temporal category, one line per
+  coverage end of its layers that at least one polygon's production period, as its sheet prints
+  it, ends after (a polygon without a production period SHALL count neither as after nor as
+  within), naming the layers ("las
   N capas" / "all N layers" when they are every layer of the category, otherwise their short
   labels), the coverage end and how many of the polygons produced after it; and one line naming
   the layers whose coverage the source doesn't report. A category with nothing to say SHALL add
   no line.
 - **A table with one row per polygon,** in the report's order: its ID, its producer, its
-  production with its unit ("N/D" when not declared), and one column per category of the report
+  production with its unit ("N/D" when not declared; the column SHALL NOT exist when the
+  country's `production` is not in the report, and the category columns SHALL share its width),
+  and one column per category of the report
   (in the order of `GET /categories`, a layer of an unknown category last) with the polygon's
   result label in that category: the category's `ok` or `flagged` label, "Sin dato", or "No
   evaluable".
@@ -541,6 +594,21 @@ The summary SHALL NOT print justifications, and SHALL NOT have a per-polygon ver
 - **WHEN** two polygons produced until 2025-06-15 and one until 2023-06-30, and GFW and TMF, the
   only Deforestación layers, have `periodEnd` 2023-12-31
 - **THEN** the summary has one "cobertura incompleta" line for Deforestación, with "las 2 capas", "31 dic 2023" and "2 de 3 polígonos"
+
+#### Scenario: Production kept out of the report
+
+- **WHEN** the country's `production` is not in the report
+- **THEN** the summary has no "Producción total" block and its table has no production column
+
+#### Scenario: No polygon with a production date
+
+- **WHEN** no polygon of the report has a production period, and Deforestación's IDEAM has `periodEnd` null
+- **THEN** the summary has no coverage line
+
+#### Scenario: Some polygons without a production date
+
+- **WHEN** two polygons produced until 2025-06-15, a third has no production period, and GFW and TMF, the only Deforestación layers, have `periodEnd` 2023-12-31
+- **THEN** the summary's "cobertura incompleta" line says "2 de 3 polígonos"
 
 #### Scenario: Results that could not be computed
 

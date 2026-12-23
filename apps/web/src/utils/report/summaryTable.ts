@@ -23,10 +23,14 @@ const DENSITIES = [
   { upTo: Infinity, fixed: [14, 15, 13], fontSize: 8, headerFontSize: 7, ...COMPACT_CHIP },
 ];
 
-export const summaryTableLayout = (categoryCount: number) => {
-  const { fixed, fontSize, headerFontSize, chipFontSize, chipPadding } = DENSITIES.find(
+export const summaryTableLayout = (
+  categoryCount: number,
+  withProduction = true
+) => {
+  const { fixed: allFixed, fontSize, headerFontSize, chipFontSize, chipPadding } = DENSITIES.find(
     ({ upTo }) => categoryCount <= upTo
   )!;
+  const fixed = withProduction ? allFixed : allFixed.slice(0, 2);
   const category =
     (100 - fixed.reduce((sum, width) => sum + width, 0)) / Math.max(categoryCount, 1);
   const inner = (width: number) => (width / 100) * TABLE_WIDTH - 2 * CELL_PADDING;

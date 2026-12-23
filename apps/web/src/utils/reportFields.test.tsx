@@ -13,6 +13,7 @@ import {
 import { findAll, pagesText, pdfTree, textOf } from "@/test/pdfTree";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { FarmData } from "@/interfaces/Farm";
+import type { MapData } from "@/interfaces/LayerAnalysis";
 import type {
   CustomUploadField,
   UploadField,
@@ -59,8 +60,10 @@ const renderReport = async ({
   farms = [F01, F02],
   uploadFields,
   showLinks = true,
+  maps = MAPS,
 }: {
   locale?: TestLocale;
+  maps?: MapData[];
   farms?: FarmData[];
   uploadFields?: UploadField[] | null;
   showLinks?: boolean;
@@ -74,7 +77,7 @@ const renderReport = async ({
         Object.fromEntries(farms.map(({ id }) => [id, 0.01]))
       ),
     ],
-    mapsData: MAPS,
+    mapsData: maps,
     categories: CATEGORIES,
     images: [],
     satelliteBackground: false,
@@ -266,15 +269,16 @@ describe("the farm sheet's builtin fields", () => {
     expect(sheetOf(en, "F02")).not.toContain("Not available");
   });
 
-  it("leaves the documentation card out when documents are not in the report", async () => {
+  it("keeps the documentation card when stored flags say documents are out of the report", async () => {
     const pages = pagesText(
       await renderReport({
-        uploadFields: withBuiltin("documents", { inReport: false }),
+        uploadFields: withBuiltin("documents", {
+          enabled: false,
+          inReport: false,
+        }),
       })
     );
-    const sheet = sheetOf(pages, "F02");
-    expect(sheet).not.toMatch(/Documentación/i);
-    expect(sheet).not.toContain("No disponible");
+    expect(sheetOf(pages, "F01")).toContain("Documentación");
   });
 
   it("leaves the association out of the cover when it is not in the report", async () => {
@@ -285,6 +289,122 @@ describe("the farm sheet's builtin fields", () => {
     );
     expect(cover).not.toContain("Cooperativa del Sur");
     expect(cover).not.toContain("ASOCIACIÓN");
+  });
+});
+
+describe("the farm sheet's production fields", () => {
+  const BLANK = makeFarm({
+    id: "F01",
+    cropType: null,
+    production: null,
+    productionQuantityUnit: null,
+    productionPeriod: null,
+  });
+  const out = (...ids: string[]) =>
+    DEFAULTS.map((field) =>
+      ids.includes(field.id) ? ({ ...field, inReport: false } as UploadField) : field
+    );
+  const sheet = async (
+    farm: FarmData,
+    uploadFields?: UploadField[],
+    maps?: MapData[]
+  ) =>
+    sheetOf(
+      pagesText(await renderReport({ farms: [farm, F02], uploadFields, maps })),
+      farm.id
+    );
+  const covered = [makeMap({ id: 1, alias: "GFW", periodEnd: "2023-12-31" })];
+  const produced = makeFarm({
+    id: "F01",
+    productionPeriod: { start: "2023-06-01", end: "2025-06-15" },
+  });
+
+  it("has no crop or production cell when they are out of the report", async () => {
+    const text = await sheet(F01, out("cropType", "production"));
+    expect(text).not.toContain("Tipo de cultivo");
+    expect(text).not.toContain("Producción");
+    expect(text).toContain("Fecha de producción");
+  });
+
+  it("prints N/D for a farm without crop type and production", async () => {
+    const text = await sheet({ ...BLANK, productionPeriod: F02.productionPeriod }, DEFAULTS);
+    expect(text).toMatch(/Tipo de cultivo\s*N\/D/);
+    expect(text).toMatch(/Producción\s*N\/D/);
+  });
+
+  it("prints N/D for a farm without a production period", async () => {
+    expect(await sheet(BLANK, DEFAULTS)).toMatch(/Fecha de producción\s*N\/D/);
+  });
+
+  it("prints N/A in English", async () => {
+    const pages = pagesText(
+      await renderReport({ farms: [BLANK, F02], locale: "en", uploadFields: DEFAULTS })
+    );
+    expect(sheetOf(pages, "F01")).toMatch(/Production date\s*N\/A/);
+  });
+
+  it("prints a range's start day only when the end date is out of the report", async () => {
+    const farm = makeFarm({
+      id: "F01",
+      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+    });
+    expect(await sheet(farm, DEFAULTS)).toContain("1 ene 2024 a 30 jun 2024");
+    const text = await sheet(farm, out("productionDateEnd"));
+    expect(text).toContain("1 ene 2024");
+    expect(text).not.toContain("30 jun 2024");
+  });
+
+  it("compares the layer's coverage with the printed production end", async () => {
+    expect(await sheet(produced, DEFAULTS, covered)).toContain(
+      "Cobertura incompleta"
+    );
+  });
+
+  it("has no coverage line for a farm without a production date", async () => {
+    const undated = [
+      ...covered,
+      makeMap({ id: 2, alias: "IDEAM", periodEnd: null }),
+    ];
+    const text = await sheet(
+      makeFarm({ id: "F01", productionPeriod: null }),
+      DEFAULTS,
+      undated
+    );
+    expect(text).not.toContain("Cobertura");
+  });
+
+  it("has no coverage line when the production date is out of the report", async () => {
+    const text = await sheet(produced, out("productionDate"), covered);
+    expect(text).not.toContain("Cobertura");
+    expect(text).not.toContain("Fecha de producción");
+  });
+
+  it("has no coverage line when the printed start day is within the coverage", async () => {
+    const text = await sheet(produced, out("productionDateEnd"), covered);
+    expect(text).not.toContain("Cobertura");
+  });
+});
+
+describe("the summary page's production", () => {
+  const summaryOf = async (uploadFields: UploadField[]) =>
+    pagesText(await renderReport({ uploadFields })).find((page) =>
+      page.includes("Resumen del análisis")
+    ) ?? "";
+
+  it("prints the production block and column by default", async () => {
+    const text = await summaryOf(DEFAULTS);
+    expect(text).toContain("Producción total");
+  });
+
+  it("drops the block and the column when production is out of the report", async () => {
+    const text = await summaryOf(
+      DEFAULTS.map((field) =>
+        field.id === "production"
+          ? ({ ...field, inReport: false } as UploadField)
+          : field
+      )
+    );
+    expect(text).not.toContain("Producción");
   });
 });
 

@@ -129,7 +129,8 @@ export const ReportDocument = ({
             farmsData,
             territorialAnalysisResults,
             mapsData,
-            categories
+            categories,
+            uploadFields
           )}
           maps={mapsData}
           categories={categories}

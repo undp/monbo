@@ -15,7 +15,11 @@ interface PlannedField {
 export interface ReportFieldPlan {
   region: PlannedField;
   association: PlannedField;
-  documents: { inReport: boolean };
+  documents: { inReport: true };
+  cropType: { inReport: boolean };
+  production: { inReport: boolean };
+  productionDate: { inReport: boolean };
+  productionDateEnd: { inReport: boolean };
   /** The custom fields in the report, in the configuration's order. */
   custom: CustomUploadField[];
 }
@@ -64,18 +68,43 @@ export const reportFieldPlan = (
       region: { inReport: true, label: null },
       association: { inReport: true, label: null },
       documents: { inReport: true },
+      cropType: { inReport: true },
+      production: { inReport: true },
+      productionDate: { inReport: true },
+      productionDateEnd: { inReport: true },
       custom: [],
     };
   return {
     region: builtinPlan(fields, "region", language),
     association: builtinPlan(fields, "association", language),
-    documents: { inReport: inReport(findField(fields, "documents")) },
+    documents: { inReport: true },
+    cropType: { inReport: inReport(findField(fields, "cropType")) },
+    production: { inReport: inReport(findField(fields, "production")) },
+    productionDate: { inReport: inReport(findField(fields, "productionDate")) },
+    productionDateEnd: {
+      inReport: inReport(findField(fields, "productionDateEnd")),
+    },
     custom: fields.filter(
       (field): field is CustomUploadField =>
         field.kind === "custom" && field.enabled && field.inReport
     ),
   };
 };
+
+/** The period as the report prints it: null when there is none to print. */
+export const printedPeriod = (
+  farm: FarmData,
+  plan: ReportFieldPlan
+): { start: string; end: string } | null => {
+  if (!farm.productionPeriod || !plan.productionDate.inReport) return null;
+  const { start, end } = farm.productionPeriod;
+  return plan.productionDateEnd.inReport ? { start, end } : { start, end: start };
+};
+
+export const printedProductionEnd = (
+  farm: FarmData,
+  plan: ReportFieldPlan
+): string | null => printedPeriod(farm, plan)?.end ?? null;
 
 const formatValue = (
   field: CustomUploadField,

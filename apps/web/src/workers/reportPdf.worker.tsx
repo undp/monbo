@@ -169,7 +169,8 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
             request.farms,
             request.results,
             request.maps,
-            request.categories
+            request.categories,
+            request.uploadFields
           ),
           maps: request.maps,
           categories: request.categories,

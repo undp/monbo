@@ -57,7 +57,11 @@ import {
 import { Considerations } from "./considerations";
 import { referenceLines } from "./wordBreaks";
 import { summaryTableLayout } from "./summaryTable";
-import { customFieldValues, reportFieldPlan } from "./farmFields";
+import {
+  customFieldValues,
+  printedPeriod,
+  reportFieldPlan,
+} from "./farmFields";
 import type { UploadField } from "@/interfaces/UploadField";
 import { getCommaSeparatedUniqueTexts } from "@/utils/strings";
 import { getCountryName } from "@/utils/countries";
@@ -417,7 +421,7 @@ const CoverageNotes = ({
   language,
 }: {
   layers: ReportLayer[];
-  productionEnd: string;
+  productionEnd: string | null;
   category: LayerCategory | null;
   t: TFunction;
   language: string;
@@ -510,6 +514,7 @@ export const FarmSheetPage = ({
     uploadFields
   );
   const geojsonString = encodeURIComponent(JSON.stringify(geojsonData));
+  const period = printedPeriod(farm, plan);
   const producer =
     !!farm.producerId && !!farm.producer
       ? `${farm.producerId} / ${farm.producer}`
@@ -536,22 +541,32 @@ export const FarmSheetPage = ({
             label={t("reportGeneration:attributes:producer")}
             value={producer}
           />
-          <DataItem
-            label={t("reportGeneration:attributes:cropType")}
-            value={farm.cropType || t("common:na")}
-          />
-          <DataItem
-            label={t("reportGeneration:attributes:production")}
-            value={
-              farm.production
-                ? `${formatDeclaredNumber(farm.production, language)} ${farm.productionQuantityUnit ?? ""}`.trim()
-                : t("common:na")
-            }
-          />
-          <DataItem
-            label={t("reportGeneration:attributes:productionDate")}
-            value={formatProductionPeriod(farm.productionPeriod, language, t)}
-          />
+          {plan.cropType.inReport && (
+            <DataItem
+              label={t("reportGeneration:attributes:cropType")}
+              value={farm.cropType || t("common:na")}
+            />
+          )}
+          {plan.production.inReport && (
+            <DataItem
+              label={t("reportGeneration:attributes:production")}
+              value={
+                farm.production !== null && farm.production > 0
+                  ? `${formatDeclaredNumber(farm.production, language)} ${farm.productionQuantityUnit ?? ""}`.trim()
+                  : t("common:na")
+              }
+            />
+          )}
+          {plan.productionDate.inReport && (
+            <DataItem
+              label={t("reportGeneration:attributes:productionDate")}
+              value={
+                period
+                  ? formatProductionPeriod(period, language, t)
+                  : t("common:na")
+              }
+            />
+          )}
           <DataItem
             label={
               plan.region.inReport
@@ -607,7 +622,7 @@ export const FarmSheetPage = ({
         </Link>
       </View>
 
-      {plan.documents.inReport && farm.documents.length > 0 && (
+      {farm.documents.length > 0 && (
         <View style={[styles.card, styles.cardRow]}>
           <Text style={styles.sectionTitleText}>
             {t("reportGeneration:words:documentation")}
@@ -682,7 +697,7 @@ export const FarmSheetPage = ({
             ))}
             <CoverageNotes
               layers={layers.map(({ layer }) => layer)}
-              productionEnd={farm.productionPeriod.end}
+              productionEnd={period?.end ?? null}
               category={category}
               t={t}
               language={language}
@@ -902,7 +917,7 @@ export const SummaryPage = ({
         )
         .join(" · ")
     : t("common:na");
-  const table = summaryTableLayout(columns.length);
+  const table = summaryTableLayout(columns.length, summary.production.inReport);
   const stats = [
     { key: "analysed", value: summary.farmCount },
     { key: "flagged", value: summary.counts.flagged },
@@ -927,15 +942,17 @@ export const SummaryPage = ({
         {s("definitions")}
       </Text>
 
-      <View style={styles.card} wrap={false}>
-        <Text style={styles.sectionTitleText}>{s("production")}</Text>
-        <Text style={styles.bodyText}>{production}</Text>
-        {summary.production.undeclared > 0 && (
-          <Text style={styles.smallLightText}>
-            {s("undeclared", { count: summary.production.undeclared })}
-          </Text>
-        )}
-      </View>
+      {summary.production.inReport && (
+        <View style={styles.card} wrap={false}>
+          <Text style={styles.sectionTitleText}>{s("production")}</Text>
+          <Text style={styles.bodyText}>{production}</Text>
+          {summary.production.undeclared > 0 && (
+            <Text style={styles.smallLightText}>
+              {s("undeclared", { count: summary.production.undeclared })}
+            </Text>
+          )}
+        </View>
+      )}
 
       {coverageLines.length > 0 && (
         <View style={styles.card} wrap={false}>
@@ -960,7 +977,7 @@ export const SummaryPage = ({
           cells={[
             s("columns:polygon"),
             s("columns:producer"),
-            s("columns:production"),
+            ...(summary.production.inReport ? [s("columns:production")] : []),
             ...columns.map((category, i) => (
               <View key={i} style={styles.summaryCell}>
                 <CategoryDot category={category} />
@@ -984,9 +1001,13 @@ export const SummaryPage = ({
                 ))}
               </View>,
               table.breakText(row.producer ?? t("common:na")),
-              row.production
-                ? `${formatDeclaredNumber(row.production.amount, language)} ${row.production.unit}`.trim()
-                : t("common:na"),
+              ...(summary.production.inReport
+                ? [
+                    row.production
+                      ? `${formatDeclaredNumber(row.production.amount, language)} ${row.production.unit}`.trim()
+                      : t("common:na"),
+                  ]
+                : []),
               ...row.cells.map((cell, i) => (
                 <ResultChip
                   key={i}
