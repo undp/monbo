@@ -69,7 +69,6 @@
   },
   "results": {
     "total": "Total",
-    "allChip": "All",
     "noDataCount": "{{value}} no data",
     "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} layer",
@@ -120,6 +119,7 @@
   "farmDetails": {
     "title": "Polygon details",
     "close": "Close details",
+    "backToList": "Back to the list",
     "document": "Document {{number}}"
   },
   "mapFilters": "Filter by result",

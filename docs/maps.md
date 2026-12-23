@@ -1460,6 +1460,11 @@ reach the panel from every source: an Excel, a geo file or the manual form.
   fixed rows: producer, ID, area, crop type and the layer result.
 - **The panel scrolls on its own** within the sidebar (at most 60% of its height), so
   a farm with many fields never pushes the layer result or the farm list out of view.
+- **On a phone** (below 600 px) the details fill the width under the map instead of the
+  farm list (`layout="page"`): the layer result comes right after the ID and producer,
+  then the fixed rows and these fields, each label over its value, and nothing scrolls
+  on its own. The rows, their order among themselves and their formatting are the
+  panel's. See step 6 in `docs/onboarding.md`.
 
 The values are user-uploaded, so a link is never rendered from a value that fails
 `isHttpUrl`: that check is what keeps a `javascript:` value from becoming a link. The

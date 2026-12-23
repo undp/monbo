@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { makeCategory, makeFarm, makeMap, makeMapResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
+import { router, setPathname } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { LayerResultsTable } from "./LayerResultsTable";
 import { ResultsMapSelector } from "./ResultsMapSelector";
@@ -67,5 +68,22 @@ describe("ResultsMapSelector", () => {
     const footer = document.querySelector("tfoot") as HTMLElement;
     expect(within(footer).getByLabelText("Libre de deforestación: 0")).toBeTruthy();
     expect(within(footer).getByLabelText("Libre de deforestación: 2")).toBeTruthy();
+  });
+
+  describe("choosing a layer", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("updates the address bar in place, without the router", async () => {
+      setPathname("/territorial-analysis");
+      const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+      await renderWith(<ResultsMapSelector />);
+
+      fireEvent.mouseDown(screen.getByRole("combobox"));
+      const options = within(screen.getByRole("listbox")).getAllByRole("option");
+      fireEvent.click(options.find((option) => within(option).queryByText("TMF"))!);
+
+      expect(replaceState).toHaveBeenCalledWith(null, "", "/territorial-analysis?selectedMap=2");
+      expect(router.replace).not.toHaveBeenCalled();
+    });
   });
 });
