@@ -149,7 +149,7 @@ export interface paths {
         get?: never;
         /**
          * Update Field
-         * @description Update a builtin or custom field's `required` and `inReport`, and its `label` and
+         * @description Update a builtin or custom field's `required`, `inReport` and `eudr`, and its `label` and
          *     `example` where it has them. A property the body omits keeps its stored value.
          *     A custom field has a label (required, null is 400) and may have an example (null
          *     removes it); `region` and `association` may have a label (null restores the
@@ -1093,6 +1093,11 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /**
+             * Eudr
+             * @description Needed for the EUDR due diligence. Informative: never makes the field required. Effective: false whenever the field is disabled
+             */
+            eudr: boolean;
+            /**
              * Id
              * @enum {string}
              */
@@ -1244,6 +1249,11 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /**
+             * Eudr
+             * @description Needed for the EUDR due diligence. Informative: never makes the field required. Effective: false whenever the field is disabled
+             */
+            eudr: boolean;
+            /**
              * Id
              * @enum {string}
              */
@@ -1305,6 +1315,11 @@ export interface components {
         CustomUploadField: {
             /** Enabled */
             enabled: boolean;
+            /**
+             * Eudr
+             * @description Needed for the EUDR due diligence. Informative: never makes the field required. Effective: false whenever the field is disabled
+             */
+            eudr: boolean;
             example: components["schemas"]["LocalizedText"] | null;
             /**
              * Id
@@ -1544,6 +1559,11 @@ export interface components {
          *     `type` is accepted only to refuse a change with 400: it is fixed at creation.
          */
         FieldUpdate: {
+            /**
+             * Eudr
+             * @description Omitted keeps it.
+             */
+            eudr?: boolean | null;
             /** @description Custom fields only. Omitted keeps it; null removes it. */
             example?: components["schemas"]["FieldExampleInput"] | null;
             /**

@@ -28,6 +28,10 @@ class _UploadFieldBase(BaseModel):
     inReport: bool = Field(
         description="Effective: false whenever the field is disabled"
     )
+    eudr: bool = Field(
+        description="Needed for the EUDR due diligence. Informative: never makes "
+        "the field required. Effective: false whenever the field is disabled"
+    )
 
 
 class CoreUploadField(_UploadFieldBase):

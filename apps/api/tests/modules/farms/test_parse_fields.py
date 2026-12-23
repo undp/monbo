@@ -79,6 +79,14 @@ class TestBuiltinFields:
         assert response.status_code == 200, response.text
         assert response.json()[0]["region"] == "Huila"
 
+    def test_the_eudr_flag_does_not_require_the_data(self, co):
+        configure(co, {"id": "region", "eudr": True})
+
+        response = parse([farm()])
+
+        assert response.status_code == 200, response.text
+        assert response.json()[0]["region"] is None
+
     def test_message_uses_the_locale_label(self, co):
         configure(co, {"id": "region", "required": True})
 

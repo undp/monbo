@@ -120,6 +120,7 @@ def to_public_field(field: dict) -> UploadField:
         "enabled": field["enabled"],
         "required": field["required"],
         "inReport": field["in_report"],
+        "eudr": field["eudr"],
     }
     if field["kind"] == "core":
         return CoreUploadField(**common)

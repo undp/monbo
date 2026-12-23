@@ -5,7 +5,8 @@ The file is a JSON list that gives the order of the template, the report and the
 exports. Core fields (the ones the app needs: `id`, `producer`, `coordinates`,
 `area` and `documents`) are fixed in code and the file only places them. Builtin
 fields (the four production fields, `region` and `association`) and custom fields
-carry flags. Core and builtin fields the file doesn't list are appended in default
+carry flags (`enabled`, `required`, `in_report` and `eudr`, the last one
+informative: it never makes a field required). Core and builtin fields the file doesn't list are appended in default
 order, so a later release that adds one doesn't invalidate any country's file.
 
 A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, in
@@ -75,6 +76,7 @@ class _Example(_Stored):
 
 
 _BUILTIN_REQUIRED_BY_DEFAULT = frozenset({"productionDate", "production", "cropType"})
+_BUILTIN_EUDR_BY_DEFAULT = frozenset({"productionDate", "production", "cropType"})
 
 
 class _StoredCore(_Stored):
@@ -86,14 +88,20 @@ class _StoredBuiltin(_Stored):
     enabled: bool = True
     required: bool = False
     in_report: bool = True
+    eudr: bool = False
     label: _Label | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _default_required(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "required" not in data:
-            return {**data, "required": data.get("id") in _BUILTIN_REQUIRED_BY_DEFAULT}
-        return data
+        if not isinstance(data, dict):
+            return data
+        defaults = {}
+        if "required" not in data:
+            defaults["required"] = data.get("id") in _BUILTIN_REQUIRED_BY_DEFAULT
+        if "eudr" not in data:
+            defaults["eudr"] = data.get("id") in _BUILTIN_EUDR_BY_DEFAULT
+        return {**data, **defaults}
 
     @model_validator(mode="after")
     def _label_only_on_single_columns(self) -> "_StoredBuiltin":
@@ -110,6 +118,7 @@ class _StoredCustom(_Stored):
     enabled: bool = True
     required: bool = False
     in_report: bool = True
+    eudr: bool = False
 
     @field_validator("id")
     @classmethod
@@ -147,6 +156,7 @@ class FieldsFile:
 
 # Required core fields, as the template has always had them.
 _CORE_REQUIRED = frozenset({"producer", "coordinates"})
+_CORE_EUDR = frozenset({"producer", "coordinates"})
 
 _DEFAULT_LABELS: dict[str, LocalizedText] = {
     "id": LocalizedText(es="ID", en="ID"),
@@ -174,6 +184,7 @@ def _core_field(field_id: str) -> dict:
         "enabled": True,
         "required": field_id in _CORE_REQUIRED,
         "in_report": True,
+        "eudr": field_id in _CORE_EUDR,
     }
 
 
@@ -186,6 +197,7 @@ def _builtin_field(entry: _StoredBuiltin) -> dict:
         "enabled": entry.enabled,
         "required": entry.enabled and entry.required,
         "in_report": entry.enabled and entry.in_report,
+        "eudr": entry.enabled and entry.eudr,
     }
 
 
@@ -199,6 +211,7 @@ def _custom_field(entry: _StoredCustom) -> dict:
         "enabled": entry.enabled,
         "required": entry.enabled and entry.required,
         "in_report": entry.enabled and entry.in_report,
+        "eudr": entry.enabled and entry.eudr,
     }
 
 
@@ -297,7 +310,7 @@ def parse_fields(content: Any) -> FieldsFile:
     end_follows_start = not by_id["productionDate"]["enabled"]
     if end_follows_start:
         by_id["productionDateEnd"].update(
-            enabled=False, required=False, in_report=False
+            enabled=False, required=False, in_report=False, eudr=False
         )
     return FieldsFile(
         is_default=False,
