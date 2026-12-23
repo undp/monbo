@@ -196,7 +196,7 @@ yields the rows
 | Source | How its rows are made |
 |---|---|
 | **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell; columns, required columns and custom values follow the country's fields |
-| **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by the country's upload fields (`geoAttributeColumns` in `utils/geoAttributes.ts`): the core data by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers), the enabled region, association and documents, and each enabled custom field by its key or labels, into `attributes` (see "In the geo file reader" in `docs/maps.md`) |
+| **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by the country's upload fields (`geoAttributeColumns` in `utils/geoAttributes.ts`): the producer, area, documents and enabled production fields by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers), the enabled region and association, and each enabled custom field by its key or labels, into `attributes` (see "In the geo file reader" in `docs/maps.md`) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
 | **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them. The form's fields are the country's upload fields, custom ones into `attributes` (see "In the manual farm form" in `docs/maps.md`) |
 
@@ -283,7 +283,9 @@ drawn farms); with one it removes it at once.
 Each block's table (`FarmRowsTable`) has the columns ID, Productor, Cultivo,
 Producción, Tipo and Estado ("Cargada", "Con error" or "Excluida"; "Cargada" is a
 `valid` row, not called "Válida" because the farm is only validated in step 3); the
-upload list has no origin column, since the block names the file, and neither has the results table. It marks
+upload list has no origin column, since the block names the file, and neither has the results table. Cultivo
+and Producción show only when at least one listed farm has a value for them, and a
+farm without one reads "—" (see "Farms without production data" in `docs/maps.md`). It marks
 each row that has problems of its own with an icon in its ID cell and a tint: the
 warning icon and background when the row only lacks mandatory data, the error ones
 otherwise (a repeated ID is always an error). An "Excluida" row is drawn in the muted
@@ -313,7 +315,9 @@ blue mark with its accuracy circle, which lets clicks through:
   still moves the map; an answer to an earlier press is ignored.
 
 **Production dates.** A farm has a production date and, only for a range, an end
-date: the templates' optional "Fecha fin producción" / "Production end date" column,
+date, when its country has them enabled (both are configurable upload fields: the
+start is required by default, the end optional, and the end is off whenever the start
+is; see "Upload fields" in `docs/maps.md`). The end date is the templates' optional "Fecha fin producción" / "Production end date" column,
 right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
 manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
 with one reader, `readProductionDay` in `utils/productionDate.ts`:
@@ -368,12 +372,18 @@ both import graphs).
 start, naming the farm (`invalid_production_date`, `invalid_production_date_end`,
 `production_end_before_start`; see "When `/farms/parse` refuses" below). It returns
 `FarmData.productionPeriod` as `{start, end}` days; a single date has `end` equal to
-`start`, and there is no `productionDate` in `FarmData` any more. The PDF's farm sheet shows the day, or
+`start`, and there is no `productionDate` in `FarmData` any more. `productionPeriod` is
+`null` when the farm has no production date or its country disabled the field; an
+end date without a start date is `field_required`. The PDF's farm sheet shows the day, or
 "start a end" / "start to end" for a range (`formatProductionPeriod` in
-`utils/dates.ts`), and the downloads write both days (see "A farm's geometry").
-The sheet and the summary page also compare `productionPeriod.end` with each temporal
-layer's `periodEnd`, as days read from the text and never through `Date`
+`utils/dates.ts`), only the start when the country keeps the end date out of the
+report, and "N/D" without a period; the downloads write both days (see "A farm's
+geometry"). The sheet and the summary page also compare `productionPeriod.end` with
+each temporal layer's `periodEnd`, as days read from the text and never through `Date`
 (`utils/productionCoverage.ts`; see `docs/maps.md`, `period_start` / `period_end`).
+They compare the real end even when the end date is out of the report, and nothing at
+all, with no coverage line, for a farm without a period or a country that keeps the
+production date out of the report: a missing date never counts as covered.
 
 **Text numbers follow the language.** `/farms/parse?locale=` reads a production
 quantity, an area or a custom `number` sent as text in that locale's format, and the
@@ -428,7 +438,7 @@ An echoed value is cut to 40 characters.
 | `geometry_type_mismatch` | the declared geometry type disagrees with the coordinates | `farmId`, `declared`, `actual` |
 | `invalid_coordinates` | any other unreadable coordinates, empty ones included | `farmId` |
 | `invalid_document_url` | a document link isn't an `http` or `https` URL | `farmId`, `url` |
-| `field_required` | a field the country made required is empty | `farmId`, `key`, `field` (its label in the request's locale) |
+| `field_required` | a field the country made required is empty, a production quantity has no unit (`key` `production`), or an end date has no start date (`key` `productionDate`) | `farmId`, `key`, `field` (its label in the request's locale) |
 | `field_invalid_number` / `field_invalid_date` / `field_invalid_link` / `field_invalid_text` | a custom value doesn't match its type | `farmId`, `key`, `field` |
 | `field_too_long` | a value is over its cap (500 characters of text, 2048 for any string) | `farmId`, `key`, `field`, `max` |
 | `too_many_attributes` | `attributes` has more than 10 entries | `farmId`, `count`, `max` |
@@ -557,7 +567,8 @@ in their area column, empty in those cases (`areaHectares` in `utils/download.ts
 Both write the farm's `productionPeriod` (see "Production dates" above):
 `productionDate` is its `start` day and `productionDateEnd` its `end` day, both
 `yyyy-MM-dd`. For a single date the GeoJSON leaves `productionDateEnd` out and the
-Excel leaves its column empty, so a download uploads again as the same period. A
+Excel leaves its column empty, so a download uploads again as the same period. A farm
+without a period leaves both Excel cells empty and has neither GeoJSON property. A
 GeoJSON downloaded before November 2026 has `"Area": "0"` on every
 feature, and uploading it still works: an area of 0 reads as a missing one (a point
 then gets the default 4 ha, with `areaEstimated: true`; a polygon's area is always
@@ -589,11 +600,13 @@ through `GET /download-geojson`:
   shows a warning with its size, telling the user to split the farms across several
   statements. The check is per file: several smaller files attached to one DDS don't
   trigger it.
-- **The country's upload fields add properties, never change these.** `region` and
-  `association` are written only when the field is in the report, and each custom field
-  in the report is one more property under its key; the Excel downloads carry every
-  enabled field in the country's template columns. See "In the exports" in
-  `docs/maps.md`.
+- **The country's upload fields add properties, never change these.** The production
+  properties (`productionDate`, `productionDateEnd`, `production`,
+  `productionQuantityUnit`, `cropType`), `region` and `association` are written only
+  when their field is in the report (the production ones also only when the farm has
+  the value), and each custom field in the report is one more property under its key;
+  the Excel downloads carry every enabled field in the country's template columns. See
+  "In the exports" in `docs/maps.md`.
 
 **Justifications in the downloads.** The justification a user writes on a polygon's
 stage 2 results (`resultComments` in the code, see `docs/onboarding.md` §2.2, step 5)
@@ -964,7 +977,9 @@ Every admin route works on **the session's country only**:
   "Deleting a category").
 - **Upload fields:** listing, creating, editing, enabling or disabling, reordering
   and deleting (`/admin/fields`), in `<CC>/fields.json`. A field's key and type never
-  change, a core field only moves, a builtin field is only disabled, and a custom
+  change, a core field (producer, ID, coordinates, area, documents) only moves, a
+  builtin field (the production date, end date, production, crop type, region and
+  association) is only disabled, and a custom
   field can be deleted: its entry becomes a tombstone that keeps its key reserved
   forever. A file that is broken is never overwritten (`docs/maps.md`, "Managing
   fields in the admin" and "Deleting a field").

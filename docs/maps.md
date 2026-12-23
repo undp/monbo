@@ -253,7 +253,9 @@ category, the farm sheet compares its layers' `period_end` with the last day of 
 farm's production period and says it once, at the end of the category's card:
 "Cobertura incompleta" with the layers and the gap in calendar months when production
 ends later, or "Cobertura no informada por la fuente" with the layers whose
-`period_end` is `null`. The summary page says it once for the whole report, and the map
+`period_end` is `null`. A farm without a production date, or a report whose country
+keeps `productionDate` out of it, gets neither line (see
+[In the report](#in-the-report)). The summary page says it once for the whole report, and the map
 pages don't say it. A temporal layer without `period_end` on a share therefore shows
 as "no informada" on every farm sheet and on the summary until its country's admin
 fills it in the layer form or the next release fills it from the years. The notice
@@ -782,28 +784,38 @@ and the farms drawn on the map (see
 [In the manual farm form](#in-the-manual-farm-form)). The Excel and GeoJSON examples
 of each upload card are generated from them too, so they upload without errors (see
 [In the upload examples](#in-the-upload-examples)). The farm details on the
-results map show a farm's enabled region, association, documents and custom values
-(see [In the farm details](#in-the-farm-details)), and the PDF report
+results map show a farm's enabled region, association and custom values, and its
+documents (see [In the farm details](#in-the-farm-details)), and the PDF report
 prints the ones in the report (see [In the report](#in-the-report)). The results Excel
 exports write the country's template columns and the GeoJSON exports its fields in the
 report (see [In the exports](#in-the-exports)). The tables (upload list, validation,
-analysis) keep their fixed columns: a `fields.json` changes no other public screen or
-file.
+analysis) don't read the fields: their crop and production columns follow the farms'
+values instead (see [Farms without production data](#farms-without-production-data)).
+A `fields.json` changes no other public screen or file.
 
 ### Kinds of field
 
 Every field has an `id` and one of three kinds:
 
-- **core**: `id`, `producer`, `productionDate`, `productionDateEnd`, `production`
-  (quantity and unit), `coordinates` (format, geometry type and coordinates),
-  `area` and `cropType`. The app needs them, so they are fixed in code: always
-  enabled, always in the report, with their default labels, required for `producer`,
-  `productionDate`, `production`, `coordinates` and `cropType` and optional for the
-  others. A country only chooses their position.
-- **builtin**: `region`, `association` and `documents` (three document name/link
-  pairs). Each can be enabled, required and in the report. `region` and
-  `association` can also be relabelled.
+- **core**: `id`, `producer`, `coordinates` (format, geometry type and coordinates),
+  `area` and `documents` (three document name/link pairs). They are fixed in code:
+  always enabled, always in the report, with their default labels, required for
+  `producer` and `coordinates` and optional for `id`, `area` and `documents`. A
+  country only chooses their position.
+- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and
+  unit), `cropType`, `region` and `association`. Each can be enabled, required and in
+  the report. Only `region` and `association` can be relabelled: the four production
+  fields keep their default labels.
 - **custom**: up to 10 fields a country adds, each with its own key, type and labels.
+
+Until December 2026 the four production fields were core (always enabled and
+required) and `documents` was builtin. They became configurable because a country
+that analyses other categories than deforestation (agricultural frontier, protected
+areas) may not have that data, and none of it feeds the analysis: the ratio and the
+results never read it. `documents` became core, always present and optional, so a
+country can no longer require nor hide them: a country that had disabled, required or
+excluded them from the report gets them back enabled, optional and in the report, and
+every farm's document links are checked again (spec `upload-fields`).
 
 ### The fields file
 
@@ -827,11 +839,16 @@ of the share:
 
 - **A core entry** (`{"id": "producer"}`) only places the field. Any other key on it
   (flags, `label`) is ignored, so a core field can't be disabled, made optional,
-  relabelled or left out of the report.
+  relabelled or left out of the report. That includes a `documents` entry stored with
+  flags or a label while it was builtin: the file stays valid and the flags are
+  ignored.
 - **A builtin entry** may set `enabled`, `required` and `in_report`. A missing flag
-  takes the default (enabled, not required, in the report). `label` (`es` and `en`, 1
-  to 60 characters each) is accepted only on `region` and `association`: on
-  `documents` it is an error.
+  takes the field's default: enabled and in the report for every builtin, required
+  for `productionDate`, `production` and `cropType`, not required for
+  `productionDateEnd`, `region` and `association`. So a bare `{"id": "cropType"}`, as
+  the admin writes for every field the first time, keeps the crop type required.
+  `label` (`es` and `en`, 1 to 60 characters each) is accepted only on `region` and
+  `association`: on a production field it is an error.
 - **Any other entry is a custom field:**
   - `id`, its key: lowercase letters, digits and `_`, starting with a letter, at most
     10 characters, and none of `id`, `area`, `country`, `croptype`, `documents`,
@@ -860,13 +877,21 @@ of the share:
   that adds a builtin field doesn't invalidate any country's file.
 - **A disabled field keeps its stored flags**, but its effective `required` and
   `in_report` are `false`: `GET /fields` returns them that way.
+- **The end date follows the start date.** While `productionDate` is disabled,
+  `productionDateEnd` is effectively disabled too (`enabled`, `required` and
+  `in_report` all `false` in `GET /fields`, `GET /admin/fields` and
+  `POST /farms/parse`), whatever its stored flags. The file stays valid and its stored
+  entry is kept, so enabling the start date again brings the end date back as stored.
+  The admin refuses the incoherent combinations (see
+  [Managing fields in the admin](#managing-fields-in-the-admin)).
 
 ### The default configuration
 
 The default is the template as it was before per-country fields: `id`, `producer`,
 `productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`,
-`cropType`, `association` and `documents`, every field enabled and in the report, only
-the core required fields required, and the template's row-2 headers as labels
+`cropType`, `association` and `documents`, every field enabled and in the report,
+`producer`, `coordinates`, `productionDate`, `production` and `cropType` required, and
+the template's row-2 headers as labels
 (`DEFAULT_FIELDS` in `apps/api/app/modules/layers/fields.py`). A country gets it when:
 
 - it has no `fields.json` (no problem is reported);
@@ -994,8 +1019,13 @@ these:
 - `attributes` has more than 10 entries (the custom-field limit, `too_many_attributes`),
   or a key that is not one of the country's custom fields and was never one
   (`unknown_attribute`; a deleted key is not unknown, see below);
-- a builtin field the country made required is empty: `region` or `association`
-  missing or blank, or `documents` an empty list (`field_required`);
+- a builtin field the country made required is empty: `productionDate`,
+  `productionDateEnd`, `cropType`, `region` or `association` missing or blank, or
+  `production` with its quantity or its unit missing or blank (`field_required`);
+- an enabled `production` has a quantity and no unit (`field_required` on
+  `production`), or an enabled `productionDateEnd` has a value and the start date is
+  empty (`field_required` on `productionDate`), even when those fields aren't
+  required. A unit without a quantity is not an error: both come back `null`;
 - a required custom field is empty (`field_required`);
 - a custom value doesn't match its type (`field_invalid_number`, `field_invalid_date`,
   `field_invalid_link`, `field_invalid_text`) or is longer than its cap
@@ -1007,11 +1037,16 @@ its key (`Farm F01: the field 'Departamento' (region) is required.`), and `param
 carries the same as `farmId`, `field` and `key`; an unknown key is repeated truncated
 to 40 characters (`Farm F03: unknown attribute 'color'.`), never the whole value.
 
-**A disabled field is dropped, never an error**, whatever its value: a disabled
-`region` or `association` comes back `null`, disabled `documents` come back `[]`
-without checking their links, and a disabled custom key is left out of `attributes`.
-A template downloaded before an admin disabled a field therefore still uploads, and
-the field can't reach the report.
+**A disabled field is dropped, never an error**, whatever its value, before anything
+parses it: a disabled `region`, `association` or `cropType` comes back `null`, a
+disabled `production` comes back with `production` and `productionQuantityUnit`
+`null`, a disabled `productionDate` makes `productionPeriod` `null` whatever the end
+date, a disabled `productionDateEnd` makes the period a single date (`end` equal to
+`start`), and a disabled custom key is left out of `attributes`. So an invalid date or
+quantity in a disabled field is never refused. A template downloaded before an admin
+disabled a field therefore still uploads, and the field can't reach the report.
+`documents` can't be disabled: every farm's document links are checked
+(`invalid_document_url`), whatever the stored flags.
 
 **A deleted field is dropped the same way.** A key the country deleted
 (`FieldsFile.deleted_keys`, read from its tombstones) is left out of `attributes`
@@ -1020,10 +1055,17 @@ still uploads. The web side needs nothing: a template column of a field the coun
 no longer has is a header nobody claims, and the reader ignores it (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
 
-The core fields don't change: `producerName`, `productionQuantity`,
-`productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
-missing one is still a 422). Nothing about the fields is stored or reaches the usage
-events. Every source of the web sends `attributes`: an Excel, a geo file and the
+**The production data is optional in the contract.** `InputFarmData.productionDate`,
+`productionQuantity`, `productionQuantityUnit` and `cropType` may be left out, and
+`FarmData.productionPeriod`, `production`, `productionQuantityUnit` and `cropType` are
+`null` when the farm didn't declare them or the field is disabled. They stay required
+properties of `FarmData` in the OpenAPI, as nullable ones. A date or a quantity that is
+present is validated as before (see "When `/farms/parse` refuses" in
+`docs/architecture.md`); a blank one in a required field is `field_required`, where it
+used to be `invalid_production_date` or `invalid_production_quantity`. The order of the
+checks is unchanged: coordinates, area, country, fields, then the period and the
+quantity. `producerName` stays mandatory (a missing one is still a 422). Nothing about
+the fields is stored or reaches the usage events. Every source of the web sends `attributes`: an Excel, a geo file and the
 manual form. Each checks them first with the same rules (`readCustomValue` in
 `utils/fieldValues.ts`, see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), so a
@@ -1044,8 +1086,10 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
 2 has the headers and row 3 an example, and the farms go from row 4.
 
 - **Columns:** one per column of each enabled field, in the country's order. A
-  disabled field has no column. Method 1's variant (`coordinates`) has the three
-  coordinate columns; method 3's (`geo`) has none.
+  disabled field has no column: a disabled `production` has neither the quantity nor
+  the unit column, and a disabled `productionDate` has no end-date column either.
+  Method 1's variant (`coordinates`) has the three coordinate columns; method 3's
+  (`geo`) has none.
 - **Headers:** a single-column field (`id`, `producer`, the two dates, `area`,
   `cropType`, `region`, `association` and every custom field) uses its label in that
   language. Production (quantity and unit), the coordinates (format, geometry type and
@@ -1058,11 +1102,12 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   English. A custom field uses its `example` in that language or, without one, a hint
   for its type: "Texto" / "Text", «Número (decimales con coma: 1,5)» / "Number
   (decimal point: 1.5)", "dd/mm/aaaa" / "dd/mm/yyyy", "https://…".
-- **Required marks:** producer, production date, production quantity and unit, and
-  crop type always; the three coordinate columns in method 1's template, the ID instead
-  in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
-  custom field is marked when its `required` is true. A required `documents` marks
-  only "Enlace documento 1" / "Document link 1": it means at least one link.
+- **Required marks:** the producer always; the three coordinate columns in method 1's
+  template, the ID instead in method 3's (`CORE_MANDATORY_COLUMNS` and
+  `mandatoryCoreColumns`). A builtin or custom field is marked when its `required` is
+  true, both columns for a required `production`. The document columns are never
+  marked. With the default configuration the marks are the ones before: producer,
+  production date, quantity and unit, and crop type.
 - **Look:** Monbo's, down to row 940. `styleSheetCell` in `utils/excelLook.ts` defines it
   once, with the colors of `config/colors.ts`, for the templates, the Excel examples and
   the Excel results downloads:
@@ -1132,7 +1177,10 @@ downloaded before the deletion) are ignored.
   in the file, empty rows above it counted (`rowNumbers`); the option 3 join
   (`joinRowsWithGeoFeatures`) uses the same numbers.
 - **A farm on row 3 gets a warning.** When row 3's production date is a valid date
-  (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is), reading the
+  (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is) or, in
+  a file without a production date column (a country that disabled it), when row 3's
+  ID is filled and is none of the templates' ID examples in Spanish or English, of
+  either method (compared as headers are), reading the
   file shows a warning that doesn't block it: "La fila 3 es la del ejemplo y no se lee.
   Si es una parcela, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
   the source's `notices`). It shows in the file's block, in the warning colour, also for
@@ -1145,9 +1193,19 @@ downloaded before the deletion) are ignored.
   clears the others' marks (see [In the geo file reader](#in-the-geo-file-reader) for
   geo files, and `docs/architecture.md`, "How farms come in"). IDs are compared as the
   upload compares them (`normalizeFarmId`), and a row without an ID is never marked.
-- **Required columns** are the core ones the template marks for its variant plus each
-  enabled builtin or custom field whose `required` is true (`documents`: any document
-  link column). They are the old fixed lists for the default configuration.
+- **Required columns** are the core ones the template marks for its variant plus the
+  columns of each enabled builtin or custom field whose `required` is true (both
+  columns of `production`). They are the old fixed lists for the default
+  configuration.
+- **A quantity needs its unit, and an end date a start date.** In a row, a production
+  quantity without its unit is an error that names the unit column as missing, and an
+  end date without a start date names the production date column, even when those
+  fields aren't required (`pairedMissingColumns` in `utils/uploadFields.ts`). A unit
+  without a quantity is not an error: the API reads it as no production.
+- **An Excel filled from another template still uploads.** A column of a field the
+  country disabled is a header nobody claims, so an Excel filled from the default
+  template, with every production column, uploads under a country without production
+  data, and its farms are sent without it.
 - **A required column the file doesn't have** is one problem of the whole file, not
   one per row: "Falta la columna obligatoria «…»." followed by a "Descargar plantilla"
   link, in the file's block header and in its errors panel, that downloads the selected
@@ -1221,9 +1279,12 @@ downloaded before the deletion) are ignored.
   (`hasOpenRing` in `utils/excel.ts`), only when its coordinates are otherwise valid:
   invalid ones keep the one "Coordenadas inválidas" error. The ring is never closed
   for the user (see "A farm's geometry" in `docs/architecture.md`).
-- **Without fields** (`GET /fields` failed), the reader keeps the core rules and the
-  fixed names: builtin columns are optional and custom columns are ignored. The API
-  still checks every farm against the country's fields.
+- **Without fields** (`GET /fields` failed), the reader keeps the fixed names and the
+  default configuration's required columns (producer, production date, quantity and
+  unit, crop type, and the coordinates or the ID: `EXCEL_MANDATORY_HEADERS` and
+  `GEO_FILE_EXCEL_MANDATORY_HEADERS`); region, association and documents are optional
+  and custom columns are ignored. The API still checks every farm against the
+  country's fields.
 - **Changing the country** reads the listed files again with the new country's fields.
   Each source remembers the country and the fields it was read with (`readFor` and
   `readWith` in `utils/uploadSources.ts`). While the new fields load, the list counts
@@ -1247,16 +1308,24 @@ feature, `null` where a feature lacks it, and an empty spelling never hides one 
 value, whatever their order (`cleanProperties`). Before, the last spelling won, so a
 feature could lose a required value and the file was rejected.
 
-- **Core attributes** keep their fixed names and mandatory flags (`geoAttributeMappings`):
-  the geo name (`producerName`), the Shapefile name of at most 10 characters
-  (`PRODUCTOR`), the EUDR and Monbo export names (`ProducerName`, `Area`) and the Excel
-  template's es/en headers. The ID and `ProducerCountry` / `PAIS` are read as before.
+- **Core attributes** (the producer and the area) keep their fixed names and
+  mandatory flags (`geoAttributeMappings`): the geo name (`producerName`), the
+  Shapefile name of at most 10 characters (`PRODUCTOR`), the EUDR and Monbo export
+  names (`ProducerName`, `Area`) and the Excel template's es/en headers. The ID and
+  `ProducerCountry` / `PAIS` are read as before.
+- **The production attributes** (`productionDate`, `productionDateEnd`,
+  `productionQuantity`, `productionQuantityUnit`, `cropType` and their Shapefile names
+  `FECHA_PROD`, `FECHA_FIN`, `CANTIDAD`, `UNIDAD`, `CULTIVO`) keep their fixed names
+  and follow their field: a disabled one is not read nor listed in the help panel, and
+  a required one must have a value (both the quantity and the unit for `production`).
+  A quantity without its unit lacks the unit, and an end date without a start date
+  lacks the production date, even when those fields aren't required.
 - **`region` and `association`** are also read by the country's current es/en labels.
   A disabled one is not read, and a required one must have a value.
 - **Documents**: up to three, from `documentName1` / `documentUrl1` …
   `documentName3` / `documentUrl3`, the Shapefile names `DOC1_NOM` / `DOC1_URL` …
-  `DOC3_URL`, or the template's headers. A pair counts only with its link. Disabled
-  documents are not read; required ones need at least one link.
+  `DOC3_URL`, or the template's headers. A pair counts only with its link. They are
+  always read and never required.
 - **Each enabled custom field** is read by its key (the help panel shows it, and in
   upper case for a Shapefile: keys have at most 10 characters) or by its es/en labels.
   Its value goes through `readCustomValue` (`utils/fieldValues.ts`), the Excel
@@ -1264,7 +1333,7 @@ feature could lose a required value and the file was rejected.
   (`"1200.5"`) is read as a number, whatever the page language.
 - **Ambiguous text numbers** in the production quantity, the area or a custom `number`
   attribute (`"1.200"`, `"1,200"`) are an error of their feature, naming the attribute
-  (its geo and Shapefile names for the core ones, its label for a custom field), the
+  (its geo and Shapefile names for the fixed ones, its label for a custom field), the
   value and the feature, with the Excel reader's rule (see
   [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
   Before, `"1.200"` was read as 1.2 without a warning. Any other text number not in
@@ -1283,8 +1352,9 @@ feature could lose a required value and the file was rejected.
   (spec `farm-upload`, "A geo file's mixed column keeps the ambiguity check"): it shows
   up, while reading the value as a number risked a silently wrong one. The fix for the
   user is to write the column with one type.
-- **A fixed name always wins.** The ID, the country and the core, region, association
-  and document names are claimed first, disabled ones included, so a custom key or
+- **A fixed name always wins.** The ID, the country and the producer, area,
+  production, region, association and document names are claimed first, disabled
+  ones included, so a custom key or
   label equal to one of them (`cultivo`, `cantidad`) never takes that attribute. The
   field admin therefore refuses such a label and never makes such a key (see
   [Managing fields in the admin](#managing-fields-in-the-admin)); only a hand-written
@@ -1348,8 +1418,9 @@ geometries come from that KML. In another country, module 1 shows their country 
   - The two Excel examples have exactly the country's template for their method in
     rows 1 to 3, and the farms from row 4.
   - The GeoJSON keeps the static example's farms and attribute names (`ProducerName`,
-    `Area`, `productionQuantity` …), drops a disabled `region` or `association`, and
-    adds each enabled custom field under its `key`.
+    `Area`, `productionQuantity` …), drops a disabled `productionDate`, `production`,
+    `cropType`, `region` or `association`, and adds each enabled custom field under
+    its `key`. It carries no documents.
   - A country's place is Costa Rica's shapes moved by a fixed offset (longitude,
     latitude), so every polygon stays a valid closed ring of about 1 ha. The offsets
     and regions are `EXAMPLE_PLACES` in `utils/uploadExampleFarms.ts`, and
@@ -1360,7 +1431,7 @@ geometries come from that KML. In another country, module 1 shows their country 
     below keep matching. A new country gets its own place by adding an entry whose
     anchors are well inside its border.
   - Every farm has a value for every required field and every custom field: the
-    association and a document on every farm when those are required, `100` for a
+    association on every farm when it is required, `100` for a
     `number`, the production day for a `date` (`dd/mm/aaaa` in the Excel, ISO in the
     GeoJSON), `https://www.example.org/<id>` for a `link`, and for a `text` its
     `example` in that language or "Texto de ejemplo" / "Example text". The crop and
@@ -1403,12 +1474,18 @@ The form of a farm drawn on the map (`components/page/uploadData/manualFarm/`,
 country's fields, in two sections: "Datos de producción" with the mandatory fields and
 "Opcionales" with the rest, each in the country's order.
 
-- **Core fields** keep their inputs, labels and mandatory flags (unit list, crop
-  suggestions). The end date stays under the start date, and a point's area closes
-  the mandatory section.
+- **Core fields** keep their inputs, labels and mandatory flags. The producer is
+  always mandatory, and a point's area closes the mandatory section. **Documents**
+  close "Opcionales", up to three, and are never required.
+- **The production fields** keep their inputs and labels (unit list, crop
+  suggestions), are hidden when disabled, and are in "Datos de producción" when
+  required and in "Opcionales" otherwise. The end date sits under the start date, in
+  the start date's section, and shows only while the start date is enabled. A
+  quantity without its unit marks the unit as mandatory, and an end date without a
+  start date marks the start date, even when those fields aren't required; neither
+  adds the farm. An optional field left empty is sent as `null`.
 - **`region` and `association`** use the country's label, are hidden when disabled and
-  are mandatory when required. **Documents** close their section, are hidden when
-  disabled and, when required, need at least one document with its link.
+  are mandatory when required.
 - **Each enabled custom field** gets a control for its type, labelled in the page
   language: text, number (decimal keyboard), date (date input) or link (URL keyboard).
 
@@ -1426,7 +1503,8 @@ Editing a farm shows its numbers in the page language. The
 footer's "missing data" line lists the empty mandatory fields, configurable ones
 included. Custom values go to the row's `attributes`. Editing a drawn farm loads its
 custom values, so saving keeps them. Without fields, the form shows the fields it had
-before per-country fields, with region, association and documents optional. A drawn
+before per-country fields (`DEFAULT_FORM_FIELDS`): production date, quantity, unit and
+crop type mandatory, region, association and documents optional. A drawn
 farm is not checked again when the country or its fields change: `POST /farms/parse`
 checks it on upload.
 
@@ -1435,11 +1513,15 @@ checks it on upload.
 The farm details on the results map (`FarmDetails` in
 `components/page/territorialAnalysis/`, the side panel that opens when a farm is
 clicked) are the one public screen that shows the configurable fields. Between the crop
-type and the selected layer's result, they add one row per builtin (`region`,
-`association`, `documents`) or custom field that is enabled in the selected country and
-has a value on that farm, in the country's order and labelled with its label in the UI
-language. Core fields keep their own fixed rows and are never repeated. Custom values
-reach the panel from every source: an Excel, a geo file or the manual form.
+type and the selected layer's result, they add one row per `region`, `association`,
+`documents` or custom field that is enabled in the selected country and has a value on
+that farm, in the country's order and labelled with its label in the UI language.
+`documents` is core but always enabled, so a farm's documents always get their row,
+whatever a country's stored flags say. The producer, ID and area keep their own fixed
+rows and are never repeated. The crop type keeps its own row too, shown only when the
+farm has one (never "null" or an empty value), and the production date, end date and
+production get no row. Custom values reach the panel from every source: an Excel, a
+geo file or the manual form.
 
 - **What counts as a value.** `region` and `association` when not blank, `documents`
   when the list isn't empty, a custom field when `attributes` has its key with a
@@ -1457,7 +1539,8 @@ reach the panel from every source: an Excel, a geo file or the manual form.
 - **Documents** stack one per line, each by its name or "Documento N" / "Document N"
   when it has none, linked under the same `http(s)` rule.
 - **Before the fields arrive**, or after `GET /fields` failed, the panel shows only its
-  fixed rows: producer, ID, area, crop type and the layer result.
+  fixed rows: producer, ID, area, the crop type when the farm has one, and the layer
+  result.
 - **The panel scrolls on its own** within the sidebar (at most 60% of its height), so
   a farm with many fields never pushes the layer result or the farm list out of view.
 
@@ -1465,7 +1548,33 @@ The values are user-uploaded, so a link is never rendered from a value that fail
 `isHttpUrl`: that check is what keeps a `javascript:` value from becoming a link. The
 manual farm form uses the same `isHttpUrl` to accept a document link. `inReport` does
 not apply here: it governs only the report and the GeoJSON exports. The tables (upload list,
-validation, analysis) and the lists' secondary text keep their fixed columns.
+validation, analysis) and the lists' secondary text don't read the fields (see
+[Farms without production data](#farms-without-production-data)).
+
+### Farms without production data
+
+Since the production fields can be optional or disabled, a farm's
+`productionPeriod`, `production`, `productionQuantityUnit` and `cropType` can be
+`null`. No screen or file shows that `null` as a value: never "null", `0` or an empty
+string. The tables don't read the country's fields, only the farms:
+
+- **The upload list** (`FarmRowsTable`) and **the validation table**
+  (`ValidationResultsTable`) show the Cultivo and Producción columns only when at least
+  one farm of the list has a value for them. A country that disables both therefore
+  gets the columns ID, Productor, Tipo and Estado in its upload list. In a column that
+  is shown, a farm without a value reads "—".
+- **The validation cards on a phone** leave the crop and the production out of the
+  card's line when the farm has none: the line shows its type and area, with no "—"
+  in their place.
+- **Rows without a value sort last**, ascending and descending alike (`sortRows` in
+  `utils/dataTable.ts`). It holds for every `FlowDataTable`, the analysis table
+  included, where a farm whose layer result could not be computed or is not
+  assessable (its sort value is `null`) goes after every farm with a finding ratio in
+  both directions.
+
+The farm details, the report and the exports have their own rules (see
+[In the farm details](#in-the-farm-details), [In the report](#in-the-report) and
+[In the exports](#in-the-exports)).
 
 ### In the report
 
@@ -1475,16 +1584,30 @@ report when it is enabled and its `inReport` is true. What each page prints is d
 by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan` and
 `customFieldValues`); `utils/report/sections.tsx` only places the cells.
 
-- **Farm sheet, core data:** ID, producer with its ID, crop, production, production
-  date, country and area keep today's cells, order, labels and formats, whatever the
-  configuration says. Reordering core fields in the admin doesn't move them on the
-  sheet.
+- **Farm sheet, core data:** ID, producer with its ID, country and area keep today's
+  cells, order, labels and formats, whatever the configuration says. Reordering fields
+  in the admin doesn't move them on the sheet.
+- **Crop, production and production date:** each keeps its cell, order, label and
+  format, and is on the sheet only when its field (`cropType`, `production`,
+  `productionDate`) is in the report. A farm without a value prints "N/D" / "N/A" in
+  that cell, never 0 nor an empty cell. When `productionDateEnd` is out of the report,
+  the date cell prints only the start day, even for a range (`printedPeriod` in
+  `farmFields.ts`).
+- **Coverage notices** (see [`period_start` / `period_end`](#the-index)) compare each
+  temporal layer's `period_end` with the farm's real production end
+  (`productionCoverageEnd`), even when the end date is out of the report: that field
+  only decides what the sheet prints, never what is compared. A farm without a
+  production period, or a country whose `productionDate` is out of the report, gets no
+  coverage line at all, not even "Cobertura no informada por la fuente": a missing
+  date is never compared as a default day, so it can't pass as a production within
+  the coverage.
 - **Region:** when `region` is in the report, the place cell reads "País / <region
   label>" / "Country / <region label>" with the country and the region (or the
   country alone when the farm has none). Otherwise it reads "País" / "Country" with
   the country alone. The country alert note stays under it either way.
-- **Documents:** the Documentation block shows only when `documents` is in the report
-  and the farm has at least one document. A farm without documents gets no block.
+- **Documents:** the field is core and always in the report, so the Documentation
+  block shows whenever the farm has at least one document, whatever a country's stored
+  flags say. A farm without documents gets no block.
 - **Custom fields:** each custom field in the report for which the farm has a value is
   one more cell of the sheet's data, after "Superficie total" / "Total area", in the
   country's order and under its label in the report's language. A field the farm left
@@ -1501,6 +1624,12 @@ by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan`
 - **Cover:** the association shows in the cover's data row only when `association` is
   in the report and a farm has one. Association never goes on the farm sheet, and no
   custom field goes on the cover.
+- **Summary page:** the "Producción total" block and the table's production column
+  are there only when `production` is in the report; without the column, the
+  category columns share its width (`summaryTableLayout`). The coverage lines are
+  there only when `productionDate` is in the report and at least one polygon has a
+  production period, and a polygon without one counts neither as after nor as within
+  a coverage end ("2 de 3 polígonos" when the third has no date).
 - **Labels:** `region` and `association` print the country's label in the report's
   language, unless that label is the upload template's own header for the field (as
   in the default configuration). Then the report prints its own name: "Región" /
@@ -1509,13 +1638,13 @@ by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan`
   field and the web can't tell a stored one from the default. Without it, the default
   English cover would read "COOPERATIVE" (the template's header) instead of
   "ASSOCIATION". A country label equal to *another* template header prints as written.
-  `documents` can't be relabelled and always prints "Documentación" /
-  "Documentation".
+  `documents` and the production fields can't be relabelled: they always print the
+  report's own names ("Documentación" / "Documentation", "Tipo de cultivo" …).
 
 **Without fields, the report is the one before per-country fields.** While
 `GET /fields` hasn't answered, or after it failed (`uploadFields` is `null`), the report
-stays available and prints the region, the Documentation block and the association as
-always, and no custom field. The default configuration prints the same pages too. The
+stays available and prints the crop, the production, the production date or range, the
+region, the Documentation block and the association as always, and no custom field. The default configuration prints the same pages too. The
 ten EUDR cases (`src/utils/reportAcceptance.test.tsx`) render without fields and are
 unchanged.
 
@@ -1552,7 +1681,8 @@ farm columns of the country's generated method 1 template: `exportColumns` in
 - **A custom field's cell** is the farm's value from `attributes` under its key: a
   `number` as a number cell, a `date` as its `yyyy-mm-dd` day, `text` and `link` as
   uploaded, empty when the farm has none. The core and builtin cells are the ones
-  written before per-country fields.
+  written before per-country fields, and a farm without a production period, crop
+  type, quantity or unit leaves those cells empty, never `0` or "null".
 - **The columns only the export has** come after the template's, as before: the
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
@@ -1594,8 +1724,13 @@ PDF farm sheet links) are built by `getRowCommonDataAsObject` in `utils/download
 through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own rule
 (`reportFieldPlan`, see [In the report](#in-the-report)):
 
-- **The TRACES and core properties don't change** (see "A farm's geometry" in
+- **The TRACES properties and `id` don't change** (see "A farm's geometry" in
   `docs/architecture.md`).
+- **The production properties** are written only when their field is enabled and in
+  the report and the farm has the value: `productionDate` (the period's start),
+  `productionDateEnd` (only for a range, and only while `productionDate` is in the
+  report too), `production` with `productionQuantityUnit`, and `cropType`. A missing
+  value is no property, never `0`, `"null"` or `""`.
 - **`region` and `association`** are written only when the field is enabled and in the
   report (`""` when the farm has none). Before per-country fields they were always
   written.
@@ -1617,7 +1752,7 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **The export's own properties win.** Stage 1's `status`, stage 2's layer results and
   the justification are spread after the farm's, so a custom key equal to one of them is
   overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`, a
-  core property or the justification header, nor accepts a label equal to one, so a
+  fixed property or the justification header, nor accepts a label equal to one, so a
   re-upload never reads the justification as a custom field. The layer result names come
   from the category and layer names, so no fixed list reserves them; a key (lowercase
   ASCII, at most 10 characters) can't plausibly equal one.
@@ -1626,7 +1761,8 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 the geo file reader reads a custom field by its key (see
 [In the geo file reader](#in-the-geo-file-reader)), and `region` and `association` by
 their names. It brings back only what it holds: no documents, no custom field kept out
-of the report, and no `region` or `association` when they are out of the report. A
+of the report, and no production data, `region` or `association` when they are out of
+the report. A
 country that requires one of those gets the reader's missing-data warning for every
 farm; the Excel export carries them all.
 
@@ -1638,8 +1774,8 @@ each custom value lengthens it (at most 10 fields, each capped by the API).
 **Without fields, the exports are the ones before per-country fields.** When
 `GET /fields` hasn't answered or failed (`uploadFields` is `null`), the Excel writes the
 fixed 19 template columns with their i18n headers and examples, and the GeoJSON writes
-`region` and `association` and no custom property. The default configuration gives
-the same files.
+the production properties, `region` and `association` (a null production value left
+out) and no custom property. The default configuration gives the same files.
 
 ### Managing fields in the admin
 
@@ -1669,10 +1805,17 @@ a field of that country answers 404.
   stored value, and `required` or `inReport` sent as `null` is a 422. A custom field
   keeps a label (`label: null` is 400), and `example: null` removes its example.
   `region` and `association` take only a label, and `label: null` restores the default
-  one. `documents` takes neither. `type` is accepted only to refuse a different one.
+  one. `productionDate`, `productionDateEnd`, `production` and `cropType` take neither
+  a label nor an example. `type` is accepted only to refuse a different one.
 - `PATCH /admin/fields/{key}` with `{"enabled": <bool>}` enables or disables a builtin
   or custom field. Its stored `required` and `in_report` stay, so enabling it again
   brings them back.
+- **The two production dates are kept coherent.** Enabling `productionDateEnd` while
+  `productionDate` is disabled, requiring `productionDateEnd` while `productionDate`
+  is optional, and making `productionDate` optional while `productionDateEnd` is
+  required all answer 400 and write nothing. Disabling `productionDate` doesn't touch
+  the end date's stored entry: it is only effectively disabled (see
+  [The fields file](#the-fields-file)).
 - `PUT /admin/fields` with `{"order": [...]}` stores the fields in that order. The list
   names every field of the country, core, builtin and custom, enabled or not, each
   exactly once. A deleted field is not part of it (its key is unknown) and its
@@ -1699,8 +1842,10 @@ wrong, when:
 | Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
 | Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
 | Create, or set or restore a label | the label is a name the geo file reader reads for a fixed column (its GeoJSON name, Shapefile name or alias: `productionDate`, `CANTIDAD`, `ProducerName`), unless it belongs to the field's own column (`association` may be "ASOCIACION"). The message names the field that owns it |
-| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
-| Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
+| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES properties and the farm's fixed ones, production included), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
+| Edit | a `type` different from the stored one; a `label` on a production field (`productionDate`, `productionDateEnd`, `production`, `cropType`); a `type` or an `example` on a builtin field; `label: null` on a custom field |
+| Edit | `required: true` on `productionDateEnd` while `productionDate` is optional, or `required: false` on `productionDate` while `productionDateEnd` is required |
+| Enable | `productionDateEnd` while `productionDate` is disabled |
 | Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
 
 A body that breaks a shape rule (an empty label, a label over 60 or an example over
@@ -1794,11 +1939,13 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
 **The Fields page** sits after Categories in the admin sidebar:
 
 - Under the page's note, a legend «Tipos de campo» says what each kind allows: «Fijo:
-  la app lo necesita; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo;
-  puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos,
-  cambiar su nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o
-  eliminarlo.» The kinds are the same as before December 2026, when they were named
-  «Núcleo», «Predefinido» and «Nuevo»; what each allows didn't change (`fieldRules.ts`).
+  siempre está en la plantilla; sólo puedes cambiar su posición.», «Sugerido: viene con
+  Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región
+  y Asociación pueden cambiar de nombre.» and «Propio: lo creó tu país; puedes
+  editarlo, desactivarlo o eliminarlo.» The kinds were named «Núcleo», «Predefinido»
+  and «Nuevo» until December 2026 (`fieldRules.ts`). Fixed rows are the producer,
+  ID, coordinates, area and documents; suggested rows are the production date, end
+  date, production, crop type, region and association.
 - One row per field, in order: its label in the admin's language, its kind («Fijo»,
   «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
   up and down arrows, switches for enabled, required and in the report (text on a fixed
@@ -1807,18 +1954,23 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   its accessible name and its tooltip, by the action and the field ("Edit
   Certificación RFA", "Delete Certificación RFA").
 - A fixed (core) field has no switches, because its state never changes: its row says it
-  as text, «Siempre activo · Obligatorio · En el reporte», or «Opcional» in the middle
-  for a field the app doesn't require, such as the ID. It reads the same when the fields
+  as text, «Siempre activo · Obligatorio · En el reporte» for the producer and the
+  coordinates, or «Opcional» in the middle for the ID, the area and the documents. It reads the same when the fields
   file can't be read.
 - A disabled field shows a red warning chip «No activo» / «Not active» next to its
   label.
 - A control that can't be used says why in its tooltip, never as text in the row, and
   the reason is also its accessible description (`aria-describedby` to a hidden
   span), so a screen reader hears it while the control keeps its name: a core field's
-  pencil («La app necesita este campo: sólo puedes cambiar su
+  pencil, `documents`' included («Este campo es fijo: sólo puedes cambiar su
   posición.»), the required and report switches of a disabled field («Activa el campo
-  para cambiar esto.») and the pencil of `documents` («Los nombres de sus columnas son
-  fijos: no se puede editar.»). The pencil uses the `disabledReason` of
+  para cambiar esto.»), the pencil of the four production fields («Su nombre es fijo:
+  no se puede editar.»), the enable switch of the end date while the start date is
+  disabled («Activa primero la fecha de producción.»), the end date's required switch
+  while the start date is optional («Haz obligatoria primero la fecha de
+  producción.») and the start date's required switch while the end date is required
+  («Haz opcional primero la fecha de fin de producción.»). The three date locks keep
+  the admin from meeting the API's 400s for those combinations. The pencil uses the `disabledReason` of
   `AdminIconButtons.tsx`; the switches do the same in `FieldSwitch` (`FieldRow.tsx`),
   and a switch without a lock renders without the tooltip wrapper. A control that is
   off only while a write runs has no reason.
@@ -1859,8 +2011,10 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
 
 ### Deleting a field
 
-A country's admin can delete a **custom** field it no longer needs. `region`,
-`association` and `documents` can only be disabled, and a core field only moves.
+A country's admin can delete a **custom** field it no longer needs. A builtin field
+(`productionDate`, `productionDateEnd`, `production`, `cropType`, `region`,
+`association`) can only be disabled, and a core field (`documents` included) only
+moves.
 
 - **The entry becomes a tombstone**, in place: `{"id": "certificac", "deleted":
   true}` replaces the whole field, label, type and example included. Nothing else of
