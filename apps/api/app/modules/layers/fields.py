@@ -2,16 +2,16 @@
 configuration used when the country has none.
 
 The file is a JSON list that gives the order of the template, the report and the
-exports. Core fields (the ones the app needs: `id`, `producer`, `coordinates`,
-`area` and `documents`) are fixed in code and the file only places them. Builtin
-fields (the four production fields, `region` and `association`) and custom fields
-carry flags (`enabled`, `required`, `in_report` and `eudr`, the last one
-informative: it never makes a field required). Core and builtin fields the file
-doesn't list are appended in default order, so a later release that adds one doesn't invalidate any country's file.
+exports. Core fields (the ones the app needs: `id`, `producer`, `coordinates`, `area`
+and `documents`) are fixed in code and the file only places them. Builtin fields (the
+four production fields, `region` and `association`) and custom fields carry flags
+(`enabled`, `required`, `in_report` and `eudr`, the last one informative: it never makes
+a field required). Core and builtin fields the file doesn't list are appended in default
+order, so a later release that adds one doesn't invalidate any country's file.
 
-A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, in
-place of its entry. Readers never see it as a field (`FieldsFile.deleted_keys` lists
-the keys), and its key stays reserved forever (`admin-deletion` spec).
+A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, in place
+of its entry. Readers never see it as a field (`FieldsFile.deleted_keys` lists the
+keys), and its key stays reserved forever (`admin-deletion` spec).
 
 Validation is all-or-nothing: any problem makes the country use the whole default
 configuration, because dropping one entry would silently change the template.
