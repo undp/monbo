@@ -18,10 +18,10 @@ export const GET_CATEGORIES_URL =
   process.env.NEXT_PUBLIC_GET_CATEGORIES_URL ||
   `${process.env.NEXT_PUBLIC_API_URL ?? "__NEXT_PUBLIC_API_URL__"}/categories`;
 
-// A country's upload fields: which columns its template and report carry.
-export const GET_FIELDS_URL =
-  process.env.NEXT_PUBLIC_GET_FIELDS_URL ||
-  `${process.env.NEXT_PUBLIC_API_URL ?? "__NEXT_PUBLIC_API_URL__"}/fields`;
+// A country's reports, each with the upload fields its template and report carry.
+export const GET_REPORTS_URL =
+  process.env.NEXT_PUBLIC_GET_REPORTS_URL ||
+  `${process.env.NEXT_PUBLIC_API_URL ?? "__NEXT_PUBLIC_API_URL__"}/reports`;
 
 // The thresholds (overlap, deforestation) come from here, not from this file: the API
 // owns them (src/config/runtime.ts).

@@ -30,8 +30,9 @@ import { getMaps } from "@/api/layerAnalysis";
 import { getLayerCategories } from "@/api/layerCategories";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { getCountries } from "@/api/countries";
-import { getUploadFields } from "@/api/uploadFields";
+import { getUploadReports } from "@/api/uploadReports";
 import type { UploadField } from "@/interfaces/UploadField";
+import type { UploadReport } from "@/interfaces/UploadReport";
 import i18nConfig from "@/i18nConfig";
 import {
   layerTextsOf,
@@ -113,8 +114,17 @@ export interface DataContextValue {
   availableCategories: LayerCategory[];
   // The selected country's layers could not be fetched (and none arrived yet)
   availableMapsError: boolean;
-  // The selected country's upload fields (`GET /fields`), fetched once per country:
+  // The selected country's reports (`GET /reports`), fetched once per country:
   // null until they arrive and after a failed fetch.
+  uploadReports: UploadReport[] | null;
+  uploadReportsError: boolean;
+  // The report chosen for the flow, by id; null means the built-in one.
+  selectedReportId: string | null;
+  setSelectedReportId: (id: string) => void;
+  // The report the loaded farms were parsed with; null means the built-in one.
+  farmsReportId: string | null;
+  setFarmsReportId: Dispatch<SetStateAction<string | null>>;
+  // The chosen report's fields: the same array object its response carried.
   uploadFields: UploadField[] | null;
   uploadFieldsError: boolean;
   setAvailableMaps: Dispatch<SetStateAction<MapData[]>>;
@@ -237,6 +247,12 @@ export const DataContext = createContext<DataContextValue>({
   availableMaps: [],
   availableCategories: [],
   availableMapsError: false,
+  uploadReports: null,
+  uploadReportsError: false,
+  selectedReportId: null,
+  setSelectedReportId: () => {},
+  farmsReportId: null,
+  setFarmsReportId: () => {},
   uploadFields: null,
   uploadFieldsError: false,
   setAvailableMaps: () => {},
@@ -277,6 +293,8 @@ type KeptKey =
   | "reportGenerationParams"
   | "uploadSources"
   | "uploadSourcesRevision"
+  | "selectedReportId"
+  | "farmsReportId"
   | "farmsSourcesRevision"
   | "lastFlowPath"
   | "resultComments";
@@ -285,9 +303,9 @@ const keptState: Partial<Pick<DataContextValue, KeptKey>> = {};
 // The texts of each layer seen in each UI language, so an analysed layer that is
 // later hidden (and no longer listed by /maps) still reads in the current language.
 const keptLayerTexts = new Map<string, LayerTexts>();
-// The selected country's upload fields: a language change remounts the provider, and
+// The selected country's reports: a language change remounts the provider, and
 // the configuration is fetched once per country, not once per mount.
-let keptUploadFields: { country: string; fields: UploadField[] } | null = null;
+let keptUploadReports: { country: string; reports: UploadReport[] } | null = null;
 // `<language>:<country>` fetches in flight, so a language is fetched once.
 const layerTextsFetches = new Set<string>();
 const textsKey = (language: string, country: string, id: number) =>
@@ -301,7 +319,7 @@ const textsKey = (language: string, country: string, id: number) =>
 export const resetDataStoreForTests = () => {
   (Object.keys(keptState) as KeptKey[]).forEach((key) => delete keptState[key]);
   keptLayerTexts.clear();
-  keptUploadFields = null;
+  keptUploadReports = null;
   layerTextsFetches.clear();
   inMemorySelectedCountry = null;
   selectedCountryListeners.clear();
@@ -366,6 +384,11 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     "uploadSourcesRevision",
     0
   );
+  const [selectedReportId, setSelectedReportIdState] = useKeptState(
+    "selectedReportId",
+    null
+  );
+  const [farmsReportId, setFarmsReportId] = useKeptState("farmsReportId", null);
   // Every change to the list counts, even one that leaves it equal: confirming
   // it then re-parses it, which is the safe direction.
   const setUploadSources = useCallback<
@@ -425,18 +448,35 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
   );
   // The country a result belongs to: another country's fields (or failure) are
   // never shown, so a country change clears them without waiting for an effect.
-  const [uploadFieldsResult, setUploadFieldsResult] = useState<{
+  const [uploadReportsResult, setUploadReportsResult] = useState<{
     country: string;
-    fields: UploadField[] | null;
+    reports: UploadReport[] | null;
   } | null>(null);
-  const uploadFieldsOfCountry =
-    uploadFieldsResult?.country === selectedCountry
-      ? uploadFieldsResult
-      : keptUploadFields?.country === selectedCountry
-        ? keptUploadFields
+  const uploadReportsOfCountry =
+    uploadReportsResult?.country === selectedCountry
+      ? uploadReportsResult
+      : keptUploadReports?.country === selectedCountry
+        ? keptUploadReports
         : null;
-  const uploadFields = uploadFieldsOfCountry?.fields ?? null;
-  const uploadFieldsError = uploadFieldsOfCountry !== null && uploadFields === null;
+  const uploadReports = uploadReportsOfCountry?.reports ?? null;
+  const uploadReportsError =
+    uploadReportsOfCountry !== null && uploadReports === null;
+  const chosenReport =
+    uploadReports?.find((report) => report.id === selectedReportId) ??
+    uploadReports?.find((report) => report.builtin) ??
+    null;
+  const chosenReportId = chosenReport?.id ?? null;
+  const uploadFields = chosenReport?.fields ?? null;
+  const uploadFieldsError = uploadReportsError;
+  // A different report is a different list: stage 2 parses it again.
+  const setSelectedReportId = useCallback(
+    (id: string) => {
+      if (id === chosenReportId) return;
+      setSelectedReportIdState(id);
+      setUploadSourcesRevision((revision) => revision + 1);
+    },
+    [chosenReportId, setSelectedReportIdState, setUploadSourcesRevision]
+  );
   const countryHydrated = useSyncExternalStore(
     subscribeToSelectedCountry,
     () => true,
@@ -464,9 +504,13 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     setReportGenerationParams(initialReportGenerationParams);
     setUploadSources([]);
     setFarmsSourcesRevision(null);
+    setSelectedReportIdState(null);
+    setFarmsReportId(null);
     setLastFlowPath(null);
     setResultComments({});
   }, [
+    setSelectedReportIdState,
+    setFarmsReportId,
     setResultComments,
     setLastFlowPath,
     setUploadSources,
@@ -608,7 +652,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     startedAt: -Infinity,
     inFlight: false,
   });
-  const uploadFieldsFetch = useRef({ request: 0 });
+  const uploadReportsFetch = useRef({ request: 0 });
 
   const fetchAvailableCountries = useEffectEvent(async () => {
     const latest = countriesFetch.current;
@@ -706,27 +750,27 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
   useEffect(() => {
     if (!selectedCountry) return;
     const country = selectedCountry;
-    if (keptUploadFields?.country === country) return;
-    const latest = uploadFieldsFetch.current;
+    if (keptUploadReports?.country === country) return;
+    const latest = uploadReportsFetch.current;
     const request = ++latest.request;
     (async () => {
-      let fields: UploadField[];
+      let reports: UploadReport[];
       try {
-        fields = await getUploadFields(country);
+        reports = await getUploadReports(country);
       } catch (error) {
         console.error(error);
         if (request === latest.request)
-          setUploadFieldsResult({ country, fields: null });
+          setUploadReportsResult({ country, reports: null });
         return;
       }
-      if (request !== uploadFieldsFetch.current.request) return;
-      keptUploadFields = { country, fields };
-      setUploadFieldsResult({ country, fields });
+      if (request !== uploadReportsFetch.current.request) return;
+      keptUploadReports = { country, reports };
+      setUploadReportsResult({ country, reports });
     })();
     return () => {
       // Drops the pending response: it is for the previous country.
       latest.request += 1;
-      setUploadFieldsResult(null);
+      setUploadReportsResult(null);
     };
   }, [selectedCountry]);
 
@@ -822,6 +866,12 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
       availableMapsError:
         availableMapsErrorCountry === selectedCountry &&
         availableMapsCountry !== selectedCountry,
+      uploadReports,
+      uploadReportsError,
+      selectedReportId,
+      setSelectedReportId,
+      farmsReportId,
+      setFarmsReportId,
       uploadFields,
       uploadFieldsError,
       setAvailableMaps,
@@ -868,6 +918,12 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     currentCountryCategories,
     availableMapsCountry,
     availableMapsErrorCountry,
+    uploadReports,
+    uploadReportsError,
+    selectedReportId,
+    setSelectedReportId,
+    farmsReportId,
+    setFarmsReportId,
     uploadFields,
     uploadFieldsError,
     setAvailableMaps,

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { importGeoFile } from "@/api/farms";
 import { getCountries } from "@/api/countries";
-import { getUploadFields } from "@/api/uploadFields";
+import { getUploadReports } from "@/api/uploadReports";
 import { getLayerCategories } from "@/api/layerCategories";
 import { getMaps } from "@/api/layerAnalysis";
 import { SnackbarContext, type SnackbarType } from "@/context/SnackbarContext";
@@ -20,7 +20,8 @@ import { readTemplateFixture, toFile } from "@/test/files";
 import { renderHookWithData } from "@/test/renderWithData";
 import type { FarmRow } from "@/interfaces/FarmRow";
 import type { UploadField } from "@/interfaces/UploadField";
-import { defaultUploadFields } from "@/test/uploadFields";
+import type { UploadReport } from "@/interfaces/UploadReport";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import {
   canAttachExcel,
   isUploadable,
@@ -32,7 +33,7 @@ import {
 import { useUploadSources } from "./useUploadSources";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
-vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
+vi.mock("@/api/uploadReports", () => ({ getUploadReports: vi.fn() }));
 vi.mock("@/api/layerCategories", () => ({ getLayerCategories: vi.fn() }));
 vi.mock("@/api/layerAnalysis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/layerAnalysis")>()),
@@ -190,7 +191,7 @@ const renderUpload = (country: string | null) =>
   );
 
 beforeEach(() => {
-  vi.mocked(getUploadFields).mockResolvedValue([]);
+  vi.mocked(getUploadReports).mockResolvedValue([makeReport([])]);
   vi.mocked(importGeoFile).mockReset();
 });
 
@@ -737,7 +738,7 @@ describe("useUploadSources and the country's upload fields", () => {
     );
   };
 
-  let colombia: ReturnType<typeof deferred<UploadField[]>>;
+  let colombia: ReturnType<typeof deferred<UploadReport[]>>;
 
   const mount = async () => {
     const i18n = await createTestI18n("es");
@@ -761,9 +762,9 @@ describe("useUploadSources and the country's upload fields", () => {
     vi.mocked(getCountries).mockResolvedValue([{ code: "EC" }, { code: "CO" }]);
     vi.mocked(getMaps).mockResolvedValue([]);
     vi.mocked(getLayerCategories).mockResolvedValue([]);
-    colombia = deferred<UploadField[]>();
-    vi.mocked(getUploadFields).mockImplementation((country) =>
-      country === "CO" ? colombia.promise : Promise.resolve(defaultUploadFields)
+    colombia = deferred<UploadReport[]>();
+    vi.mocked(getUploadReports).mockImplementation((country) =>
+      country === "CO" ? colombia.promise : Promise.resolve([makeReport(defaultUploadFields)])
     );
   });
 
@@ -785,7 +786,7 @@ describe("useUploadSources and the country's upload fields", () => {
     expect(result.current.upload.reading).toBe(true);
     expect(rereadSources).not.toHaveBeenCalled();
 
-    await act(async () => colombia.resolve(COLOMBIA_FIELDS));
+    await act(async () => colombia.resolve([makeReport(COLOMBIA_FIELDS)]));
     await waitFor(() => expect(result.current.upload.reading).toBe(false));
 
     const [reread] = result.current.upload.sources;
@@ -803,7 +804,7 @@ describe("useUploadSources and the country's upload fields", () => {
     expect(result.current.upload.reading).toBe(true);
     expect(sourceErrors(result.current.upload.sources[0])).toEqual([]);
 
-    await act(async () => colombia.resolve(COLOMBIA_FIELDS));
+    await act(async () => colombia.resolve([makeReport(COLOMBIA_FIELDS)]));
     await waitFor(() => expect(result.current.upload.reading).toBe(false));
 
     expect(sourceErrors(result.current.upload.sources[0])).toEqual([MISSING_RFA]);
