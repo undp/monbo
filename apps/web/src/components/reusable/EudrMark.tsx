@@ -8,20 +8,23 @@ import { MONBO_COLORS } from "@/config/colors";
 export const EudrMark: React.FC = () => {
   const { t } = useTranslation();
   return (
-    <Box
-      component="span"
-      sx={{
-        marginLeft: "6px",
-        padding: "0 6px",
-        borderRadius: "4px",
-        fontSize: FONT_SIZE.xs,
-        fontWeight: 700,
-        color: MONBO_COLORS.onLeafLight,
-        backgroundColor: MONBO_COLORS.leafLight,
-        verticalAlign: "middle",
-      }}
-    >
-      {t("common:eudrMark")}
-    </Box>
+    <>
+      {" "}
+      <Box
+        component="span"
+        sx={{
+          marginLeft: "2px",
+          padding: "0 6px",
+          borderRadius: "4px",
+          fontSize: FONT_SIZE.xs,
+          fontWeight: 700,
+          color: MONBO_COLORS.onLeafLight,
+          backgroundColor: MONBO_COLORS.leafLight,
+          verticalAlign: "middle",
+        }}
+      >
+        {t("common:eudrMark")}
+      </Box>
+    </>
   );
 };

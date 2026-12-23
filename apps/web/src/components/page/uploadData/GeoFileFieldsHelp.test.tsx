@@ -49,11 +49,11 @@ describe("GeoFileFieldsHelp", () => {
     await renderHelp(null);
 
     expect(rowOf(/ID de la parcela/)).toEqual(["ID de la parcela", "id", "ID"]);
-    expect(rowOf(/Nombre productor/)?.[0]).toBe("Nombre productor *EUDR");
-    expect(rowOf(/Fecha producción \*/)?.[0]).toBe("Fecha producción *EUDR");
-    expect(rowOf(/Cantidad producción/)?.[0]).toBe("Cantidad producción *EUDR");
-    expect(rowOf(/Unidad cantidad/)?.[0]).toBe("Unidad cantidad producción *EUDR");
-    expect(rowOf(/Tipo de cultivo/)?.[0]).toBe("Tipo de cultivo *EUDR");
+    expect(rowOf(/Nombre productor/)?.[0]).toBe("Nombre productor * EUDR");
+    expect(rowOf(/Fecha producción \*/)?.[0]).toBe("Fecha producción * EUDR");
+    expect(rowOf(/Cantidad producción/)?.[0]).toBe("Cantidad producción * EUDR");
+    expect(rowOf(/Unidad cantidad/)?.[0]).toBe("Unidad cantidad producción * EUDR");
+    expect(rowOf(/Tipo de cultivo/)?.[0]).toBe("Tipo de cultivo * EUDR");
     expect(rowOf(/Fecha fin producción/)?.[0]).toBe(
       "Fecha fin producción (solo para un rango)"
     );
@@ -73,7 +73,7 @@ describe("GeoFileFieldsHelp", () => {
       makeCustomField({ id: "cert_rfa", eudr: true }),
     ] as UploadField[]);
 
-    expect(rowOf(/Certificación RFA/)?.[0]).toBe("Certificación RFAEUDR");
+    expect(rowOf(/Certificación RFA/)?.[0]).toBe("Certificación RFA EUDR");
     expect(rowOf(/Región/)?.[0]).toBe("Región");
   });
 

@@ -6,8 +6,8 @@ exports. Core fields (the ones the app needs: `id`, `producer`, `coordinates`,
 `area` and `documents`) are fixed in code and the file only places them. Builtin
 fields (the four production fields, `region` and `association`) and custom fields
 carry flags (`enabled`, `required`, `in_report` and `eudr`, the last one
-informative: it never makes a field required). Core and builtin fields the file doesn't list are appended in default
-order, so a later release that adds one doesn't invalidate any country's file.
+informative: it never makes a field required). Core and builtin fields the file
+doesn't list are appended in default order, so a later release that adds one doesn't invalidate any country's file.
 
 A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, in
 place of its entry. Readers never see it as a field (`FieldsFile.deleted_keys` lists
