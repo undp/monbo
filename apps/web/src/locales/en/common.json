@@ -15,7 +15,7 @@
     "admin": {
       "layers": "Layers",
       "categories": "Categories",
-      "fields": "Fields",
+      "reports": "Reports",
       "usage": "Usage",
       "navigation": "Admin",
       "session": "Admin session",

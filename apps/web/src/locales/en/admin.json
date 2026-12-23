@@ -375,6 +375,60 @@
     "back": "Reports",
     "notFound": "This report doesn't exist in your country."
   },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Each report asks for its own data. EUDR always exists; you can create others for your country.",
+    "new": "New report",
+    "loadError": "The reports couldn't be loaded.",
+    "invalid": "Your country's reports file can't be read or has errors, so you can't create, edit, publish or delete reports. Ask the operations team to fix it on the share:",
+    "catalogueInvalid": "Your country's fields file has errors, so the reports other than EUDR ask for no fields until it is fixed:",
+    "selectorNote": "The app shows the report type selector only when your country has more than one published report.",
+    "capReached": "You reached the limit of {{max}} report types.",
+    "count_one": "Asks for {{count}} field",
+    "count_other": "Asks for {{count}} fields",
+    "editFields": "Edit fields",
+    "builtinChip": "EUDR",
+    "published": "Published",
+    "unpublished": "Unpublished",
+    "publishLabel": "Publish the report {{name}}",
+    "locks": {
+      "builtin": "The EUDR report is always published."
+    },
+    "form": {
+      "createTitle": "New report",
+      "editTitle": "Edit report",
+      "nameEs": "Name in Spanish",
+      "nameEn": "Name in English",
+      "descriptionEs": "Description in Spanish",
+      "descriptionEn": "Description in English",
+      "newNote": "A new report starts unpublished, with the fixed fields only. You can choose its fields and publish it afterwards.",
+      "permanent": "The report's id is made from the Spanish name and can't be changed.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saveError": "The report couldn't be saved.",
+      "errors": {
+        "nameRequired": "Enter the name.",
+        "nameLength": "The name can have up to {{max}} characters.",
+        "descriptionLength": "The description can have up to {{max}} characters."
+      }
+    },
+    "refusals": {
+      "report_name_used": "There is already a report with that name.",
+      "reports_cap": "You reached the limit of {{max}} report types."
+    },
+    "delete": {
+      "title": "Delete the report {{name}}?",
+      "description": "Open tabs that use it are asked to reload. Its custom fields stay in your country for the other reports. Its id {{id}} stays reserved and can't be reused. This can't be undone."
+    },
+    "createdDone": "Report {{name}} created.",
+    "updatedDone": "Report {{name}} updated.",
+    "publishedDone": "Report {{name}} published.",
+    "unpublishedDone": "Report {{name}} unpublished.",
+    "deletedDone": "Report {{name}} deleted.",
+    "toggleError": "The report's state couldn't be changed.",
+    "deleteError": "The report couldn't be deleted.",
+    "missing": "The report no longer exists: the list was refreshed."
+  },
   "form": {
     "createTitle": "New layer",
     "editTitle": "Edit {{name}}",

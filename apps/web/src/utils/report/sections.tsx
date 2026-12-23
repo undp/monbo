@@ -214,7 +214,7 @@ export const CoverPage = ({
       code ? countryName(code, language) : code
     )
   );
-  const details = [
+  const details = ([
     [t("reportGeneration:traceability:reportType"), reportName],
     ...(plan.association.inReport
       ? [
@@ -233,7 +233,7 @@ export const CoverPage = ({
       t("reportGeneration:traceability:monboVersion"),
       getRuntimeConfig().monboVersion,
     ],
-  ].filter(([, value]) => !!value);
+  ] as [string, string | null | undefined][]).filter(([, value]) => !!value);
 
   return (
     <Page size="A4" style={styles.coverPage}>

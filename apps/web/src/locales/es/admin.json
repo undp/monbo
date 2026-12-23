@@ -375,6 +375,60 @@
     "back": "Informes",
     "notFound": "Este informe no existe en tu país."
   },
+  "reports": {
+    "title": "Informes",
+    "subtitle": "Cada informe pide sus propios datos. EUDR siempre existe; puedes crear otros para tu país.",
+    "new": "Nuevo informe",
+    "loadError": "No se pudieron cargar los informes.",
+    "invalid": "El archivo de informes de tu país no se puede leer o tiene errores, así que no puedes crear, editar, publicar ni eliminar informes. Pide al equipo de operaciones que lo corrija en el recurso compartido:",
+    "catalogueInvalid": "El archivo de campos de tu país tiene errores, así que los informes distintos de EUDR no piden campos hasta que se corrija:",
+    "selectorNote": "La app muestra el selector de tipo de informe sólo cuando tu país tiene más de un informe publicado.",
+    "capReached": "Llegaste al límite de {{max}} tipos de informe.",
+    "count_one": "Pide {{count}} campo",
+    "count_other": "Pide {{count}} campos",
+    "editFields": "Editar campos",
+    "builtinChip": "EUDR",
+    "published": "Publicado",
+    "unpublished": "Sin publicar",
+    "publishLabel": "Publicar el informe {{name}}",
+    "locks": {
+      "builtin": "El informe EUDR siempre está publicado."
+    },
+    "form": {
+      "createTitle": "Nuevo informe",
+      "editTitle": "Editar informe",
+      "nameEs": "Nombre en español",
+      "nameEn": "Nombre en inglés",
+      "descriptionEs": "Descripción en español",
+      "descriptionEn": "Descripción en inglés",
+      "newNote": "El informe nuevo empieza sin publicar y con los campos fijos solamente. Podrás elegir sus campos y publicarlo después.",
+      "permanent": "El identificador del informe se crea con el nombre en español y no se puede cambiar.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saveError": "No se pudo guardar el informe.",
+      "errors": {
+        "nameRequired": "Escribe el nombre.",
+        "nameLength": "El nombre puede tener hasta {{max}} caracteres.",
+        "descriptionLength": "La descripción puede tener hasta {{max}} caracteres."
+      }
+    },
+    "refusals": {
+      "report_name_used": "Ya hay un informe con ese nombre.",
+      "reports_cap": "Llegaste al límite de {{max}} tipos de informe."
+    },
+    "delete": {
+      "title": "¿Eliminar el informe {{name}}?",
+      "description": "Las pestañas abiertas que lo usan reciben la petición de recargar. Sus campos personalizados se quedan en tu país para los otros informes. Su identificador {{id}} queda reservado y no se puede reutilizar. No se puede deshacer."
+    },
+    "createdDone": "Informe {{name}} creado.",
+    "updatedDone": "Informe {{name}} actualizado.",
+    "publishedDone": "Informe {{name}} publicado.",
+    "unpublishedDone": "Informe {{name}} sin publicar.",
+    "deletedDone": "Informe {{name}} eliminado.",
+    "toggleError": "No se pudo cambiar el estado del informe.",
+    "deleteError": "No se pudo eliminar el informe.",
+    "missing": "El informe ya no existe: se actualizó la lista."
+  },
   "form": {
     "createTitle": "Nueva capa",
     "editTitle": "Editar {{name}}",

@@ -25,10 +25,12 @@ beforeEach(() => {
 
 describe("usage headers", () => {
   it("are sent with an upload, with its module", async () => {
-    await generateFarmsData([{}], "es", {
-      country: "CR",
-      module: "polygons-validation",
-    });
+    await generateFarmsData(
+      [{}],
+      "es",
+      { country: "CR", module: "polygons-validation" },
+      null
+    );
     expect(sentHeaders()).toMatchObject({
       "X-Monbo-Session": readUsageSession(),
       "X-Monbo-Country": "CR",

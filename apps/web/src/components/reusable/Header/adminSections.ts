@@ -12,7 +12,7 @@ export const ADMIN_SECTIONS = [
     label: "common:header:admin:categories",
     Icon: GridViewOutlinedIcon,
   },
-  { path: "/admin/fields", label: "common:header:admin:fields", Icon: ViewListOutlinedIcon },
+  { path: "/admin/reports", label: "common:header:admin:reports", Icon: ViewListOutlinedIcon },
   { path: "/admin/usage", label: "common:header:admin:usage", Icon: BarChartOutlinedIcon },
 ] as const;
 

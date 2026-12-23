@@ -51,7 +51,7 @@ describe("AdminShell", () => {
     ).toEqual([
       ["Layers", "/en/admin/layers"],
       ["Categories", "/en/admin/categories"],
-      ["Fields", "/en/admin/fields"],
+      ["Reports", "/en/admin/reports"],
       ["Usage", "/en/admin/usage"],
     ]);
     expect(currentOf("Categories")).toBe("page");

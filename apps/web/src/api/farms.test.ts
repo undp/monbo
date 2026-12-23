@@ -24,7 +24,7 @@ describe("generateFarmsData", () => {
   });
 
   it("sends the report next to the locale, and none when it is null", async () => {
-    const fetchMock = vi.fn(async () => Response.json([]));
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => Response.json([]));
     vi.stubGlobal("fetch", fetchMock);
 
     await generate("organico");
