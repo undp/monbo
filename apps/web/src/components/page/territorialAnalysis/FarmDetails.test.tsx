@@ -23,7 +23,8 @@ const renderDetails = async (
   farm: FarmData,
   onClose = () => {},
   value: number | null = null,
-  uploadFields: UploadField[] | null = null
+  uploadFields: UploadField[] | null = null,
+  layout?: "panel" | "page"
 ) => {
   const i18n = await createTestI18n("es");
   const context = makeDataContext({
@@ -36,7 +37,7 @@ const renderDetails = async (
   render(
     <I18nextProvider i18n={i18n}>
       <DataContext.Provider value={context}>
-        <FarmDetails farm={farm} onClose={onClose} />
+        <FarmDetails farm={farm} onClose={onClose} layout={layout} />
       </DataContext.Provider>
     </I18nextProvider>
   );
@@ -205,5 +206,52 @@ describe("FarmDetails", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FarmDetails on a page layout", () => {
+  const renderPage = (farm: FarmData, onClose = () => {}) =>
+    renderDetails(farm, onClose, 0, DEFAULT_FIELDS, "page");
+
+  it("reads the back button, the farm, the layer's result and the rows in order", async () => {
+    await renderPage(
+      bareFarm({ id: "F07", producer: "Luis Soto", cropType: "Cacao" })
+    );
+
+    const text = screen.getByRole("region", { name: "Detalle del polígono" }).textContent!;
+    const positions = [
+      "Volver a la lista",
+      "F07",
+      "Luis Soto",
+      "GFW",
+      "Libre de deforestación",
+      "Área",
+      "Tipo de cultivo",
+      "Cacao",
+    ].map((part) => text.indexOf(part));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it("puts each label above its value, without a colon", async () => {
+    await renderPage(bareFarm());
+
+    expect(screen.queryAllByText(/:$/)).toEqual([]);
+    expect(screen.getByText("Área")).toBeTruthy();
+  });
+
+  it("goes back to the list from its button", async () => {
+    const onClose = vi.fn();
+    await renderPage(bareFarm(), onClose);
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a la lista" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no close icon of the panel", async () => {
+    await renderPage(bareFarm());
+
+    expect(screen.queryByRole("button", { name: "Cerrar detalle" })).toBeNull();
   });
 });

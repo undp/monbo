@@ -9,6 +9,8 @@ interface Props {
   icon: React.ReactNode;
   /** At the right of the heading, e.g. a "Remove all" link. */
   action?: React.ReactNode;
+  /** Styles of the action's wrapper, e.g. a full width on a phone. */
+  actionSx?: SxProps<Theme>;
   sx?: SxProps<Theme>;
   children: React.ReactNode;
 }
@@ -19,6 +21,7 @@ export const FlowSection: React.FC<Props> = ({
   subtitle,
   icon,
   action,
+  actionSx,
   sx,
   children,
 }) => (
@@ -65,7 +68,11 @@ export const FlowSection: React.FC<Props> = ({
           </Box>
         )}
       </Box>
-      {action && <Box sx={{ marginLeft: "auto" }}>{action}</Box>}
+      {action && (
+        <Box sx={[{ marginLeft: "auto" }, ...(Array.isArray(actionSx) ? actionSx : [actionSx])]}>
+          {action}
+        </Box>
+      )}
     </Box>
     {children}
   </Box>

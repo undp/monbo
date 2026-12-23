@@ -1,8 +1,8 @@
 "use client";
 
 import { SearchBar } from "@/components/reusable/inputs/SearchBar";
-import { Box, IconButton, Slider } from "@mui/material";
-import { Suspense, useCallback, useId, useMemo, useState } from "react";
+import { Box, IconButton, Slider, useMediaQuery, useTheme } from "@mui/material";
+import { Suspense, useCallback, useId, useMemo, useRef, useState } from "react";
 import { FarmsList } from "@/components/page/territorialAnalysis/FarmsList";
 import { FarmDetails } from "@/components/page/territorialAnalysis/FarmDetails";
 import { LAYER_TILE_OPACITY } from "@/components/page/territorialAnalysis/LayerTilesOverlay";
@@ -18,6 +18,7 @@ import { localizedText } from "@/utils/localizedText";
 import { categoryTints } from "@/utils/categoryColors";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import { FONT_SIZE } from "@/config/typeScale";
+import { revealElement } from "@/utils/scroll";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -31,6 +32,7 @@ import {
  * left the farms, filtered by their result for that layer (with findings, without,
  * no data) or by the search; at the right the map, with the layer's legend over
  * it. Choosing a farm shows it alone on the map, with its detail in the panel.
+ * On a phone the map comes first and, under it, the list or the chosen farm's detail.
  */
 export const MapView: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -44,6 +46,8 @@ export const MapView: React.FC = () => {
   const opacityLabelId = useId();
   const [legendOpen, setLegendOpen] = useState(true);
   const legendBodyId = useId();
+  const isPhone = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const mapRef = useRef<HTMLDivElement>(null);
 
   const {
     id: selectedMapId,
@@ -88,6 +92,14 @@ export const MapView: React.FC = () => {
     setSelectedPolygonIdAtMap(id === "all" ? null : id);
   }, []);
 
+  const onFarmPick = useCallback(
+    (id: string) => {
+      onPolygonListClick(id);
+      if (isPhone && id !== "all" && mapRef.current) revealElement(mapRef.current);
+    },
+    [isPhone, onPolygonListClick]
+  );
+
   const closeDetail = useCallback(() => onPolygonListClick("all"), [onPolygonListClick]);
 
   const onGroupChange = useCallback((next: ResultClass) => {
@@ -99,6 +111,187 @@ export const MapView: React.FC = () => {
   const categoryName = category
     ? localizedText(category.name, i18n.language)
     : t("territorialAnalysis:categories.uncategorized");
+
+  const mapArea = (
+    <Box
+      ref={mapRef}
+      sx={{
+        flex: { xs: "none", md: 1 },
+        minWidth: 0,
+        height: { xs: 360, md: "auto" },
+        minHeight: { md: 0 },
+        position: "relative",
+      }}
+    >
+      <SelectedPolygonsMap
+        farmsData={farmsData}
+        allPolygonsSelected={selectedPolygonIdAtList === "all"}
+        selectedPolygonIdAtMap={selectedPolygonIdAtMap}
+        setSelectedPolygonIdAtMap={setSelectedPolygonIdAtMap}
+        layerOpacity={opacity}
+        onBackgroundClick={closeDetail}
+      />
+      {/* The layer's legend, over the map's free corner */}
+      <Box
+        aria-label={t("territorialAnalysis:mapLegend")}
+        role="note"
+        sx={{
+          position: "absolute",
+          top: 12,
+          right: 12,
+          maxWidth: "min(320px, calc(100% - 24px))",
+          padding: "10px 14px",
+          borderRadius: "12px",
+          backgroundColor: "rgba(255, 255, 255, 0.95)",
+          boxShadow: "0 4px 16px rgba(11, 37, 69, 0.18)",
+          fontSize: FONT_SIZE.sm,
+          color: FLOW_COLORS.ink2,
+          pointerEvents: "auto",
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+          <Box sx={{ fontWeight: 600, fontSize: FONT_SIZE.sm, color: FLOW_COLORS.ink }}>
+            {selectedMapName}
+          </Box>
+          <IconButton
+            size="small"
+            aria-label={t(
+              legendOpen
+                ? "territorialAnalysis:mapLegendHide"
+                : "territorialAnalysis:mapLegendShow"
+            )}
+            aria-expanded={legendOpen}
+            aria-controls={legendBodyId}
+            onClick={() => setLegendOpen((open) => !open)}
+          >
+            {legendOpen ? (
+              <ExpandLessIcon fontSize="small" />
+            ) : (
+              <ExpandMoreIcon fontSize="small" />
+            )}
+          </IconButton>
+        </Box>
+        <Box id={legendBodyId}>
+          {legendOpen && (
+            <>
+              {baseline !== null && comparedAgainst !== null && (
+                <Box>
+                  {coveragePeriodText(
+                    coveragePeriod({
+                      periodStart,
+                      periodEnd,
+                      baseline,
+                      comparedAgainst,
+                    }),
+                    t,
+                    "labelled"
+                  )}
+                </Box>
+              )}
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, marginTop: 0.75 }}>
+                <Box
+                  aria-hidden
+                  sx={{
+                    width: 12,
+                    height: 12,
+                    flex: "none",
+                    borderRadius: "3px",
+                    backgroundColor:
+                      category?.polarity === "required"
+                        ? "result.layerTileAllowed"
+                        : "result.layerTile",
+                  }}
+                />
+                <Box
+                  component="span"
+                  sx={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                    fontWeight: 600,
+                    color: categoryTints(category?.color).color,
+                  }}
+                >
+                  <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 16 }} />
+                  {categoryName}
+                </Box>
+              </Box>
+              <Box sx={{ marginTop: 1, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
+                <span id={opacityLabelId}>{t("territorialAnalysis:layerOpacity")}</span>
+                {`: ${Math.round(opacity * 100)}%`}
+              </Box>
+              <Slider
+                size="small"
+                min={0}
+                max={1}
+                step={0.1}
+                value={opacity}
+                onChange={(_, value) => setOpacity(value as number)}
+                aria-labelledby={opacityLabelId}
+                getAriaValueText={(value) => `${Math.round(value * 100)}%`}
+                sx={{ marginTop: 0 }}
+              />
+              <Box sx={{ marginTop: 0.75, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
+                {t("territorialAnalysis:satelliteImageryDisclaimer")}
+              </Box>
+            </>
+          )}
+        </Box>
+      </Box>
+    </Box>
+  );
+
+  const searchAndChips = (
+    <Box sx={{ padding: "14px 14px 10px" }}>
+      <Suspense>
+        <SearchBar
+          placeholder={t("territorialAnalysis:searchPlaceholder")}
+          style={{ width: "100%" }}
+        />
+      </Suspense>
+      {!searchValue && (
+        <Box sx={{ marginTop: 1.25 }}>
+          <LayerResultChips
+            groups={groups}
+            value={shownGroup}
+            onChange={(next) => next !== "all" && onGroupChange(next)}
+          />
+        </Box>
+      )}
+    </Box>
+  );
+
+  const farmsList = (
+    <FarmsList
+      farmsData={searchValue ? farmsData : farmsByResult[shownGroup]}
+      allLabel={shownLabel}
+      selectedValue={selectedPolygonIdAtList}
+      onChange={isPhone ? onFarmPick : onPolygonListClick}
+    />
+  );
+
+  if (isPhone) {
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column" }}>
+        {mapArea}
+        <Box
+          sx={{
+            borderTop: `1px solid ${FLOW_COLORS.line}`,
+            backgroundColor: FLOW_COLORS.white,
+          }}
+        >
+          {selectedFarm ? (
+            <FarmDetails farm={selectedFarm} onClose={closeDetail} layout="page" />
+          ) : (
+            <>
+              {searchAndChips}
+              <Box sx={{ borderTop: `1px solid ${FLOW_COLORS.line}` }}>{farmsList}</Box>
+            </>
+          )}
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -121,23 +314,7 @@ export const MapView: React.FC = () => {
           backgroundColor: FLOW_COLORS.white,
         }}
       >
-        <Box sx={{ padding: "14px 14px 10px" }}>
-          <Suspense>
-            <SearchBar
-              placeholder={t("territorialAnalysis:searchPlaceholder")}
-              style={{ width: "100%" }}
-            />
-          </Suspense>
-          {!searchValue && (
-            <Box sx={{ marginTop: 1.25 }}>
-              <LayerResultChips
-                groups={groups}
-                value={shownGroup}
-                onChange={(next) => next !== "all" && onGroupChange(next)}
-              />
-            </Box>
-          )}
-        </Box>
+        {searchAndChips}
         {selectedFarm && <FarmDetails farm={selectedFarm} onClose={closeDetail} />}
         <Box
           sx={{
@@ -147,140 +324,11 @@ export const MapView: React.FC = () => {
             borderTop: `1px solid ${FLOW_COLORS.line}`,
           }}
         >
-          <FarmsList
-            farmsData={searchValue ? farmsData : farmsByResult[shownGroup]}
-            allLabel={shownLabel}
-            selectedValue={selectedPolygonIdAtList}
-            onChange={onPolygonListClick}
-          />
+          {farmsList}
         </Box>
       </Box>
 
-      <Box
-        sx={{
-          flex: { xs: "none", md: 1 },
-          minWidth: 0,
-          height: { xs: 360, md: "auto" },
-          minHeight: { md: 0 },
-          position: "relative",
-        }}
-      >
-        <SelectedPolygonsMap
-          farmsData={farmsData}
-          allPolygonsSelected={selectedPolygonIdAtList === "all"}
-          selectedPolygonIdAtMap={selectedPolygonIdAtMap}
-          setSelectedPolygonIdAtMap={setSelectedPolygonIdAtMap}
-          layerOpacity={opacity}
-          onBackgroundClick={closeDetail}
-        />
-        {/* The layer's legend, over the map's free corner */}
-        <Box
-          aria-label={t("territorialAnalysis:mapLegend")}
-          role="note"
-          sx={{
-            position: "absolute",
-            top: 12,
-            right: 12,
-            maxWidth: "min(320px, calc(100% - 24px))",
-            padding: "10px 14px",
-            borderRadius: "12px",
-            backgroundColor: "rgba(255, 255, 255, 0.95)",
-            boxShadow: "0 4px 16px rgba(11, 37, 69, 0.18)",
-            fontSize: FONT_SIZE.sm,
-            color: FLOW_COLORS.ink2,
-            pointerEvents: "auto",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-            <Box sx={{ fontWeight: 600, fontSize: FONT_SIZE.sm, color: FLOW_COLORS.ink }}>
-              {selectedMapName}
-            </Box>
-            <IconButton
-              size="small"
-              aria-label={t(
-                legendOpen
-                  ? "territorialAnalysis:mapLegendHide"
-                  : "territorialAnalysis:mapLegendShow"
-              )}
-              aria-expanded={legendOpen}
-              aria-controls={legendBodyId}
-              onClick={() => setLegendOpen((open) => !open)}
-            >
-              {legendOpen ? (
-                <ExpandLessIcon fontSize="small" />
-              ) : (
-                <ExpandMoreIcon fontSize="small" />
-              )}
-            </IconButton>
-          </Box>
-          <Box id={legendBodyId}>
-            {legendOpen && (
-              <>
-                {baseline !== null && comparedAgainst !== null && (
-                  <Box>
-                    {coveragePeriodText(
-                      coveragePeriod({
-                        periodStart,
-                        periodEnd,
-                        baseline,
-                        comparedAgainst,
-                      }),
-                      t,
-                      "labelled"
-                    )}
-                  </Box>
-                )}
-                <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, marginTop: 0.75 }}>
-                  <Box
-                    aria-hidden
-                    sx={{
-                      width: 12,
-                      height: 12,
-                      flex: "none",
-                      borderRadius: "3px",
-                      backgroundColor:
-                        category?.polarity === "required"
-                          ? "result.layerTileAllowed"
-                          : "result.layerTile",
-                    }}
-                  />
-                  <Box
-                    component="span"
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 0.5,
-                      fontWeight: 600,
-                      color: categoryTints(category?.color).color,
-                    }}
-                  >
-                    <LayerCategoryIcon icon={category?.icon} sx={{ fontSize: 16 }} />
-                    {categoryName}
-                  </Box>
-                </Box>
-                <Box sx={{ marginTop: 1, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
-                  <span id={opacityLabelId}>{t("territorialAnalysis:layerOpacity")}</span>
-                  {`: ${Math.round(opacity * 100)}%`}
-                </Box>
-                <Slider
-                  size="small"
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  value={opacity}
-                  onChange={(_, value) => setOpacity(value as number)}
-                  aria-labelledby={opacityLabelId}
-                  getAriaValueText={(value) => `${Math.round(value * 100)}%`}
-                  sx={{ marginTop: 0 }}
-                />
-                <Box sx={{ marginTop: 0.75, fontSize: FONT_SIZE.xs, color: FLOW_COLORS.muted }}>
-                  {t("territorialAnalysis:satelliteImageryDisclaimer")}
-                </Box>
-              </>
-            )}
-          </Box>
-        </Box>
-      </Box>
+      {mapArea}
     </Box>
   );
 };

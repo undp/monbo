@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "@/config/theme";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import {
@@ -18,6 +18,7 @@ import { focusByKeyboard } from "@/test/keyboardFocus";
 import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
+import { stubViewportWidth } from "@/test/viewport";
 import { MapView } from "./MapView";
 
 // Leaflet doesn't run in jsdom; the groups and their counts are what's under test.
@@ -426,5 +427,93 @@ describe("MapView", () => {
       .filter((rule) => mapBox.matches(rule.selectorText));
     expect(baseRules.map((rule) => rule.style.height)).toContain("360px");
     expect(baseRules.map((rule) => rule.style.flexGrow)).toContain("0");
+  });
+});
+
+describe("MapView on a phone", () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    stubViewportWidth(375);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  const pick = async (id: string) => {
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByRole("radio", {
+        name: new RegExp(`^${id} Ana: `),
+      })
+    );
+  };
+
+  it("shows the detail alone, with a way back, and scrolls the map into view", async () => {
+    await renderMapView();
+    await pick("F04");
+
+    expect(screen.queryByRole("radiogroup", { name: "Polígonos" })).toBeNull();
+    expect(screen.queryByPlaceholderText("Buscar por polígono o productor")).toBeNull();
+    const detail = screen.getByRole("region", { name: "Detalle del polígono" });
+    expect(within(detail).getByRole("button", { name: "Volver a la lista" })).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the map before the list", async () => {
+    await renderMapView();
+
+    const legend = screen.getByRole("note", { name: "Leyenda de la capa" });
+    const list = screen.getByRole("radiogroup", { name: "Polígonos" });
+    expect(legend.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("returns to the list with the same chip pressed", async () => {
+    await renderMapView();
+    fireEvent.click(screen.getByRole("button", { name: "Libre de deforestación (3)" }));
+    await pick("F01");
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a la lista" }));
+
+    expect(
+      screen.getByRole("button", { name: "Libre de deforestación (3)" }).getAttribute("aria-pressed")
+    ).toBe("true");
+    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
+  });
+
+  it("closes the detail when the map's background is clicked", async () => {
+    await renderMapView();
+    await pick("F04");
+
+    act(() => mapProps.current?.onBackgroundClick());
+
+    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
+    expect(screen.getByRole("radiogroup", { name: "Polígonos" })).toBeTruthy();
+  });
+
+  it("does not scroll the list inside itself", async () => {
+    await renderMapView();
+
+    for (
+      let node: HTMLElement | null = screen.getByRole("radiogroup", { name: "Polígonos" });
+      node && node !== document.body;
+      node = node.parentElement
+    ) {
+      expect(getComputedStyle(node).overflowY).not.toBe("auto");
+    }
+  });
+
+  it("keeps the side panel and its close button from 600 px up", async () => {
+    vi.unstubAllGlobals();
+    stubViewportWidth(768);
+    await renderMapView();
+    await pick("F04");
+
+    expect(screen.getByRole("button", { name: "Cerrar detalle" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Polígonos" })).toBeTruthy();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

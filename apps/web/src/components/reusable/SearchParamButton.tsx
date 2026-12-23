@@ -22,7 +22,7 @@ export const SearchParamButton: React.FC<SearchParamButtonProps> = ({
   const onClick = useCallback(() => {
     const params = new URLSearchParams(searchParams);
     params.set(searchParamKey, searchParamValue);
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   }, [pathname, router, searchParamKey, searchParamValue, searchParams]);
 
   return (

@@ -8,20 +8,18 @@ import { removeDiacritics } from "@/utils/strings";
 import { useSearchParams } from "next/navigation";
 import { useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Link, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Link } from "@mui/material";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
 import { localizedPath } from "@/utils/languageChange";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
-import { useLayerReading, useLayerRules } from "@/hooks/useLayerRules";
-import { useSelectedMap } from "@/hooks/useSelectedMapName";
+import { useLayerRules } from "@/hooks/useLayerRules";
 import { ResultCounterChips } from "@/components/page/territorialAnalysis/ResultCounterChips";
 import { FlowDataTable, type FlowColumn } from "@/components/page/flow/FlowDataTable";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import {
   classifyResult,
   findingRatio,
-  groupFarmsByResult,
   groupLayersByCategory,
   notAssessableAt,
   resultScale,
@@ -37,13 +35,8 @@ import { farmCategoryResults } from "@/utils/farmCategoryResults";
 import { commentOf, withComment, withoutComment } from "@/utils/resultComments";
 import { ResultCommentCell } from "@/components/page/territorialAnalysis/ResultCommentCell";
 import { LayerResultCard } from "@/components/page/territorialAnalysis/LayerResultCard";
-import {
-  LayerResultChips,
-  layerResultGroups,
-} from "@/components/page/territorialAnalysis/LayerResultChips";
 import { LayerResultPill } from "@/components/page/territorialAnalysis/LayerResultPill";
 import { LayerResultsSummary } from "@/components/page/territorialAnalysis/LayerResultsSummary";
-import { ResultsMapSelector } from "@/components/page/territorialAnalysis/ResultsMapSelector";
 import { ResultCommentModal } from "@/components/page/territorialAnalysis/ResultCommentModal";
 
 type Results = NonNullable<DataContextValue["territorialAnalysisResults"]>;
@@ -98,11 +91,6 @@ export const LayerResultsTable: React.FC = () => {
   );
 
   const resultCountsByMap = useResultCountsByMap();
-  const isPhone = useMediaQuery(useTheme().breakpoints.down("sm"));
-  const [chip, setChip] = useState<ResultClass | "all">("all");
-  const { id: selectedMapId } = useSelectedMap();
-  const { category: chipCategory, rule: chipRule, layer: chipLayer } =
-    useLayerReading(selectedMapId);
 
   const filteredData = useSearch(farmsData, searchValue ?? "", SEARCH_OPTIONS);
 
@@ -126,27 +114,6 @@ export const LayerResultsTable: React.FC = () => {
     () => indexResults(territorialAnalysisResults ?? []),
     [territorialAnalysisResults]
   );
-
-  // Below `sm` a chip lists the farms of one class for the chosen layer, as on the
-  // map; it is hidden, and ignored, while a search narrows the list.
-  const farmsByResult = useMemo(
-    () =>
-      groupFarmsByResult(
-        filteredData,
-        territorialAnalysisResults.find(({ mapId }) => mapId === selectedMapId),
-        chipRule,
-        chipLayer
-      ),
-    [filteredData, territorialAnalysisResults, selectedMapId, chipRule, chipLayer]
-  );
-  const chipGroups = useMemo(
-    () => layerResultGroups(chipCategory, farmsByResult, t, i18n.language),
-    [chipCategory, farmsByResult, t, i18n.language]
-  );
-  const showChips = isPhone && !searchValue && layers.length > 0;
-  const shownChip = chipGroups.some(({ id }) => id === chip) ? chip : "all";
-  const rows =
-    showChips && shownChip !== "all" ? farmsByResult[shownChip] : filteredData;
 
   const columns = useMemo<FlowColumn<FarmData>[]>(() => {
     const allIdsAreNumbers = filteredData.every(({ id }) => !isNaN(Number(id)));
@@ -362,27 +329,12 @@ export const LayerResultsTable: React.FC = () => {
     [groups, i18n.language, t]
   );
 
-  const cardSummary = (
-    <>
-      {footer && <LayerResultsSummary groups={groups} />}
-      {!searchValue && layers.length > 0 && (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 1.5 }}>
-          <ResultsMapSelector />
-          <LayerResultChips
-            all={{ label: t("territorialAnalysis:results.allChip"), count: filteredData.length }}
-            groups={chipGroups}
-            value={shownChip}
-            onChange={setChip}
-          />
-        </Box>
-      )}
-    </>
-  );
+  const cardSummary = footer && <LayerResultsSummary groups={groups} />;
 
   return (
     <>
       <FlowDataTable
-        rows={rows}
+        rows={filteredData}
         rowKey={(farm) => farm.id}
         columns={columns}
         headerGroups={headerGroups}

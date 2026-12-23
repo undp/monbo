@@ -120,6 +120,7 @@
   "farmDetails": {
     "title": "Detalle del polígono",
     "close": "Cerrar detalle",
+    "backToList": "Volver a la lista",
     "document": "Documento {{number}}"
   },
   "mapFilters": "Filtrar por resultado",

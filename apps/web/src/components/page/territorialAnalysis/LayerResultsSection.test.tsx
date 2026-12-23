@@ -11,7 +11,9 @@ import { LayerResultsSection } from "./LayerResultsSection";
 
 // The map needs a browser's map library: here it only has to be there.
 vi.mock("./MapView", () => ({ MapView: () => <div>map</div> }));
-vi.mock("./ResultsMapSelector", () => ({ ResultsMapSelector: () => null }));
+vi.mock("./ResultsMapSelector", () => ({
+  ResultsMapSelector: () => <div data-testid="map-selector" />,
+}));
 
 const gfw = makeMap({ id: 1, alias: "GFW" });
 
@@ -43,7 +45,7 @@ describe("LayerResultsSection", () => {
     expect(screen.getByRole("table")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Ver en el mapa" }));
-    expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=map");
+    expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=map", { scroll: false });
   });
 
   it("shows the map and switches back to the table", async () => {
@@ -53,7 +55,17 @@ describe("LayerResultsSection", () => {
     expect(screen.queryByRole("table")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Ver tabla" }));
-    expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=table");
+    expect(router.push).toHaveBeenCalledWith("/territorial-analysis?view=table", { scroll: false });
+  });
+
+  it.each([
+    ["table", () => screen.getByPlaceholderText("Buscar por polígono o productor"), "Ver en el mapa"],
+    ["map", () => screen.getByTestId("map-selector"), "Ver tabla"],
+  ] as const)("puts the view switch before the control on the %s view", async (view, control, label) => {
+    await renderSection(view);
+
+    const position = screen.getByRole("button", { name: label }).compareDocumentPosition(control());
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("lets the page scroll the table", async () => {

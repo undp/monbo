@@ -120,6 +120,7 @@
   "farmDetails": {
     "title": "Polygon details",
     "close": "Close details",
+    "backToList": "Back to the list",
     "document": "Document {{number}}"
   },
   "mapFilters": "Filter by result",
