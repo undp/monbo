@@ -10,7 +10,7 @@ const PRODUCTION_FIELDS = ["productionDate", "productionDateEnd", "production", 
 describe("fieldLocks", () => {
   it("locks every switch and the edit of a core field, with the core reason", () => {
     const locks = fieldLocks(field("producer"), true, defaults);
-    for (const key of ["enabled", "required", "inReport", "edit"] as const) {
+    for (const key of ["enabled", "required", "inReport", "eudr", "edit"] as const) {
       expect(locks[key]).toBe("admin:fields:locks:core");
     }
     expect(locks.move).toBeNull();
@@ -23,11 +23,20 @@ describe("fieldLocks", () => {
     expect(locks.enabled).toBeNull();
   });
 
+  it("locks the EUDR switch of a disabled field, a core field and an unwritable file", () => {
+    const disabled = { ...field("region"), enabled: false };
+    expect(fieldLocks(disabled, true, defaults).eudr).toBe("admin:fields:locks:enableFirst");
+    expect(fieldLocks(field("region"), true, defaults).eudr).toBeNull();
+    expect(fieldLocks(field("producer"), true, defaults).eudr).toBe("admin:fields:locks:core");
+    expect(fieldLocks(field("region"), false, defaults).eudr).toBe("admin:fields:locks:file");
+  });
+
   it("leaves an enabled builtin and a custom field free", () => {
     expect(fieldLocks(field("association"), true, defaults)).toEqual({
       enabled: null,
       required: null,
       inReport: null,
+      eudr: null,
       edit: null,
       delete: null,
       move: null,
@@ -46,7 +55,12 @@ describe("fieldLocks", () => {
     for (const id of PRODUCTION_FIELDS) {
       const locks = fieldLocks(field(id), true, defaults);
       expect(locks.edit).toBe("admin:fields:locks:fixedName");
-      expect([locks.enabled, locks.required, locks.inReport]).toEqual([null, null, null]);
+      expect([locks.enabled, locks.required, locks.inReport, locks.eudr]).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
     }
   });
 

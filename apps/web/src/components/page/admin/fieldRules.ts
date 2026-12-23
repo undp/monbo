@@ -5,6 +5,7 @@ export interface FieldLocks {
   enabled: string | null;
   required: string | null;
   inReport: string | null;
+  eudr: string | null;
   edit: string | null;
   delete: string | null;
   move: string | null;
@@ -29,6 +30,7 @@ export const fieldLocks = (
       enabled: FILE_LOCK,
       required: FILE_LOCK,
       inReport: FILE_LOCK,
+      eudr: FILE_LOCK,
       edit: FILE_LOCK,
       delete: FILE_LOCK,
       move: FILE_LOCK,
@@ -39,6 +41,7 @@ export const fieldLocks = (
       enabled: CORE_LOCK,
       required: CORE_LOCK,
       inReport: CORE_LOCK,
+      eudr: CORE_LOCK,
       edit: CORE_LOCK,
       delete: null,
       move: null,
@@ -58,6 +61,7 @@ export const fieldLocks = (
     enabled: field.id === "productionDateEnd" && startDateOff ? START_DATE_FIRST_LOCK : null,
     required: enableFirst ?? pairLock,
     inReport: enableFirst,
+    eudr: enableFirst,
     edit: PRODUCTION_IDS.includes(field.id) ? FIXED_NAME_LOCK : null,
     delete: null,
     move: null,

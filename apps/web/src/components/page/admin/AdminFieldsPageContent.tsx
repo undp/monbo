@@ -124,7 +124,7 @@ export const AdminFieldsPageContent: React.FC = () => {
       });
     }, "admin:fields:toggleError");
 
-  const toggleFlag = (field: UploadField, flag: "required" | "inReport", value: boolean) =>
+  const toggleFlag = (field: UploadField, flag: "required" | "inReport" | "eudr", value: boolean) =>
     run(async () => {
       const updated = await withToken((token) =>
         updateAdminField(token, field.id, { [flag]: value })
@@ -201,6 +201,9 @@ export const AdminFieldsPageContent: React.FC = () => {
           <li key={kind}>{t(`admin:fields:legend:${kind}`)}</li>
         ))}
       </Box>
+      <Box component="p" sx={{ margin: 0, fontSize: 14, color: FLOW_COLORS.ink2 }}>
+        {t("admin:fields:legend:eudr")}
+      </Box>
       {loadError && <Alert severity="error">{t("admin:fields:loadError")}</Alert>}
       {!data && !loadError && (
         <Box sx={{ display: "flex", justifyContent: "center", padding: 6 }}>
@@ -236,6 +239,7 @@ export const AdminFieldsPageContent: React.FC = () => {
               onToggleEnabled={(enabled) => toggleEnabled(field, enabled)}
               onToggleRequired={(value) => toggleFlag(field, "required", value)}
               onToggleInReport={(value) => toggleFlag(field, "inReport", value)}
+              onToggleEudr={(value) => toggleFlag(field, "eudr", value)}
               onEdit={() => setDialog({ field })}
               onDelete={() => setToDelete(field)}
             />

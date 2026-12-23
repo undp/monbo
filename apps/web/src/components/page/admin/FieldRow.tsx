@@ -26,6 +26,7 @@ interface Props {
   onToggleEnabled: (enabled: boolean) => void;
   onToggleRequired: (required: boolean) => void;
   onToggleInReport: (inReport: boolean) => void;
+  onToggleEudr: (eudr: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -87,6 +88,7 @@ export const FieldRow: React.FC<Props> = ({
   onToggleEnabled,
   onToggleRequired,
   onToggleInReport,
+  onToggleEudr,
   onEdit,
   onDelete,
 }) => {
@@ -174,6 +176,7 @@ export const FieldRow: React.FC<Props> = ({
               t("admin:fields:row:alwaysEnabled"),
               field.required ? t("admin:fields:row:required") : t("admin:fields:row:optional"),
               field.inReport ? t("admin:fields:row:inReport") : null,
+              field.eudr ? t("admin:fields:row:eudr") : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -203,6 +206,14 @@ export const FieldRow: React.FC<Props> = ({
               onChange={onToggleInReport}
               label={t("admin:fields:row:inReport")}
               ariaLabel={t("admin:fields:row:inReportLabel", { name, ...AS_TEXT })}
+            />
+            <FieldSwitch
+              checked={field.eudr}
+              lock={locks.eudr}
+              busy={busy}
+              onChange={onToggleEudr}
+              label={t("admin:fields:row:eudr")}
+              ariaLabel={t("admin:fields:row:eudrLabel", { name, ...AS_TEXT })}
             />
           </>
         )}

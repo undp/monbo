@@ -280,7 +280,8 @@
       "label": "Field kinds",
       "core": "Fixed: it's always in the template; you can only change its position.",
       "builtin": "Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.",
-      "custom": "Custom: your country created it; you can edit, disable or delete it."
+      "custom": "Custom: your country created it; you can edit, disable or delete it.",
+      "eudr": "EUDR: marks the data the EUDR due diligence asks for. It doesn't make them required: the template highlights them and the upload says how many farms lack them. The producer and the coordinates always are."
     },
     "refusals": {
       "label_line_break": "The name can't have line breaks.",
@@ -304,9 +305,11 @@
       "enabled": "Enabled",
       "required": "Required",
       "inReport": "In report",
+      "eudr": "EUDR",
       "enabledLabel": "Enable the field {{name}}",
       "requiredLabel": "Make the field {{name}} required",
       "inReportLabel": "Include the field {{name}} in the report",
+      "eudrLabel": "Mark the field {{name}} as needed for the EUDR",
       "moveUp": "Move {{name}} up",
       "moveDown": "Move {{name}} down"
     },
