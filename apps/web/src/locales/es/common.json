@@ -207,6 +207,9 @@
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
   "farmsUpload": {
+    "reportType": {
+      "label": "Tipo de informe"
+    },
     "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",

@@ -4,6 +4,7 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from "rea
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { generateFarmsData } from "@/api/farms";
+import { useUploadReports } from "@/hooks/useUploadReports";
 import {
   DataContext,
   initialReportGenerationParams,
@@ -46,8 +47,10 @@ export function TerritorialAnalysisUploadDataPageContent() {
     uploadSourcesRevision,
     farmsSourcesRevision,
     setFarmsSourcesRevision,
+    setFarmsReportId,
     selectedCountry,
   } = useContext(DataContext);
+  const { chosen: chosenReport } = useUploadReports();
   const router = useRouter();
   const { t, i18n } = useTranslation();
   // A parser response that arrives after the page was left is dropped.
@@ -69,13 +72,15 @@ export function TerritorialAnalysisUploadDataPageContent() {
       const generation = readFlowGeneration();
       // The list as it is now: the farms parsed from it remember which one
       const revision = uploadSourcesRevision;
+      const report = chosenReport?.id ?? null;
       setLoading(true);
       try {
         // The upload has no country column: every farm is in the analysis country.
         const results = await generateFarmsData(
           rows.map((row) => ({ ...row, country: selectedCountry })),
           i18n.language,
-          { country: selectedCountry, module: "deforestation-analysis" }
+          { country: selectedCountry, module: "deforestation-analysis" },
+          report
         );
         // Left meanwhile, or started over: don't bring the farms back.
         if (!mountedRef.current) return;
@@ -91,6 +96,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
           }))
         );
         setFarmsSourcesRevision(revision);
+        setFarmsReportId(report);
         // A validation or an analysis of the earlier farms doesn't describe these:
         // without the validation, stage 1 shows as not done and no farm is hidden
         // as invalid. The layers and subset chosen (the draft) are kept.
@@ -116,6 +122,8 @@ export function TerritorialAnalysisUploadDataPageContent() {
       i18n.language,
       setFarmsData,
       setFarmsSourcesRevision,
+      setFarmsReportId,
+      chosenReport,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,
       setResultComments,

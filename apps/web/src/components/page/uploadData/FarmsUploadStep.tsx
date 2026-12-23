@@ -58,6 +58,7 @@ import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
+import { ReportTypeSelect } from "./ReportTypeSelect";
 import { SourceBlock, sourceBlockId } from "./SourceBlock";
 import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
@@ -466,6 +467,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const picker = (
     <Box sx={{ opacity: disabled ? 0.5 : 1 }}>
+      <ReportTypeSelect disabled={disabled} />
       <Box
         ref={groupRef}
         role="radiogroup"

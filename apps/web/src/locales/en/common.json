@@ -207,6 +207,9 @@
     "featureWithoutRow": "There is no row in the Excel for {{feature}}"
   },
   "farmsUpload": {
+    "reportType": {
+      "label": "Report type"
+    },
     "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",
     "intro": "Choose a method. You can combine them: everything adds up in the same list.",
     "dropzoneActive": "Drop the files here",

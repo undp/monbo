@@ -4,7 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
-import { DataContext, readFlowGeneration } from "@/context/DataContext";
+import { DataContext, readFlowGeneration, type DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
@@ -16,6 +16,7 @@ import { createTestI18n } from "@/test/i18n";
 import { deferred } from "@/test/deferred";
 import { router } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import type { UploadSource } from "@/utils/uploadSources";
 import { PolygonsValidationUploadDataPageContent } from "./PolygonsValidationUploadDataPageContent";
 
@@ -85,7 +86,13 @@ const openSnackbar = vi.fn();
 const setTerritorialAnalysisResults = vi.fn();
 
 /** The page over real farms and results state, as the flow keeps them. */
-const Harness = ({ withAnalysis = false }: { withAnalysis?: boolean }) => {
+const Harness = ({
+  withAnalysis = false,
+  overrides = {},
+}: {
+  withAnalysis?: boolean;
+  overrides?: Partial<DataContextValue>;
+}) => {
   const [farms, setFarms] = useState<FarmData[] | null>([farm("A"), farm("B")]);
   const [results, setResults] = useState<ValidateFarmsResponse | null>(BEFORE);
   return (
@@ -112,6 +119,7 @@ const Harness = ({ withAnalysis = false }: { withAnalysis?: boolean }) => {
             ? [makeMapResults(1, { A: 0, B: 0 })]
             : null,
           setTerritorialAnalysisResults,
+          ...overrides,
         })}
       >
         <PolygonsValidationUploadDataPageContent />
@@ -121,11 +129,14 @@ const Harness = ({ withAnalysis = false }: { withAnalysis?: boolean }) => {
   );
 };
 
-const renderPage = async (withAnalysis = false) => {
+const renderPage = async (
+  withAnalysis = false,
+  overrides: Partial<DataContextValue> = {}
+) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <Harness withAnalysis={withAnalysis} />
+      <Harness withAnalysis={withAnalysis} overrides={overrides} />
     </I18nextProvider>
   );
 };
@@ -204,6 +215,33 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(setReportGenerationParams).toHaveBeenCalledWith(
       expect.objectContaining({ seeded: false, selectedFarms: [] })
     );
+  });
+
+  it("parses against the chosen report and records it with the farms", async () => {
+    vi.mocked(validatePolygons).mockResolvedValue(AFTER);
+    const setFarmsReportId = vi.fn();
+    await renderPage(false, {
+      uploadReports: [
+        makeReport(defaultUploadFields),
+        makeReport(defaultUploadFields, {
+          id: "organico",
+          builtin: false,
+          name: { es: "Orgánico", en: "Organic" },
+        }),
+      ],
+      selectedReportId: "organico",
+      setFarmsReportId,
+    });
+
+    await upload();
+
+    expect(generateFarmsData).toHaveBeenCalledWith(
+      expect.anything(),
+      "es",
+      expect.anything(),
+      "organico"
+    );
+    expect(setFarmsReportId).toHaveBeenCalledWith("organico");
   });
 
   it("asks before validating again over an analysis, and does so on confirm", async () => {
