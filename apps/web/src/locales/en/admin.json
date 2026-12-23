@@ -269,13 +269,12 @@
     }
   },
   "fields": {
-    "title": "Fields",
-    "subtitle": "Choose which columns your country's farm upload asks for, in what order, which are required and which appear in the report. You can add fields of your own.",
+    "subtitle": "Choose which columns this report asks for, in which order, which are required and which are printed in the PDF. Custom fields are shared by your country's reports.",
     "openTabsNote": "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded.",
     "new": "New field",
     "loadError": "The fields couldn't be loaded.",
     "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
-    "capReached": "You've reached the limit of {{max}} custom fields, counting disabled ones.",
+    "capReached": "You reached the limit of {{max}} custom fields, counting those of every report.",
     "legend": {
       "label": "Field kinds",
       "core": "Fixed: it's always in the template; you can only change its position.",
@@ -292,7 +291,7 @@
       "custom_fields_cap": "You've reached the limit of {{max}} custom fields, counting disabled ones."
     },
     "row": {
-      "disabled": "Not active",
+      "disabled": "Not in this report",
       "kind": {
         "core": "Fixed",
         "builtin": "Suggested",
@@ -301,23 +300,24 @@
       "key": "Key: {{key}}",
       "alwaysEnabled": "Always enabled",
       "optional": "Optional",
-      "enabled": "Enabled",
+      "enabled": "In this report",
       "required": "Required",
-      "inReport": "In report",
-      "enabledLabel": "Enable the field {{name}}",
+      "inReport": "In the PDF",
+      "enabledLabel": "Include the field {{name}} in this report",
       "requiredLabel": "Make the field {{name}} required",
-      "inReportLabel": "Include the field {{name}} in the report",
+      "inReportLabel": "Print the field {{name}} in the PDF",
       "moveUp": "Move {{name}} up",
       "moveDown": "Move {{name}} down"
     },
     "locks": {
       "core": "This field is fixed: you can only change its position.",
-      "enableFirst": "Enable the field to change this.",
+      "enableFirst": "Include the field in the report to change this.",
       "fixedName": "Its name is fixed: it can't be edited.",
-      "startDateFirst": "Enable the production date first.",
+      "startDateFirst": "Include the production date first.",
       "startDateRequired": "Make the production date required first.",
       "endDateRequired": "Make the production end date optional first.",
-      "file": "The fields file can't be written."
+      "file": "The fields file can't be written.",
+      "eudrMinimum": "The EUDR report always asks for this data."
     },
     "types": {
       "text": {
@@ -367,10 +367,13 @@
     "moveError": "The field couldn't be moved.",
     "delete": {
       "title": "Delete the field {{name}}?",
-      "description": "The template, the upload, the report and the exports stop asking for and showing it. Its key {{key}} stays reserved: no new field can use it again. This can't be undone."
+      "description": "It is deleted from the country: the template, the upload, the PDF and the exports of every report stop asking for and showing it. Its key {{key}} stays reserved: no new field reuses it. This can't be undone.",
+      "alsoIn": "It is also removed from: {{reports}}."
     },
     "deletedDone": "You deleted the field {{name}}.",
-    "deleteError": "The field couldn't be deleted."
+    "deleteError": "The field couldn't be deleted.",
+    "back": "Reports",
+    "notFound": "This report doesn't exist in your country."
   },
   "form": {
     "createTitle": "New layer",

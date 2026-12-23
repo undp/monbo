@@ -38,6 +38,8 @@ const EXAMPLE_MAX = 100;
 const TYPES: CustomFieldType[] = ["text", "number", "date", "link"];
 
 interface Props {
+  /** The report the field is created in or edited for. */
+  reportId: string;
   /** The field to edit, or null to create one. */
   field: UploadField | null;
   /** The country's fields: a refusal names the other field by its label. */
@@ -88,7 +90,13 @@ const validate = (form: FormState, creating: boolean, parts: ReturnType<typeof e
 };
 
 /** Creates a custom field, or edits a field's labels and example. */
-export const FieldFormDialog: React.FC<Props> = ({ field, fields, onClose, onSaved }) => {
+export const FieldFormDialog: React.FC<Props> = ({
+  reportId,
+  field,
+  fields,
+  onClose,
+  onSaved,
+}) => {
   const { t, i18n } = useTranslation();
   const { withToken } = useContext(AdminSessionContext);
   const creating = field === null;
@@ -121,7 +129,7 @@ export const FieldFormDialog: React.FC<Props> = ({ field, fields, onClose, onSav
           type: form.type,
           ...(example && { example }),
         };
-        const created = await withToken((token) => createAdminField(token, body));
+        const created = await withToken((token) => createAdminField(token, reportId, body));
         onSaved(created, true);
       } else {
         const labelChanged = label.es !== field.label.es || label.en !== field.label.en;
@@ -134,7 +142,7 @@ export const FieldFormDialog: React.FC<Props> = ({ field, fields, onClose, onSav
           onClose();
           return;
         }
-        const updated = await withToken((token) => updateAdminField(token, field.id, body));
+        const updated = await withToken((token) => updateAdminField(token, reportId, field.id, body));
         onSaved(updated, false);
       }
     } catch (e) {

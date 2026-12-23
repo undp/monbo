@@ -17,12 +17,17 @@ const FIXED_NAME_LOCK = "admin:fields:locks:fixedName";
 const START_DATE_FIRST_LOCK = "admin:fields:locks:startDateFirst";
 const START_DATE_REQUIRED_LOCK = "admin:fields:locks:startDateRequired";
 const END_DATE_REQUIRED_LOCK = "admin:fields:locks:endDateRequired";
+const EUDR_MINIMUM_LOCK = "admin:fields:locks:eudrMinimum";
+// Mirrors the API's EUDR_MINIMUM: the API refuses a write that relaxes it, this only
+// shows the switches as locked.
+const EUDR_MINIMUM_IDS = ["productionDate", "production", "cropType"];
 const PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"];
 
 export const fieldLocks = (
   field: UploadField,
   editable: boolean,
-  fields: readonly UploadField[]
+  fields: readonly UploadField[],
+  builtinReport: boolean
 ): FieldLocks => {
   if (!editable) {
     return {
@@ -40,6 +45,16 @@ export const fieldLocks = (
       required: CORE_LOCK,
       inReport: CORE_LOCK,
       edit: CORE_LOCK,
+      delete: null,
+      move: null,
+    };
+  }
+  if (builtinReport && EUDR_MINIMUM_IDS.includes(field.id)) {
+    return {
+      enabled: EUDR_MINIMUM_LOCK,
+      required: EUDR_MINIMUM_LOCK,
+      inReport: EUDR_MINIMUM_LOCK,
+      edit: FIXED_NAME_LOCK,
       delete: null,
       move: null,
     };

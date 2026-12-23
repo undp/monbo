@@ -8,8 +8,30 @@ const field = (id: string) => defaults.find((f) => f.id === id) as UploadField;
 const PRODUCTION_FIELDS = ["productionDate", "productionDateEnd", "production", "cropType"];
 
 describe("fieldLocks", () => {
+  it("locks the EUDR minimum in the built-in report, with the EUDR reason", () => {
+    for (const id of ["productionDate", "production", "cropType"]) {
+      const locks = fieldLocks(field(id), true, defaults, true);
+      expect([locks.enabled, locks.required, locks.inReport]).toEqual([
+        "admin:fields:locks:eudrMinimum",
+        "admin:fields:locks:eudrMinimum",
+        "admin:fields:locks:eudrMinimum",
+      ]);
+      expect(locks.edit).toBe("admin:fields:locks:fixedName");
+    }
+    const end = fieldLocks(field("productionDateEnd"), true, defaults, true);
+    expect([end.enabled, end.required, end.inReport]).toEqual([null, null, null]);
+    expect(fieldLocks(field("association"), true, defaults, true).enabled).toBeNull();
+  });
+
+  it("leaves the same fields free in another report", () => {
+    for (const id of ["productionDate", "production", "cropType"]) {
+      const locks = fieldLocks(field(id), true, defaults, false);
+      expect([locks.enabled, locks.required, locks.inReport]).toEqual([null, null, null]);
+    }
+  });
+
   it("locks every switch and the edit of a core field, with the core reason", () => {
-    const locks = fieldLocks(field("producer"), true, defaults);
+    const locks = fieldLocks(field("producer"), true, defaults, false);
     for (const key of ["enabled", "required", "inReport", "edit"] as const) {
       expect(locks[key]).toBe("admin:fields:locks:core");
     }
@@ -17,14 +39,14 @@ describe("fieldLocks", () => {
   });
 
   it("locks required and report of a disabled field, not its enable switch", () => {
-    const locks = fieldLocks({ ...field("association"), enabled: false }, true, defaults);
+    const locks = fieldLocks({ ...field("association"), enabled: false }, true, defaults, false);
     expect(locks.required).toBe("admin:fields:locks:enableFirst");
     expect(locks.inReport).toBe("admin:fields:locks:enableFirst");
     expect(locks.enabled).toBeNull();
   });
 
   it("leaves an enabled builtin and a custom field free", () => {
-    expect(fieldLocks(field("association"), true, defaults)).toEqual({
+    expect(fieldLocks(field("association"), true, defaults, false)).toEqual({
       enabled: null,
       required: null,
       inReport: null,
@@ -32,19 +54,19 @@ describe("fieldLocks", () => {
       delete: null,
       move: null,
     });
-    expect(fieldLocks(makeCustomField(), true, defaults).edit).toBeNull();
+    expect(fieldLocks(makeCustomField(), true, defaults, false).edit).toBeNull();
   });
 
   it("turns the delete off only when the file can't be written", () => {
-    expect(fieldLocks(makeCustomField(), true, defaults).delete).toBeNull();
+    expect(fieldLocks(makeCustomField(), true, defaults, false).delete).toBeNull();
     for (const f of [field("producer"), field("association"), makeCustomField()]) {
-      expect(fieldLocks(f, false, defaults).delete).toBe("admin:fields:locks:file");
+      expect(fieldLocks(f, false, defaults, false).delete).toBe("admin:fields:locks:file");
     }
   });
 
   it("locks the name of the production fields", () => {
     for (const id of PRODUCTION_FIELDS) {
-      const locks = fieldLocks(field(id), true, defaults);
+      const locks = fieldLocks(field(id), true, defaults, false);
       expect(locks.edit).toBe("admin:fields:locks:fixedName");
       expect([locks.enabled, locks.required, locks.inReport]).toEqual([null, null, null]);
     }
@@ -52,40 +74,40 @@ describe("fieldLocks", () => {
 
   it("locks the end date's enable switch while the start date is off", () => {
     const startOff = defaults.map((f) => (f.id === "productionDate" ? { ...f, enabled: false } : f));
-    expect(fieldLocks(field("productionDateEnd"), true, startOff).enabled).toBe(
+    expect(fieldLocks(field("productionDateEnd"), true, startOff, false).enabled).toBe(
       "admin:fields:locks:startDateFirst"
     );
-    expect(fieldLocks(field("productionDateEnd"), true, defaults).enabled).toBeNull();
-    expect(fieldLocks(field("production"), true, startOff).enabled).toBeNull();
+    expect(fieldLocks(field("productionDateEnd"), true, defaults, false).enabled).toBeNull();
+    expect(fieldLocks(field("production"), true, startOff, false).enabled).toBeNull();
   });
 
   it("locks the end date's required switch while the start date is optional", () => {
     const startOptional = defaults.map((f) =>
       f.id === "productionDate" ? { ...f, required: false } : f
     );
-    expect(fieldLocks(field("productionDateEnd"), true, startOptional).required).toBe(
+    expect(fieldLocks(field("productionDateEnd"), true, startOptional, false).required).toBe(
       "admin:fields:locks:startDateRequired"
     );
-    expect(fieldLocks(field("productionDateEnd"), true, defaults).required).toBeNull();
+    expect(fieldLocks(field("productionDateEnd"), true, defaults, false).required).toBeNull();
   });
 
   it("locks the start date's required switch while the end date is required", () => {
     const endRequired = defaults.map((f) =>
       f.id === "productionDateEnd" ? { ...f, required: true } : f
     );
-    expect(fieldLocks(field("productionDate"), true, endRequired).required).toBe(
+    expect(fieldLocks(field("productionDate"), true, endRequired, false).required).toBe(
       "admin:fields:locks:endDateRequired"
     );
-    expect(fieldLocks(field("productionDate"), true, defaults).required).toBeNull();
-    expect(fieldLocks(field("production"), true, endRequired).required).toBeNull();
+    expect(fieldLocks(field("productionDate"), true, defaults, false).required).toBeNull();
+    expect(fieldLocks(field("production"), true, endRequired, false).required).toBeNull();
   });
 
   it("treats documents as a core field", () => {
-    expect(fieldLocks(field("documents"), true, defaults).edit).toBe("admin:fields:locks:core");
+    expect(fieldLocks(field("documents"), true, defaults, false).edit).toBe("admin:fields:locks:core");
   });
 
   it("locks everything, the move included, when the file can't be written", () => {
-    const locks = fieldLocks(makeCustomField(), false, defaults);
+    const locks = fieldLocks(makeCustomField(), false, defaults, false);
     expect(Object.values(locks).every((lock) => lock === "admin:fields:locks:file")).toBe(true);
   });
 });

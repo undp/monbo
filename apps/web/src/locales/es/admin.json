@@ -269,13 +269,12 @@
     }
   },
   "fields": {
-    "title": "Campos",
-    "subtitle": "Elige qué columnas pide la carga de parcelas de tu país, en qué orden, cuáles son obligatorias y cuáles salen en el reporte. Puedes sumar campos propios.",
+    "subtitle": "Elige qué columnas pide este informe, en qué orden, cuáles son obligatorias y cuáles salen en el PDF. Los campos propios se comparten entre los informes de tu país.",
     "openTabsNote": "Los cambios se aplican a quien abra o recargue Monbo. Una página ya abierta sigue con los campos anteriores hasta recargarla.",
     "new": "Nuevo campo",
     "loadError": "No se pudieron cargar los campos.",
     "invalid": "El archivo de campos de tu país no se puede leer o tiene errores, así que no puedes crear, editar, mover, activar ni eliminar campos. Pide al equipo de operaciones que lo corrija en el share:",
-    "capReached": "Llegaste al límite de {{max}} campos propios, contando los desactivados.",
+    "capReached": "Llegaste al límite de {{max}} campos propios, contando los de todos los informes.",
     "legend": {
       "label": "Tipos de campo",
       "core": "Fijo: siempre está en la plantilla; sólo puedes cambiar su posición.",
@@ -292,7 +291,7 @@
       "custom_fields_cap": "Llegaste al límite de {{max}} campos propios, contando los desactivados."
     },
     "row": {
-      "disabled": "No activo",
+      "disabled": "No está en este informe",
       "kind": {
         "core": "Fijo",
         "builtin": "Sugerido",
@@ -301,23 +300,24 @@
       "key": "Clave: {{key}}",
       "alwaysEnabled": "Siempre activo",
       "optional": "Opcional",
-      "enabled": "Activo",
+      "enabled": "En este informe",
       "required": "Obligatorio",
-      "inReport": "En el reporte",
-      "enabledLabel": "Activar el campo {{name}}",
+      "inReport": "Sale en el PDF",
+      "enabledLabel": "Incluir el campo {{name}} en este informe",
       "requiredLabel": "Hacer obligatorio el campo {{name}}",
-      "inReportLabel": "Incluir el campo {{name}} en el reporte",
+      "inReportLabel": "Mostrar el campo {{name}} en el PDF",
       "moveUp": "Subir {{name}}",
       "moveDown": "Bajar {{name}}"
     },
     "locks": {
       "core": "Este campo es fijo: sólo puedes cambiar su posición.",
-      "enableFirst": "Activa el campo para cambiar esto.",
+      "enableFirst": "Incluye el campo en el informe para cambiar esto.",
       "fixedName": "Su nombre es fijo: no se puede editar.",
-      "startDateFirst": "Activa primero la fecha de producción.",
+      "startDateFirst": "Incluye primero la fecha de producción.",
       "startDateRequired": "Haz obligatoria primero la fecha de producción.",
       "endDateRequired": "Haz opcional primero la fecha de fin de producción.",
-      "file": "El archivo de campos no se puede escribir."
+      "file": "El archivo de campos no se puede escribir.",
+      "eudrMinimum": "El informe EUDR siempre pide este dato."
     },
     "types": {
       "text": {
@@ -367,10 +367,13 @@
     "moveError": "No se pudo mover el campo.",
     "delete": {
       "title": "¿Eliminar el campo {{name}}?",
-      "description": "La plantilla, la carga, el informe y los exports dejan de pedirlo y mostrarlo. Su clave {{key}} queda reservada: ningún campo nuevo la vuelve a usar. No se puede deshacer."
+      "description": "Se elimina del país: la plantilla, la carga, el PDF y los exports de todos los informes dejan de pedirlo y mostrarlo. Su clave {{key}} queda reservada: ningún campo nuevo la vuelve a usar. No se puede deshacer.",
+      "alsoIn": "También se quita de: {{reports}}."
     },
     "deletedDone": "Eliminaste el campo {{name}}.",
-    "deleteError": "No se pudo eliminar el campo."
+    "deleteError": "No se pudo eliminar el campo.",
+    "back": "Informes",
+    "notFound": "Este informe no existe en tu país."
   },
   "form": {
     "createTitle": "Nueva capa",
