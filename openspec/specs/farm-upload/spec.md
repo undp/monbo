@@ -322,9 +322,9 @@ Each feature of a geo file SHALL be a farm. Without an Excel joined to it, each 
 
 An enabled custom field SHALL be read from the attribute named as its `key` or as its Spanish or English label. Names SHALL be matched ignoring case, surrounding spaces and repeated inner spaces. A fixed name SHALL win over a label or a custom key: an attribute named as a fixed name SHALL never be read as a custom field. When several accepted names of the same data are present, the first one with a value SHALL win.
 
-The mandatory data SHALL be producer name, production date, production quantity and unit, and crop type, plus each builtin or custom field whose `required` is true; for `documents`, at least one document link. A disabled builtin field SHALL not be read nor required, and a disabled custom field SHALL be ignored. A feature that lacks mandatory data SHALL name the missing attribute; a custom value SHALL be checked as the Excel reader checks it (see "The Excel reader follows the country's fields"), and an invalid one SHALL be an error of its feature that names the field's label and the value. A custom field's value SHALL go to the farm's `attributes` under its `key`; a farm without custom values SHALL have no `attributes`. A number written in a geo file as plain decimals (`1200.5`) SHALL be read as that number in any page language.
+The mandatory data SHALL be the producer name, plus each builtin or custom field whose `required` is true (`productionDate`, `productionDateEnd`, the quantity and the unit of `production`, `cropType`, `region`, `association`, a custom field). A production quantity without its unit SHALL lack the unit, and a production end date without a start date SHALL lack the production date, even when those fields aren't required. A disabled builtin field SHALL not be read nor required, and a disabled custom field SHALL be ignored. A feature that lacks mandatory data SHALL name the missing attribute; a custom value SHALL be checked as the Excel reader checks it (see "The Excel reader follows the country's fields"), and an invalid one SHALL be an error of its feature that names the field's label and the value. A custom field's value SHALL go to the farm's `attributes` under its `key`; a farm without custom values SHALL have no `attributes`. A number written in a geo file as plain decimals (`1200.5`) SHALL be read as that number in any page language.
 
-The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names of the selected country's fields: each enabled field with its name in the page's language, its GeoJSON / KML / KMZ name and its Shapefile name, the mandatory ones marked; a disabled builtin field SHALL not be listed. Without the country's fields (still loading or failed), the core and builtin data SHALL be read as with the default configuration.
+The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names of the selected country's fields: each enabled field with its name in the page's language, its GeoJSON / KML / KMZ name and its Shapefile name, the mandatory ones marked; a disabled builtin field SHALL not be listed. Without the country's fields (still loading or failed), the core and builtin data SHALL be read and required as with the default configuration (producer name, production date, production quantity and unit, and crop type mandatory).
 
 With the default configuration, a geo file SHALL be read exactly as before per-country fields.
 
@@ -380,8 +380,13 @@ With the default configuration, a geo file SHALL be read exactly as before per-c
 
 #### Scenario: Documents in a geo file
 
-- **WHEN** CO requires `documents` and a GeoJSON's first feature has `documentUrl1` `https://example.org/a.pdf` while the second has no document
-- **THEN** the first farm has that document and the second is missing the document link
+- **WHEN** a GeoJSON's first feature has `documentUrl1` `https://example.org/a.pdf` while the second has no document
+- **THEN** the first farm has that document, and the second is read without documents and without a missing attribute
+
+#### Scenario: A country without production data
+
+- **WHEN** CO disables `production`, `productionDate` and `cropType`, and the user drops a Shapefile whose features only have `PRODUCTOR`
+- **THEN** all its farms are added without missing data, and the help panel lists neither `FECHA_PROD`, `CANTIDAD`, `UNIDAD` nor `CULTIVO`
 
 #### Scenario: The help panel follows the country
 
@@ -666,10 +671,10 @@ and a button of the flow's standard size.
 
 The upload template SHALL be generated in the browser from a country's upload fields (`GET /fields`), a language and a variant: method 1's, with the coordinate columns, or method 3's, without them.
 
-- Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always producer, production date, production quantity and unit, and crop type; the three coordinate columns in method 1's template; the ID in method 3's; a builtin or custom field whose `required` is true; for a required `documents`, the first document link.
+- Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always the producer; the three coordinate columns in method 1's template; the ID in method 3's; and the column of each builtin or custom field whose `required` is true (both columns of a required `production`). The document columns SHALL never be marked.
 - Row 2 SHALL hold one header per column of each enabled field, in the order of the fields: the field's label in the language for a single-column field, and the fixed header of each column for production, coordinates and documents. The Spanish header of the coordinates column SHALL be "Coordenadas parcela".
 - Row 3 SHALL hold an example: the fixed one for the core and builtin columns, and for a custom field its example in the language, or else a hint for its type (`dd/mm/aaaa` or `dd/mm/yyyy` for a date).
-- A disabled field SHALL have no column.
+- A disabled field SHALL have no column; a disabled `production` has neither the quantity nor the unit column, and a disabled `productionDate` has no end-date column either.
 - The date columns, a custom date field's included, SHALL be formatted as text from row 3 down, so a typed date stays as written.
 
 The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
@@ -683,6 +688,16 @@ The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-uploa
 
 - **WHEN** CO's fields have `region` disabled
 - **THEN** neither of CO's templates has a "Región" column
+
+#### Scenario: Optional and disabled production fields
+
+- **WHEN** CO's fields have `cropType` enabled and not required, and `production` and `productionDate` disabled
+- **THEN** CO's Spanish method 1 template has a "Tipo de cultivo" column with no mark in row 1, and no "Fecha producción", "Fecha fin producción", "Cantidad producción" or "Unidad cantidad producción" column
+
+#### Scenario: The documents are never marked
+
+- **WHEN** any country's template is generated
+- **THEN** no document column is marked "OBLIGATORIO"
 
 #### Scenario: A renamed builtin
 
@@ -728,7 +743,8 @@ Methods 1 and 3 SHALL download the selected country's generated template (method
 The Excel reader of methods 1 and 3 SHALL take the selected country's upload fields:
 
 - a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by their legacy names (the Spanish "coordenadas finca" of the coordinates column, printed by the templates before "Coordenadas parcela"), by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed or legacy name SHALL win over a label;
-- the required columns SHALL be producer, crop type, production quantity and unit, and production date; the three coordinate columns in method 1 and the ID in method 3; plus each builtin or custom field whose `required` is true, and for `documents` at least one document link;
+- the required columns SHALL be the producer; the three coordinate columns in method 1 and the ID in method 3; plus the columns of each builtin or custom field whose `required` is true (`productionDate`, `productionDateEnd`, both columns of `production`, `cropType`, `region`, `association`, a custom field). Without the country's fields (still loading or failed), they SHALL be the default configuration's: producer, production date, production quantity and unit, and crop type, plus the coordinates or the ID;
+- in a row, a production quantity without its unit SHALL be an error of the row that names the unit column as missing, and a production end date without a start date SHALL name the production date column as missing, even when those fields aren't required; a unit without a quantity SHALL NOT be an error;
 - a custom field's values SHALL go to the row's `attributes` under its `key`, and SHALL be left out when empty; a row without custom values SHALL have no `attributes`;
 - a column of a disabled field, or of no known field, SHALL be ignored;
 - the header row SHALL be read over the whole width of the sheet.
@@ -788,6 +804,21 @@ With the default configuration, a file SHALL be read exactly as before per-count
 
 - **WHEN** CO disables `region` and the Excel has a "Región" column
 - **THEN** its farms have no region
+
+#### Scenario: An Excel from the default template under a country without production
+
+- **WHEN** CO disables `production`, `productionDate` and `cropType`, and the user drops an Excel filled from the default template, with every production column filled in
+- **THEN** its farms are read without errors and are sent without production date, quantity, unit and crop type
+
+#### Scenario: Optional production data left empty
+
+- **WHEN** CO keeps `production` and `cropType` enabled and not required, and row 5 leaves the quantity, the unit and the crop type empty
+- **THEN** row 5 has no error
+
+#### Scenario: A quantity without its unit
+
+- **WHEN** CO keeps `production` enabled and not required, and row 6 has the quantity "12" and no unit
+- **THEN** row 6 has an error saying the unit column's data is missing in row 6
 
 #### Scenario: A custom number in the wrong format
 
@@ -910,7 +941,7 @@ A country without places of its own SHALL get Costa Rica's farms and regions. Co
 
 The Excel reader SHALL read the headers from row 2 and SHALL NOT read row 3, by its position, whether it is empty, holds the template's example or holds anything else. Every row from row 4 down that isn't empty SHALL be read as a farm, and every message about a farm SHALL name the row it is on in the file, empty rows above it included.
 
-When row 3 looks like a farm, that is, its production date cell is a valid date (the template's example never is), reading the file SHALL show a warning that says row 3 is the example row, isn't read, and that a farm on it must move to row 4 or below. The warning SHALL NOT block the file. This SHALL hold for the Excel with coordinates and for the Excel joined to a geo file.
+When row 3 looks like a farm, reading the file SHALL show a warning that says row 3 is the example row, isn't read, and that a farm on it must move to row 4 or below. Row 3 looks like a farm when its production date cell is a valid date (the template's example never is), or, in a file without a production date column, when its ID cell is filled and is none of the templates' ID examples in Spanish or English, of either method (compared ignoring case, surrounding spaces and repeated inner spaces or line breaks). The warning SHALL NOT block the file. This SHALL hold for the Excel with coordinates and for the Excel joined to a geo file.
 
 #### Scenario: A blank example row
 
@@ -925,6 +956,16 @@ When row 3 looks like a farm, that is, its production date cell is a valid date 
 #### Scenario: The template's example
 
 - **WHEN** the user drops an Excel whose row 3 is the template's example
+- **THEN** no warning about row 3 is shown
+
+#### Scenario: A farm on row 3 without a production date column
+
+- **WHEN** CO disables `productionDate`, and the user drops CO's Excel whose example row was deleted, so the farm "QA-1" is on row 3
+- **THEN** the warning about row 3 is shown
+
+#### Scenario: The example row without a production date column
+
+- **WHEN** CO disables `productionDate` and the user drops CO's template, filled from row 4, with row 3 untouched
 - **THEN** no warning about row 3 is shown
 
 ### Requirement: A repeated ID inside one file is marked on its rows

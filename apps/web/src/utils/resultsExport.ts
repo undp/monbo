@@ -16,13 +16,13 @@ import { formatOverlapPercentage } from "./numbers";
 import { layerResultColumns } from "./layerCategories";
 import { commentOf, type ResultComments } from "./resultComments";
 import {
+  mandatoryColumns,
   SheetData,
   TEMPLATE_COLUMNS,
   TemplateColumn,
 } from "./excel";
 import {
   TemplateColumnSpec,
-  mandatoryCoreColumns,
   templateColumns,
 } from "./uploadTemplate";
 import { getFarmGeoJsonGeometry } from "./geojson";
@@ -70,7 +70,7 @@ export const exportColumns = (
 ): TemplateColumnSpec[] => {
   const lang = language === "en" ? "en" : "es";
   if (fields) return templateColumns(fields, "coordinates", t, lang);
-  const mandatory = mandatoryCoreColumns("coordinates");
+  const mandatory = new Set(mandatoryColumns(null, "coordinates"));
   return TEMPLATE_COLUMNS.map((column) => ({
     key: column,
     header: t(`common:uploadTemplate:columns:${column}`, { lng: lang }),

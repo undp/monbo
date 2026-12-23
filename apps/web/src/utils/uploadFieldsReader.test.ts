@@ -299,13 +299,132 @@ describe("a required builtin field", () => {
     expect(errorMessages).toEqual(["Falta dato obligatorio (Asociación) en la fila 4"]);
   });
 
-  it("needs a document link when documents are required", async () => {
+  it("never needs a document link, which is always optional", async () => {
     const documents = fieldsWith([], { documents: { required: true } });
 
     const { errorMessages } = await read(sheetFile(HEADERS.es, [farm("F1")]), documents);
 
+    expect(errorMessages).toEqual([]);
+  });
+});
+
+describe("the production fields", () => {
+  const NO_PRODUCTION = {
+    productionDate: { enabled: false, required: false },
+    productionDateEnd: { enabled: false, required: false },
+    production: { enabled: false, required: false },
+    cropType: { enabled: false, required: false },
+  };
+  const OPTIONAL = {
+    productionDate: { required: false },
+    production: { required: false },
+    cropType: { required: false },
+  };
+  const emptyProduction = (id: string) => {
+    const row = farm(id);
+    row[2] = null;
+    row[4] = null;
+    row[5] = null;
+    row[11] = null;
+    return row;
+  };
+
+  it("reads an Excel from the default template under a country without production", async () => {
+    const { errorMessages, data } = await read(
+      sheetFile(HEADERS.es, [farm("F1")]),
+      fieldsWith([], NO_PRODUCTION)
+    );
+
+    expect(errorMessages).toEqual([]);
+    expect(data[0]).not.toHaveProperty("productionDate");
+    expect(data[0]).not.toHaveProperty("productionQuantity");
+    expect(data[0]).not.toHaveProperty("productionQuantityUnit");
+    expect(data[0]).not.toHaveProperty("cropType");
+  });
+
+  it("reads an Excel without the production columns under a country without production", async () => {
+    const keep = (_: unknown, index: number) => ![2, 3, 4, 5, 11].includes(index);
+    const { errorMessages, fileErrors } = await read(
+      sheetFile(HEADERS.es.filter(keep), [farm("F1").filter(keep)]),
+      fieldsWith([], NO_PRODUCTION)
+    );
+
+    expect(fileErrors).toEqual([]);
+    expect(errorMessages).toEqual([]);
+  });
+
+  it("asks for the production columns when the country requires them", async () => {
+    const keep = (_: unknown, index: number) => ![4, 5].includes(index);
+
+    const { fileErrors } = await read(
+      sheetFile(HEADERS.es.filter(keep), [farm("F1").filter(keep)]),
+      fieldsWith()
+    );
+
+    expect(fileErrors).toHaveLength(2);
+  });
+
+  it("leaves optional production data empty without an error", async () => {
+    const { errorMessages } = await read(
+      sheetFile(HEADERS.es, [farm("F1"), farm("F2"), emptyProduction("F3")]),
+      fieldsWith([], OPTIONAL)
+    );
+
+    expect(errorMessages).toEqual([]);
+  });
+
+  it("asks for a quantity's unit even when production is optional", async () => {
+    const noUnit = farm("F3");
+    noUnit[4] = 12;
+    noUnit[5] = null;
+
+    const { errorMessages } = await read(
+      sheetFile(HEADERS.es, [farm("F1"), farm("F2"), noUnit]),
+      fieldsWith([], OPTIONAL)
+    );
+
     expect(errorMessages).toEqual([
-      "Falta dato obligatorio (Enlace documento 1) en la fila 4",
+      "Falta dato obligatorio (unidad cantidad producción) en la fila 6",
+    ]);
+  });
+
+  it("asks for the start date of an end date even when the date is optional", async () => {
+    const noStart = farm("F1");
+    noStart[2] = null;
+    noStart[3] = new Date(2025, 0, 10);
+
+    const { errorMessages } = await read(
+      sheetFile(HEADERS.es, [noStart]),
+      fieldsWith([], OPTIONAL)
+    );
+
+    expect(errorMessages).toEqual([
+      "Falta dato obligatorio (fecha producción) en la fila 4",
+    ]);
+  });
+
+  it("accepts a unit without a quantity", async () => {
+    const unitOnly = farm("F1");
+    unitOnly[4] = null;
+
+    const { errorMessages } = await read(
+      sheetFile(HEADERS.es, [unitOnly]),
+      fieldsWith([], OPTIONAL)
+    );
+
+    expect(errorMessages).toEqual([]);
+  });
+
+  it("names a required quantity once when its unit is missing too", async () => {
+    const empty = emptyProduction("F1");
+
+    const { errorMessages } = await read(sheetFile(HEADERS.es, [empty]), fieldsWith());
+
+    expect(errorMessages).toEqual([
+      "Falta dato obligatorio (fecha producción) en la fila 4",
+      "Falta dato obligatorio (cantidad producción) en la fila 4",
+      "Falta dato obligatorio (unidad cantidad producción) en la fila 4",
+      "Falta dato obligatorio (tipo de cultivo) en la fila 4",
     ]);
   });
 });
@@ -429,9 +548,41 @@ describe("mandatoryColumns", () => {
     });
 
     expect(mandatoryColumns(fields, "coordinates")).toEqual(
-      expect.arrayContaining(["region", "documentUrl1", "attr:rfa"])
+      expect.arrayContaining(["region", "attr:rfa"])
     );
     expect(mandatoryColumns(fields, "coordinates")).not.toContain("association");
+    expect(mandatoryColumns(fields, "coordinates")).not.toContain("documentUrl1");
+  });
+
+  it("has no production column when production is optional", () => {
+    const columns = mandatoryColumns(
+      fieldsWith([], {
+        production: { required: false },
+        productionDate: { required: false },
+      }),
+      "coordinates"
+    );
+
+    expect(columns).not.toContain("productionQuantity");
+    expect(columns).not.toContain("productionQuantityUnit");
+    expect(columns).not.toContain("productionDate");
+    expect(columns).toContain("cropType");
+  });
+
+  it("has both production columns when production is required", () => {
+    expect(mandatoryColumns(fieldsWith(), "coordinates")).toEqual(
+      expect.arrayContaining(["productionQuantity", "productionQuantityUnit"])
+    );
+  });
+
+  it("has no crop type when it is disabled", () => {
+    const columns = mandatoryColumns(
+      fieldsWith([], { cropType: { enabled: false, required: false } }),
+      "geo"
+    );
+
+    expect(columns).not.toContain("cropType");
+    expect(columns).toContain("id");
   });
 });
 

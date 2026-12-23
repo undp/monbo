@@ -1099,19 +1099,16 @@ describe("ManualFarmModal with the country's fields", () => {
     expect(screen.getByText(/Escribe los decimales con coma/)).toBeTruthy();
   });
 
-  it("asks for a document when documents are required", async () => {
+  it("never asks for a document, even when a field says required", async () => {
     const fields = defaultUploadFields.map((f) =>
       f.id === "documents" ? { ...f, required: true } : f
     ) as UploadField[];
     const { onSave } = await renderModal({}, fields);
     drawSquare();
     fillMandatoryFields();
-    expect(footerStatus().textContent).toContain("Documentos");
+    expect(footerStatus().textContent).not.toContain("Documentos");
     fireEvent.click(addButton());
-    expect(onSave).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Agrega al menos un documento con su enlace")
-    ).toBeTruthy();
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
   it("keeps a listed farm's custom values when it is saved", async () => {

@@ -10,6 +10,7 @@ import type { UploadField } from "@/interfaces/UploadField";
 import { getHeaderKey, TEMPLATE_COLUMNS } from "./excel";
 import {
   buildUploadTemplate,
+  mandatoryCoreColumns,
   templateColumns,
   TEMPLATE_LAST_ROW,
   uploadTemplateFileName,
@@ -85,6 +86,15 @@ const staticRows = (locale: TestLocale, variant: TemplateVariant, width: number)
       )
     );
 };
+
+describe("mandatoryCoreColumns", () => {
+  it("is the producer and the coordinates, or the ID without them, and no production field", () => {
+    expect([...mandatoryCoreColumns("coordinates")].sort()).toEqual(
+      ["coordinatesFormat", "farmCoordinates", "geometryType", "producerName"].sort()
+    );
+    expect([...mandatoryCoreColumns("geo")].sort()).toEqual(["id", "producerName"]);
+  });
+});
 
 describe.each(LOCALES)("the %s generated upload template", (locale) => {
   it.each(VARIANTS)(
@@ -179,7 +189,7 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     expect(headers[at]).toBe(locale === "es" ? "Cooperativa" : "Co-op");
   });
 
-  it("marks only the first document link of a required documents field", async () => {
+  it("never marks the document columns, even when a field says required", async () => {
     const required = fields.map((field) =>
       field.id === "documents" ? { ...field, required: true } : field
     ) as UploadField[];
@@ -187,9 +197,58 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     const marked = columns
       .filter((_, idx) => mandatory[idx] === MARK[locale])
       .map((column) => column.key);
-    expect(marked).toContain("documentUrl1");
-    expect(marked).not.toContain("documentName1");
-    expect(marked).not.toContain("documentUrl2");
+    expect(marked.filter((key) => key.startsWith("document"))).toEqual([]);
+  });
+
+  it.each(VARIANTS)(
+    "marks the production fields from their flags and drops a disabled one (%s)",
+    async (variant) => {
+      const change = (id: string, patch: Record<string, unknown>) => (field: UploadField) =>
+        field.id === id ? ({ ...field, ...patch } as UploadField) : field;
+      const optional = fields
+        .map(change("productionDate", { required: false }))
+        .map(change("production", { required: false }))
+        .map(change("cropType", { enabled: false, required: false }));
+      const { columns, mandatory } = await build(optional, variant, locale);
+      const keys = columns.map((column) => column.key);
+      const marked = keys.filter((_, idx) => mandatory[idx] === MARK[locale]);
+
+      expect(keys).toContain("productionDate");
+      expect(keys).toContain("productionQuantity");
+      expect(keys).not.toContain("cropType");
+      expect(marked).not.toContain("productionDate");
+      expect(marked).not.toContain("productionQuantity");
+      expect(marked).not.toContain("productionQuantityUnit");
+      expect(marked).toContain("producerName");
+    }
+  );
+
+  it("marks both columns of a required production", async () => {
+    const { columns, mandatory } = await build(fields, "coordinates", locale);
+    const marked = columns
+      .filter((_, idx) => mandatory[idx] === MARK[locale])
+      .map((column) => column.key);
+    expect(marked).toEqual(
+      expect.arrayContaining(["productionQuantity", "productionQuantityUnit"])
+    );
+  });
+
+  it("gives no production columns, end date included, when they are disabled", async () => {
+    const disabled = fields.map((field) =>
+      ["productionDate", "production"].includes(field.id)
+        ? { ...field, enabled: false, required: false }
+        : field
+    ) as UploadField[];
+    const { columns } = await build(disabled, "coordinates", locale);
+    const keys = columns.map((column) => column.key);
+    for (const key of [
+      "productionDate",
+      "productionDateEnd",
+      "productionQuantity",
+      "productionQuantityUnit",
+    ]) {
+      expect(keys).not.toContain(key);
+    }
   });
 
   it("drops the coordinate columns and marks the ID in the geo variant", async () => {

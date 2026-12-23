@@ -6,7 +6,7 @@ import {
   getHeaderKey,
   TEMPLATE_COLUMNS,
 } from "@/utils/excel";
-import { FIELD_COLUMNS, templateColumnsOf } from "./uploadFields";
+import { FIELD_COLUMNS, pairedMissingColumns, templateColumnsOf } from "./uploadFields";
 
 const fields = defaultFields as UploadField[];
 
@@ -50,5 +50,41 @@ describe("templateColumnsOf", () => {
     };
 
     expect(templateColumnsOf([custom, fields[0]])).toEqual(["id"]);
+  });
+});
+
+describe("pairedMissingColumns", () => {
+  it("asks for the unit of a quantity", () => {
+    expect(pairedMissingColumns({ productionQuantity: 12 })).toEqual([
+      "productionQuantityUnit",
+    ]);
+    expect(
+      pairedMissingColumns({ productionQuantity: "12", productionQuantityUnit: "  " })
+    ).toEqual(["productionQuantityUnit"]);
+  });
+
+  it("accepts a unit without a quantity", () => {
+    expect(pairedMissingColumns({ productionQuantityUnit: "kg" })).toEqual([]);
+  });
+
+  it("asks for the start date of an end date", () => {
+    expect(pairedMissingColumns({ productionDateEnd: "2025-02-01" })).toEqual([
+      "productionDate",
+    ]);
+  });
+
+  it("asks for nothing when both sides are present or blank", () => {
+    expect(pairedMissingColumns({})).toEqual([]);
+    expect(
+      pairedMissingColumns({ productionQuantity: null, productionDateEnd: "" })
+    ).toEqual([]);
+    expect(
+      pairedMissingColumns({
+        productionQuantity: 0,
+        productionQuantityUnit: "kg",
+        productionDate: "2025-01-01",
+        productionDateEnd: "2025-02-01",
+      })
+    ).toEqual([]);
   });
 });

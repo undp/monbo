@@ -20,8 +20,9 @@ import {
   getHeaderKey,
   headerKeywordsMappings,
   headerMatcher,
+  normalizeHeader,
 } from "@/utils/templateHeaders";
-import { FIELD_COLUMNS } from "@/utils/uploadFields";
+import { FIELD_COLUMNS, pairedMissingColumns } from "@/utils/uploadFields";
 import { mandatoryCoreColumns, type TemplateVariant } from "@/utils/uploadTemplate";
 
 export { getHeaderKey, headerMatcher };
@@ -645,19 +646,23 @@ export const GEO_FILE_EXCEL_MANDATORY_HEADERS: string[] = [
 
 /**
  * The columns a file must have for a country's fields: the variant's core columns
- * plus each enabled builtin or custom field that is required (`documentUrl1` stands
- * for "some document link"; a custom field is `attr:<key>`). Without the fields,
- * only the core ones.
+ * plus the columns of each enabled required builtin field and `attr:<key>` of each
+ * custom one. Without the fields, the default configuration's mandatory columns.
  */
 export const mandatoryColumns = (
   fields: readonly UploadField[] | null,
   variant: TemplateVariant
 ): string[] => {
+  if (!fields)
+    return [
+      ...(variant === "geo"
+        ? GEO_FILE_EXCEL_MANDATORY_HEADERS
+        : EXCEL_MANDATORY_HEADERS),
+    ];
   const columns: string[] = [...mandatoryCoreColumns(variant)];
-  fields?.forEach((field) => {
+  fields.forEach((field) => {
     if (!field.enabled || !field.required) return;
-    if (field.kind === "builtin")
-      columns.push(field.id === "documents" ? "documentUrl1" : field.id);
+    if (field.kind === "builtin") columns.push(...FIELD_COLUMNS[field.id]);
     if (field.kind === "custom") columns.push(CUSTOM_PREFIX + field.id);
   });
   return columns;
@@ -1033,12 +1038,15 @@ export const loadExcelFileFarmsData = async (
       ...AS_TEXT,
     })
   );
-  const coreColumns = mandatoryCoreColumns(variant) as ReadonlySet<string>;
+  const isFieldColumn = (column: string) =>
+    column.startsWith(CUSTOM_PREFIX) ||
+    column === "region" ||
+    column === "association";
   const mandatoryHeaders = required.filter(
-    (column) => coreColumns.has(column) && !missingColumns.includes(column)
+    (column) => !isFieldColumn(column) && !missingColumns.includes(column)
   );
   const fieldColumns = required.filter(
-    (column) => !coreColumns.has(column) && !missingColumns.includes(column)
+    (column) => isFieldColumn(column) && !missingColumns.includes(column)
   );
 
   let rowsWithCoordinates = 0;
@@ -1203,6 +1211,16 @@ export const loadExcelFileFarmsData = async (
     t,
     language,
   });
+  const pairedErrors = mappedData.map((row, index) =>
+    pairedMissingColumns(row)
+      .filter((column) => !mandatoryHeaders.includes(column))
+      .map((column) =>
+        t("common:parseFileError:mandatoryDataMissing", {
+          header: headerKeywordsMappings[column][language === "es" ? 0 : 1],
+          row: rowNumbers[index],
+        })
+      )
+  );
   // The required builtin fields, which the core check above doesn't know
   const builtinErrors = mappedData.map((row, index) =>
     fieldColumns.flatMap((column) => {
@@ -1223,6 +1241,7 @@ export const loadExcelFileFarmsData = async (
         : null,
       errors: [
         ...validationErrors[index],
+        ...pairedErrors[index],
         ...builtinErrors[index],
         ...customProblems[index],
       ],
@@ -1230,12 +1249,30 @@ export const loadExcelFileFarmsData = async (
     };
   });
 
-  // A farm on row 3 isn't read: a date the template's example never has gives it away
+  // A farm on row 3 isn't read: a date the template's example never has gives it
+  // away, or without a date column, an ID that isn't one of the templates' examples
   const dateHeader = Object.keys(headerToKeyMap).find(
     (header) => headerToKeyMap[header] === "productionDate"
   );
+  const idHeader = Object.keys(headerToKeyMap).find(
+    (header) => headerToKeyMap[header] === "id"
+  );
+  const exampleIds = new Set(
+    (["es", "en"] as const).flatMap((lng) =>
+      ["id", "idGeo"].map((key) =>
+        normalizeHeader(t(`common:uploadTemplate:examples:${key}`, { lng }))
+      )
+    )
+  );
+  const isFarmId = (cell: unknown) =>
+    cell !== null &&
+    cell !== undefined &&
+    String(cell).trim() !== "" &&
+    !exampleIds.has(normalizeHeader(String(cell)));
+  const idLooksLikeFarm = !dateHeader && !!idHeader && isFarmId(exampleRow?.[idHeader]);
   const exampleIsFarm =
-    exampleRow && dateHeader && readProductionDay(exampleRow[dateHeader]);
+    exampleRow &&
+    (dateHeader ? readProductionDay(exampleRow[dateHeader]) : idLooksLikeFarm);
   const notices = exampleIsFarm ? [t("common:farmsUpload:exampleRowFarm")] : [];
 
   return {
