@@ -112,6 +112,7 @@
     "field_too_long": "“{{field}}” of farm {{farmId}} is longer than {{max}} characters.",
     "too_many_attributes": "Farm {{farmId}} has {{count}} custom fields; the maximum is {{max}}.",
     "unknown_attribute": "Farm {{farmId}} has a field this country does not use ({{key}}). Download the updated template.",
+    "unknown_report": "The report type «{{report}}» is no longer available in {{country}}. Reload the page and choose another.",
     "polygon_generation_error": "The polygon of farm {{farmId}} could not be generated. Check its coordinates."
   },
   "parseFileError": {

@@ -38,6 +38,23 @@ def write_fields(country_dir, content):
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
 
 
+def write_reports(country_dir, content):
+    path = country_dir / "reports.json"
+    path.write_text(json.dumps(content))
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+
+
+def report(report_id="organico", **overrides):
+    text = {"es": "Orgánico", "en": "Organic"}
+    return {
+        "id": report_id,
+        "name": text,
+        "description": {"es": "", "en": ""},
+        **overrides,
+    }
+
+
 def stored(country_dir):
     return json.loads((country_dir / "fields.json").read_text())
 
@@ -483,36 +500,50 @@ class TestUpdate:
     def test_end_date_cant_be_enabled_while_start_is_disabled(
         self, client, admin_headers, colombia
     ):
-        write_fields(
+        write_reports(
             colombia.root,
             [
-                {"id": "productionDate", "enabled": False},
-                {"id": "productionDateEnd", "enabled": False},
+                report(
+                    fields=[
+                        {"id": "productionDate", "enabled": False},
+                        {"id": "productionDateEnd", "enabled": False},
+                    ]
+                )
             ],
         )
-        before = raw_bytes(colombia.root)
+        before = (colombia.root / "reports.json").read_bytes()
         response = client.patch(
-            "/admin/reports/eudr/fields/productionDateEnd",
+            "/admin/reports/organico/fields/productionDateEnd",
             json={"enabled": True},
             headers=admin_headers,
         )
         assert response.status_code == 400
         assert "productionDate" in response.json()["detail"]
-        assert raw_bytes(colombia.root) == before
+        assert (colombia.root / "reports.json").read_bytes() == before
 
     def test_end_date_cant_be_required_while_start_is_optional(
         self, client, admin_headers, colombia
     ):
-        write_fields(colombia.root, [{"id": "productionDate", "required": False}])
-        before = raw_bytes(colombia.root)
+        write_reports(
+            colombia.root,
+            [
+                report(
+                    fields=[
+                        {"id": "productionDate", "required": False},
+                        {"id": "productionDateEnd"},
+                    ]
+                )
+            ],
+        )
+        before = (colombia.root / "reports.json").read_bytes()
         response = client.put(
-            "/admin/reports/eudr/fields/productionDateEnd",
+            "/admin/reports/organico/fields/productionDateEnd",
             json={"required": True},
             headers=admin_headers,
         )
         assert response.status_code == 400
         assert "'productionDateEnd' can't be required" in response.json()["detail"]
-        assert raw_bytes(colombia.root) == before
+        assert (colombia.root / "reports.json").read_bytes() == before
 
     def test_end_date_can_be_required_with_a_required_start(
         self, client, admin_headers, colombia

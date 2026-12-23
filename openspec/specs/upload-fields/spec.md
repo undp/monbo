@@ -8,7 +8,7 @@ TBD - created by archiving change add-upload-fields-registry. Update Purpose aft
 A country's upload fields SHALL be an ordered list in which every field has an `id` and one of three kinds:
 
 - **core**: `id`, `producer`, `coordinates` (the coordinates format, geometry type and coordinates columns), `area` and `documents` (three document name/link pairs). Core fields SHALL always be enabled and always in the report, SHALL keep their default labels, and SHALL have fixed required flags: required for `producer` and `coordinates`, not required for `id`, `area` and `documents`.
-- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and unit), `cropType`, `region` and `association`. Each SHALL have `enabled`, `required` and `in_report`. Only `region` and `association` SHALL have a label of their own; the other builtin fields SHALL keep their default labels.
+- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and unit), `cropType`, `region` and `association`. Each SHALL have `enabled`, `required` and `in_report`. Only `region` and `association` SHALL have a label of their own; the other builtin fields SHALL keep their default labels. In the EUDR report (`fields.json`), `productionDate`, `production` and `cropType` are the EUDR minimum: they SHALL always be enabled, required and in the report, whatever their stored flags, which SHALL be ignored without making the file invalid. In every other report each builtin field SHALL take that report's flags (see `report-types`, "Effective fields of a report").
 - **custom**: a field created by a country's admin, identified by its `key`.
 
 The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the farm's own data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
@@ -22,6 +22,16 @@ The order of the list SHALL be the order of the template's columns and of the Ex
 
 - **WHEN** `GET /fields?country=CO` answers
 - **THEN** `productionDate`, `productionDateEnd`, `production` and `cropType` have `kind: "builtin"`, and `documents` has `kind: "core"`, `enabled: true`, `required: false` and `inReport: true`
+
+#### Scenario: Stored flags can't relax the EUDR minimum
+
+- **WHEN** CO's `fields.json` has `{"id": "cropType", "enabled": false}` and `{"id": "production", "required": false, "in_report": false}`
+- **THEN** `GET /fields?country=CO` returns `cropType` and `production` enabled, required and in the report, the file is not reported as invalid, and its stored entries are unchanged
+
+#### Scenario: Another report relaxes them
+
+- **WHEN** CO's `organico` lists `{"id": "cropType", "enabled": true, "required": false}` and doesn't list `production`
+- **THEN** `organico`'s `cropType` is enabled and optional, and its `production` is disabled
 
 ### Requirement: Per-country fields file
 
@@ -612,13 +622,13 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 
 ### Requirement: The parse route validates each farm against its country's fields
 
-`POST /farms/parse` SHALL validate each farm against the effective fields of the farm's `country`, as `GET /fields` returns them (the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`). It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
+`POST /farms/parse` SHALL validate each farm against the effective fields of the chosen report (`report-types`, "Uploads are validated against the chosen report") in the farm's `country`, as `GET /reports` returns them. Without `report`, that is the EUDR report, as `GET /fields` returns it: the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`. It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
 
 - a builtin field whose effective `required` is true is empty: `productionDate`, `productionDateEnd`, `cropType`, `region` or `association` null, missing or blank, or `production` with its quantity or its unit null, missing or blank;
 - an enabled `production` has a quantity and no unit (the field named is `production`);
 - an enabled `productionDateEnd` has a value and `productionDate` is empty (the field named is `productionDate`);
 - a custom field whose effective `required` is true is empty;
-- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
+- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields (in its catalogue, whether or not the chosen report has it) nor the key of one it deleted;
 - a custom value doesn't match its field's type:
   - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read, see "Text numbers follow the request's locale"); it SHALL be finite;
   - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
@@ -645,22 +655,22 @@ These checks use the code `field_required` (see "Coded refusals of the parse rou
 
 #### Scenario: Optional production data left out
 
-- **WHEN** CO's `fields.json` has `productionDate`, `production` and `cropType` with `required: false`, and a farm of CO is sent without `productionDate`, `productionQuantity`, `productionQuantityUnit` and `cropType`
+- **WHEN** CO's published `organico` has `productionDate`, `production` and `cropType` enabled with `required: false`, and a farm of CO is sent with `report=organico` and without `productionDate`, `productionQuantity`, `productionQuantityUnit` and `cropType`
 - **THEN** the API answers 200 and the farm's `productionPeriod`, `production`, `productionQuantityUnit` and `cropType` are null
 
 #### Scenario: A quantity without its unit
 
-- **WHEN** CO's `production` is enabled and not required, and a farm `F08` of CO is sent with `productionQuantity` `12` and no `productionQuantityUnit`
+- **WHEN** CO's `organico` has `production` enabled and not required, and a farm `F08` of CO is sent with `report=organico`, `productionQuantity` `12` and no `productionQuantityUnit`
 - **THEN** the API answers 400 with the code `field_required` naming `F08` and `production`
 
 #### Scenario: A unit without a quantity
 
-- **WHEN** CO's `production` is enabled and not required, and a farm of CO is sent with `productionQuantityUnit` `kg` and no `productionQuantity`
+- **WHEN** CO's `organico` has `production` enabled and not required, and a farm of CO is sent with `report=organico`, `productionQuantityUnit` `kg` and no `productionQuantity`
 - **THEN** the API answers 200 and the farm's `production` and `productionQuantityUnit` are null
 
 #### Scenario: An end date without a start date
 
-- **WHEN** CO's `productionDate` is enabled and not required, and a farm `F09` of CO is sent with `productionDateEnd` `2024-06-30` and no `productionDate`
+- **WHEN** CO's `organico` has `productionDate` enabled and not required, and a farm `F09` of CO is sent with `report=organico`, `productionDateEnd` `2024-06-30` and no `productionDate`
 - **THEN** the API answers 400 with the code `field_required` naming `F09` and `productionDate`
 
 #### Scenario: A required custom field is missing
@@ -905,6 +915,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `too_many_attributes`: `farmId`, `count`, `max`.
 - `unknown_attribute`: `farmId`, `key`.
 - `polygon_generation_error`: `farmId`.
+- `unknown_report`: `farmId`, `report` (the requested report id), `country` (the farm's country): the country has no published, valid report with that id.
 
 The route SHALL refuse at the first problem, in the same order as before. Besides what it refused before, it SHALL refuse a negative or non-finite area or production quantity with the codes above, and a text number whose first group of thousands starts with `0` as a number in the wrong format (`invalid_area`, `invalid_production_quantity` or `field_invalid_number`), see "Text numbers follow the request's locale". A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
 
@@ -937,6 +948,11 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 
 - **WHEN** a farm `F06` is sent with `area` `"-3"`
 - **THEN** the API answers 400 with the code `area_out_of_range` and params `{"farmId": "F06", "value": "-3"}`
+
+#### Scenario: A report the country doesn't publish
+
+- **WHEN** a farm `F01` of CO is sent with `report=organico` and CO's `organico` is unpublished
+- **THEN** the API answers 400 with `detail.code` `unknown_report` and `detail.params` `{"farmId": "F01", "report": "organico", "country": "CO"}`
 
 ### Requirement: Out-of-range area and production quantity are refused
 

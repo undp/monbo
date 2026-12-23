@@ -8,6 +8,7 @@ from app.models.farms import (
     InputFarmData,
     ParseRefusalResponse,
 )
+from app.modules.layers.reports import BUILTIN_REPORT_ID, REPORT_ID_PATTERN
 from app.modules.usage.tracking import note_usage
 
 from . import geo_import
@@ -32,6 +33,14 @@ def parse_farms(
             "'es' reads 1.234,5, 'en' reads 1,234.5"
         ),
     ),
+    report: str = Query(
+        BUILTIN_REPORT_ID,
+        pattern=REPORT_ID_PATTERN,
+        description=(
+            "The report type the farms are uploaded for (`GET /reports`); "
+            "`eudr` by default"
+        ),
+    ),
 ) -> list[FarmData]:
     """
     Endpoint to parse farm data and generate polygon information.
@@ -42,6 +51,8 @@ def parse_farms(
             is and never stored
         locale (str): Locale of text numbers and of the field labels in error
             messages, either 'en' or 'es'. Defaults to 'en'
+        report (str): Id of the report type the farms are validated against, in
+            each farm's country. Defaults to 'eudr'
 
     Returns:
         list[FarmData]: List of processed farm data with polygon information
@@ -55,6 +66,7 @@ def parse_farms(
             - Invalid number formats for the given locale
             - Invalid country codes
             - Invalid document URLs
+            - A report the farm's country doesn't publish (`unknown_report`)
             - Duplicate farm IDs (if IDs are provided)
 
     The endpoint performs the following steps:
@@ -77,7 +89,7 @@ def parse_farms(
     validate_locale(locale)
 
     # Validate farms
-    preprocessed_farms = parse_farms_validation(body, locale)
+    preprocessed_farms = parse_farms_validation(body, locale, report)
 
     # Process farms
     farm_data = generate_farms(preprocessed_farms)

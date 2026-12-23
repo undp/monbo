@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.modules.farms.fields import MAX_ECHOED
 from tests.modules.layers.test_fields import custom, write_fields
+from tests.modules.layers.test_reports import report, write_reports
 
 client = TestClient(app)
 
@@ -36,8 +37,11 @@ def farm(farm_id: str = "F01", **extra: Any) -> dict[str, Any]:
     }
 
 
-def parse(body: list[dict[str, Any]], locale: str = "en") -> Any:
-    return client.post(f"/farms/parse?locale={locale}", json=body)
+def parse(
+    body: list[dict[str, Any]], locale: str = "en", report: str | None = None
+) -> Any:
+    query = f"?locale={locale}" + ("" if report is None else f"&report={report}")
+    return client.post(f"/farms/parse{query}", json=body)
 
 
 def attributes_of(response: Any) -> dict[str, Any]:
@@ -53,6 +57,16 @@ def co(country_root):
 
 def configure(root, *entries: dict) -> None:
     write_fields(root, list(entries))
+
+
+def configure_report(root, *entries: dict) -> None:
+    """Publish `organico` in CO with these field flags; EUDR can't relax the
+    production fields, so the tests of optional ones read this report."""
+    write_reports(root, [report(fields=list(entries))])
+
+
+def parse_organico(body: list[dict[str, Any]], locale: str = "en") -> Any:
+    return parse(body, locale, "organico")
 
 
 def rejected(response: Any, *names: str) -> None:
@@ -137,6 +151,10 @@ OPTIONAL = (
     {"id": "production", "required": False},
     {"id": "cropType", "required": False},
 )
+ONLY_DATES = (
+    {"id": "productionDate", "required": False},
+    {"id": "productionDateEnd", "required": False},
+)
 
 
 def without(body: dict[str, Any], *keys: str) -> dict[str, Any]:
@@ -157,9 +175,9 @@ class TestProductionFields:
             assert detail["params"]["farmId"] == "F01"
 
     def test_optional_fields_left_out_come_back_null(self, co):
-        configure(co, *OPTIONAL)
+        configure_report(co, *OPTIONAL)
 
-        response = parse([without(farm(), *PRODUCTION_FIELDS)])
+        response = parse_organico([without(farm(), *PRODUCTION_FIELDS)])
 
         assert response.status_code == 200, response.text
         data = response.json()[0]
@@ -169,9 +187,9 @@ class TestProductionFields:
         assert data["cropType"] is None
 
     def test_blank_optional_values_come_back_null(self, co):
-        configure(co, *OPTIONAL)
+        configure_report(co, *OPTIONAL)
 
-        response = parse(
+        response = parse_organico(
             [
                 farm(
                     productionDate=" ",
@@ -189,9 +207,9 @@ class TestProductionFields:
         assert data["cropType"] is None
 
     def test_disabled_date_drops_invalid_dates(self, co):
-        configure(co, {"id": "productionDate", "enabled": False})
+        configure_report(co, {"id": "productionDate", "enabled": False})
 
-        response = parse(
+        response = parse_organico(
             [farm(productionDate="soon", productionDateEnd="later")],
         )
 
@@ -209,32 +227,32 @@ class TestProductionFields:
         }
 
     def test_disabled_production_drops_an_invalid_quantity(self, co):
-        configure(co, {"id": "production", "enabled": False})
+        configure_report(co, {"id": "production", "enabled": False})
 
-        response = parse([farm(productionQuantity="abc")])
+        response = parse_organico([farm(productionQuantity="abc")])
 
         assert response.status_code == 200, response.text
         assert response.json()[0]["production"] is None
         assert response.json()[0]["productionQuantityUnit"] is None
 
     def test_disabled_crop_type_comes_back_null(self, co):
-        configure(co, {"id": "cropType", "enabled": False})
+        configure_report(co, {"id": "cropType", "enabled": False})
 
-        assert parse([farm()]).json()[0]["cropType"] is None
+        assert parse_organico([farm()]).json()[0]["cropType"] is None
 
     def test_unit_without_quantity_is_dropped(self, co):
-        configure(co, *OPTIONAL)
+        configure_report(co, *OPTIONAL)
 
-        response = parse([without(farm(), "productionQuantity")])
+        response = parse_organico([without(farm(), "productionQuantity")])
 
         assert response.status_code == 200, response.text
         assert response.json()[0]["production"] is None
         assert response.json()[0]["productionQuantityUnit"] is None
 
     def test_quantity_without_unit_is_refused(self, co):
-        configure(co, {"id": "production", "required": False})
+        configure_report(co, {"id": "production", "required": False})
 
-        response = parse(
+        response = parse_organico(
             [farm("F08", productionQuantity=12, productionQuantityUnit="")]
         )
 
@@ -245,9 +263,9 @@ class TestProductionFields:
         assert detail["params"]["farmId"] == "F08"
 
     def test_end_without_start_is_refused(self, co):
-        configure(co, {"id": "productionDate", "required": False})
+        configure_report(co, *ONLY_DATES)
 
-        response = parse(
+        response = parse_organico(
             [farm("F09", productionDate=None, productionDateEnd="2024-06-30")]
         )
 
@@ -258,10 +276,10 @@ class TestProductionFields:
         assert detail["params"]["farmId"] == "F09"
 
     def test_a_present_value_is_still_validated(self, co):
-        configure(co, *OPTIONAL)
+        configure_report(co, *OPTIONAL)
 
-        assert parse([farm(productionDate="March 2024")]).status_code == 400
-        assert parse([farm(productionQuantity="abc")]).status_code == 400
+        assert parse_organico([farm(productionDate="March 2024")]).status_code == 400
+        assert parse_organico([farm(productionQuantity="abc")]).status_code == 400
 
     def test_a_country_without_fields_file_keeps_a_full_farm(self, co):
         data = parse([farm(country="EC", productionDateEnd="30/06/2024")]).json()[0]

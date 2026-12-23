@@ -27,6 +27,7 @@ from app.modules.layers.fields import (
     CORE_FIELD_IDS,
     CUSTOM_FIELDS_MAX,
     DEFAULT_FIELDS,
+    EUDR_MINIMUM,
     RESERVED_CUSTOM_KEYS,
     SINGLE_COLUMN_BUILTINS,
     FieldsFile,
@@ -34,7 +35,6 @@ from app.modules.layers.fields import (
 )
 from app.modules.layers.reports import (
     BUILTIN_REPORT_ID,
-    EUDR_MINIMUM,
     REPORT_ID_PATTERN,
     effective_reports,
     with_field_flags,

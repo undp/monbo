@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app, create_app
 from app.modules.farms.validations import parse_production_day
-from tests.modules.layers.test_fields import write_fields
+from tests.modules.layers.test_reports import report, write_reports
 
 client = TestClient(app)
 
@@ -104,11 +104,14 @@ def test_a_huge_invalid_date_is_cut_in_the_error() -> None:
 
 def test_no_production_date_in_an_optional_field(country_root) -> None:
     country_root.register("CO")
-    write_fields(country_root, [{"id": "productionDate", "required": False}])
+    write_reports(
+        country_root,
+        [report(fields=[{"id": "productionDate", "required": False}])],
+    )
     body = farm("F1", "2024-01-01")
     del body["productionDate"]
 
-    response = parse([body])
+    response = client.post("/farms/parse?report=organico", json=[body])
 
     assert response.status_code == 200, response.text
     assert response.json()[0]["productionPeriod"] is None

@@ -617,6 +617,8 @@ export interface paths {
          *             is and never stored
          *         locale (str): Locale of text numbers and of the field labels in error
          *             messages, either 'en' or 'es'. Defaults to 'en'
+         *         report (str): Id of the report type the farms are validated against, in
+         *             each farm's country. Defaults to 'eudr'
          *
          *     Returns:
          *         list[FarmData]: List of processed farm data with polygon information
@@ -630,6 +632,7 @@ export interface paths {
          *             - Invalid number formats for the given locale
          *             - Invalid country codes
          *             - Invalid document URLs
+         *             - A report the farm's country doesn't publish (`unknown_report`)
          *             - Duplicate farm IDs (if IDs are provided)
          *
          *     The endpoint performs the following steps:
@@ -2117,7 +2120,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_locale" | "duplicate_ids" | "too_many_farms_without_id" | "invalid_production_date" | "invalid_production_date_end" | "production_end_before_start" | "invalid_production_quantity" | "invalid_area" | "area_out_of_range" | "production_quantity_out_of_range" | "invalid_country" | "open_ring" | "coordinates_out_of_range" | "geometry_type_mismatch" | "invalid_coordinates" | "invalid_document_url" | "field_required" | "field_invalid_number" | "field_invalid_date" | "field_invalid_link" | "field_invalid_text" | "field_too_long" | "too_many_attributes" | "unknown_attribute" | "polygon_generation_error";
+            code: "invalid_locale" | "duplicate_ids" | "too_many_farms_without_id" | "invalid_production_date" | "invalid_production_date_end" | "production_end_before_start" | "invalid_production_quantity" | "invalid_area" | "area_out_of_range" | "production_quantity_out_of_range" | "invalid_country" | "open_ring" | "coordinates_out_of_range" | "geometry_type_mismatch" | "invalid_coordinates" | "invalid_document_url" | "field_required" | "field_invalid_number" | "field_invalid_date" | "field_invalid_link" | "field_invalid_text" | "field_too_long" | "too_many_attributes" | "unknown_attribute" | "unknown_report" | "polygon_generation_error";
             /** Message */
             message: string;
             /** Params */
@@ -3671,6 +3674,8 @@ export interface operations {
             query?: {
                 /** @description Locale of text numbers and of the field labels in error messages: 'es' reads 1.234,5, 'en' reads 1,234.5 */
                 locale?: string;
+                /** @description The report type the farms are uploaded for (`GET /reports`); `eudr` by default */
+                report?: string;
             };
             header?: never;
             path?: never;

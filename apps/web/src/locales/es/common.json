@@ -112,6 +112,7 @@
     "field_too_long": "«{{field}}» de la parcela {{farmId}} supera los {{max}} caracteres.",
     "too_many_attributes": "La parcela {{farmId}} tiene {{count}} campos propios; el máximo es {{max}}.",
     "unknown_attribute": "La parcela {{farmId}} tiene un campo que este país no usa ({{key}}). Descarga la plantilla actualizada.",
+    "unknown_report": "El tipo de informe «{{report}}» ya no está disponible en {{country}}. Recarga la página y elige otro.",
     "polygon_generation_error": "No se pudo generar el polígono de la parcela {{farmId}}. Revisa sus coordenadas."
   },
   "parseFileError": {
