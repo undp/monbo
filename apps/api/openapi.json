@@ -365,6 +365,112 @@
         "title": "AdminLayer",
         "type": "object"
       },
+      "AdminReport": {
+        "description": "A report type as the admin sees it, published or not, with its effective\nfields as `GET /reports` returns them.",
+        "properties": {
+          "builtin": {
+            "description": "The EUDR report every country has",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "description": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "id",
+          "builtin",
+          "enabled",
+          "name",
+          "description",
+          "fields"
+        ],
+        "title": "AdminReport",
+        "type": "object"
+      },
+      "AdminReports": {
+        "description": "A country's report types and the problems of its files.",
+        "properties": {
+          "catalogueErrors": {
+            "description": "Problems of `fields.json`: the stored reports then list no fields",
+            "items": {
+              "type": "string"
+            },
+            "title": "Catalogueerrors",
+            "type": "array"
+          },
+          "errors": {
+            "description": "Problems of `reports.json`, rejected reports included",
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "readable": {
+            "description": "`reports.json` can be read",
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/AdminReport"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "reportsMax": {
+            "default": 10,
+            "title": "Reportsmax",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reports",
+          "readable",
+          "errors",
+          "catalogueErrors",
+          "reportsMax"
+        ],
+        "title": "AdminReports",
+        "type": "object"
+      },
       "AdminUploadFields": {
         "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
         "properties": {
@@ -3633,6 +3739,155 @@
         "title": "RasterReport",
         "type": "object"
       },
+      "ReportCreate": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/reports`: no `id`. The API makes it from the Spanish\nname, unique in the country and never reused, and returns it.",
+        "properties": {
+          "description": {
+            "$ref": "#/components/schemas/ReportDescription"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ReportName"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "ReportCreate",
+        "type": "object"
+      },
+      "ReportDescription": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 1000,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 1000,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "ReportDescription",
+        "type": "object"
+      },
+      "ReportName": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "ReportName",
+        "type": "object"
+      },
+      "ReportRefusal": {
+        "description": "A refusal of the report routes. The web translates it by `code` (with\n`params`); `message` is the English fallback. `report` is the id of the other\nreport involved and `max` the cap.",
+        "properties": {
+          "code": {
+            "enum": [
+              "reports_cap",
+              "report_name_used"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "ReportRefusal",
+        "type": "object"
+      },
+      "ReportRefusalResponse": {
+        "description": "Body of a refused report save: a coded refusal, or the reason as a string.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ReportRefusalResponse",
+        "type": "object"
+      },
+      "ReportUpdate": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/reports/{id}`: what it leaves out keeps its value.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDescription"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ReportUpdate",
+        "type": "object"
+      },
       "ReportsUsage": {
         "properties": {
           "downloadErrors": {
@@ -5140,6 +5395,261 @@
           }
         ],
         "summary": "Upload Raster",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "description": "Every report type of the session's country, published or not, EUDR first, with\nits effective fields. `readable` and `errors` report the problems of\n`reports.json` (a rejected report is not listed) and `catalogueErrors` those of\n`fields.json`, while which the stored reports list no fields.",
+        "operationId": "list_reports_admin_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Reports",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a report in the session's country, unpublished, with only the fixed\nfields, at the end of the list. The API makes its permanent `id` from the\nSpanish name (\"Certificación orgánica\" → `certificacion_organica`), with `_2`,\n`_3`... when the country already uses (or used, in a rejected or deleted entry)\nthat id; `eudr` and `new` are never given. 400 at the 10th report plus one\n(EUDR included, deleted ones free a place) or a name another report has.",
+        "operationId": "create_report_admin_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Report",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports/{report_id}": {
+      "delete": {
+        "description": "Turn a report into a tombstone, `{\"id\": ..., \"deleted\": true}`, in its position:\nits id stays reserved. `fields.json` is not touched. Returns the country's list.\n`eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.",
+        "operationId": "delete_report_admin_reports__report_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Report",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "patch": {
+        "description": "Publish or unpublish a report. An unpublished report is left out of\n`GET /reports` and refused by the upload. `eudr` is always published (400).",
+        "operationId": "set_report_enabled_admin_reports__report_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Report Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Update a report's `name` and `description`; what the body leaves out keeps its\nvalue. On `eudr` it stores the texts (first in the file) and leaves its fields\nalone. 400 when a name is another report's; 404 for an unknown, deleted or\nrejected id.",
+        "operationId": "update_report_admin_reports__report_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Report",
         "tags": [
           "Admin Module"
         ]

@@ -103,6 +103,11 @@ class CategoriesUnreadable(Exception):
     rewritten. The message names the cause, never the share's path."""
 
 
+class ReportsUnreadable(Exception):
+    """A country's `reports.json` can't be read, isn't JSON or isn't a list, so it
+    can't be safely rewritten. The message names the cause, never the share's path."""
+
+
 class FieldsUnreadable(Exception):
     """A country's `fields.json` can't be read, isn't JSON or isn't a list, so it
     can't be safely rewritten. The message names the cause, never the share's path."""
@@ -658,6 +663,48 @@ class LayerStore:
             ) from e
         if not isinstance(content, list):
             raise CategoriesUnreadable(f"{CATEGORIES_FILENAME} is not a JSON list")
+        return content
+
+    def update_reports(self, mutate: Callable[[list], list]) -> ReportsFile:
+        """One locked read-modify-write of `reports.json`. `mutate` gets the raw
+        entries ([] when the file is missing) and returns the entries to store. Every
+        entry it doesn't touch is written back as stored: tombstones, rejected
+        entries and unknown keys included. Returns the parsed file as stored.
+
+        Raises `ReportsUnreadable` (the file is never overwritten) and `ValueError`
+        when `mutate` makes an entry readers would reject."""
+        with self._lock:
+            raw = self._read_reports_entries()
+            before = parse_reports(raw)
+            entries = mutate(raw)
+            parsed = parse_reports(entries)
+            if len(parsed.errors) > len(before.errors):
+                raise ValueError("Invalid reports: " + "; ".join(parsed.errors))
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.reports_path, data.encode("utf-8"))
+            stat = self.reports_path.stat()
+            # Like `update_fields`: never read back a stale cached version.
+            self._reports_cache = ((stat.st_mtime_ns, stat.st_size), parsed)
+            self._reports_read_error = None
+            return copy.deepcopy(parsed)
+
+    def _read_reports_entries(self) -> list:
+        """The raw entries of `reports.json`, unvalidated ([] when missing)."""
+        path = self.reports_path
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                content = json.load(file)
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            logger.error("Cannot read reports at '%s': %s", path, e)
+            raise ReportsUnreadable(
+                f"{REPORTS_FILENAME} can't be read: {e.strerror or e}"
+            ) from e
+        except ValueError as e:
+            raise ReportsUnreadable(f"{REPORTS_FILENAME} is not valid JSON") from e
+        if not isinstance(content, list):
+            raise ReportsUnreadable(f"{REPORTS_FILENAME} is not a JSON list")
         return content
 
     def update_fields(self, mutate: Callable[[list[dict]], list[dict]]) -> FieldsFile:

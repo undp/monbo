@@ -405,3 +405,65 @@ class TestCacheAndIo:
 @pytest.mark.parametrize("raw", [None, 3, "x", {"a": 1}])
 def test_a_non_list_is_unreadable(raw):
     assert not parse_reports(raw).readable
+
+
+class TestUpdateReports:
+    def test_update_reports_keeps_tombstones_and_unknown_keys(self, country_root):
+        country_root.register("CO")
+        rejected = {"id": "sello", "name": {"es": "", "en": "Seal"}}
+        tombstone = {"id": "viejo", "deleted": True}
+        write_reports(country_root, [rejected, tombstone, report(future_key=[1])])
+        store = country_root.store("CO")
+
+        store.update_reports(
+            lambda raw: [*raw[:2], {**raw[2], "enabled": False}, report("otro")]
+        )
+
+        on_disk = json.loads((country_root.root / "CO" / "reports.json").read_text())
+        assert on_disk[0] == rejected and on_disk[1] == tombstone
+        assert on_disk[2]["future_key"] == [1] and on_disk[2]["enabled"] is False
+        assert on_disk[3]["id"] == "otro"
+
+    def test_update_reports_refreshes_the_cache_in_the_same_tick(self, country_root):
+        country_root.register("CO")
+        write_reports(country_root, [report()])
+        store = country_root.store("CO")
+        assert [r["id"] for r in store.read_reports().reports] == ["organico"]
+
+        store.update_reports(lambda raw: [report("sello", name=text("Sello"))])
+
+        assert [r["id"] for r in store.read_reports().reports] == ["sello"]
+
+    def test_update_reports_refuses_to_write_an_entry_readers_reject(
+        self, country_root
+    ):
+        country_root.register("CO")
+        write_reports(country_root, [report()])
+        path = country_root.root / "CO" / "reports.json"
+        before = path.read_bytes()
+
+        with pytest.raises(ValueError):
+            country_root.store("CO").update_reports(
+                lambda raw: [*raw, report("mal", name={"es": "", "en": "x"})]
+            )
+
+        assert path.read_bytes() == before
+
+    def test_update_reports_never_overwrites_an_unreadable_file(self, country_root):
+        country_root.register("CO")
+        write_reports(country_root, "[not json")
+        path = country_root.root / "CO" / "reports.json"
+
+        with pytest.raises(store_module.ReportsUnreadable):
+            country_root.store("CO").update_reports(lambda raw: raw)
+
+        assert path.read_text() == "[not json"
+
+    def test_update_reports_creates_a_missing_file(self, country_root):
+        country_root.register("CO")
+
+        country_root.store("CO").update_reports(lambda raw: [*raw, report()])
+
+        assert [r["id"] for r in country_root.store("CO").read_reports().reports] == [
+            "organico"
+        ]

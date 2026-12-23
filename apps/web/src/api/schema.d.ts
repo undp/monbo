@@ -296,6 +296,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description Every report type of the session's country, published or not, EUDR first, with
+         *     its effective fields. `readable` and `errors` report the problems of
+         *     `reports.json` (a rejected report is not listed) and `catalogueErrors` those of
+         *     `fields.json`, while which the stored reports list no fields.
+         */
+        get: operations["list_reports_admin_reports_get"];
+        put?: never;
+        /**
+         * Create Report
+         * @description Create a report in the session's country, unpublished, with only the fixed
+         *     fields, at the end of the list. The API makes its permanent `id` from the
+         *     Spanish name ("Certificación orgánica" → `certificacion_organica`), with `_2`,
+         *     `_3`... when the country already uses (or used, in a rejected or deleted entry)
+         *     that id; `eudr` and `new` are never given. 400 at the 10th report plus one
+         *     (EUDR included, deleted ones free a place) or a name another report has.
+         */
+        post: operations["create_report_admin_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Report
+         * @description Update a report's `name` and `description`; what the body leaves out keeps its
+         *     value. On `eudr` it stores the texts (first in the file) and leaves its fields
+         *     alone. 400 when a name is another report's; 404 for an unknown, deleted or
+         *     rejected id.
+         */
+        put: operations["update_report_admin_reports__report_id__put"];
+        post?: never;
+        /**
+         * Delete Report
+         * @description Turn a report into a tombstone, `{"id": ..., "deleted": true}`, in its position:
+         *     its id stays reserved. `fields.json` is not touched. Returns the country's list.
+         *     `eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.
+         */
+        delete: operations["delete_report_admin_reports__report_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Set Report Enabled
+         * @description Publish or unpublish a report. An unpublished report is left out of
+         *     `GET /reports` and refused by the upload. `eudr` is always published (400).
+         */
+        patch: operations["set_report_enabled_admin_reports__report_id__patch"];
+        trace?: never;
+    };
     "/admin/session": {
         parameters: {
             query?: never;
@@ -975,6 +1041,54 @@ export interface components {
              * @description Raster version; null when the index holds an invalid value
              */
             version: number | null;
+        };
+        /**
+         * AdminReport
+         * @description A report type as the admin sees it, published or not, with its effective
+         *     fields as `GET /reports` returns them.
+         */
+        AdminReport: {
+            /**
+             * Builtin
+             * @description The EUDR report every country has
+             */
+            builtin: boolean;
+            description: components["schemas"]["LocalizedText"];
+            /** Enabled */
+            enabled: boolean;
+            /** Fields */
+            fields: (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
+            /** Id */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
+        /**
+         * AdminReports
+         * @description A country's report types and the problems of its files.
+         */
+        AdminReports: {
+            /**
+             * Catalogueerrors
+             * @description Problems of `fields.json`: the stored reports then list no fields
+             */
+            catalogueErrors: string[];
+            /**
+             * Errors
+             * @description Problems of `reports.json`, rejected reports included
+             */
+            errors: string[];
+            /**
+             * Readable
+             * @description `reports.json` can be read
+             */
+            readable: boolean;
+            /** Reports */
+            reports: components["schemas"]["AdminReport"][];
+            /**
+             * Reportsmax
+             * @default 10
+             */
+            reportsMax: number;
         };
         /**
          * AdminUploadFields
@@ -2142,6 +2256,64 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * ReportCreate
+         * @description Body of `POST /admin/reports`: no `id`. The API makes it from the Spanish
+         *     name, unique in the country and never reused, and returns it.
+         */
+        ReportCreate: {
+            description: components["schemas"]["ReportDescription"];
+            name: components["schemas"]["ReportName"];
+        };
+        /** ReportDescription */
+        ReportDescription: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /** ReportName */
+        ReportName: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /**
+         * ReportRefusal
+         * @description A refusal of the report routes. The web translates it by `code` (with
+         *     `params`); `message` is the English fallback. `report` is the id of the other
+         *     report involved and `max` the cap.
+         */
+        ReportRefusal: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "reports_cap" | "report_name_used";
+            /** Message */
+            message: string;
+            /** Params */
+            params: {
+                [key: string]: string | number;
+            };
+        };
+        /**
+         * ReportRefusalResponse
+         * @description Body of a refused report save: a coded refusal, or the reason as a string.
+         */
+        ReportRefusalResponse: {
+            /** Detail */
+            detail: components["schemas"]["ReportRefusal"] | string;
+        };
+        /**
+         * ReportUpdate
+         * @description Body of `PUT /admin/reports/{id}`: what it leaves out keeps its value.
+         */
+        ReportUpdate: {
+            description?: components["schemas"]["ReportDescription"] | null;
+            name?: components["schemas"]["ReportName"] | null;
+        };
         /** ReportsUsage */
         ReportsUsage: {
             /** Downloaderrors */
@@ -2953,6 +3125,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_admin_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReports"];
+                };
+            };
+        };
+    };
+    create_report_admin_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRefusalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_report_admin_reports__report_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRefusalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_report_admin_reports__report_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReports"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_report_enabled_admin_reports__report_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReport"];
                 };
             };
             /** @description Validation Error */

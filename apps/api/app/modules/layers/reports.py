@@ -41,6 +41,8 @@ from app.modules.layers.fields import (
 REPORTS_FILENAME = "reports.json"
 BUILTIN_REPORT_ID = "eudr"
 REPORT_ID_PATTERN = CATEGORY_ID_PATTERN
+# Per country, EUDR included; deleted reports don't count.
+REPORTS_MAX = 10
 
 _BUILTIN_NAME = {"es": "Debida diligencia EUDR", "en": "EUDR due diligence"}
 _BUILTIN_DESCRIPTION = {
