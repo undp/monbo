@@ -85,13 +85,6 @@ class TestBuiltinFields:
         assert "'Región' (region)" in parse([farm()], "es").json()["detail"]["message"]
         assert "'Region' (region)" in parse([farm()], "en").json()["detail"]["message"]
 
-    def test_required_documents_cannot_be_empty(self, co):
-        configure(co, {"id": "documents", "required": True})
-
-        rejected(parse([farm()]), "F01", "documents")
-        doc = {"name": "a", "url": "https://example.org/a.pdf"}
-        assert parse([farm(documents=[doc])]).status_code == 200
-
     def test_country_without_fields_file_keeps_the_default(self, co):
         configure(co, {"id": "region", "required": True})
 
@@ -113,14 +106,15 @@ class TestBuiltinFields:
             == 200
         )
 
-    def test_disabled_documents_are_dropped_without_checking_them(self, co):
+    def test_stored_documents_flags_neither_require_nor_drop(self, co):
         configure(co, {"id": "documents", "enabled": False, "required": True})
-        doc = {"name": "a", "url": "ftp://example.org/a"}
+        bad = {"name": "a", "url": "ftp://example.org/a"}
 
-        response = parse([farm(documents=[doc])])
+        response = parse([farm(documents=[bad])])
 
-        assert response.status_code == 200, response.text
-        assert response.json()[0]["documents"] == []
+        assert response.status_code == 400, response.text
+        assert response.json()["detail"]["code"] == "invalid_document_url"
+        assert parse([farm()]).status_code == 200
 
     @pytest.mark.parametrize("builtin", ["region", "association"])
     def test_disabled_text_builtin_comes_back_null(self, co, builtin):
@@ -130,6 +124,152 @@ class TestBuiltinFields:
 
         assert response.status_code == 200, response.text
         assert response.json()[0][builtin] is None
+
+
+PRODUCTION_FIELDS = (
+    "productionDate",
+    "productionQuantity",
+    "productionQuantityUnit",
+    "cropType",
+)
+OPTIONAL = (
+    {"id": "productionDate", "required": False},
+    {"id": "production", "required": False},
+    {"id": "cropType", "required": False},
+)
+
+
+def without(body: dict[str, Any], *keys: str) -> dict[str, Any]:
+    return {k: v for k, v in body.items() if k not in keys}
+
+
+class TestProductionFields:
+    def test_required_date_blank_is_field_required(self, co):
+        configure(co, {"id": "productionDate", "required": True})
+
+        for blank in ("", "  ", None):
+            response = parse([farm(productionDate=blank)], "es")
+
+            assert response.status_code == 400, response.text
+            detail = response.json()["detail"]
+            assert detail["code"] == "field_required"
+            assert detail["params"]["key"] == "productionDate"
+            assert detail["params"]["farmId"] == "F01"
+
+    def test_optional_fields_left_out_come_back_null(self, co):
+        configure(co, *OPTIONAL)
+
+        response = parse([without(farm(), *PRODUCTION_FIELDS)])
+
+        assert response.status_code == 200, response.text
+        data = response.json()[0]
+        assert data["productionPeriod"] is None
+        assert data["production"] is None
+        assert data["productionQuantityUnit"] is None
+        assert data["cropType"] is None
+
+    def test_blank_optional_values_come_back_null(self, co):
+        configure(co, *OPTIONAL)
+
+        response = parse(
+            [
+                farm(
+                    productionDate=" ",
+                    productionQuantity="",
+                    productionQuantityUnit=" ",
+                    cropType="",
+                )
+            ]
+        )
+
+        assert response.status_code == 200, response.text
+        data = response.json()[0]
+        assert data["productionPeriod"] is None
+        assert data["production"] is None
+        assert data["cropType"] is None
+
+    def test_disabled_date_drops_invalid_dates(self, co):
+        configure(co, {"id": "productionDate", "enabled": False})
+
+        response = parse(
+            [farm(productionDate="soon", productionDateEnd="later")],
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()[0]["productionPeriod"] is None
+
+    def test_disabled_end_date_gives_a_single_date(self, co):
+        configure(co, {"id": "productionDateEnd", "enabled": False})
+
+        response = parse([farm(productionDateEnd="2024-06-30")])
+
+        assert response.json()[0]["productionPeriod"] == {
+            "start": "2024-01-01",
+            "end": "2024-01-01",
+        }
+
+    def test_disabled_production_drops_an_invalid_quantity(self, co):
+        configure(co, {"id": "production", "enabled": False})
+
+        response = parse([farm(productionQuantity="abc")])
+
+        assert response.status_code == 200, response.text
+        assert response.json()[0]["production"] is None
+        assert response.json()[0]["productionQuantityUnit"] is None
+
+    def test_disabled_crop_type_comes_back_null(self, co):
+        configure(co, {"id": "cropType", "enabled": False})
+
+        assert parse([farm()]).json()[0]["cropType"] is None
+
+    def test_unit_without_quantity_is_dropped(self, co):
+        configure(co, *OPTIONAL)
+
+        response = parse([without(farm(), "productionQuantity")])
+
+        assert response.status_code == 200, response.text
+        assert response.json()[0]["production"] is None
+        assert response.json()[0]["productionQuantityUnit"] is None
+
+    def test_quantity_without_unit_is_refused(self, co):
+        configure(co, {"id": "production", "required": False})
+
+        response = parse(
+            [farm("F08", productionQuantity=12, productionQuantityUnit="")]
+        )
+
+        assert response.status_code == 400, response.text
+        detail = response.json()["detail"]
+        assert detail["code"] == "field_required"
+        assert detail["params"]["key"] == "production"
+        assert detail["params"]["farmId"] == "F08"
+
+    def test_end_without_start_is_refused(self, co):
+        configure(co, {"id": "productionDate", "required": False})
+
+        response = parse(
+            [farm("F09", productionDate=None, productionDateEnd="2024-06-30")]
+        )
+
+        assert response.status_code == 400, response.text
+        detail = response.json()["detail"]
+        assert detail["code"] == "field_required"
+        assert detail["params"]["key"] == "productionDate"
+        assert detail["params"]["farmId"] == "F09"
+
+    def test_a_present_value_is_still_validated(self, co):
+        configure(co, *OPTIONAL)
+
+        assert parse([farm(productionDate="March 2024")]).status_code == 400
+        assert parse([farm(productionQuantity="abc")]).status_code == 400
+
+    def test_a_country_without_fields_file_keeps_a_full_farm(self, co):
+        data = parse([farm(country="EC", productionDateEnd="30/06/2024")]).json()[0]
+
+        assert data["productionPeriod"] == {"start": "2024-01-01", "end": "2024-06-30"}
+        assert data["production"] == 10.0
+        assert data["productionQuantityUnit"] == "kg"
+        assert data["cropType"] == "cacao"
 
 
 class TestCustomFields:

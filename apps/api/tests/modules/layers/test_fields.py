@@ -26,17 +26,9 @@ DEFAULT_IDS = [
     "association",
     "documents",
 ]
-CORE_IDS = {
-    "id",
-    "producer",
-    "productionDate",
-    "productionDateEnd",
-    "production",
-    "coordinates",
-    "area",
-    "cropType",
-}
+CORE_IDS = {"id", "producer", "coordinates", "area", "documents"}
 REQUIRED_IDS = {"producer", "productionDate", "production", "coordinates", "cropType"}
+PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"]
 
 
 def client() -> TestClient:
@@ -78,9 +70,9 @@ def assert_default(fields: list[dict]) -> None:
     assert all(item["enabled"] and item["inReport"] for item in fields)
     assert {i for i, item in by_id.items() if item["kind"] == "core"} == CORE_IDS
     assert {i for i, item in by_id.items() if item["kind"] == "builtin"} == {
+        *PRODUCTION_IDS,
         "region",
         "association",
-        "documents",
     }
     assert all("visibleInTable" not in item for item in fields)
 
@@ -192,6 +184,100 @@ class TestFileRespected:
         assert producer["inReport"] is True
         assert producer["label"] == {"es": "Nombre productor", "en": "Producer name"}
 
+    def test_a_bare_production_entry_keeps_its_default_flags(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": field_id} for field_id in PRODUCTION_IDS],
+        )
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        for field_id in ("productionDate", "production", "cropType"):
+            item = by_id[field_id]
+            assert (item["enabled"], item["required"], item["inReport"]) == (
+                True,
+                True,
+                True,
+            )
+        end = by_id["productionDateEnd"]
+        assert (end["enabled"], end["required"], end["inReport"]) == (
+            True,
+            False,
+            True,
+        )
+
+    def test_documents_flags_are_ignored(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "region"},
+                {
+                    "id": "documents",
+                    "enabled": False,
+                    "required": True,
+                    "in_report": False,
+                    "label": {"es": "Docs", "en": "Docs"},
+                },
+            ],
+        )
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
+        fields = get_fields("CO")
+        assert ids(fields)[:2] == ["region", "documents"]
+        documents = fields[1]
+        assert documents["kind"] == "core"
+        assert (documents["enabled"], documents["required"]) == (True, False)
+        assert documents["inReport"] is True
+        assert documents["label"] == {"es": "Documentos", "en": "Documents"}
+
+    def test_production_fields_take_flags(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "production", "enabled": False},
+                {"id": "cropType", "required": False, "in_report": False},
+            ],
+        )
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        production = by_id["production"]
+        assert (production["enabled"], production["required"]) == (False, False)
+        assert production["inReport"] is False
+        crop = by_id["cropType"]
+        assert (crop["enabled"], crop["required"], crop["inReport"]) == (
+            True,
+            False,
+            False,
+        )
+
+    def test_label_on_crop_type_invalidates_the_file(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "cropType", "label": {"es": "Cultivo", "en": "Crop"}}],
+        )
+        read = country_root.store("CO").read_fields()
+        assert read.is_default
+        assert any("cropType" in error for error in read.errors)
+
+    def test_end_date_follows_a_disabled_start_date(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "productionDate", "enabled": False},
+                {"id": "productionDateEnd", "enabled": True, "required": True},
+            ],
+        )
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
+        end = {item["id"]: item for item in get_fields("CO")}["productionDateEnd"]
+        assert (end["enabled"], end["required"], end["inReport"]) == (
+            False,
+            False,
+            False,
+        )
+
     def test_label_override_on_a_single_column_builtin(self, country_root):
         country_root.register("CO")
         write_fields(
@@ -216,8 +302,8 @@ def invalid_files():
     yield "reserved-croptype", [custom("croptype")]
     yield "repeated-id", [custom("lote"), custom("lote")]
     yield "repeated-core", [{"id": "producer"}, {"id": "producer"}]
-    yield "label-on-documents", [
-        {"id": "documents", "label": {"es": "Docs", "en": "Docs"}}
+    yield "label-on-crop-type", [
+        {"id": "cropType", "label": {"es": "Cultivo", "en": "Crop"}}
     ]
     yield "long-label", [custom(label={"es": "x" * 61, "en": "x"})]
     yield "string-flag", [{"id": "region", "enabled": "true"}]

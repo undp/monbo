@@ -2,8 +2,9 @@
 configuration used when the country has none.
 
 The file is a JSON list that gives the order of the template, the report and the
-exports. Core fields (the ones the app needs) are fixed in code and the file only
-places them. Builtin fields (`region`, `association`, `documents`) and custom fields
+exports. Core fields (the ones the app needs: `id`, `producer`, `coordinates`,
+`area` and `documents`) are fixed in code and the file only places them. Builtin
+fields (the four production fields, `region` and `association`) and custom fields
 carry flags. Core and builtin fields the file doesn't list are appended in default
 order, so a later release that adds one doesn't invalidate any country's file.
 
@@ -73,6 +74,9 @@ class _Example(_Stored):
     en: str = Field(min_length=1, max_length=EXAMPLE_MAX_LENGTH)
 
 
+_BUILTIN_REQUIRED_BY_DEFAULT = frozenset({"productionDate", "production", "cropType"})
+
+
 class _StoredCore(_Stored):
     id: CoreFieldId
 
@@ -83,6 +87,13 @@ class _StoredBuiltin(_Stored):
     required: bool = False
     in_report: bool = True
     label: _Label | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_required(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "required" not in data:
+            return {**data, "required": data.get("id") in _BUILTIN_REQUIRED_BY_DEFAULT}
+        return data
 
     @model_validator(mode="after")
     def _label_only_on_single_columns(self) -> "_StoredBuiltin":
@@ -135,9 +146,7 @@ class FieldsFile:
 
 
 # Required core fields, as the template has always had them.
-_CORE_REQUIRED = frozenset(
-    {"producer", "productionDate", "production", "coordinates", "cropType"}
-)
+_CORE_REQUIRED = frozenset({"producer", "coordinates"})
 
 _DEFAULT_LABELS: dict[str, LocalizedText] = {
     "id": LocalizedText(es="ID", en="ID"),
@@ -283,8 +292,15 @@ def parse_fields(content: Any) -> FieldsFile:
         )
     if errors:
         return default_fields_file(errors)
+    ordered = _ordered(entries)
+    by_id = {entry["id"]: entry for entry in ordered}
+    end_follows_start = not by_id["productionDate"]["enabled"]
+    if end_follows_start:
+        by_id["productionDateEnd"].update(
+            enabled=False, required=False, in_report=False
+        )
     return FieldsFile(
         is_default=False,
-        fields=_ordered(entries),
+        fields=ordered,
         deleted_keys=frozenset(deleted_keys),
     )

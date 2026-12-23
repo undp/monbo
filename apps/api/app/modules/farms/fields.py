@@ -20,10 +20,29 @@ MAX_ECHOED = 40
 
 @dataclass(frozen=True)
 class FarmFields:
+    production_date: str | None
+    production_date_end: str | None
+    production_quantity: int | float | str | None
+    production_quantity_unit: str | None
+    crop_type: str | None
     region: str | None
     association: str | None
     documents: list[Document]
     attributes: dict[str, str | float]
+
+
+def _none_if_blank(value: Any) -> Any:
+    return None if _is_blank(value) else value
+
+
+_BUILTIN_VALUES: dict[str, tuple[str, ...]] = {
+    "productionDate": ("productionDate",),
+    "productionDateEnd": ("productionDateEnd",),
+    "production": ("productionQuantity", "productionQuantityUnit"),
+    "cropType": ("cropType",),
+    "region": ("region",),
+    "association": ("association",),
+}
 
 
 def _is_blank(value: Any) -> bool:
@@ -43,7 +62,8 @@ def validate_farm_fields(
     disabled ones and of the deleted ones (`deleted_keys`, so a tab opened before a
     deletion still uploads). Raises a coded refusal (400) naming the farm and the field at the
     first problem: too many or unknown `attributes` first, then each field in the
-    country's order (required, length, type).
+    country's order (required, length, type), then the production pairing rules (a
+    quantity needs its unit and an end date its start date; a unit alone is dropped).
     """
     farm_id = str(farm.id)
     sent = farm.attributes or {}
@@ -80,18 +100,24 @@ def validate_farm_fields(
                 key=key[:MAX_ECHOED],
             )
 
-    builtin: dict[str, Any] = {
+    values: dict[str, Any] = {
+        "productionDate": farm.productionDate,
+        "productionDateEnd": farm.productionDateEnd,
+        "productionQuantity": farm.productionQuantity,
+        "productionQuantityUnit": farm.productionQuantityUnit,
+        "cropType": farm.cropType,
         "region": farm.region,
         "association": farm.association,
-        "documents": farm.documents,
     }
     attributes: dict[str, str | float] = {}
+    by_id = {field["id"]: field for field in fields}
     for field in fields:
         if field["kind"] == "builtin":
-            key = field["id"]
+            owned = _BUILTIN_VALUES[field["id"]]
             if not field["enabled"]:
-                builtin[key] = [] if key == "documents" else None
-            elif field["required"] and _is_blank(builtin[key]):
+                for name in owned:
+                    values[name] = None
+            elif field["required"] and any(_is_blank(values[name]) for name in owned):
                 raise fail("field_required", "is required", field)
         elif field["kind"] == "custom" and field["enabled"]:
             raw = sent.get(field["id"])
@@ -99,10 +125,27 @@ def validate_farm_fields(
                 raise fail("field_required", "is required", field)
             if not _is_blank(raw):
                 attributes[field["id"]] = _read_value(raw, field, locale, fail)
+    quantity = values["productionQuantity"]
+    unit = values["productionQuantityUnit"]
+    if not _is_blank(quantity) and _is_blank(unit):
+        raise fail("field_required", "needs its unit", by_id["production"])
+    if _is_blank(quantity) and not _is_blank(unit):
+        values["productionQuantity"] = values["productionQuantityUnit"] = None
+    if _is_blank(values["productionDate"]) and not _is_blank(
+        values["productionDateEnd"]
+    ):
+        raise fail(
+            "field_required", "is needed with an end date", by_id["productionDate"]
+        )
     return FarmFields(
-        region=builtin["region"],
-        association=builtin["association"],
-        documents=builtin["documents"],
+        production_date=_none_if_blank(values["productionDate"]),
+        production_date_end=_none_if_blank(values["productionDateEnd"]),
+        production_quantity=_none_if_blank(values["productionQuantity"]),
+        production_quantity_unit=_none_if_blank(values["productionQuantityUnit"]),
+        crop_type=_none_if_blank(values["cropType"]),
+        region=values["region"],
+        association=values["association"],
+        documents=farm.documents,
         attributes=attributes,
     )
 

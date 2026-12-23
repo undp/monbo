@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, create_app
 from app.modules.farms.validations import parse_production_day
+from tests.modules.layers.test_fields import write_fields
 
 client = TestClient(app)
 
@@ -99,3 +100,27 @@ def test_a_huge_invalid_date_is_cut_in_the_error() -> None:
 
     assert response.status_code == 400
     assert len(response.json()["detail"]["message"]) < 200
+
+
+def test_no_production_date_in_an_optional_field(country_root) -> None:
+    country_root.register("CO")
+    write_fields(country_root, [{"id": "productionDate", "required": False}])
+    body = farm("F1", "2024-01-01")
+    del body["productionDate"]
+
+    response = parse([body])
+
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["productionPeriod"] is None
+
+
+def test_the_contract_marks_the_production_fields_nullable() -> None:
+    schemas = create_app().openapi()["components"]["schemas"]
+    farm_data = schemas["FarmData"]
+    names = ("productionPeriod", "production", "productionQuantityUnit", "cropType")
+
+    for name in names:
+        assert name in farm_data["required"]
+        options = farm_data["properties"][name]["anyOf"]
+        assert {"type": "null"} in options
+    assert "productionDate" not in schemas["InputFarmData"].get("required", [])

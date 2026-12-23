@@ -382,17 +382,19 @@ class TestUpdate:
 
     def test_label_on_a_field_that_has_none(self, client, admin_headers, colombia):
         response = client.put(
-            "/admin/fields/documents", json=update_body(), headers=admin_headers
+            "/admin/fields/cropType", json=update_body(), headers=admin_headers
         )
         assert response.status_code == 400
         assert not (colombia.root / "fields.json").exists()
         response = client.put(
-            "/admin/fields/documents",
-            json=update_body(label=None, required=True),
+            "/admin/fields/cropType",
+            json=update_body(label=None, required=False),
             headers=admin_headers,
         )
         assert response.status_code == 200
-        assert response.json()["required"] is True
+        assert response.json()["required"] is False
+        entry = next(e for e in stored(colombia.root) if e["id"] == "cropType")
+        assert "label" not in entry
 
     def test_example_or_type_on_a_builtin_field(self, client, admin_headers, colombia):
         for extra in ({"example": {"es": "a", "en": "b"}}, {"type": "text"}):
@@ -453,9 +455,7 @@ class TestUpdate:
         assert response.json()["detail"]["code"] == "label_fixed_header"
         assert response.json()["detail"]["params"]["field"] == "producer"
 
-    @pytest.mark.parametrize(
-        "key", ["producer", "cropType", "production", "coordinates"]
-    )
+    @pytest.mark.parametrize("key", ["producer", "documents", "coordinates"])
     def test_core_field_is_locked(self, client, admin_headers, colombia, key):
         write_fields(colombia.root, [{"id": "producer"}])
         before = raw_bytes(colombia.root)
@@ -469,6 +469,57 @@ class TestUpdate:
             assert response.status_code == 400
             assert "only its position" in response.json()["detail"]
         assert raw_bytes(colombia.root) == before
+
+    def test_end_date_cant_be_enabled_while_start_is_disabled(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root,
+            [
+                {"id": "productionDate", "enabled": False},
+                {"id": "productionDateEnd", "enabled": False},
+            ],
+        )
+        before = raw_bytes(colombia.root)
+        response = client.patch(
+            "/admin/fields/productionDateEnd",
+            json={"enabled": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "productionDate" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_end_date_comes_back_with_the_start_date(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [{"id": "productionDateEnd", "enabled": True}])
+        for enabled in (False, True):
+            response = client.patch(
+                "/admin/fields/productionDate",
+                json={"enabled": enabled},
+                headers=admin_headers,
+            )
+            assert response.status_code == 200
+        end = {f["id"]: f for f in public_fields(client)}["productionDateEnd"]
+        assert end["enabled"] is True
+
+    def test_disabling_production_keeps_other_flags(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [{"id": "production", "required": False}])
+        for enabled in (False, True):
+            response = client.patch(
+                "/admin/fields/production",
+                json={"enabled": enabled},
+                headers=admin_headers,
+            )
+            assert response.status_code == 200
+        entry = next(e for e in stored(colombia.root) if e["id"] == "production")
+        assert entry["required"] is False
+        assert entry["enabled"] is True
+        production = {f["id"]: f for f in public_fields(client)}["production"]
+        assert production["required"] is False
 
     def test_label_error_on_a_lowercase_core_key_is_404(
         self, client, admin_headers, colombia
@@ -1038,7 +1089,7 @@ class TestDelete:
         assert self.delete(client, admin_headers, "lote").status_code == 200
         assert stored(colombia.root)[0] == {"id": "lote", "deleted": True}
 
-    @pytest.mark.parametrize("key", ["region", "association", "documents"])
+    @pytest.mark.parametrize("key", ["region", "association", "cropType"])
     def test_a_builtin_field_is_refused(self, client, admin_headers, colombia, key):
         write_fields(colombia.root, [lote()])
         before = raw_bytes(colombia.root)
@@ -1050,9 +1101,10 @@ class TestDelete:
     def test_a_core_field_is_refused(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote()])
         before = raw_bytes(colombia.root)
-        response = self.delete(client, admin_headers, "producer")
-        assert response.status_code == 400
-        assert "core" in response.json()["detail"]
+        for key in ("producer", "documents"):
+            response = self.delete(client, admin_headers, key)
+            assert response.status_code == 400
+            assert "core" in response.json()["detail"]
         assert raw_bytes(colombia.root) == before
 
     def test_another_countrys_field_is_404(

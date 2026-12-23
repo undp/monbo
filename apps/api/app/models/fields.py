@@ -4,17 +4,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.categories import LocalizedText
 
-CoreFieldId = Literal[
-    "id",
-    "producer",
+CoreFieldId = Literal["id", "producer", "coordinates", "area", "documents"]
+BuiltinFieldId = Literal[
     "productionDate",
     "productionDateEnd",
     "production",
-    "coordinates",
-    "area",
     "cropType",
+    "region",
+    "association",
 ]
-BuiltinFieldId = Literal["region", "association", "documents"]
 CustomFieldType = Literal["text", "number", "date", "link"]
 
 
