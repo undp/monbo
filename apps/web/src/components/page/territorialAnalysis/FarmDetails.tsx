@@ -69,11 +69,15 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
       label: `${t("common:surface")}:`,
       values: textValue(formatArea(farm.polygon.area, i18n.language)),
     },
-    {
-      key: "cropType",
-      label: `${t("common:tableColumns:cropType")}:`,
-      values: textValue(farm.cropType),
-    },
+    ...(farm.cropType?.trim()
+      ? [
+          {
+            key: "cropType",
+            label: `${t("common:tableColumns:cropType")}:`,
+            values: textValue(farm.cropType),
+          },
+        ]
+      : []),
     ...fieldRows,
     {
       key: "result",

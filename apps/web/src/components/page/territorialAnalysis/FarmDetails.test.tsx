@@ -206,4 +206,24 @@ describe("FarmDetails", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("has no crop row for a farm without a crop type", async () => {
+    await renderDetails(bareFarm({ cropType: null }), () => {}, 0, DEFAULT_FIELDS);
+
+    expect(labels()).toEqual(TODAY_LABELS.filter((label) => label !== "Tipo de cultivo:"));
+  });
+
+  it("shows the documents, a core field, with the stored flags of a country", async () => {
+    const fields = DEFAULT_FIELDS.map((field) =>
+      field.id === "documents" ? { ...field, inReport: false } : field
+    );
+    await renderDetails(
+      bareFarm({ documents: [{ name: "Escritura", url: "https://example.org/e.pdf" }] }),
+      () => {},
+      0,
+      fields
+    );
+
+    expect(screen.getByRole("link", { name: /Escritura/ })).toBeTruthy();
+  });
 });

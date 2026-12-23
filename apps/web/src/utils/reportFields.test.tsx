@@ -340,7 +340,7 @@ describe("the farm sheet's production fields", () => {
     const pages = pagesText(
       await renderReport({ farms: [BLANK, F02], locale: "en", uploadFields: DEFAULTS })
     );
-    expect(sheetOf(pages, "F01")).toMatch(/Production date\s*N\/A/);
+    expect(sheetOf(pages, "F01")).toMatch(/Production Date\s*N\/A/);
   });
 
   it("prints a range's start day only when the end date is out of the report", async () => {

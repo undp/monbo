@@ -701,6 +701,30 @@ describe.each(TIME_ZONES)("the production period of a template row in %s", (zone
   });
 });
 
+describe("a template row of a farm without production data", () => {
+  it("has empty cells for the period, quantity, unit and crop", async () => {
+    const { t } = await createTestI18n("es");
+    const columns = exportColumns(defaultUploadFields, t, "es");
+    const row = farmToTemplateRow(
+      makeFarm({
+        productionPeriod: null,
+        production: null,
+        productionQuantityUnit: null,
+        cropType: null,
+      }),
+      columns
+    );
+    for (const column of [
+      "productionDate",
+      "productionDateEnd",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ] as const)
+      expect(row[TEMPLATE_COLUMNS.indexOf(column)]).toBe("");
+  });
+});
+
 describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) => {
   const sheetName = {
     validation: VALIDATION_SHEETS[locale].valid,
