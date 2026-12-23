@@ -278,8 +278,8 @@
     "capReached": "You've reached the limit of {{max}} custom fields, counting disabled ones.",
     "legend": {
       "label": "Field kinds",
-      "core": "Fixed: the app needs it; you can only change its position.",
-      "builtin": "Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.",
+      "core": "Fixed: it's always in the template; you can only change its position.",
+      "builtin": "Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.",
       "custom": "Custom: your country created it; you can edit, disable or delete it."
     },
     "refusals": {
@@ -311,9 +311,10 @@
       "moveDown": "Move {{name}} down"
     },
     "locks": {
-      "core": "The app needs this field: you can only change its position.",
+      "core": "This field is fixed: you can only change its position.",
       "enableFirst": "Enable the field to change this.",
-      "documents": "Its column names are fixed: it can't be edited.",
+      "fixedName": "Its name is fixed: it can't be edited.",
+      "startDateFirst": "Enable the production date first.",
       "file": "The fields file can't be written."
     },
     "types": {

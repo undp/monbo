@@ -13,9 +13,15 @@ export interface FieldLocks {
 export const FILE_LOCK = "admin:fields:locks:file";
 const CORE_LOCK = "admin:fields:locks:core";
 const ENABLE_FIRST_LOCK = "admin:fields:locks:enableFirst";
-const DOCUMENTS_LOCK = "admin:fields:locks:documents";
+const FIXED_NAME_LOCK = "admin:fields:locks:fixedName";
+const START_DATE_FIRST_LOCK = "admin:fields:locks:startDateFirst";
+const PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"];
 
-export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks => {
+export const fieldLocks = (
+  field: UploadField,
+  editable: boolean,
+  fields: readonly UploadField[]
+): FieldLocks => {
   if (!editable) {
     return {
       enabled: FILE_LOCK,
@@ -37,11 +43,12 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
     };
   }
   const enableFirst = !field.enabled ? ENABLE_FIRST_LOCK : null;
+  const startDateOff = fields.some((f) => f.id === "productionDate" && !f.enabled);
   return {
-    enabled: null,
+    enabled: field.id === "productionDateEnd" && startDateOff ? START_DATE_FIRST_LOCK : null,
     required: enableFirst,
     inReport: enableFirst,
-    edit: field.id === "documents" ? DOCUMENTS_LOCK : null,
+    edit: PRODUCTION_IDS.includes(field.id) ? FIXED_NAME_LOCK : null,
     delete: null,
     move: null,
   };
@@ -56,7 +63,7 @@ export interface EditableParts {
 
 export const editableParts = (field: UploadField): EditableParts => {
   if (field.kind === "custom") return { label: true, example: true, type: true };
-  if (field.kind === "builtin" && field.id !== "documents") {
+  if (field.kind === "builtin" && (field.id === "region" || field.id === "association")) {
     return { label: true, example: false, type: false };
   }
   return { label: false, example: false, type: false };

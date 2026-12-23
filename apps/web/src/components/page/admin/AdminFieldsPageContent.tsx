@@ -113,7 +113,8 @@ export const AdminFieldsPageContent: React.FC = () => {
   const toggleEnabled = (field: UploadField, enabled: boolean) =>
     run(async () => {
       const updated = await withToken((token) => setAdminFieldEnabled(token, field.id, enabled));
-      replace(updated);
+      if (field.id === "productionDate") await load();
+      else replace(updated);
       openSnackbar({
         message: t(enabled ? "admin:fields:enabledDone" : "admin:fields:disabledDone", {
           name: nameOf(updated),
@@ -229,7 +230,7 @@ export const AdminFieldsPageContent: React.FC = () => {
               field={field}
               index={index}
               count={data.fields.length}
-              locks={fieldLocks(field, editable)}
+              locks={fieldLocks(field, editable, data.fields)}
               busy={busy}
               onMove={(delta) => move(index, delta)}
               onToggleEnabled={(enabled) => toggleEnabled(field, enabled)}
