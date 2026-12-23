@@ -1145,6 +1145,21 @@ describe("ManualFarmModal with the country's fields", () => {
     expect(field(/^Asociación/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Agregar documento" })).toBeTruthy();
   });
+
+  it.each([
+    ["the default fields", defaultUploadFields, true],
+    ["no fields", null, true],
+    [
+      "crop type made optional",
+      defaultUploadFields.map((item) =>
+        item.id === "cropType" ? { ...item, required: false } : item
+      ),
+      false,
+    ],
+  ])("marks the crop type as required only when it is, with %s", async (_, fields, required) => {
+    await renderModal({}, fields);
+    expect(field(/^Tipo de cultivo/).required).toBe(required);
+  });
 });
 
 describe("parseTextNumber", () => {

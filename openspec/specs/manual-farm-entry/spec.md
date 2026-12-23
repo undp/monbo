@@ -115,6 +115,11 @@ With the default configuration, the modal SHALL show and send exactly what it di
 - **WHEN** CO keeps `cropType` enabled and not required, and the user adds a farm without a crop type
 - **THEN** the crop type is in "Opcionales", the farm is added, and it is sent with `cropType` null
 
+#### Scenario: The required mark follows the field
+
+- **WHEN** the modal shows a builtin field, such as `cropType`
+- **THEN** its input is marked as required if and only if the country's `required` flag for it is true, and it is marked as required while the country's fields are not loaded and `cropType` is required in the default configuration
+
 #### Scenario: A quantity without its unit
 
 - **WHEN** CO keeps `production` enabled and not required, and the user types a quantity, picks no unit and presses "Add"
