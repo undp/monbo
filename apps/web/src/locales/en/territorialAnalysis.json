@@ -69,7 +69,6 @@
   },
   "results": {
     "total": "Total",
-    "allChip": "All",
     "noDataCount": "{{value}} no data",
     "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} layer",

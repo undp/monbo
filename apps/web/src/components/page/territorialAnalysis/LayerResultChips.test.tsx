@@ -35,7 +35,7 @@ describe("layerResultGroups", () => {
 
 describe("LayerResultChips", () => {
   const renderChips = async (
-    value: "all" | "flagged" | "ok" | "unknown",
+    value: "flagged" | "ok" | "unknown",
     onChange = vi.fn()
   ) => {
     const i18n = await createTestI18n("es");
@@ -43,7 +43,6 @@ describe("LayerResultChips", () => {
     render(
       <I18nextProvider i18n={i18n}>
         <LayerResultChips
-          all={{ label: "Todas", count: 4 }}
           groups={groups}
           value={value}
           onChange={onChange}
@@ -53,28 +52,26 @@ describe("LayerResultChips", () => {
     return onChange;
   };
 
-  it("puts the all chip first and presses the chosen one", async () => {
+  it("shows one chip per group and presses the chosen one", async () => {
     await renderChips("flagged");
 
     const chips = screen.getAllByRole("button");
     expect(chips.map((chip) => chip.getAttribute("aria-label"))).toEqual([
-      "Todas (4)",
       "Con deforestación (1)",
       "Libre de deforestación (3)",
     ]);
     expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual([
-      "false",
       "true",
       "false",
     ]);
   });
 
   it("reports the clicked chip's id", async () => {
-    const onChange = await renderChips("all");
+    const onChange = await renderChips("flagged");
 
     fireEvent.click(screen.getByRole("button", { name: "Libre de deforestación (3)" }));
-    fireEvent.click(screen.getByRole("button", { name: "Todas (4)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Con deforestación (1)" }));
 
-    expect(onChange.mock.calls).toEqual([["ok"], ["all"]]);
+    expect(onChange.mock.calls).toEqual([["ok"], ["flagged"]]);
   });
 });

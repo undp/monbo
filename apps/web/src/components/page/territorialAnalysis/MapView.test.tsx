@@ -19,6 +19,7 @@ import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { SENTINEL_RGB, themeWithResultColor } from "@/test/resultTheme";
 import { stubViewportWidth } from "@/test/viewport";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { MapView } from "./MapView";
 
 // Leaflet doesn't run in jsdom; the groups and their counts are what's under test.
@@ -461,6 +462,19 @@ describe("MapView on a phone", () => {
     const detail = screen.getByRole("region", { name: "Detalle del polígono" });
     expect(within(detail).getByRole("button", { name: "Volver a la lista" })).toBeTruthy();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls the map below the fixed header", async () => {
+    await renderMapView();
+    await pick("F04");
+
+    const mapBox = scrollIntoView.mock.contexts[0] as HTMLElement;
+    const margins = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .flatMap((rule) => (rule instanceof CSSStyleRule ? [rule] : []))
+      .filter((rule) => mapBox.matches(rule.selectorText))
+      .map((rule) => rule.style.getPropertyValue("scroll-margin-top"));
+    expect(margins).toContain(`${APP_HEADER_HEIGHT + 16}px`);
   });
 
   it("puts the map before the list", async () => {

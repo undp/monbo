@@ -19,6 +19,7 @@ import { categoryTints } from "@/utils/categoryColors";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import { FONT_SIZE } from "@/config/typeScale";
 import { revealElement } from "@/utils/scroll";
+import { APP_HEADER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -121,6 +122,7 @@ export const MapView: React.FC = () => {
         height: { xs: 360, md: "auto" },
         minHeight: { md: 0 },
         position: "relative",
+        scrollMarginTop: `${APP_HEADER_HEIGHT + 16}px`,
       }}
     >
       <SelectedPolygonsMap
@@ -254,7 +256,7 @@ export const MapView: React.FC = () => {
           <LayerResultChips
             groups={groups}
             value={shownGroup}
-            onChange={(next) => next !== "all" && onGroupChange(next)}
+            onChange={onGroupChange}
           />
         </Box>
       )}
@@ -266,7 +268,7 @@ export const MapView: React.FC = () => {
       farmsData={searchValue ? farmsData : farmsByResult[shownGroup]}
       allLabel={shownLabel}
       selectedValue={selectedPolygonIdAtList}
-      onChange={isPhone ? onFarmPick : onPolygonListClick}
+      onChange={onFarmPick}
     />
   );
 
