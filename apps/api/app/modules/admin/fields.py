@@ -428,6 +428,24 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     return _public(file, created["id"])
 
 
+def _check_required_pair(
+    effective: list[dict], key: str, required: bool | None
+) -> None:
+    """The end date can't be required while the start date is optional."""
+    if key == "productionDateEnd" and required:
+        if not _find(effective, "productionDate")["required"]:
+            raise _bad_request(
+                "'productionDateEnd' can't be required while 'productionDate' is "
+                "optional"
+            )
+    if key == "productionDate" and required is False:
+        if _find(effective, "productionDateEnd")["required"]:
+            raise _bad_request(
+                "'productionDate' can't be optional while 'productionDateEnd' is "
+                "required"
+            )
+
+
 @router.put("", response_model=AdminUploadFields)
 def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_admin)):
     """
@@ -481,7 +499,7 @@ def update_field(
     `example` where it has them. A property the body omits keeps its stored value.
     A custom field has a label (required, null is 400) and may have an example (null
     removes it); `region` and `association` may have a label (null restores the
-    default); `documents` has neither. The type is fixed at creation (400),
+    default); the four production fields have neither. The type is fixed at creation (400),
     `enabled` changes only through `PATCH`, and a core field only changes position
     (400).
     """
@@ -498,6 +516,7 @@ def update_field(
         if body.inReport is not None:
             changes["in_report"] = body.inReport
         drop: tuple = ()
+        _check_required_pair(effective, key, body.required)
         if body.label is not None and not _is_stored_label(field, body.label):
             _check_label_free(effective, key, body.label)
         if field["kind"] == "custom":
@@ -538,12 +557,21 @@ def set_field_enabled(
 ):
     """
     Enable or disable a builtin or custom field. A disabled field stays in the list
-    with `required` and `inReport` false. A core field can't be disabled (400).
+    with `required` and `inReport` false. A core field (`documents` included) can't
+    be disabled (400), and `productionDateEnd` can't be enabled while
+    `productionDate` is disabled (400).
     """
     store = country_store(session)
 
     def mutate(raw: list[dict]) -> list[dict]:
-        _refuse_core(_find(parse_fields(raw).fields, key))
+        effective = parse_fields(raw).fields
+        _refuse_core(_find(effective, key))
+        enables_end = key == "productionDateEnd" and body.enabled
+        if enables_end and not _find(effective, "productionDate")["enabled"]:
+            raise _bad_request(
+                "'productionDateEnd' can't be enabled while 'productionDate' is "
+                "disabled"
+            )
         return _replace(raw, key, {"enabled": body.enabled})
 
     file = _write(store, mutate)

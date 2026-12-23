@@ -261,7 +261,7 @@ const withFields = (...changes: UploadField[]): UploadField[] => [
   ),
   ...changes.filter((c) => c.kind === "custom"),
 ];
-const named = (id: "region" | "association" | "documents") =>
+const named = (id: string) =>
   defaultUploadFields.find((field) => field.id === id) as UploadField;
 const ids = (items: ReturnType<typeof formLayout>["mandatory"]) =>
   items.map((item) =>
@@ -395,10 +395,11 @@ describe("the configurable builtin fields in the form", () => {
     expect(row!.association).toBeNull();
   });
 
-  it("requires a document link when documents are required", async () => {
+  it("never requires a document link, but sends the ones typed", async () => {
     const fields = withFields({ ...named("documents"), required: true } as UploadField);
-    expect((await validateWith(fields)).fieldErrors.documents).toBe("required");
-    expect(missingFields(baseValues(), false, fields)).toContain("documents");
+    const empty = await validateWith(fields);
+    expect(empty.fieldErrors).toEqual({});
+    expect(missingFields(baseValues(), false, fields)).not.toContain("documents");
 
     const withLink = {
       ...baseValues(),
@@ -409,15 +410,6 @@ describe("the configurable builtin fields in the form", () => {
     expect(row!.documents).toHaveLength(1);
   });
 
-  it("sends no documents when they are disabled", async () => {
-    const fields = withFields({ ...named("documents"), enabled: false } as UploadField);
-    const { row } = await validateWith(fields, {
-      ...baseValues(),
-      documents: [{ name: "", url: "https://example.org/a.pdf" }],
-    });
-    expect(row!.documents).toEqual([]);
-  });
-
   it("labels region with the country's label", async () => {
     const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
     const fields = withFields({
@@ -426,6 +418,112 @@ describe("the configurable builtin fields in the form", () => {
     } as UploadField);
     expect(fieldLabel("region", fields, t, "es")).toBe("Departamento");
     expect(fieldLabel("region", null, t, "es")).toBe("Región");
+  });
+});
+
+describe("the production fields in the form", () => {
+  const change = (id: string, patch: Record<string, unknown>) =>
+    ({ ...named(id), ...patch }) as UploadField;
+  const noProduction = withFields(
+    change("productionDate", { enabled: false, required: false }),
+    change("productionDateEnd", { enabled: false, required: false }),
+    change("production", { enabled: false, required: false }),
+    change("cropType", { enabled: false, required: false })
+  );
+  const optional = withFields(
+    change("productionDate", { required: false }),
+    change("production", { required: false }),
+    change("cropType", { required: false })
+  );
+  const justProducer = { ...emptyValues(), producerName: "Ana Pérez", area: "1" };
+
+  it("has no production item when the fields are disabled", () => {
+    const { mandatory, optional: others } = formLayout(noProduction, false);
+    expect(ids(mandatory)).toEqual(["producerName"]);
+    expect(ids(others)).toEqual(["id", "region", "association", "documents"]);
+  });
+
+  it("adds a farm of a country without production data, sent without it", async () => {
+    const { row, fieldErrors } = await validateWith(noProduction, {
+      ...justProducer,
+      productionQuantity: "5",
+      cropType: "Café",
+    });
+
+    expect(fieldErrors).toEqual({});
+    expect(row).toMatchObject({
+      productionDate: null,
+      productionDateEnd: null,
+      productionQuantity: null,
+      productionQuantityUnit: null,
+      cropType: null,
+    });
+  });
+
+  it("puts optional production fields in the optional section, end date under the start", () => {
+    const { mandatory, optional: others } = formLayout(optional, false);
+    expect(ids(mandatory)).toEqual(["producerName"]);
+    expect(ids(others)).toEqual([
+      "id",
+      "productionDate",
+      "productionDateEnd",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "region",
+      "cropType",
+      "association",
+      "documents",
+    ]);
+  });
+
+  it("sends an empty optional crop type as null", async () => {
+    const { row, fieldErrors } = await validateWith(optional, justProducer);
+
+    expect(fieldErrors).toEqual({});
+    expect(row).toMatchObject({
+      productionDate: null,
+      productionQuantity: null,
+      productionQuantityUnit: null,
+      cropType: null,
+    });
+  });
+
+  it("requires the unit of a typed quantity even when production is optional", async () => {
+    const { row, fieldErrors } = await validateWith(optional, {
+      ...justProducer,
+      productionQuantity: "12",
+    });
+
+    expect(fieldErrors).toEqual({ productionQuantityUnit: "required" });
+    expect(row).toBeNull();
+  });
+
+  it("requires the start date of a typed end date even when the date is optional", async () => {
+    const { fieldErrors } = await validateWith(optional, {
+      ...justProducer,
+      productionDateEnd: "2025-02-01",
+    });
+
+    expect(fieldErrors).toEqual({ productionDate: "required" });
+  });
+
+  it("checks the number of a typed quantity", async () => {
+    const { fieldErrors } = await validateWith(optional, {
+      ...justProducer,
+      productionQuantity: "abc",
+      productionQuantityUnit: "kg",
+    });
+
+    expect(fieldErrors.productionQuantity).toBe("number");
+  });
+
+  it("requires a required crop type", async () => {
+    const { fieldErrors } = await validateWith(defaultUploadFields, {
+      ...baseValues(),
+      cropType: "",
+    });
+
+    expect(fieldErrors).toEqual({ cropType: "required" });
   });
 });
 

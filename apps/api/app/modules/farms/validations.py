@@ -345,6 +345,7 @@ def parse_farms_validation(
         for any of the following:
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
+              (only when the country's field is enabled and the farm has one)
             - Invalid production quantity number format for the given locale
             - Invalid country code (must be ISO 3166-1 alpha-2)
             - Invalid farm coordinates format
@@ -381,19 +382,29 @@ def parse_farms_validation(
             PreProcessedFarmData(
                 id=farm_id,
                 producerName=farm.producerName,
-                productionPeriod=validate_production_period(
-                    farm_id, farm.productionDate, farm.productionDateEnd
+                productionPeriod=(
+                    None
+                    if farm_fields.production_date is None
+                    else validate_production_period(
+                        farm_id,
+                        farm_fields.production_date,
+                        farm_fields.production_date_end,
+                    )
                 ),
-                productionQuantity=validate_production_quantity(
-                    farm_id, farm.productionQuantity, locale
+                productionQuantity=(
+                    None
+                    if farm_fields.production_quantity is None
+                    else validate_production_quantity(
+                        farm_id, farm_fields.production_quantity, locale
+                    )
                 ),
-                productionQuantityUnit=farm.productionQuantityUnit,
+                productionQuantityUnit=farm_fields.production_quantity_unit,
                 country=country,
                 region=farm_fields.region,
                 coordinatesFormat=farm.coordinatesFormat,
                 geometryType=farm.geometryType,
                 farmCoordinates=farm_coordinates,
-                cropType=farm.cropType,
+                cropType=farm_fields.crop_type,
                 association=farm_fields.association,
                 area=(
                     FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area

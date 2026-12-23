@@ -51,6 +51,15 @@ describe("productionCoverage", () => {
   });
 });
 
+describe("a null production end", () => {
+  it("gives no coverage, even for a layer without periodEnd", () => {
+    expect(productionCoverage(null, null, category)).toBeNull();
+    expect(productionCoverage("2023-12-31", null, category)).toBeNull();
+    const undated = makeMap({ id: 9, periodEnd: null });
+    expect(categoryCoverage([undated, makeMap({ id: 8 })], null, category)).toBeNull();
+  });
+});
+
 describe("categoryCoverage", () => {
   const layer = (id: number, alias: string, periodEnd: string | null) =>
     makeMap({ id, alias, periodStart: "2021-01-01", periodEnd });

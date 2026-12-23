@@ -139,15 +139,15 @@ export const geoAttributeAcceptedNames = (key: GeoAttributeKey): string[] =>
     ].map(normalizeHeader)
   );
 
-const CORE_COLUMNS: GeoAttributeKey[] = [
-  "producerName",
-  "productionDate",
-  "productionDateEnd",
-  "productionQuantity",
-  "productionQuantityUnit",
-  "cropType",
-  "area",
-];
+const CORE_COLUMNS: GeoAttributeKey[] = ["producerName", "area"];
+
+const PRODUCTION_COLUMNS = [
+  ["productionDate", "productionDate"],
+  ["productionDateEnd", "productionDateEnd"],
+  ["productionQuantity", "production"],
+  ["productionQuantityUnit", "production"],
+  ["cropType", "cropType"],
+] as const;
 
 const DOCUMENT_COLUMNS: GeoAttributeKey[] = [
   "documentName1",
@@ -181,8 +181,9 @@ const builtinOf = (
 
 /**
  * The columns a geo file's features are read into for a country's fields: the core
- * data (as geoAttributeMappings), region, association and documents unless disabled,
- * and each enabled custom field by its key or labels. A fixed name always wins: a
+ * data (as geoAttributeMappings), the builtin fields (region, association, documents
+ * and the production ones) unless the country disabled them, and each enabled custom
+ * field by its key or labels. A fixed name always wins: a
  * custom key or label equal to one is never read as the custom field. Without the
  * fields, the default configuration.
  */
@@ -216,6 +217,12 @@ export const geoAttributeColumns = (
     fixed(key, null, geoAttributeMappings[key].mandatory)
   );
   const hidden: GeoColumn[] = [];
+  PRODUCTION_COLUMNS.forEach(([key, id]) => {
+    const field = builtinOf(fields, id);
+    const required = field ? field.enabled && field.required : geoAttributeMappings[key].mandatory;
+    const column = fixed(key, field, required);
+    (field && !field.enabled ? hidden : columns).push(column);
+  });
   (["region", "association"] as const).forEach((id) => {
     const field = builtinOf(fields, id);
     const column = fixed(
@@ -226,15 +233,7 @@ export const geoAttributeColumns = (
     );
     (field && !field.enabled ? hidden : columns).push(column);
   });
-  const documents = builtinOf(fields, "documents");
-  DOCUMENT_COLUMNS.forEach((key) => {
-    const column = fixed(
-      key,
-      documents,
-      key === "documentUrl1" && documents?.enabled === true && documents.required
-    );
-    (documents && !documents.enabled ? hidden : columns).push(column);
-  });
+  DOCUMENT_COLUMNS.forEach((key) => columns.push(fixed(key, null, false)));
 
   fields?.forEach((field) => {
     if (field.kind !== "custom" || !field.enabled) return;

@@ -780,4 +780,51 @@ describe("ValidationResultsTable", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
   });
+
+  describe("without crop or production data", () => {
+    const BLANK = {
+      cropType: null,
+      production: null,
+      productionQuantityUnit: null,
+      productionPeriod: null,
+    };
+    const headers = () =>
+      screen.getAllByRole("columnheader").map((header) => header.textContent?.trim());
+
+    it("has neither column when no farm has them", async () => {
+      await renderTable({ farms: FARMS.map((farm) => ({ ...farm, ...BLANK })) });
+
+      expect(headers().join(" ")).not.toMatch(/Cultivo|Producción/);
+    });
+
+    it("has both columns, with a dash for a farm without values, when some farm has them", async () => {
+      await renderTable({
+        farms: FARMS.map((farm) =>
+          farm.id === "CO-003" ? { ...farm, ...BLANK } : farm
+        ),
+      });
+
+      expect(headers().join(" ")).toMatch(/Cultivo/);
+      expect(headers().join(" ")).toMatch(/Producción/);
+      const cells = within(rowOf("CO-003")).getAllByRole("cell");
+      expect(cells.filter((cell) => cell.textContent === "—")).toHaveLength(2);
+      expect(rowOf("CO-003").textContent).not.toMatch(/null|NaN/);
+    });
+
+    it("leaves the missing crop and production out of a phone card", async () => {
+      stubViewportWidth(375);
+      await renderTable({
+        farms: FARMS.map((farm) =>
+          farm.id === "CO-001" ? { ...farm, ...BLANK } : farm
+        ),
+      });
+      fireEvent.click(tab(READY_TAB));
+
+      const card = within(screen.getAllByRole("listitem")[0]);
+      expect(card.getByText("Ana Gómez")).toBeTruthy();
+      const text = card.getByText("Ana Gómez").closest("li")!.textContent;
+      expect(text).toContain("Punto");
+      expect(text).not.toMatch(/null|—/);
+    });
+  });
 });

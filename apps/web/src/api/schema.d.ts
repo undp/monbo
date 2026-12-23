@@ -153,7 +153,7 @@ export interface paths {
          *     `example` where it has them. A property the body omits keeps its stored value.
          *     A custom field has a label (required, null is 400) and may have an example (null
          *     removes it); `region` and `association` may have a label (null restores the
-         *     default); `documents` has neither. The type is fixed at creation (400),
+         *     default); the four production fields have neither. The type is fixed at creation (400),
          *     `enabled` changes only through `PATCH`, and a core field only changes position
          *     (400).
          */
@@ -173,7 +173,9 @@ export interface paths {
         /**
          * Set Field Enabled
          * @description Enable or disable a builtin or custom field. A disabled field stays in the list
-         *     with `required` and `inReport` false. A core field can't be disabled (400).
+         *     with `required` and `inReport` false. A core field (`documents` included) can't
+         *     be disabled (400), and `productionDateEnd` can't be enabled while
+         *     `productionDate` is disabled (400).
          */
         patch: operations["set_field_enabled_admin_fields__key__patch"];
         trace?: never;
@@ -1094,7 +1096,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "region" | "association" | "documents";
+            id: "productionDate" | "productionDateEnd" | "production" | "cropType" | "region" | "association";
             /**
              * Inreport
              * @description Effective: false whenever the field is disabled
@@ -1245,7 +1247,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "id" | "producer" | "productionDate" | "productionDateEnd" | "production" | "coordinates" | "area" | "cropType";
+            id: "id" | "producer" | "coordinates" | "area" | "documents";
             /**
              * Inreport
              * @description Effective: false whenever the field is disabled
@@ -1389,7 +1391,7 @@ export interface components {
             /** Country */
             country: string;
             /** Croptype */
-            cropType: string;
+            cropType: string | null;
             /** Documents */
             documents: components["schemas"]["Document"][];
             /** Id */
@@ -1402,10 +1404,10 @@ export interface components {
             /** Producerid */
             producerId: string;
             /** Production */
-            production: number;
-            productionPeriod: components["schemas"]["ProductionPeriod"];
+            production: number | null;
+            productionPeriod: components["schemas"]["ProductionPeriod"] | null;
             /** Productionquantityunit */
-            productionQuantityUnit: string;
+            productionQuantityUnit: string | null;
             /** Region */
             region: string | null;
         };
@@ -1703,7 +1705,7 @@ export interface components {
             /** Country */
             country: string;
             /** Croptype */
-            cropType: string;
+            cropType?: string | null;
             /** Documents */
             documents: components["schemas"]["Document"][];
             /** Farmcoordinates */
@@ -1719,13 +1721,13 @@ export interface components {
             /** Producername */
             producerName: string;
             /** Productiondate */
-            productionDate: string;
+            productionDate?: string | null;
             /** Productiondateend */
             productionDateEnd?: string | null;
             /** Productionquantity */
-            productionQuantity: number | string;
+            productionQuantity?: number | string | null;
             /** Productionquantityunit */
-            productionQuantityUnit: string;
+            productionQuantityUnit?: string | null;
             /** Region */
             region?: string | null;
         };

@@ -13,9 +13,17 @@ export interface FieldLocks {
 export const FILE_LOCK = "admin:fields:locks:file";
 const CORE_LOCK = "admin:fields:locks:core";
 const ENABLE_FIRST_LOCK = "admin:fields:locks:enableFirst";
-const DOCUMENTS_LOCK = "admin:fields:locks:documents";
+const FIXED_NAME_LOCK = "admin:fields:locks:fixedName";
+const START_DATE_FIRST_LOCK = "admin:fields:locks:startDateFirst";
+const START_DATE_REQUIRED_LOCK = "admin:fields:locks:startDateRequired";
+const END_DATE_REQUIRED_LOCK = "admin:fields:locks:endDateRequired";
+const PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"];
 
-export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks => {
+export const fieldLocks = (
+  field: UploadField,
+  editable: boolean,
+  fields: readonly UploadField[]
+): FieldLocks => {
   if (!editable) {
     return {
       enabled: FILE_LOCK,
@@ -37,11 +45,20 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
     };
   }
   const enableFirst = !field.enabled ? ENABLE_FIRST_LOCK : null;
+  const startDateOff = fields.some((f) => f.id === "productionDate" && !f.enabled);
+  const startOptional = fields.some((f) => f.id === "productionDate" && !f.required);
+  const endRequired = fields.some((f) => f.id === "productionDateEnd" && f.required);
+  let pairLock: string | null = null;
+  if (field.id === "productionDateEnd" && !field.required && startOptional) {
+    pairLock = START_DATE_REQUIRED_LOCK;
+  } else if (field.id === "productionDate" && field.required && endRequired) {
+    pairLock = END_DATE_REQUIRED_LOCK;
+  }
   return {
-    enabled: null,
-    required: enableFirst,
+    enabled: field.id === "productionDateEnd" && startDateOff ? START_DATE_FIRST_LOCK : null,
+    required: enableFirst ?? pairLock,
     inReport: enableFirst,
-    edit: field.id === "documents" ? DOCUMENTS_LOCK : null,
+    edit: PRODUCTION_IDS.includes(field.id) ? FIXED_NAME_LOCK : null,
     delete: null,
     move: null,
   };
@@ -56,7 +73,7 @@ export interface EditableParts {
 
 export const editableParts = (field: UploadField): EditableParts => {
   if (field.kind === "custom") return { label: true, example: true, type: true };
-  if (field.kind === "builtin" && field.id !== "documents") {
+  if (field.kind === "builtin" && (field.id === "region" || field.id === "association")) {
     return { label: true, example: false, type: false };
   }
   return { label: false, example: false, type: false };

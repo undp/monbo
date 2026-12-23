@@ -484,6 +484,20 @@ describe("the summary file of a ZIP", () => {
     expect(documentProps(0).summary).toBeUndefined();
   });
 
+  it("builds the separated ZIP's summary with the request's upload fields", async () => {
+    const productionOut = FIELDS.map((field) =>
+      field.id === "production" ? ({ ...field, inReport: false } as UploadField) : field
+    );
+    await send({
+      id: 203,
+      request: { ...perFarm("es"), uploadFields: productionOut },
+    });
+
+    expect(documentProps(2).summary).toMatchObject({
+      production: { inReport: false },
+    });
+  });
+
   it("names it 00-summary.pdf in English", async () => {
     const response = await send({ id: 201, request: perFarm("en") });
 

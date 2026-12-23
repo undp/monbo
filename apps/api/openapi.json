@@ -804,9 +804,12 @@
           },
           "id": {
             "enum": [
+              "productionDate",
+              "productionDateEnd",
+              "production",
+              "cropType",
               "region",
-              "association",
-              "documents"
+              "association"
             ],
             "title": "Id",
             "type": "string"
@@ -1160,12 +1163,9 @@
             "enum": [
               "id",
               "producer",
-              "productionDate",
-              "productionDateEnd",
-              "production",
               "coordinates",
               "area",
-              "cropType"
+              "documents"
             ],
             "title": "Id",
             "type": "string"
@@ -1476,8 +1476,15 @@
             "type": "string"
           },
           "cropType": {
-            "title": "Croptype",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Croptype"
           },
           "documents": {
             "items": {
@@ -1527,15 +1534,36 @@
             "type": "string"
           },
           "production": {
-            "title": "Production",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production"
           },
           "productionPeriod": {
-            "$ref": "#/components/schemas/ProductionPeriod"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "productionQuantityUnit": {
-            "title": "Productionquantityunit",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productionquantityunit"
           },
           "region": {
             "anyOf": [
@@ -2425,8 +2453,15 @@
             "type": "string"
           },
           "cropType": {
-            "title": "Croptype",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Croptype"
           },
           "documents": {
             "items": {
@@ -2477,8 +2512,15 @@
             "type": "string"
           },
           "productionDate": {
-            "title": "Productiondate",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productiondate"
           },
           "productionDateEnd": {
             "anyOf": [
@@ -2501,13 +2543,23 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Productionquantity"
           },
           "productionQuantityUnit": {
-            "title": "Productionquantityunit",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productionquantityunit"
           },
           "region": {
             "anyOf": [
@@ -2523,14 +2575,10 @@
         },
         "required": [
           "producerName",
-          "productionDate",
-          "productionQuantity",
-          "productionQuantityUnit",
           "country",
           "coordinatesFormat",
           "geometryType",
           "farmCoordinates",
-          "cropType",
           "documents"
         ],
         "title": "InputFarmData",
@@ -4482,7 +4530,7 @@
         ]
       },
       "patch": {
-        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field can't be disabled (400).",
+        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field (`documents` included) can't\nbe disabled (400), and `productionDateEnd` can't be enabled while\n`productionDate` is disabled (400).",
         "operationId": "set_field_enabled_admin_fields__key__patch",
         "parameters": [
           {
@@ -4558,7 +4606,7 @@
         ]
       },
       "put": {
-        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); `documents` has neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
+        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); the four production fields have neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
         "operationId": "update_field_admin_fields__key__put",
         "parameters": [
           {

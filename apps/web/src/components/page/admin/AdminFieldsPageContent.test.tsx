@@ -95,14 +95,13 @@ describe("AdminFieldsPageContent", () => {
   });
 
   it("says the fixed state of a core field as text, without switches, and gives the core reason to its pencil", async () => {
-    const reason = "The app needs this field: you can only change its position.";
+    const reason = "This field is fixed: you can only change its position.";
     await renderPage();
     await screen.findByRole("article", { name: "Producer name" });
     const states: Record<string, string> = {
       "Producer name": "Always enabled · Required · In report",
-      "Crop type": "Always enabled · Required · In report",
-      Production: "Always enabled · Required · In report",
       ID: "Always enabled · Optional · In report",
+      Documents: "Always enabled · Optional · In report",
     };
     for (const [name, state] of Object.entries(states)) {
       const card = row(name);
@@ -112,7 +111,7 @@ describe("AdminFieldsPageContent", () => {
       const pencil = card.getByRole("button", { name: `Edit ${name}`, description: reason });
       expect(isDisabled(pencil)).toBe(true);
     }
-    for (const name of ["Producer name", "Crop type", "Production"]) {
+    for (const name of ["Producer name", "ID"]) {
       expect(isDisabled(row(name).getByRole("button", { name: `Move ${name} down` }))).toBe(false);
     }
   });
@@ -158,13 +157,73 @@ describe("AdminFieldsPageContent", () => {
     expect(isDisabled(card.getByRole("switch", { name: "Enable the field Cooperative" }))).toBe(false);
   });
 
-  it("says in the pencil's description that Documents can't be edited", async () => {
-    const reason = "Its column names are fixed: it can't be edited.";
+  it("gives the production fields their switches and a pencil that says their name is fixed", async () => {
+    const reason = "Its name is fixed: it can't be edited.";
     await renderPage();
-    await screen.findByRole("article", { name: "Documents" });
-    const pencil = row("Documents").getByRole("button", { name: "Edit Documents", description: reason });
-    expect(isDisabled(pencil)).toBe(true);
-    expect(screen.queryByText(reason, VISIBLE)).toBeNull();
+    await screen.findByRole("article", { name: "Crop type" });
+    for (const name of ["Crop type", "Production", "Production date", "Production end date"]) {
+      const card = row(name);
+      expect(card.getAllByRole("switch")).toHaveLength(3);
+      const pencil = card.getByRole("button", { name: `Edit ${name}`, description: reason });
+      expect(isDisabled(pencil)).toBe(true);
+      expect(card.queryByText(reason, VISIBLE)).toBeNull();
+    }
+  });
+
+  it("makes the end date wait for the start date", async () => {
+    const reason = "Enable the production date first.";
+    const fields = makeAdminUploadFields().fields.map((f) =>
+      f.id === "productionDate"
+        ? { ...f, enabled: false }
+        : f.id === "productionDateEnd"
+          ? { ...f, enabled: false, required: false, inReport: false }
+          : f
+    );
+    await renderPage(makeAdminUploadFields({ fields }));
+    await screen.findByRole("article", { name: "Production end date" });
+    const card = row("Production end date");
+    expect(card.getByText("Not active")).toBeTruthy();
+    const enable = card.getByRole("switch", {
+      name: "Enable the field Production end date",
+      description: reason,
+    });
+    expect(isDisabled(enable)).toBe(true);
+    expect(card.queryByText(reason, VISIBLE)).toBeNull();
+  });
+
+  it("turns the crop type off", async () => {
+    vi.mocked(setAdminFieldEnabled).mockImplementation(async () => ({
+      ...(makeAdminUploadFields().fields.find((f) => f.id === "cropType") as UploadField),
+      enabled: false,
+      required: false,
+      inReport: false,
+    }));
+    await renderPage();
+    await screen.findByRole("article", { name: "Crop type" });
+    fireEvent.click(screen.getByRole("switch", { name: "Enable the field Crop type" }));
+    await waitFor(() => expect(setAdminFieldEnabled).toHaveBeenCalledWith("token", "cropType", false));
+    expect(await row("Crop type").findByText("Not active")).toBeTruthy();
+  });
+
+  it("reloads the list when the production date is turned off", async () => {
+    const original = makeAdminUploadFields().fields;
+    const reloaded = original.map((f) =>
+      f.id === "productionDate"
+        ? { ...f, enabled: false, required: false, inReport: false }
+        : f.id === "productionDateEnd"
+          ? { ...f, enabled: false, required: false, inReport: false }
+          : f
+    );
+    vi.mocked(setAdminFieldEnabled).mockResolvedValue(
+      reloaded.find((f) => f.id === "productionDate") as UploadField
+    );
+    await renderPage();
+    await screen.findByRole("article", { name: "Production end date" });
+    expect(row("Production end date").queryByText("Not active")).toBeNull();
+    vi.mocked(listAdminFields).mockResolvedValue(makeAdminUploadFields({ fields: reloaded }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enable the field Production date" }));
+    await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
+    expect(await row("Production end date").findByText("Not active")).toBeTruthy();
   });
 
   it("labels the kinds Fixed, Suggested and Custom and gives a free switch no description", async () => {
@@ -173,10 +232,19 @@ describe("AdminFieldsPageContent", () => {
       makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, custom] })
     );
     await screen.findByRole("article", { name: "Region" });
-    for (const name of ["Region", "Cooperative", "Documents"]) {
+    for (const name of [
+      "Region",
+      "Cooperative",
+      "Production date",
+      "Production end date",
+      "Production",
+      "Crop type",
+    ]) {
       expect(row(name).getByText("Suggested")).toBeTruthy();
     }
-    expect(row("ID").getByText("Fixed")).toBeTruthy();
+    for (const name of ["ID", "Documents"]) {
+      expect(row(name).getByText("Fixed")).toBeTruthy();
+    }
     expect(row("RFA certification").getByText("Custom")).toBeTruthy();
     for (const old of ["Predefined", "Core", "New", "Built-in"]) {
       expect(screen.queryByText(old, { selector: "span" })).toBeNull();
@@ -192,8 +260,8 @@ describe("AdminFieldsPageContent", () => {
     await renderPage();
     const list = await screen.findByRole("list", { name: "Field kinds" });
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Fixed: the app needs it; you can only change its position.",
-      "Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.",
+      "Fixed: it's always in the template; you can only change its position.",
+      "Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.",
       "Custom: your country created it; you can edit, disable or delete it.",
     ]);
   });

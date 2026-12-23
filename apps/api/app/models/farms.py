@@ -74,10 +74,12 @@ class FarmData(BaseModel):
     id: str
     producer: str
     producerId: str
-    cropType: str
-    productionPeriod: ProductionPeriod
-    production: float
-    productionQuantityUnit: str
+    # The four production fields are null when the farm has none or the country
+    # turned them off; they stay required in the OpenAPI.
+    cropType: str | None
+    productionPeriod: ProductionPeriod | None
+    production: float | None
+    productionQuantityUnit: str | None
     country: str
     region: Optional[str] = None
     association: Optional[str] = None
@@ -92,17 +94,17 @@ class FarmData(BaseModel):
 class InputFarmData(BaseModel):
     id: Optional[str | int] = None
     producerName: str
-    productionDate: str
+    productionDate: Optional[str] = None
     productionDateEnd: Optional[str] = None
-    productionQuantity: int | float | str
-    productionQuantityUnit: str
+    productionQuantity: int | float | str | None = None
+    productionQuantityUnit: Optional[str] = None
     country: str
     region: Optional[str] = None
     coordinatesFormat: Literal["WKT", "GeoJSON"]
     # "Polygon" and "MultiPolygon" are interchangeable: the coordinates tell which
     geometryType: Literal["Point", "Polygon", "MultiPolygon"]
     farmCoordinates: str
-    cropType: str
+    cropType: Optional[str] = None
     association: Optional[str] = None
     area: Optional[int | float | str] = None
     documents: list[Document]
@@ -115,16 +117,16 @@ class InputFarmData(BaseModel):
 class PreProcessedFarmData(BaseModel):
     id: str
     producerName: str
-    productionPeriod: ProductionPeriod
-    productionQuantity: float
-    productionQuantityUnit: str
+    productionPeriod: ProductionPeriod | None
+    productionQuantity: float | None
+    productionQuantityUnit: str | None
     country: str
     region: Optional[str] = None
     coordinatesFormat: Literal["WKT", "GeoJSON"]
     geometryType: Literal["Point", "Polygon", "MultiPolygon"]
     # The parsed coordinates: a point, or a polygon or multipolygon with its holes
     farmCoordinates: Point | Polygon | MultiPolygon
-    cropType: str
+    cropType: str | None
     association: Optional[str] = None
     area: float
     # True when the row had no area (or zero) and `area` is the default point area

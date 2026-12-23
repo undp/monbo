@@ -106,6 +106,49 @@ describe("FarmRowsTable's row problems", () => {
   });
 });
 
+describe("FarmRowsTable's crop and production columns", () => {
+  const blank = (id: string): FarmRow => ({
+    ...row(id),
+    cropType: null,
+    productionQuantity: null,
+    productionQuantityUnit: null,
+  });
+  const manualOf = (farm: FarmRow): ManualSource => ({
+    kind: "manual",
+    key: `manual-${farm.id}`,
+    row: farm,
+  });
+  const headers = () =>
+    screen.getAllByRole("columnheader").map((header) => header.textContent);
+
+  it("has neither column for a list without crop or production", async () => {
+    await renderTable([manualOf(blank("M01")), manualOf(blank("M02"))]);
+
+    expect(headers()).not.toContain("Cultivo");
+    expect(headers()).not.toContain("Producción");
+    expect(within(rowOf("M01")).getAllByRole("cell")).toHaveLength(5);
+  });
+
+  it("has both columns, with a dash for the farm without values, in a mixed list", async () => {
+    await renderTable([manualOf(blank("M01")), manualOf(row("M02"))]);
+
+    expect(headers()).toContain("Cultivo");
+    expect(headers()).toContain("Producción");
+    const cells = within(rowOf("M01")).getAllByRole("cell");
+    expect(cells).toHaveLength(7);
+    expect(cells[2].textContent).toBe("—");
+    expect(cells[3].textContent).toBe("—");
+    expect(within(rowOf("M02")).getAllByRole("cell")[2].textContent).toBe("Cacao");
+  });
+
+  it("shows the crop column alone when only the crop is declared", async () => {
+    await renderTable([manualOf({ ...blank("M01"), cropType: "Café" })]);
+
+    expect(headers()).toContain("Cultivo");
+    expect(headers()).not.toContain("Producción");
+  });
+});
+
 describe("FarmRowsTable's row state", () => {
   it("shows each row's state, tints the row with an error and mutes the excluded ones", async () => {
     await renderTable([excel([])]);

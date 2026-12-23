@@ -1,7 +1,13 @@
 import { TFunction } from "i18next";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { Drawing, drawingToGeometryFields } from "@/utils/drawing";
-import { EXCEL_MANDATORY_HEADERS, validateData } from "@/utils/excel";
+import {
+  COORDINATE_COLUMNS,
+  mandatoryColumns,
+  validateData,
+} from "@/utils/excel";
+import { pairedMissingColumns } from "@/utils/uploadFields";
+import { CUSTOM_PREFIX } from "@/utils/templateHeaders";
 import type {
   BuiltinUploadField,
   CoreUploadField,
@@ -58,16 +64,6 @@ export type FieldError =
   | "beforeStart";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
-// The template's mandatory columns, as form fields (the coordinates come from the
-// drawing). A point also needs its area.
-export const MANDATORY_FIELDS = [
-  "producerName",
-  "productionDate",
-  "productionQuantity",
-  "productionQuantityUnit",
-  "cropType",
-] as const satisfies readonly TextField[];
-
 export type CoreFormField = Exclude<TextField, "region" | "association">;
 
 export type FormItem =
@@ -84,11 +80,14 @@ const core = (id: CoreUploadField["id"], required = false): UploadField => ({
   inReport: true,
   label: { es: "", en: "" },
 });
-const builtin = (id: BuiltinUploadField["id"]): UploadField => ({
+const builtin = (
+  id: BuiltinUploadField["id"],
+  required = false
+): UploadField => ({
   kind: "builtin",
   id,
   enabled: true,
-  required: false,
+  required,
   inReport: true,
   label: { es: "", en: "" },
 });
@@ -97,15 +96,15 @@ const builtin = (id: BuiltinUploadField["id"]): UploadField => ({
 const DEFAULT_FORM_FIELDS: readonly UploadField[] = [
   core("id"),
   core("producer", true),
-  core("productionDate", true),
-  core("productionDateEnd"),
-  core("production", true),
+  builtin("productionDate", true),
+  builtin("productionDateEnd"),
+  builtin("production", true),
   builtin("region"),
   core("coordinates", true),
   core("area"),
-  core("cropType", true),
+  builtin("cropType", true),
   builtin("association"),
-  builtin("documents"),
+  core("documents"),
 ];
 
 const formFields = (fields: readonly UploadField[] | null) =>
@@ -129,13 +128,14 @@ const customFields = (fields: readonly UploadField[] | null) =>
 const coreItem = (name: CoreFormField): FormItem => ({
   kind: "core",
   name,
-  required: name === "area" || (MANDATORY_FIELDS as readonly string[]).includes(name),
+  required: name === "area" || name === "producerName",
 });
 
 /**
- * The form's items in the country's order, split into the two sections. The core
- * fields keep their mandatory flags; the end date stays under the start date, a
- * point's area closes the mandatory section and documents close their section.
+ * The form's items in the country's order, split into the two sections by the
+ * fields' required flags. A disabled field has no item; the end date stays under the
+ * start date, a point's area closes the mandatory section and the documents, never
+ * required, close the optional one.
  */
 export const formLayout = (
   fields: readonly UploadField[] | null,
@@ -151,19 +151,37 @@ export const formLayout = (
     if (field.kind === "core") {
       if (field.id === "id") place(coreItem("id"));
       else if (field.id === "producer") place(coreItem("producerName"));
-      else if (field.id === "productionDate") {
-        place(coreItem("productionDate"));
-        mandatory.push(coreItem("productionDateEnd"));
-      } else if (field.id === "production") {
-        place(coreItem("productionQuantity"));
-        place(coreItem("productionQuantityUnit"));
-      } else if (field.id === "cropType") place(coreItem("cropType"));
-    } else if (!field.enabled) return;
-    else if (field.kind === "custom")
-      place({ kind: "custom", field, required: field.required });
-    else if (field.id === "documents")
-      documents = { kind: "documents", required: field.required };
-    else place({ kind: "builtin", field, required: field.required });
+      else if (field.id === "documents")
+        documents = { kind: "documents", required: false };
+      return;
+    }
+    if (!field.enabled) return;
+    const { required } = field;
+    if (field.kind === "custom") {
+      place({ kind: "custom", field, required });
+    } else if (field.id === "productionDate") {
+      const end = findBuiltin(fields, "productionDateEnd");
+      const items: FormItem[] = [{ kind: "core", name: "productionDate", required }];
+      if (end?.enabled)
+        items.push({
+          kind: "core",
+          name: "productionDateEnd",
+          required: end.required,
+        });
+      (required ? mandatory : optional).push(...items);
+    } else if (field.id === "production") {
+      const quantity = {
+        kind: "core",
+        name: "productionQuantity",
+        required: field.required,
+      } as const;
+      place(quantity);
+      place({ ...quantity, name: "productionQuantityUnit" });
+    } else if (field.id === "cropType") {
+      place({ kind: "core", name: "cropType", required });
+    } else if (field.id !== "productionDateEnd") {
+      place({ kind: "builtin", field, required });
+    }
   });
   if (documents) place(documents);
   if (point) mandatory.push(coreItem("area"));
@@ -319,10 +337,22 @@ export const validateManualFarm = ({
   const optional = (field: TextField) => trimmed(field) || null;
   const region = findBuiltin(fields, "region");
   const association = findBuiltin(fields, "association");
-  const documentsField = findBuiltin(fields, "documents");
-
-  MANDATORY_FIELDS.forEach((field) => {
-    if (!trimmed(field)) fieldErrors[field] = "required";
+  const point = drawing?.type === "point";
+  const items = Object.values(formLayout(fields, point)).flat();
+  const shown = (name: TextField) =>
+    items.some((item) => item.kind === "core" && item.name === name);
+  const typed = (name: TextField) => (shown(name) ? trimmed(name) : "");
+  items.forEach((item) => {
+    if (item.kind === "core" && item.required && item.name !== "area" && !trimmed(item.name))
+      fieldErrors[item.name] = "required";
+  });
+  pairedMissingColumns({
+    productionQuantity: typed("productionQuantity"),
+    productionQuantityUnit: typed("productionQuantityUnit"),
+    productionDate: typed("productionDate"),
+    productionDateEnd: typed("productionDateEnd"),
+  }).forEach((column) => {
+    fieldErrors[column as TextField] = "required";
   });
 
   if (region?.enabled && region.required && !trimmed("region"))
@@ -330,8 +360,8 @@ export const validateManualFarm = ({
   if (association?.enabled && association.required && !trimmed("association"))
     fieldErrors.association = "required";
 
-  const start = trimmed("productionDate");
-  const end = trimmed("productionDateEnd");
+  const start = typed("productionDate");
+  const end = typed("productionDateEnd");
   if (end && start && end < start) fieldErrors.productionDateEnd = "beforeStart";
 
   const positiveNumber = (field: TextField) => {
@@ -344,26 +374,19 @@ export const validateManualFarm = ({
     else if (!Number.isFinite(value) || value <= 0) fieldErrors[field] = "positive";
     return value;
   };
-  const productionQuantity = positiveNumber("productionQuantity");
-  const area = drawing?.type === "point" ? positiveNumber("area") : null;
+  const productionQuantity = typed("productionQuantity")
+    ? positiveNumber("productionQuantity")
+    : null;
+  const area = point ? positiveNumber("area") : null;
 
-  const documentsEnabled = !!documentsField?.enabled;
-  const documents = documentsEnabled
-    ? values.documents
-        .slice(0, MAX_DOCUMENTS)
-        .map(({ name, url }) => ({ name: name.trim(), url: url.trim() }))
-    : [];
+  const documents = values.documents
+    .slice(0, MAX_DOCUMENTS)
+    .map(({ name, url }) => ({ name: name.trim(), url: url.trim() }));
   documents.forEach(({ name, url }, index) => {
     if (!url && name) fieldErrors[`documentUrl.${index}`] = "required";
     else if (url && !isHttpUrl(url))
       fieldErrors[`documentUrl.${index}`] = "url";
   });
-  if (
-    documentsEnabled &&
-    documentsField.required &&
-    !documents.some(({ url }) => url)
-  )
-    fieldErrors.documents = "required";
 
   const INVALID_BY_TYPE = {
     text: "required",
@@ -403,13 +426,14 @@ export const validateManualFarm = ({
   const row: FarmRow = {
     id: optional("id"),
     producerName: trimmed("producerName"),
-    productionDate: start,
-    productionDateEnd: optional("productionDateEnd"),
+    productionDate: start || null,
+    productionDateEnd: end || null,
     productionQuantity,
-    productionQuantityUnit: trimmed("productionQuantityUnit"),
+    productionQuantityUnit:
+      productionQuantity === null ? null : typed("productionQuantityUnit"),
     region: region?.enabled ? optional("region") : null,
     association: association?.enabled ? optional("association") : null,
-    cropType: trimmed("cropType"),
+    cropType: typed("cropType") || null,
     ...geometry,
     area,
     documents: documents.filter(({ url }) => url),
@@ -418,7 +442,13 @@ export const validateManualFarm = ({
 
   const rowErrors = validateData({
     data: [row as unknown as Record<string, string | number | null>],
-    mandatoryHeaders: EXCEL_MANDATORY_HEADERS,
+    mandatoryHeaders: mandatoryColumns(fields, "coordinates").filter(
+      (column) =>
+        !column.startsWith(CUSTOM_PREFIX) &&
+        !COORDINATE_COLUMNS.includes(column) &&
+        column !== "region" &&
+        column !== "association"
+    ),
     t,
     language,
   });

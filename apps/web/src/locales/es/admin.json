@@ -278,8 +278,8 @@
     "capReached": "Llegaste al límite de {{max}} campos propios, contando los desactivados.",
     "legend": {
       "label": "Tipos de campo",
-      "core": "Fijo: la app lo necesita; sólo puedes cambiar su posición.",
-      "builtin": "Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos, cambiar su nombre.",
+      "core": "Fijo: siempre está en la plantilla; sólo puedes cambiar su posición.",
+      "builtin": "Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región y Asociación pueden cambiar de nombre.",
       "custom": "Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo."
     },
     "refusals": {
@@ -311,9 +311,12 @@
       "moveDown": "Bajar {{name}}"
     },
     "locks": {
-      "core": "La app necesita este campo: sólo puedes cambiar su posición.",
+      "core": "Este campo es fijo: sólo puedes cambiar su posición.",
       "enableFirst": "Activa el campo para cambiar esto.",
-      "documents": "Los nombres de sus columnas son fijos: no se puede editar.",
+      "fixedName": "Su nombre es fijo: no se puede editar.",
+      "startDateFirst": "Activa primero la fecha de producción.",
+      "startDateRequired": "Haz obligatoria primero la fecha de producción.",
+      "endDateRequired": "Haz opcional primero la fecha de fin de producción.",
       "file": "El archivo de campos no se puede escribir."
     },
     "types": {

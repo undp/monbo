@@ -756,11 +756,13 @@ as before.
 
 The farm's detail in the side panel SHALL show, after the crop type and before the selected
 layer's result, one row for each configurable field of the selected country's upload fields
-(builtin `region`, `association` and `documents`, and every custom field) that is enabled and
+(builtin `region` and `association`, the core `documents`, and every custom field) that is enabled and
 has a value on that farm, in the order of the country's fields. Each row SHALL be labelled with
 the field's label in the UI language. A disabled field, a field without a value on the farm, and
 an `attributes` entry that no enabled custom field names SHALL NOT be shown. Core fields SHALL
-keep the rows they have today and SHALL NOT be repeated. While the country's fields have not
+keep the rows they have today and SHALL NOT be repeated; the crop type SHALL keep its own row,
+shown only when the farm has a crop type, and the production fields (`productionDate`,
+`productionDateEnd`, `production`) SHALL NOT get a row. While the country's fields have not
 arrived, or after they failed to load, the detail SHALL show only the rows it shows without
 configurable fields.
 
@@ -780,6 +782,16 @@ link under the same rule.
 - **WHEN** the country uses the default upload fields and the user opens the detail of a farm
   without region, association, documents or attributes
 - **THEN** the detail shows exactly the producer, ID, area, crop type and result rows
+
+#### Scenario: A farm without a crop type
+
+- **WHEN** the user opens the detail of a farm whose `cropType` is null
+- **THEN** the detail shows no crop type row, and no "null" or empty value
+
+#### Scenario: Documents with a country's stored flags
+
+- **WHEN** CO's `fields.json` stores `documents` disabled and a farm has a document named "Permiso"
+- **THEN** the detail shows the "Documentos" row with "Permiso"
 
 #### Scenario: A custom field with a value
 

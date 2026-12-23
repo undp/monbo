@@ -37,3 +37,21 @@ export const templateColumnsOf = (
   fields.flatMap((field) =>
     field.kind === "custom" ? [] : [...FIELD_COLUMNS[field.id]]
   );
+
+const filled = (value: unknown): boolean =>
+  value !== null &&
+  value !== undefined &&
+  !(typeof value === "string" && value.trim() === "");
+
+/**
+ * The columns a row must also fill whatever the country requires: a quantity needs
+ * its unit and an end date needs a start date. A unit alone is not an error.
+ */
+export const pairedMissingColumns = (
+  row: Record<string, unknown>
+): TemplateColumn[] => {
+  const missing: TemplateColumn[] = [];
+  if (filled(row.productionQuantity) && !filled(row.productionQuantityUnit)) missing.push("productionQuantityUnit");
+  if (filled(row.productionDateEnd) && !filled(row.productionDate)) missing.push("productionDate");
+  return missing;
+};

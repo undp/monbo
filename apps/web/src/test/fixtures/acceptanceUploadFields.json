@@ -56,7 +56,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
-    "kind": "core",
+    "kind": "builtin",
     "id": "productionDate"
   },
   {
@@ -67,7 +67,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
-    "kind": "core",
+    "kind": "builtin",
     "id": "productionDateEnd"
   },
   {
@@ -78,7 +78,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
-    "kind": "core",
+    "kind": "builtin",
     "id": "production"
   },
   {
@@ -111,7 +111,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
-    "kind": "core",
+    "kind": "builtin",
     "id": "cropType"
   },
   {
@@ -133,7 +133,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
-    "kind": "builtin",
+    "kind": "core",
     "id": "documents"
   }
 ]

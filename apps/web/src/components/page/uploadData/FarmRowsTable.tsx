@@ -69,7 +69,7 @@ const ROW_TINT = {
 const EXCLUDED_ROW = { "& td, & td *": { color: `${FLOW_COLORS.muted} !important` } } as const;
 const STATE_COLOR = { valid: FLOW_COLORS.ok, excluded: FLOW_COLORS.muted } as const;
 
-const COLUMNS = 7;
+const ALWAYS_SHOWN_COLUMNS = 5;
 const MAX_HEIGHT = 520;
 /** Lists longer than this only render the rows in view (and a few around). */
 export const VIRTUALIZE_FROM = 100;
@@ -107,6 +107,10 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
   const rows = sources.flatMap((source) =>
     sourceListedRows(source).map(({ row, index }) => ({ source, row, index }))
   );
+  const showCrop = rows.some(({ row }) => !!row.cropType?.trim());
+  const showProduction = rows.some(
+    ({ row }) => productionText(row, i18n.language) !== ""
+  );
   const virtualize = rows.length > VIRTUALIZE_FROM;
   // eslint-disable-next-line react-hooks/incompatible-library -- its functions are read during render, never memoized
   const virtualizer = useVirtualizer({
@@ -131,7 +135,7 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
   const spacer = (height: number) =>
     height > 0 && (
       <tr aria-hidden>
-        <td colSpan={COLUMNS} style={{ height, padding: 0, border: 0 }} />
+        <td colSpan={ALWAYS_SHOWN_COLUMNS + Number(showCrop) + Number(showProduction)} style={{ height, padding: 0, border: 0 }} />
       </tr>
     );
 
@@ -251,8 +255,10 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
           <TableRow aria-rowindex={virtualize ? 1 : undefined}>
             <TableCell>{header("id")}</TableCell>
             <TableCell>{header("producer")}</TableCell>
-            <TableCell sx={WIDE_ONLY}>{header("crop")}</TableCell>
-            <TableCell sx={WIDE_ONLY}>{header("production")}</TableCell>
+            {showCrop && <TableCell sx={WIDE_ONLY}>{header("crop")}</TableCell>}
+            {showProduction && (
+              <TableCell sx={WIDE_ONLY}>{header("production")}</TableCell>
+            )}
             <TableCell>{header("type")}</TableCell>
             <TableCell>{header("state")}</TableCell>
             <TableCell align="right">
@@ -322,10 +328,14 @@ export const FarmRowsTable: React.FC<FarmRowsTableProps> = ({
                   </Box>
                 </TableCell>
                 <TableCell>{row.producerName || EMPTY_CELL}</TableCell>
-                <TableCell sx={WIDE_ONLY}>{row.cropType || EMPTY_CELL}</TableCell>
-                <TableCell sx={{ ...WIDE_ONLY, whiteSpace: "nowrap" }}>
-                  {productionText(row, i18n.language) || EMPTY_CELL}
-                </TableCell>
+                {showCrop && (
+                  <TableCell sx={WIDE_ONLY}>{row.cropType || EMPTY_CELL}</TableCell>
+                )}
+                {showProduction && (
+                  <TableCell sx={{ ...WIDE_ONLY, whiteSpace: "nowrap" }}>
+                    {productionText(row, i18n.language) || EMPTY_CELL}
+                  </TableCell>
+                )}
                 <TableCell>
                   <FarmTypeLabel point={row.geometryType === "Point"} />
                 </TableCell>

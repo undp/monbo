@@ -456,7 +456,16 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         uploadFields: s.uploadFields,
         comments: s.comments,
         run: s.run,
-        summary: s.farms.length > 1 ? reportSummary(s.farms, s.results, s.maps, s.categories) : null,
+        summary:
+          s.farms.length > 1
+            ? reportSummary(
+                s.farms,
+                s.results,
+                s.maps,
+                s.categories,
+                s.uploadFields
+              )
+            : null,
       });
       const limit = pLimit(20);
       const total = s.farms.length;

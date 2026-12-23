@@ -7,16 +7,21 @@ TBD - created by archiving change add-upload-fields-registry. Update Purpose aft
 
 A country's upload fields SHALL be an ordered list in which every field has an `id` and one of three kinds:
 
-- **core**: `id`, `producer`, `productionDate`, `productionDateEnd`, `production` (quantity and unit), `coordinates` (the coordinates format, geometry type and coordinates columns), `area` and `cropType`. Core fields SHALL always be enabled and always in the report, SHALL keep their default labels, and SHALL have fixed required flags: required for `producer`, `productionDate`, `production`, `coordinates` and `cropType`, not required for `id`, `productionDateEnd` and `area`.
-- **builtin**: `region`, `association` and `documents` (three document name/link pairs). Each SHALL have `enabled`, `required` and `in_report`.
+- **core**: `id`, `producer`, `coordinates` (the coordinates format, geometry type and coordinates columns), `area` and `documents` (three document name/link pairs). Core fields SHALL always be enabled and always in the report, SHALL keep their default labels, and SHALL have fixed required flags: required for `producer` and `coordinates`, not required for `id`, `area` and `documents`.
+- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and unit), `cropType`, `region` and `association`. Each SHALL have `enabled`, `required` and `in_report`. Only `region` and `association` SHALL have a label of their own; the other builtin fields SHALL keep their default labels.
 - **custom**: a field created by a country's admin, identified by its `key`.
 
-The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the core data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
+The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the farm's own data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
 
 #### Scenario: Kinds in a response
 
 - **WHEN** `GET /fields?country=CO` answers
-- **THEN** every field carries `kind` `core`, `builtin` or `custom`, the eight core fields and three builtin fields are each present exactly once, and no field has a `visibleInTable` property
+- **THEN** every field carries `kind` `core`, `builtin` or `custom`, the five core fields and six builtin fields are each present exactly once, and no field has a `visibleInTable` property
+
+#### Scenario: The production fields are builtin
+
+- **WHEN** `GET /fields?country=CO` answers
+- **THEN** `productionDate`, `productionDateEnd`, `production` and `cropType` have `kind: "builtin"`, and `documents` has `kind: "core"`, `enabled: true`, `required: false` and `inReport: true`
 
 ### Requirement: Per-country fields file
 
@@ -24,9 +29,9 @@ In the per-country layout, each country folder MAY contain `fields.json`, a JSON
 
 An entry with a `deleted` key SHALL be the tombstone of a deleted custom field: its `deleted` SHALL be `true` and its `id` SHALL follow the custom key rules below; a core or builtin id SHALL NOT be a tombstone. A tombstone SHALL NOT be a field of the country: it reserves its key (see the `admin-deletion` capability).
 
-An entry whose `id` is a core id SHALL only set that field's position: any other key SHALL be ignored. An entry whose `id` is a builtin id MAY set:
+An entry whose `id` is a core id SHALL only set that field's position: any other key SHALL be ignored, `enabled`, `required`, `in_report` and `label` included. An entry whose `id` is a builtin id MAY set:
 
-- `enabled`, `required` and `in_report` as booleans; a missing one takes the builtin's default;
+- `enabled`, `required` and `in_report` as booleans; a missing one takes the builtin's default (`enabled: true` and `in_report: true` for every builtin; `required: true` for `productionDate`, `production` and `cropType`, and `required: false` for `productionDateEnd`, `region` and `association`);
 - `label`, with `es` and `en` of 1 to 60 characters, only for `region` and `association`.
 
 Any other entry SHALL be a custom field with:
@@ -37,7 +42,7 @@ Any other entry SHALL be a custom field with:
 - an optional `example`, with `es` and `en` of 1 to 100 characters;
 - optional boolean flags defaulting to `enabled: true`, `required: false` and `in_report: true`.
 
-Values SHALL be validated strictly: a string or a number SHALL NOT count as a boolean. Unknown keys SHALL be ignored. Core and builtin fields missing from the file SHALL be appended after the listed ones, in default order, with their default flags, and SHALL NOT count as a problem.
+Values SHALL be validated strictly: a string, a number or null SHALL NOT count as a boolean. Unknown keys SHALL be ignored. Core and builtin fields missing from the file SHALL be appended after the listed ones, in default order, with their default flags, and SHALL NOT count as a problem.
 
 #### Scenario: Reordering and a custom field
 
@@ -47,12 +52,27 @@ Values SHALL be validated strictly: a string or a number SHALL NOT count as a bo
 #### Scenario: Partial file
 
 - **WHEN** CO's `fields.json` only lists `{"id": "association", "required": true}` and `{"id": "cropType"}`
-- **THEN** the response starts with `association` (required) and `cropType`, and continues with the other core and builtin fields in default order with default flags
+- **THEN** the response starts with `association` (required) and `cropType` (enabled, required and in the report), and continues with the other core and builtin fields in default order with default flags
 
 #### Scenario: Core fields can't be changed
 
 - **WHEN** CO's `fields.json` contains `{"id": "producer", "enabled": false, "required": false, "in_report": false, "label": {"es": "Socio", "en": "Member"}}`
 - **THEN** `producer` is returned enabled, required, in the report and with its default labels, at the position of that entry
+
+#### Scenario: Stored flags of documents are ignored
+
+- **WHEN** CO's `fields.json` contains `{"id": "documents", "enabled": false, "required": true, "in_report": false}`
+- **THEN** the file is valid, and `documents` is returned enabled, not required and in the report, at the position of that entry
+
+#### Scenario: A production field turned off
+
+- **WHEN** CO's `fields.json` contains `{"id": "production", "enabled": false}` and `{"id": "cropType", "required": false, "in_report": false}`
+- **THEN** `production` is returned with `enabled: false`, `required: false` and `inReport: false`, and `cropType` enabled, not required and out of the report
+
+#### Scenario: A label on a production field
+
+- **WHEN** CO's `fields.json` contains `{"id": "cropType", "label": {"es": "Cultivo", "en": "Crop"}}`
+- **THEN** the file is invalid and an error names the entry
 
 #### Scenario: A tombstone is not a field
 
@@ -70,7 +90,7 @@ The fields file SHALL be invalid when any of these holds:
 
 - it is not valid JSON or not a list;
 - an entry breaks a rule of the per-country fields file;
-- a `documents` entry has a `label`;
+- a builtin entry other than `region` and `association` has a `label`;
 - an `id` appears more than once, a tombstone's included;
 - it holds more than 10 custom entries, disabled ones included and tombstones not.
 
@@ -120,7 +140,7 @@ A disabled builtin or custom field SHALL keep its stored flags in the file, but 
 The API SHALL define a default configuration equal to the upload template as it was before per-country fields:
 
 - **order:** `id`, `producer`, `productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`, `cropType`, `association`, `documents`;
-- **required:** only the core required fields;
+- **required:** `producer`, `coordinates`, `productionDate`, `production` and `cropType`;
 - every field enabled and in the report;
 - **labels:** the labels of `id`, `producer`, `productionDate`, `productionDateEnd`, `region`, `area`, `cropType` and `association` are the template's Spanish and English row-2 headers.
 
@@ -263,7 +283,7 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: Edit a field
 
-`PUT /admin/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `documents` SHALL have neither. A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`. Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
+`PUT /admin/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `productionDate`, `productionDateEnd`, `production` and `cropType` SHALL have neither (a `label` or an `example` is 400). A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`, which SHALL refuse to enable `productionDateEnd` while `productionDate` is disabled (see "The production end date depends on the production date"). Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
 
 #### Scenario: Make a custom field required
 
@@ -290,9 +310,24 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 - **WHEN** a CO admin patches `association` with `enabled: false`
 - **THEN** `GET /fields?country=CO` returns `association` with `enabled: false`, `required: false` and `inReport: false`
 
+#### Scenario: Make the crop type optional and keep it out of the report
+
+- **WHEN** a CO admin puts `cropType` with `required: false` and then with `inReport: false`
+- **THEN** `GET /fields?country=CO` returns `cropType` enabled, not required and out of the report, and the stored entry has no `label`
+
+#### Scenario: Disable the production
+
+- **WHEN** a CO admin patches `production` with `enabled: false`
+- **THEN** `GET /fields?country=CO` returns `production` with `enabled: false`, `required: false` and `inReport: false`
+
+#### Scenario: A label on a production field
+
+- **WHEN** a CO admin puts `cropType` with a `label`
+- **THEN** the response is 400 and the file is unchanged
+
 #### Scenario: Core field locked
 
-- **WHEN** a CO admin puts `producer`, `cropType` or `production`, or patches one of them with `enabled: false`
+- **WHEN** a CO admin puts `producer`, `coordinates` or `documents`, or patches one of them with `enabled: false`
 - **THEN** the response is 400 saying that a core field can only change its position, and the file is unchanged
 
 #### Scenario: Type change refused
@@ -414,13 +449,13 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is, as a chip: «Fijo» / «Fixed» (with a lock) for a core field, «Sugerido» / «Suggested» for a built-in one, «Propio» / «Custom» for one the country created, and a custom field's type and key, and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
 
-Under the page's note about open tabs, a legend titled «Tipos de campo» / «Field kinds» SHALL list the three kinds and what each allows: «Fijo: la app lo necesita; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos, cambiar su nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo.» («Fixed: the app needs it; you can only change its position.», «Suggested: it comes with Monbo; you can enable it, make it required, include it in the report and, except Documents, rename it.», «Custom: your country created it; you can edit, disable or delete it.»).
+Under the page's note about open tabs, a legend titled «Tipos de campo» / «Field kinds» SHALL list the three kinds and what each allows: «Fijo: siempre está en la plantilla; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región y Asociación pueden cambiar de nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo.» («Fixed: it's always in the template; you can only change its position.», «Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.», «Custom: your country created it; you can edit, disable or delete it.»).
 
 Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
 
-A core field SHALL show as locked. Instead of the enable, required and report switches, its row SHALL say its fixed state as text: «Siempre activo» / «Always enabled», then «Obligatorio» / «Required» or «Opcional» / «Optional», then «En el reporte» / «In report», whether or not the fields file can be written. Its pencil SHALL be off-limits. A disabled field SHALL show, next to its label, a red warning chip «No activo» / «Not active», and its required and report controls SHALL be off-limits. A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's pencil says that the app needs it and only its position can change, a disabled field's required and report switches say to enable the field first, and `documents`' pencil says that its column names are fixed and it can't be edited. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
+A core field SHALL show as locked. Instead of the enable, required and report switches, its row SHALL say its fixed state as text: «Siempre activo» / «Always enabled», then «Obligatorio» / «Required» or «Opcional» / «Optional», then «En el reporte» / «In report», whether or not the fields file can be written. Its pencil SHALL be off-limits. A disabled field SHALL show, next to its label, a red warning chip «No activo» / «Not active», and its required and report controls SHALL be off-limits. A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's pencil says that the field is fixed and only its position can change, a disabled field's required and report switches say to enable the field first, the pencil of `productionDate`, `productionDateEnd`, `production` and `cropType` says that its name is fixed and it can't be edited, and the enable switch of `productionDateEnd`, while `productionDate` is disabled, says to enable the production date first. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
 
-"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a custom field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `documents` and core fields SHALL NOT offer to be edited. When the country already has 10 custom fields, disabled ones included, "New field" SHALL be off-limits with that reason, which says «campos propios» / «custom fields».
+"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a custom field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `productionDate`, `productionDateEnd`, `production`, `cropType` and core fields SHALL NOT offer to be edited. When the country already has 10 custom fields, disabled ones included, "New field" SHALL be off-limits with that reason, which says «campos propios» / «custom fields».
 
 Each custom field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that the template, the upload, the report and the exports stop asking for and showing it, that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
 
@@ -441,7 +476,7 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Core fields locked
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** producer, crop type and production show as locked and say «Siempre activo · Obligatorio · En el reporte», the ID says «Siempre activo · Opcional · En el reporte», none of them has a switch, their pencil can't be used and has «La app necesita este campo: sólo puedes cambiar su posición.» as its tooltip and accessible description, the row doesn't show that text, and they offer to move up and down
+- **THEN** producer and coordinates show as locked and say «Siempre activo · Obligatorio · En el reporte», the ID, the area and the documents say «Siempre activo · Opcional · En el reporte», none of them has a switch, their pencil can't be used and has «Este campo es fijo: sólo puedes cambiar su posición.» as its tooltip and accessible description, the row doesn't show that text, and they offer to move up and down
 
 #### Scenario: Disabled field
 
@@ -481,12 +516,27 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 #### Scenario: Documents can't be edited
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** the pencil of `documents` is off, its tooltip and accessible description say «Los nombres de sus columnas son fijos: no se puede editar.», its name is still «Editar Documentos», and the row doesn't show that text
+- **THEN** the pencil of `documents` is off, its tooltip and accessible description say «Este campo es fijo: sólo puedes cambiar su posición.», its name is still «Editar Documentos», and the row doesn't show that text
+
+#### Scenario: The production fields can't be renamed
+
+- **WHEN** a CO admin opens the fields page
+- **THEN** the rows of crop type, production, production date and production end date have the enable, required and report switches, their pencil is off, its tooltip and accessible description say «Su nombre es fijo: no se puede editar.», its name is still «Editar Tipo de cultivo» for the crop type, and the row doesn't show that text
+
+#### Scenario: The end date waits for the start date
+
+- **WHEN** CO's `productionDate` is disabled
+- **THEN** the `productionDateEnd` row shows the red chip «No activo», and its enable switch is off-limits with «Activa primero la fecha de producción.» as its tooltip and accessible description
+
+#### Scenario: Turning the crop type off
+
+- **WHEN** a CO admin turns off the enable switch of `cropType`
+- **THEN** `setAdminFieldEnabled` receives `cropType` and `false`, and the row shows the red chip «No activo»
 
 #### Scenario: Built-in chip
 
 - **WHEN** a CO admin opens the fields page
-- **THEN** the rows of `region`, `association` and `documents` show the chip «Sugerido», producer, crop type and production show «Fijo» with a lock, `certificac` shows «Propio», and no row shows «Núcleo», «Predefinido», «Nuevo» or «Incluido»
+- **THEN** the rows of `region`, `association`, `productionDate`, `productionDateEnd`, `production` and `cropType` show the chip «Sugerido», producer, coordinates and documents show «Fijo» with a lock, `certificac` shows «Propio», and no row shows «Núcleo», «Predefinido», «Nuevo» or «Incluido»
 
 #### Scenario: Legend
 
@@ -524,7 +574,9 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 
 `POST /farms/parse` SHALL validate each farm against the effective fields of the farm's `country`, as `GET /fields` returns them (the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`). It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
 
-- a builtin field whose effective `required` is true is empty: `region` or `association` null, missing or blank, or `documents` an empty list;
+- a builtin field whose effective `required` is true is empty: `productionDate`, `productionDateEnd`, `cropType`, `region` or `association` null, missing or blank, or `production` with its quantity or its unit null, missing or blank;
+- an enabled `production` has a quantity and no unit (the field named is `production`);
+- an enabled `productionDateEnd` has a value and `productionDate` is empty (the field named is `productionDate`);
 - a custom field whose effective `required` is true is empty;
 - `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
 - a custom value doesn't match its field's type:
@@ -534,7 +586,7 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
   - `text`: a string;
 - a custom string value is longer than its cap: 500 characters for `text` once trimmed, and 2048 characters for any other value as sent.
 
-The value of a deleted key SHALL be dropped from the farm, as a disabled field's, so a page loaded before the deletion still uploads. The core fields SHALL be validated as before this requirement. Invalid user input SHALL never make the route answer 500.
+These checks use the code `field_required` (see "Coded refusals of the parse route"). An enabled `production` with a unit and no quantity SHALL be read as no production: its `production` and `productionQuantityUnit` SHALL come back null, without a refusal. An enabled `cropType` left empty and not required SHALL come back null. The value of a deleted key SHALL be dropped from the farm, as a disabled field's, so a page loaded before the deletion still uploads. The production date, end date and quantity that are present SHALL be validated as before (see the `production-period` capability and "Text numbers follow the request's locale"). Invalid user input SHALL never make the route answer 500.
 
 #### Scenario: A builtin made required
 
@@ -545,6 +597,31 @@ The value of a deleted key SHALL be dropped from the farm, as a disabled field's
 
 - **WHEN** the same farm is sent with country EC, registered without a `fields.json`
 - **THEN** the API answers 200, as before per-country fields
+
+#### Scenario: A required production date left blank
+
+- **WHEN** a farm `F07` of EC, which has no `fields.json`, is sent with `productionDate` `""`
+- **THEN** the API answers 400 with the code `field_required` and params `{"farmId": "F07", "key": "productionDate", "field": "Fecha producción"}` for `locale=es`
+
+#### Scenario: Optional production data left out
+
+- **WHEN** CO's `fields.json` has `productionDate`, `production` and `cropType` with `required: false`, and a farm of CO is sent without `productionDate`, `productionQuantity`, `productionQuantityUnit` and `cropType`
+- **THEN** the API answers 200 and the farm's `productionPeriod`, `production`, `productionQuantityUnit` and `cropType` are null
+
+#### Scenario: A quantity without its unit
+
+- **WHEN** CO's `production` is enabled and not required, and a farm `F08` of CO is sent with `productionQuantity` `12` and no `productionQuantityUnit`
+- **THEN** the API answers 400 with the code `field_required` naming `F08` and `production`
+
+#### Scenario: A unit without a quantity
+
+- **WHEN** CO's `production` is enabled and not required, and a farm of CO is sent with `productionQuantityUnit` `kg` and no `productionQuantity`
+- **THEN** the API answers 200 and the farm's `production` and `productionQuantityUnit` are null
+
+#### Scenario: An end date without a start date
+
+- **WHEN** CO's `productionDate` is enabled and not required, and a farm `F09` of CO is sent with `productionDateEnd` `2024-06-30` and no `productionDate`
+- **THEN** the API answers 400 with the code `field_required` naming `F09` and `productionDate`
 
 #### Scenario: A required custom field is missing
 
@@ -588,12 +665,32 @@ The value of a deleted key SHALL be dropped from the farm, as a disabled field's
 
 ### Requirement: Disabled fields are dropped from the farm
 
-A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 400, whatever its value. Its value SHALL be dropped: a disabled `region` or `association` SHALL come back null, disabled `documents` SHALL come back `[]` without their links being checked, and a disabled custom key SHALL be left out of `attributes`.
+A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 400, whatever its value. Its value SHALL be dropped without being checked: a disabled `region`, `association` or `cropType` SHALL come back null; a disabled `production` SHALL come back with `production` and `productionQuantityUnit` null; a disabled `productionDate` SHALL come back with `productionPeriod` null, whatever the end date; a disabled `productionDateEnd` SHALL make the period a single date (`end` equal to `start`); and a disabled custom key SHALL be left out of `attributes`. `documents` can't be disabled: every farm's document links SHALL be checked.
 
 #### Scenario: A disabled builtin
 
+- **WHEN** CO's `fields.json` has `region` with `enabled: false`, and a farm of CO is sent with `region` `Cauca`
+- **THEN** the API answers 200 and the farm's `region` is null
+
+#### Scenario: A disabled production date with an invalid value
+
+- **WHEN** CO's `productionDate` is disabled, and a farm of CO is sent with `productionDate` `soon` and `productionDateEnd` `later`
+- **THEN** the API answers 200 and the farm's `productionPeriod` is null
+
+#### Scenario: A disabled end date
+
+- **WHEN** CO's `productionDateEnd` is disabled, and a farm of CO is sent with `productionDate` `2024-01-01` and `productionDateEnd` `2024-06-30`
+- **THEN** the farm's `productionPeriod` is `{"start": "2024-01-01", "end": "2024-01-01"}`
+
+#### Scenario: A disabled production with an invalid quantity
+
+- **WHEN** CO's `production` is disabled, and a farm of CO is sent with `productionQuantity` `abc` and `productionQuantityUnit` `kg`
+- **THEN** the API answers 200 and the farm's `production` and `productionQuantityUnit` are null
+
+#### Scenario: Stored flags can't disable documents
+
 - **WHEN** CO's `fields.json` has `documents` with `enabled: false`, and a farm of CO is sent with a document whose URL is `ftp://example.org/a`
-- **THEN** the API answers 200 and the farm's `documents` is `[]`
+- **THEN** the API answers 400 with the code `invalid_document_url`
 
 #### Scenario: A disabled custom key
 
@@ -602,7 +699,7 @@ A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 4
 
 ### Requirement: Delete a custom field
 
-`DELETE /admin/fields/{key}` SHALL delete a custom field of the session's country, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability). The response SHALL be 200 with the same body as `GET /admin/fields`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`region`, `association`, `documents`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
+`DELETE /admin/fields/{key}` SHALL delete a custom field of the session's country, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability). The response SHALL be 200 with the same body as `GET /admin/fields`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`productionDate`, `productionDateEnd`, `production`, `cropType`, `region`, `association`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
 
 A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and therefore from the template, the reader, the manual form, the farm details, the report and the exports. `PUT` and `PATCH /admin/fields/{key}` SHALL answer 404 for it.
 
@@ -613,7 +710,7 @@ A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and ther
 
 #### Scenario: A builtin or core field
 
-- **WHEN** a CO admin calls `DELETE /admin/fields/region` or `DELETE /admin/fields/producer`
+- **WHEN** a CO admin calls `DELETE /admin/fields/region`, `DELETE /admin/fields/cropType`, `DELETE /admin/fields/producer` or `DELETE /admin/fields/documents`
 - **THEN** the response is 400 and CO's `fields.json` is unchanged
 
 #### Scenario: Another country's field
@@ -824,4 +921,35 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 
 - **WHEN** a point is sent with `area` `0` and `productionQuantity` `0`
 - **THEN** the API answers 200, the point has the default point area and the production quantity is 0
+
+### Requirement: The production end date depends on the production date
+
+`productionDateEnd` SHALL be effectively disabled whenever `productionDate` is effectively disabled: `GET /fields`, `GET /admin/fields` and `POST /farms/parse` SHALL treat it as `enabled: false`, `required: false` and `inReport: false`, whatever its stored flags, which SHALL be kept in the file. A stored file with `productionDate` disabled and `productionDateEnd` enabled SHALL NOT be invalid. `PATCH /admin/fields/productionDateEnd` with `enabled: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is disabled. Disabling `productionDate` SHALL NOT change the stored entry of `productionDateEnd`, so enabling `productionDate` again brings the end date back as it was stored.
+
+`PUT /admin/fields/productionDateEnd` with `required: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is not required. Symmetrically, `PUT /admin/fields/productionDate` with `required: false` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDateEnd` is required. The admin page SHALL lock the required switch of the field concerned, with the reason «Haz obligatoria primero la fecha de producción.» / «Make the production date required first.» on the end date's switch, and «Haz opcional primero la fecha de fin de producción.» / «Make the production end date optional first.» on the start date's switch.
+
+#### Scenario: The start date disabled
+
+- **WHEN** CO's `fields.json` has `{"id": "productionDate", "enabled": false}` and `{"id": "productionDateEnd", "enabled": true, "required": true}`
+- **THEN** `GET /fields?country=CO` returns `productionDateEnd` with `enabled: false`, `required: false` and `inReport: false`, and the file is not reported as invalid
+
+#### Scenario: Enabling the end date without the start date
+
+- **WHEN** CO's `productionDate` is disabled, its `productionDateEnd` is stored disabled, and a CO admin patches `productionDateEnd` with `enabled: true`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged
+
+#### Scenario: Requiring the end date with an optional start date
+
+- **WHEN** CO's `productionDate` is stored not required, and a CO admin puts `productionDateEnd` with `required: true`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDateEnd` row's required switch is off-limits with «Haz obligatoria primero la fecha de producción.»
+
+#### Scenario: Making the start date optional with a required end date
+
+- **WHEN** CO's `productionDateEnd` is stored required, and a CO admin puts `productionDate` with `required: false`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDate` row's required switch is off-limits with «Haz opcional primero la fecha de fin de producción.»
+
+#### Scenario: The start date enabled again
+
+- **WHEN** CO's `productionDateEnd` is stored enabled, a CO admin disables `productionDate` and then enables it again
+- **THEN** `GET /fields?country=CO` returns `productionDateEnd` enabled, as stored
 
