@@ -206,6 +206,11 @@
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
   "farmsUpload": {
+    "eudrGaps": {
+      "summary_one": "{{count}} parcela sin datos necesarios para la EUDR: {{fields}}.",
+      "summary_other": "{{count}} parcelas sin datos necesarios para la EUDR: {{fields}}.",
+      "hint": "Puedes continuar igual; complétalos si vas a declarar estas parcelas en la debida diligencia EUDR."
+    },
     "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",
@@ -414,6 +419,7 @@
     "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",
     "sheet": "Plantilla",
     "mandatory": "OBLIGATORIO",
+    "eudr": "EUDR",
     "columns": {
       "id": "ID",
       "producerName": "Nombre productor",

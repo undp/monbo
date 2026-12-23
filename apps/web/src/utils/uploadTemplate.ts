@@ -16,6 +16,8 @@ export interface TemplateColumnSpec {
   header: string;
   example: string;
   mandatory: boolean;
+  /** The field is needed for the EUDR due diligence: row 1 says so and the header is green. */
+  eudr: boolean;
   /** Date columns are text, so Excel keeps a typed date as written. */
   textFormat: boolean;
 }
@@ -82,6 +84,7 @@ export const templateColumns = (
             field.example?.[language] ??
             t(`common:uploadTemplate:hints:${field.type}`, { lng: language }),
           mandatory: field.required,
+          eudr: field.eudr,
           textFormat: field.type === "date",
         },
       ];
@@ -97,6 +100,7 @@ export const templateColumns = (
       return [
         {
           ...fixed(column, mandatory),
+          eudr: field.eudr,
           header: field.label[language],
           example:
             column === "id" && variant === "geo"
@@ -106,14 +110,15 @@ export const templateColumns = (
       ];
     }
 
-    return columns.map((column) =>
-      fixed(
+    return columns.map((column) => ({
+      ...fixed(
         column,
         field.kind === "builtin"
           ? field.required
           : field.id === "documents" ? false : coreMandatory.has(column)
-      )
-    );
+      ),
+      eudr: field.eudr,
+    }));
   });
 };
 
@@ -151,7 +156,13 @@ export const buildUploadTemplate = async (
   );
   const mark = t("common:uploadTemplate:mandatory", { lng: language });
 
-  sheet.addRow(columns.map((column) => (column.mandatory ? mark : null)));
+  const eudrMark = t("common:uploadTemplate:eudr", { lng: language });
+  const markOf = (column: TemplateColumnSpec) =>
+    [column.mandatory ? mark : null, column.eudr ? eudrMark : null]
+      .filter(Boolean)
+      .join(" · ") || null;
+
+  sheet.addRow(columns.map(markOf));
   sheet.addRow(columns.map((column) => column.header));
   sheet.addRow(columns.map((column) => column.example));
   rows.forEach((row) => sheet.addRow([...row]));
@@ -164,7 +175,7 @@ export const buildUploadTemplate = async (
 
     for (let row = 1; row <= TEMPLATE_LAST_ROW; row++) {
       const cell = sheet.getCell(row, idx + 1);
-      styleSheetCell(cell, row);
+      styleSheetCell(cell, row, { eudr: column.eudr });
       if (row === 2 || row === 3) {
         cell.alignment = { vertical: "middle", wrapText: true };
       }

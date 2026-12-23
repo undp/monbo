@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import type { FarmRow } from "@/interfaces/FarmRow";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
   EXCEL_MANDATORY_HEADERS,
@@ -8,6 +9,7 @@ import {
 } from "@/utils/excel";
 import {
   DEFAULT_EUDR_FIELD_IDS,
+  eudrGaps,
   eudrFieldIds,
   FIELD_COLUMNS,
   pairedMissingColumns,
@@ -115,5 +117,100 @@ describe("pairedMissingColumns", () => {
         productionDateEnd: "2025-02-01",
       })
     ).toEqual([]);
+  });
+});
+
+describe("eudrGaps", () => {
+  const change =
+    (id: string, patch: Record<string, unknown>) => (field: UploadField) =>
+      field.id === id ? ({ ...field, ...patch } as UploadField) : field;
+  const optional = fields
+    .map(change("productionDate", { required: false }))
+    .map(change("production", { required: false }));
+  const full: FarmRow = {
+    id: "F",
+    producerName: "Ana",
+    cropType: "Cacao",
+    productionDate: "01/01/2024",
+    productionQuantity: 5,
+    productionQuantityUnit: "kg",
+    geometryType: "Polygon",
+    farmCoordinates: "POINT (0 0)",
+    documents: [],
+  };
+  const custom = (patch: Record<string, unknown> = {}) =>
+    ({
+      kind: "custom",
+      id: "rfa",
+      type: "text",
+      label: { es: "RFA", en: "RFA" },
+      example: null,
+      enabled: true,
+      required: false,
+      eudr: true,
+      inReport: true,
+      ...patch,
+    }) as UploadField;
+
+  it("counts each farm once and each field apart", () => {
+    const rows: FarmRow[] = [
+      { ...full, productionQuantity: undefined },
+      { ...full, productionQuantity: undefined, productionDate: undefined },
+      full,
+    ];
+    const { farms, gaps } = eudrGaps(rows, optional);
+
+    expect(farms).toBe(2);
+    expect(gaps.map(({ field, farms: n }) => [field.id, n])).toEqual([
+      ["productionDate", 1],
+      ["production", 2],
+    ]);
+  });
+
+  it("counts a farm that lacks both once and lists every farm with a gap", () => {
+    const rows: FarmRow[] = [
+      { ...full, productionQuantity: undefined },
+      { ...full, productionDate: undefined },
+      { ...full, productionDate: " ", productionQuantity: undefined },
+    ];
+    expect(eudrGaps(rows, optional).farms).toBe(3);
+  });
+
+  it("a quantity without its unit lacks production", () => {
+    const { gaps } = eudrGaps([{ ...full, productionQuantityUnit: undefined }], optional);
+
+    expect(gaps.map(({ field, farms }) => [field.id, farms])).toEqual([["production", 1]]);
+  });
+
+  it("reads a custom field from attributes", () => {
+    const list = [...optional, custom()];
+    const rows: FarmRow[] = [
+      full,
+      { ...full, attributes: { rfa: "" } },
+      { ...full, attributes: { rfa: "Sí" } },
+    ];
+    const { farms, gaps } = eudrGaps(rows, list);
+
+    expect(farms).toBe(2);
+    expect(gaps.map(({ field, farms: n }) => [field.id, n])).toEqual([["rfa", 2]]);
+  });
+
+  it("ignores fields not marked or disabled", () => {
+    const list = optional.map(change("cropType", { eudr: false }));
+    expect(eudrGaps([{ ...full, cropType: undefined }], list).farms).toBe(0);
+  });
+
+  it("never checks core fields", () => {
+    expect(eudrGaps([{ ...full, producerName: "" }], optional)).toEqual({
+      farms: 0,
+      gaps: [],
+    });
+  });
+
+  it("without fields, nothing", () => {
+    expect(eudrGaps([{ ...full, cropType: undefined }], null)).toEqual({
+      farms: 0,
+      gaps: [],
+    });
   });
 });

@@ -1,6 +1,8 @@
+import type { FarmRow } from "@/interfaces/FarmRow";
 import type {
   BuiltinUploadField,
   CoreUploadField,
+  CustomUploadField,
   UploadField,
 } from "@/interfaces/UploadField";
 import type { TemplateColumn } from "@/utils/excel";
@@ -59,6 +61,44 @@ const filled = (value: unknown): boolean =>
   value !== null &&
   value !== undefined &&
   !(typeof value === "string" && value.trim() === "");
+
+export interface EudrGap {
+  field: BuiltinUploadField | CustomUploadField;
+  farms: number;
+}
+
+/**
+ * The farms lacking data of an enabled field marked for the EUDR, and how many lack
+ * each one. Core fields are never checked: a farm without them can't be uploaded.
+ */
+export const eudrGaps = (
+  rows: readonly FarmRow[],
+  fields: readonly UploadField[] | null
+): { farms: number; gaps: EudrGap[] } => {
+  if (!fields) return { farms: 0, gaps: [] };
+  const checked = fields.filter(
+    (field): field is BuiltinUploadField | CustomUploadField =>
+      field.kind !== "core" && field.eudr
+  );
+  const missing = (
+    row: FarmRow,
+    field: BuiltinUploadField | CustomUploadField
+  ): boolean =>
+    field.kind === "custom"
+      ? !filled(row.attributes?.[field.id])
+      : FIELD_COLUMNS[field.id].some((column) => !filled(row[column]));
+
+  const gaps = checked
+    .map((field) => ({
+      field,
+      farms: rows.filter((row) => missing(row, field)).length,
+    }))
+    .filter((gap) => gap.farms > 0);
+  const farms = rows.filter((row) =>
+    checked.some((field) => missing(row, field))
+  ).length;
+  return { farms, gaps };
+};
 
 /**
  * The columns a row must also fill whatever the country requires: a quantity needs

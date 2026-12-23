@@ -206,6 +206,11 @@
     "featureWithoutRow": "There is no row in the Excel for {{feature}}"
   },
   "farmsUpload": {
+    "eudrGaps": {
+      "summary_one": "{{count}} farm without data needed for the EUDR: {{fields}}.",
+      "summary_other": "{{count}} farms without data needed for the EUDR: {{fields}}.",
+      "hint": "You can continue anyway; fill them in if you will declare these farms in the EUDR due diligence."
+    },
     "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",
     "intro": "Choose a method. You can combine them: everything adds up in the same list.",
     "dropzoneActive": "Drop the files here",
@@ -414,6 +419,7 @@
     "unavailable": "We couldn't load the fields for {{country}}. Reload the page to download the template.",
     "sheet": "Template",
     "mandatory": "MANDATORY",
+    "eudr": "EUDR",
     "columns": {
       "id": "ID",
       "producerName": "Producer name",
