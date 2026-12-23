@@ -655,6 +655,27 @@ describe("ReportProvider with the country's upload fields", () => {
     );
   });
 
+  it("builds the large report ZIP's summary with them", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const productionOut = FIELDS.map((field) =>
+      field.id === "production" ? { ...field, inReport: false } : field
+    ) as UploadField[];
+    const { result } = await renderPreviewed(withFields(productionOut));
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(1));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip.mock.calls[0][0].summary).toMatchObject({
+      production: { inReport: false },
+    });
+  });
+
   it("still offers the report when the fields are not loaded", async () => {
     const { result } = await renderReport(withFields(null));
 

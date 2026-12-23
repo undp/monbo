@@ -926,6 +926,8 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 
 `productionDateEnd` SHALL be effectively disabled whenever `productionDate` is effectively disabled: `GET /fields`, `GET /admin/fields` and `POST /farms/parse` SHALL treat it as `enabled: false`, `required: false` and `inReport: false`, whatever its stored flags, which SHALL be kept in the file. A stored file with `productionDate` disabled and `productionDateEnd` enabled SHALL NOT be invalid. `PATCH /admin/fields/productionDateEnd` with `enabled: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is disabled. Disabling `productionDate` SHALL NOT change the stored entry of `productionDateEnd`, so enabling `productionDate` again brings the end date back as it was stored.
 
+`PUT /admin/fields/productionDateEnd` with `required: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is not required. Symmetrically, `PUT /admin/fields/productionDate` with `required: false` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDateEnd` is required. The admin page SHALL lock the required switch of the field concerned, with the reason «Haz obligatoria primero la fecha de producción.» / «Make the production date required first.» on the end date's switch, and «Haz opcional primero la fecha de fin de producción.» / «Make the production end date optional first.» on the start date's switch.
+
 #### Scenario: The start date disabled
 
 - **WHEN** CO's `fields.json` has `{"id": "productionDate", "enabled": false}` and `{"id": "productionDateEnd", "enabled": true, "required": true}`
@@ -935,6 +937,16 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 
 - **WHEN** CO's `productionDate` is disabled, its `productionDateEnd` is stored disabled, and a CO admin patches `productionDateEnd` with `enabled: true`
 - **THEN** the response is 400 and CO's `fields.json` is unchanged
+
+#### Scenario: Requiring the end date with an optional start date
+
+- **WHEN** CO's `productionDate` is stored not required, and a CO admin puts `productionDateEnd` with `required: true`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDateEnd` row's required switch is off-limits with «Haz obligatoria primero la fecha de producción.»
+
+#### Scenario: Making the start date optional with a required end date
+
+- **WHEN** CO's `productionDateEnd` is stored required, and a CO admin puts `productionDate` with `required: false`
+- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDate` row's required switch is off-limits with «Haz opcional primero la fecha de fin de producción.»
 
 #### Scenario: The start date enabled again
 

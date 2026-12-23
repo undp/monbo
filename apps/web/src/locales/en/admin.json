@@ -315,6 +315,8 @@
       "enableFirst": "Enable the field to change this.",
       "fixedName": "Its name is fixed: it can't be edited.",
       "startDateFirst": "Enable the production date first.",
+      "startDateRequired": "Make the production date required first.",
+      "endDateRequired": "Make the production end date optional first.",
       "file": "The fields file can't be written."
     },
     "types": {

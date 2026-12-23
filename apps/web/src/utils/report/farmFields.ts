@@ -101,10 +101,17 @@ export const printedPeriod = (
   return plan.productionDateEnd.inReport ? { start, end } : { start, end: start };
 };
 
-export const printedProductionEnd = (
+/**
+ * The day the coverage is compared with: the farm's real production end, printed or
+ * not. Null when the farm has no period or the production date is out of the report.
+ */
+export const productionCoverageEnd = (
   farm: FarmData,
   plan: ReportFieldPlan
-): string | null => printedPeriod(farm, plan)?.end ?? null;
+): string | null =>
+  farm.productionPeriod && plan.productionDate.inReport
+    ? farm.productionPeriod.end
+    : null;
 
 const formatValue = (
   field: CustomUploadField,

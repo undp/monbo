@@ -278,9 +278,12 @@ describe("the summary with the country's upload fields", () => {
     expect(run(farms, without("productionDate")).coverage).toEqual([]);
   });
 
-  it("compares the start day when the end date is out of the report", () => {
+  it("compares the real end when the end date is out of the report", () => {
     const farms = [ending("A", "2025-06-15")];
-    expect(run(farms, without("productionDateEnd")).coverage).toEqual([]);
+    const [entry] = run(farms, without("productionDateEnd")).coverage;
+    expect(entry.incomplete).toEqual([
+      { coverageEnd: "2023-12-31", layerIds: [1, 2], farms: 1 },
+    ]);
   });
 
   it("lists an undated layer as unknown only when some polygon has a period", () => {

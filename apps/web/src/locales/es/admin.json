@@ -315,6 +315,8 @@
       "enableFirst": "Activa el campo para cambiar esto.",
       "fixedName": "Su nombre es fijo: no se puede editar.",
       "startDateFirst": "Activa primero la fecha de producción.",
+      "startDateRequired": "Haz obligatoria primero la fecha de producción.",
+      "endDateRequired": "Haz opcional primero la fecha de fin de producción.",
       "file": "El archivo de campos no se puede escribir."
     },
     "types": {

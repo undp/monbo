@@ -490,6 +490,56 @@ class TestUpdate:
         assert "productionDate" in response.json()["detail"]
         assert raw_bytes(colombia.root) == before
 
+    def test_end_date_cant_be_required_while_start_is_optional(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [{"id": "productionDate", "required": False}])
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/productionDateEnd",
+            json={"required": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'productionDateEnd' can't be required" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_start_date_cant_be_optional_while_end_is_required(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(colombia.root, [{"id": "productionDateEnd", "required": True}])
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/productionDate",
+            json={"required": False},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert "'productionDate' can't be optional" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_end_date_can_be_required_with_a_required_start(
+        self, client, admin_headers, colombia
+    ):
+        response = client.put(
+            "/admin/fields/productionDateEnd",
+            json={"required": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["required"] is True
+
+    def test_start_date_can_be_optional_once_the_end_is_optional(
+        self, client, admin_headers, colombia
+    ):
+        response = client.put(
+            "/admin/fields/productionDate",
+            json={"required": False},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["required"] is False
+
     def test_end_date_comes_back_with_the_start_date(
         self, client, admin_headers, colombia
     ):

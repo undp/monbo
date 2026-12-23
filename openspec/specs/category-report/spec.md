@@ -214,8 +214,9 @@ The methodology page SHALL include, in its "Hallazgo y umbral" / "Finding and th
 
 On a farm's sheet, each layer whose category is temporal SHALL compare the layer's coverage end
 (`periodEnd`) with the last day of the farm's production period as the sheet prints it: the
-period's `end` (which equals the start for a single date), or its `start` when the country's
-`productionDateEnd` is not in the report. Both are `yyyy-mm-dd` days and SHALL be compared as
+period's `end` (which equals the start for a single date). The farm's real `end` SHALL be used
+even when the country's `productionDateEnd` is not in the report: that field only decides what
+the sheet prints, never what is compared. Both are `yyyy-mm-dd` days and SHALL be compared as
 days, whatever the browser's time zone.
 
 The comparison SHALL only happen when the farm has a production period and the country's
@@ -316,7 +317,7 @@ categories without findings.
 #### Scenario: The end date kept out of the report
 
 - **WHEN** the country's `productionDateEnd` is not in the report, a farm's production period is 2023-06-01 to 2024-02-10, and the layer's `periodEnd` is 2023-12-31
-- **THEN** the sheet has no coverage line, since the printed day, 1 jun 2023, is within the coverage
+- **THEN** the sheet prints the "Cobertura incompleta" line, since the farm's real end, 2024-02-10, is after the coverage; the production date cell still reads only `1 jun 2023`
 
 #### Scenario: The map page
 

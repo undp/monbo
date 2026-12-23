@@ -428,6 +428,24 @@ def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
     return _public(file, created["id"])
 
 
+def _check_required_pair(
+    effective: list[dict], key: str, required: bool | None
+) -> None:
+    """The end date can't be required while the start date is optional."""
+    if key == "productionDateEnd" and required:
+        if not _find(effective, "productionDate")["required"]:
+            raise _bad_request(
+                "'productionDateEnd' can't be required while 'productionDate' is "
+                "optional"
+            )
+    if key == "productionDate" and required is False:
+        if _find(effective, "productionDateEnd")["required"]:
+            raise _bad_request(
+                "'productionDate' can't be optional while 'productionDateEnd' is "
+                "required"
+            )
+
+
 @router.put("", response_model=AdminUploadFields)
 def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_admin)):
     """
@@ -498,6 +516,7 @@ def update_field(
         if body.inReport is not None:
             changes["in_report"] = body.inReport
         drop: tuple = ()
+        _check_required_pair(effective, key, body.required)
         if body.label is not None and not _is_stored_label(field, body.label):
             _check_label_free(effective, key, body.label)
         if field["kind"] == "custom":

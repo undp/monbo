@@ -59,6 +59,27 @@ describe("fieldLocks", () => {
     expect(fieldLocks(field("production"), true, startOff).enabled).toBeNull();
   });
 
+  it("locks the end date's required switch while the start date is optional", () => {
+    const startOptional = defaults.map((f) =>
+      f.id === "productionDate" ? { ...f, required: false } : f
+    );
+    expect(fieldLocks(field("productionDateEnd"), true, startOptional).required).toBe(
+      "admin:fields:locks:startDateRequired"
+    );
+    expect(fieldLocks(field("productionDateEnd"), true, defaults).required).toBeNull();
+  });
+
+  it("locks the start date's required switch while the end date is required", () => {
+    const endRequired = defaults.map((f) =>
+      f.id === "productionDateEnd" ? { ...f, required: true } : f
+    );
+    expect(fieldLocks(field("productionDate"), true, endRequired).required).toBe(
+      "admin:fields:locks:endDateRequired"
+    );
+    expect(fieldLocks(field("productionDate"), true, defaults).required).toBeNull();
+    expect(fieldLocks(field("production"), true, endRequired).required).toBeNull();
+  });
+
   it("treats documents as a core field", () => {
     expect(fieldLocks(field("documents"), true, defaults).edit).toBe("admin:fields:locks:core");
   });

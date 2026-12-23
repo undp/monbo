@@ -14,7 +14,7 @@ import {
   type ResultClass,
 } from "./layerResults";
 import { reportLayerGroups } from "./reportLayers";
-import { printedProductionEnd, reportFieldPlan } from "./report/farmFields";
+import { productionCoverageEnd, reportFieldPlan } from "./report/farmFields";
 import type { UploadField } from "@/interfaces/UploadField";
 
 // The report's summary page: what the PDF, the separated ZIP and the large report's
@@ -158,7 +158,7 @@ export const reportSummary = (
 
   const coverage: SummaryCoverage[] = [];
   const withPrintedPeriod = farms.some(
-    (farm) => printedProductionEnd(farm, plan) !== null
+    (farm) => productionCoverageEnd(farm, plan) !== null
   );
   for (const { category, layers: groupLayers } of groups) {
     if (!plan.productionDate.inReport || !category?.temporal) continue;
@@ -182,7 +182,7 @@ export const reportSummary = (
       .map((group) => ({
         ...group,
         farms: farms.filter((farm) => {
-          const end = printedProductionEnd(farm, plan);
+          const end = productionCoverageEnd(farm, plan);
           return end !== null && end > group.coverageEnd;
         }).length,
       }))

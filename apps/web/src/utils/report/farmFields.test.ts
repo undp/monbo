@@ -8,7 +8,7 @@ import type {
 import {
   customFieldValues,
   printedPeriod,
-  printedProductionEnd,
+  productionCoverageEnd,
   reportFieldPlan,
 } from "./farmFields";
 
@@ -154,18 +154,15 @@ describe("printedPeriod", () => {
       start: "2024-01-01",
       end: "2024-06-30",
     });
-    expect(printedProductionEnd(range, planOf())).toBe("2024-06-30");
   });
 
   it("is null for a farm without a period", () => {
     const farm = makeFarm({ productionPeriod: null });
     expect(printedPeriod(farm, planOf())).toBeNull();
-    expect(printedProductionEnd(farm, planOf())).toBeNull();
   });
 
   it("is null when the production date is out of the report", () => {
     expect(printedPeriod(range, planOf("productionDate"))).toBeNull();
-    expect(printedProductionEnd(range, planOf("productionDate"))).toBeNull();
   });
 
   it("is the start day only when the end date is out of the report", () => {
@@ -173,15 +170,34 @@ describe("printedPeriod", () => {
       start: "2024-01-01",
       end: "2024-01-01",
     });
-    expect(printedProductionEnd(range, planOf("productionDateEnd"))).toBe(
-      "2024-01-01"
-    );
   });
 
   it("is null without fields only for a farm without a period", () => {
     const plan = reportFieldPlan(null, "es");
     expect(printedPeriod(range, plan)).not.toBeNull();
     expect(printedPeriod(makeFarm({ productionPeriod: null }), plan)).toBeNull();
+  });
+});
+
+describe("productionCoverageEnd", () => {
+  const range = makeFarm({
+    productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
+  });
+  const planOf = (id?: string) =>
+    reportFieldPlan(id ? withBuiltin(id, { inReport: false }) : DEFAULTS, "es");
+
+  it("is the farm's real end, also when the end date is out of the report", () => {
+    expect(productionCoverageEnd(range, planOf())).toBe("2024-06-30");
+    expect(productionCoverageEnd(range, planOf("productionDateEnd"))).toBe(
+      "2024-06-30"
+    );
+  });
+
+  it("is null without a period or when the production date is out of the report", () => {
+    expect(
+      productionCoverageEnd(makeFarm({ productionPeriod: null }), planOf())
+    ).toBeNull();
+    expect(productionCoverageEnd(range, planOf("productionDate"))).toBeNull();
   });
 });
 

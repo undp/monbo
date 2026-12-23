@@ -60,6 +60,7 @@ import { summaryTableLayout } from "./summaryTable";
 import {
   customFieldValues,
   printedPeriod,
+  productionCoverageEnd,
   reportFieldPlan,
 } from "./farmFields";
 import type { UploadField } from "@/interfaces/UploadField";
@@ -697,7 +698,7 @@ export const FarmSheetPage = ({
             ))}
             <CoverageNotes
               layers={layers.map(({ layer }) => layer)}
-              productionEnd={period?.end ?? null}
+              productionEnd={productionCoverageEnd(farm, plan)}
               category={category}
               t={t}
               language={language}

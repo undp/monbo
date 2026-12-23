@@ -379,9 +379,14 @@ describe("the farm sheet's production fields", () => {
     expect(text).not.toContain("Fecha de producción");
   });
 
-  it("has no coverage line when the printed start day is within the coverage", async () => {
-    const text = await sheet(produced, out("productionDateEnd"), covered);
-    expect(text).not.toContain("Cobertura");
+  it("compares the real production end even when the end date is out of the report", async () => {
+    const farm = makeFarm({
+      id: "F01",
+      productionPeriod: { start: "2023-06-01", end: "2024-02-10" },
+    });
+    const text = await sheet(farm, out("productionDateEnd"), covered);
+    expect(text).toContain("Cobertura incompleta");
+    expect(text).toContain("1 jun 2023");
   });
 });
 

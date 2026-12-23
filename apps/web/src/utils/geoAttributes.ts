@@ -181,8 +181,9 @@ const builtinOf = (
 
 /**
  * The columns a geo file's features are read into for a country's fields: the core
- * data (as geoAttributeMappings), region, association and documents unless disabled,
- * and each enabled custom field by its key or labels. A fixed name always wins: a
+ * data (as geoAttributeMappings), the builtin fields (region, association, documents
+ * and the production ones) unless the country disabled them, and each enabled custom
+ * field by its key or labels. A fixed name always wins: a
  * custom key or label equal to one is never read as the custom field. Without the
  * fields, the default configuration.
  */
