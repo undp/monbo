@@ -7,6 +7,7 @@ import { ReportContext } from "@/context/ReportContext";
 import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import { sendUsageEvent } from "@/api/usageEvents";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 
 // The same in every UI language (D1 of undp/monbo#172): the report covers every
 // layer category, so the name says Monbo, not deforestation.
@@ -21,6 +22,7 @@ export const useReportDownload = () => {
     selectedCountry,
     reportGenerationParams: { selectedFarms },
   } = useContext(DataContext);
+  const { report } = useFarmsReport();
   // A finished download, or one that failed with the error shown to the user.
   // Cancelled ones, a page left mid-render and a layer that changed are not
   // reported: none of them is a failed download.
@@ -32,10 +34,11 @@ export const useReportDownload = () => {
           outcome,
           format,
           farms: selectedFarms.length,
+          ...(report ? { report: report.id } : {}),
         },
         selectedCountry
       ),
-    [selectedFarms.length, selectedCountry]
+    [selectedFarms.length, selectedCountry, report]
   );
   // The images and the renders come from the report page (ReportProvider): the
   // preview's images are reused, and the complete report is usually pre-rendered.

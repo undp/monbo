@@ -95,6 +95,7 @@ def parse_farms(
     farm_data = generate_farms(preprocessed_farms)
 
     polygons = sum(1 for farm in farm_data if farm.polygon.type == "polygon")
+    note_usage(request, report=report)
     note_usage(
         request,
         farms=len(farm_data),

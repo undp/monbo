@@ -1232,6 +1232,11 @@ export interface components {
              * @enum {string}
              */
             outcome: "ok" | "error";
+            /**
+             * Report
+             * @description The id of the report type the loaded farms were parsed with, when known.
+             */
+            report?: string | null;
             /** Session */
             session?: string | null;
             /**

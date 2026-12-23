@@ -2,6 +2,7 @@ import { useCallback, useContext } from "react";
 import { DataContext } from "@/context/DataContext";
 import { ReportContext } from "@/context/ReportContext";
 import { sendUsageEvent } from "@/api/usageEvents";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 
 export type MissingChoice = "noFarms" | "noLayers";
 
@@ -16,6 +17,7 @@ export const useReportPreviewRequest = () => {
     selectedCountry,
   } = useContext(DataContext);
   const { requestPreview } = useContext(ReportContext);
+  const { report } = useFarmsReport();
 
   const missing: MissingChoice | null = !selectedFarms.length
     ? "noFarms"
@@ -26,11 +28,16 @@ export const useReportPreviewRequest = () => {
   const request = useCallback(() => {
     if (missing) return;
     sendUsageEvent(
-      { type: "report_requested", outcome: "ok", farms: selectedFarms.length },
+      {
+        type: "report_requested",
+        outcome: "ok",
+        farms: selectedFarms.length,
+        ...(report ? { report: report.id } : {}),
+      },
       selectedCountry
     );
     requestPreview();
-  }, [missing, selectedFarms.length, selectedCountry, requestPreview]);
+  }, [missing, selectedFarms.length, selectedCountry, requestPreview, report]);
 
   return { missing, request };
 };

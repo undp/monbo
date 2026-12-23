@@ -64,7 +64,7 @@ The API SHALL record exactly one event for every request to `POST /farms/parse` 
 That includes a 422 raised before the route runs.
 
 On success, the event SHALL carry these counts:
-- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type).
+- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type), and `report`, the id of the report type the farms were validated for (the request's `report`, or `eudr` without one).
 - **`validation`:** `farms` (farms validated) and `invalidFarms` (farms reported `NOT_VALID`).
 - **`analysis`:** `farms` (farms analyzed) and `maps` (layers analyzed).
 
@@ -95,6 +95,16 @@ On an error, the counts SHALL be absent.
 - **WHEN** a client posts an analysis body to `/deforestation_analysis/analize`, which answers 404
 - **THEN** no `analysis` event is recorded
 
+#### Scenario: Upload for a report type
+
+- **WHEN** an upload with `report=organico` succeeds for 3 farms
+- **THEN** its event has `report` `organico`
+
+#### Scenario: Refused upload
+
+- **WHEN** an upload with `report=organico` is refused with `unknown_report`
+- **THEN** its event is `invalid_input` and has no counts and no `report`
+
 ### Requirement: The browser reports report requests and downloads
 
 The web SHALL send events to `POST /events`:
@@ -102,7 +112,7 @@ The web SHALL send events to `POST /events`:
 - **`report_downloaded`, outcome `ok`:** after a report is saved. `format` SHALL be `pdf` for the complete report (one PDF) and `zip` for the separated or large report (one PDF per farm), and `farms` the number of farms in it. Saving the GeoJSON SHALL NOT send it.
 - **`report_downloaded`, outcome `error`:** when a download fails with the error message shown to the user, with the same `format` and `farms`.
 
-Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report"); otherwise it SHALL leave `report` out. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 #### Scenario: Generate the preview
 
@@ -149,6 +159,11 @@ Every event SHALL carry the session ID and the selected country. The web SHALL N
 - **WHEN** `POST /events` fails
 - **THEN** the download completes and the user sees no error
 
+#### Scenario: Download of another report type
+
+- **WHEN** the farms were parsed with `organico` and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and `report` `organico`
+
 ### Requirement: Public events endpoint with a closed schema
 
 `POST /events` SHALL be public. It SHALL have no authentication, no rate limit and no Origin check. It SHALL accept one event per request, with:
@@ -157,7 +172,8 @@ Every event SHALL carry the session ID and the selected country. The web SHALL N
 - `session`: optional, a UUID;
 - `country`: optional, two uppercase letters;
 - `farms`: a non-negative integer, at most 100,000;
-- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise.
+- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise;
+- `report`: optional, a report id (`^[a-z][a-z0-9_]{0,49}$`).
 
 It SHALL reject:
 - unknown types and extra fields, with 422;
@@ -185,6 +201,11 @@ It SHALL stamp the event with the server's UTC time, never a time sent by the cl
 - **WHEN** a client posts an event with an `at` field
 - **THEN** the response is 422 for the extra field
 
+#### Scenario: Malformed report id
+
+- **WHEN** a client posts a `report_requested` event with `report` `Orgánico`
+- **THEN** the endpoint answers 422 and records nothing
+
 ### Requirement: Events never carry farm data
 
 An event SHALL contain only:
@@ -192,7 +213,7 @@ An event SHALL contain only:
 - the server's UTC timestamp;
 - the type, the outcome and the source (`server` or `browser`);
 - the session ID, the country and the module;
-- the counts and the format named in the requirements above.
+- the counts, the format and the report type's id named in the requirements above.
 
 It SHALL NOT contain farm IDs, producer names, coordinates, geometries, file names, request bodies, IP addresses or user agents.
 
