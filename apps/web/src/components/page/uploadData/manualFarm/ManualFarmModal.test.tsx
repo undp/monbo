@@ -57,8 +57,9 @@ const renderModal = async (
       </DataContext.Provider>
     </I18nextProvider>
   );
-  // The map mounts once the Dialog has opened
-  await screen.findByTestId("drawing-map");
+  // The map mounts once the Dialog has opened. The 1 s default of findBy* is not
+  // enough when the full suite saturates the CPU (the file took 71 s there).
+  await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
   return { onSave, onCancel };
 };
 
