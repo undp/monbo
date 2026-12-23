@@ -228,12 +228,13 @@ interface BuildContext {
   country: string;
   t: TFunction;
   language: TemplateLanguage;
+  report: string | null;
 }
 
 /** A generated template or example, with the name it is saved under. */
 export const buildCountryFile = async (
   file: CountryFile,
-  { fields, country, t, language }: BuildContext
+  { fields, country, t, language, report }: BuildContext
 ): Promise<{ blob: Blob; name: string }> => {
   if (file === "exampleGeojson") {
     const collection = {
@@ -246,7 +247,7 @@ export const buildCountryFile = async (
       blob: new Blob([`${JSON.stringify(collection, null, 2)}\n`], {
         type: "application/geo+json",
       }),
-      name: exampleFileName(file, country, language),
+      name: exampleFileName(file, country, language, report),
     };
   }
   const variant = VARIANT[file];
@@ -255,12 +256,12 @@ export const buildCountryFile = async (
   if (file === "template" || file === "templateGeo") {
     return {
       blob: await buildUploadTemplate(columns, t, language),
-      name: uploadTemplateFileName(country, language, variant),
+      name: uploadTemplateFileName(country, language, variant, report),
     };
   }
   const rows = exampleRows(columns, exampleFarms(file, country), t, language, fields);
   return {
     blob: await buildUploadTemplate(columns, t, language, rows),
-    name: exampleFileName(file, country, language),
+    name: exampleFileName(file, country, language, report),
   };
 };

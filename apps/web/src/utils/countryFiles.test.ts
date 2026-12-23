@@ -50,6 +50,7 @@ const generate = async (
     country,
     t,
     language: locale,
+    report: null,
   });
   const workbook = XLSX.read(await blob.arrayBuffer(), { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -217,6 +218,7 @@ const generateGeojson = async (
     country,
     t,
     language: locale,
+    report: null,
   });
   const text = await blob.text();
   const collection = JSON.parse(text) as {
@@ -227,6 +229,18 @@ const generateGeojson = async (
 };
 
 describe("buildCountryFile GeoJSON example", () => {
+  it("names the file after a non-built-in report", async () => {
+    const { t } = await createTestI18n("es");
+    const { name } = await buildCountryFile("exampleGeojson", {
+      fields: defaultUploadFields,
+      country: "CO",
+      t,
+      language: "es",
+      report: "organico",
+    });
+    expect(name).toBe("ejemplo-parcelas-con-datos-co-organico.geojson");
+  });
+
   it("has the five farms with today's property names and no custom one", async () => {
     const { features, collection, blob } = await generateGeojson();
 

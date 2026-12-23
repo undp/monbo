@@ -687,7 +687,7 @@ The upload template SHALL be generated in the browser from a country's upload fi
 - A disabled field SHALL have no column; a disabled `production` has neither the quantity nor the unit column, and a disabled `productionDate` has no end-date column either.
 - The date columns, a custom date field's included, SHALL be formatted as text from row 3 down, so a typed date stays as written.
 
-The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
+The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. For example `m1-upload-file-template-co-organico-es.xlsx`. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
 
 #### Scenario: A country with a required custom field
 
@@ -723,6 +723,11 @@ The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-uploa
 
 - **WHEN** any country's method 1 template is generated in Spanish
 - **THEN** its coordinates column's header is "Coordenadas parcela"
+
+#### Scenario: The template of another report
+
+- **WHEN** CO is selected, the chosen report is `organico` and the user downloads method 3's template in Spanish
+- **THEN** the browser saves `m1-upload-file-template-geo-co-organico-es.xlsx`, generated from `organico`'s fields
 
 ### Requirement: The step's template downloads follow the selected country
 
@@ -843,7 +848,7 @@ Card 1's example and card 3's Excel example SHALL be generated in the browser fr
 - a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
 - with the default configuration, the farms SHALL be read with the same values as the default example fixtures (`src/test/fixtures/upload-examples/`).
 
-The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
+The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. For example `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`.
 
 #### Scenario: A required field the example data leaves empty
 
@@ -870,9 +875,14 @@ The download SHALL follow the selected country like the template's: disabled whi
 - **WHEN** `GET /fields` failed for the selected country
 - **THEN** card 1's template and example are disabled, and the card shows one message saying to reload the page
 
+#### Scenario: The example of another report
+
+- **WHEN** CO is selected, the chosen report is `organico` and the user downloads method 1's example in Spanish
+- **THEN** the browser saves `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`
+
 ### Requirement: Card 2's examples follow the country's fields
 
-Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
+Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. Its download SHALL follow the selected country like the Excel examples'.
 
 Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example. The Spanish Shapefile example SHALL be `ejemplo-parcelas-con-datos-shapefile.zip`, and card 3's Spanish KML example `ejemplo-parcelas-por-id.kml`.
 

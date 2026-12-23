@@ -178,10 +178,17 @@ export const buildUploadTemplate = async (
   });
 };
 
-/** `m1-upload-file-template[-geo]-<cc>-<lang>.xlsx`, the country in lower case. */
+/**
+ * `m1-upload-file-template[-geo]-<cc>[-<report>]-<lang>.xlsx`, the country in lower
+ * case. `report` is the id of a non-built-in report, as in
+ * `m1-upload-file-template-co-organico-es.xlsx`; null for the built-in one.
+ */
 export const uploadTemplateFileName = (
   country: string,
   language: TemplateLanguage,
-  variant: TemplateVariant
-): string =>
-  `m1-upload-file-template${variant === "geo" ? "-geo" : ""}-${country.toLowerCase()}-${language}.xlsx`;
+  variant: TemplateVariant,
+  report: string | null
+): string => {
+  const reportPart = report ? `-${report}` : "";
+  return `m1-upload-file-template${variant === "geo" ? "-geo" : ""}-${country.toLowerCase()}${reportPart}-${language}.xlsx`;
+};
