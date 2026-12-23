@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FLOW_TABLE_COMPACT_SX, FLOW_TABLE_FRAME } from "@/components/page/flow/flowTable";
+import { EudrMark } from "@/components/reusable/EudrMark";
 import { BaseModal } from "@/components/reusable/BaseModal";
 import { useUploadFields } from "@/hooks/useUploadFields";
 import {
@@ -32,6 +33,7 @@ interface HelpRow {
   key: string;
   name: string;
   required: boolean;
+  eudr: boolean;
   geoFile: string;
   shapefile: string;
 }
@@ -52,7 +54,7 @@ export const GeoFileFieldsHelp: React.FC<GeoFileFieldsHelpProps> = ({
   const hasCustomField = columns.some(({ column }) => column.startsWith(CUSTOM_PREFIX));
   const named = (column: string) => geoColumnName(column, fields, t, i18n.language);
   const rows: HelpRow[] = [
-    { key: "id", name: named("id"), required: false, ...geoAttributeMappings.id },
+    { key: "id", name: named("id"), required: false, eudr: false, ...geoAttributeMappings.id },
     ...columns.flatMap((column): HelpRow[] => {
       if (column.column.startsWith("document") && column.column !== "documentUrl1")
         return [];
@@ -61,10 +63,16 @@ export const GeoFileFieldsHelp: React.FC<GeoFileFieldsHelpProps> = ({
           ? DOCUMENT_NAMES
           : { geoFile: column.geoFile, shapefile: column.shapefile };
       return [
-        { key: column.column, name: named(column.column), required: column.required, ...names },
+        {
+          key: column.column,
+          name: named(column.column),
+          required: column.required,
+          eudr: column.eudr,
+          ...names,
+        },
       ];
     }),
-    { key: "country", name: named("country"), required: false, ...geoAttributeMappings.country },
+    { key: "country", name: named("country"), required: false, eudr: false, ...geoAttributeMappings.country },
   ];
 
   return (
@@ -95,6 +103,7 @@ export const GeoFileFieldsHelp: React.FC<GeoFileFieldsHelpProps> = ({
                   <TableCell>
                     {row.name}
                     {row.required && " *"}
+                    {row.eudr && <EudrMark />}
                   </TableCell>
                   <TableCell sx={CODE}>{row.geoFile}</TableCell>
                   <TableCell sx={CODE}>{row.shapefile}</TableCell>
@@ -105,6 +114,9 @@ export const GeoFileFieldsHelp: React.FC<GeoFileFieldsHelpProps> = ({
         </Box>
         <Box component="p" sx={NOTE}>
           {t("common:geoFile:help:mandatory")}
+        </Box>
+        <Box component="p" sx={NOTE}>
+          {t("common:geoFile:help:eudr")}
         </Box>
         <Box component="p" sx={NOTE}>
           {t("common:geoFile:help:notes")}

@@ -15,6 +15,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { EudrMark } from "@/components/reusable/EudrMark";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
   CoreFormField,
@@ -64,15 +65,26 @@ export const ManualFarmFields: React.FC<{
     return error ? t(`manualFarm:fieldErrors:${error}`, { max }) : undefined;
   };
 
+  const labelWithMark = (text: string, eudr: boolean) =>
+    eudr ? (
+      <>
+        {text}
+        <EudrMark />
+      </>
+    ) : (
+      text
+    );
+
   const textField = (
     field: TextFieldName,
     required: boolean,
+    eudr: boolean,
     extra?: Partial<React.ComponentProps<typeof TextField>>
   ) => (
     <TextField
       key={field}
       name={field}
-      label={fieldLabel(field, fields, t, i18n.language)}
+      label={labelWithMark(fieldLabel(field, fields, t, i18n.language), eudr)}
       value={values[field]}
       onChange={(event) => form.setField(field, event.target.value)}
       required={required}
@@ -164,13 +176,13 @@ export const ManualFarmFields: React.FC<{
     </React.Fragment>
   );
 
-  const renderCore = (name: CoreFormField, required: boolean) => {
+  const renderCore = (name: CoreFormField, required: boolean, eudr: boolean) => {
     switch (name) {
       case "productionDate":
       case "productionDateEnd":
-        return textField(name, required, { type: "date" });
+        return textField(name, required, eudr, { type: "date" });
       case "productionQuantity":
-        return textField(name, required, {
+        return textField(name, required, eudr, {
           ...decimal,
           onChange: (event) =>
             form.setField(
@@ -181,7 +193,7 @@ export const ManualFarmFields: React.FC<{
       case "productionQuantityUnit":
         return (
           <React.Fragment key={name}>
-            {textField(name, required, {
+            {textField(name, required, eudr, {
               select: true,
               value: unitChoice,
               onChange: (event) => pickUnit(event.target.value),
@@ -227,7 +239,7 @@ export const ManualFarmFields: React.FC<{
               <TextField
                 {...params}
                 name="cropType"
-                label={t("manualFarm:fields:cropType")}
+                label={labelWithMark(t("manualFarm:fields:cropType"), eudr)}
                 required={required}
                 error={!!fieldErrors.cropType}
                 helperText={errorText("cropType")}
@@ -243,13 +255,13 @@ export const ManualFarmFields: React.FC<{
           />
         );
       case "area":
-        return textField(name, true, decimal);
+        return textField(name, true, false, decimal);
       default:
-        return textField(name, required);
+        return textField(name, required, eudr);
     }
   };
 
-  const renderCustom = ({ field, required }: Extract<FormItem, { kind: "custom" }>) => {
+  const renderCustom = ({ field, required, eudr }: Extract<FormItem, { kind: "custom" }>) => {
     const name = `attr.${field.id}` as const;
     const input = {
       number: { inputMode: "decimal" },
@@ -262,7 +274,7 @@ export const ManualFarmFields: React.FC<{
         key={name}
         name={name}
         type={field.type === "date" ? "date" : "text"}
-        label={fieldLabel(name, fields, t, i18n.language)}
+        label={labelWithMark(fieldLabel(name, fields, t, i18n.language), eudr)}
         value={values.attributes[field.id] ?? ""}
         onChange={(event) => form.setAttribute(field.id, event.target.value)}
         required={required}
@@ -278,9 +290,13 @@ export const ManualFarmFields: React.FC<{
   const renderItem = (item: FormItem) => {
     switch (item.kind) {
       case "core":
-        return renderCore(item.name, item.required);
+        return renderCore(item.name, item.required, item.eudr);
       case "builtin":
-        return textField(item.field.id as "region" | "association", item.required);
+        return textField(
+          item.field.id as "region" | "association",
+          item.required,
+          item.eudr
+        );
       case "custom":
         return renderCustom(item);
       case "documents":
@@ -302,6 +318,12 @@ export const ManualFarmFields: React.FC<{
           {t("manualFarm:fields:optionalTitle")}
         </Box>
         {layout.optional.map(renderItem)}
+      </Box>
+      <Box
+        component="p"
+        sx={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: FLOW_COLORS.ink2 }}
+      >
+        {t("manualFarm:fields:eudrNote")}
       </Box>
       {rowErrors.length > 0 && (
         <Alert severity="error" sx={{ borderRadius: "10px" }}>

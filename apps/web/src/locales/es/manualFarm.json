@@ -111,7 +111,8 @@
       "qq": "qq (quintales)",
       "other": "Otra"
     },
-    "otherUnit": "Otra unidad"
+    "otherUnit": "Otra unidad",
+    "eudrNote": "EUDR: dato necesario para la debida diligencia EUDR. Puedes agregar la parcela sin él."
   },
   "fieldErrors": {
     "required": "Dato obligatorio",

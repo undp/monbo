@@ -193,6 +193,35 @@ describe("geoAttributeColumns", () => {
   });
 });
 
+describe("the EUDR marks of the geo columns", () => {
+  const marks = (fields: UploadField[] | null) =>
+    Object.fromEntries(geoAttributeColumns(fields).map((c) => [c.column, c.eudr]));
+  const MARKED = [
+    "producerName",
+    "productionDate",
+    "productionQuantity",
+    "productionQuantityUnit",
+    "cropType",
+  ];
+
+  it.each([
+    ["the default fields", defaultUploadFields],
+    ["no fields", null],
+  ])("marks the EUDR columns as the country does, with %s", (_, fields) => {
+    Object.entries(marks(fields)).forEach(([column, eudr]) =>
+      expect([column, eudr]).toEqual([column, MARKED.includes(column)])
+    );
+  });
+
+  it("marks a column the country marks, and a custom field by its flag", () => {
+    const fields = [...withField("region", { eudr: true }), makeCustomField({ id: "cert_rfa", eudr: true })];
+    expect(marks(fields).region).toBe(true);
+    expect(marks(fields).association).toBe(false);
+    expect(marks(fields)["attr:cert_rfa"]).toBe(true);
+    expect(marks([...defaultUploadFields, CERT_RFA])["attr:cert_rfa"]).toBe(false);
+  });
+});
+
 describe("geoColumnName", () => {
   it("names a column in the page language", async () => {
     const { t } = await createTestI18n("en");

@@ -317,6 +317,48 @@ describe("formLayout", () => {
   });
 });
 
+describe("the EUDR marks in the form", () => {
+  const eudrItems = (fields: UploadField[] | null, point: boolean) => {
+    const { mandatory, optional } = formLayout(fields, point);
+    return [...mandatory, ...optional]
+      .filter((item) => item.eudr)
+      .map((item) => ids([item])[0]);
+  };
+
+  it.each([
+    ["the default fields", defaultUploadFields],
+    ["no fields", null],
+  ])("marks the EUDR items as the country does, with %s", (_, fields) => {
+    expect(eudrItems(fields, true)).toEqual([
+      "producerName",
+      "productionDate",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ]);
+  });
+
+  it("keeps an optional EUDR field optional", () => {
+    const fields = withFields({ ...named("region"), eudr: true } as UploadField);
+    const { mandatory, optional } = formLayout(fields, false);
+    expect(mandatory.find((item) => item.kind === "builtin")).toBeUndefined();
+    expect(optional.find((item) => item.kind === "builtin" && item.field.id === "region"))
+      .toMatchObject({ required: false, eudr: true });
+  });
+
+  it("follows a field not marked", () => {
+    const fields = withFields({ ...named("cropType"), eudr: false } as UploadField);
+    const { mandatory } = formLayout(fields, false);
+    expect(mandatory.find((item) => item.kind === "core" && item.name === "cropType"))
+      .toMatchObject({ eudr: false });
+  });
+
+  it("marks a custom field that is marked", () => {
+    const fields = withFields(makeCustomField({ id: "cert_rfa", eudr: true }));
+    expect(eudrItems(fields, false)).toContain("cert_rfa");
+  });
+});
+
 describe("a custom field in the form", () => {
   const required = makeCustomField({ id: "cert_rfa", required: true });
   const fields = [...defaultUploadFields, required];

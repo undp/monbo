@@ -832,6 +832,33 @@ describe("ManualFarmModal", () => {
     });
   });
 
+  it("shows the EUDR mark after the label of the marked fields", async () => {
+    await renderModal();
+    expect(field(/^Fecha producción \(inicio\) ?EUDR/)).toBeTruthy();
+    expect(field(/^Nombre productor ?EUDR/)).toBeTruthy();
+    expect(field(/^Tipo de cultivo ?EUDR/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Región ?EUDR/)).toBeNull();
+    expect(screen.queryByLabelText(/^ID ?EUDR/)).toBeNull();
+    expect(
+      screen.getByText(
+        "EUDR: dato necesario para la debida diligencia EUDR. Puedes agregar la parcela sin él."
+      )
+    ).toBeTruthy();
+  });
+
+  it("an empty optional EUDR field doesn't block the farm", async () => {
+    const fields = defaultUploadFields.map((item) =>
+      item.id === "region" ? ({ ...item, eudr: true } as UploadField) : item
+    );
+    const { onSave } = await renderModal({}, fields);
+    expect(field(/^Región ?EUDR/)).toBeTruthy();
+    drawSquare();
+    fillMandatoryFields();
+    fireEvent.click(addButton());
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ region: null });
+  });
+
   it("edits a listed farm with a hole and two parts", async () => {
     const { onSave } = await renderModal({
       initialRow: {
