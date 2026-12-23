@@ -400,8 +400,8 @@ class FieldExampleInput(_Strict):
 
 
 class FieldCreate(_Strict):
-    """Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
-    unique in the country and never reused, and returns it."""
+    """Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from
+    the Spanish label, unique in the country and never reused, and returns it."""
 
     label: FieldLabelInput
     type: CustomFieldType
@@ -409,8 +409,9 @@ class FieldCreate(_Strict):
 
 
 class FieldUpdate(_Strict):
-    """Body of `PUT /admin/fields/{key}`, a partial update: a property the body
-    leaves out keeps its stored value. `enabled` changes only through `PATCH`.
+    """Body of `PUT /admin/reports/{report_id}/fields/{key}`, a partial update: a
+    property the body leaves out keeps its stored value. `enabled` changes only
+    through `PATCH`.
     `type` is accepted only to refuse a change with 400: it is fixed at creation."""
 
     label: FieldLabelInput | None = Field(
@@ -435,7 +436,8 @@ class FieldUpdate(_Strict):
 
 
 class FieldsOrderInput(_Strict):
-    """Body of `PUT /admin/fields`: the key of every field, each exactly once."""
+    """Body of `PUT /admin/reports/{report_id}/fields`: the key of every field, each
+    exactly once."""
 
     order: list[Annotated[str, Field(max_length=30)]] = Field(max_length=64)
 

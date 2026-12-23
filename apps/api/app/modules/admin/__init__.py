@@ -20,10 +20,10 @@ module_router.include_router(
     categories_router, prefix="/admin/categories", tags=["Admin Module"]
 )
 module_router.include_router(
-    fields_router, prefix="/admin/fields", tags=["Admin Module"]
+    reports_router, prefix="/admin/reports", tags=["Admin Module"]
 )
 module_router.include_router(
-    reports_router, prefix="/admin/reports", tags=["Admin Module"]
+    fields_router, prefix="/admin/reports/{report_id}/fields", tags=["Admin Module"]
 )
 module_router.include_router(rasters_router, prefix="/admin", tags=["Admin Module"])
 module_router.include_router(usage_router, prefix="/admin", tags=["Admin Module"])

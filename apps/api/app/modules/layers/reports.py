@@ -43,6 +43,8 @@ BUILTIN_REPORT_ID = "eudr"
 REPORT_ID_PATTERN = CATEGORY_ID_PATTERN
 # Per country, EUDR included; deleted reports don't count.
 REPORTS_MAX = 10
+# The fields the EUDR report can't relax: always enabled, required and in the report.
+EUDR_MINIMUM = frozenset({"productionDate", "production", "cropType"})
 
 _BUILTIN_NAME = {"es": "Debida diligencia EUDR", "en": "EUDR due diligence"}
 _BUILTIN_DESCRIPTION = {
@@ -280,3 +282,54 @@ def effective_reports(
                 }
             )
     return result, errors
+
+
+def _listed(entry: dict) -> list[dict]:
+    """The raw `fields` of a report entry: a report that stores none has the core
+    fields."""
+    if "fields" in entry:
+        return entry["fields"]
+    return [item.model_dump() for item in _default_report_fields()]
+
+
+def with_field_flags(entry: dict, key: str, changes: dict) -> list[dict]:
+    """The `fields` of the raw report `entry` with `changes` set on `key`; a field the
+    report doesn't list is appended, disabled unless `changes` enable it."""
+    fields = _listed(entry)
+    if any(item["id"] == key for item in fields):
+        return [{**item, **changes} if item["id"] == key else item for item in fields]
+    return [*fields, {"id": key, "enabled": False, **changes}]
+
+
+def with_field_order(
+    entry: dict, order: list[str], effective: list[dict]
+) -> list[dict]:
+    """The `fields` of the raw report `entry` in `order`, every id listed: the stored
+    flags are kept and a field the report didn't list is written out of the report
+    (a core field has no flags to write)."""
+    stored = {item["id"]: item for item in _listed(entry)}
+    core = {item["id"] for item in effective if item["kind"] == "core"}
+    return [
+        stored.get(key)
+        or ({"id": key} if key in core else {"id": key, "enabled": False})
+        for key in order
+    ]
+
+
+def without_field(entries: list, key: str) -> list:
+    """The raw `reports.json` entries with `key` removed from the field list of every
+    valid report. Tombstones, rejected entries and the rest stay as stored."""
+    valid = {report["id"] for report in parse_reports(entries).reports}
+    return [
+        (
+            {
+                **entry,
+                "fields": [item for item in _listed(entry) if item.get("id") != key],
+            }
+            if isinstance(entry, dict)
+            and entry.get("id") in valid
+            and any(item["id"] == key for item in _listed(entry))
+            else entry
+        )
+        for entry in entries
+    ]

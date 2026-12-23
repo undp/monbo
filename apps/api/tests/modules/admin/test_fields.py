@@ -1,4 +1,4 @@
-"""Upload field administration: `/admin/fields`, scoped to the session's country."""
+"""Upload field administration of the EUDR report: `/admin/reports/eudr/fields`."""
 
 import json
 import os
@@ -66,7 +66,7 @@ def update_body(label=LABEL, **overrides):
 
 class TestList:
     def test_no_file_is_the_default(self, client, admin_headers, colombia):
-        response = client.get("/admin/fields", headers=admin_headers)
+        response = client.get("/admin/reports/eudr/fields", headers=admin_headers)
         assert response.status_code == 200
         body = response.json()
         assert ids(body["fields"]) == list(DEFAULT_ORDER)
@@ -78,7 +78,7 @@ class TestList:
 
     def test_invalid_file_is_reported(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote(type="list")])
-        body = client.get("/admin/fields", headers=admin_headers).json()
+        body = client.get("/admin/reports/eudr/fields", headers=admin_headers).json()
         assert ids(body["fields"]) == list(DEFAULT_ORDER)
         assert body["isDefault"] is True
         assert body["readable"] is True
@@ -86,18 +86,18 @@ class TestList:
 
     def test_unreadable_file_is_reported(self, client, admin_headers, colombia):
         write_fields(colombia.root, "not json")
-        body = client.get("/admin/fields", headers=admin_headers).json()
+        body = client.get("/admin/reports/eudr/fields", headers=admin_headers).json()
         assert body["isDefault"] is True
         assert body["errors"]
 
     def test_requires_a_session(self, client, colombia):
-        assert client.get("/admin/fields").status_code == 401
+        assert client.get("/admin/reports/eudr/fields").status_code == 401
 
 
 class TestCreate:
     def test_certification_field_goes_last(self, client, admin_headers, colombia):
         response = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert response.status_code == 201
         assert response.json() == {
@@ -117,7 +117,7 @@ class TestCreate:
     def test_example_is_stored(self, client, admin_headers, colombia):
         example = {"es": "RFA-1", "en": "RFA-1"}
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(example=example),
             headers=admin_headers,
         )
@@ -128,13 +128,15 @@ class TestCreate:
         self, client, admin_headers, colombia
     ):
         assert not (colombia.root / "fields.json").exists()
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
         assert ids(stored(colombia.root)) == [*DEFAULT_ORDER, "certificac"]
 
     def test_key_taken_by_a_disabled_field(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote(enabled=False)])
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Lóte", en="Lot"),
             headers=admin_headers,
         )
@@ -154,7 +156,7 @@ class TestCreate:
     )
     def test_key_rules(self, client, admin_headers, colombia, es, key):
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es=es, en=f"English {es}"),
             headers=admin_headers,
         )
@@ -163,7 +165,9 @@ class TestCreate:
 
     def test_a_key_is_not_accepted(self, client, admin_headers, colombia):
         response = client.post(
-            "/admin/fields", json=create_body(id="x"), headers=admin_headers
+            "/admin/reports/eudr/fields",
+            json=create_body(id="x"),
+            headers=admin_headers,
         )
         assert response.status_code == 422
 
@@ -181,7 +185,7 @@ class TestCreate:
         )
         before = raw_bytes(colombia.root)
         response = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert response.status_code == 400
         detail = response.json()["detail"]
@@ -194,7 +198,7 @@ class TestCreate:
         self, client, admin_headers, colombia
     ):
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Región", en="Area name"),
             headers=admin_headers,
         )
@@ -211,7 +215,7 @@ class TestCreate:
     ):
         write_fields(colombia.root, [lote(enabled=False)])
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Otro", en="  HARVEST LOT "),
             headers=admin_headers,
         )
@@ -219,7 +223,7 @@ class TestCreate:
         assert response.json()["detail"]["code"] == "label_used"
         assert response.json()["detail"]["params"] == {"field": "lote"}
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Otro", en="PRODUCER NAME"),
             headers=admin_headers,
         )
@@ -229,14 +233,18 @@ class TestCreate:
     @pytest.mark.parametrize("label", ["", " ", "x" * 61])
     def test_label_shape_is_422(self, client, admin_headers, colombia, label):
         response = client.post(
-            "/admin/fields", json=create_body(es=label), headers=admin_headers
+            "/admin/reports/eudr/fields",
+            json=create_body(es=label),
+            headers=admin_headers,
         )
         assert response.status_code == 422
         assert not (colombia.root / "fields.json").exists()
 
     def test_unknown_type_is_422(self, client, admin_headers, colombia):
         response = client.post(
-            "/admin/fields", json=create_body(type="list"), headers=admin_headers
+            "/admin/reports/eudr/fields",
+            json=create_body(type="list"),
+            headers=admin_headers,
         )
         assert response.status_code == 422
 
@@ -244,13 +252,15 @@ class TestCreate:
 class TestUpdate:
     @pytest.fixture
     def with_field(self, client, admin_headers, colombia):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
 
     def test_make_a_custom_field_required(
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(required=True),
             headers=admin_headers,
         )
@@ -266,7 +276,7 @@ class TestUpdate:
         example = {"es": "A", "en": "B"}
         label = {"es": "Sello", "en": "Seal"}
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label=label, example=example, inReport=False),
             headers=admin_headers,
         )
@@ -277,7 +287,7 @@ class TestUpdate:
             False,
         )
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(example=None),
             headers=admin_headers,
         )
@@ -293,7 +303,7 @@ class TestUpdate:
             [lote(required=True, in_report=False, example=example, extra="kept")],
         )
         response = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json={"label": {"es": "Lote", "en": "Lot"}},
             headers=admin_headers,
         )
@@ -303,7 +313,9 @@ class TestUpdate:
         assert (entry["required"], entry["in_report"]) == (True, False)
         assert (entry["example"], entry["extra"]) == (example, "kept")
         response = client.put(
-            "/admin/fields/lote", json={"inReport": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/lote",
+            json={"inReport": True},
+            headers=admin_headers,
         )
         entry = next(e for e in stored(colombia.root) if e["id"] == "lote")
         assert (entry["required"], entry["in_report"]) == (True, True)
@@ -314,13 +326,15 @@ class TestUpdate:
     ):
         write_fields(colombia.root, [lote(required=True, enabled=False)])
         response = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json={"label": {"es": "Lote nuevo", "en": "New lot"}},
             headers=admin_headers,
         )
         assert response.status_code == 200
         client.patch(
-            "/admin/fields/lote", json={"enabled": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/lote",
+            json={"enabled": True},
+            headers=admin_headers,
         )
         by_id = {field["id"]: field for field in public_fields(client)}
         assert by_id["lote"]["label"]["es"] == "Lote nuevo"
@@ -331,7 +345,9 @@ class TestUpdate:
         self, client, admin_headers, colombia
     ):
         response = client.put(
-            "/admin/fields/region", json={"required": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"required": True},
+            headers=admin_headers,
         )
         assert response.status_code == 200
         entry = next(e for e in stored(colombia.root) if e["id"] == "region")
@@ -340,7 +356,9 @@ class TestUpdate:
 
     def test_null_flag_is_422(self, client, admin_headers, colombia):
         response = client.put(
-            "/admin/fields/region", json={"required": None}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"required": None},
+            headers=admin_headers,
         )
         assert response.status_code == 422
 
@@ -348,7 +366,9 @@ class TestUpdate:
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac", json=update_body(), headers=admin_headers
+            "/admin/reports/eudr/fields/certificac",
+            json=update_body(),
+            headers=admin_headers,
         )
         assert response.status_code == 200
 
@@ -356,7 +376,7 @@ class TestUpdate:
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label=None),
             headers=admin_headers,
         )
@@ -366,7 +386,7 @@ class TestUpdate:
         write_fields(colombia.root, [lote()])
         before = raw_bytes(colombia.root)
         response = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json=update_body(label=lote()["label"], type="number"),
             headers=admin_headers,
         )
@@ -374,32 +394,16 @@ class TestUpdate:
         assert isinstance(response.json()["detail"], str)
         assert raw_bytes(colombia.root) == before
         same = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json=update_body(label=lote()["label"], type="text"),
             headers=admin_headers,
         )
         assert same.status_code == 200
 
-    def test_label_on_a_field_that_has_none(self, client, admin_headers, colombia):
-        response = client.put(
-            "/admin/fields/cropType", json=update_body(), headers=admin_headers
-        )
-        assert response.status_code == 400
-        assert not (colombia.root / "fields.json").exists()
-        response = client.put(
-            "/admin/fields/cropType",
-            json=update_body(label=None, required=False),
-            headers=admin_headers,
-        )
-        assert response.status_code == 200
-        assert response.json()["required"] is False
-        entry = next(e for e in stored(colombia.root) if e["id"] == "cropType")
-        assert "label" not in entry
-
     def test_example_or_type_on_a_builtin_field(self, client, admin_headers, colombia):
         for extra in ({"example": {"es": "a", "en": "b"}}, {"type": "text"}):
             response = client.put(
-                "/admin/fields/region",
+                "/admin/reports/eudr/fields/region",
                 json=update_body(label=None, **extra),
                 headers=admin_headers,
             )
@@ -407,14 +411,14 @@ class TestUpdate:
 
     def test_null_label_restores_the_default(self, client, admin_headers, colombia):
         client.put(
-            "/admin/fields/region",
+            "/admin/reports/eudr/fields/region",
             json=update_body(label={"es": "Departamento", "en": "Department"}),
             headers=admin_headers,
         )
         by_id = {f["id"]: f for f in public_fields(client)}
         assert by_id["region"]["label"]["es"] == "Departamento"
         client.put(
-            "/admin/fields/region",
+            "/admin/reports/eudr/fields/region",
             json=update_body(label=None),
             headers=admin_headers,
         )
@@ -436,7 +440,9 @@ class TestUpdate:
         )
         before = raw_bytes(colombia.root)
         response = client.put(
-            "/admin/fields/region", json={"label": None}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"label": None},
+            headers=admin_headers,
         )
         assert response.status_code == 400
         assert response.json()["detail"]["code"] == "label_used"
@@ -447,7 +453,7 @@ class TestUpdate:
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label={"es": "producer name", "en": "Other"}),
             headers=admin_headers,
         )
@@ -460,10 +466,14 @@ class TestUpdate:
         write_fields(colombia.root, [{"id": "producer"}])
         before = raw_bytes(colombia.root)
         put = client.put(
-            f"/admin/fields/{key}", json=update_body(), headers=admin_headers
+            f"/admin/reports/eudr/fields/{key}",
+            json=update_body(),
+            headers=admin_headers,
         )
         patch = client.patch(
-            f"/admin/fields/{key}", json={"enabled": False}, headers=admin_headers
+            f"/admin/reports/eudr/fields/{key}",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         for response in (put, patch):
             assert response.status_code == 400
@@ -482,7 +492,7 @@ class TestUpdate:
         )
         before = raw_bytes(colombia.root)
         response = client.patch(
-            "/admin/fields/productionDateEnd",
+            "/admin/reports/eudr/fields/productionDateEnd",
             json={"enabled": True},
             headers=admin_headers,
         )
@@ -496,7 +506,7 @@ class TestUpdate:
         write_fields(colombia.root, [{"id": "productionDate", "required": False}])
         before = raw_bytes(colombia.root)
         response = client.put(
-            "/admin/fields/productionDateEnd",
+            "/admin/reports/eudr/fields/productionDateEnd",
             json={"required": True},
             headers=admin_headers,
         )
@@ -504,78 +514,24 @@ class TestUpdate:
         assert "'productionDateEnd' can't be required" in response.json()["detail"]
         assert raw_bytes(colombia.root) == before
 
-    def test_start_date_cant_be_optional_while_end_is_required(
-        self, client, admin_headers, colombia
-    ):
-        write_fields(colombia.root, [{"id": "productionDateEnd", "required": True}])
-        before = raw_bytes(colombia.root)
-        response = client.put(
-            "/admin/fields/productionDate",
-            json={"required": False},
-            headers=admin_headers,
-        )
-        assert response.status_code == 400
-        assert "'productionDate' can't be optional" in response.json()["detail"]
-        assert raw_bytes(colombia.root) == before
-
     def test_end_date_can_be_required_with_a_required_start(
         self, client, admin_headers, colombia
     ):
         response = client.put(
-            "/admin/fields/productionDateEnd",
+            "/admin/reports/eudr/fields/productionDateEnd",
             json={"required": True},
             headers=admin_headers,
         )
         assert response.status_code == 200
         assert response.json()["required"] is True
 
-    def test_start_date_can_be_optional_once_the_end_is_optional(
-        self, client, admin_headers, colombia
-    ):
-        response = client.put(
-            "/admin/fields/productionDate",
-            json={"required": False},
-            headers=admin_headers,
-        )
-        assert response.status_code == 200
-        assert response.json()["required"] is False
-
-    def test_end_date_comes_back_with_the_start_date(
-        self, client, admin_headers, colombia
-    ):
-        write_fields(colombia.root, [{"id": "productionDateEnd", "enabled": True}])
-        for enabled in (False, True):
-            response = client.patch(
-                "/admin/fields/productionDate",
-                json={"enabled": enabled},
-                headers=admin_headers,
-            )
-            assert response.status_code == 200
-        end = {f["id"]: f for f in public_fields(client)}["productionDateEnd"]
-        assert end["enabled"] is True
-
-    def test_disabling_production_keeps_other_flags(
-        self, client, admin_headers, colombia
-    ):
-        write_fields(colombia.root, [{"id": "production", "required": False}])
-        for enabled in (False, True):
-            response = client.patch(
-                "/admin/fields/production",
-                json={"enabled": enabled},
-                headers=admin_headers,
-            )
-            assert response.status_code == 200
-        entry = next(e for e in stored(colombia.root) if e["id"] == "production")
-        assert entry["required"] is False
-        assert entry["enabled"] is True
-        production = {f["id"]: f for f in public_fields(client)}["production"]
-        assert production["required"] is False
-
     def test_label_error_on_a_lowercase_core_key_is_404(
         self, client, admin_headers, colombia
     ):
         response = client.put(
-            "/admin/fields/Producer", json=update_body(), headers=admin_headers
+            "/admin/reports/eudr/fields/Producer",
+            json=update_body(),
+            headers=admin_headers,
         )
         assert response.status_code == 404
 
@@ -586,10 +542,12 @@ class TestUpdate:
         write_fields(ec, [lote()])
         before = raw_bytes(ec)
         put = client.put(
-            "/admin/fields/lote", json=update_body(), headers=admin_headers
+            "/admin/reports/eudr/fields/lote", json=update_body(), headers=admin_headers
         )
         patch = client.patch(
-            "/admin/fields/lote", json={"enabled": False}, headers=admin_headers
+            "/admin/reports/eudr/fields/lote",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         assert (put.status_code, patch.status_code) == (404, 404)
         assert raw_bytes(ec) == before
@@ -597,7 +555,7 @@ class TestUpdate:
 
     def test_unknown_property_is_422(self, client, admin_headers, colombia):
         response = client.put(
-            "/admin/fields/region",
+            "/admin/reports/eudr/fields/region",
             json=update_body(label=None, enabled=False),
             headers=admin_headers,
         )
@@ -617,11 +575,13 @@ GEO_NAMES_PATH = _WEB_ROOT / _GEO_NAMES_FIXTURE if _WEB_ROOT else None
 class TestReaderHeaderLabels:
     @pytest.fixture
     def with_field(self, client, admin_headers, colombia):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
 
     def rename_association(self, client, admin_headers):
         response = client.put(
-            "/admin/fields/association",
+            "/admin/reports/eudr/fields/association",
             json={"label": {"es": "Cooperativa", "en": "Co-op"}},
             headers=admin_headers,
         )
@@ -634,7 +594,7 @@ class TestReaderHeaderLabels:
         self.rename_association(client, admin_headers)
         before = raw_bytes(colombia.root)
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es=es, en="Something"),
             headers=admin_headers,
         )
@@ -657,7 +617,7 @@ class TestReaderHeaderLabels:
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label={"es": "Otro", "en": " Land  Coordinates"}),
             headers=admin_headers,
         )
@@ -674,7 +634,7 @@ class TestReaderHeaderLabels:
         self.rename_association(client, admin_headers)
         before = raw_bytes(colombia.root)
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Coordenadas  Finca", en="Something"),
             headers=admin_headers,
         )
@@ -691,7 +651,7 @@ class TestReaderHeaderLabels:
         self, client, admin_headers, colombia, with_field
     ):
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label={"es": "coordenadas parcela", "en": "Other"}),
             headers=admin_headers,
         )
@@ -709,7 +669,9 @@ class TestReaderHeaderLabels:
         self, client, admin_headers, colombia, label
     ):
         response = client.put(
-            "/admin/fields/region", json={"label": label}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"label": label},
+            headers=admin_headers,
         )
         assert response.status_code == 200
         assert response.json()["label"] == {
@@ -721,7 +683,7 @@ class TestReaderHeaderLabels:
     ):
         write_fields(colombia.root, [lote(label={"es": "Lote A", "en": "Lot A"})])
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Lote  A", en="Other"),
             headers=admin_headers,
         )
@@ -733,7 +695,7 @@ class TestReaderHeaderLabels:
     def parcela(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote()])
         response = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json=update_body(label={"es": "Parcela", "en": "Plot"}),
             headers=admin_headers,
         )
@@ -745,7 +707,7 @@ class TestReaderHeaderLabels:
     ):
         before = raw_bytes(colombia.root)
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es=es, en="Something"),
             headers=admin_headers,
         )
@@ -757,9 +719,11 @@ class TestReaderHeaderLabels:
     def test_another_custom_fields_key_is_refused_on_an_edit(
         self, client, admin_headers, colombia, parcela
     ):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label={"es": "Otro", "en": "LOTE"}),
             headers=admin_headers,
         )
@@ -771,7 +735,7 @@ class TestReaderHeaderLabels:
         self, client, admin_headers, colombia, parcela
     ):
         response = client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json=update_body(label={"es": "lote", "en": "Lote"}),
             headers=admin_headers,
         )
@@ -783,12 +747,12 @@ class TestReaderHeaderLabels:
     ):
         write_fields(colombia.root, [lote("variedad")])
         client.put(
-            "/admin/fields/variedad",
+            "/admin/reports/eudr/fields/variedad",
             json=update_body(label={"es": "Variedades", "en": "Varieties"}),
             headers=admin_headers,
         )
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Variedades de café", en="Coffee varieties"),
             headers=admin_headers,
         )
@@ -803,12 +767,12 @@ class TestReaderHeaderLabels:
         label = {"es": "Uno", "en": "One", language: text}
         before = raw_bytes(colombia.root)
         created = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json={"label": label, "type": "text"},
             headers=admin_headers,
         )
         edited = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label=label),
             headers=admin_headers,
         )
@@ -823,12 +787,14 @@ class TestReaderHeaderLabels:
         self, client, admin_headers, colombia
     ):
         client.put(
-            "/admin/fields/region",
+            "/admin/reports/eudr/fields/region",
             json={"label": {"es": "Departamento", "en": "Department"}},
             headers=admin_headers,
         )
         response = client.put(
-            "/admin/fields/region", json={"label": None}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"label": None},
+            headers=admin_headers,
         )
         assert response.status_code == 200
         assert response.json()["label"] == {"es": "Región", "en": "Region"}
@@ -876,7 +842,7 @@ class TestGeoAttributeNames:
         self, client, admin_headers, colombia
     ):
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="CANTIDAD", en="Quantity"),
             headers=admin_headers,
         )
@@ -889,7 +855,9 @@ class TestGeoAttributeNames:
 
     @pytest.fixture
     def with_field(self, client, admin_headers, colombia):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
 
     @pytest.mark.parametrize("language", ["es", "en"])
     @pytest.mark.parametrize(("name", "named"), GEO_NAME_CASES)
@@ -900,7 +868,7 @@ class TestGeoAttributeNames:
         before = raw_bytes(colombia.root)
         label = {"es": "Libre", "en": "Free", language: name}
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es=label["es"], en=label["en"]),
             headers=admin_headers,
         )
@@ -916,7 +884,7 @@ class TestGeoAttributeNames:
         before = raw_bytes(colombia.root)
         label = {"es": "Libre", "en": "Free", language: name}
         response = client.put(
-            "/admin/fields/certificac",
+            "/admin/reports/eudr/fields/certificac",
             json=update_body(label=label),
             headers=admin_headers,
         )
@@ -926,7 +894,7 @@ class TestGeoAttributeNames:
 
     def test_the_old_result_comment_name_is_free(self, client, admin_headers, colombia):
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es="Comentario", en="Comment"),
             headers=admin_headers,
         )
@@ -946,7 +914,7 @@ class TestGeoAttributeNames:
         self, client, admin_headers, colombia, es, key
     ):
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body(es=es, en=f"English {es}"),
             headers=admin_headers,
         )
@@ -964,7 +932,9 @@ class TestGeoAttributeNames:
         self, client, admin_headers, colombia, key, label
     ):
         response = client.put(
-            f"/admin/fields/{key}", json={"label": label}, headers=admin_headers
+            f"/admin/reports/eudr/fields/{key}",
+            json={"label": label},
+            headers=admin_headers,
         )
         assert response.status_code == 200
         assert response.json()["label"] == label
@@ -977,7 +947,7 @@ class TestGeoAttributeNames:
         )
         assert "cultivo" in ids(public_fields(client))
         response = client.put(
-            "/admin/fields/cultivo",
+            "/admin/reports/eudr/fields/cultivo",
             json={"required": True},
             headers=admin_headers,
         )
@@ -992,7 +962,7 @@ class TestGeoAttributeNames:
         label = {"es": "Cultivo", "en": "Crop"}
         write_fields(colombia.root, [lote("cultivo", label=label)])
         response = client.put(
-            "/admin/fields/cultivo",
+            "/admin/reports/eudr/fields/cultivo",
             json={"label": label, "example": EXAMPLE},
             headers=admin_headers,
         )
@@ -1008,7 +978,7 @@ class TestGeoAttributeNames:
         )
         before = raw_bytes(colombia.root)
         response = client.put(
-            "/admin/fields/cultivo",
+            "/admin/reports/eudr/fields/cultivo",
             json={"label": {"es": "Cultivo", "en": "Crop variety"}},
             headers=admin_headers,
         )
@@ -1037,7 +1007,7 @@ class TestGeoAttributeNames:
 class TestEnabled:
     def test_disable_association(self, client, admin_headers, colombia):
         response = client.patch(
-            "/admin/fields/association",
+            "/admin/reports/eudr/fields/association",
             json={"enabled": False},
             headers=admin_headers,
         )
@@ -1054,25 +1024,33 @@ class TestEnabled:
     def test_stored_flags_stay_when_disabled(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote(required=True)])
         client.patch(
-            "/admin/fields/lote", json={"enabled": False}, headers=admin_headers
+            "/admin/reports/eudr/fields/lote",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         entry = next(e for e in stored(colombia.root) if e["id"] == "lote")
         assert entry["required"] is True and entry["enabled"] is False
         response = client.patch(
-            "/admin/fields/lote", json={"enabled": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/lote",
+            json={"enabled": True},
+            headers=admin_headers,
         )
         assert response.json()["required"] is True
 
     def test_unknown_key_is_404(self, client, admin_headers, colombia):
         response = client.patch(
-            "/admin/fields/nope", json={"enabled": False}, headers=admin_headers
+            "/admin/reports/eudr/fields/nope",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         assert response.status_code == 404
 
 
 class TestOrder:
     def put_order(self, client, headers, order):
-        return client.put("/admin/fields", json={"order": order}, headers=headers)
+        return client.put(
+            "/admin/reports/eudr/fields", json={"order": order}, headers=headers
+        )
 
     def test_move_a_core_field(self, client, admin_headers, colombia):
         order = [i for i in DEFAULT_ORDER if i != "cropType"]
@@ -1110,10 +1088,12 @@ class TestOrder:
 class TestDelete:
     @pytest.fixture
     def with_field(self, client, admin_headers, colombia):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
 
     def delete(self, client, headers, key="certificac"):
-        return client.delete(f"/admin/fields/{key}", headers=headers)
+        return client.delete(f"/admin/reports/eudr/fields/{key}", headers=headers)
 
     def test_deleting_leaves_a_tombstone_in_place(
         self, client, admin_headers, colombia, with_field
@@ -1179,10 +1159,14 @@ class TestDelete:
         self.delete(client, admin_headers)
         before = raw_bytes(colombia.root)
         put = client.put(
-            "/admin/fields/certificac", json=update_body(), headers=admin_headers
+            "/admin/reports/eudr/fields/certificac",
+            json=update_body(),
+            headers=admin_headers,
         )
         patch = client.patch(
-            "/admin/fields/certificac", json={"enabled": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/certificac",
+            json={"enabled": True},
+            headers=admin_headers,
         )
         assert (put.status_code, patch.status_code) == (404, 404)
         assert raw_bytes(colombia.root) == before
@@ -1196,12 +1180,12 @@ class TestDelete:
         assert raw_bytes(colombia.root) == before
 
     def test_it_needs_a_token(self, client, colombia):
-        assert client.delete("/admin/fields/lote").status_code == 401
+        assert client.delete("/admin/reports/eudr/fields/lote").status_code == 401
 
     def test_the_key_stays_reserved(self, client, admin_headers, colombia, with_field):
         self.delete(client, admin_headers)
         created = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert created.status_code == 201
         assert created.json()["id"] == "certific_2"
@@ -1211,7 +1195,7 @@ class TestDelete:
     ):
         self.delete(client, admin_headers)
         response = client.post(
-            "/admin/fields",
+            "/admin/reports/eudr/fields",
             json=create_body("Certificación RFA"),
             headers=admin_headers,
         )
@@ -1221,11 +1205,13 @@ class TestDelete:
         self, client, admin_headers, colombia
     ):
         write_fields(colombia.root, [lote(f"f{n}") for n in range(10)])
-        full = client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        full = client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
         assert full.status_code == 400
         assert self.delete(client, admin_headers, "f0").status_code == 200
         created = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert created.status_code == 201
 
@@ -1235,19 +1221,25 @@ class TestDelete:
         assert self.delete(client, admin_headers).status_code == 200
         tombstone = {"id": "certificac", "deleted": True}
         patched = client.patch(
-            "/admin/fields/region", json={"enabled": False}, headers=admin_headers
+            "/admin/reports/eudr/fields/region",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         assert patched.status_code == 200
         assert tombstone in stored(colombia.root)
         created = client.post(
-            "/admin/fields", json=create_body("Otro"), headers=admin_headers
+            "/admin/reports/eudr/fields",
+            json=create_body("Otro"),
+            headers=admin_headers,
         )
         assert created.status_code == 201
         assert tombstone in stored(colombia.root)
         order = [f["id"] for f in public_fields(client)][::-1]
         assert (
             client.put(
-                "/admin/fields", json={"order": order}, headers=admin_headers
+                "/admin/reports/eudr/fields",
+                json={"order": order},
+                headers=admin_headers,
             ).status_code
             == 200
         )
@@ -1259,7 +1251,7 @@ class TestDelete:
         self.delete(client, admin_headers)
         order = [f["id"] for f in public_fields(client)][::-1]
         response = client.put(
-            "/admin/fields", json={"order": order}, headers=admin_headers
+            "/admin/reports/eudr/fields", json={"order": order}, headers=admin_headers
         )
         assert response.status_code == 200
         assert ids(response.json()["fields"]) == order
@@ -1272,7 +1264,7 @@ class TestDelete:
         before = raw_bytes(colombia.root)
         order = [*(f["id"] for f in public_fields(client)), "certificac"]
         response = client.put(
-            "/admin/fields", json={"order": order}, headers=admin_headers
+            "/admin/reports/eudr/fields", json={"order": order}, headers=admin_headers
         )
         assert response.status_code == 400
         assert "unknown: certificac" in response.json()["detail"]
@@ -1289,12 +1281,12 @@ class TestFileIntegrity:
             ],
         )
         client.patch(
-            "/admin/fields/association",
+            "/admin/reports/eudr/fields/association",
             json={"enabled": False},
             headers=admin_headers,
         )
         client.put(
-            "/admin/fields/lote",
+            "/admin/reports/eudr/fields/lote",
             json=update_body(label=lote()["label"], required=True),
             headers=admin_headers,
         )
@@ -1307,7 +1299,7 @@ class TestFileIntegrity:
         write_fields(colombia.root, [lote(), lote()])
         before = raw_bytes(colombia.root)
         response = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert response.status_code == 409
         assert "fixed on the share" in response.json()["detail"]
@@ -1319,15 +1311,17 @@ class TestFileIntegrity:
         before = raw_bytes(colombia.root)
         responses = [
             client.put(
-                "/admin/fields/region",
+                "/admin/reports/eudr/fields/region",
                 json=update_body(label=None),
                 headers=admin_headers,
             ),
             client.patch(
-                "/admin/fields/region", json={"enabled": False}, headers=admin_headers
+                "/admin/reports/eudr/fields/region",
+                json={"enabled": False},
+                headers=admin_headers,
             ),
             client.put(
-                "/admin/fields",
+                "/admin/reports/eudr/fields",
                 json={"order": list(DEFAULT_ORDER)},
                 headers=admin_headers,
             ),
@@ -1341,26 +1335,81 @@ class TestFileIntegrity:
     ):
         write_fields(colombia.root, content)
         response = client.post(
-            "/admin/fields", json=create_body(), headers=admin_headers
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
         )
         assert response.status_code == 409
         assert (colombia.root / "fields.json").read_text() == content
 
     def test_each_write_is_read_back_at_once(self, client, admin_headers, colombia):
-        client.post("/admin/fields", json=create_body(), headers=admin_headers)
+        client.post(
+            "/admin/reports/eudr/fields", json=create_body(), headers=admin_headers
+        )
         assert public_fields(client)[-1]["id"] == "certificac"
         client.patch(
-            "/admin/fields/certificac", json={"enabled": False}, headers=admin_headers
+            "/admin/reports/eudr/fields/certificac",
+            json={"enabled": False},
+            headers=admin_headers,
         )
         assert public_fields(client)[-1]["enabled"] is False
         client.patch(
-            "/admin/fields/certificac", json={"enabled": True}, headers=admin_headers
+            "/admin/reports/eudr/fields/certificac",
+            json={"enabled": True},
+            headers=admin_headers,
         )
         assert public_fields(client)[-1]["enabled"] is True
 
 
 def test_admin_of_another_country_writes_its_own_file(client, colombia, country_root):
     token = login(client, passkey=COUNTRY_PASSKEYS["EC"]).json()["token"]
-    client.post("/admin/fields", json=create_body(), headers=bearer(token))
+    client.post("/admin/reports/eudr/fields", json=create_body(), headers=bearer(token))
     assert (country_root.root / "EC" / "fields.json").exists()
     assert not (colombia.root / "fields.json").exists()
+
+
+class TestEudrMinimum:
+    def test_label_on_a_production_field_is_400(self, client, admin_headers, colombia):
+        response = client.put(
+            "/admin/reports/eudr/fields/cropType",
+            json=update_body(),
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert not (colombia.root / "fields.json").exists()
+
+    def test_eudr_minimum_is_refused(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [lote()])
+        before = raw_bytes(colombia.root)
+        attempts = [
+            client.patch(
+                "/admin/reports/eudr/fields/cropType",
+                json={"enabled": False},
+                headers=admin_headers,
+            ),
+            client.put(
+                "/admin/reports/eudr/fields/production",
+                json={"required": False},
+                headers=admin_headers,
+            ),
+            client.put(
+                "/admin/reports/eudr/fields/productionDate",
+                json={"inReport": False},
+                headers=admin_headers,
+            ),
+        ]
+        for response in attempts:
+            assert response.status_code == 400
+            assert "EUDR minimum" in response.json()["detail"]
+        assert raw_bytes(colombia.root) == before
+
+    def test_the_minimum_can_be_kept(self, client, admin_headers, colombia):
+        response = client.put(
+            "/admin/reports/eudr/fields/production",
+            json={"required": True, "inReport": True},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+
+
+def test_the_old_route_is_gone(client, admin_headers, colombia):
+    response = client.get("/admin/fields", headers=admin_headers)
+    assert response.status_code == 404
