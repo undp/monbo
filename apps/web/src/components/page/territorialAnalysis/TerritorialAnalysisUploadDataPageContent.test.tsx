@@ -131,6 +131,40 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
       );
     });
 
+    it("asks for the reports again when the chosen one was retired, and keeps the files", async () => {
+      openSnackbar.mockClear();
+      vi.mocked(generateFarmsData).mockRejectedValue(
+        new ParseFarmsRequestError({
+          code: "unknown_report",
+          message: "Unknown report.",
+          params: { farmId: "F01", report: "organico", country: "CO" },
+        })
+      );
+      const refreshUploadReports = vi.fn().mockResolvedValue([reports[0]]);
+      const context = await renderPage({
+        farmsData: null,
+        uploadReports: reports,
+        selectedReportId: "organico",
+        refreshUploadReports,
+      });
+
+      await pressContinue();
+
+      await waitFor(() =>
+        expect(openSnackbar).toHaveBeenCalledWith({
+          message: expect.stringContaining("«Orgánico» ya no está disponible"),
+          type: "error",
+        })
+      );
+      expect(refreshUploadReports).toHaveBeenCalledTimes(1);
+      const { message } = openSnackbar.mock.calls.at(-1)![0];
+      expect(message).toContain("«EUDR»");
+      expect(message).not.toContain("organico");
+      expect(message).not.toMatch(/recarga/i);
+      expect(context.setUploadSources).not.toHaveBeenCalled();
+      expect(context.setFarmsData).not.toHaveBeenCalled();
+    });
+
     it("sends no report, and records none, while the reports are unknown", async () => {
       vi.mocked(generateFarmsData).mockResolvedValue([makeFarm({ id: "new-1" })]);
       const context = await renderPage({ farmsData: null, uploadReports: null });

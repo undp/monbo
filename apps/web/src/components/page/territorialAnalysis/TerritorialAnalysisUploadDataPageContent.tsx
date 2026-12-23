@@ -19,7 +19,7 @@ import { useUploadSources } from "@/components/page/uploadData/useUploadSources"
 import { FarmRow } from "@/interfaces/FarmRow";
 import { DropAnalysisModal } from "@/components/reusable/Modals/DropAnalysisModal";
 import { localizedPath } from "@/utils/languageChange";
-import { parseRefusalMessage } from "@/utils/parseRefusalMessage";
+import { parseFailureNotice } from "@/utils/parseFailureNotice";
 
 const LAYERS_PAGE = "/territorial-analysis/layers";
 
@@ -49,6 +49,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
     setFarmsSourcesRevision,
     setFarmsReportId,
     selectedCountry,
+    refreshUploadReports,
   } = useContext(DataContext);
   const { chosen: chosenReport } = useUploadReports();
   const router = useRouter();
@@ -110,7 +111,13 @@ export function TerritorialAnalysisUploadDataPageContent() {
         console.error(error);
         if (!mountedRef.current) return;
         openSnackbar({
-          message: parseRefusalMessage(error, t),
+          message: await parseFailureNotice({
+            error,
+            t,
+            language: i18n.language,
+            chosenReport,
+            refreshUploadReports,
+          }),
           type: "error",
         });
         setLoading(false);
@@ -124,6 +131,7 @@ export function TerritorialAnalysisUploadDataPageContent() {
       setFarmsSourcesRevision,
       setFarmsReportId,
       chosenReport,
+      refreshUploadReports,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,
       setResultComments,

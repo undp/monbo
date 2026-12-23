@@ -44,6 +44,7 @@ export const makeDataContext = (
   availableMapsError: false,
   uploadReports: null,
   uploadReportsError: false,
+  refreshUploadReports: vi.fn().mockResolvedValue(null),
   selectedReportId: null,
   setSelectedReportId: vi.fn(),
   farmsReportId: null,

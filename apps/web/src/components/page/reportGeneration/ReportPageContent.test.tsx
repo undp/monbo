@@ -395,6 +395,20 @@ describe("ReportPageContent", () => {
     );
   });
 
+  it("leaves the report out of the request event for the built-in report", async () => {
+    await renderPage({
+      context: {
+        uploadReports: [makeReport(defaultUploadFields)],
+        farmsReportId: null,
+      },
+    });
+    await shown();
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_requested", outcome: "ok", farms: 2 },
+      "CR"
+    );
+  });
+
   it("waits for a polygon and a layer, then renders", async () => {
     await renderPage({
       initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [], downloadType: null },

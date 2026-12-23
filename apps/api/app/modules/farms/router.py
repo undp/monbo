@@ -95,7 +95,10 @@ def parse_farms(
     farm_data = generate_farms(preprocessed_farms)
 
     polygons = sum(1 for farm in farm_data if farm.polygon.type == "polygon")
-    note_usage(request, report=report)
+    # The built-in report is the absence of `report`, so a release that doesn't know
+    # the field (it rejects the line) still counts every EUDR event after a rollback.
+    if report != BUILTIN_REPORT_ID:
+        note_usage(request, report=report)
     note_usage(
         request,
         farms=len(farm_data),

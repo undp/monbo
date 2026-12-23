@@ -34,7 +34,7 @@ export const useReportDownload = () => {
           outcome,
           format,
           farms: selectedFarms.length,
-          ...(report ? { report: report.id } : {}),
+          ...(report && !report.builtin ? { report: report.id } : {}),
         },
         selectedCountry
       ),

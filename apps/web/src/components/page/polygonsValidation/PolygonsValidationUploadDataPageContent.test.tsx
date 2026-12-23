@@ -244,6 +244,43 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(setFarmsReportId).toHaveBeenCalledWith("organico");
   });
 
+  it("asks for the reports again when the chosen one was retired, and keeps the farms", async () => {
+    vi.mocked(generateFarmsData).mockRejectedValue(
+      new ParseFarmsRequestError({
+        code: "unknown_report",
+        message: "Unknown report.",
+        params: { farmId: "F01", report: "organico", country: "CO" },
+      })
+    );
+    const refreshUploadReports = vi
+      .fn()
+      .mockResolvedValue([makeReport(defaultUploadFields)]);
+    const setUploadSources = vi.fn();
+    await renderPage(false, {
+      uploadReports: [
+        makeReport(defaultUploadFields),
+        makeReport(defaultUploadFields, {
+          id: "organico",
+          builtin: false,
+          name: { es: "Orgánico", en: "Organic" },
+        }),
+      ],
+      selectedReportId: "organico",
+      refreshUploadReports,
+      setUploadSources,
+    });
+
+    await upload();
+
+    expect(refreshUploadReports).toHaveBeenCalledTimes(1);
+    const { message } = openSnackbar.mock.calls.at(-1)![0];
+    expect(message).toContain("«Orgánico» ya no está disponible");
+    expect(message).toContain("«EUDR»");
+    expect(message).not.toContain("organico");
+    expect(setUploadSources).not.toHaveBeenCalled();
+    expect(flowState().farms).toEqual(["A", "B"]);
+  });
+
   it("asks before validating again over an analysis, and does so on confirm", async () => {
     vi.mocked(validatePolygons).mockResolvedValue(AFTER);
     await renderPage(true);

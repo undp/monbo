@@ -29,7 +29,7 @@ import {
   manualValidationsOf,
   reconcileManualValidations,
 } from "@/utils/validationResults";
-import { parseRefusalMessage } from "@/utils/parseRefusalMessage";
+import { parseFailureNotice } from "@/utils/parseFailureNotice";
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -49,6 +49,7 @@ export function PolygonsValidationUploadDataPageContent() {
     setFarmsSourcesRevision,
     setFarmsReportId,
     selectedCountry,
+    refreshUploadReports,
   } = useContext(DataContext);
   const { chosen: chosenReport } = useUploadReports();
   const router = useRouter();
@@ -197,7 +198,13 @@ export function PolygonsValidationUploadDataPageContent() {
       } catch (error) {
         console.error(error);
         openSnackbar({
-          message: parseRefusalMessage(error, t),
+          message: await parseFailureNotice({
+            error,
+            t,
+            language: i18n.language,
+            chosenReport,
+            refreshUploadReports,
+          }),
           type: "error",
         });
         setLoading(false);
@@ -210,6 +217,7 @@ export function PolygonsValidationUploadDataPageContent() {
       setFarmsSourcesRevision,
       setFarmsReportId,
       chosenReport,
+      refreshUploadReports,
       uploadSourcesRevision,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,

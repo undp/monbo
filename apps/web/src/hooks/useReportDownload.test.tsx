@@ -109,6 +109,19 @@ describe("useReportDownload usage events", () => {
     );
   });
 
+  it("leaves the report out for the built-in report", async () => {
+    const { result } = await renderDownload("en", {
+      uploadReports: [makeReport(defaultUploadFields)],
+      farmsReportId: null,
+    });
+    await act(() => result.current.downloadCompleteReport());
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_downloaded", outcome: "ok", format: "pdf", farms: 2 },
+      "CR"
+    );
+    expect(vi.mocked(sendUsageEvent).mock.calls[0][0]).not.toHaveProperty("report");
+  });
+
   it("reports the complete report as one PDF", async () => {
     const { result } = await renderDownload();
     await act(() => result.current.downloadCompleteReport());

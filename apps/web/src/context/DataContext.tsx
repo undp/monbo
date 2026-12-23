@@ -115,6 +115,10 @@ export interface DataContextValue {
   // null until they arrive and after a failed fetch.
   uploadReports: UploadReport[] | null;
   uploadReportsError: boolean;
+  // Asks for the country's reports again, for when one was unpublished or deleted
+  // meanwhile: a chosen report that is gone falls back to the built-in one. Answers
+  // the new list, or null when the request failed or was superseded.
+  refreshUploadReports: () => Promise<UploadReport[] | null>;
   // The report chosen for the flow, by id; null means the built-in one.
   selectedReportId: string | null;
   setSelectedReportId: (id: string) => void;
@@ -246,6 +250,7 @@ export const DataContext = createContext<DataContextValue>({
   availableMapsError: false,
   uploadReports: null,
   uploadReportsError: false,
+  refreshUploadReports: async () => null,
   selectedReportId: null,
   setSelectedReportId: () => {},
   farmsReportId: null,
@@ -771,6 +776,38 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     };
   }, [selectedCountry]);
 
+  const refreshUploadReports = useCallback(async () => {
+    if (!selectedCountry) return null;
+    const country = selectedCountry;
+    const latest = uploadReportsFetch.current;
+    const request = ++latest.request;
+    let reports: UploadReport[];
+    try {
+      reports = await getUploadReports(country);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+    if (request !== uploadReportsFetch.current.request) return null;
+    keptUploadReports = { country, reports };
+    setUploadReportsResult({ country, reports });
+    // The retired report no longer selects anything, so the built-in one is the
+    // chosen: its fields are another list, which stage 2 parses again.
+    if (
+      selectedReportId !== null &&
+      !reports.some((report) => report.id === selectedReportId)
+    ) {
+      setSelectedReportIdState(null);
+      setUploadSourcesRevision((revision) => revision + 1);
+    }
+    return reports;
+  }, [
+    selectedCountry,
+    selectedReportId,
+    setSelectedReportIdState,
+    setUploadSourcesRevision,
+  ]);
+
   // A layer enabled while the user was on another tab or app shows up when they
   // come back, instead of on the next poll.
   useEffect(() => {
@@ -865,6 +902,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
         availableMapsCountry !== selectedCountry,
       uploadReports,
       uploadReportsError,
+      refreshUploadReports,
       selectedReportId,
       setSelectedReportId,
       farmsReportId,
@@ -917,6 +955,7 @@ const DataProvider: React.FC<{ children: React.ReactNode; locale: string }> = ({
     availableMapsErrorCountry,
     uploadReports,
     uploadReportsError,
+    refreshUploadReports,
     selectedReportId,
     setSelectedReportId,
     farmsReportId,

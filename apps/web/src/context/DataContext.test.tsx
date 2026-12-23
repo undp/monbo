@@ -700,6 +700,49 @@ describe("DataProvider upload fields", () => {
     expect(getUploadReports).toHaveBeenLastCalledWith("PE");
   });
 
+  it("asks again for the reports and falls back to the built-in one when the chosen is gone", async () => {
+    const withOrganico = [
+      ...reportsOf("CR"),
+      makeReport(fieldsOf("CR"), {
+        id: "organico",
+        builtin: false,
+        name: { es: "Orgánico", en: "Organic" },
+      }),
+    ];
+    vi.mocked(getUploadReports).mockResolvedValue(withOrganico);
+    const { result } = await withCountry("CR");
+    act(() => result.current.setSelectedReportId("organico"));
+    expect(result.current.selectedReportId).toBe("organico");
+    const revision = result.current.uploadSourcesRevision;
+    vi.mocked(getUploadReports).mockResolvedValue(reportsOf("CR"));
+
+    let answer: UploadReport[] | null = null;
+    await act(async () => {
+      answer = await result.current.refreshUploadReports();
+    });
+
+    expect(answer).toEqual(reportsOf("CR"));
+    expect(getUploadReports).toHaveBeenCalledTimes(2);
+    expect(result.current.uploadReports).toEqual(reportsOf("CR"));
+    expect(result.current.selectedReportId).toBeNull();
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(result.current.uploadSourcesRevision).toBe(revision + 1);
+  });
+
+  it("keeps the reports when asking for them again fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = await withCountry("CR");
+    vi.mocked(getUploadReports).mockRejectedValue(new Error("boom"));
+
+    let answer: UploadReport[] | null = [];
+    await act(async () => {
+      answer = await result.current.refreshUploadReports();
+    });
+
+    expect(answer).toBeNull();
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+  });
+
   it("does not poll", async () => {
     await withCountry("CR");
 

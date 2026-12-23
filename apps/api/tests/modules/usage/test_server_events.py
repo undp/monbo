@@ -82,7 +82,7 @@ def test_successful_upload(client, usage_dir):
     assert event["session"] == SESSION
     assert event["country"] == "CR"
     assert event["module"] == "deforestation-analysis"
-    assert event["report"] == "eudr"
+    assert "report" not in event
 
 
 @pytest.fixture
@@ -100,11 +100,18 @@ def test_upload_for_a_report_type_records_it(co_client, usage_dir):
     assert event["outcome"] == "ok" and event["report"] == "organico"
 
 
-def test_upload_without_a_report_records_eudr(co_client, usage_dir):
+def test_upload_without_a_report_records_no_report(co_client, usage_dir):
     assert co_client.post("/farms/parse", json=[farm()]).status_code == 200
 
     [event] = recorded(usage_dir)
-    assert event["report"] == "eudr"
+    assert event["outcome"] == "ok" and "report" not in event
+
+
+def test_upload_for_eudr_by_name_records_no_report(co_client, usage_dir):
+    assert co_client.post("/farms/parse?report=eudr", json=[farm()]).status_code == 200
+
+    [event] = recorded(usage_dir)
+    assert event["outcome"] == "ok" and "report" not in event
 
 
 def test_refused_upload_records_no_report(co_client, usage_dir):

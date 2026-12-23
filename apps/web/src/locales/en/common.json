@@ -87,6 +87,7 @@
     "moreUploadErrors_one": "And {{count}} more error in the file",
     "moreUploadErrors_other": "And {{count}} more errors in the file"
   },
+  "unknownReportFallback": "The report type «{{report}}» is no longer available. Your files and farms are still loaded and will be checked against «{{fallback}}»; if you prefer another report type, choose it and continue again.",
   "parseRefusals": {
     "invalid_locale": "The farms could not be processed: unsupported language ({{locale}}).",
     "duplicate_ids": "Some farm IDs are repeated: {{ids}}. Each farm needs a different ID.",
@@ -112,7 +113,7 @@
     "field_too_long": "“{{field}}” of farm {{farmId}} is longer than {{max}} characters.",
     "too_many_attributes": "Farm {{farmId}} has {{count}} custom fields; the maximum is {{max}}.",
     "unknown_attribute": "Farm {{farmId}} has a field this country does not use ({{key}}). Download the updated template.",
-    "unknown_report": "The report type «{{report}}» is no longer available in {{country}}. Reload the page and choose another.",
+    "unknown_report": "The report type «{{report}}» is no longer available in {{country}}. Choose another report type and continue again.",
     "polygon_generation_error": "The polygon of farm {{farmId}} could not be generated. Check its coordinates."
   },
   "parseFileError": {

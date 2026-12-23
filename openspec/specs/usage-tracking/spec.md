@@ -64,7 +64,7 @@ The API SHALL record exactly one event for every request to `POST /farms/parse` 
 That includes a 422 raised before the route runs.
 
 On success, the event SHALL carry these counts:
-- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type), and `report`, the id of the report type the farms were validated for (the request's `report`, or `eudr` without one).
+- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type), and `report`, the id of the report type the farms were validated for, only when it is not the built-in one: an upload for `eudr` (with or without the request's `report`) SHALL carry no `report`. The built-in report is the absence of the field, so an earlier release, which rejects a line with `report`, still counts every EUDR event after a rollback.
 - **`validation`:** `farms` (farms validated) and `invalidFarms` (farms reported `NOT_VALID`).
 - **`analysis`:** `farms` (farms analyzed) and `maps` (layers analyzed).
 
@@ -100,6 +100,11 @@ On an error, the counts SHALL be absent.
 - **WHEN** an upload with `report=organico` succeeds for 3 farms
 - **THEN** its event has `report` `organico`
 
+#### Scenario: Upload for the built-in report
+
+- **WHEN** an upload without `report`, or with `report=eudr`, succeeds
+- **THEN** its event has no `report` key
+
 #### Scenario: Refused upload
 
 - **WHEN** an upload with `report=organico` is refused with `unknown_report`
@@ -112,7 +117,7 @@ The web SHALL send events to `POST /events`:
 - **`report_downloaded`, outcome `ok`:** after a report is saved. `format` SHALL be `pdf` for the complete report (one PDF) and `zip` for the separated or large report (one PDF per farm), and `farms` the number of farms in it. Saving the GeoJSON SHALL NOT send it.
 - **`report_downloaded`, outcome `error`:** when a download fails with the error message shown to the user, with the same `format` and `farms`.
 
-Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report"); otherwise it SHALL leave `report` out. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 #### Scenario: Generate the preview
 
@@ -158,6 +163,11 @@ Every event SHALL carry the session ID and the selected country, and `report`, t
 
 - **WHEN** `POST /events` fails
 - **THEN** the download completes and the user sees no error
+
+#### Scenario: Download of the built-in report
+
+- **WHEN** the farms were parsed with EUDR and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and no `report`
 
 #### Scenario: Download of another report type
 

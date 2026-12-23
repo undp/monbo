@@ -32,7 +32,7 @@ export const useReportPreviewRequest = () => {
         type: "report_requested",
         outcome: "ok",
         farms: selectedFarms.length,
-        ...(report ? { report: report.id } : {}),
+        ...(report && !report.builtin ? { report: report.id } : {}),
       },
       selectedCountry
     );

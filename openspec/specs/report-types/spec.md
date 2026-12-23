@@ -330,7 +330,7 @@ The flow state SHALL also keep the report the loaded farms were parsed with, by 
 
 Both upload pages SHALL send the chosen report's id as `report` to `POST /farms/parse`, or no `report` while the reports are `null` (loading or failed). The id SHALL be the one chosen when the request starts. When the farms arrive, the flow state SHALL record that id as the loaded farms' report, or none when no `report` was sent (which the API reads as the built-in report). A response that arrives after the user started over or left SHALL record nothing, like the farms themselves. The loaded farms' report SHALL be the one the results, the PDF and the exports use.
 
-When the API refuses the list with `unknown_report` (the chosen report was unpublished or deleted meanwhile), the page SHALL show the refusal's message and keep the list, as for any other refusal.
+When the API refuses the list with `unknown_report` (the chosen report was unpublished or deleted meanwhile), the page SHALL NOT ask the user to reload, because the flow lives in memory and a reload drops the loaded files and drawn farms. It SHALL ask for `GET /reports` again, replace the country's reports with the answer and, because the retired report is no longer listed, fall back to the built-in report as the chosen one (the selector no longer offers the retired report, and the upload list counts as changed so stage 2 parses it again). The loaded files, drawn farms and the list SHALL be kept. The page SHALL show a notice that names the retired report and the built-in report by their names, not by their ids, and says that the retired one is no longer available, that the farms will be checked against the built-in one and that the user can choose another report type. When the new list can't be fetched, the page SHALL show the refusal's message, which also doesn't ask for a reload.
 
 #### Scenario: The built-in report is sent
 
@@ -355,7 +355,7 @@ When the API refuses the list with `unknown_report` (the chosen report was unpub
 #### Scenario: The report was unpublished meanwhile
 
 - **WHEN** the admin unpublishes `organico` after the page loaded, and the user uploads with it
-- **THEN** the page shows «El tipo de informe «organico» ya no está disponible en CO. Recarga la página y elige otro.» and the list stays
+- **THEN** the page asks for the reports again, the chosen report becomes EUDR, the selector no longer lists `organico`, and the page shows «El tipo de informe «Orgánico» ya no está disponible. Tus archivos y parcelas siguen cargados y se revisarán con «EUDR»; si prefieres otro tipo de informe, elígelo y vuelve a continuar.», and the loaded files and drawn farms stay
 
 ### Requirement: Results use the loaded farms' report
 
