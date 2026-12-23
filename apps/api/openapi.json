@@ -3805,6 +3805,59 @@
         "title": "StoredAttributes",
         "type": "object"
       },
+      "UploadReport": {
+        "properties": {
+          "builtin": {
+            "description": "The EUDR report every country has",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "description": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "id",
+          "builtin",
+          "name",
+          "description",
+          "fields"
+        ],
+        "title": "UploadReport",
+        "type": "object"
+      },
       "UploadUsage": {
         "properties": {
           "avgFarmsPerUpload": {
@@ -5684,7 +5737,7 @@
     },
     "/fields": {
       "get": {
-        "description": "A country's upload fields in the order of the template, the report and the\nexports: core fields (fixed in code, only their position is the country's),\nbuiltin ones (`region`, `association`, `documents`) and the custom ones its\nadmin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
+        "description": "The fields of a country's EUDR report, kept for tabs opened before report types\n(`GET /reports` has every report's fields). They are the country's upload fields\nin the order of the template, the report and the exports: core fields (fixed in\ncode, only their position is the country's), builtin ones (`region`,\n`association`, `documents`) and the custom ones its admin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
         "operationId": "get_fields_fields_get",
         "parameters": [
           {
@@ -6064,6 +6117,54 @@
         "summary": "Validate Polygons",
         "tags": [
           "Polygons Validation Module"
+        ]
+      }
+    },
+    "/reports": {
+      "get": {
+        "description": "A country's enabled report types, the built-in EUDR report first and then the\ncountry's own in the order of its `reports.json`. Each carries its fields in the\nshape and order of `GET /fields`: disabled fields are included, with\n`enabled: false`. A report that doesn't validate is left out. A country that\nisn't registered or is disabled, with an invalid `fields.json`, or in the flat\nlayout, gets only the EUDR report on the default configuration.",
+        "operationId": "get_reports_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UploadReport"
+                  },
+                  "title": "Response Get Reports Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reports",
+        "tags": [
+          "Maps Module"
         ]
       }
     }

@@ -67,6 +67,12 @@ from app.modules.layers.fields import (
     default_fields_file,
     parse_fields,
 )
+from app.modules.layers.reports import (
+    REPORTS_FILENAME,
+    ReportsFile,
+    effective_reports,
+    parse_reports,
+)
 
 logger = get_logger("modules.layers.store")
 
@@ -160,6 +166,8 @@ class LayerStore:
         self._categories_read_error: str | None = None
         self._fields_cache: tuple[tuple[int, int], FieldsFile] | None = None
         self._fields_read_error: str | None = None
+        self._reports_cache: tuple[tuple[int, int], ReportsFile] | None = None
+        self._reports_read_error: str | None = None
 
     # --- Paths ---------------------------------------------------------------
 
@@ -174,6 +182,10 @@ class LayerStore:
     @property
     def fields_path(self) -> Path:
         return self.root / FIELDS_FILENAME
+
+    @property
+    def reports_path(self) -> Path:
+        return self.root / REPORTS_FILENAME
 
     @property
     def rasters_dir(self) -> Path:
@@ -338,6 +350,55 @@ class LayerStore:
         return CategoriesFile(
             readable=False,
             errors=[f"{CATEGORIES_FILENAME} can't be read: {error.strerror or error}"],
+        )
+
+    def read_reports(self) -> ReportsFile:
+        """The stored report types (`reports.json`), validated one by one. A missing
+        file is readable and empty. Only the shape is checked here: the references to
+        `fields.json` are resolved on every call by `effective_reports`.
+
+        Cached while the file is unchanged, each problem logged once per version of
+        the file, and an I/O error never cached (it may be transient on SMB)."""
+        with self._lock:
+            path = self.reports_path
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                self._reports_cache = None
+                self._reports_read_error = None
+                return ReportsFile()
+            except OSError as e:
+                return self._reports_io_error(path, e)
+            key = (stat.st_mtime_ns, stat.st_size)
+            if self._reports_cache is None or self._reports_cache[0] != key:
+                try:
+                    with open(path, "r", encoding="utf-8") as file:
+                        content = json.load(file)
+                except OSError as e:
+                    return self._reports_io_error(path, e)
+                except ValueError as e:  # not JSON, or not UTF-8
+                    reports = ReportsFile(
+                        readable=False,
+                        errors=[f"{REPORTS_FILENAME} is not valid JSON: {e}"],
+                    )
+                else:
+                    reports = parse_reports(content)
+                for error in reports.errors:
+                    logger.error("Invalid reports at '%s': %s", path, error)
+                self._reports_cache = (key, reports)
+            self._reports_read_error = None
+            return copy.deepcopy(self._reports_cache[1])
+
+    def _reports_io_error(self, path: Path, error: OSError) -> ReportsFile:
+        message = str(error)
+        if message != self._reports_read_error:
+            logger.error("Cannot read reports at '%s': %s", path, error)
+            self._reports_read_error = message
+        # `errors` may reach the country's admin: only the cause, never the share's
+        # path (the log above has it).
+        return ReportsFile(
+            readable=False,
+            errors=[f"{REPORTS_FILENAME} can't be read: {error.strerror or error}"],
         )
 
     def read_fields(self) -> FieldsFile:
@@ -1076,6 +1137,20 @@ class LayersRoot:
     def country_fields(self, code: str) -> list[dict]:
         """The upload fields of `code`, in order."""
         return self.country_fields_file(code).fields
+
+    def country_reports(self, code: str) -> list[dict]:
+        """The report types of `code`, enabled or not, EUDR first: only EUDR on the
+        default fields in the flat layout and for a country that isn't registered or
+        is disabled."""
+        if code not in (self.enabled_countries() or set()):
+            return effective_reports(ReportsFile(), default_fields_file())[0]
+        store = self.country_store(code)
+        reports, errors = effective_reports(store.read_reports(), store.read_fields())
+        for error in errors:
+            if (code, error) not in self._logged_issues:
+                self._logged_issues.add((code, error))
+                logger.error("Invalid reports of '%s': %s", code, error)
+        return reports
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(

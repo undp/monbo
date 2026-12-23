@@ -5,7 +5,7 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json`, `categories.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the three files, because it has one.
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
 
 A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
 
@@ -52,6 +52,11 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 
 - **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`, and it is read by the release before tombstones
 - **THEN** `frontier` is rejected as one invalid entry and is not listed, `wetlands` is listed, and nothing raises
+
+#### Scenario: A report tombstone
+
+- **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true}`
+- **THEN** `GET /reports?country=CO` doesn't list `organico`, and no error names the entry
 
 ### Requirement: Delete and edit actions in the admin
 

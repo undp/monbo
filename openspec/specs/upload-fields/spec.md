@@ -168,7 +168,7 @@ The default SHALL be used when the country has no `fields.json`, when its file i
 
 ### Requirement: Public fields route
 
-`GET /fields?country=CC` SHALL return a country's full effective field list in order, core, builtin and custom alike, disabled ones included. Each field SHALL carry:
+`GET /fields?country=CC` SHALL return a country's full effective field list in order, core, builtin and custom alike, disabled ones included. That list SHALL be the fields of the country's EUDR report (see `report-types`, "Built-in EUDR report"), the same list `GET /reports` returns for that report. The route SHALL be kept so that a tab opened before report types keeps working. Each field SHALL carry:
 
 - `id` and `kind`;
 - `label`, with `es` and `en`: the stored label, or the default one when none is stored or the field is core;
@@ -185,6 +185,11 @@ A custom field SHALL also carry `type` and `example` (`null` when it has none). 
 
 - **WHEN** the OpenAPI document is generated
 - **THEN** `/fields` declares a response of a list of `CoreUploadField | BuiltinUploadField | CustomUploadField` discriminated by `kind`, with every property required
+
+#### Scenario: The EUDR report's fields
+
+- **WHEN** CO has a `reports.json` with the report `organico` and a client calls `GET /fields?country=CO`
+- **THEN** the response equals the `fields` of the report with id `eudr` in `GET /reports?country=CO`, and none of `organico`'s flags
 
 ### Requirement: Web loads the selected country's fields
 

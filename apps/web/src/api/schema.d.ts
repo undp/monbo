@@ -589,10 +589,11 @@ export interface paths {
         };
         /**
          * Get Fields
-         * @description A country's upload fields in the order of the template, the report and the
-         *     exports: core fields (fixed in code, only their position is the country's),
-         *     builtin ones (`region`, `association`, `documents`) and the custom ones its
-         *     admin created. Disabled fields are included, with `enabled: false`; their
+         * @description The fields of a country's EUDR report, kept for tabs opened before report types
+         *     (`GET /reports` has every report's fields). They are the country's upload fields
+         *     in the order of the template, the report and the exports: core fields (fixed in
+         *     code, only their position is the country's), builtin ones (`region`,
+         *     `association`, `documents`) and the custom ones its admin created. Disabled fields are included, with `enabled: false`; their
          *     `required` and `inReport` are already false. A country without a stored
          *     configuration, or with an invalid one (and an unknown or disabled country) gets
          *     the default configuration, which is the template as it was before per-country
@@ -801,6 +802,31 @@ export interface paths {
          *     6. Compares each farm that declares a country with that country's boundary
          */
         post: operations["Validate_Polygons_polygons_validation_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reports
+         * @description A country's enabled report types, the built-in EUDR report first and then the
+         *     country's own in the order of its `reports.json`. Each carries its fields in the
+         *     shape and order of `GET /fields`: disabled fields are included, with
+         *     `enabled: false`. A report that doesn't validate is left out. A country that
+         *     isn't registered or is disabled, with an invalid `fields.json`, or in the flat
+         *     layout, gets only the EUDR report on the default configuration.
+         */
+        get: operations["get_reports_reports_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2169,6 +2195,20 @@ export interface components {
             /** Updatefrequency */
             updateFrequency: string | null;
         };
+        /** UploadReport */
+        UploadReport: {
+            /**
+             * Builtin
+             * @description The EUDR report every country has
+             */
+            builtin: boolean;
+            description: components["schemas"]["LocalizedText"];
+            /** Fields */
+            fields: (components["schemas"]["CoreUploadField"] | components["schemas"]["BuiltinUploadField"] | components["schemas"]["CustomUploadField"])[];
+            /** Id */
+            id: string;
+            name: components["schemas"]["LocalizedText"];
+        };
         /** UploadUsage */
         UploadUsage: {
             /**
@@ -3525,6 +3565,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolygonInconsistenciesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reports_reports_get: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadReport"][];
                 };
             };
             /** @description Validation Error */
