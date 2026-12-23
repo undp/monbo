@@ -174,8 +174,8 @@ describe("DataProvider country prompt", () => {
     const { result } = await renderWithDataProvider();
     expect(result.current.countryPrompt).toBeNull();
 
-    act(() => result.current.setCountryPrompt({ type: "download", file: "template" }));
-    expect(result.current.countryPrompt).toEqual({ type: "download", file: "template" });
+    act(() => result.current.setCountryPrompt({ type: "navigate", path: "/territorial-analysis/upload-data" }));
+    expect(result.current.countryPrompt).toEqual({ type: "navigate", path: "/territorial-analysis/upload-data" });
 
     act(() => result.current.setCountryPrompt(null));
     expect(result.current.countryPrompt).toBeNull();

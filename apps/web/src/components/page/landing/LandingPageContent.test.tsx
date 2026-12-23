@@ -1,7 +1,6 @@
 import { useContext, useState, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { saveAs } from "file-saver";
 import type { UploadField } from "@/interfaces/UploadField";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { DataContext } from "@/context/DataContext";
@@ -39,8 +38,6 @@ vi.mock("./StepCard", async (importOriginal) => {
     },
   };
 });
-
-vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
 
 const stepButton = (name: string) => screen.getByRole("button", { name });
 
@@ -157,7 +154,6 @@ describe("LandingPageContent", () => {
       "Empezar",
       "Valida tus polígonos",
       "Análisis territorial",
-      /^Descargar plantilla/,
     ])("%s opens the country prompt", async (name) => {
       await renderLanding(<LandingPageContent />);
 
@@ -165,7 +161,6 @@ describe("LandingPageContent", () => {
 
       expect(await explanation()).toBeTruthy();
       expect(router.push).not.toHaveBeenCalled();
-      expect(saveAs).not.toHaveBeenCalled();
     });
 
     it("opens the prompt without rendering the steps again", async () => {
@@ -235,31 +230,18 @@ describe("LandingPageContent", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["es", "Descargar plantilla", "m1-upload-file-template-co-es.xlsx"],
-    ["en", "Download template", "m1-upload-file-template-co-en.xlsx"],
-  ] as const)("downloads the %s template", async (locale, name, file) => {
-    await renderLanding(<LandingPageContent />, {
-      locale,
-      selectedCountry: "CO",
-      context: { uploadFields: defaultFields as UploadField[] },
-    });
+  it("gives step 1 no link besides the card itself", async () => {
+    await renderLanding(<LandingPageContent />, { selectedCountry: "CO" });
 
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+    const card = within(screen.getByTestId("step-1"));
+    expect(card.queryByRole("link")).toBeNull();
+    expect(card.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Valida tus polígonos",
+    ]);
+    expect(screen.queryByText(/Descargar plantilla/)).toBeNull();
 
-    await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(file);
-  });
-
-  it("disables the template download with a message when the fields failed", async () => {
-    await renderLanding(<LandingPageContent />, {
-      selectedCountry: "CO",
-      context: { uploadFieldsError: true },
-    });
-
-    const download = screen.getByRole("button", { name: /^Descargar plantilla/ });
-    expect((download as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole("status").textContent).toContain("Colombia");
+    fireEvent.click(card.getByRole("button"));
+    expect(router.push).toHaveBeenCalledWith("/polygons-validation/upload-data");
   });
 
   it("keeps the steps still when the fields arrive and the country changes", async () => {
@@ -283,16 +265,10 @@ describe("LandingPageContent", () => {
     const rendersBefore = stepRenders.mock.calls.length;
     const cardsBefore = cardRenders.mock.calls.length;
     expect(cardsBefore).toBeGreaterThan(0);
-    const download = screen.getByRole("button", { name: /^Descargar plantilla/ });
-    expect((download as HTMLButtonElement).disabled).toBe(true);
 
     act(() => deliverFields());
     fireEvent.click(stepButton("Costa Rica"));
 
-    expect(
-      (screen.getByRole("button", { name: /^Descargar plantilla/ }) as HTMLButtonElement)
-        .disabled
-    ).toBe(false);
     expect(stepRenders.mock.calls.length).toBe(rendersBefore);
     expect(cardRenders.mock.calls.length).toBe(cardsBefore);
   });

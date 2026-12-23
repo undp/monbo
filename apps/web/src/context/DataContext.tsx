@@ -19,7 +19,6 @@ import {
 import { FarmData } from "@/interfaces/Farm";
 import type { ExcludedFarm } from "@/utils/analysisExclusions";
 import type { AnalysisRun } from "@/utils/analysisRun";
-import type { CountryFile } from "@/utils/countryFiles";
 import type { UploadSource } from "@/utils/uploadSources";
 import type { ResultComments } from "@/utils/resultComments";
 import {
@@ -46,10 +45,8 @@ import {
   ON_DEMAND_REFRESH_MIN_GAP,
 } from "@/config/constants";
 
-/** What the country prompt resumes once a country is chosen. */
-export type CountryPromptResume =
-  | { type: "navigate"; path: string } // a path without the locale prefix
-  | { type: "download"; file: CountryFile };
+/** The page the country prompt opens once a country is chosen. */
+export type CountryPromptResume = { type: "navigate"; path: string }; // a path without the locale prefix
 
 /**
  * What the stage 2 page is editing: the polygon subset and the layers (by id) of
