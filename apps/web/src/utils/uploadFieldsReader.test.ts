@@ -109,6 +109,7 @@ const custom = (
   enabled: true,
   required,
   inReport: true,
+  eudr: false,
   example: null,
 });
 

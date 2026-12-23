@@ -30,6 +30,23 @@ export const FIELD_COLUMNS: Record<
   ],
 };
 
+/** The default configuration's EUDR fields, for while a country's fields are null. */
+export const DEFAULT_EUDR_FIELD_IDS: ReadonlySet<string> = new Set([
+  "producer",
+  "coordinates",
+  "productionDate",
+  "production",
+  "cropType",
+]);
+
+/** The ids of the fields marked as needed for the EUDR. `eudr` is effective: false when disabled. */
+export const eudrFieldIds = (
+  fields: readonly UploadField[] | null
+): ReadonlySet<string> =>
+  fields
+    ? new Set(fields.filter((field) => field.eudr).map((field) => field.id))
+    : DEFAULT_EUDR_FIELD_IDS;
+
 /** The template columns of `fields`, in order. Custom fields have none yet. */
 export const templateColumnsOf = (
   fields: readonly UploadField[]

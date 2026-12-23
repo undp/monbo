@@ -286,6 +286,7 @@ export const makeCustomField = (
   enabled: true,
   required: false,
   inReport: true,
+  eudr: false,
   ...overrides,
 });
 

@@ -6,7 +6,13 @@ import {
   getHeaderKey,
   TEMPLATE_COLUMNS,
 } from "@/utils/excel";
-import { FIELD_COLUMNS, pairedMissingColumns, templateColumnsOf } from "./uploadFields";
+import {
+  DEFAULT_EUDR_FIELD_IDS,
+  eudrFieldIds,
+  FIELD_COLUMNS,
+  pairedMissingColumns,
+  templateColumnsOf,
+} from "./uploadFields";
 
 const fields = defaultFields as UploadField[];
 
@@ -19,6 +25,11 @@ describe("the API's default upload fields", () => {
     const required = templateColumnsOf(fields.filter((field) => field.required));
 
     expect(new Set(required)).toEqual(new Set(EXCEL_MANDATORY_HEADERS));
+  });
+
+  it("mark the fields the web falls back to for the EUDR", () => {
+    expect(eudrFieldIds(fields)).toEqual(DEFAULT_EUDR_FIELD_IDS);
+    expect(eudrFieldIds(null)).toBe(DEFAULT_EUDR_FIELD_IDS);
   });
 
   it("have labels that the template's header matching maps back to their column", () => {
@@ -36,6 +47,23 @@ describe("the API's default upload fields", () => {
   });
 });
 
+describe("eudrFieldIds", () => {
+  it("follows the country's flags", () => {
+    const flagged = fields.map((field) =>
+      field.id === "region"
+        ? { ...field, eudr: true }
+        : field.id === "cropType"
+          ? { ...field, eudr: false }
+          : field
+    ) as UploadField[];
+
+    const ids = eudrFieldIds(flagged);
+
+    expect(ids.has("region")).toBe(true);
+    expect(ids.has("cropType")).toBe(false);
+  });
+});
+
 describe("templateColumnsOf", () => {
   it("skips a custom field", () => {
     const custom: UploadField = {
@@ -47,6 +75,7 @@ describe("templateColumnsOf", () => {
       enabled: true,
       required: false,
       inReport: true,
+      eudr: false,
     };
 
     expect(templateColumnsOf([custom, fields[0]])).toEqual(["id"]);

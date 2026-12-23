@@ -6,7 +6,10 @@ import {
   mandatoryColumns,
   validateData,
 } from "@/utils/excel";
-import { pairedMissingColumns } from "@/utils/uploadFields";
+import {
+  DEFAULT_EUDR_FIELD_IDS,
+  pairedMissingColumns,
+} from "@/utils/uploadFields";
 import { CUSTOM_PREFIX } from "@/utils/templateHeaders";
 import type {
   BuiltinUploadField,
@@ -78,6 +81,7 @@ const core = (id: CoreUploadField["id"], required = false): UploadField => ({
   enabled: true,
   required,
   inReport: true,
+  eudr: DEFAULT_EUDR_FIELD_IDS.has(id),
   label: { es: "", en: "" },
 });
 const builtin = (
@@ -89,6 +93,7 @@ const builtin = (
   enabled: true,
   required,
   inReport: true,
+  eudr: DEFAULT_EUDR_FIELD_IDS.has(id),
   label: { es: "", en: "" },
 });
 

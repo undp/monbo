@@ -147,6 +147,7 @@ const RFA_FIELDS: UploadField[] = [
     enabled: true,
     required: true,
     inReport: true,
+    eudr: false,
     example: null,
   },
 ];
