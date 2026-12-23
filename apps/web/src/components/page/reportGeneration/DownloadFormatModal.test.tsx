@@ -15,7 +15,7 @@ import {
   makeMap,
   makeMapResults,
 } from "@/test/factories";
-import { defaultUploadFields } from "@/test/uploadFields";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import type { FarmData } from "@/interfaces/Farm";
 import { DownloadFormatModal } from "./DownloadFormatModal";
 
@@ -47,7 +47,8 @@ const Harness: React.FC<{
   isLarge: boolean;
   comments: Record<string, string>;
   isOpen?: boolean;
-}> = ({ selectedFarms, isLarge, comments, isOpen = true }) => {
+  overrides?: Partial<DataContextValue>;
+}> = ({ selectedFarms, isLarge, comments, isOpen = true, overrides = {} }) => {
   const [params, setParams] = useState<DataContextValue["reportGenerationParams"]>({
     seeded: true,
     selectedFarms,
@@ -61,10 +62,13 @@ const Harness: React.FC<{
         territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [gfw, tmf], excludedFarms: [], countryAlerts: [] },
         territorialAnalysisResults: results,
         availableCategories: [makeCategory()],
-        uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
+        uploadReports: [
+          makeReport([...defaultUploadFields, makeCustomField({ id: "cert_rfa" })]),
+        ],
         resultComments: comments,
         reportGenerationParams: params,
         setReportGenerationParams: setParams,
+        ...overrides,
       })}
     >
       <ReportContext.Provider
@@ -98,12 +102,13 @@ const Harness: React.FC<{
 const renderModal = async (
   selectedFarms: FarmData[] = farms,
   isLarge = false,
-  comments: Record<string, string> = {}
+  comments: Record<string, string> = {},
+  overrides: Partial<DataContextValue> = {}
 ) => {
   const i18n = await createTestI18n("es");
   const ui = (props: { isOpen?: boolean; isLarge?: boolean } = {}) => (
     <I18nextProvider i18n={i18n}>
-      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} {...props} />
+      <Harness selectedFarms={selectedFarms} isLarge={isLarge} comments={comments} overrides={overrides} {...props} />
     </I18nextProvider>
   );
   const { rerender } = render(ui());
@@ -276,6 +281,24 @@ describe("DownloadFormatModal", () => {
     ).toEqual(selected.map(({ id }) => `RA-${id}`));
     expect(onDownloadLargeReport).not.toHaveBeenCalled();
     expect(handleClose).toHaveBeenCalledOnce();
+  });
+
+  it("saves the GeoJSON with the fields of the report the farms were parsed with", async () => {
+    const organico = makeReport(
+      [...defaultUploadFields, makeCustomField({ id: "cert_org" })],
+      { id: "organico", builtin: false }
+    );
+    await renderModal(farms, false, {}, {
+      uploadReports: [makeReport(defaultUploadFields), organico],
+      farmsReportId: "organico",
+      selectedReportId: "eudr",
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+    fireEvent.click(button("Descargar"));
+
+    const [geoJson] = saveGeoJson.mock.calls[0];
+    expect(geoJson.features[0].properties).toHaveProperty("cert_org");
   });
 
   it("adds a ticked polygon's comment to the GeoJSON, and none to a polygon without one", async () => {

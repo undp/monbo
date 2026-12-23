@@ -12,7 +12,7 @@ import { ReportContext } from "@/context/ReportContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { useReportDownload } from "@/hooks/useReportDownload";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
-import { useUploadFields } from "@/hooks/useUploadFields";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { generateGeoJsonFarmsDataWithLayerAnalysis } from "@/utils/geojson";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
@@ -94,7 +94,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
   } = useContext(DataContext);
   const { isLarge, farmCount } = useContext(ReportContext);
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
-  const { fields } = useUploadFields();
+  const { fields } = useFarmsReport();
   const { openSnackbar } = useContext(SnackbarContext);
   const { downloadCompleteReport, downloadSeparatedReports } = useReportDownload();
   const downloadGeoJson = useGeoJsonDownload();
