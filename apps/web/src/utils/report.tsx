@@ -60,6 +60,11 @@ export const registerReportFonts = () => {
   });
 };
 
+const pdfTitle = (t: TFunction, reportName?: string | null) => {
+  const title = t("reportGeneration:traceability:pdfTitle");
+  return reportName ? `${title} — ${reportName}` : title;
+};
+
 export const ReportDocument = ({
   farmsData,
   territorialAnalysisResults,
@@ -75,6 +80,7 @@ export const ReportDocument = ({
   comments = {},
   run,
   uploadFields,
+  reportName,
 }: {
   farmsData: FarmData[];
   territorialAnalysisResults: LayerAnalysisMapResults[];
@@ -96,6 +102,8 @@ export const ReportDocument = ({
   run: AnalysisRun;
   /** The selected country's upload fields: what the cover and the sheets print. `null` prints the default report. */
   uploadFields?: UploadField[] | null;
+  /** The report the farms were validated for: it titles the PDF and the cover. */
+  reportName?: string | null;
 }) => {
   const groups = reportLayerGroups(
     territorialAnalysisResults,
@@ -108,7 +116,7 @@ export const ReportDocument = ({
     <Document
       style={styles.document}
       onRender={onRender}
-      title={t("reportGeneration:traceability:pdfTitle")}
+      title={pdfTitle(t, reportName)}
       subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
       keywords={run.id}
       creator={`Monbo ${getRuntimeConfig().monboVersion}`}
@@ -121,6 +129,7 @@ export const ReportDocument = ({
         language={language}
         run={run}
         uploadFields={uploadFields}
+        reportName={reportName}
       />
 
       {farmsData.length > 1 && (
@@ -206,6 +215,7 @@ export const SummaryDocument = ({
   t,
   language = "es",
   run,
+  reportName,
 }: {
   summary: ReportSummary;
   maps: MapData[];
@@ -213,10 +223,11 @@ export const SummaryDocument = ({
   t: TFunction;
   language?: string;
   run: AnalysisRun;
+  reportName?: string | null;
 }) => (
   <Document
     style={styles.document}
-    title={t("reportGeneration:traceability:pdfTitle")}
+    title={pdfTitle(t, reportName)}
     subject={`${t("reportGeneration:traceability:analysisId")}: ${run.id}`}
     keywords={run.id}
     creator={`Monbo ${getRuntimeConfig().monboVersion}`}

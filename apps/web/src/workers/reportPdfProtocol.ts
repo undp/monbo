@@ -34,6 +34,8 @@ export interface ReportPdfRequest {
   countryAlerts: CountryAlert[];
   /** The selected country's upload fields (null: not loaded), as the sheets print them. */
   uploadFields: UploadField[] | null;
+  /** The name of the report the farms were validated for (null: unknown): it titles the PDF. */
+  reportName: string | null;
   /** The ticked farms' result comments: each prints on its sheet. */
   comments: ResultComments;
   /** The analysis run every PDF prints. */
@@ -56,6 +58,8 @@ export type ZipCommand =
       countryAlerts: CountryAlert[];
       /** The selected country's upload fields (null: not loaded), for every PDF. */
       uploadFields: UploadField[] | null;
+      /** The farms' report name (null: unknown), for every PDF's title and cover. */
+      reportName: string | null;
       comments: ResultComments;
       /** The analysis run every PDF prints. */
       run: AnalysisRun;

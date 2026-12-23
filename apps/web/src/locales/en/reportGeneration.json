@@ -175,6 +175,7 @@
     }
   },
   "traceability": {
+    "reportType": "Report type",
     "analysisId": "Analysis ID",
     "analysisDate": "Analysis date",
     "monboVersion": "Monbo version",

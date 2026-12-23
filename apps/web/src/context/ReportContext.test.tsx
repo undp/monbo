@@ -18,6 +18,7 @@ import { isLargeReport } from "@/utils/reportSize";
 import { reportSummary } from "@/utils/reportSummary";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { UploadField } from "@/interfaces/UploadField";
+import { makeReport } from "@/test/uploadFields";
 import type { ReportPdfRequest } from "@/workers/reportPdfProtocol";
 import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import {
@@ -626,7 +627,9 @@ describe("ReportProvider with the country's upload fields", () => {
     field.id === "region" ? { ...field, inReport: false } : field
   ) as UploadField[];
   const withFields = (uploadFields: UploadField[] | null) =>
-    reportContext([f1, f2], { uploadFields });
+    reportContext([f1, f2], {
+      uploadReports: uploadFields && [makeReport(uploadFields)],
+    });
 
   it("sends them to the worker with the complete report", async () => {
     const { result } = await renderReport(withFields(FIELDS));
@@ -696,6 +699,90 @@ describe("ReportProvider with the country's upload fields", () => {
     expect(requests()).toHaveLength(2);
     expect(requests()[1].uploadFields).toEqual(OTHER_FIELDS);
     expect(fetchLayerImages).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ReportProvider with the farms' report", () => {
+  const FIELDS = defaultFields as UploadField[];
+  const ORGANIC_FIELDS = FIELDS.map((field) =>
+    field.id === "region" ? { ...field, inReport: false } : field
+  ) as UploadField[];
+  const reports = [
+    makeReport(FIELDS),
+    makeReport(ORGANIC_FIELDS, {
+      id: "organico",
+      builtin: false,
+      name: { es: "Orgánico", en: "Organic" },
+    }),
+  ];
+  const organicFarms = () =>
+    reportContext([f1, f2], {
+      uploadReports: reports,
+      farmsReportId: "organico",
+      selectedReportId: "eudr",
+    });
+
+  it("sends the farms' report's fields and name, not the chosen report's", async () => {
+    const { result } = await renderReport(organicFarms());
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].uploadFields).toEqual(ORGANIC_FIELDS);
+    expect(requests()[0].reportName).toBe("Orgánico");
+  });
+
+  it("names the report in English on the English page", async () => {
+    setParams({ locale: "en" });
+    const { result } = await renderReport(organicFarms());
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].reportName).toBe("Organic");
+  });
+
+  it("sends a null name when the reports did not load", async () => {
+    const { result } = await renderReport(reportContext());
+
+    await result.current.getCompleteReport();
+
+    expect(requests()[0].reportName).toBeNull();
+  });
+
+  it("sends the name with the ZIP's start", async () => {
+    vi.mocked(isLargeReport).mockReturnValue(true);
+    vi.mocked(fetchFarmImages).mockResolvedValue([]);
+    client.startZip.mockResolvedValue({
+      add: vi.fn(async () => 1),
+      finish: vi.fn(async () => new Blob(["zip"])),
+      cancel: vi.fn(),
+    });
+    const { result } = await renderPreviewed(organicFarms());
+    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(1));
+
+    await result.current.buildLargeReportZip(() => {});
+
+    expect(client.startZip).toHaveBeenCalledWith(
+      expect.objectContaining({ reportName: "Orgánico" })
+    );
+  });
+
+  it("renders again when the farms change report", async () => {
+    const rendered = await renderReport(organicFarms());
+    await rendered.result.current.getCompleteReport();
+
+    rendered.setContext(
+      reportContext([f1, f2], {
+        uploadReports: reports.map((r) =>
+          r.id === "organico" ? { ...r, name: { es: "Bio", en: "Bio" } } : r
+        ),
+        farmsReportId: "organico",
+      })
+    );
+    rendered.rerender(undefined);
+    await rendered.result.current.getCompleteReport();
+
+    expect(requests()).toHaveLength(2);
+    expect(requests()[1].reportName).toBe("Bio");
   });
 });
 

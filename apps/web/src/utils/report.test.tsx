@@ -33,7 +33,7 @@ import type { FarmData } from "@/interfaces/Farm";
 import type { CountryAlert } from "@/interfaces/PolygonValidation";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
-import { ReportDocument } from "./report";
+import { ReportDocument, SummaryDocument } from "./report";
 import { reportLayerGroups } from "./reportLayers";
 import { reportSummary } from "./reportSummary";
 import {
@@ -133,6 +133,7 @@ const renderProps = async ({
   countryAlerts = [],
   comments = {},
   run = RUN,
+  reportName,
 }: {
   locale?: TestLocale;
   farms?: FarmData[];
@@ -143,6 +144,7 @@ const renderProps = async ({
   countryAlerts?: CountryAlert[];
   comments?: Record<string, string>;
   run?: ReturnType<typeof makeAnalysisRun>;
+  reportName?: string | null;
 } = {}) => ({
     farmsData: farms,
     territorialAnalysisResults: results,
@@ -161,6 +163,7 @@ const renderProps = async ({
     countryAlerts,
     comments,
     run,
+    reportName,
   });
 
 type RenderOptions = NonNullable<Parameters<typeof renderProps>[0]>;
@@ -1814,6 +1817,57 @@ describe("the PDF's properties", () => {
       creator: "Monbo 2.1.0",
     });
   });
+});
+
+describe("the report type", () => {
+  it("is the first row of the cover's data", async () => {
+    const [cover] = pagesText(await renderReport({ reportName: "Orgánico" }));
+
+    expect(cover).toMatch(/TIPO DE INFORME Orgánico\s+ASOCIACIÓN/);
+  });
+
+  it("reads in English", async () => {
+    const [cover] = pagesText(
+      await renderReport({ locale: "en", reportName: "Organic" })
+    );
+
+    expect(cover).toContain("REPORT TYPE Organic");
+  });
+
+  it("is in the title of the complete report and of the summary", async () => {
+    const [document] = findAll(
+      pdfTree(await renderReport({ reportName: "Orgánico" })),
+      "DOCUMENT"
+    );
+    const [summary] = findAll(
+      pdfTree(
+        SummaryDocument({
+          summary: reportSummary([F01, F02], RESULTS, MAPS, CATEGORIES),
+          maps: MAPS,
+          categories: CATEGORIES,
+          t: await tFor("es"),
+          run: RUN,
+          reportName: "Orgánico",
+        })
+      ),
+      "DOCUMENT"
+    );
+
+    expect(document.props.title).toBe("Reporte de análisis territorial — Orgánico");
+    expect(summary.props.title).toBe("Reporte de análisis territorial — Orgánico");
+  });
+
+  it.each([undefined, null])(
+    "leaves the cover and the title as they were when it is %s",
+    async (reportName) => {
+      const rendered = await renderReport({ reportName });
+      const [cover] = pagesText(rendered);
+      const [document] = findAll(pdfTree(rendered), "DOCUMENT");
+
+      expect(cover).not.toContain("TIPO DE INFORME");
+      expect(document.props.title).toBe("Reporte de análisis territorial");
+    }
+  );
 });
 
 describe("the summary page", () => {

@@ -193,6 +193,7 @@ export const CoverPage = ({
   language,
   run,
   uploadFields,
+  reportName,
 }: {
   farmsData: FarmData[];
   groups: LayerGroup<ReportLayer>[];
@@ -201,6 +202,8 @@ export const CoverPage = ({
   run: AnalysisRun;
   /** The country's upload fields: whether the association is in the report. */
   uploadFields?: UploadField[] | null;
+  /** The report the farms were validated for (null: unknown, no row). */
+  reportName?: string | null;
 }) => {
   const plan = reportFieldPlan(uploadFields, language);
   const associationText = getCommaSeparatedUniqueTexts(
@@ -212,6 +215,7 @@ export const CoverPage = ({
     )
   );
   const details = [
+    [t("reportGeneration:traceability:reportType"), reportName],
     ...(plan.association.inReport
       ? [
           [
