@@ -817,3 +817,83 @@ describe("useUploadSources and the country's upload fields", () => {
     expect(result.current.upload.reading).toBe(false);
   });
 });
+
+describe("useUploadSources and a drawn farm's fields", () => {
+  const MISSING_CROP =
+    "Falta «Tipo de cultivo» en esta parcela dibujada. Edítala para completarlo.";
+  const OPTIONAL_CROP = defaultUploadFields.map((field) =>
+    field.id === "cropType" ? { ...field, required: false } : field
+  ) as UploadField[];
+  const WITHOUT_CROP: FarmRow = { ...MANUAL_ROW, cropType: null };
+  let colombia: ReturnType<typeof deferred<UploadReport[]>>;
+
+  const mount = async () => {
+    const i18n = await createTestI18n("es");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <I18nextProvider i18n={i18n}>
+        <DataProvider locale="es">{children}</DataProvider>
+      </I18nextProvider>
+    );
+    return renderHook(
+      () => {
+        const context = useContext(DataContext);
+        return { context, upload: useUploadSources(context.selectedCountry) };
+      },
+      { wrapper }
+    );
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    resetDataStoreForTests();
+    vi.mocked(getCountries).mockResolvedValue([{ code: "EC" }, { code: "CO" }]);
+    vi.mocked(getMaps).mockResolvedValue([]);
+    vi.mocked(getLayerCategories).mockResolvedValue([]);
+    colombia = deferred<UploadReport[]>();
+    vi.mocked(getUploadReports).mockImplementation((country) =>
+      country === "CO"
+        ? colombia.promise
+        : Promise.resolve([makeReport(OPTIONAL_CROP)])
+    );
+  });
+
+  const drawWithoutCrop = async () => {
+    const hook = await mount();
+    act(() => hook.result.current.context.setSelectedCountry("EC"));
+    await waitFor(() => expect(hook.result.current.context.uploadFields).not.toBeNull());
+    act(() => hook.result.current.upload.saveManual(WITHOUT_CROP));
+    expect(isUploadable(hook.result.current.upload.sources[0])).toBe(true);
+    return hook;
+  };
+
+  it("flags it once the new fields arrive, and keeps its last check while they load", async () => {
+    const { result } = await drawWithoutCrop();
+
+    act(() => result.current.context.setSelectedCountry("CO"));
+    expect(result.current.upload.reading).toBe(false);
+    expect(sourceErrors(result.current.upload.sources[0])).toEqual([]);
+
+    await act(async () => colombia.resolve([makeReport(defaultUploadFields)]));
+    await waitFor(() =>
+      expect(sourceErrors(result.current.upload.sources[0])).toEqual([MISSING_CROP])
+    );
+    expect(isUploadable(result.current.upload.sources[0])).toBe(false);
+    expect(result.current.upload.reading).toBe(false);
+  });
+
+  it("clears the problems when the farm is saved again with the datum", async () => {
+    const { result } = await drawWithoutCrop();
+    act(() => result.current.context.setSelectedCountry("CO"));
+    await act(async () => colombia.resolve([makeReport(defaultUploadFields)]));
+    await waitFor(() => expect(sourceErrors(result.current.upload.sources[0])).toHaveLength(1));
+    vi.mocked(rereadSources).mockClear();
+
+    act(() =>
+      result.current.upload.saveManual(MANUAL_ROW, result.current.upload.sources[0].key)
+    );
+
+    expect(sourceErrors(result.current.upload.sources[0])).toEqual([]);
+    expect(isUploadable(result.current.upload.sources[0])).toBe(true);
+    expect(rereadSources).not.toHaveBeenCalled();
+  });
+});

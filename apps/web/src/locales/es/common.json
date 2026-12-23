@@ -236,6 +236,7 @@
     "manualFarm": "Parcela agregada manualmente",
     "manualFarmWithId": "Parcela {{id}} (agregada manualmente)",
     "excelWithoutCoordinates": "{{name}} no tiene coordenadas",
+    "manualFieldMissing": "Falta «{{field}}» en esta parcela dibujada. Edítala para completarlo.",
     "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "geoFileRequestFailed": "No se pudo leer el archivo geográfico",

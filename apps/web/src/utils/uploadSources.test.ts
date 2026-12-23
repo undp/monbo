@@ -1,3 +1,4 @@
+import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { GeoImportRequestError, importGeoFile } from "@/api/farms";
@@ -127,6 +128,8 @@ const manual = (id: string | null): ManualSource => ({
     farmCoordinates: GEOJSON_POLYGON,
     documents: [],
   },
+  readWith: null,
+  problems: NO_ROW_PROBLEMS,
 });
 
 const context = async (selectedCountry = "CR") => ({
@@ -721,7 +724,7 @@ describe("rereadSources", () => {
     expect(canAttachExcel(reread) && reread.excel?.name).toBe("datos.xlsx");
   });
 
-  it("keeps manual farms and rejected files as they are", async () => {
+  it("keeps rejected files as they are and checks drawn farms against the fields", async () => {
     vi.mocked(importGeoFile).mockRejectedValueOnce(new Error("down"));
     const rejected = await readFileSource(
       toFile(new Uint8Array([1]), "fincas.zip"),
@@ -731,8 +734,85 @@ describe("rereadSources", () => {
 
     const reread = await rereadSources([rejected, drawn], await context("CR"));
     // The rejected file is only marked as checked for the new country
-    expect(reread).toEqual([{ ...rejected, readFor: "CR" }, drawn]);
+    expect(reread).toEqual([
+      { ...rejected, readFor: "CR" },
+      { ...drawn, readWith: defaultUploadFields },
+    ]);
     expect(importGeoFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a drawn farm checked again when the fields change", () => {
+  const withoutCrop = (): ManualSource => {
+    const drawn = manual("M-1");
+    return { ...drawn, row: { ...drawn.row, cropType: null } };
+  };
+  const optionalCrop = defaultUploadFields.map((field) =>
+    field.id === "cropType" ? { ...field, required: false } : field
+  );
+  const MISSING_CROP =
+    "Falta «Tipo de cultivo» en esta parcela dibujada. Edítala para completarlo.";
+
+  it("is read only with the fields it was checked with, and while they load", () => {
+    const checked = { ...manual("M-1"), readWith: defaultUploadFields };
+    expect(isReadForCountry(checked, "CR", defaultUploadFields)).toBe(true);
+    expect(isReadForCountry(checked, "CR", optionalCrop)).toBe(false);
+    expect(isReadForCountry(checked, "CR", optionalCrop, true)).toBe(true);
+    // A drawn farm has no country
+    expect(isReadForCountry(checked, "CO", defaultUploadFields)).toBe(true);
+  });
+
+  it("gets one problem when the new fields require what it lacks", async () => {
+    const [checked] = await rereadSources([withoutCrop()], await context());
+
+    expect(checked).toMatchObject({
+      readWith: defaultUploadFields,
+      problems: { otherCountry: null, missing: ["cropType"], errors: [MISSING_CROP] },
+    });
+    expect(sourceErrors(checked)).toEqual([MISSING_CROP]);
+    expect(isUploadable(checked)).toBe(false);
+    expect(rowMark(checked, 0)).toEqual({ messages: [MISSING_CROP], tone: "warn" });
+    expect(sourceListedRows(checked)[0].row).toEqual(withoutCrop().row);
+  });
+
+  it("gets no problem when the new fields don't require it", async () => {
+    const [checked] = await rereadSources([withoutCrop()], {
+      ...(await context()),
+      fields: optionalCrop,
+    });
+
+    expect(checked).toMatchObject({ readWith: optionalCrop, problems: NO_ROW_PROBLEMS });
+    expect(isUploadable(checked)).toBe(true);
+    expect(rowMark(checked, 0)).toBeNull();
+  });
+
+  it("names a custom required field by its label", async () => {
+    const fields = [
+      ...optionalCrop,
+      makeCustomField({ id: "cert_rfa", required: true }),
+    ];
+    const [checked] = await rereadSources([manual("M-1")], {
+      ...(await context()),
+      fields,
+    });
+
+    expect(sourceErrors(checked)).toEqual([
+      "Falta «Certificación RFA» en esta parcela dibujada. Edítala para completarlo.",
+    ]);
+  });
+
+  it("leaves a complete farm with no problem and a point without area flagged", async () => {
+    const point: ManualSource = {
+      ...manual("P-1"),
+      row: { ...manual("P-1").row, geometryType: "Point", area: null },
+    };
+    const [complete, flagged] = await rereadSources(
+      [manual("M-1"), point],
+      await context()
+    );
+
+    expect(complete).toMatchObject({ problems: NO_ROW_PROBLEMS });
+    expect(flagged).toMatchObject({ problems: { missing: ["area"] } });
   });
 });
 

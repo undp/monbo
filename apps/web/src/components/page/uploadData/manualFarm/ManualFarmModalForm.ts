@@ -214,6 +214,15 @@ export const missingFields = (
     })
     .map(itemName);
 
+/** The mandatory items a listed row lacks, by the form's own rules: what
+ * `missingFields` finds when the row is opened in edit mode. */
+export const manualRowMissing = (
+  row: FarmRow,
+  fields: readonly UploadField[] | null,
+  language: string
+): FieldName[] =>
+  missingFields(rowToValues(row, language), row.geometryType === "Point", fields);
+
 /** A field's label: the country's for configurable ones, else the form's own. */
 export const fieldLabel = (
   name: FieldName,

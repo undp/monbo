@@ -51,7 +51,7 @@ Deleting a row SHALL remove only that farm. Removing a file from its block SHALL
 
 The processing SHALL start only when the user presses the step's button: all the listed farms are then sent together, in list order, as one upload. The button SHALL be disabled while the list is empty.
 
-A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
+A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL NOT be read again against the country, but SHALL be checked again against the new fields' mandatory data (`manual-farm-entry`, "A drawn farm is checked again when the fields change"). A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
 
 #### Scenario: A file and two drawn farms
 
@@ -607,9 +607,9 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada". The Spanish states SHALL be feminine, after "parcela".
+Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada" while it has every mandatory datum of the current fields, and "Con error" when it lacks one (`manual-farm-entry`, "A drawn farm is checked again when the fields change"). The Spanish states SHALL be feminine, after "parcela".
 
-A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
+A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm that lacks no mandatory datum, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A drawn farm that lacks mandatory data SHALL show the warning icon and the warning tint. A deleted row's problems SHALL never be shown on another row.
 
 #### Scenario: Excel row with malformed coordinates
 
@@ -635,6 +635,11 @@ A row with problems of its own SHALL also show an icon in its ID cell: the warni
 
 - **WHEN** the page is in Spanish and a row's file can be uploaded
 - **THEN** its state reads "Cargada" in the green of good states, never "Válida", because the polygons haven't been validated yet
+
+#### Scenario: A drawn farm that lacks data of the new fields
+
+- **WHEN** the list has a drawn farm without a crop type and the fields change so that the crop type is mandatory
+- **THEN** its row reads "Con error" with the warning icon and the warning tint, and its tooltip names «Tipo de cultivo»
 
 ### Requirement: The upload page's footer shows from the empty list
 

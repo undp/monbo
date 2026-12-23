@@ -10,6 +10,7 @@ import {
   emptyValues,
   fieldLabel,
   formLayout,
+  manualRowMissing,
   missingFields,
   rowToValues,
   unitChoiceOf,
@@ -182,6 +183,40 @@ describe("missingFields", () => {
     expect(
       missingFields({ ...emptyValues(), producerName: "Ana", cropType: "Café" }, false)
     ).toEqual(["productionDate", "productionQuantity", "productionQuantityUnit"]);
+  });
+});
+
+describe("manualRowMissing", () => {
+  const polygon = (overrides: Partial<FarmRow> = {}) =>
+    ({
+      id: "M-1",
+      producerName: "Ana Pérez",
+      productionDate: "2025-03-15",
+      productionQuantity: 300,
+      productionQuantityUnit: "kg",
+      cropType: "Café",
+      coordinatesFormat: "GeoJSON",
+      geometryType: "Polygon",
+      farmCoordinates: "[[[-84.37,10.14],[-84.36,10.14],[-84.36,10.15],[-84.37,10.14]]]",
+      documents: [],
+      ...overrides,
+    }) as unknown as FarmRow;
+
+  it("lists nothing for a polygon with every mandatory datum", () => {
+    expect(manualRowMissing(polygon(), defaultUploadFields, "es")).toEqual([]);
+  });
+
+  it("lists the area of a point row that has none", () => {
+    const point = polygon({ geometryType: "Point", area: null });
+    expect(manualRowMissing(point, defaultUploadFields, "es")).toEqual(["area"]);
+  });
+
+  it("lists what the fields require and the row lacks", () => {
+    const row = polygon({ cropType: null });
+    expect(manualRowMissing(row, defaultUploadFields, "en")).toEqual(["cropType"]);
+    expect(
+      manualRowMissing(row, withFields({ ...named("cropType"), required: false } as UploadField), "en")
+    ).toEqual([]);
   });
 });
 
