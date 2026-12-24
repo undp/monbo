@@ -31,6 +31,7 @@ EVENT_CSV_COLUMNS = (
     "invalidFarms",
     "maps",
     "format",
+    "report",
 )
 
 

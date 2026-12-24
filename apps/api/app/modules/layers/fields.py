@@ -12,6 +12,11 @@ A deleted custom field leaves a tombstone, `{"id": "<key>", "deleted": true}`, i
 place of its entry. Readers never see it as a field (`FieldsFile.deleted_keys` lists
 the keys), and its key stays reserved forever (`admin-deletion` spec).
 
+The file is the country's field catalogue and also the EUDR report. The EUDR minimum
+(`EUDR_MINIMUM`: production date, production and crop type) is always enabled,
+required and in the report when read: stored flags that relax it are ignored, without
+making the file invalid, like the stored flags of `documents`.
+
 Validation is all-or-nothing: any problem makes the country use the whole default
 configuration, because dropping one entry would silently change the template.
 """
@@ -75,6 +80,8 @@ class _Example(_Stored):
 
 
 _BUILTIN_REQUIRED_BY_DEFAULT = frozenset({"productionDate", "production", "cropType"})
+# The fields the EUDR report can't relax: always enabled, required and in the report.
+EUDR_MINIMUM = frozenset({"productionDate", "production", "cropType"})
 
 
 class _StoredCore(_Stored):
@@ -179,13 +186,15 @@ def _core_field(field_id: str) -> dict:
 
 def _builtin_field(entry: _StoredBuiltin) -> dict:
     label = entry.label or _DEFAULT_LABELS[entry.id]
+    forced = entry.id in EUDR_MINIMUM
+    enabled = True if forced else entry.enabled
     return {
         "id": entry.id,
         "kind": "builtin",
         "label": label.model_dump(),
-        "enabled": entry.enabled,
-        "required": entry.enabled and entry.required,
-        "in_report": entry.enabled and entry.in_report,
+        "enabled": enabled,
+        "required": True if forced else enabled and entry.required,
+        "in_report": True if forced else enabled and entry.in_report,
     }
 
 

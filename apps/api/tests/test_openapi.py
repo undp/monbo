@@ -102,6 +102,29 @@ def test_upload_fields_are_discriminated_by_kind():
     }
 
 
+def test_upload_reports_carry_discriminated_fields():
+    document = json.loads(openapi.render())
+    schema = document["paths"]["/reports"]["get"]["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+    assert schema["items"]["$ref"].rsplit("/", 1)[-1] == "UploadReport"
+    report = document["components"]["schemas"]["UploadReport"]
+    assert set(report["required"]) == {
+        "id",
+        "builtin",
+        "name",
+        "description",
+        "fields",
+    }
+    items = report["properties"]["fields"]["items"]
+    assert items["discriminator"]["propertyName"] == "kind"
+    assert {variant["$ref"].rsplit("/", 1)[-1] for variant in items["oneOf"]} == {
+        "CoreUploadField",
+        "BuiltinUploadField",
+        "CustomUploadField",
+    }
+
+
 def test_response_fields_are_all_required():
     """Responses always include every field, so the generated types mustn't mark
     any optional: a response model with defaults needs

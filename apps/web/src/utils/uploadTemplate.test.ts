@@ -301,11 +301,17 @@ describe("buildUploadTemplate rows", () => {
 
 describe("uploadTemplateFileName", () => {
   it("lowercases the country and marks the geo variant", () => {
-    expect(uploadTemplateFileName("CO", "es", "geo")).toBe(
+    expect(uploadTemplateFileName("CO", "es", "geo", null)).toBe(
       "m1-upload-file-template-geo-co-es.xlsx"
     );
-    expect(uploadTemplateFileName("CR", "en", "coordinates")).toBe(
+    expect(uploadTemplateFileName("CR", "en", "coordinates", null)).toBe(
       "m1-upload-file-template-cr-en.xlsx"
+    );
+  });
+
+  it("puts a non-built-in report's id after the country", () => {
+    expect(uploadTemplateFileName("CO", "es", "geo", "organico")).toBe(
+      "m1-upload-file-template-geo-co-organico-es.xlsx"
     );
   });
 });

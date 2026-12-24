@@ -129,10 +129,6 @@ export const LandingSteps: React.FC<LandingStepsProps> = memo(function LandingSt
           Icon={PentagonOutlinedIcon}
           title={t("home:landing:steps:validation:title")}
           description={t("home:landing:steps:validation:description")}
-          link={{
-            label: t("home:landing:steps:validation:link"),
-            kind: "template",
-          }}
           onOpen={() => onOpenStage(1)}
         >
           <FormatChips keys={UPLOAD_FORMATS} />

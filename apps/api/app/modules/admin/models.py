@@ -42,6 +42,7 @@ from app.modules.layers.categories import (
     years_problem,
 )
 from app.modules.layers.fields import CUSTOM_FIELDS_MAX, EXAMPLE_MAX_LENGTH
+from app.modules.layers.reports import REPORTS_MAX
 
 YEAR = Field(default=None, ge=YEAR_MIN, le=YEAR_MAX)
 SHORT_TEXT = Field(default=None, max_length=500)
@@ -399,8 +400,8 @@ class FieldExampleInput(_Strict):
 
 
 class FieldCreate(_Strict):
-    """Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,
-    unique in the country and never reused, and returns it."""
+    """Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from
+    the Spanish label, unique in the country and never reused, and returns it."""
 
     label: FieldLabelInput
     type: CustomFieldType
@@ -408,8 +409,9 @@ class FieldCreate(_Strict):
 
 
 class FieldUpdate(_Strict):
-    """Body of `PUT /admin/fields/{key}`, a partial update: a property the body
-    leaves out keeps its stored value. `enabled` changes only through `PATCH`.
+    """Body of `PUT /admin/reports/{report_id}/fields/{key}`, a partial update: a
+    property the body leaves out keeps its stored value. `enabled` changes only
+    through `PATCH`.
     `type` is accepted only to refuse a change with 400: it is fixed at creation."""
 
     label: FieldLabelInput | None = Field(
@@ -434,7 +436,8 @@ class FieldUpdate(_Strict):
 
 
 class FieldsOrderInput(_Strict):
-    """Body of `PUT /admin/fields`: the key of every field, each exactly once."""
+    """Body of `PUT /admin/reports/{report_id}/fields`: the key of every field, each
+    exactly once."""
 
     order: list[Annotated[str, Field(max_length=30)]] = Field(max_length=64)
 
@@ -464,6 +467,82 @@ class FieldRefusalResponse(BaseModel):
     """Body of a refused field save: a coded refusal, or the reason as a string."""
 
     detail: FieldRefusal | str
+
+
+class ReportName(_Strict):
+    es: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
+    en: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
+
+
+class ReportDescription(_Strict):
+    es: str = Field(max_length=DESCRIPTION_MAX_LENGTH)
+    en: str = Field(max_length=DESCRIPTION_MAX_LENGTH)
+
+
+class ReportCreate(_Strict):
+    """Body of `POST /admin/reports`: no `id`. The API makes it from the Spanish
+    name, unique in the country and never reused, and returns it."""
+
+    name: ReportName
+    description: ReportDescription
+
+
+class ReportUpdate(_Strict):
+    """Body of `PUT /admin/reports/{id}`: what it leaves out keeps its value."""
+
+    name: ReportName | None = None
+    description: ReportDescription | None = None
+
+
+class AdminReport(BaseModel):
+    """A report type as the admin sees it, published or not, with its effective
+    fields as `GET /reports` returns them."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    id: str
+    builtin: bool = Field(description="The EUDR report every country has")
+    enabled: bool
+    name: LocalizedText
+    description: LocalizedText
+    fields: list[UploadField]
+
+
+class AdminReports(BaseModel):
+    """A country's report types and the problems of its files."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    reports: list[AdminReport]
+    readable: bool = Field(description="`reports.json` can be read")
+    errors: list[str] = Field(
+        description="Problems of `reports.json`, rejected reports included"
+    )
+    catalogueErrors: list[str] = Field(
+        description="Problems of `fields.json`: the stored reports then list no fields"
+    )
+    reportsMax: int = REPORTS_MAX
+
+
+class ReportRefusal(BaseModel):
+    """A refusal of the report routes. The web translates it by `code` (with
+    `params`); `message` is the English fallback. `report` is the id of the other
+    report involved and `max` the cap."""
+
+    # Responses always include defaulted fields: mark them required in the OpenAPI.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    code: Literal["reports_cap", "report_name_used"]
+    message: str
+    params: dict[str, str | int] = Field(default_factory=dict)
+
+
+class ReportRefusalResponse(BaseModel):
+    """Body of a refused report save: a coded refusal, or the reason as a string."""
+
+    detail: ReportRefusal | str
 
 
 class AdminUploadFields(BaseModel):

@@ -1,22 +1,15 @@
 import { useContext } from "react";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { saveAs } from "file-saver";
 import { DataContext, type CountryPromptResume } from "@/context/DataContext";
-import type { UploadField } from "@/interfaces/UploadField";
-import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { router } from "@/test/navigation";
 import { renderLanding } from "@/test/renderLanding";
 import { LandingStart } from "./LandingStart";
 
-vi.mock("file-saver", () => ({ saveAs: vi.fn() }));
-
-const fields = defaultFields as UploadField[];
 const navigate: CountryPromptResume = {
   type: "navigate",
   path: "/territorial-analysis/upload-data",
 };
-const download: CountryPromptResume = { type: "download", file: "template" };
 
 // The bar behind the dialog shows the same pills: query inside the dialog.
 const modal = () => within(screen.getByRole("dialog"));
@@ -26,15 +19,11 @@ const pressed = () =>
     .queryAllByRole("button", { pressed: true })
     .map((button) => button.textContent);
 
-// Long enough for a file that should not be saved to have been, if it were going to.
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-
 const Controls = () => {
-  const { setCountryPrompt, setSelectedCountry } = useContext(DataContext);
+  const { setCountryPrompt } = useContext(DataContext);
   return (
     <>
       <button onClick={() => setCountryPrompt(navigate)}>reopen</button>
-      <button onClick={() => setSelectedCountry("EC")}>switch to EC</button>
     </>
   );
 };
@@ -177,49 +166,5 @@ describe("CountryPromptModal", () => {
 
     await screen.findByRole("dialog");
     expect(modal().getByRole("status").textContent).toBe("Todavía no hay países disponibles.");
-  });
-
-  describe("resuming a download", () => {
-    const chooseColombia = async (view: Awaited<ReturnType<typeof open>>) => {
-      await screen.findByRole("dialog");
-      fireEvent.click(pill("Colombia"));
-      fireEvent.click(modal().getByRole("button", { name: "Continuar en Colombia" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      return view;
-    };
-
-    it("saves the template once, only after the country's fields arrive", async () => {
-      const view = await chooseColombia(await open(download));
-      expect(saveAs).not.toHaveBeenCalled();
-      expect(router.push).not.toHaveBeenCalled();
-
-      view.setUploadFields(fields);
-
-      await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(saveAs).mock.calls[0][1]).toBe("m1-upload-file-template-co-es.xlsx");
-
-      view.setUploadFields([...fields]);
-      await settle();
-      expect(saveAs).toHaveBeenCalledTimes(1);
-    });
-
-    it("saves nothing when the fields fail", async () => {
-      const view = await chooseColombia(await open(download));
-
-      view.setUploadFields(null, true);
-      await settle();
-
-      expect(saveAs).not.toHaveBeenCalled();
-    });
-
-    it("saves nothing when the country changes before the fields arrive", async () => {
-      const view = await chooseColombia(await open(download));
-
-      fireEvent.click(screen.getByRole("button", { name: "switch to EC" }));
-      view.setUploadFields(fields);
-      await settle();
-
-      expect(saveAs).not.toHaveBeenCalled();
-    });
   });
 });

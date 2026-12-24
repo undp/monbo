@@ -2,6 +2,7 @@ import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import { makeReport } from "@/test/uploadFields";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import type { UploadField } from "@/interfaces/UploadField";
 import { useCountryFileDownload } from "./useCountryFileDownload";
@@ -84,6 +85,30 @@ describe("useCountryFileDownload", () => {
     const [blob, fileName] = vi.mocked(saveAs).mock.calls[0];
     expect(blob).toBeInstanceOf(Blob);
     expect(fileName).toBe(name);
+  });
+
+  it.each([
+    ["organico", "m1-upload-file-template-co-organico-es.xlsx"],
+    ["eudr", "m1-upload-file-template-co-es.xlsx"],
+  ])("names the template after the chosen report %s", async (chosen, name) => {
+    const { result } = await renderHookWithData(
+      () => useCountryFileDownload("template"),
+      {
+        context: makeDataContext({
+          selectedCountry: "CO",
+          uploadFields: fields,
+          uploadReports: [
+            makeReport(fields),
+            makeReport(fields, { id: "organico", builtin: false }),
+          ],
+          selectedReportId: chosen,
+        }),
+      }
+    );
+
+    await act(() => result.current.download());
+
+    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(name);
   });
 
   it("saves nothing when the fields are not there", async () => {

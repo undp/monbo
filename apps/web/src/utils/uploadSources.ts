@@ -14,6 +14,10 @@ import {
 } from "@/utils/excel";
 import type { UploadField } from "@/interfaces/UploadField";
 import {
+  fieldLabel,
+  manualRowMissing,
+} from "@/components/page/uploadData/manualFarm/ManualFarmModalForm";
+import {
   AS_TEXT,
   MissingAttributes,
   featureLabel,
@@ -107,6 +111,10 @@ export interface GeoSource extends SourceBase {
 export interface ManualSource extends SourceBase {
   kind: "manual";
   row: FarmRow;
+  /** The upload fields the farm was last checked with; null when they failed to load */
+  readWith: UploadField[] | null;
+  /** The mandatory data of those fields the farm lacks: one problem per field */
+  problems: RowProblems;
 }
 
 export type UploadSource = ExcelSource | GeoSource | ManualSource;
@@ -352,12 +360,36 @@ export const detachExcel = (source: GeoSource): GeoSource => ({
   excel: null,
 });
 
+/** A drawn farm checked against the context's fields with the manual form's own
+ * rules, without changing its data. */
+const checkManualSource = (
+  source: ManualSource,
+  context: ReadContext
+): ManualSource => {
+  const missing = manualRowMissing(source.row, context.fields, context.language);
+  return {
+    ...source,
+    readWith: context.fields,
+    problems: {
+      otherCountry: null,
+      missing,
+      errors: missing.map((name) =>
+        context.t("common:farmsUpload:manualFieldMissing", {
+          field: fieldLabel(name, context.fields, context.t, context.language),
+          ...AS_TEXT,
+        })
+      ),
+    },
+  };
+};
+
 /**
- * The sources read again against the context's selected country, keeping their
- * keys and the rows the user deleted: a file whose farms are in another country stops being uploadable when the
- * user changes the country after dropping it. Manual farms, and files the API
- * rejected, stay as they are; a geo file isn't sent to the API again, its
- * features are kept.
+ * The sources read again against the context's selected country and fields,
+ * keeping their keys and the rows the user deleted: a file whose farms are in
+ * another country stops being uploadable when the user changes the country after
+ * dropping it. A drawn farm is checked again against the fields' mandatory data,
+ * not against the country. Files the API rejected stay as they are; a geo file
+ * isn't sent to the API again, its features are kept.
  */
 export const rereadSources = (
   sources: UploadSource[],
@@ -367,7 +399,7 @@ export const rereadSources = (
     sources.map(async (source): Promise<UploadSource> => {
       switch (source.kind) {
         case "manual":
-          return source;
+          return checkManualSource(source, context);
         case "excel":
           return {
             ...(await readExcelSource(source.file, context)),
@@ -452,8 +484,8 @@ export interface RowMark {
 }
 
 /** The mark of the source's row at `index` (its position among the rows the source
- * read); null when it has no problems of its own. A drawn farm and the rows of an Excel
- * joined to a geo file have none: the joined Excel's problems are the file's. */
+ * read); null when it has no problems of its own. The rows of an Excel joined to a geo
+ * file have none: the joined Excel's problems are the file's. */
 export const rowMark = (source: UploadSource, index: number): RowMark | null => {
   const repeated = repeatedIds(source)
     .filter(({ indexes }) => indexes.includes(index))
@@ -463,7 +495,9 @@ export const rowMark = (source: UploadSource, index: number): RowMark | null => 
       ? source.rowProblems[index]
       : source.kind === "geo" && !source.excel
         ? source.attributeProblems[index]
-        : undefined;
+        : source.kind === "manual"
+          ? source.problems
+          : undefined;
   const messages = [...(problems ? problemMessages([problems]) : []), ...repeated];
   if (messages.length === 0) return null;
   const missingOnly =
@@ -580,7 +614,7 @@ export const sourceErrors = (source: UploadSource): string[] => {
             ...repeated,
           ];
     case "manual":
-      return [];
+      return problemMessages([source.problems]);
   }
 };
 
@@ -601,18 +635,19 @@ export const canAttachExcel = (source: UploadSource): source is GeoSource =>
   source.kind === "geo" && source.geoFile !== null;
 
 /** Whether the source's farms were checked against the selected country and its
- * upload fields. A manual farm has no file to check. While the fields load, a file
- * can't be read with them yet, so only its country counts. `fields` must be the
- * same array the source was read with: the context keeps one per response. */
+ * upload fields. A drawn farm has no country: only its fields count. While the
+ * fields load, nothing can be read with them yet, so a file's country is all that
+ * counts and a drawn farm keeps its last check. `fields` must be the same array
+ * the source was read with: the context keeps one per response. */
 export const isReadForCountry = (
   source: UploadSource,
   selectedCountry: string | null,
   fields: UploadField[] | null,
   fieldsLoading = false
 ) =>
-  source.kind === "manual" ||
-  (source.readFor === selectedCountry &&
-    (fieldsLoading || source.readWith === fields));
+  source.kind === "manual" ? fieldsLoading || source.readWith === fields :
+  source.readFor === selectedCountry &&
+      (fieldsLoading || source.readWith === fields);
 
 export const isUploadable = (source: UploadSource) =>
   sourceErrors(source).length === 0 && sourceRows(source).length > 0;

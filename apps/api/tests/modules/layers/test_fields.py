@@ -230,24 +230,26 @@ class TestFileRespected:
         assert documents["inReport"] is True
         assert documents["label"] == {"es": "Documentos", "en": "Documents"}
 
-    def test_production_fields_take_flags(self, country_root):
+    def test_stored_flags_cant_relax_the_eudr_minimum(self, country_root):
         country_root.register("CO")
-        write_fields(
-            country_root,
-            [
-                {"id": "production", "enabled": False},
-                {"id": "cropType", "required": False, "in_report": False},
-            ],
-        )
+        stored = [
+            {"id": "productionDate", "enabled": False},
+            {"id": "production", "enabled": False, "required": False},
+            {"id": "cropType", "required": False, "in_report": False},
+        ]
+        write_fields(country_root, stored)
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
         by_id = {item["id"]: item for item in get_fields("CO")}
-        production = by_id["production"]
-        assert (production["enabled"], production["required"]) == (False, False)
-        assert production["inReport"] is False
-        crop = by_id["cropType"]
-        assert (crop["enabled"], crop["required"], crop["inReport"]) == (
-            True,
-            False,
-            False,
+        for key in ("productionDate", "production", "cropType"):
+            item = by_id[key]
+            assert (item["enabled"], item["required"], item["inReport"]) == (
+                True,
+                True,
+                True,
+            )
+        assert json.loads((country_root.root / "CO" / "fields.json").read_text()) == (
+            stored
         )
 
     def test_label_on_crop_type_invalidates_the_file(self, country_root):
@@ -260,7 +262,9 @@ class TestFileRespected:
         assert read.is_default
         assert any("cropType" in error for error in read.errors)
 
-    def test_end_date_follows_a_disabled_start_date(self, country_root):
+    def test_end_date_keeps_its_flags_since_the_start_date_cant_be_disabled(
+        self, country_root
+    ):
         country_root.register("CO")
         write_fields(
             country_root,
@@ -272,11 +276,7 @@ class TestFileRespected:
         read = country_root.store("CO").read_fields()
         assert not read.is_default and read.errors == []
         end = {item["id"]: item for item in get_fields("CO")}["productionDateEnd"]
-        assert (end["enabled"], end["required"], end["inReport"]) == (
-            False,
-            False,
-            False,
-        )
+        assert (end["enabled"], end["required"], end["inReport"]) == (True, True, True)
 
     def test_label_override_on_a_single_column_builtin(self, country_root):
         country_root.register("CO")

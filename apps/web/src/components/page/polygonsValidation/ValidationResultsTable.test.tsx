@@ -1,3 +1,4 @@
+import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
@@ -90,7 +91,13 @@ const RESULTS: ValidateFarmsResponse = {
 
 /** The table over a real results state, so a manual validation shows up. */
 const FLOW_LIST: UploadSource[] = [
-  { kind: "manual", key: "drawn-1", row: {} as ManualSource["row"] },
+  {
+    kind: "manual",
+    key: "drawn-1",
+    row: {} as ManualSource["row"],
+    readWith: null,
+    problems: NO_ROW_PROBLEMS,
+  },
 ];
 
 /** The flow's upload list: kept, emptied after the farms were parsed from it, or none. */

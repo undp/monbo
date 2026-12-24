@@ -82,6 +82,8 @@ const manual = (farm: FarmRow): ManualSource => ({
   kind: "manual",
   key: "manual-1",
   row: farm,
+  readWith: null,
+  problems: NO_ROW_PROBLEMS,
 });
 
 const uploadState = (sources: UploadSource[] = []): UploadSourcesState => ({

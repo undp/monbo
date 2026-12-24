@@ -3,6 +3,7 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { UploadPageContent } from "@/components/page/uploadData/UploadPageContent";
 import { generateFarmsData } from "@/api/farms";
+import { useUploadReports } from "@/hooks/useUploadReports";
 import { validatePolygons } from "@/api/polygonValidation";
 import {
   DataContext,
@@ -28,7 +29,7 @@ import {
   manualValidationsOf,
   reconcileManualValidations,
 } from "@/utils/validationResults";
-import { parseRefusalMessage } from "@/utils/parseRefusalMessage";
+import { parseFailureNotice } from "@/utils/parseFailureNotice";
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -46,8 +47,11 @@ export function PolygonsValidationUploadDataPageContent() {
     setReportGenerationParams,
     uploadSourcesRevision,
     setFarmsSourcesRevision,
+    setFarmsReportId,
     selectedCountry,
+    refreshUploadReports,
   } = useContext(DataContext);
+  const { chosen: chosenReport } = useUploadReports();
   const router = useRouter();
   const { t, i18n } = useTranslation();
   // A parser response that arrives after the page was left is dropped.
@@ -153,6 +157,7 @@ export function PolygonsValidationUploadDataPageContent() {
       const generation = readFlowGeneration();
       // The list as it is now: the farms parsed from it remember which one
       const revision = uploadSourcesRevision;
+      const report = chosenReport?.id ?? null;
       // The farms validated by hand before "Agregar más polígonos", and what
       // they overlapped: kept only where nothing new overlaps them.
       const pending = pendingValidations.current;
@@ -166,7 +171,8 @@ export function PolygonsValidationUploadDataPageContent() {
         const results = await generateFarmsData(
           data.map((row) => ({ ...row, country: selectedCountry })),
           i18n.language,
-          { country: selectedCountry, module: "polygons-validation" }
+          { country: selectedCountry, module: "polygons-validation" },
+          report
         );
         // Started over or left meanwhile: don't bring the farms back.
         if (!mountedRef.current || readFlowGeneration() !== generation) return;
@@ -177,6 +183,7 @@ export function PolygonsValidationUploadDataPageContent() {
         }));
         setFarmsData(farms);
         setFarmsSourcesRevision(revision);
+        setFarmsReportId(report);
         // The earlier results describe the earlier farms: if the validation
         // fails, no farm may show as ready without having been validated
         setPolygonsValidationResults(null);
@@ -191,7 +198,13 @@ export function PolygonsValidationUploadDataPageContent() {
       } catch (error) {
         console.error(error);
         openSnackbar({
-          message: parseRefusalMessage(error, t),
+          message: await parseFailureNotice({
+            error,
+            t,
+            language: i18n.language,
+            chosenReport,
+            refreshUploadReports,
+          }),
           type: "error",
         });
         setLoading(false);
@@ -202,6 +215,9 @@ export function PolygonsValidationUploadDataPageContent() {
       openSnackbar,
       setFarmsData,
       setFarmsSourcesRevision,
+      setFarmsReportId,
+      chosenReport,
+      refreshUploadReports,
       uploadSourcesRevision,
       setPolygonsValidationResults,
       setTerritorialAnalysisResults,

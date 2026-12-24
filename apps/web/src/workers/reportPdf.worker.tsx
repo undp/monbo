@@ -87,6 +87,7 @@ const renderDocument = (params: {
   showLinks: boolean;
   countryAlerts: CountryAlert[];
   uploadFields: UploadField[] | null;
+  reportName: string | null;
   comments: ResultComments;
   run: AnalysisRun;
 }) =>
@@ -103,6 +104,7 @@ const renderDocument = (params: {
       showLinks={params.showLinks}
       countryAlerts={params.countryAlerts}
       uploadFields={params.uploadFields}
+      reportName={params.reportName}
       comments={params.comments}
       run={params.run}
     />
@@ -115,6 +117,7 @@ const renderSummary = (params: {
   t: TFunction;
   locale: Locale;
   run: AnalysisRun;
+  reportName: string | null;
 }) =>
   pdf(
     <SummaryDocument
@@ -124,6 +127,7 @@ const renderSummary = (params: {
       t={params.t}
       language={params.locale}
       run={params.run}
+      reportName={params.reportName}
     />
   ).toBlob();
 
@@ -152,6 +156,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
         showLinks: request.showLinks,
         countryAlerts: request.countryAlerts,
         uploadFields: request.uploadFields,
+        reportName: request.reportName,
         comments: request.comments,
         run: request.run,
       });
@@ -177,6 +182,7 @@ const render = async (request: ReportPdfRequest): Promise<Blob> => {
           t,
           locale,
           run: request.run,
+          reportName: request.reportName,
         })
       );
     return zip.generateAsync({ type: "blob", comment: zipComment(request.run) });
@@ -195,6 +201,7 @@ interface ZipJob {
   satelliteBackground: boolean;
   countryAlerts: CountryAlert[];
   uploadFields: UploadField[] | null;
+  reportName: string | null;
   comments: ResultComments;
   run: AnalysisRun;
   summary: ReportSummary | null;
@@ -219,6 +226,7 @@ const runZipCommand = async (
       satelliteBackground: command.satelliteBackground,
       countryAlerts: command.countryAlerts,
       uploadFields: command.uploadFields,
+      reportName: command.reportName,
       comments: command.comments,
       run: command.run,
       summary: command.summary,
@@ -245,6 +253,7 @@ const runZipCommand = async (
           t: state.t,
           locale: state.locale,
           run: state.run,
+          reportName: state.reportName,
         })
       );
     // STORE: the PDFs are already compressed (DCT images, Flate text).
@@ -269,6 +278,7 @@ const runZipCommand = async (
       showLinks: true,
       countryAlerts: state.countryAlerts,
       uploadFields: state.uploadFields,
+      reportName: state.reportName,
       comments: state.comments,
       run: state.run,
     })

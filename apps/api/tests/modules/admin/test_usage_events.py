@@ -54,6 +54,19 @@ def test_export_a_month(client, admin_headers, usage_dir):
     assert upload[columns["format"]] == ""
 
 
+def test_report_column(client, admin_headers, usage_dir):
+    write_events(
+        usage_dir,
+        [
+            event("2026-11-02", "upload", farms=3, report="organico"),
+            event("2026-11-03", "upload", farms=1),
+        ],
+    )
+    _, rows = get_csv(client, admin_headers, **NOVEMBER)
+    assert rows[0][-1] == "report"
+    assert [row[-1] for row in rows[1:]] == ["organico", ""]
+
+
 def test_range_bounds(client, admin_headers, usage_dir):
     write_events(
         usage_dir,

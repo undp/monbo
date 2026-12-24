@@ -193,6 +193,7 @@ export const CoverPage = ({
   language,
   run,
   uploadFields,
+  reportName,
 }: {
   farmsData: FarmData[];
   groups: LayerGroup<ReportLayer>[];
@@ -201,6 +202,8 @@ export const CoverPage = ({
   run: AnalysisRun;
   /** The country's upload fields: whether the association is in the report. */
   uploadFields?: UploadField[] | null;
+  /** The report the farms were validated for (null: unknown, no row). */
+  reportName?: string | null;
 }) => {
   const plan = reportFieldPlan(uploadFields, language);
   const associationText = getCommaSeparatedUniqueTexts(
@@ -211,7 +214,8 @@ export const CoverPage = ({
       code ? countryName(code, language) : code
     )
   );
-  const details = [
+  const details = ([
+    [t("reportGeneration:traceability:reportType"), reportName],
     ...(plan.association.inReport
       ? [
           [
@@ -229,7 +233,7 @@ export const CoverPage = ({
       t("reportGeneration:traceability:monboVersion"),
       getRuntimeConfig().monboVersion,
     ],
-  ].filter(([, value]) => !!value);
+  ] as [string, string | null | undefined][]).filter(([, value]) => !!value);
 
   return (
     <Page size="A4" style={styles.coverPage}>

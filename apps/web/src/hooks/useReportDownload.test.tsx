@@ -12,6 +12,7 @@ import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import { makeFarm } from "@/test/factories";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import { useReportDownload } from "./useReportDownload";
 
 vi.mock("@/api/usageEvents", () => ({ sendUsageEvent: vi.fn() }));
@@ -26,7 +27,10 @@ const report = {
   buildLargeReportZip: vi.fn(),
 };
 
-const renderDownload = async (language: "es" | "en" = "en") => {
+const renderDownload = async (
+  language: "es" | "en" = "en",
+  context: Partial<React.ContextType<typeof DataContext>> = {}
+) => {
   const i18n = await createTestI18n(language);
   const data = makeDataContext({
     selectedCountry: "CR",
@@ -36,6 +40,7 @@ const renderDownload = async (language: "es" | "en" = "en") => {
       selectedFarms: [makeFarm({ id: "a" }), makeFarm({ id: "b" })],
       downloadType: null,
     },
+    ...context,
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <I18nextProvider i18n={i18n}>
@@ -89,6 +94,34 @@ describe("useReportDownload file names", () => {
 });
 
 describe("useReportDownload usage events", () => {
+  it("names the report type of the loaded farms", async () => {
+    const { result } = await renderDownload("en", {
+      uploadReports: [
+        makeReport(defaultUploadFields),
+        makeReport(defaultUploadFields, { id: "organico", builtin: false }),
+      ],
+      farmsReportId: "organico",
+    });
+    await act(() => result.current.downloadCompleteReport());
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_downloaded", outcome: "ok", format: "pdf", farms: 2, report: "organico" },
+      "CR"
+    );
+  });
+
+  it("leaves the report out for the built-in report", async () => {
+    const { result } = await renderDownload("en", {
+      uploadReports: [makeReport(defaultUploadFields)],
+      farmsReportId: null,
+    });
+    await act(() => result.current.downloadCompleteReport());
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_downloaded", outcome: "ok", format: "pdf", farms: 2 },
+      "CR"
+    );
+    expect(vi.mocked(sendUsageEvent).mock.calls[0][0]).not.toHaveProperty("report");
+  });
+
   it("reports the complete report as one PDF", async () => {
     const { result } = await renderDownload();
     await act(() => result.current.downloadCompleteReport());

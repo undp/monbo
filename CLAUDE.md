@@ -25,10 +25,11 @@ Invariants that decide what counts as a bug:
 
 - **No farm data is kept on the server, and there is no database.** The session state lives in
   the browser's `DataContext` (`apps/web/src/context/DataContext.tsx`), so a refresh drops the
-  flow by design. The server writes only each country's layers, layer categories and upload
-  fields (`index.json`, `categories.json`, `fields.json`, through the admin) and anonymous usage
-  events: `modules/usage/` appends one JSON line per step under `USAGE_DIR`. An event carries a
-  per-tab session ID, the country and counts, **never farm data, file names or IPs**. See
+  flow by design. The server writes only each country's layers, layer categories, upload
+  fields and report types (`index.json`, `categories.json`, `fields.json`, `reports.json`,
+  through the admin) and anonymous usage events: `modules/usage/` appends one JSON line per
+  step under `USAGE_DIR`. An event carries a per-tab session ID, the country, counts and the
+  report type's id when it is not EUDR, **never farm data, file names or IPs**. See
   `docs/maps.md`, "Usage events". The user's justifications of the results (`resultComments`, free text per
   farm) never leave the browser except in the PDF and the Excel and GeoJSON downloads: never
   in an API request (not even the PDF's per-farm `GET /download-geojson` link) or an event.
@@ -111,14 +112,19 @@ CI runs these per app (`.github/workflows/ci.yml`):
   so they need none of this.
 - Product settings owned by the API (the overlap and deforestation thresholds) come from
   `GET /config` through `config/runtime.ts`. Never duplicate them as `NEXT_PUBLIC_*` variables.
-- A country's upload fields come from `GET /fields?country=` into `DataContext`
-  (`hooks/useUploadFields.ts`): the template, the readers, the manual form, the farm details, the
-  report and the exports read them. The web reads a country's configuration only from
-  `GET /fields`; the default is defined in the API (`DEFAULT_FIELDS`, `modules/layers/fields.py`)
-  and `src/test/fixtures/defaultUploadFields.json` is its generated copy. While the fields are
-  `null`, each reader falls back to the default behaviour (`upload-fields`).
+- A country's report types, each with its own upload fields, come from `GET /reports?country=`
+  into `DataContext` (`hooks/useUploadReports.ts`). Every country has the built-in EUDR report
+  (`builtin: true`, the web keeps no copy of its id), and its admin creates others, 10 in all.
+  The upload step reads the fields of the report chosen for the flow
+  (`hooks/useUploadFields.ts`): the template, the examples, the readers and the manual form.
+  The results read the fields of the report the loaded farms were parsed with
+  (`hooks/useFarmsReport.ts`): the farm details, the PDF and the exports. The web reads a country's configuration only from `GET /reports`;
+  `GET /fields` stays as the EUDR report's view for tabs opened before report types. The default
+  is defined in the API (`DEFAULT_FIELDS`, `modules/layers/fields.py`) and
+  `src/test/fixtures/defaultUploadFields.json` is its generated copy. While the fields are
+  `null`, each reader falls back to the default behaviour (`upload-fields`, `report-types`).
 - **All user-facing text goes through i18next**, with every key in both `locales/es/` and
-  `locales/en/` (`es` is the default). The upload templates are generated in the browser from the selected country's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
+  `locales/en/` (`es` is the default). The upload templates are generated in the browser from the chosen report's fields (`utils/uploadTemplate.ts`); their fixed headers and examples are i18n keys, and the default ones are test fixtures in `src/test/fixtures/upload-templates/`.
   The Excel and GeoJSON upload examples are generated the same way, with the defaults as fixtures
   in `src/test/fixtures/upload-examples/`; only the KML and Shapefile examples stay static in
   `public/files/examples/`.
@@ -165,9 +171,10 @@ metadata are removed.
 
 An upload field's key and type never change; a builtin field is only turned off, and a custom
 field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`
-spec). A category is deleted the same way, only when it has no layers and is not
-`deforestation`, and its tombstone reserves its id. A fixed header or GeoJSON export property
-is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`,
+spec). Deleting a custom field removes it from every report type of the country. A category is
+deleted the same way, only when it has no layers and is not `deforestation`, and its tombstone
+reserves its id; so is a report type, except the built-in `eudr`. A fixed header or GeoJSON
+export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`,
 `GEOJSON_EXPORT_PROPERTIES`), mirrored by `readerHeaderNames.json` and `geoReservedNames.json` in `src/test/fixtures/`.
 
 ### Repo-wide

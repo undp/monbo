@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useParams } from "next/navigation";
 import { DataContext } from "@/context/DataContext";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { getRuntimeConfig } from "@/config/runtime";
@@ -85,6 +86,8 @@ interface Selection {
   countryAlerts: CountryAlert[];
   /** The selected country's upload fields (null: not loaded): what the sheets print. */
   uploadFields: UploadField[] | null;
+  /** The name of the report the farms were validated for, in the page's language. */
+  reportName: string | null;
   /** The ticked farms' result comments: each prints on its sheet in every PDF. */
   comments: ResultComments;
   /** The analysis run the report shows: every PDF of it carries the run. */
@@ -251,10 +254,13 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     availableCategories,
     invalidateAnalysis,
     territorialAnalysisParams: { countryAlerts },
-    uploadFields,
     resultComments,
     analysisRun,
   } = useContext(DataContext);
+  const { report: farmsReport, fields: uploadFields } = useFarmsReport();
+  const reportName = farmsReport
+    ? farmsReport.name[locale === "en" ? "en" : "es"]
+    : null;
 
   const selection = useMemo<Selection | null>(() => {
     const results = territorialAnalysisResults.filter((m) =>
@@ -290,6 +296,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       ]),
       countryAlerts,
       uploadFields,
+      reportName,
       comments, // a comment prints on its farm's sheet
       analysisRun.id, // a PDF prints its run
     ]);
@@ -304,6 +311,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
       results,
       countryAlerts,
       uploadFields,
+      reportName,
       comments,
       run: analysisRun,
       locale,
@@ -318,6 +326,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     availableCategories,
     countryAlerts,
     uploadFields,
+    reportName,
     resultComments,
     analysisRun,
     locale,
@@ -370,6 +379,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         images,
         countryAlerts: s.countryAlerts,
         uploadFields: s.uploadFields,
+        reportName: s.reportName,
         comments: s.comments,
         run: s.run,
       });
@@ -404,6 +414,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         images,
         countryAlerts: s.countryAlerts,
         uploadFields: s.uploadFields,
+        reportName: s.reportName,
         comments: s.comments,
         run: s.run,
       });
@@ -454,6 +465,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         satelliteBackground: includeSatelliteBackground,
         countryAlerts: s.countryAlerts,
         uploadFields: s.uploadFields,
+        reportName: s.reportName,
         comments: s.comments,
         run: s.run,
         summary:

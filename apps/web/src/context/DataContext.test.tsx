@@ -3,15 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getCountries } from "@/api/countries";
 import { getMaps } from "@/api/layerAnalysis";
 import { getLayerCategories } from "@/api/layerCategories";
-import { getUploadFields } from "@/api/uploadFields";
+import { getUploadReports } from "@/api/uploadReports";
 import {
   AVAILABLE_MAPS_POLLING_INTERVAL,
   ON_DEMAND_REFRESH_MIN_GAP,
 } from "@/config/constants";
 import type { MapData } from "@/interfaces/LayerAnalysis";
 import type { UploadField } from "@/interfaces/UploadField";
+import type { UploadReport } from "@/interfaces/UploadReport";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { deferred } from "@/test/deferred";
+import { makeReport } from "@/test/uploadFields";
 import { createTestI18n } from "@/test/i18n";
 import {
   makeAnalysisRun,
@@ -26,7 +28,7 @@ import { readFlowGeneration } from "./DataContext";
 
 vi.mock("@/api/countries", () => ({ getCountries: vi.fn() }));
 vi.mock("@/api/layerCategories", () => ({ getLayerCategories: vi.fn() }));
-vi.mock("@/api/uploadFields", () => ({ getUploadFields: vi.fn() }));
+vi.mock("@/api/uploadReports", () => ({ getUploadReports: vi.fn() }));
 vi.mock("@/api/layerAnalysis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/layerAnalysis")>()),
   getMaps: vi.fn(),
@@ -60,6 +62,9 @@ const fieldsOf = (country: string): UploadField[] => [
   { ...(defaultFields[0] as UploadField), label: { es: country, en: country } },
 ];
 
+/** A country's reports: its fields in the built-in report. */
+const reportsOf = (country: string): UploadReport[] => [makeReport(fieldsOf(country))];
+
 beforeEach(async () => {
   // Translations load with real timers (see createTestI18n).
   await createTestI18n("es");
@@ -70,7 +75,7 @@ beforeEach(async () => {
   });
   vi.mocked(getCountries).mockResolvedValue([{ code: "CR" }, { code: "PE" }]);
   mapsByCountry();
-  vi.mocked(getUploadFields).mockReset().mockResolvedValue(fieldsOf("CR"));
+  vi.mocked(getUploadReports).mockReset().mockResolvedValue(reportsOf("CR"));
   vi.mocked(getLayerCategories).mockImplementation(async (country) =>
     country === "PE" ? [makeCategory(), makeFrontierCategory()] : [makeCategory()]
   );
@@ -169,8 +174,8 @@ describe("DataProvider country prompt", () => {
     const { result } = await renderWithDataProvider();
     expect(result.current.countryPrompt).toBeNull();
 
-    act(() => result.current.setCountryPrompt({ type: "download", file: "template" }));
-    expect(result.current.countryPrompt).toEqual({ type: "download", file: "template" });
+    act(() => result.current.setCountryPrompt({ type: "navigate", path: "/territorial-analysis/upload-data" }));
+    expect(result.current.countryPrompt).toEqual({ type: "navigate", path: "/territorial-analysis/upload-data" });
 
     act(() => result.current.setCountryPrompt(null));
     expect(result.current.countryPrompt).toBeNull();
@@ -608,7 +613,7 @@ describe("DataProvider upload fields", () => {
     const { result } = await renderWithDataProvider();
     await flush();
 
-    expect(getUploadFields).not.toHaveBeenCalled();
+    expect(getUploadReports).not.toHaveBeenCalled();
     expect(result.current.uploadFields).toBeNull();
     expect(result.current.uploadFieldsError).toBe(false);
   });
@@ -616,26 +621,26 @@ describe("DataProvider upload fields", () => {
   it("loads the selected country's fields once", async () => {
     const { result } = await withCountry("CR");
 
-    expect(getUploadFields).toHaveBeenCalledTimes(1);
-    expect(getUploadFields).toHaveBeenCalledWith("CR");
+    expect(getUploadReports).toHaveBeenCalledTimes(1);
+    expect(getUploadReports).toHaveBeenCalledWith("CR");
     expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
     expect(result.current.uploadFieldsError).toBe(false);
   });
 
   it("loads the country restored from the session storage", async () => {
     sessionStorage.setItem(COUNTRY_KEY, "PE");
-    vi.mocked(getUploadFields).mockResolvedValue(fieldsOf("PE"));
+    vi.mocked(getUploadReports).mockResolvedValue(reportsOf("PE"));
     const { result } = await renderWithDataProvider();
     await flush();
 
-    expect(getUploadFields).toHaveBeenCalledWith("PE");
+    expect(getUploadReports).toHaveBeenCalledWith("PE");
     expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
   });
 
   it("clears the fields at once on a country change and ignores the previous country's late response", async () => {
-    const cr = deferred<UploadField[]>();
-    vi.mocked(getUploadFields).mockImplementation((country) =>
-      country === "CR" ? cr.promise : Promise.resolve(fieldsOf(country))
+    const cr = deferred<UploadReport[]>();
+    vi.mocked(getUploadReports).mockImplementation((country) =>
+      country === "CR" ? cr.promise : Promise.resolve(reportsOf(country))
     );
     const { result } = await withCountry("CR");
     expect(result.current.uploadFields).toBeNull();
@@ -645,7 +650,7 @@ describe("DataProvider upload fields", () => {
     await flush();
     expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
 
-    cr.resolve(fieldsOf("CR"));
+    cr.resolve(reportsOf("CR"));
     await flush();
     expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
   });
@@ -653,7 +658,7 @@ describe("DataProvider upload fields", () => {
   it("drops the previous country's fields while the new country's are pending", async () => {
     const { result } = await withCountry("CR");
     expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
-    vi.mocked(getUploadFields).mockReturnValue(deferred<UploadField[]>().promise);
+    vi.mocked(getUploadReports).mockReturnValue(deferred<UploadReport[]>().promise);
 
     act(() => result.current.setSelectedCountry("PE"));
     await flush();
@@ -663,7 +668,7 @@ describe("DataProvider upload fields", () => {
 
   it("flags a failed fetch, keeps the fields null and still loads the layers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(getUploadFields).mockRejectedValue(new Error("boom"));
+    vi.mocked(getUploadReports).mockRejectedValue(new Error("boom"));
     const { result } = await withCountry("CR");
 
     expect(result.current.uploadFields).toBeNull();
@@ -678,7 +683,7 @@ describe("DataProvider upload fields", () => {
     expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
     await flush();
 
-    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(getUploadReports).toHaveBeenCalledTimes(1);
     expect(provider.result.current.uploadFields).toEqual(fieldsOf("CR"));
     expect(provider.result.current.uploadFieldsError).toBe(false);
   });
@@ -691,8 +696,51 @@ describe("DataProvider upload fields", () => {
     act(() => provider.result.current.setSelectedCountry("PE"));
     await flush();
 
-    expect(getUploadFields).toHaveBeenCalledTimes(2);
-    expect(getUploadFields).toHaveBeenLastCalledWith("PE");
+    expect(getUploadReports).toHaveBeenCalledTimes(2);
+    expect(getUploadReports).toHaveBeenLastCalledWith("PE");
+  });
+
+  it("asks again for the reports and falls back to the built-in one when the chosen is gone", async () => {
+    const withOrganico = [
+      ...reportsOf("CR"),
+      makeReport(fieldsOf("CR"), {
+        id: "organico",
+        builtin: false,
+        name: { es: "Orgánico", en: "Organic" },
+      }),
+    ];
+    vi.mocked(getUploadReports).mockResolvedValue(withOrganico);
+    const { result } = await withCountry("CR");
+    act(() => result.current.setSelectedReportId("organico"));
+    expect(result.current.selectedReportId).toBe("organico");
+    const revision = result.current.uploadSourcesRevision;
+    vi.mocked(getUploadReports).mockResolvedValue(reportsOf("CR"));
+
+    let answer: UploadReport[] | null = null;
+    await act(async () => {
+      answer = await result.current.refreshUploadReports();
+    });
+
+    expect(answer).toEqual(reportsOf("CR"));
+    expect(getUploadReports).toHaveBeenCalledTimes(2);
+    expect(result.current.uploadReports).toEqual(reportsOf("CR"));
+    expect(result.current.selectedReportId).toBeNull();
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(result.current.uploadSourcesRevision).toBe(revision + 1);
+  });
+
+  it("keeps the reports when asking for them again fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = await withCountry("CR");
+    vi.mocked(getUploadReports).mockRejectedValue(new Error("boom"));
+
+    let answer: UploadReport[] | null = [];
+    await act(async () => {
+      answer = await result.current.refreshUploadReports();
+    });
+
+    expect(answer).toBeNull();
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
   });
 
   it("does not poll", async () => {
@@ -701,7 +749,7 @@ describe("DataProvider upload fields", () => {
     await poll();
     await poll();
 
-    expect(getUploadFields).toHaveBeenCalledTimes(1);
+    expect(getUploadReports).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the fields when the analysis starts over", async () => {
@@ -709,6 +757,79 @@ describe("DataProvider upload fields", () => {
 
     act(() => result.current.resetAnalysis());
 
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+  });
+});
+
+describe("DataProvider chosen report", () => {
+  const organico = (country: string) =>
+    makeReport(fieldsOf(`${country} organico`), { id: "organico", builtin: false });
+  const withOrganico = (...countries: string[]) =>
+    vi.mocked(getUploadReports).mockImplementation(async (country) =>
+      countries.includes(country)
+        ? [...reportsOf(country), organico(country)]
+        : reportsOf(country)
+    );
+
+  it("defaults to the built-in report", async () => {
+    withOrganico("CR");
+    const { result } = await withCountry("CR");
+
+    expect(result.current.selectedReportId).toBeNull();
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+  });
+
+  it("uses the chosen report's fields and counts the choice as a change of the list", async () => {
+    withOrganico("CR");
+    const { result } = await withCountry("CR");
+    const revision = result.current.uploadSourcesRevision;
+
+    act(() => result.current.setSelectedReportId("organico"));
+
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR organico"));
+    expect(result.current.uploadSourcesRevision).toBe(revision + 1);
+
+    act(() => result.current.setSelectedReportId("organico"));
+    act(() => result.current.setSelectedReportId("eudr"));
+    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
+    expect(result.current.uploadSourcesRevision).toBe(revision + 2);
+  });
+
+  it("keeps the same fields array across renders", async () => {
+    const { result } = await withCountry("CR");
+    const fields = result.current.uploadFields;
+
+    act(() => result.current.setFarmsReportId("eudr"));
+
+    expect(result.current.farmsReportId).toBe("eudr");
+    expect(result.current.uploadFields).toBe(fields);
+  });
+
+  it("falls back to the built-in report when the new country doesn't have the choice", async () => {
+    withOrganico("CR");
+    const { result } = await withCountry("CR");
+    act(() => result.current.setSelectedReportId("organico"));
+
+    act(() => result.current.setSelectedCountry("PE"));
+    await flush();
+
+    expect(result.current.uploadFields).toEqual(fieldsOf("PE"));
+  });
+
+  it("clears the chosen and the farms' report on resetAnalysis", async () => {
+    withOrganico("CR");
+    const { result } = await withCountry("CR");
+    act(() => {
+      result.current.setSelectedReportId("organico");
+      result.current.setFarmsReportId("organico");
+    });
+    expect(result.current.selectedReportId).toBe("organico");
+    expect(result.current.farmsReportId).toBe("organico");
+
+    act(() => result.current.resetAnalysis());
+
+    expect(result.current.selectedReportId).toBeNull();
+    expect(result.current.farmsReportId).toBeNull();
     expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
   });
 });

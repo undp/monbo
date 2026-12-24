@@ -5,6 +5,7 @@ import { DataContext, readFlowGeneration } from "@/context/DataContext";
 import { FarmRow } from "@/interfaces/FarmRow";
 import { useUploadFields } from "@/hooks/useUploadFields";
 import { AS_TEXT } from "@/utils/asText";
+import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import {
   ExcelSource,
   GeoSource,
@@ -175,7 +176,8 @@ export const useUploadSources = (
   // user changes the country in the header, every listed file read for another
   // one is read again, so a file with farms in another country stops being
   // uploadable. The new country's fields arrive later: until then nothing is read
-  // again, and `reading` keeps the list from being sent. A source the user edits meanwhile (an Excel
+  // again, and `reading` keeps the list from being sent. A drawn farm is checked
+  // again against the new fields' mandatory data. A source the user edits meanwhile (an Excel
   // detached, a manual farm saved) keeps its edit: a result only replaces the
   // very version that was read, and an edited file still read for another
   // country is read again on the next run.
@@ -239,9 +241,20 @@ export const useUploadSources = (
     setSources((current) =>
       key
         ? current.map((item) =>
-            item.key === key && item.kind === "manual" ? { ...item, row } : item
+            item.key === key && item.kind === "manual"
+              ? { ...item, row, readWith: fields, problems: NO_ROW_PROBLEMS }
+              : item
           )
-        : [...current, { kind: "manual", key: newSourceKey(), row }]
+        : [
+            ...current,
+            {
+              kind: "manual",
+              key: newSourceKey(),
+              row,
+              readWith: fields,
+              problems: NO_ROW_PROBLEMS,
+            },
+          ]
     );
 
   return {

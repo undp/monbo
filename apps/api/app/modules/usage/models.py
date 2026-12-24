@@ -3,7 +3,8 @@
 An event holds a timestamp, its type, outcome and source, the session, country and
 module, and counts. Never farm data: no IDs, producers, coordinates, geometries, file
 names, request bodies, IP addresses or user agents (spec "Events never carry farm
-data"). `extra="forbid"` keeps it that way.
+data"). The report type's id is allowed: an admin-chosen slug, not farm data.
+`extra="forbid"` keeps it that way.
 """
 
 import json
@@ -14,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models.maps import COUNTRY_CODE_PATTERN
+from app.modules.layers.reports import REPORT_ID_PATTERN
 
 ServerEventType = Literal["upload", "validation", "analysis"]
 BrowserEventType = Literal["report_requested", "report_downloaded"]
@@ -28,6 +30,7 @@ BROWSER_OUTCOMES: tuple[str, ...] = ("ok", "error")
 
 Count = Annotated[int, Field(ge=0)]
 CountryCode = Annotated[str, StringConstraints(pattern=COUNTRY_CODE_PATTERN)]
+ReportId = Annotated[str, StringConstraints(pattern=REPORT_ID_PATTERN)]
 MAX_EVENT_FARMS = 100_000
 
 
@@ -50,6 +53,7 @@ class UsageEvent(BaseModel):
     invalidFarms: Count | None = None
     maps: Count | None = None
     format: ReportFormat | None = None
+    report: ReportId | None = None
 
     @model_validator(mode="after")
     def _source_matches_type(self) -> "UsageEvent":
@@ -89,6 +93,11 @@ class BrowserEventBody(BaseModel):
         default=None,
         description="`pdf` (one PDF) or `zip` (one PDF per farm). Required for "
         "`report_downloaded`, absent otherwise.",
+    )
+    report: ReportId | None = Field(
+        default=None,
+        description="The id of the report type the loaded farms were parsed with, "
+        "when known.",
     )
 
     @model_validator(mode="after")

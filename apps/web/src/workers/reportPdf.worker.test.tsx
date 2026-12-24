@@ -93,6 +93,7 @@ describe("the report worker", () => {
       images: [],
       countryAlerts: ALERTS,
       uploadFields: null,
+      reportName: null,
       comments: {},
       run: RUN,
     };
@@ -106,6 +107,7 @@ describe("the report worker", () => {
       language: "es",
       countryAlerts: ALERTS,
       uploadFields: null,
+      reportName: null,
       comments: {},
       run: RUN,
     });
@@ -124,6 +126,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         countryAlerts: ALERTS,
         uploadFields: null,
+        reportName: null,
         comments: {},
         run: RUN,
         summary: null,
@@ -161,6 +164,7 @@ describe("the report worker", () => {
       images: [],
       countryAlerts: ALERTS,
       uploadFields: null,
+      reportName: null,
       comments: {},
       run: RUN,
     };
@@ -178,6 +182,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         countryAlerts: ALERTS,
         uploadFields: null,
+        reportName: null,
         comments: {},
         run: RUN,
         summary: null,
@@ -214,6 +219,7 @@ describe("the report worker", () => {
       images: [],
       countryAlerts: [],
       uploadFields: null,
+      reportName: null,
       comments: COMMENTS,
       run: RUN,
     };
@@ -231,6 +237,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         countryAlerts: [],
         uploadFields: null,
+        reportName: null,
         comments: COMMENTS,
         run: RUN,
         summary: null,
@@ -267,6 +274,7 @@ describe("the report worker", () => {
       images: [],
       countryAlerts: [],
       uploadFields: null,
+      reportName: null,
       comments: {},
       run: RUN,
     };
@@ -294,6 +302,7 @@ describe("the report worker", () => {
         images: [],
         countryAlerts: [],
         uploadFields: null,
+        reportName: null,
         comments: {},
         run: RUN,
       },
@@ -315,6 +324,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         countryAlerts: [],
         uploadFields: null,
+        reportName: null,
         comments: {},
         run: RUN,
         summary: null,
@@ -352,6 +362,7 @@ describe("the report worker", () => {
         images: [],
         countryAlerts: [],
         uploadFields: FIELDS,
+        reportName: null,
         comments: {},
         run: RUN,
       },
@@ -373,6 +384,7 @@ describe("the report worker", () => {
         satelliteBackground: false,
         countryAlerts: [],
         uploadFields: FIELDS,
+        reportName: null,
         comments: {},
         run: RUN,
         summary: null,
@@ -395,6 +407,71 @@ describe("the report worker", () => {
     for (const n of [0, 1]) expect(documentProps(n).uploadFields).toEqual(FIELDS);
   });
 
+  it("names the farms' report in every PDF of a ZIP, the summary included", async () => {
+    await send({
+      id: 100,
+      job: 12,
+      zip: {
+        op: "start",
+        locale: "es",
+        config: CONFIG,
+        maps: [makeMap()],
+        categories: CATEGORIES,
+        satelliteBackground: false,
+        countryAlerts: [],
+        uploadFields: null,
+        reportName: "Orgánico",
+        comments: {},
+        run: RUN,
+        summary: reportSummary(
+          [makeFarm()],
+          [makeMapResults(1, { F01: 0.5 })],
+          [makeMap()],
+          CATEGORIES
+        ),
+      },
+    });
+    await send({
+      id: 101,
+      job: 12,
+      zip: {
+        op: "add",
+        farm: makeFarm(),
+        results: [makeMapResults(1, { F01: 0.5 })],
+        images: [],
+      },
+    });
+    await send({ id: 102, job: 12, zip: { op: "finish" } });
+
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(2);
+    for (const n of [0, 1]) expect(documentProps(n).reportName).toBe("Orgánico");
+  });
+
+  it("names the request's report in the document and the summary", async () => {
+    const request: ReportPdfRequest = {
+      kind: "perFarm",
+      locale: "es",
+      showLinks: true,
+      config: CONFIG,
+      farms: [makeFarm({ id: "F01" }), makeFarm({ id: "F02" })],
+      results: [makeMapResults(1, { F01: 0.5, F02: 0.1 })],
+      maps: [makeMap()],
+      categories: CATEGORIES,
+      satelliteBackground: false,
+      images: [],
+      countryAlerts: [],
+      uploadFields: null,
+      reportName: "Orgánico",
+      comments: {},
+      run: RUN,
+    };
+
+    await send({ id: 103, request });
+
+    expect(vi.mocked(pdf)).toHaveBeenCalledTimes(3);
+    for (const n of [0, 1, 2]) expect(documentProps(n).reportName).toBe("Orgánico");
+  });
+
   it("translates a country alert with the worker's own namespaces", async () => {
     const request: ReportPdfRequest = {
       kind: "complete",
@@ -409,6 +486,7 @@ describe("the report worker", () => {
       images: [],
       countryAlerts: ALERTS,
       uploadFields: null,
+      reportName: null,
       comments: {},
       run: RUN,
     };
@@ -437,6 +515,7 @@ describe("the summary file of a ZIP", () => {
     images: [],
     countryAlerts: [],
     uploadFields: null,
+    reportName: null,
     comments: {},
     run: RUN,
   });
@@ -457,6 +536,7 @@ describe("the summary file of a ZIP", () => {
         satelliteBackground: false,
         countryAlerts: [],
         uploadFields: null,
+        reportName: null,
         comments: {},
         run: RUN,
         summary,

@@ -15,7 +15,7 @@
     "admin": {
       "layers": "Layers",
       "categories": "Categories",
-      "fields": "Fields",
+      "reports": "Reports",
       "usage": "Usage",
       "navigation": "Admin",
       "session": "Admin session",
@@ -87,6 +87,7 @@
     "moreUploadErrors_one": "And {{count}} more error in the file",
     "moreUploadErrors_other": "And {{count}} more errors in the file"
   },
+  "unknownReportFallback": "The report type «{{report}}» is no longer available. Your files and farms are still loaded and will be checked against «{{fallback}}»; if you prefer another report type, choose it and continue again.",
   "parseRefusals": {
     "invalid_locale": "The farms could not be processed: unsupported language ({{locale}}).",
     "duplicate_ids": "Some farm IDs are repeated: {{ids}}. Each farm needs a different ID.",
@@ -112,6 +113,7 @@
     "field_too_long": "“{{field}}” of farm {{farmId}} is longer than {{max}} characters.",
     "too_many_attributes": "Farm {{farmId}} has {{count}} custom fields; the maximum is {{max}}.",
     "unknown_attribute": "Farm {{farmId}} has a field this country does not use ({{key}}). Download the updated template.",
+    "unknown_report": "The report type «{{report}}» is no longer available in {{country}}. Choose another report type and continue again.",
     "polygon_generation_error": "The polygon of farm {{farmId}} could not be generated. Check its coordinates."
   },
   "parseFileError": {
@@ -206,6 +208,9 @@
     "featureWithoutRow": "There is no row in the Excel for {{feature}}"
   },
   "farmsUpload": {
+    "reportType": {
+      "label": "Report type"
+    },
     "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",
     "intro": "Choose a method. You can combine them: everything adds up in the same list.",
     "dropzoneActive": "Drop the files here",
@@ -235,6 +240,7 @@
     "manualFarm": "Farm added manually",
     "manualFarmWithId": "Farm {{id}} (added manually)",
     "excelWithoutCoordinates": "{{name}} has no coordinates",
+    "manualFieldMissing": "This drawn farm lacks “{{field}}”. Edit it to add it.",
     "excelWithCoordinates_one": "This Excel has coordinates in 1 row. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "excelWithCoordinates_other": "This Excel has coordinates in {{count}} rows. With a geo file, each farm is placed by the file: use the “Geo file + Excel” template, which has no coordinates, or delete the Excel's. If the Excel's coordinates are the right ones, upload it alone in “Excel template”.",
     "geoFileRequestFailed": "An error occurred while reading the geo file",

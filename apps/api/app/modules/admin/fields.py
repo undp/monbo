@@ -1,18 +1,23 @@
 """Upload field administration: list, create, edit, enable/disable, reorder and
-delete a country's fields (`fields.json`).
+delete the fields of one report (`/admin/reports/{report_id}/fields`).
 
-Every route acts on the country of the admin session. Keys are never reused or
-changed, because saved templates and reports refer to them: custom fields may be
-deleted, and a deleted key stays reserved (a tombstone, see `layers/fields.py`).
-Core fields only change position. Writes go through `LayerStore.update_fields`, which
-keeps every other entry of the file as stored and never overwrites a file that can't
-be read or is invalid.
+Every route acts on the country of the admin session. The fields are a country
+catalogue (`fields.json`) that every report shares; `eudr` keeps its flags and order
+in that file, any other report in its own entry of `reports.json`. Keys are never
+reused or changed, because saved templates and reports refer to them: custom fields
+may be deleted, and a deleted key stays reserved (a tombstone, see
+`layers/fields.py`). Core fields only change position. Writes go through
+`LayerStore.update_fields` and `update_reports`, which keep every other entry of
+each file as stored and never overwrite a file that can't be read or is invalid. A
+write of both files writes `fields.json` first, so a failure between them leaves a
+valid state.
 """
 
 import re
 import unicodedata
 from collections import Counter
-from typing import Annotated, Callable
+from dataclasses import dataclass
+from typing import Annotated, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 
@@ -22,12 +27,26 @@ from app.modules.layers.fields import (
     CORE_FIELD_IDS,
     CUSTOM_FIELDS_MAX,
     DEFAULT_FIELDS,
+    EUDR_MINIMUM,
     RESERVED_CUSTOM_KEYS,
     SINGLE_COLUMN_BUILTINS,
     FieldsFile,
     parse_fields,
 )
-from app.modules.layers.store import FieldsInvalid, FieldsUnreadable, LayerStore
+from app.modules.layers.reports import (
+    BUILTIN_REPORT_ID,
+    REPORT_ID_PATTERN,
+    effective_reports,
+    with_field_flags,
+    with_field_order,
+    without_field,
+)
+from app.modules.layers.store import (
+    FieldsInvalid,
+    FieldsUnreadable,
+    LayerStore,
+    ReportsUnreadable,
+)
 from app.modules.maps.helpers import to_public_field
 
 from .auth import Session, logger, require_admin
@@ -44,6 +63,8 @@ from .models import (
 )
 
 router = APIRouter()
+
+ReportId = Annotated[str, Path(pattern=REPORT_ID_PATTERN)]
 
 # Wider than the custom key pattern, so a core id (`productionDate`) reaches the
 # handler and gets the readable 400 instead of a 422.
@@ -351,27 +372,96 @@ def _write(store: LayerStore, mutate: Mutator) -> FieldsFile:
         raise _bad_request(str(error)) from error
 
 
-def _public(file: FieldsFile, key: str) -> UploadField:
-    return to_public_field(_find(file.fields, key))
+def _unreadable_reports(error: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail=f"{error}: it must be fixed on the share before fields can be edited",
+    )
 
 
-def _admin_fields(file: FieldsFile) -> AdminUploadFields:
+def _write_report(store: LayerStore, report_id: str, fields: Callable) -> None:
+    """Replace the field list of the stored report `report_id`; `fields` gets its raw
+    entry and returns the new list."""
+
+    def mutate(raw: list) -> list:
+        return [
+            (
+                {**entry, "fields": fields(entry)}
+                if isinstance(entry, dict)
+                and entry.get("id") == report_id
+                and "deleted" not in entry
+                else entry
+            )
+            for entry in raw
+        ]
+
+    try:
+        store.update_reports(mutate)
+    except ReportsUnreadable as error:
+        raise _unreadable_reports(error) from error
+    except ValueError as error:
+        raise _bad_request(str(error)) from error
+
+
+@dataclass
+class _ReportScope:
+    """What a route acts on: the catalogue, the report's effective fields and, for a
+    stored report, its raw entry."""
+
+    kind: Literal["eudr", "stored"]
+    catalogue: FieldsFile
+    fields: list[dict]
+    entry: dict | None
+
+
+def _scope(store: LayerStore, report_id: str) -> _ReportScope:
+    catalogue = store.read_fields()
+    if report_id == BUILTIN_REPORT_ID:
+        return _ReportScope("eudr", catalogue, catalogue.fields, None)
+    reports = store.read_reports()
+    if not reports.readable:
+        raise _unreadable_reports(ReportsUnreadable("reports.json can't be read"))
+    if not catalogue.readable or catalogue.errors:
+        raise HTTPException(
+            status_code=409,
+            detail="The country's fields file can't be used: it must be fixed on the "
+            "share before fields can be edited",
+        )
+    listed = next(
+        (r for r in effective_reports(reports, catalogue)[0] if r["id"] == report_id),
+        None,
+    )
+    if listed is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    entry = next(r for r in reports.reports if r["id"] == report_id)
+    return _ReportScope("stored", catalogue, listed["fields"], entry)
+
+
+def _public(scope: _ReportScope, key: str) -> UploadField:
+    return to_public_field(_find(scope.fields, key))
+
+
+def _admin_fields(catalogue: FieldsFile, fields: list[dict]) -> AdminUploadFields:
     return AdminUploadFields(
-        fields=[to_public_field(field) for field in file.fields],
-        isDefault=file.is_default,
-        readable=file.readable,
-        errors=file.errors,
+        fields=[to_public_field(field) for field in fields],
+        isDefault=catalogue.is_default,
+        readable=catalogue.readable,
+        errors=catalogue.errors,
     )
 
 
 @router.get("", response_model=AdminUploadFields)
-def list_fields(session: Session = Depends(require_admin)):
+def list_fields(report_id: ReportId, session: Session = Depends(require_admin)):
     """
-    Every field of the session's country in order, enabled or not, like
-    `GET /fields`. `isDefault` is true when the country has no file or its file is
-    invalid or unreadable; `readable` and `errors` report the file's problems.
+    Every field of the report in order, enabled or not, like the report's list in
+    `GET /reports` (`GET /fields` for `eudr`). `isDefault` is true when the country
+    has no catalogue or its file is invalid or unreadable; `readable` and `errors`
+    report the catalogue's problems. 404 for an unknown, deleted or rejected report.
     """
-    return _admin_fields(country_store(session).read_fields())
+    store = country_store(session)
+    with store.locked():
+        scope = _scope(store, report_id)
+        return _admin_fields(scope.catalogue, scope.fields)
 
 
 @router.post(
@@ -380,52 +470,70 @@ def list_fields(session: Session = Depends(require_admin)):
     status_code=201,
     responses={400: {"model": FieldRefusalResponse}},
 )
-def create_field(body: FieldCreate, session: Session = Depends(require_admin)):
+def create_field(
+    report_id: ReportId, body: FieldCreate, session: Session = Depends(require_admin)
+):
     """
-    Create a custom field in the session's country, enabled, not required, in the
-    report and at the end of the list. The API makes its permanent key from the
-    Spanish label ("Certificación RFA" → `certificac`, at most 10 characters), with
-    `_2`, `_3`... when it is reserved, the country already uses it (disabled and
-    deleted fields included) or it equals another field's label, as the reader
-    compares. 400 at the 10th custom field plus one or a repeated label; deleting a
-    field frees a place.
+    Create a custom field in the country's catalogue, from the editor of a report. It
+    is enabled, not required, in the report and last in the list of that report only:
+    in `fields.json` it is disabled unless the report is `eudr`. The API makes its
+    permanent key from the Spanish label ("Certificación RFA" → `certificac`, at most
+    10 characters), with `_2`, `_3`... when it is reserved, the country already uses
+    it (disabled and deleted fields included) or it equals another field's label, as
+    the reader compares. 400 at the 10th custom field plus one or a repeated label;
+    deleting a field frees a place.
     """
     store = country_store(session)
     created: dict = {}
+    with store.locked():
+        scope = _scope(store, report_id)
 
-    def mutate(raw: list[dict]) -> list[dict]:
-        effective = parse_fields(raw).fields
-        if sum(1 for field in effective if field["kind"] == "custom") >= (
-            CUSTOM_FIELDS_MAX
-        ):
-            raise _refusal(
-                "custom_fields_cap",
-                f"A country can have at most {CUSTOM_FIELDS_MAX} custom fields",
-                max=CUSTOM_FIELDS_MAX,
-            )
-        _check_label_free(effective, "", body.label)
-        used = {entry["id"].lower() for entry in raw}
-        for field in effective:
-            used |= {
-                _normalized(field["label"]["es"]),
-                _normalized(field["label"]["en"]),
+        def mutate(raw: list[dict]) -> list[dict]:
+            effective = parse_fields(raw).fields
+            if sum(1 for field in effective if field["kind"] == "custom") >= (
+                CUSTOM_FIELDS_MAX
+            ):
+                raise _refusal(
+                    "custom_fields_cap",
+                    f"A country can have at most {CUSTOM_FIELDS_MAX} custom fields",
+                    max=CUSTOM_FIELDS_MAX,
+                )
+            _check_label_free(effective, "", body.label)
+            used = {entry["id"].lower() for entry in raw}
+            for field in effective:
+                used |= {
+                    _normalized(field["label"]["es"]),
+                    _normalized(field["label"]["en"]),
+                }
+            entry = {
+                "id": new_field_key(body.label.es, used),
+                "type": body.type,
+                "label": body.label.model_dump(),
+                "enabled": scope.kind == "eudr",
+                "required": False,
+                "in_report": True,
             }
-        entry = {
-            "id": new_field_key(body.label.es, used),
-            "type": body.type,
-            "label": body.label.model_dump(),
-            "enabled": True,
-            "required": False,
-            "in_report": True,
-        }
-        if body.example is not None:
-            entry["example"] = body.example.model_dump()
-        created.update(entry)
-        return [*raw, entry]
+            if body.example is not None:
+                entry["example"] = body.example.model_dump()
+            created.update(entry)
+            return [*raw, entry]
 
-    file = _write(store, mutate)
-    logger.info("Admin created field %s in %s", created["id"], session.country)
-    return _public(file, created["id"])
+        _write(store, mutate)
+        if scope.kind == "stored":
+            flags = {"enabled": True, "required": False, "in_report": True}
+            _write_report(
+                store,
+                report_id,
+                lambda entry: with_field_flags(entry, created["id"], flags),
+            )
+        scope = _scope(store, report_id)
+    logger.info(
+        "Admin created field %s in %s, report %s",
+        created["id"],
+        session.country,
+        report_id,
+    )
+    return _public(scope, created["id"])
 
 
 def _check_required_pair(
@@ -446,44 +554,135 @@ def _check_required_pair(
             )
 
 
+def _refuse_minimum(scope: _ReportScope, key: str, relaxes: bool) -> None:
+    if scope.kind == "eudr" and key in EUDR_MINIMUM and relaxes:
+        raise _bad_request(
+            f"'{key}' is part of the EUDR minimum: it stays enabled, required and "
+            "in the report"
+        )
+
+
+def _check_order(current: list[str], order: list[str]) -> None:
+    repeated = sorted(key for key, n in Counter(order).items() if n > 1)
+    missing = [key for key in current if key not in order]
+    unknown = sorted(set(order) - set(current))
+    if repeated or missing or unknown:
+        problems = [
+            f"{name}: {', '.join(keys)}"
+            for name, keys in (
+                ("missing", missing),
+                ("unknown", unknown),
+                ("repeated", repeated),
+            )
+            if keys
+        ]
+        raise _bad_request(
+            "The order must list every field exactly once (" + "; ".join(problems) + ")"
+        )
+
+
 @router.put("", response_model=AdminUploadFields)
-def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_admin)):
+def reorder_fields(
+    report_id: ReportId,
+    body: FieldsOrderInput,
+    session: Session = Depends(require_admin),
+):
     """
-    Store the fields in `order`: the key of every field of the country, core and
-    builtin included, enabled or not, each exactly once; deleted fields are not part
-    of it (their keys are unknown) and keep their place after the others. 400 naming
-    the keys that are missing, unknown or repeated.
+    Store the report's fields in `order`: the key of every field of the country, core
+    and builtin included, enabled or not, each exactly once; deleted fields are not
+    part of it (their keys are unknown) and keep their place after the others. `eudr`
+    stores the order in `fields.json`, any other report in its `reports.json` entry,
+    without changing another report's order. 400 naming the keys that are missing,
+    unknown or repeated.
     """
     store = country_store(session)
+    with store.locked():
+        scope = _scope(store, report_id)
+        if scope.kind == "eudr":
 
-    def mutate(raw: list[dict]) -> list[dict]:
-        current = [entry["id"] for entry in raw if "deleted" not in entry]
-        repeated = sorted(key for key, n in Counter(body.order).items() if n > 1)
-        missing = [key for key in current if key not in body.order]
-        unknown = sorted(set(body.order) - set(current))
-        if repeated or missing or unknown:
-            problems = [
-                f"{name}: {', '.join(keys)}"
-                for name, keys in (
-                    ("missing", missing),
-                    ("unknown", unknown),
-                    ("repeated", repeated),
+            def mutate(raw: list[dict]) -> list[dict]:
+                _check_order(
+                    [entry["id"] for entry in raw if "deleted" not in entry],
+                    body.order,
                 )
-                if keys
-            ]
-            raise _bad_request(
-                "The order must list every field exactly once ("
-                + "; ".join(problems)
-                + ")"
-            )
-        position = {key: index for index, key in enumerate(body.order)}
-        live = [entry for entry in raw if "deleted" not in entry]
-        tombstones = [entry for entry in raw if "deleted" in entry]
-        return [*sorted(live, key=lambda entry: position[entry["id"]]), *tombstones]
+                position = {key: index for index, key in enumerate(body.order)}
+                live = [entry for entry in raw if "deleted" not in entry]
+                tombstones = [entry for entry in raw if "deleted" in entry]
+                return [
+                    *sorted(live, key=lambda entry: position[entry["id"]]),
+                    *tombstones,
+                ]
 
-    file = _write(store, mutate)
-    logger.info("Admin reordered fields in %s", session.country)
-    return _admin_fields(file)
+            _write(store, mutate)
+        else:
+            _check_order([field["id"] for field in scope.fields], body.order)
+            _write_report(
+                store,
+                report_id,
+                lambda entry: with_field_order(entry, body.order, scope.fields),
+            )
+        scope = _scope(store, report_id)
+    logger.info("Admin reordered fields in %s, report %s", session.country, report_id)
+    return _admin_fields(scope.catalogue, scope.fields)
+
+
+@dataclass
+class _FieldChanges:
+    # Label and example: the catalogue's, shared by every report.
+    catalogue: dict
+    drop: tuple
+    # `required` and `in_report`: the report's own.
+    flags: dict
+
+
+def _plan_update(
+    scope: _ReportScope,
+    key: str,
+    body: FieldUpdate,
+    effective: list[dict],
+    catalogue_fields: list[dict],
+) -> _FieldChanges:
+    field = _find(effective, key)
+    _refuse_core(field)
+    relaxes = body.required is False or body.inReport is False
+    _refuse_minimum(scope, key, relaxes)
+    sent = body.model_fields_set
+    flags: dict = {}
+    if body.required is not None:
+        flags["required"] = body.required
+    if body.inReport is not None:
+        flags["in_report"] = body.inReport
+    changes: dict = {}
+    drop: tuple = ()
+    _check_required_pair(effective, key, body.required)
+    if body.label is not None and not _is_stored_label(field, body.label):
+        _check_label_free(catalogue_fields, key, body.label)
+    if field["kind"] == "custom":
+        if body.type is not None and body.type != field["type"]:
+            raise _bad_request(f"The type of '{key}' can't change")
+        if "label" in sent:
+            if body.label is None:
+                raise _bad_request(f"'{key}' is a custom field: it needs a label")
+            changes["label"] = body.label.model_dump()
+        if "example" in sent:
+            if body.example is None:
+                drop = ("example",)
+            else:
+                changes["example"] = body.example.model_dump()
+    else:
+        if body.type is not None:
+            raise _bad_request(f"'{key}' is a builtin field: it has no type")
+        if body.example is not None:
+            raise _bad_request(f"'{key}' is a builtin field: it has no example")
+        if body.label is not None and key not in SINGLE_COLUMN_BUILTINS:
+            raise _bad_request(f"'{key}' has no label to change")
+        if "label" in sent and key in SINGLE_COLUMN_BUILTINS:
+            if body.label is None:
+                _check_label_free(catalogue_fields, key, _default_label(key))
+                drop = ("label",)
+            else:
+                changes["label"] = body.label.model_dump()
+    return _FieldChanges(changes, drop, flags)
 
 
 @router.put(
@@ -492,103 +691,119 @@ def reorder_fields(body: FieldsOrderInput, session: Session = Depends(require_ad
     responses={400: {"model": FieldRefusalResponse}},
 )
 def update_field(
-    key: FieldKey, body: FieldUpdate, session: Session = Depends(require_admin)
+    report_id: ReportId,
+    key: FieldKey,
+    body: FieldUpdate,
+    session: Session = Depends(require_admin),
 ):
     """
-    Update a builtin or custom field's `required` and `inReport`, and its `label` and
-    `example` where it has them. A property the body omits keeps its stored value.
-    A custom field has a label (required, null is 400) and may have an example (null
-    removes it); `region` and `association` may have a label (null restores the
-    default); the four production fields have neither. The type is fixed at creation (400),
-    `enabled` changes only through `PATCH`, and a core field only changes position
-    (400).
+    Update a builtin or custom field's `required` and `inReport` in this report, and
+    its `label` and `example` where it has them, in the catalogue every report
+    shares. A property the body omits keeps its stored value. A custom field has a
+    label (required, null is 400) and may have an example (null removes it);
+    `region` and `association` may have a label (null restores the default); the four
+    production fields have neither. The type is fixed at creation (400), `enabled`
+    changes only through `PATCH`, and a core field only changes position (400). In
+    `eudr`, `productionDate`, `production` and `cropType` can't be made optional or
+    left out of the report (400).
     """
     store = country_store(session)
+    with store.locked():
+        scope = _scope(store, report_id)
+        if scope.kind == "eudr":
 
-    def mutate(raw: list[dict]) -> list[dict]:
-        effective = parse_fields(raw).fields
-        field = _find(effective, key)
-        _refuse_core(field)
-        sent = body.model_fields_set
-        changes: dict = {}
-        if body.required is not None:
-            changes["required"] = body.required
-        if body.inReport is not None:
-            changes["in_report"] = body.inReport
-        drop: tuple = ()
-        _check_required_pair(effective, key, body.required)
-        if body.label is not None and not _is_stored_label(field, body.label):
-            _check_label_free(effective, key, body.label)
-        if field["kind"] == "custom":
-            if body.type is not None and body.type != field["type"]:
-                raise _bad_request(f"The type of '{key}' can't change")
-            if "label" in sent:
-                if body.label is None:
-                    raise _bad_request(f"'{key}' is a custom field: it needs a label")
-                changes["label"] = body.label.model_dump()
-            if "example" in sent:
-                if body.example is None:
-                    drop = ("example",)
-                else:
-                    changes["example"] = body.example.model_dump()
+            def mutate(raw: list[dict]) -> list[dict]:
+                effective = parse_fields(raw).fields
+                plan = _plan_update(scope, key, body, effective, effective)
+                return _replace(raw, key, {**plan.catalogue, **plan.flags}, plan.drop)
+
+            _write(store, mutate)
         else:
-            if body.type is not None:
-                raise _bad_request(f"'{key}' is a builtin field: it has no type")
-            if body.example is not None:
-                raise _bad_request(f"'{key}' is a builtin field: it has no example")
-            if body.label is not None and key not in SINGLE_COLUMN_BUILTINS:
-                raise _bad_request(f"'{key}' has no label to change")
-            if "label" in sent and key in SINGLE_COLUMN_BUILTINS:
-                if body.label is None:
-                    _check_label_free(effective, key, _default_label(key))
-                    drop = ("label",)
-                else:
-                    changes["label"] = body.label.model_dump()
-        return _replace(raw, key, changes, drop)
-
-    file = _write(store, mutate)
-    logger.info("Admin updated field %s in %s", key, session.country)
-    return _public(file, key)
+            plan = _plan_update(scope, key, body, scope.fields, scope.catalogue.fields)
+            if plan.catalogue or plan.drop:
+                _write(
+                    store,
+                    lambda raw: _replace(raw, key, plan.catalogue, plan.drop),
+                )
+            if plan.flags:
+                _write_report(
+                    store,
+                    report_id,
+                    lambda entry: with_field_flags(entry, key, plan.flags),
+                )
+        scope = _scope(store, report_id)
+    logger.info(
+        "Admin updated field %s in %s, report %s", key, session.country, report_id
+    )
+    return _public(scope, key)
 
 
 @router.patch("/{key}", response_model=UploadField)
 def set_field_enabled(
-    key: FieldKey, body: EnabledInput, session: Session = Depends(require_admin)
+    report_id: ReportId,
+    key: FieldKey,
+    body: EnabledInput,
+    session: Session = Depends(require_admin),
 ):
     """
-    Enable or disable a builtin or custom field. A disabled field stays in the list
-    with `required` and `inReport` false. A core field (`documents` included) can't
-    be disabled (400), and `productionDateEnd` can't be enabled while
-    `productionDate` is disabled (400).
+    Enable or disable a builtin or custom field in this report; enabling a field the
+    report doesn't list adds it last. A disabled field stays in the list with
+    `required` and `inReport` false. A core field (`documents` included) can't be
+    disabled (400), `productionDateEnd` can't be enabled while `productionDate` is
+    disabled (400), and in `eudr` neither can the EUDR minimum (`productionDate`,
+    `production` and `cropType`).
     """
     store = country_store(session)
 
-    def mutate(raw: list[dict]) -> list[dict]:
-        effective = parse_fields(raw).fields
+    def check(effective: list[dict], scope: _ReportScope) -> None:
         _refuse_core(_find(effective, key))
+        relaxes = not body.enabled
+        _refuse_minimum(scope, key, relaxes)
         enables_end = key == "productionDateEnd" and body.enabled
         if enables_end and not _find(effective, "productionDate")["enabled"]:
             raise _bad_request(
                 "'productionDateEnd' can't be enabled while 'productionDate' is "
                 "disabled"
             )
-        return _replace(raw, key, {"enabled": body.enabled})
 
-    file = _write(store, mutate)
+    with store.locked():
+        scope = _scope(store, report_id)
+        if scope.kind == "eudr":
+
+            def mutate(raw: list[dict]) -> list[dict]:
+                check(parse_fields(raw).fields, scope)
+                return _replace(raw, key, {"enabled": body.enabled})
+
+            _write(store, mutate)
+        else:
+            check(scope.fields, scope)
+            _write_report(
+                store,
+                report_id,
+                lambda entry: with_field_flags(entry, key, {"enabled": body.enabled}),
+            )
+        scope = _scope(store, report_id)
     logger.info(
-        "Admin set field %s enabled=%s in %s", key, body.enabled, session.country
+        "Admin set field %s enabled=%s in %s, report %s",
+        key,
+        body.enabled,
+        session.country,
+        report_id,
     )
-    return _public(file, key)
+    return _public(scope, key)
 
 
 @router.delete("/{key}", response_model=AdminUploadFields)
-def delete_field(key: FieldKey, session: Session = Depends(require_admin)):
+def delete_field(
+    report_id: ReportId, key: FieldKey, session: Session = Depends(require_admin)
+):
     """
-    Delete a custom field. Its entry becomes a tombstone that keeps the key reserved
-    forever, so no later field gets it; its labels are free again and the deletion
-    frees a place under the 10 custom fields. Returns the country's fields, like a
-    reorder. A core field is 400, a builtin one is 400 too (disable it instead), and
-    a key the country doesn't have, or has already deleted, is 404.
+    Delete a custom field from the country, whichever report's editor asks. Its entry
+    becomes a tombstone that keeps the key reserved forever, so no later field gets
+    it; its labels are free again and the deletion frees a place under the 10 custom
+    fields. It leaves every report that listed it. Returns the report's fields, like
+    a reorder. A core field is 400, a builtin one is 400 too (disable it instead),
+    and a key the country doesn't have, or has already deleted, is 404.
     """
     store = country_store(session)
 
@@ -604,6 +819,23 @@ def delete_field(key: FieldKey, session: Session = Depends(require_admin)):
             for entry in raw
         ]
 
-    file = _write(store, mutate)
-    logger.info("Admin deleted field %s in %s", key, session.country)
-    return _admin_fields(file)
+    with store.locked():
+        _scope(store, report_id)
+        if not store.read_reports().readable:
+            raise _unreadable_reports(ReportsUnreadable("reports.json can't be read"))
+        _write(store, mutate)
+        listed = any(
+            item["id"] == key
+            for report in store.read_reports().reports
+            for item in report["fields"]
+        )
+        if listed:
+            try:
+                store.update_reports(lambda raw: without_field(raw, key))
+            except ReportsUnreadable as error:
+                raise _unreadable_reports(error) from error
+        scope = _scope(store, report_id)
+    logger.info(
+        "Admin deleted field %s in %s, report %s", key, session.country, report_id
+    )
+    return _admin_fields(scope.catalogue, scope.fields)

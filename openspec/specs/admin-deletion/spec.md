@@ -5,7 +5,7 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json`, `categories.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the three files, because it has one.
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
 
 A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
 
@@ -53,11 +53,16 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 - **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`, and it is read by the release before tombstones
 - **THEN** `frontier` is rejected as one invalid entry and is not listed, `wetlands` is listed, and nothing raises
 
+#### Scenario: A report tombstone
+
+- **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true}`
+- **THEN** `GET /reports?country=CO` doesn't list `organico`, and no error names the entry
+
 ### Requirement: Delete and edit actions in the admin
 
-Wherever the admin offers to delete an item (a field, a category or a layer), the row SHALL offer it as a trash icon button, and wherever it offers to edit an item, as a pencil icon button. Each icon button SHALL have an accessible name and a tooltip that say the action and the item's name («Eliminar Certificación RFA», «Editar Certificación RFA»). An off-limits edit or delete SHALL keep showing its reason as visible text, except a published layer's trash in the layers list (`layer-administration`) and an upload field's pencil (`upload-fields`): their tooltip SHALL say the reason instead, and the reason SHALL be the button's accessible description, while its accessible name stays the action and the item's name.
+Wherever the admin offers to delete an item (a field, a category, a layer or a report type), the row SHALL offer it as a trash icon button, and wherever it offers to edit an item, as a pencil icon button. Each icon button SHALL have an accessible name and a tooltip that say the action and the item's name («Eliminar Certificación RFA», «Editar Certificación RFA»). An off-limits edit or delete SHALL keep showing its reason as visible text, except a published layer's trash in the layers list (`layer-administration`) and an upload field's pencil (`upload-fields`): their tooltip SHALL say the reason instead, and the reason SHALL be the button's accessible description, while its accessible name stays the action and the item's name.
 
-The trash icon SHALL open a confirmation modal that names the item, says what deleting it does and that it can't be undone, and offers «Cancelar» and «Eliminar». Only «Eliminar» SHALL call the API. «Cancelar», Escape, the backdrop and the close button SHALL close the modal without calling the API. While the deletion is pending, the modal's buttons SHALL be off-limits and the modal SHALL NOT close. The modal and the icon buttons SHALL be shared by the admin's fields, categories and layers pages.
+The trash icon SHALL open a confirmation modal that names the item, says what deleting it does and that it can't be undone, and offers «Cancelar» and «Eliminar». Only «Eliminar» SHALL call the API. «Cancelar», Escape, the backdrop and the close button SHALL close the modal without calling the API. While the deletion is pending, the modal's buttons SHALL be off-limits and the modal SHALL NOT close. The modal and the icon buttons SHALL be shared by the admin's report editor, report types, categories and layers pages.
 
 #### Scenario: Cancel doesn't delete
 
@@ -71,7 +76,7 @@ The trash icon SHALL open a confirmation modal that names the item, says what de
 
 #### Scenario: Named icon buttons
 
-- **WHEN** a CO admin opens the fields page
+- **WHEN** a CO admin opens the built-in report's editor
 - **THEN** the row of `certificac` has buttons named «Editar Certificación RFA» and «Eliminar Certificación RFA», and no button with the text «Editar»
 
 #### Scenario: An off icon button with its reason in the tooltip

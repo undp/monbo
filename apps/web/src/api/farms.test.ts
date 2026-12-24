@@ -4,11 +4,13 @@ import { generateFarmsData, ParseFarmsRequestError } from "./farms";
 const stubFetch = (response: Response) =>
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
 
-const generate = () =>
-  generateFarmsData([{ id: "F01" }], "es", {
-    country: "CO",
-    module: "polygons-validation",
-  });
+const generate = (report: string | null = null) =>
+  generateFarmsData(
+    [{ id: "F01" }],
+    "es",
+    { country: "CO", module: "polygons-validation" },
+    report
+  );
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,6 +21,18 @@ describe("generateFarmsData", () => {
     stubFetch(Response.json([{ id: "F01" }]));
 
     await expect(generate()).resolves.toEqual([{ id: "F01" }]);
+  });
+
+  it("sends the report next to the locale, and none when it is null", async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => Response.json([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await generate("organico");
+    await generate(null);
+
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls[0]).toMatch(/\?locale=es&report=organico$/);
+    expect(urls[1]).toMatch(/\?locale=es$/);
   });
 
   it("rejects with the coded refusal of a 400", async () => {

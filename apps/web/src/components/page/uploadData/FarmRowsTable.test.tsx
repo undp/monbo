@@ -46,6 +46,8 @@ const manual = (): ManualSource => ({
   kind: "manual",
   key: "manual-1",
   row: row("M01"),
+  readWith: null,
+  problems: NO_ROW_PROBLEMS,
 });
 
 const renderTable = async (
@@ -117,6 +119,8 @@ describe("FarmRowsTable's crop and production columns", () => {
     kind: "manual",
     key: `manual-${farm.id}`,
     row: farm,
+    readWith: null,
+    problems: NO_ROW_PROBLEMS,
   });
   const headers = () =>
     screen.getAllByRole("columnheader").map((header) => header.textContent);

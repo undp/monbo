@@ -1,16 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, it, vi } from "vitest";
-import { DataContext, type DataContextValue } from "@/context/DataContext";
+import { DataContext, readFlowGeneration, type DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { analyzeLayers } from "@/api/layerAnalysis";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
+import { deferred } from "@/test/deferred";
 import { router, setPathname } from "@/test/navigation";
 import { makeFarm, makeMapResults, makeValidationResults } from "@/test/factories";
 import { TerritorialAnalysisUploadDataPageContent } from "./TerritorialAnalysisUploadDataPageContent";
 
+vi.mock("@/context/DataContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/context/DataContext")>();
+  return { ...actual, readFlowGeneration: vi.fn(actual.readFlowGeneration) };
+});
 vi.mock("@/api/farms", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/farms")>()),
   generateFarmsData: vi.fn(),
@@ -94,6 +100,103 @@ describe("TerritorialAnalysisUploadDataPageContent", () => {
     expect(context.setFarmsSourcesRevision).toHaveBeenCalledWith(4);
     expect(router.push).toHaveBeenCalledWith("/territorial-analysis/layers");
     expect(analyzeLayers).not.toHaveBeenCalled();
+  });
+
+  describe("the report the farms are parsed against", () => {
+    const reports = [
+      makeReport(defaultUploadFields),
+      makeReport(defaultUploadFields, {
+        id: "organico",
+        builtin: false,
+        name: { es: "Orgánico", en: "Organic" },
+      }),
+    ];
+
+    it("sends the chosen report and records it once the farms arrive", async () => {
+      vi.mocked(generateFarmsData).mockResolvedValue([makeFarm({ id: "new-1" })]);
+      const context = await renderPage({
+        farmsData: null,
+        uploadReports: reports,
+        selectedReportId: "organico",
+      });
+
+      await pressContinue();
+
+      await waitFor(() => expect(context.setFarmsReportId).toHaveBeenCalledWith("organico"));
+      expect(generateFarmsData).toHaveBeenLastCalledWith(
+        expect.anything(),
+        "es",
+        expect.anything(),
+        "organico"
+      );
+    });
+
+    it("asks for the reports again when the chosen one was retired, and keeps the files", async () => {
+      openSnackbar.mockClear();
+      vi.mocked(generateFarmsData).mockRejectedValue(
+        new ParseFarmsRequestError({
+          code: "unknown_report",
+          message: "Unknown report.",
+          params: { farmId: "F01", report: "organico", country: "CO" },
+        })
+      );
+      const refreshUploadReports = vi.fn().mockResolvedValue([reports[0]]);
+      const context = await renderPage({
+        farmsData: null,
+        uploadReports: reports,
+        selectedReportId: "organico",
+        refreshUploadReports,
+      });
+
+      await pressContinue();
+
+      await waitFor(() =>
+        expect(openSnackbar).toHaveBeenCalledWith({
+          message: expect.stringContaining("«Orgánico» ya no está disponible"),
+          type: "error",
+        })
+      );
+      expect(refreshUploadReports).toHaveBeenCalledTimes(1);
+      const { message } = openSnackbar.mock.calls.at(-1)![0];
+      expect(message).toContain("«EUDR»");
+      expect(message).not.toContain("organico");
+      expect(message).not.toMatch(/recarga/i);
+      expect(context.setUploadSources).not.toHaveBeenCalled();
+      expect(context.setFarmsData).not.toHaveBeenCalled();
+    });
+
+    it("sends no report, and records none, while the reports are unknown", async () => {
+      vi.mocked(generateFarmsData).mockResolvedValue([makeFarm({ id: "new-1" })]);
+      const context = await renderPage({ farmsData: null, uploadReports: null });
+
+      await pressContinue();
+
+      await waitFor(() => expect(context.setFarmsReportId).toHaveBeenCalledWith(null));
+      expect(generateFarmsData).toHaveBeenLastCalledWith(
+        expect.anything(),
+        "es",
+        expect.anything(),
+        null
+      );
+    });
+
+    it("records nothing when the flow started over during the request", async () => {
+      const parsing = deferred<ReturnType<typeof makeFarm>[]>();
+      vi.mocked(generateFarmsData).mockReturnValue(parsing.promise);
+      const context = await renderPage({
+        farmsData: null,
+        uploadReports: reports,
+        selectedReportId: "organico",
+      });
+      await pressContinue();
+
+      vi.mocked(readFlowGeneration).mockReturnValue(readFlowGeneration() + 1);
+      await act(async () => parsing.resolve([makeFarm({ id: "new-1" })]));
+
+      expect(context.setFarmsData).not.toHaveBeenCalled();
+      expect(context.setFarmsReportId).not.toHaveBeenCalled();
+      vi.mocked(readFlowGeneration).mockReset();
+    });
   });
 
   it("asks before dropping the results of the earlier farms, then drops them", async () => {

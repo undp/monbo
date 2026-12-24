@@ -34,7 +34,7 @@ const renderDialog = async (field: UploadField | null, locale: "es" | "en" = "en
             withToken: (call) => call("token"),
           }}
         >
-          <FieldFormDialog field={field} fields={FIELDS} onClose={onClose} onSaved={onSaved} />
+          <FieldFormDialog reportId="organico" field={field} fields={FIELDS} onClose={onClose} onSaved={onSaved} />
         </AdminSessionContext.Provider>
       </I18nextProvider>
     </ThemeProvider>
@@ -58,7 +58,7 @@ describe("FieldFormDialog", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^Text/ }));
     save();
     await waitFor(() =>
-      expect(createAdminField).toHaveBeenCalledWith("token", {
+      expect(createAdminField).toHaveBeenCalledWith("token", "organico", {
         label: { es: "Certificación RFA", en: "RFA certification" },
         type: "text",
       })
@@ -183,7 +183,7 @@ describe("FieldFormDialog", () => {
     type("Example in English", "Yes");
     save();
     await waitFor(() =>
-      expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
+      expect(updateAdminField).toHaveBeenCalledWith("token", "organico", "certificac", {
         label: { es: "Certificación RFA", en: "RFA seal" },
         example: { es: "Sí", en: "Yes" },
       })
@@ -207,7 +207,7 @@ describe("FieldFormDialog", () => {
     type("Name in English", "Department");
     save();
     await waitFor(() =>
-      expect(updateAdminField).toHaveBeenCalledWith("token", "region", {
+      expect(updateAdminField).toHaveBeenCalledWith("token", "organico", "region", {
         label: { es: region.label.es, en: "Department" },
       })
     );
@@ -230,7 +230,7 @@ describe("FieldFormDialog", () => {
     type("Example in English", "");
     save();
     await waitFor(() =>
-      expect(updateAdminField).toHaveBeenCalledWith("token", "certificac", {
+      expect(updateAdminField).toHaveBeenCalledWith("token", "organico", "certificac", {
         label: field.label,
         example: null,
       })

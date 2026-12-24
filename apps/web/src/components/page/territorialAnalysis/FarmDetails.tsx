@@ -7,7 +7,7 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
 import { useLayerReading } from "@/hooks/useLayerRules";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
-import { useUploadFields } from "@/hooks/useUploadFields";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { FarmData } from "@/interfaces/Farm";
 import { configurableFieldRows } from "@/utils/farmFieldRows";
@@ -41,7 +41,7 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({ farm, onClose }) => {
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { id: selectedMapId, alias: selectedMapAlias } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);
-  const { fields } = useUploadFields();
+  const { fields } = useFarmsReport();
   const scale = layer ? resultScale(farm, layer) : null;
   const isPoint = farm.polygon.type === "point";
 

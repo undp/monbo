@@ -8,7 +8,7 @@ TBD - created by archiving change add-upload-fields-registry. Update Purpose aft
 A country's upload fields SHALL be an ordered list in which every field has an `id` and one of three kinds:
 
 - **core**: `id`, `producer`, `coordinates` (the coordinates format, geometry type and coordinates columns), `area` and `documents` (three document name/link pairs). Core fields SHALL always be enabled and always in the report, SHALL keep their default labels, and SHALL have fixed required flags: required for `producer` and `coordinates`, not required for `id`, `area` and `documents`.
-- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and unit), `cropType`, `region` and `association`. Each SHALL have `enabled`, `required` and `in_report`. Only `region` and `association` SHALL have a label of their own; the other builtin fields SHALL keep their default labels.
+- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and unit), `cropType`, `region` and `association`. Each SHALL have `enabled`, `required` and `in_report`. Only `region` and `association` SHALL have a label of their own; the other builtin fields SHALL keep their default labels. In the EUDR report (`fields.json`), `productionDate`, `production` and `cropType` are the EUDR minimum: they SHALL always be enabled, required and in the report, whatever their stored flags, which SHALL be ignored without making the file invalid. In every other report each builtin field SHALL take that report's flags (see `report-types`, "Effective fields of a report").
 - **custom**: a field created by a country's admin, identified by its `key`.
 
 The order of the list SHALL be the order of the template's columns and of the Excel export's columns. In the report and the GeoJSON export, the farm's own data, `region` and `association` keep a fixed place, and the custom fields follow the list's order; the farm details show the configurable fields in the list's order. No field SHALL carry a visible-in-tables flag.
@@ -22,6 +22,16 @@ The order of the list SHALL be the order of the template's columns and of the Ex
 
 - **WHEN** `GET /fields?country=CO` answers
 - **THEN** `productionDate`, `productionDateEnd`, `production` and `cropType` have `kind: "builtin"`, and `documents` has `kind: "core"`, `enabled: true`, `required: false` and `inReport: true`
+
+#### Scenario: Stored flags can't relax the EUDR minimum
+
+- **WHEN** CO's `fields.json` has `{"id": "cropType", "enabled": false}` and `{"id": "production", "required": false, "in_report": false}`
+- **THEN** `GET /fields?country=CO` returns `cropType` and `production` enabled, required and in the report, the file is not reported as invalid, and its stored entries are unchanged
+
+#### Scenario: Another report relaxes them
+
+- **WHEN** CO's `organico` lists `{"id": "cropType", "enabled": true, "required": false}` and doesn't list `production`
+- **THEN** `organico`'s `cropType` is enabled and optional, and its `production` is disabled
 
 ### Requirement: Per-country fields file
 
@@ -168,7 +178,7 @@ The default SHALL be used when the country has no `fields.json`, when its file i
 
 ### Requirement: Public fields route
 
-`GET /fields?country=CC` SHALL return a country's full effective field list in order, core, builtin and custom alike, disabled ones included. Each field SHALL carry:
+`GET /fields?country=CC` SHALL return a country's full effective field list in order, core, builtin and custom alike, disabled ones included. That list SHALL be the fields of the country's EUDR report (see `report-types`, "Built-in EUDR report"), the same list `GET /reports` returns for that report. The route SHALL be kept so that a tab opened before report types keeps working. Each field SHALL carry:
 
 - `id` and `kind`;
 - `label`, with `es` and `en`: the stored label, or the default one when none is stored or the field is core;
@@ -186,29 +196,34 @@ A custom field SHALL also carry `type` and `example` (`null` when it has none). 
 - **WHEN** the OpenAPI document is generated
 - **THEN** `/fields` declares a response of a list of `CoreUploadField | BuiltinUploadField | CustomUploadField` discriminated by `kind`, with every property required
 
+#### Scenario: The EUDR report's fields
+
+- **WHEN** CO has a `reports.json` with the report `organico` and a client calls `GET /fields?country=CO`
+- **THEN** the response equals the `fields` of the report with id `eudr` in `GET /reports?country=CO`, and none of `organico`'s flags
+
 ### Requirement: Web loads the selected country's fields
 
-The web SHALL load the selected country's upload fields from `GET /fields` into the flow state whenever a country is selected, including a country restored on page load. Until the response arrives, and after a failure, the fields SHALL be `null`. A failure SHALL be flagged as an error and SHALL NOT affect the layers or the categories. When the country changes, the previous country's fields SHALL be cleared at once, and a response for a previous country SHALL be ignored. The fields SHALL NOT be fetched again on a language change, SHALL NOT be polled, and SHALL NOT be fetched without a selected country. Starting a new analysis SHALL NOT clear them. The web SHALL NOT get a country's configuration from anywhere else. While the fields are `null`, each capability that reads them states its own fallback: the manual form, the exports and the report fall back to the default configuration's behaviour.
+The web SHALL load the selected country's report types from `GET /reports` into the flow state whenever a country is selected, including a country restored on page load. The selected country's upload fields SHALL be the fields of the report chosen for the flow (see `report-types`, "The web keeps the chosen report"): the built-in report's until the user chooses another. Until the response arrives, and after a failure, the reports and the fields SHALL be `null`. A failure SHALL be flagged as an error and SHALL NOT affect the layers or the categories. When the country changes, the previous country's reports SHALL be cleared at once, and a response for a previous country SHALL be ignored. The reports SHALL NOT be fetched again on a language change, SHALL NOT be polled, and SHALL NOT be fetched without a selected country. Starting a new analysis SHALL NOT clear them. The web SHALL NOT get a country's configuration from anywhere else, and SHALL NOT call `GET /fields`. While the fields are `null`, each capability that reads them states its own fallback: the manual form, the exports and the report fall back to the default configuration's behaviour.
 
 #### Scenario: Country selected
 
 - **WHEN** the user selects CR
-- **THEN** the web requests `GET /fields?country=CR` once, and the flow state holds CR's fields
+- **THEN** the web requests `GET /reports?country=CR` once, and the flow state holds CR's reports and the built-in report's fields
 
 #### Scenario: Country changed while a request is pending
 
-- **WHEN** CR is selected, its fields request is still pending, and the user selects PE
-- **THEN** the fields are `null` until PE's response arrives, and CR's late response is ignored
+- **WHEN** CR is selected, its reports request is still pending, and the user selects PE
+- **THEN** the reports and the fields are `null` until PE's response arrives, and CR's late response is ignored
 
 #### Scenario: Request fails
 
-- **WHEN** `GET /fields` fails for the selected country
-- **THEN** the fields stay `null`, the error flag is set, and the layers still load
+- **WHEN** `GET /reports` fails for the selected country
+- **THEN** the reports and the fields stay `null`, the error flag is set, and the layers still load
 
 #### Scenario: No polling and no refetch on language change
 
 - **WHEN** a polling interval passes, or the user switches the language
-- **THEN** no new fields request is made
+- **THEN** no new reports request is made
 
 ### Requirement: Default configuration matches the web's template constants
 
@@ -225,11 +240,11 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 ### Requirement: List a country's fields for administration
 
-`GET /admin/fields` SHALL return, for the country of the admin's session only, the same effective field list in order as `GET /fields` for that country, disabled fields included, together with `isDefault` (true when the country has no file or its file is invalid or unreadable), `readable` (false when the file can't be read or parsed as a JSON list), `errors` (the file's problems, without the storage path) and `customFieldsMax` (10). The request SHALL NOT accept a country.
+`GET /admin/reports/{report}/fields` SHALL return, for the report `{report}` of the country of the admin's session only, the same effective field list in order as that report has in `GET /reports` (for `eudr`, the list of `GET /fields`), published or not, disabled fields included, together with `isDefault` (true when the country has no `fields.json` or it is invalid or unreadable), `readable` (false when `fields.json` can't be read or parsed as a JSON list), `errors` (the problems of `fields.json`, without the storage path) and `customFieldsMax` (10). The request SHALL NOT accept a country. A report the country doesn't have, has deleted or whose entry was rejected SHALL answer 404.
 
 #### Scenario: No file
 
-- **WHEN** CO has no `fields.json` and a CO admin calls `GET /admin/fields`
+- **WHEN** CO has no `fields.json` and a CO admin calls `GET /admin/reports/eudr/fields`
 - **THEN** the response is 200 with the default configuration, `isDefault: true`, `readable: true` and no errors
 
 #### Scenario: Invalid file reported
@@ -237,13 +252,23 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 - **WHEN** CO's `fields.json` has a custom field with `type: "list"`
 - **THEN** the response has the default configuration, `isDefault: true`, `readable: true`, and an error that names the entry and its type
 
+#### Scenario: Another report's fields
+
+- **WHEN** CO has the unpublished report `organico` with only the core fields and a CO admin calls `GET /admin/reports/organico/fields`
+- **THEN** the response lists every catalogue field, the five core fields enabled and every other one with `enabled: false`
+
+#### Scenario: The old route is gone
+
+- **WHEN** a CO admin calls `GET /admin/fields`
+- **THEN** the API answers 404
+
 ### Requirement: Create a custom field
 
-`POST /admin/fields` SHALL create a custom field in the session's country from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's file, by an enabled, disabled or deleted field, equals, as the reader compares headers, the Spanish or English label of another field, or equals, compared the same way, a name the geo file import reads or a property the GeoJSON export writes on its own (see "Rules shared by the field admin routes"). The new field SHALL be enabled, not required, in the report, and SHALL be added at the end of the list. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, disabled ones included and deleted ones not.
+`POST /admin/reports/{report}/fields` SHALL create a custom field in the session's country's catalogue (`fields.json`), from the editor of the report `{report}`, from `label` (`es` and `en`), `type` (`text`, `number`, `date` or `link`) and an optional `example` (`es` and `en`). The request SHALL NOT accept a key: the API SHALL make it from the Spanish label, in lowercase ASCII letters, digits and underscores, starting with a letter and at most 10 characters ("Certificación RFA" → `certificac`), SHALL use `field` when the label has no letter to start one with, and SHALL add `_2`, `_3` and so on (shortening the base to stay within 10 characters) when the key is reserved, is a core or builtin id in any case, is already used in the country's `fields.json`, by an enabled, disabled or deleted field, equals, as the reader compares headers, the Spanish or English label of another field, or equals, compared the same way, a name the geo file import reads or a property the GeoJSON export writes on its own (see "Rules shared by the field admin routes"). The new field SHALL be enabled, not required and in the report in `{report}`, and SHALL be added at the end of that report's list. In every other report it SHALL be out (disabled): when `{report}` is not `eudr`, its `fields.json` entry SHALL be stored with `enabled: false`, so it is out of the EUDR report. Its key, type, labels and example SHALL be shared by every report of the country. The response SHALL be 201 with the field and its key. The request SHALL be rejected with 400 when the country already has 10 custom fields, counted over its whole catalogue (every report, disabled ones included, deleted ones not).
 
 #### Scenario: Create a certification field
 
-- **WHEN** a CO admin posts `label: {"es": "Certificación RFA", "en": "RFA certification"}` and `type: "text"`
+- **WHEN** a CO admin posts `label: {"es": "Certificación RFA", "en": "RFA certification"}` and `type: "text"` to `/admin/reports/eudr/fields`
 - **THEN** the response is 201 with `id: "certificac"`, `kind: "custom"`, `enabled: true`, `required: false`, `inReport: true`, and `GET /fields?country=CO` lists it last
 
 #### Scenario: Key taken by a disabled field
@@ -281,14 +306,19 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 - **WHEN** CO has 10 custom fields, deletes one, and a CO admin posts a new one
 - **THEN** the response is 201
 
+#### Scenario: Created from another report
+
+- **WHEN** a CO admin posts the label «N° de lote» / "Lot number" and `type: "text"` to `/admin/reports/organico/fields`
+- **THEN** `organico` lists `lote` enabled, last and optional, CO's `fields.json` has `lote` with `enabled: false`, and `GET /fields?country=CO` returns `lote` disabled
+
 ### Requirement: Edit a field
 
-`PUT /admin/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport`, and its `label` and `example` where the field has them, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `productionDate`, `productionDateEnd`, `production` and `cropType` SHALL have neither (a `label` or an `example` is 400). A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` SHALL change only through `PATCH /admin/fields/{key}` with `{"enabled": <bool>}`, which SHALL refuse to enable `productionDateEnd` while `productionDate` is disabled (see "The production end date depends on the production date"). Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country.
+`PUT /admin/reports/{report}/fields/{key}` SHALL update a builtin or custom field's `required` and `inReport` in the report `{report}` only, and its `label` and `example` where the field has them in the country's catalogue, for every report, as a partial update: a property the body omits SHALL keep its stored value, so `required`, `inReport`, `label` and `example` are all optional, and an explicit `null` for `required` or `inReport` SHALL be rejected with 422. A custom field SHALL have a label (`label: null` is 400) and MAY have an example (`example: null` removes it); `region` and `association` MAY have a label (`label: null` restores the default label, and SHALL be rejected with 400 naming the other field when another field already uses that default label in either language); `productionDate`, `productionDateEnd`, `production` and `cropType` SHALL have neither (a `label` or an `example` is 400). A `type` different from the stored one SHALL be rejected with 400, since the type is fixed at creation. `enabled` (whether the field is in the report `{report}`) SHALL change only through `PATCH /admin/reports/{report}/fields/{key}` with `{"enabled": <bool>}`; enabling a field the report doesn't list SHALL add it at the end of the report's list. That route SHALL refuse to enable `productionDateEnd` while `productionDate` is disabled (see "The production end date depends on the production date"). Both SHALL reject a core field with 400 saying that only its position can change, and SHALL answer 404 for a key that is not a field of the session's country or a report it doesn't have. In the EUDR report, `productionDate`, `production` and `cropType` SHALL stay enabled, required and in the report: `PATCH` with `enabled: false`, and `PUT` with `required: false` or `inReport: false`, on one of them in `eudr` SHALL be rejected with 400 saying it is part of the EUDR minimum, and nothing SHALL be written. The same changes SHALL be accepted in any other report.
 
 #### Scenario: Make a custom field required
 
-- **WHEN** CO has the custom field `certificac` and a CO admin puts its labels with `required: true`
-- **THEN** `GET /fields?country=CO` returns `certificac` required, and `GET /fields?country=EC` is unchanged
+- **WHEN** CO has the custom field `certificac` in its EUDR report and `organico`, and a CO admin puts its labels with `required: true` in `eudr`
+- **THEN** `GET /fields?country=CO` returns `certificac` required, `organico`'s `certificac` keeps its own `required`, and `GET /fields?country=EC` is unchanged
 
 #### Scenario: Edit a disabled field's label
 
@@ -312,13 +342,13 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 #### Scenario: Make the crop type optional and keep it out of the report
 
-- **WHEN** a CO admin puts `cropType` with `required: false` and then with `inReport: false`
-- **THEN** `GET /fields?country=CO` returns `cropType` enabled, not required and out of the report, and the stored entry has no `label`
+- **WHEN** CO's `organico` has `cropType` enabled and a CO admin puts `cropType` in `organico` with `required: false` and then with `inReport: false`
+- **THEN** `GET /admin/reports/organico/fields` returns `cropType` enabled, not required and out of the report, and neither `fields.json` nor the stored entry gets a `label`
 
 #### Scenario: Disable the production
 
-- **WHEN** a CO admin patches `production` with `enabled: false`
-- **THEN** `GET /fields?country=CO` returns `production` with `enabled: false`, `required: false` and `inReport: false`
+- **WHEN** a CO admin patches `production` in `organico` with `enabled: false`
+- **THEN** `organico`'s `production` has `enabled: false`, `required: false` and `inReport: false`, and `GET /fields?country=CO` still returns `production` enabled and required
 
 #### Scenario: A label on a production field
 
@@ -340,14 +370,29 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 - **WHEN** EC has a custom field `lote`, CO has none, and a CO admin puts or patches `lote`
 - **THEN** the response is 404 and neither country's file changes
 
+#### Scenario: The EUDR minimum can't be relaxed
+
+- **WHEN** a CO admin patches `cropType` in `eudr` with `enabled: false`, or puts `production` in `eudr` with `required: false`, or `productionDate` in `eudr` with `inReport: false`
+- **THEN** each response is 400 saying the field is part of the EUDR minimum, and `fields.json` is unchanged
+
+#### Scenario: A label edited from another report
+
+- **WHEN** a CO admin puts `region` in `organico` with the label «Departamento» / "Department"
+- **THEN** `region` is labelled «Departamento» in `fields.json` and in every report of CO
+
+#### Scenario: Adding a field to a report
+
+- **WHEN** `organico` doesn't list `region` and a CO admin patches `region` in `organico` with `enabled: true`
+- **THEN** `organico` lists `region` last among its fields, enabled, not required and in the report
+
 ### Requirement: Reorder a country's fields
 
-`PUT /admin/fields` SHALL take `order`, the ids of every field of the session's country, core, builtin and custom, enabled or not, each exactly once, and SHALL store the fields in that order. A deleted field is not a field: its key SHALL NOT be part of `order`, and its tombstone SHALL be kept in the file after the fields. An `order` that misses a field, names an unknown or deleted one or repeats one SHALL be rejected with 400 naming the ids involved. The response SHALL be the same body as `GET /admin/fields`.
+`PUT /admin/reports/{report}/fields` SHALL take `order`, the ids of every field of the report `{report}` of the session's country (every field of the catalogue), core, builtin and custom, enabled or not, each exactly once, and SHALL store that report's fields in that order, without changing the order of any other report. For `eudr` the order SHALL be stored in `fields.json`; for any other report, in its `reports.json` entry, every field listed, the ones out of the report as `{"id": <id>, "enabled": false}`. A deleted field is not a field: its key SHALL NOT be part of `order`, and its tombstone SHALL be kept in `fields.json` after the fields. An `order` that misses a field, names an unknown or deleted one or repeats one SHALL be rejected with 400 naming the ids involved. The response SHALL be the same body as `GET /admin/reports/{report}/fields`.
 
 #### Scenario: Move a core field
 
-- **WHEN** a CO admin puts an order with `cropType` right after `producer`
-- **THEN** `GET /fields?country=CO` returns `cropType` right after `producer` and every other field in the order sent
+- **WHEN** a CO admin puts an order of `eudr` with `cropType` right after `producer`
+- **THEN** `GET /fields?country=CO` returns `cropType` right after `producer` and every other field in the order sent, and `organico`'s order is unchanged
 
 #### Scenario: Stale order
 
@@ -363,6 +408,11 @@ A web test SHALL check the API's default configuration fixture (`src/test/fixtur
 
 - **WHEN** CO deleted `certificac` (in another tab) and a CO admin puts an order that still includes it
 - **THEN** the response is 400 naming `certificac` as unknown, and the order is unchanged
+
+#### Scenario: Each report keeps its own order
+
+- **WHEN** a CO admin puts an order of `organico` with `region` first
+- **THEN** `organico`'s fields start with `region`, and `GET /fields?country=CO` keeps its order
 
 ### Requirement: Rules shared by the field admin routes
 
@@ -447,41 +497,41 @@ Every write SHALL go through the storage module under its lock. It SHALL keep ev
 
 ### Requirement: Fields administration UI
 
-The admin SHALL provide a fields page at `/[locale]/admin/fields`, reachable from the admin sidebar and the header's admin menu as «Campos» / «Fields», that lists every field of the session's country from `GET /admin/fields`, in order, enabled or not, one per row. Each row SHALL show the field's label in the admin's language, what it is, as a chip: «Fijo» / «Fixed» (with a lock) for a core field, «Sugerido» / «Suggested» for a built-in one, «Propio» / «Custom» for one the country created, and a custom field's type and key, and controls to move it up or down, to enable it, to make it required and to put it in the report. The required and report controls SHALL send `PUT /admin/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
+The admin SHALL provide a report editor at `/[locale]/admin/reports/{id}`, opened from the report types page (`report-types`, "Report types administration UI"), that lists every field of the report `{id}` of the session's country from `GET /admin/reports/{id}/fields`, in order, in the report or not, one per row. Its title SHALL be the report's name in the admin's language, from `GET /admin/reports`, and it SHALL offer a way back to «Informes» / «Reports». An id the country doesn't have SHALL show that the report doesn't exist, with the way back. Each row SHALL show the field's label in the admin's language, what it is, as a chip: «Fijo» / «Fixed» (with a lock) for a core field, «Sugerido» / «Suggested» for a built-in one, «Propio» / «Custom» for one the country created, and a custom field's type and key, and controls to move it up or down, to include it in this report («En este informe» / «In this report»), to make it required («Obligatorio» / «Required») and to print it in the PDF («Sale en el PDF» / «In the PDF»). The include control SHALL send `PATCH /admin/reports/{id}/fields/{key}`. The required and PDF controls SHALL send `PUT /admin/reports/{id}/fields/{key}` with only their own flag, and the edit form SHALL send only the labels and example (only the label for `region` and `association`), never the flags or an unchanged default label.
 
 Under the page's note about open tabs, a legend titled «Tipos de campo» / «Field kinds» SHALL list the three kinds and what each allows: «Fijo: siempre está en la plantilla; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región y Asociación pueden cambiar de nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo.» («Fixed: it's always in the template; you can only change its position.», «Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.», «Custom: your country created it; you can edit, disable or delete it.»).
 
-Moving a field SHALL send `PUT /admin/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
+Moving a field SHALL send `PUT /admin/reports/{id}/fields` with the whole order and SHALL show the list the API returns. The first field SHALL NOT offer to move up and the last SHALL NOT offer to move down.
 
-A core field SHALL show as locked. Instead of the enable, required and report switches, its row SHALL say its fixed state as text: «Siempre activo» / «Always enabled», then «Obligatorio» / «Required» or «Opcional» / «Optional», then «En el reporte» / «In report», whether or not the fields file can be written. Its pencil SHALL be off-limits. A disabled field SHALL show, next to its label, a red warning chip «No activo» / «Not active», and its required and report controls SHALL be off-limits. A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's pencil says that the field is fixed and only its position can change, a disabled field's required and report switches say to enable the field first, the pencil of `productionDate`, `productionDateEnd`, `production` and `cropType` says that its name is fixed and it can't be edited, and the enable switch of `productionDateEnd`, while `productionDate` is disabled, says to enable the production date first. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
+A core field SHALL show as locked. Instead of the enable, required and report switches, its row SHALL say its fixed state as text: «Siempre activo» / «Always enabled», then «Obligatorio» / «Required» or «Opcional» / «Optional», then «Sale en el PDF» / «In the PDF», whether or not the fields file can be written. Its pencil SHALL be off-limits. A field out of this report SHALL show, next to its label, a red warning chip «No está en este informe» / «Not in this report», and its required and PDF controls SHALL be off-limits. In the built-in report (`builtin: true`), the rows of `productionDate`, `production` and `cropType` SHALL have their include, required and PDF switches on and off-limits, with the reason «El informe EUDR siempre pide este dato.» / «The EUDR report always asks for this data.». A row SHALL NOT show the reason of an off-limits control as visible text. Instead, each off-limits switch and pencil SHALL say its reason in its tooltip, and the reason SHALL be its accessible description, while its accessible name stays the same: a core field's pencil says that the field is fixed and only its position can change, a field out of the report has its required and PDF switches say to include the field first, the pencil of `productionDate`, `productionDateEnd`, `production` and `cropType` says that its name is fixed and it can't be edited, the include switch of `productionDateEnd`, while `productionDate` is out of the report, says to include the production date first, and in the built-in report the three switches of `productionDate`, `production` and `cropType` say the EUDR reason above. A control that is off-limits only while a write is pending SHALL carry no reason. The page's alert SHALL keep saying, once, why nothing can be changed when the fields file can't be written.
 
-"New field" SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a custom field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `productionDate`, `productionDateEnd`, `production`, `cropType` and core fields SHALL NOT offer to be edited. When the country already has 10 custom fields, disabled ones included, "New field" SHALL be off-limits with that reason, which says «campos propios» / «custom fields».
+"New field" SHALL create the field in the country's catalogue and include it in this report only (in no other report, the built-in one included unless it is this one). It SHALL open a form with the Spanish and English labels, the type (text, number, date or link, each explained) and an optional example in Spanish and English. It SHALL NOT ask for the key: it SHALL say that the API makes it from the Spanish label and that it is permanent, as is the type. Editing SHALL be offered by a pencil icon button (see the `admin-deletion` capability). Editing a custom field SHALL offer its labels and example and show its type and key, not editable; editing `region` or `association` SHALL offer only their labels; `productionDate`, `productionDateEnd`, `production`, `cropType` and core fields SHALL NOT offer to be edited. When the country already has 10 custom fields, counting those of every report, "New field" SHALL be off-limits with that reason, which says «campos propios» / «custom fields».
 
-Each custom field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that the template, the upload, the report and the exports stop asking for and showing it, that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
+Each custom field's row SHALL offer a trash icon button that opens the confirmation modal of the `admin-deletion` capability. The modal SHALL name the field, say that it is deleted from the country, so the template, the upload, the PDF and the exports of every report stop asking for and showing it, name the other report types that include it («También se quita de: Orgánico, Sello verde.» / «It is also removed from: Organic, Green seal.»), when there are any, and say that its key stays reserved and that it can't be undone. Confirming SHALL send `DELETE /admin/reports/{id}/fields/{key}` and SHALL show the list the API returns. Core and built-in fields SHALL NOT offer to be deleted. A 404 (the field was deleted in another tab) SHALL reload the list.
 
-When `GET /admin/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
+When `GET /admin/reports/{id}/fields` reports `readable: false` or errors, the page SHALL show the errors, say that the file must be fixed on the share, and SHALL NOT offer to create, edit, move, enable, disable or delete fields. The page SHALL say, at all times, that changes apply to whoever opens or reloads Monbo, and that a page already open keeps the previous fields until it is reloaded.
 
 Any refusal the UI didn't prevent SHALL be shown with a translated message and the API's reason, except the coded refusals of «Translated field refusals», which are shown with the code's own translated sentence.
 
 #### Scenario: Create a certification field
 
-- **WHEN** a CO admin opens the fields page, chooses "New field", types "Certificación RFA" / "RFA certification", chooses text and saves
-- **THEN** `createAdminField` receives the labels and `type: "text"` without a key, and the page lists `certificac` last, enabled
+- **WHEN** a CO admin opens the editor of the built-in report, chooses "New field", types "Certificación RFA" / "RFA certification", chooses text and saves
+- **THEN** `createAdminField` receives the report's id, the labels and `type: "text"` without a key, and the page lists `certificac` last, in this report
 
 #### Scenario: Switch sends only its flag
 
 - **WHEN** a CO admin turns on the report switch of `region`
-- **THEN** `updateAdminField` receives `{ inReport: true }` and nothing else
+- **THEN** `updateAdminField` receives the report's id, `region` and `{ inReport: true }`, and nothing else
 
 #### Scenario: Core fields locked
 
-- **WHEN** a CO admin opens the fields page
-- **THEN** producer and coordinates show as locked and say «Siempre activo · Obligatorio · En el reporte», the ID, the area and the documents say «Siempre activo · Opcional · En el reporte», none of them has a switch, their pencil can't be used and has «Este campo es fijo: sólo puedes cambiar su posición.» as its tooltip and accessible description, the row doesn't show that text, and they offer to move up and down
+- **WHEN** a CO admin opens the editor of the built-in report
+- **THEN** producer and coordinates show as locked and say «Siempre activo · Obligatorio · Sale en el PDF», the ID, the area and the documents say «Siempre activo · Opcional · Sale en el PDF», none of them has a switch, their pencil can't be used and has «Este campo es fijo: sólo puedes cambiar su posición.» as its tooltip and accessible description, the row doesn't show that text, and they offer to move up and down
 
 #### Scenario: Disabled field
 
-- **WHEN** CO's `association` is disabled
-- **THEN** the row shows the red chip «No activo», its required and report switches are off and off-limits with «Activa el campo para cambiar esto.» as their tooltip and accessible description, and the row doesn't show that text
+- **WHEN** CO's `association` is out of the built-in report
+- **THEN** the row shows the red chip «No está en este informe», its required and PDF switches are off and off-limits with «Incluye el campo en el informe para cambiar esto.» as their tooltip and accessible description, and the row doesn't show that text
 
 #### Scenario: Move a field
 
@@ -490,22 +540,22 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 #### Scenario: Invalid file
 
-- **WHEN** `GET /admin/fields` answers with `errors: ["entry 3 ('lote'): type: ..."]`
+- **WHEN** `GET /admin/reports/eudr/fields` answers with `errors: ["entry 3 ('lote'): type: ..."]`
 - **THEN** the page shows the error and offers no way to create, edit, move, enable, disable or delete fields
 
 #### Scenario: Cap reached
 
 - **WHEN** CO has 10 custom fields, 2 of them disabled
-- **THEN** "New field" can't be used and says «Llegaste al límite de 10 campos propios, contando los desactivados.»
+- **THEN** "New field" can't be used and says «Llegaste al límite de 10 campos propios, contando los de todos los informes.»
 
 #### Scenario: Delete a new field
 
 - **WHEN** a CO admin chooses the trash icon of `certificac` and confirms
-- **THEN** `deleteAdminField` receives `certificac`, the page shows the list the API returns without it, and a message says it was deleted
+- **THEN** `deleteAdminField` receives the report's id and `certificac`, the page shows the list the API returns without it, and a message says it was deleted
 
 #### Scenario: Only new fields can be deleted
 
-- **WHEN** a CO admin opens the fields page
+- **WHEN** a CO admin opens the editor of the built-in report
 - **THEN** only the rows of custom fields have a trash icon
 
 #### Scenario: Deleted in another tab
@@ -515,33 +565,53 @@ Any refusal the UI didn't prevent SHALL be shown with a translated message and t
 
 #### Scenario: Documents can't be edited
 
-- **WHEN** a CO admin opens the fields page
+- **WHEN** a CO admin opens the editor of the built-in report
 - **THEN** the pencil of `documents` is off, its tooltip and accessible description say «Este campo es fijo: sólo puedes cambiar su posición.», its name is still «Editar Documentos», and the row doesn't show that text
 
 #### Scenario: The production fields can't be renamed
 
-- **WHEN** a CO admin opens the fields page
-- **THEN** the rows of crop type, production, production date and production end date have the enable, required and report switches, their pencil is off, its tooltip and accessible description say «Su nombre es fijo: no se puede editar.», its name is still «Editar Tipo de cultivo» for the crop type, and the row doesn't show that text
+- **WHEN** a CO admin opens the editor of the built-in report
+- **THEN** the rows of crop type, production, production date and production end date have the include, required and PDF switches, their pencil is off, its tooltip and accessible description say «Su nombre es fijo: no se puede editar.», its name is still «Editar Tipo de cultivo» for the crop type, and the row doesn't show that text
 
 #### Scenario: The end date waits for the start date
 
-- **WHEN** CO's `productionDate` is disabled
-- **THEN** the `productionDateEnd` row shows the red chip «No activo», and its enable switch is off-limits with «Activa primero la fecha de producción.» as its tooltip and accessible description
+- **WHEN** CO's report `organico` leaves `productionDate` out and a CO admin opens its editor
+- **THEN** the `productionDateEnd` row shows the red chip «No está en este informe», and its include switch is off-limits with «Incluye primero la fecha de producción.» as its tooltip and accessible description
 
 #### Scenario: Turning the crop type off
 
-- **WHEN** a CO admin turns off the enable switch of `cropType`
-- **THEN** `setAdminFieldEnabled` receives `cropType` and `false`, and the row shows the red chip «No activo»
+- **WHEN** a CO admin turns off the include switch of `cropType` in the editor of `organico`
+- **THEN** `setAdminFieldEnabled` receives `organico`, `cropType` and `false`, and the row shows the red chip «No está en este informe»
 
 #### Scenario: Built-in chip
 
-- **WHEN** a CO admin opens the fields page
+- **WHEN** a CO admin opens the editor of the built-in report
 - **THEN** the rows of `region`, `association`, `productionDate`, `productionDateEnd`, `production` and `cropType` show the chip «Sugerido», producer, coordinates and documents show «Fijo» with a lock, `certificac` shows «Propio», and no row shows «Núcleo», «Predefinido», «Nuevo» or «Incluido»
 
 #### Scenario: Legend
 
-- **WHEN** a CO admin opens the fields page in English
+- **WHEN** a CO admin opens the editor of the built-in report in English
 - **THEN** under the note about open tabs, a list «Field kinds» explains «Fixed», «Suggested» and «Custom» in one line each
+
+#### Scenario: The EUDR minimum is locked
+
+- **WHEN** a CO admin opens the editor of the built-in report
+- **THEN** the include, required and PDF switches of `productionDate`, `production` and `cropType` are on and off-limits, with «El informe EUDR siempre pide este dato.» as their tooltip and accessible description, and those of `productionDateEnd`, `region` and `association` can be used
+
+#### Scenario: The same field in another report
+
+- **WHEN** a CO admin opens the editor of `organico`
+- **THEN** the switches of `productionDate`, `production` and `cropType` can be used
+
+#### Scenario: Deleting a field used by other reports
+
+- **WHEN** `certificac` is included in the built-in report and in `organico` («Orgánico»), and a CO admin opens its delete modal from the built-in report's editor
+- **THEN** the modal says «También se quita de: Orgánico.»
+
+#### Scenario: Unknown report
+
+- **WHEN** a CO admin opens `/es/admin/reports/sello`, a report CO doesn't have
+- **THEN** the page says that the report doesn't exist and offers the way back to «Informes»
 
 ### Requirement: Custom values travel in attributes
 
@@ -572,13 +642,13 @@ A missing key, a null value and a blank string SHALL be empty. With no custom va
 
 ### Requirement: The parse route validates each farm against its country's fields
 
-`POST /farms/parse` SHALL validate each farm against the effective fields of the farm's `country`, as `GET /fields` returns them (the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`). It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
+`POST /farms/parse` SHALL validate each farm against the effective fields of the chosen report (`report-types`, "Uploads are validated against the chosen report") in the farm's `country`, as `GET /reports` returns them. Without `report`, that is the EUDR report, as `GET /fields` returns it: the default configuration in the flat layout, for an unregistered or disabled country, and for a missing or invalid `fields.json`. It SHALL answer 400, with a message that names the farm's ID and the field (its key and its label in the request's locale), when:
 
 - a builtin field whose effective `required` is true is empty: `productionDate`, `productionDateEnd`, `cropType`, `region` or `association` null, missing or blank, or `production` with its quantity or its unit null, missing or blank;
 - an enabled `production` has a quantity and no unit (the field named is `production`);
 - an enabled `productionDateEnd` has a value and `productionDate` is empty (the field named is `productionDate`);
 - a custom field whose effective `required` is true is empty;
-- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields nor the key of one it deleted;
+- `attributes` has more than 10 entries, or a key that is neither one of the country's custom fields (in its catalogue, whether or not the chosen report has it) nor the key of one it deleted;
 - a custom value doesn't match its field's type:
   - `number`: a JSON number, or a string the request's locale reads as a number (as the production quantity is read, see "Text numbers follow the request's locale"); it SHALL be finite;
   - `date`: a string in the production-date formats (`yyyy-mm-dd` or `dd/mm/yyyy`) naming a day that exists;
@@ -605,22 +675,22 @@ These checks use the code `field_required` (see "Coded refusals of the parse rou
 
 #### Scenario: Optional production data left out
 
-- **WHEN** CO's `fields.json` has `productionDate`, `production` and `cropType` with `required: false`, and a farm of CO is sent without `productionDate`, `productionQuantity`, `productionQuantityUnit` and `cropType`
+- **WHEN** CO's published `organico` has `productionDate`, `production` and `cropType` enabled with `required: false`, and a farm of CO is sent with `report=organico` and without `productionDate`, `productionQuantity`, `productionQuantityUnit` and `cropType`
 - **THEN** the API answers 200 and the farm's `productionPeriod`, `production`, `productionQuantityUnit` and `cropType` are null
 
 #### Scenario: A quantity without its unit
 
-- **WHEN** CO's `production` is enabled and not required, and a farm `F08` of CO is sent with `productionQuantity` `12` and no `productionQuantityUnit`
+- **WHEN** CO's `organico` has `production` enabled and not required, and a farm `F08` of CO is sent with `report=organico`, `productionQuantity` `12` and no `productionQuantityUnit`
 - **THEN** the API answers 400 with the code `field_required` naming `F08` and `production`
 
 #### Scenario: A unit without a quantity
 
-- **WHEN** CO's `production` is enabled and not required, and a farm of CO is sent with `productionQuantityUnit` `kg` and no `productionQuantity`
+- **WHEN** CO's `organico` has `production` enabled and not required, and a farm of CO is sent with `report=organico`, `productionQuantityUnit` `kg` and no `productionQuantity`
 - **THEN** the API answers 200 and the farm's `production` and `productionQuantityUnit` are null
 
 #### Scenario: An end date without a start date
 
-- **WHEN** CO's `productionDate` is enabled and not required, and a farm `F09` of CO is sent with `productionDateEnd` `2024-06-30` and no `productionDate`
+- **WHEN** CO's `organico` has `productionDate` enabled and not required, and a farm `F09` of CO is sent with `report=organico`, `productionDateEnd` `2024-06-30` and no `productionDate`
 - **THEN** the API answers 400 with the code `field_required` naming `F09` and `productionDate`
 
 #### Scenario: A required custom field is missing
@@ -699,33 +769,38 @@ A disabled builtin or custom field SHALL never make `POST /farms/parse` answer 4
 
 ### Requirement: Delete a custom field
 
-`DELETE /admin/fields/{key}` SHALL delete a custom field of the session's country, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability). The response SHALL be 200 with the same body as `GET /admin/fields`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`productionDate`, `productionDateEnd`, `production`, `cropType`, `region`, `association`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
+`DELETE /admin/reports/{report}/fields/{key}` SHALL delete a custom field of the session's country's catalogue, from the editor of any of its reports, enabled or not, required or not, by replacing its entry in `fields.json` with the tombstone `{"id": "<key>", "deleted": true}` (see the `admin-deletion` capability), and SHALL remove its entry from every report of `reports.json` that lists it: the field leaves every report of the country. The response SHALL be 200 with the same body as `GET /admin/reports/{report}/fields` for `{report}`. A core field SHALL be rejected with 400 saying that only its position can change, and a builtin field (`productionDate`, `productionDateEnd`, `production`, `cropType`, `region`, `association`) with 400 saying it can't be deleted and can be disabled instead. A key that is not a field of the session's country, including a deleted one, SHALL be answered with 404. The request SHALL NOT accept a country. Like every field admin write, it SHALL be rejected with 409 when the file can't be read or is invalid, without changing it.
 
-A deleted field SHALL disappear from `GET /fields`, `GET /admin/fields` and therefore from the template, the reader, the manual form, the farm details, the report and the exports. `PUT` and `PATCH /admin/fields/{key}` SHALL answer 404 for it.
+A deleted field SHALL disappear from `GET /fields`, `GET /reports`, every `GET /admin/reports/{report}/fields` and therefore from the template, the reader, the manual form, the farm details, the report and the exports. `PUT` and `PATCH /admin/reports/{report}/fields/{key}` SHALL answer 404 for it in every report.
 
 #### Scenario: Delete a certification field
 
-- **WHEN** CO has the custom field `certificac` and a CO admin calls `DELETE /admin/fields/certificac`
+- **WHEN** CO has the custom field `certificac` and a CO admin calls `DELETE /admin/reports/eudr/fields/certificac`
 - **THEN** the response is 200 without `certificac` in `fields`, and `GET /fields?country=CO` doesn't list it
 
 #### Scenario: A builtin or core field
 
-- **WHEN** a CO admin calls `DELETE /admin/fields/region`, `DELETE /admin/fields/cropType`, `DELETE /admin/fields/producer` or `DELETE /admin/fields/documents`
+- **WHEN** a CO admin calls `DELETE /admin/reports/eudr/fields/region`, `…/cropType`, `…/producer` or `…/documents`
 - **THEN** the response is 400 and CO's `fields.json` is unchanged
 
 #### Scenario: Another country's field
 
-- **WHEN** EC has the custom field `lote`, CO has none, and a CO admin calls `DELETE /admin/fields/lote`
+- **WHEN** EC has the custom field `lote`, CO has none, and a CO admin calls `DELETE /admin/reports/eudr/fields/lote`
 - **THEN** the response is 404 and EC's `fields.json` is unchanged
 
 #### Scenario: Deleted twice, or edited after deletion
 
-- **WHEN** CO deleted `certificac` and a CO admin calls `DELETE`, `PUT` or `PATCH /admin/fields/certificac`
+- **WHEN** CO deleted `certificac` and a CO admin calls `DELETE`, `PUT` or `PATCH /admin/reports/eudr/fields/certificac` or `/admin/reports/organico/fields/certificac`
 - **THEN** the response is 404
+
+#### Scenario: Deleting a field used by several reports
+
+- **WHEN** CO's `lote` is enabled in `eudr` and in `organico`, and a CO admin deletes it from `organico`'s editor
+- **THEN** `fields.json` has `{"id": "lote", "deleted": true}` at its position, `organico`'s entry no longer lists `lote`, and neither `GET /fields?country=CO` nor `GET /reports?country=CO` lists it in any report
 
 ### Requirement: Coded refusals of the field admin routes
 
-When `POST /admin/fields` or `PUT /admin/fields/{key}` refuses a label, or `POST /admin/fields` refuses a field over the cap of 10, the response SHALL be 400 with `detail` an object `{ "code", "message", "params" }`: `code` names the rule, `message` is the English sentence the route answered before this requirement, and `params` carries what the admin needs to understand it. The codes and their params SHALL be:
+When `POST /admin/reports/{report}/fields` or `PUT /admin/reports/{report}/fields/{key}` refuses a label, or `POST /admin/reports/{report}/fields` refuses a field over the cap of 10, the response SHALL be 400 with `detail` an object `{ "code", "message", "params" }`: `code` names the rule, `message` is the English sentence the route answered before this requirement, and `params` carries what the admin needs to understand it. The codes and their params SHALL be:
 
 - `label_line_break`: no params.
 - `label_fixed_header`: `field` (the key of the field whose fixed template header the label equals) and `name` (that header as the reader spells it).
@@ -860,6 +935,7 @@ Every 400 of `POST /farms/parse` SHALL have `detail` an object `{ "code", "messa
 - `too_many_attributes`: `farmId`, `count`, `max`.
 - `unknown_attribute`: `farmId`, `key`.
 - `polygon_generation_error`: `farmId`.
+- `unknown_report`: `farmId`, `report` (the requested report id), `country` (the farm's country): the country has no published, valid report with that id.
 
 The route SHALL refuse at the first problem, in the same order as before. Besides what it refused before, it SHALL refuse a negative or non-finite area or production quantity with the codes above, and a text number whose first group of thousands starts with `0` as a number in the wrong format (`invalid_area`, `invalid_production_quantity` or `field_invalid_number`), see "Text numbers follow the request's locale". A request whose JSON doesn't match the request model SHALL keep FastAPI's 422.
 
@@ -893,6 +969,11 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 - **WHEN** a farm `F06` is sent with `area` `"-3"`
 - **THEN** the API answers 400 with the code `area_out_of_range` and params `{"farmId": "F06", "value": "-3"}`
 
+#### Scenario: A report the country doesn't publish
+
+- **WHEN** a farm `F01` of CO is sent with `report=organico` and CO's `organico` is unpublished
+- **THEN** the API answers 400 with `detail.code` `unknown_report` and `detail.params` `{"farmId": "F01", "report": "organico", "country": "CO"}`
+
 ### Requirement: Out-of-range area and production quantity are refused
 
 `POST /farms/parse` SHALL refuse, with 400, a farm whose area or production quantity is negative or not finite, whether it was sent as text or as a JSON number: with the code `area_out_of_range` or `production_quantity_out_of_range`, the params `farmId` and `value` (the value as sent, cut to 40 characters), and an English message that says it must be a positive, finite number. An area of 0 SHALL keep meaning the default point area, and a production quantity of 0 SHALL be accepted. A custom `number` field SHALL keep its own rules.
@@ -924,32 +1005,32 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 
 ### Requirement: The production end date depends on the production date
 
-`productionDateEnd` SHALL be effectively disabled whenever `productionDate` is effectively disabled: `GET /fields`, `GET /admin/fields` and `POST /farms/parse` SHALL treat it as `enabled: false`, `required: false` and `inReport: false`, whatever its stored flags, which SHALL be kept in the file. A stored file with `productionDate` disabled and `productionDateEnd` enabled SHALL NOT be invalid. `PATCH /admin/fields/productionDateEnd` with `enabled: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is disabled. Disabling `productionDate` SHALL NOT change the stored entry of `productionDateEnd`, so enabling `productionDate` again brings the end date back as it was stored.
+In every report, `productionDateEnd` SHALL be effectively disabled whenever that report's `productionDate` is effectively disabled: `GET /fields`, `GET /reports`, `GET /admin/reports/{report}/fields` and `POST /farms/parse` SHALL treat it as `enabled: false`, `required: false` and `inReport: false`, whatever its stored flags, which SHALL be kept as stored (`fields.json` for `eudr`, the report's entry otherwise). A stored report with `productionDate` disabled and `productionDateEnd` enabled SHALL NOT be invalid. `PATCH /admin/reports/{report}/fields/productionDateEnd` with `enabled: true` SHALL be rejected with 400, and nothing SHALL change, while that report's `productionDate` is disabled. Disabling `productionDate` SHALL NOT change the stored entry of `productionDateEnd`, so enabling `productionDate` again brings the end date back as it was stored.
 
-`PUT /admin/fields/productionDateEnd` with `required: true` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDate` is not required. Symmetrically, `PUT /admin/fields/productionDate` with `required: false` SHALL be rejected with 400, and the file SHALL NOT change, while `productionDateEnd` is required. The admin page SHALL lock the required switch of the field concerned, with the reason «Haz obligatoria primero la fecha de producción.» / «Make the production date required first.» on the end date's switch, and «Haz opcional primero la fecha de fin de producción.» / «Make the production end date optional first.» on the start date's switch.
+`PUT /admin/reports/{report}/fields/productionDateEnd` with `required: true` SHALL be rejected with 400, and nothing SHALL change, while that report's `productionDate` is not required. Symmetrically, `PUT /admin/reports/{report}/fields/productionDate` with `required: false` SHALL be rejected with 400, and nothing SHALL change, while that report's `productionDateEnd` is required. In the EUDR report `productionDate` is always enabled and required (see "Edit a field"), so these rules only bite in the other reports. The report editor SHALL lock the required switch of the field concerned, with the reason «Haz obligatoria primero la fecha de producción.» / «Make the production date required first.» on the end date's switch, and «Haz opcional primero la fecha de fin de producción.» / «Make the production end date optional first.» on the start date's switch.
 
 #### Scenario: The start date disabled
 
-- **WHEN** CO's `fields.json` has `{"id": "productionDate", "enabled": false}` and `{"id": "productionDateEnd", "enabled": true, "required": true}`
-- **THEN** `GET /fields?country=CO` returns `productionDateEnd` with `enabled: false`, `required: false` and `inReport: false`, and the file is not reported as invalid
+- **WHEN** CO's `organico` lists `{"id": "productionDate", "enabled": false}` and `{"id": "productionDateEnd", "enabled": true, "required": true}`
+- **THEN** `GET /reports?country=CO` returns `organico`'s `productionDateEnd` with `enabled: false`, `required: false` and `inReport: false`, and `organico` is not rejected
 
 #### Scenario: Enabling the end date without the start date
 
-- **WHEN** CO's `productionDate` is disabled, its `productionDateEnd` is stored disabled, and a CO admin patches `productionDateEnd` with `enabled: true`
-- **THEN** the response is 400 and CO's `fields.json` is unchanged
+- **WHEN** CO's `organico` has `productionDate` disabled and `productionDateEnd` stored disabled, and a CO admin patches `productionDateEnd` in `organico` with `enabled: true`
+- **THEN** the response is 400 and CO's `reports.json` is unchanged
 
 #### Scenario: Requiring the end date with an optional start date
 
-- **WHEN** CO's `productionDate` is stored not required, and a CO admin puts `productionDateEnd` with `required: true`
-- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDateEnd` row's required switch is off-limits with «Haz obligatoria primero la fecha de producción.»
+- **WHEN** CO's `organico` has `productionDate` stored not required, and a CO admin puts `productionDateEnd` in `organico` with `required: true`
+- **THEN** the response is 400 and CO's `reports.json` is unchanged, and the `productionDateEnd` row's required switch is off-limits with «Haz obligatoria primero la fecha de producción.»
 
 #### Scenario: Making the start date optional with a required end date
 
-- **WHEN** CO's `productionDateEnd` is stored required, and a CO admin puts `productionDate` with `required: false`
-- **THEN** the response is 400 and CO's `fields.json` is unchanged, and the `productionDate` row's required switch is off-limits with «Haz opcional primero la fecha de fin de producción.»
+- **WHEN** CO's `organico` has `productionDateEnd` stored required, and a CO admin puts `productionDate` in `organico` with `required: false`
+- **THEN** the response is 400 and CO's `reports.json` is unchanged, and the `productionDate` row's required switch is off-limits with «Haz opcional primero la fecha de fin de producción.»
 
 #### Scenario: The start date enabled again
 
-- **WHEN** CO's `productionDateEnd` is stored enabled, a CO admin disables `productionDate` and then enables it again
-- **THEN** `GET /fields?country=CO` returns `productionDateEnd` enabled, as stored
+- **WHEN** CO's `organico` has `productionDateEnd` stored enabled, and a CO admin disables `productionDate` in `organico` and then enables it again
+- **THEN** `GET /admin/reports/organico/fields` returns `productionDateEnd` enabled, as stored
 

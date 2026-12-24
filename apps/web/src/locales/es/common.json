@@ -15,7 +15,7 @@
     "admin": {
       "layers": "Capas",
       "categories": "Categorías",
-      "fields": "Campos",
+      "reports": "Informes",
       "usage": "Uso",
       "navigation": "Administración",
       "session": "Sesión de administración",
@@ -87,6 +87,7 @@
     "moreUploadErrors_one": "Y {{count}} error más en el archivo",
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"
   },
+  "unknownReportFallback": "El tipo de informe «{{report}}» ya no está disponible. Tus archivos y parcelas siguen cargados y se revisarán con «{{fallback}}»; si prefieres otro tipo de informe, elígelo y vuelve a continuar.",
   "parseRefusals": {
     "invalid_locale": "No se pudieron procesar las parcelas: idioma no soportado ({{locale}}).",
     "duplicate_ids": "Hay IDs de parcela repetidos: {{ids}}. Cada parcela necesita un ID distinto.",
@@ -112,6 +113,7 @@
     "field_too_long": "«{{field}}» de la parcela {{farmId}} supera los {{max}} caracteres.",
     "too_many_attributes": "La parcela {{farmId}} tiene {{count}} campos propios; el máximo es {{max}}.",
     "unknown_attribute": "La parcela {{farmId}} tiene un campo que este país no usa ({{key}}). Descarga la plantilla actualizada.",
+    "unknown_report": "El tipo de informe «{{report}}» ya no está disponible en {{country}}. Elige otro tipo de informe y vuelve a continuar.",
     "polygon_generation_error": "No se pudo generar el polígono de la parcela {{farmId}}. Revisa sus coordenadas."
   },
   "parseFileError": {
@@ -206,6 +208,9 @@
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
   "farmsUpload": {
+    "reportType": {
+      "label": "Tipo de informe"
+    },
     "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",
@@ -235,6 +240,7 @@
     "manualFarm": "Parcela agregada manualmente",
     "manualFarmWithId": "Parcela {{id}} (agregada manualmente)",
     "excelWithoutCoordinates": "{{name}} no tiene coordenadas",
+    "manualFieldMissing": "Falta «{{field}}» en esta parcela dibujada. Edítala para completarlo.",
     "excelWithCoordinates_one": "Este Excel tiene coordenadas en 1 fila. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "excelWithCoordinates_other": "Este Excel tiene coordenadas en {{count}} filas. Junto a un archivo geográfico, la ubicación de cada parcela sale del archivo: usa la plantilla de «Archivo geográfico + Excel», que no tiene coordenadas, o borra las del Excel. Si las coordenadas correctas son las del Excel, súbelo solo en «Plantilla Excel».",
     "geoFileRequestFailed": "No se pudo leer el archivo geográfico",

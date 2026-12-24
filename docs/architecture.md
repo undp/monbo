@@ -1,8 +1,8 @@
 # Architecture and infrastructure
 
 How Monbo is deployed, how its pieces talk to each other, how the API reads the
-deforestation rasters, and how each country administers its own layers, categories and
-upload fields. Step-by-step
+deforestation rasters, and how each country administers its own layers, categories,
+upload fields and report types. Step-by-step
 procedures live elsewhere and are linked from each section:
 [suggested_deployment.md](suggested_deployment.md) (deploying),
 [maps.md](maps.md) (managing layers) and [onboarding.md](onboarding.md) (running it
@@ -21,11 +21,12 @@ The server-side state is two sets of files, and neither holds farm data:
 
 - **The per-country configuration**, under `MAPS_ROOT`: the country registry and, for
   each country, its deforestation layers (rasters and metadata), its layer categories
-  (`<CC>/categories.json`) and its upload fields (`<CC>/fields.json`). In Azure that is
-  an Azure Files share; locally it is a folder.
+  (`<CC>/categories.json`), its upload fields (`<CC>/fields.json`) and its report types
+  (`<CC>/reports.json`). In Azure that is an Azure Files share; locally it is a folder.
 - **The anonymous usage events**, one JSON line per step under `USAGE_DIR` (in Azure,
-  `usage/` on the same share). An event carries a per-tab session ID, the country and
-  counts, never farm data, file names or IPs (`docs/maps.md`, "Usage events").
+  `usage/` on the same share). An event carries a per-tab session ID, the country,
+  counts and the report type's id when it is not EUDR, never farm data, file names or
+  IPs (`docs/maps.md`, "Usage events").
 
 ```mermaid
 flowchart LR
@@ -78,9 +79,11 @@ That response also carries
 `monboVersion`, the deployed Monbo version: the same value as `FastAPI(version=...)`
 and `GET /health`, so a release bumps it in the usual places and nothing else. The PDF
 report prints it on its cover and as the PDF's creator. Settings that depend on the
-country are read when a country is selected: its upload fields come from
-`GET /fields?country=CC`, which drives the upload template, the readers, the examples,
-the report and the exports (`docs/maps.md`, "Upload fields").
+country are read when a country is selected: its report types, each with its upload
+fields, come from `GET /reports?country=CC`. The chosen report's fields drive the upload
+template, the readers and the examples, and the fields of the report the farms were
+parsed with drive the farm details, the report and the exports (`docs/maps.md`, "Upload
+fields" and "Report types"). `GET /fields` only serves tabs opened before report types.
 
 ## Azure resources
 
@@ -170,13 +173,15 @@ ingestions at once. Don't scale the API out while the admin is enabled.
 
 The upload step of "Polygon validation" and "Deforestation analysis" shows one card
 per way to add farms (`FarmsUploadStep`). The cards build one list of farms, and the
-user sends it with the step's button. The upload templates are generated in the
-browser from the selected country's upload fields (`utils/uploadTemplate.ts`, see
+user sends it with the step's button. Above the cards, a «Tipo de informe» select
+(`ReportTypeSelect`) offers the country's report types when it publishes more than one.
+The upload templates are generated in the
+browser from the chosen report's upload fields (`utils/uploadTemplate.ts`, see
 "In the template and the Excel reader" in `docs/maps.md`); none is served. So are
 the Excel examples (methods 1 and 3) and the GeoJSON example (method 2)
 (`utils/countryFiles.ts`, see "In the upload examples" in `docs/maps.md`). Only the KML and the
 zipped Shapefile are static, in `public/files/examples/` with the sample reports, and
-card 2 offers the Shapefile only when it uploads under the country's fields. The
+card 2 offers the Shapefile only when it uploads under the chosen report's fields. The
 default templates (the ones before per-country fields) are test fixtures in
 `src/test/fixtures/upload-templates/`: the generated default must equal them in rows 1
 to 3, and the API's regression suite reads the Spanish one. The examples made with
@@ -195,7 +200,7 @@ yields the rows
 
 | Source | How its rows are made |
 |---|---|
-| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell; columns, required columns and custom values follow the country's fields |
+| **Excel template** | `loadExcelFileFarmsData`: coordinates as WKT or GeoJSON in a cell; columns, required columns and custom values follow the chosen report's fields |
 | **Geo file** (GeoJSON, KML, KMZ, zipped Shapefile) | `POST /farms/import` reads it, then `geoFeaturesToFarmRows` reads each feature's attributes by the country's upload fields (`geoAttributeColumns` in `utils/geoAttributes.ts`): the producer, area, documents and enabled production fields by fixed names (`geoAttributeMappings`: EUDR, Monbo's own GeoJSON download, short Shapefile names, the template's headers), the enabled region and association, and each enabled custom field by its key or labels, into `attributes` (see "In the geo file reader" in `docs/maps.md`) |
 | **Geo file + Excel** | The Excel, joined to the features by ID (`joinRowsWithGeoFeatures`); an Excel with coordinates is rejected, so a farm is never placed twice; a KML placemark's name is its ID when it has none |
 | **Manual farm** | Drawn in `ManualFarmModal` on Google Maps, with our own drawing tool (Google's Drawing Library is gone), and its fields filled in. It can have several parts but no holes: the toolbar offers "Agregar parte" and "Borrar parte", never a hole, because a farm with holes is a geometry error (`polygon_with_holes`) left out of the analysis. The ring being drawn is always a new part. `utils/drawing.ts` checks every edit against the API's rules (no ring touches another, parts apart) and orients the rings as it closes them. Its model still carries holes (`Part.holes`), because the listed farms it shows as references can bring them. The form's fields are the country's upload fields, custom ones into `attributes` (see "In the manual farm form" in `docs/maps.md`) |
@@ -262,7 +267,7 @@ farm on the template's example row 3) in the warning colour. "Ver errores (N)" o
 and closes the file's errors panel (`UploadErrorsPanel`) inside the block: one line
 per problem, up to 100 (`MAX_PANEL_LINES`), then "Y N problemas más". A missing column
 reads "Falta la columna obligatoria «X»." followed by a "Descargar plantilla" link that
-downloads the selected country's generated template, in the header and in the panel.
+downloads the chosen report's generated template, in the header and in the panel.
 Adding a file with errors (or attaching an Excel that leaves the source with errors)
 opens one notice, "N errores en <archivo>", which closes by itself after 6 seconds
 (the `autoClose` option of `openSnackbar`); a file without errors, a geo file whose
@@ -315,9 +320,10 @@ blue mark with its accuracy circle, which lets clicks through:
   still moves the map; an answer to an earlier press is ignored.
 
 **Production dates.** A farm has a production date and, only for a range, an end
-date, when its country has them enabled (both are configurable upload fields: the
-start is required by default, the end optional, and the end is off whenever the start
-is; see "Upload fields" in `docs/maps.md`). The end date is the templates' optional "Fecha fin producción" / "Production end date" column,
+date, when the chosen report type has them enabled (both are configurable upload
+fields: the start is always required in the EUDR report and configurable in the others,
+the end optional by default, and the end is off whenever the start is; see "Upload
+fields" in `docs/maps.md`). The end date is the templates' optional "Fecha fin producción" / "Production end date" column,
 right after "Fecha producción" (the reader knows no other Spanish name for it); `productionDateEnd` · `FECHA_FIN` in a geo file; the
 manual form's optional end field. Every source reads both into a `yyyy-MM-dd` day
 with one reader, `readProductionDay` in `utils/productionDate.ts`:
@@ -443,6 +449,7 @@ An echoed value is cut to 40 characters.
 | `field_too_long` | a value is over its cap (500 characters of text, 2048 for any string) | `farmId`, `key`, `field`, `max` |
 | `too_many_attributes` | `attributes` has more than 10 entries | `farmId`, `count`, `max` |
 | `unknown_attribute` | a key that is not, and never was, one of the country's custom fields | `farmId`, `key` |
+| `unknown_report` | the farm's country has no published, valid report type with the requested `report` id (unknown, unpublished, deleted, or any report other than EUDR while `fields.json` is broken) | `farmId`, `report`, `country` |
 | `polygon_generation_error` | the farm's polygon or circle could not be built | `farmId` |
 
 ```json
@@ -600,12 +607,12 @@ through `GET /download-geojson`:
   shows a warning with its size, telling the user to split the farms across several
   statements. The check is per file: several smaller files attached to one DDS don't
   trigger it.
-- **The country's upload fields add properties, never change these.** The production
+- **The upload fields of the farms' report type add properties, never change these.** The production
   properties (`productionDate`, `productionDateEnd`, `production`,
   `productionQuantityUnit`, `cropType`), `region` and `association` are written only
   when their field is in the report (the production ones also only when the farm has
   the value), and each custom field in the report is one more property under its key;
-  the Excel downloads carry every enabled field in the country's template columns. See
+  the Excel downloads carry every enabled field in that report's template columns. See
   "In the exports" in `docs/maps.md`.
 
 **Justifications in the downloads.** The justification a user writes on a polygon's
@@ -743,9 +750,10 @@ sequenceDiagram
 The registry and each index are parsed once and **cached while the file's
 modification time and size don't change**, so most requests don't open them. An
 unreadable registry keeps the last valid copy, so a bad edit doesn't take the app
-down. Each country's `categories.json` and `fields.json` are cached the same way,
-except that a broken `fields.json` gives the default upload fields rather than the last
-valid copy (`docs/maps.md`, "Upload fields"). The metadata files are not cached:
+down. Each country's `categories.json`, `fields.json` and `reports.json` are cached the
+same way, except that a broken `fields.json` gives the default upload fields rather than
+the last valid copy, and a broken `reports.json` gives only the EUDR report
+(`docs/maps.md`, "Upload fields" and "Report types"). The metadata files are not cached:
 `GET /maps` reads the attributes and considerations of each layer it lists.
 
 **Whether each layer's raster exists is not cached.** Both listings decide what to
@@ -876,7 +884,7 @@ published until its first raster (v1) is uploaded.
 
 ## How the per-country admin works
 
-Each country administers its own layers, layer categories and upload fields at
+Each country administers its own layers, layer categories, report types and upload fields at
 `https://<frontend>/admin`, with its own passkey. There are no user accounts: one
 passkey per country, shared by that country's admins.
 
@@ -951,7 +959,7 @@ In the frontend:
   again with `GET /admin/session` when the page loads;
 - any 401 goes back to the login;
 - a sidebar on every signed-in page shows the administered country, the sections
-  (Layers, Categories, Fields, Usage) and "Log out"; below 900 px they move into the
+  (Layers, Categories, Reports, Usage) and "Log out"; below 900 px they move into the
   header's menu. On every admin page, the login included, the header itself shows only
   "Back to home", "Methodology" and the language. "Back to home" opens the start page
   without ending the session.
@@ -975,13 +983,22 @@ Every admin route works on **the session's country only**:
   has no layers and is not `deforestation`: its entry becomes a tombstone that keeps
   its id reserved forever (`docs/maps.md`, "Managing categories in the admin" and
   "Deleting a category").
-- **Upload fields:** listing, creating, editing, enabling or disabling, reordering
-  and deleting (`/admin/fields`), in `<CC>/fields.json`. A field's key and type never
+- **Report types:** listing, creating, renaming, publishing or unpublishing and
+  deleting (`/admin/reports`), in `<CC>/reports.json`, up to 10 with the built-in EUDR
+  report, which is always published and can't be deleted. A deleted report's entry
+  becomes a tombstone that keeps its id reserved forever (`docs/maps.md`, "Managing
+  report types in the admin").
+- **Upload fields:** listing, creating, editing, including or leaving out of a report,
+  reordering and deleting, per report (`/admin/reports/{report}/fields`; there is no
+  `/admin/fields` any more). The EUDR report's fields are `<CC>/fields.json`, which is
+  also the catalogue every report draws from (custom fields and the labels of region
+  and association); each other report keeps its own flags and order in its
+  `reports.json` entry. A field's key and type never
   change, a core field (producer, ID, coordinates, area, documents) only moves, a
   builtin field (the production date, end date, production, crop type, region and
   association) is only disabled, and a custom
   field can be deleted: its entry becomes a tombstone that keeps its key reserved
-  forever. A file that is broken is never overwritten (`docs/maps.md`, "Managing
+  forever, and it leaves every report. A file that is broken is never overwritten (`docs/maps.md`, "Managing
   fields in the admin" and "Deleting a field").
 - **Rasters:** uploads go to that country's folder.
 - **Other countries:** an id or a job of another country answers 404, as if it
@@ -996,7 +1013,8 @@ filter; see `docs/maps.md`, "Usage events".
 tombstone, `{"id": <id>, "deleted": true}`, and the id stays reserved: keys and ids
 are what saved templates, exports and reports refer to, and a key is generated from a
 label, so reusing it would make old data read as a new item. Upload fields
-(`fields.json`), categories (`categories.json`) and layers (`index.json`) follow it:
+(`fields.json`), categories (`categories.json`), report types (`reports.json`) and
+layers (`index.json`) follow it:
 
 - the storage module's validated read is the only code that knows tombstones: it
   leaves them out of every public route, admin listing, lookup by id and limit (for
@@ -1017,11 +1035,11 @@ label, so reusing it would make old data read as a new item. Upload fields
 
 The `admin-deletion` spec states the convention. In the admin, deletion is a trash
 icon that opens a confirmation (`ConfirmDeleteModal`), and editing a pencil icon
-(`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the fields,
-categories and layers pages, which all delete. An off icon says why, or what to
+(`AdminIconButtons.tsx`), both in `components/page/admin/` and shared by the report
+editor, the report types, categories and layers pages, which all delete. An off icon says why, or what to
 do, as visible text, except a published layer's trash and an upload field's pencil,
 which say why in their tooltip and as their accessible description (the `disabledReason` of
-`AdminIconButtons.tsx`). The fields page goes further: no row shows a lock reason as
+`AdminIconButtons.tsx`). The report editor goes further: no row shows a lock reason as
 text, and its locked switches carry the reason the same way. A core field has no
 switches: its row says its fixed state as text (see "Managing fields in the admin" in
 `docs/maps.md`).
@@ -1071,9 +1089,10 @@ The rules and what each check means are in [maps.md](maps.md#raster-requirements
    GFW and TMF rasters only cover Ecuador, Colombia and Costa Rica).
 3. Once a layer is published, Peru appears on the landing page.
 
-Until Peru's admin saves its upload fields (the **Fields** page), Peru has no
-`fields.json` and uses the default configuration: the same template, required data and
-report fields as before per-country fields. No code change or redeploy is needed.
+Until Peru's admin saves its upload fields (a report's editor, from the **Reports**
+page), Peru has no `fields.json` and its EUDR report uses the default configuration: the
+same template, required data and report fields as before per-country fields. Until the
+admin creates another report type, Peru has no `reports.json` and only the EUDR report. No code change or redeploy is needed.
 
 ## Local development
 

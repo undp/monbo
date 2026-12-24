@@ -365,6 +365,112 @@
         "title": "AdminLayer",
         "type": "object"
       },
+      "AdminReport": {
+        "description": "A report type as the admin sees it, published or not, with its effective\nfields as `GET /reports` returns them.",
+        "properties": {
+          "builtin": {
+            "description": "The EUDR report every country has",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "description": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "id",
+          "builtin",
+          "enabled",
+          "name",
+          "description",
+          "fields"
+        ],
+        "title": "AdminReport",
+        "type": "object"
+      },
+      "AdminReports": {
+        "description": "A country's report types and the problems of its files.",
+        "properties": {
+          "catalogueErrors": {
+            "description": "Problems of `fields.json`: the stored reports then list no fields",
+            "items": {
+              "type": "string"
+            },
+            "title": "Catalogueerrors",
+            "type": "array"
+          },
+          "errors": {
+            "description": "Problems of `reports.json`, rejected reports included",
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "readable": {
+            "description": "`reports.json` can be read",
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/AdminReport"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "reportsMax": {
+            "default": 10,
+            "title": "Reportsmax",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reports",
+          "readable",
+          "errors",
+          "catalogueErrors",
+          "reportsMax"
+        ],
+        "title": "AdminReports",
+        "type": "object"
+      },
       "AdminUploadFields": {
         "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
         "properties": {
@@ -766,6 +872,19 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,49}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the report type the loaded farms were parsed with, when known.",
+            "title": "Report"
           },
           "session": {
             "anyOf": [
@@ -1797,7 +1916,7 @@
       },
       "FieldCreate": {
         "additionalProperties": false,
-        "description": "Body of `POST /admin/fields`: no key. The API makes it from the Spanish label,\nunique in the country and never reused, and returns it.",
+        "description": "Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from\nthe Spanish label, unique in the country and never reused, and returns it.",
         "properties": {
           "example": {
             "anyOf": [
@@ -1942,7 +2061,7 @@
       },
       "FieldUpdate": {
         "additionalProperties": false,
-        "description": "Body of `PUT /admin/fields/{key}`, a partial update: a property the body\nleaves out keeps its stored value. `enabled` changes only through `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
+        "description": "Body of `PUT /admin/reports/{report_id}/fields/{key}`, a partial update: a\nproperty the body leaves out keeps its stored value. `enabled` changes only\nthrough `PATCH`.\n`type` is accepted only to refuse a change with 400: it is fixed at creation.",
         "properties": {
           "example": {
             "anyOf": [
@@ -2013,7 +2132,7 @@
       },
       "FieldsOrderInput": {
         "additionalProperties": false,
-        "description": "Body of `PUT /admin/fields`: the key of every field, each exactly once.",
+        "description": "Body of `PUT /admin/reports/{report_id}/fields`: the key of every field, each\nexactly once.",
         "properties": {
           "order": {
             "items": {
@@ -3208,6 +3327,7 @@
               "field_too_long",
               "too_many_attributes",
               "unknown_attribute",
+              "unknown_report",
               "polygon_generation_error"
             ],
             "title": "Code",
@@ -3633,6 +3753,155 @@
         "title": "RasterReport",
         "type": "object"
       },
+      "ReportCreate": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/reports`: no `id`. The API makes it from the Spanish\nname, unique in the country and never reused, and returns it.",
+        "properties": {
+          "description": {
+            "$ref": "#/components/schemas/ReportDescription"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ReportName"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "ReportCreate",
+        "type": "object"
+      },
+      "ReportDescription": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 1000,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 1000,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "ReportDescription",
+        "type": "object"
+      },
+      "ReportName": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          },
+          "es": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Es",
+            "type": "string"
+          }
+        },
+        "required": [
+          "es",
+          "en"
+        ],
+        "title": "ReportName",
+        "type": "object"
+      },
+      "ReportRefusal": {
+        "description": "A refusal of the report routes. The web translates it by `code` (with\n`params`); `message` is the English fallback. `report` is the id of the other\nreport involved and `max` the cap.",
+        "properties": {
+          "code": {
+            "enum": [
+              "reports_cap",
+              "report_name_used"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "ReportRefusal",
+        "type": "object"
+      },
+      "ReportRefusalResponse": {
+        "description": "Body of a refused report save: a coded refusal, or the reason as a string.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ReportRefusalResponse",
+        "type": "object"
+      },
+      "ReportUpdate": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /admin/reports/{id}`: what it leaves out keeps its value.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDescription"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ReportUpdate",
+        "type": "object"
+      },
       "ReportsUsage": {
         "properties": {
           "downloadErrors": {
@@ -3803,6 +4072,59 @@
           "updateFrequency"
         ],
         "title": "StoredAttributes",
+        "type": "object"
+      },
+      "UploadReport": {
+        "properties": {
+          "builtin": {
+            "description": "The EUDR report every country has",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "description": {
+            "$ref": "#/components/schemas/LocalizedText"
+          },
+          "fields": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "builtin": "#/components/schemas/BuiltinUploadField",
+                  "core": "#/components/schemas/CoreUploadField",
+                  "custom": "#/components/schemas/CustomUploadField"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CoreUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/BuiltinUploadField"
+                },
+                {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedText"
+          }
+        },
+        "required": [
+          "id",
+          "builtin",
+          "name",
+          "description",
+          "fields"
+        ],
+        "title": "UploadReport",
         "type": "object"
       },
       "UploadUsage": {
@@ -4354,344 +4676,6 @@
         ]
       }
     },
-    "/admin/fields": {
-      "get": {
-        "description": "Every field of the session's country in order, enabled or not, like\n`GET /fields`. `isDefault` is true when the country has no file or its file is\ninvalid or unreadable; `readable` and `errors` report the file's problems.",
-        "operationId": "list_fields_admin_fields_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUploadFields"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Fields",
-        "tags": [
-          "Admin Module"
-        ]
-      },
-      "post": {
-        "description": "Create a custom field in the session's country, enabled, not required, in the\nreport and at the end of the list. The API makes its permanent key from the\nSpanish label (\"Certificación RFA\" → `certificac`, at most 10 characters), with\n`_2`, `_3`... when it is reserved, the country already uses it (disabled and\ndeleted fields included) or it equals another field's label, as the reader\ncompares. 400 at the 10th custom field plus one or a repeated label; deleting a\nfield frees a place.",
-        "operationId": "create_field_admin_fields_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FieldCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomUploadField"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FieldRefusalResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Field",
-        "tags": [
-          "Admin Module"
-        ]
-      },
-      "put": {
-        "description": "Store the fields in `order`: the key of every field of the country, core and\nbuiltin included, enabled or not, each exactly once; deleted fields are not part\nof it (their keys are unknown) and keep their place after the others. 400 naming\nthe keys that are missing, unknown or repeated.",
-        "operationId": "reorder_fields_admin_fields_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FieldsOrderInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUploadFields"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Reorder Fields",
-        "tags": [
-          "Admin Module"
-        ]
-      }
-    },
-    "/admin/fields/{key}": {
-      "delete": {
-        "description": "Delete a custom field. Its entry becomes a tombstone that keeps the key reserved\nforever, so no later field gets it; its labels are free again and the deletion\nfrees a place under the 10 custom fields. Returns the country's fields, like a\nreorder. A core field is 400, a builtin one is 400 too (disable it instead), and\na key the country doesn't have, or has already deleted, is 404.",
-        "operationId": "delete_field_admin_fields__key__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminUploadFields"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Field",
-        "tags": [
-          "Admin Module"
-        ]
-      },
-      "patch": {
-        "description": "Enable or disable a builtin or custom field. A disabled field stays in the list\nwith `required` and `inReport` false. A core field (`documents` included) can't\nbe disabled (400), and `productionDateEnd` can't be enabled while\n`productionDate` is disabled (400).",
-        "operationId": "set_field_enabled_admin_fields__key__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnabledInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "discriminator": {
-                    "mapping": {
-                      "builtin": "#/components/schemas/BuiltinUploadField",
-                      "core": "#/components/schemas/CoreUploadField",
-                      "custom": "#/components/schemas/CustomUploadField"
-                    },
-                    "propertyName": "kind"
-                  },
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/CoreUploadField"
-                    },
-                    {
-                      "$ref": "#/components/schemas/BuiltinUploadField"
-                    },
-                    {
-                      "$ref": "#/components/schemas/CustomUploadField"
-                    }
-                  ],
-                  "title": "Response Set Field Enabled Admin Fields  Key  Patch"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Set Field Enabled",
-        "tags": [
-          "Admin Module"
-        ]
-      },
-      "put": {
-        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them. A property the body omits keeps its stored value.\nA custom field has a label (required, null is 400) and may have an example (null\nremoves it); `region` and `association` may have a label (null restores the\ndefault); the four production fields have neither. The type is fixed at creation (400),\n`enabled` changes only through `PATCH`, and a core field only changes position\n(400).",
-        "operationId": "update_field_admin_fields__key__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FieldUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "discriminator": {
-                    "mapping": {
-                      "builtin": "#/components/schemas/BuiltinUploadField",
-                      "core": "#/components/schemas/CoreUploadField",
-                      "custom": "#/components/schemas/CustomUploadField"
-                    },
-                    "propertyName": "kind"
-                  },
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/CoreUploadField"
-                    },
-                    {
-                      "$ref": "#/components/schemas/BuiltinUploadField"
-                    },
-                    {
-                      "$ref": "#/components/schemas/CustomUploadField"
-                    }
-                  ],
-                  "title": "Response Update Field Admin Fields  Key  Put"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FieldRefusalResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Field",
-        "tags": [
-          "Admin Module"
-        ]
-      }
-    },
     "/admin/jobs/{job_id}": {
       "delete": {
         "description": "Cancel a queued or running job of the session's country. A 202 guarantees the\nlayer keeps its raster; the job reports `cancelled` once it stops (at the\nlatest when a running conversion returns). 409 when the job has ended or its\nactivation has begun.",
@@ -5087,6 +5071,675 @@
           }
         ],
         "summary": "Upload Raster",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "description": "Every report type of the session's country, published or not, EUDR first, with\nits effective fields. `readable` and `errors` report the problems of\n`reports.json` (a rejected report is not listed) and `catalogueErrors` those of\n`fields.json`, while which the stored reports list no fields.",
+        "operationId": "list_reports_admin_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Reports",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a report in the session's country, unpublished, with only the fixed\nfields, at the end of the list. The API makes its permanent `id` from the\nSpanish name (\"Certificación orgánica\" → `certificacion_organica`), with `_2`,\n`_3`... when the country already uses (or used, in a rejected or deleted entry)\nthat id; `eudr` and `new` are never given. 400 at the 10th report plus one\n(EUDR included, deleted ones free a place) or a name another report has.",
+        "operationId": "create_report_admin_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Report",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports/{report_id}": {
+      "delete": {
+        "description": "Turn a report into a tombstone, `{\"id\": ..., \"deleted\": true}`, in its position:\nits id stays reserved. `fields.json` is not touched. Returns the country's list.\n`eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.",
+        "operationId": "delete_report_admin_reports__report_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Report",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "patch": {
+        "description": "Publish or unpublish a report. An unpublished report is left out of\n`GET /reports` and refused by the upload. `eudr` is always published (400).",
+        "operationId": "set_report_enabled_admin_reports__report_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Report Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Update a report's `name` and `description`; what the body leaves out keeps its\nvalue. On `eudr` it stores the texts (first in the file) and leaves its fields\nalone. 400 when a name is another report's; 404 for an unknown, deleted or\nrejected id.",
+        "operationId": "update_report_admin_reports__report_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Report",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports/{report_id}/fields": {
+      "get": {
+        "description": "Every field of the report in order, enabled or not, like the report's list in\n`GET /reports` (`GET /fields` for `eudr`). `isDefault` is true when the country\nhas no catalogue or its file is invalid or unreadable; `readable` and `errors`\nreport the catalogue's problems. 404 for an unknown, deleted or rejected report.",
+        "operationId": "list_fields_admin_reports__report_id__fields_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "post": {
+        "description": "Create a custom field in the country's catalogue, from the editor of a report. It\nis enabled, not required, in the report and last in the list of that report only:\nin `fields.json` it is disabled unless the report is `eudr`. The API makes its\npermanent key from the Spanish label (\"Certificación RFA\" → `certificac`, at most\n10 characters), with `_2`, `_3`... when it is reserved, the country already uses\nit (disabled and deleted fields included) or it equals another field's label, as\nthe reader compares. 400 at the 10th custom field plus one or a repeated label;\ndeleting a field frees a place.",
+        "operationId": "create_field_admin_reports__report_id__fields_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomUploadField"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Store the report's fields in `order`: the key of every field of the country, core\nand builtin included, enabled or not, each exactly once; deleted fields are not\npart of it (their keys are unknown) and keep their place after the others. `eudr`\nstores the order in `fields.json`, any other report in its `reports.json` entry,\nwithout changing another report's order. 400 naming the keys that are missing,\nunknown or repeated.",
+        "operationId": "reorder_fields_admin_reports__report_id__fields_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldsOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reorder Fields",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
+    "/admin/reports/{report_id}/fields/{key}": {
+      "delete": {
+        "description": "Delete a custom field from the country, whichever report's editor asks. Its entry\nbecomes a tombstone that keeps the key reserved forever, so no later field gets\nit; its labels are free again and the deletion frees a place under the 10 custom\nfields. It leaves every report that listed it. Returns the report's fields, like\na reorder. A core field is 400, a builtin one is 400 too (disable it instead),\nand a key the country doesn't have, or has already deleted, is 404.",
+        "operationId": "delete_field_admin_reports__report_id__fields__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Field",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "patch": {
+        "description": "Enable or disable a builtin or custom field in this report; enabling a field the\nreport doesn't list adds it last. A disabled field stays in the list with\n`required` and `inReport` false. A core field (`documents` included) can't be\ndisabled (400), `productionDateEnd` can't be enabled while `productionDate` is\ndisabled (400), and in `eudr` neither can the EUDR minimum (`productionDate`,\n`production` and `cropType`).",
+        "operationId": "set_field_enabled_admin_reports__report_id__fields__key__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Set Field Enabled Admin Reports  Report Id  Fields  Key  Patch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Field Enabled",
+        "tags": [
+          "Admin Module"
+        ]
+      },
+      "put": {
+        "description": "Update a builtin or custom field's `required` and `inReport` in this report, and\nits `label` and `example` where it has them, in the catalogue every report\nshares. A property the body omits keeps its stored value. A custom field has a\nlabel (required, null is 400) and may have an example (null removes it);\n`region` and `association` may have a label (null restores the default); the four\nproduction fields have neither. The type is fixed at creation (400), `enabled`\nchanges only through `PATCH`, and a core field only changes position (400). In\n`eudr`, `productionDate`, `production` and `cropType` can't be made optional or\nleft out of the report (400).",
+        "operationId": "update_field_admin_reports__report_id__fields__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,29}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "builtin": "#/components/schemas/BuiltinUploadField",
+                      "core": "#/components/schemas/CoreUploadField",
+                      "custom": "#/components/schemas/CustomUploadField"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CoreUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BuiltinUploadField"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomUploadField"
+                    }
+                  ],
+                  "title": "Response Update Field Admin Reports  Report Id  Fields  Key  Put"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Field",
         "tags": [
           "Admin Module"
         ]
@@ -5610,7 +6263,7 @@
     },
     "/farms/parse": {
       "post": {
-        "description": "Endpoint to parse farm data and generate polygon information.\n\nArgs:\n    body (list[InputFarmData]): List of unprocessed farm data. Each farm may\n        carry its `origin` (the upload method and file name), echoed back as\n        is and never stored\n    locale (str): Locale of text numbers and of the field labels in error\n        messages, either 'en' or 'es'. Defaults to 'en'\n\nReturns:\n    list[FarmData]: List of processed farm data with polygon information\n\nRaises:\n    HTTPException: A 400 whose `detail` is a coded refusal (`code`, `message`,\n        `params`) if there is an error in:\n        - Parsing farm coordinates\n        - Generating polygons\n        - Invalid locale format\n        - Invalid number formats for the given locale\n        - Invalid country codes\n        - Invalid document URLs\n        - Duplicate farm IDs (if IDs are provided)\n\nThe endpoint performs the following steps:\n1. Validates the locale and farm data inputs\n2. Parses and validates all numeric values according to the locale\n3. Validates country codes, coordinates format, and document URLs\n4. Generates polygon information based on the parsed coordinates\n5. Auto-generates IDs if needed:\n   - If all farms are missing IDs, sequential numbers are assigned\n   - If some farms have IDs, IDs matching the existing pattern are generated for\n   those missing IDs\n   - If all farms have IDs, no changes are made\n\nEach farm data includes:\n- Basic information such as id, producer, crop type, production details, etc.\n- Polygon type (either \"polygon\" or \"point\")\n- Polygon details including coordinates, area and other geometric properties",
+        "description": "Endpoint to parse farm data and generate polygon information.\n\nArgs:\n    body (list[InputFarmData]): List of unprocessed farm data. Each farm may\n        carry its `origin` (the upload method and file name), echoed back as\n        is and never stored\n    locale (str): Locale of text numbers and of the field labels in error\n        messages, either 'en' or 'es'. Defaults to 'en'\n    report (str): Id of the report type the farms are validated against, in\n        each farm's country. Defaults to 'eudr'\n\nReturns:\n    list[FarmData]: List of processed farm data with polygon information\n\nRaises:\n    HTTPException: A 400 whose `detail` is a coded refusal (`code`, `message`,\n        `params`) if there is an error in:\n        - Parsing farm coordinates\n        - Generating polygons\n        - Invalid locale format\n        - Invalid number formats for the given locale\n        - Invalid country codes\n        - Invalid document URLs\n        - A report the farm's country doesn't publish (`unknown_report`)\n        - Duplicate farm IDs (if IDs are provided)\n\nThe endpoint performs the following steps:\n1. Validates the locale and farm data inputs\n2. Parses and validates all numeric values according to the locale\n3. Validates country codes, coordinates format, and document URLs\n4. Generates polygon information based on the parsed coordinates\n5. Auto-generates IDs if needed:\n   - If all farms are missing IDs, sequential numbers are assigned\n   - If some farms have IDs, IDs matching the existing pattern are generated for\n   those missing IDs\n   - If all farms have IDs, no changes are made\n\nEach farm data includes:\n- Basic information such as id, producer, crop type, production details, etc.\n- Polygon type (either \"polygon\" or \"point\")\n- Polygon details including coordinates, area and other geometric properties",
         "operationId": "parse_farms_farms_parse_post",
         "parameters": [
           {
@@ -5622,6 +6275,19 @@
               "default": "en",
               "description": "Locale of text numbers and of the field labels in error messages: 'es' reads 1.234,5, 'en' reads 1,234.5",
               "title": "Locale",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The report type the farms are uploaded for (`GET /reports`); `eudr` by default",
+            "in": "query",
+            "name": "report",
+            "required": false,
+            "schema": {
+              "default": "eudr",
+              "description": "The report type the farms are uploaded for (`GET /reports`); `eudr` by default",
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report",
               "type": "string"
             }
           }
@@ -5684,7 +6350,7 @@
     },
     "/fields": {
       "get": {
-        "description": "A country's upload fields in the order of the template, the report and the\nexports: core fields (fixed in code, only their position is the country's),\nbuiltin ones (`region`, `association`, `documents`) and the custom ones its\nadmin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
+        "description": "The fields of a country's EUDR report, kept for tabs opened before report types\n(`GET /reports` has every report's fields). They are the country's upload fields\nin the order of the template, the report and the exports: core fields (fixed in\ncode, only their position is the country's), builtin ones (`region`,\n`association`, `documents`) and the custom ones its admin created. Disabled fields are included, with `enabled: false`; their\n`required` and `inReport` are already false. A country without a stored\nconfiguration, or with an invalid one (and an unknown or disabled country) gets\nthe default configuration, which is the template as it was before per-country\nfields.",
         "operationId": "get_fields_fields_get",
         "parameters": [
           {
@@ -6064,6 +6730,54 @@
         "summary": "Validate Polygons",
         "tags": [
           "Polygons Validation Module"
+        ]
+      }
+    },
+    "/reports": {
+      "get": {
+        "description": "A country's enabled report types, the built-in EUDR report first and then the\ncountry's own in the order of its `reports.json`. Each carries its fields in the\nshape and order of `GET /fields`: disabled fields are included, with\n`enabled: false`. A report that doesn't validate is left out. A country that\nisn't registered or is disabled, with an invalid `fields.json`, or in the flat\nlayout, gets only the EUDR report on the default configuration.",
+        "operationId": "get_reports_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UploadReport"
+                  },
+                  "title": "Response Get Reports Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reports",
+        "tags": [
+          "Maps Module"
         ]
       }
     }

@@ -12,6 +12,7 @@ import { stubObjectUrls } from "@/test/objectUrls";
 import { makeAnalysisRun, makeCategory, makeFarm, makeFrontierCategory, makeMap, makeMapResults, makeRuntimeConfig } from "@/test/factories";
 import { fetchFarmImages, fetchLayerImages, type LayerImageBlob } from "@/utils/layerImages";
 import { deferred } from "@/test/deferred";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import type { FarmData } from "@/interfaces/Farm";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
@@ -72,12 +73,14 @@ const renderPage = async ({
   results = [makeMapResults(1, { F01: 0.05, F02: 0 }), makeMapResults(2, { F01: 0, F02: null })],
   initial = UNSEEDED,
   categories = [deforestation],
+  context = {},
 }: {
   farms?: FarmData[];
   maps?: typeof gfw[];
   results?: ReturnType<typeof makeMapResults>[];
   initial?: ReportParams;
   categories?: LayerCategory[];
+  context?: Partial<DataContextValue>;
 } = {}) => {
   const i18n = await createTestI18n("es");
   render(
@@ -91,6 +94,7 @@ const renderPage = async ({
           territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: maps, excludedFarms: [], countryAlerts: [] },
           territorialAnalysisResults: results,
           availableCategories: categories,
+          ...context,
         }}
       />
     </I18nextProvider>
@@ -372,6 +376,37 @@ describe("ReportPageContent", () => {
     expect(screen.queryByTestId("stale-notice")).toBeNull();
     expect(client.render).toHaveBeenCalledTimes(renders);
     expect(sendUsageEvent).toHaveBeenCalledOnce();
+  });
+
+  it("names the report type of the loaded farms in the request event", async () => {
+    await renderPage({
+      context: {
+        uploadReports: [
+          makeReport(defaultUploadFields),
+          makeReport(defaultUploadFields, { id: "organico", builtin: false }),
+        ],
+        farmsReportId: "organico",
+      },
+    });
+    await shown();
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_requested", outcome: "ok", farms: 2, report: "organico" },
+      "CR"
+    );
+  });
+
+  it("leaves the report out of the request event for the built-in report", async () => {
+    await renderPage({
+      context: {
+        uploadReports: [makeReport(defaultUploadFields)],
+        farmsReportId: null,
+      },
+    });
+    await shown();
+    expect(sendUsageEvent).toHaveBeenCalledExactlyOnceWith(
+      { type: "report_requested", outcome: "ok", farms: 2 },
+      "CR"
+    );
   });
 
   it("waits for a polygon and a layer, then renders", async () => {
