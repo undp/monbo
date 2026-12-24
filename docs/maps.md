@@ -791,6 +791,9 @@ exports write the country's template columns and the GeoJSON exports its fields 
 report (see [In the exports](#in-the-exports)). The tables (upload list, validation,
 analysis) don't read the fields: their crop and production columns follow the farms'
 values instead (see [Farms without production data](#farms-without-production-data)).
+Each field also says whether the EUDR due diligence needs it, which the template, the
+upload step, the manual form and the geo file help show without requiring anything
+(see [Fields the EUDR needs](#fields-the-eudr-needs)).
 A `fields.json` changes no other public screen or file.
 
 ### Kinds of field
@@ -799,13 +802,13 @@ Every field has an `id` and one of three kinds:
 
 - **core**: `id`, `producer`, `coordinates` (format, geometry type and coordinates),
   `area` and `documents` (three document name/link pairs). They are fixed in code:
-  always enabled, always in the report, with their default labels, required for
-  `producer` and `coordinates` and optional for `id`, `area` and `documents`. A
-  country only chooses their position.
+  always enabled, always in the report, with their default labels, required and
+  marked for the EUDR for `producer` and `coordinates`, and optional and unmarked for
+  `id`, `area` and `documents`. A country only chooses their position.
 - **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and
-  unit), `cropType`, `region` and `association`. Each can be enabled, required and in
-  the report. Only `region` and `association` can be relabelled: the four production
-  fields keep their default labels.
+  unit), `cropType`, `region` and `association`. Each can be enabled, required, in
+  the report and marked for the EUDR. Only `region` and `association` can be
+  relabelled: the four production fields keep their default labels.
 - **custom**: up to 10 fields a country adds, each with its own key, type and labels.
 
 Until December 2026 the four production fields were core (always enabled and
@@ -828,11 +831,11 @@ of the share:
   {"id": "producer"},
   {"id": "id"},
   {"id": "region", "enabled": true, "required": true, "in_report": true,
-   "label": {"es": "Departamento", "en": "Department"}},
+   "eudr": false, "label": {"es": "Departamento", "en": "Department"}},
   {"id": "lote", "type": "text",
    "label": {"es": "N° de lote", "en": "Lot number"},
    "example": {"es": "L-204", "en": "L-204"},
-   "enabled": true, "required": false, "in_report": true},
+   "enabled": true, "required": false, "in_report": true, "eudr": true},
   {"id": "certificac", "deleted": true}
 ]
 ```
@@ -842,11 +845,12 @@ of the share:
   relabelled or left out of the report. That includes a `documents` entry stored with
   flags or a label while it was builtin: the file stays valid and the flags are
   ignored.
-- **A builtin entry** may set `enabled`, `required` and `in_report`. A missing flag
-  takes the field's default: enabled and in the report for every builtin, required
-  for `productionDate`, `production` and `cropType`, not required for
-  `productionDateEnd`, `region` and `association`. So a bare `{"id": "cropType"}`, as
-  the admin writes for every field the first time, keeps the crop type required.
+- **A builtin entry** may set `enabled`, `required`, `in_report` and `eudr`. A
+  missing flag takes the field's default: enabled and in the report for every
+  builtin, required and marked for the EUDR for `productionDate`, `production` and
+  `cropType`, neither for `productionDateEnd`, `region` and `association`. So a bare
+  `{"id": "cropType"}`, as the admin writes for every field the first time, keeps the
+  crop type required and marked for the EUDR.
   `label` (`es` and `en`, 1 to 60 characters each) is accepted only on `region` and
   `association`: on a production field it is an error.
 - **Any other entry is a custom field:**
@@ -860,7 +864,8 @@ of the share:
   - `type`: `text`, `number`, `date` or `link`;
   - `label`: `es` and `en`, 1 to 60 characters each;
   - `example` (optional): `es` and `en`, 1 to 100 characters each;
-  - `enabled`, `required` and `in_report`, defaulting to `true`, `false` and `true`.
+  - `enabled`, `required`, `in_report` and `eudr`, defaulting to `true`, `false`,
+    `true` and `false`.
 - **An entry with a `deleted` key is a tombstone**, what the admin leaves in place of
   a custom field it deletes: `{"id": "<key>", "deleted": true}`. `deleted` must be the
   JSON `true` (`"true"`, `1` or `false` make the file invalid, so a hand edit can't
@@ -875,11 +880,11 @@ of the share:
 - **Core and builtin fields the file doesn't list** are appended after the listed
   ones, in default order, with their default flags. That is not an error: a release
   that adds a builtin field doesn't invalidate any country's file.
-- **A disabled field keeps its stored flags**, but its effective `required` and
-  `in_report` are `false`: `GET /fields` returns them that way.
+- **A disabled field keeps its stored flags**, but its effective `required`,
+  `in_report` and `eudr` are `false`: `GET /fields` returns them that way.
 - **The end date follows the start date.** While `productionDate` is disabled,
-  `productionDateEnd` is effectively disabled too (`enabled`, `required` and
-  `in_report` all `false` in `GET /fields`, `GET /admin/fields` and
+  `productionDateEnd` is effectively disabled too (`enabled`, `required`, `in_report`
+  and `eudr` all `false` in `GET /fields`, `GET /admin/fields` and
   `POST /farms/parse`), whatever its stored flags. The file stays valid and its stored
   entry is kept, so enabling the start date again brings the end date back as stored.
   The admin refuses the incoherent combinations (see
@@ -890,8 +895,8 @@ of the share:
 The default is the template as it was before per-country fields: `id`, `producer`,
 `productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`,
 `cropType`, `association` and `documents`, every field enabled and in the report,
-`producer`, `coordinates`, `productionDate`, `production` and `cropType` required, and
-the template's row-2 headers as labels
+`producer`, `coordinates`, `productionDate`, `production` and `cropType` required and
+marked for the EUDR, and the template's row-2 headers as labels
 (`DEFAULT_FIELDS` in `apps/api/app/modules/layers/fields.py`). A country gets it when:
 
 - it has no `fields.json` (no problem is reported);
@@ -947,22 +952,22 @@ order, core, builtin and custom fields alike, disabled ones included:
 [
   {"kind": "core", "id": "producer",
    "label": {"es": "Nombre productor", "en": "Producer name"},
-   "enabled": true, "required": true, "inReport": true},
+   "enabled": true, "required": true, "inReport": true, "eudr": true},
   {"kind": "builtin", "id": "region",
    "label": {"es": "Departamento", "en": "Department"},
-   "enabled": true, "required": true, "inReport": true},
+   "enabled": true, "required": true, "inReport": true, "eudr": false},
   {"kind": "custom", "id": "lote", "type": "text",
    "label": {"es": "N° de lote", "en": "Lot number"},
    "example": {"es": "L-204", "en": "L-204"},
-   "enabled": true, "required": false, "inReport": true}
+   "enabled": true, "required": false, "inReport": true, "eudr": true}
 ]
 ```
 
 - The list is discriminated by `kind` (`CoreUploadField | BuiltinUploadField |
   CustomUploadField` in `apps/api/app/models/fields.py`). A custom field also carries
   `type` and `example` (`null` when it has none).
-- `required` and `inReport` are the effective flags: `false` whenever the field is
-  disabled.
+- `required`, `inReport` and `eudr` are the effective flags: `false` whenever the
+  field is disabled. All three are required properties in the OpenAPI.
 - Labels come in both languages, so the response doesn't depend on the UI language.
 - A malformed country code (`co`, `COL`) answers 422. A country's file never makes it
   answer 500: a broken file gives the default.
@@ -984,6 +989,72 @@ the default until the file is fixed or the newer release is back. The same goes 
 tombstone read by an API from before field deletion: it reads as a custom entry
 without `type` or `label`, the file is invalid and the country gets the default, never
 the deleted field back.
+
+### Fields the EUDR needs
+
+Every field carries an effective `eudr` flag: the EUDR due diligence needs that data.
+It exists so a client who uploads without production data (allowed since the
+production fields became optional) learns which farms lack what the due diligence
+statement asks for. **It only informs**: it never makes a field required,
+`POST /farms/parse` ignores it, and no upload, analysis or report is blocked by it.
+
+- **Which fields.** `producer` and `coordinates` always (fixed in code, like their
+  other flags); `id`, `area` and `documents` never. A builtin or custom field is
+  marked by its stored `eudr` (see [The fields file](#the-fields-file)): by default
+  `productionDate`, `production` and `cropType` are, and `productionDateEnd`,
+  `region`, `association` and every custom field are not. A disabled field, and the
+  end date while the start date is disabled, are never marked.
+- **Who changes it.** The country's admin, with the «EUDR» switch of the Fields page
+  (`PUT /admin/fields/{key}` with `{"eudr": <bool>}`, see
+  [Managing fields in the admin](#managing-fields-in-the-admin)). A new custom field
+  starts unmarked.
+- **Where it shows:**
+  - **the template** of methods 1 and 3 and its Excel examples: row 1 adds "EUDR" over
+    every column of a marked field and row 2 turns light green (see
+    [In the template and the Excel reader](#in-the-template-and-the-excel-reader));
+  - **the upload step**, on both upload pages (module 1's and the territorial
+    analysis'): a warning above the list counts the farms that lack data of a marked
+    field (see below);
+  - **the manual farm form** and **the geo file help panel**: an «EUDR» mark next to
+    each marked field's label, and a line under them that explains it (see
+    [In the manual farm form](#in-the-manual-farm-form) and
+    [In the geo file reader](#in-the-geo-file-reader)).
+- **Where it doesn't:** the PDF report, the results tables, the farm details, the
+  results Excel and GeoJSON downloads (no "EUDR" mark and no green header) and usage
+  events. Warning only in the upload step, and nothing in the PDF report, was the
+  product owner's decision for this feature.
+
+The web's single reader of the flag is `eudrFieldIds(fields)` in
+`apps/web/src/utils/uploadFields.ts`. While the country's fields are `null` it returns
+`DEFAULT_EUDR_FIELD_IDS` (producer, coordinates, production date, production and crop
+type), so the form and the help keep the default marks; a web parity test pins that
+list to `defaultUploadFields.json`. The template has no fallback (its download is off
+without fields), and neither has the warning: without fields it doesn't show.
+
+**The upload step's warning** (`EudrGapsBanner` in
+`components/page/uploadData/`, computed by `eudrGaps` in `utils/uploadFields.ts`) is
+a non-blocking `warning` alert (`role="status"`) above the list of loaded farms:
+«3 parcelas sin datos necesarios para la EUDR: Fecha producción (1), Producción (2).
+Puedes continuar igual; complétalos si vas a declarar estas parcelas en la debida
+diligencia EUDR.» (`common:farmsUpload:eudrGaps:*`).
+
+- It counts the rows of the sources that can be uploaded (`isUploadable`), so a file
+  that already has errors is not counted twice. It is recomputed as the list changes
+  and has no close button, so a new gap is never hidden.
+- It checks every enabled builtin and custom field marked for the EUDR, in the
+  country's order. A builtin is missing when any of its columns is blank (both the
+  quantity and the unit for `production`), a custom field when the row's
+  `attributes` has no non-blank value for its key. Core fields are never checked: a
+  farm without a producer or coordinates can't be uploaded anyway.
+- Each field is named by its label in the page language, with how many farms lack
+  it; a field no farm lacks is left out. A field that is marked and required never
+  shows: a farm without it is refused before it can be uploaded.
+- It changes neither the step's button, nor its footer reason, nor the upload
+  summary.
+
+**Rolling back** to a release without the flag needs nothing: older APIs ignore the
+`eudr` key of `fields.json` (unknown keys are ignored), and older webs ignore the
+property in `GET /fields`.
 
 ### Validating uploaded farms
 
@@ -1082,8 +1153,9 @@ built in the browser (`apps/web/src/utils/uploadTemplate.ts`) and the reader mat
 headers with `utils/templateHeaders.ts` (`utils/excel.ts` reads the file).
 
 **The template** has one sheet ("Plantilla" / "Template"), built for a variant and
-the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"), row
-2 has the headers and row 3 an example, and the farms go from row 4.
+the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY") and
+the ones the EUDR needs ("EUDR"), row 2 has the headers and row 3 an example, and the
+farms go from row 4.
 
 - **Columns:** one per column of each enabled field, in the country's order. A
   disabled field has no column: a disabled `production` has neither the quantity nor
@@ -1108,19 +1180,31 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   true, both columns for a required `production`. The document columns are never
   marked. With the default configuration the marks are the ones before: producer,
   production date, quantity and unit, and crop type.
+- **EUDR marks:** every column of a field whose `eudr` is true (see
+  [Fields the EUDR needs](#fields-the-eudr-needs)) adds "EUDR" to row 1: "OBLIGATORIO ·
+  EUDR" / "MANDATORY · EUDR" when it is also required, "EUDR" alone when it is
+  optional. That is the producer and the three coordinate columns of method 1 (not the
+  ID of method 3), both columns of a marked `production`, and each marked builtin or
+  custom field. Row 1 is never read, so the marks change nothing for an upload. With
+  the default configuration the EUDR columns are the required ones of method 1.
 - **Look:** Monbo's, down to row 940. `styleSheetCell` in `utils/excelLook.ts` defines it
   once, with the colors of `config/colors.ts`, for the templates, the Excel examples and
   the Excel results downloads:
 
   | Row | Fill | Text |
   |---|---|---|
-  | 1, the required marks | `blue`, over every column | `white`, italic |
+  | 1, the required and EUDR marks | `blue`, over every column | `white`, italic |
   | 2, the headers | `blueTint` | `ink`, bold |
+  | 2, the header of a column the EUDR needs (templates and Excel examples only) | `leafLight` | `onLeafLight`, bold |
   | 3, the example | `pageBackground` | `muted`, italic |
   | 4 and below, the farms | none | `ink` |
 
   In a template, rows 2 and 3 wrap their text. Every cell is in Arial 12 with a thin `fieldLine` border. To change the look, edit
-  that file: no other one sets a color, a font or a border.
+  that file: no other one sets a color, a font or a border. The green header is
+  `styleSheetCell(cell, row, { eudr: true })`, which only `buildUploadTemplate` passes:
+  the results Excel downloads call it without options, so they never get it. Green,
+  not blue, because the mark reports what the EUDR needs and operates nothing
+  (`onLeafLight` on `leafLight` is 6.5:1).
 - **Dates:** every date column (the production dates and each custom `date` field) is
   formatted as text, so a spreadsheet doesn't turn a typed date into a number or a
   month-first date.
@@ -1129,9 +1213,16 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   case.
 
 With the default configuration the generated templates have, cell for cell, the text of
-rows 1 to 3 of the four templates Monbo served before, now test fixtures in
-`apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`). The
-fixtures keep their old colors: the tests compare text, not the look. The
+rows 2 and 3 of the four templates Monbo served before, now test fixtures in
+`apps/web/src/test/fixtures/upload-templates/` (`utils/uploadTemplate.test.ts`), and
+row 1 is the fixture's with " · EUDR" added over the default EUDR columns
+(`DEFAULT_EUDR_COLUMNS` in that test). The fixtures are not regenerated for the EUDR
+marks: they stay the record of the templates served before per-country fields, the
+exports' parity test still compares the downloads' rows 1 to 3 with them (so it is
+also the guard that downloads carry no EUDR mark), and the style test of the end-date
+column (`utils/excelTemplates.test.ts`) compares it cell for cell with the production
+date's column, which is green in a generated template and blue in the fixture. The fixtures keep their
+old colors: the tests compare text, not the look. The
 results Excel exports build their farm columns with the same function, so they read no
 template file either (see [In the exports](#in-the-exports)).
 
@@ -1383,7 +1474,13 @@ repeated IDs on both sides.
 The method 2 help panel ("Nombres de atributos aceptados", `GeoFileFieldsHelp`) lists
 the selected country's columns in the same order: disabled builtins are hidden,
 required columns are starred, custom fields show their label, key and Shapefile name,
-and a note says they are also recognized by their Spanish or English name.
+and a note says they are also recognized by their Spanish or English name. Each
+attribute of a field marked for the EUDR (the producer, and each marked production,
+region, association or custom field; never the ID, the area, the country or the
+documents) carries the «EUDR» mark after its name (`EudrMark`, the `eudr` of
+`GeoColumn` in `utils/geoAttributes.ts`), and a line under the table explains it:
+«EUDR: dato necesario para la debida diligencia EUDR; no es obligatorio para cargar el
+archivo.» The mark never changes what is read or required.
 
 ### In the upload examples
 
@@ -1488,6 +1585,15 @@ country's fields, in two sections: "Datos de producción" with the mandatory fie
   are mandatory when required.
 - **Each enabled custom field** gets a control for its type, labelled in the page
   language: text, number (decimal keyboard), date (date input) or link (URL keyboard).
+- **The EUDR mark:** the label of each field marked for the EUDR (see
+  [Fields the EUDR needs](#fields-the-eudr-needs)) ends with the «EUDR» mark
+  (`components/reusable/EudrMark.tsx`, bold 12 px `onLeafLight` on `leafLight`, the
+  template's EUDR header colors): the producer always, and the production date and
+  end date, the quantity and the unit, the crop type, the region, the association and
+  each custom field when marked; never the ID, a point's area or the documents. A
+  line under the form explains it: «EUDR: dato necesario para la debida diligencia
+  EUDR. Puedes agregar la parcela sin él.» The sections and the mandatory checks
+  don't change. Without fields, the default configuration's EUDR fields are marked.
 
 Values are checked with the Excel reader's rules (`readCustomValue`; a `number` in the
 page language's format, sent as a number), and each error shows under its field. The
@@ -1790,7 +1896,8 @@ a field of that country answers 404.
   be read (`readable`), its problems (`errors`, without the share's path) and the
   custom-field limit (`customFieldsMax`, 10).
 - `POST /admin/fields` creates a custom field from its `label` (`es` and `en`), `type`
-  and an optional `example`: enabled, not required, in the report, and last. The
+  and an optional `example`: enabled, not required, in the report, not marked for the
+  EUDR, and last. The
   request takes no key. The API makes the permanent key from the Spanish label
   ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
   `field` when the label has no letter to start one with. A key that is reserved, is a
@@ -1801,15 +1908,17 @@ a field of that country answers 404.
   `cultivo_2`, "Status:" → `status_2`).
   The response (201) returns the field with its key.
 - `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
-  `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
-  stored value, and `required` or `inReport` sent as `null` is a 422. A custom field
+  `required`, `inReport`, `eudr`, `label` and `example`: whatever the body leaves out
+  keeps its stored value, and `required`, `inReport` or `eudr` sent as `null` is a
+  422. `eudr` has no coherence rule: it can be set on any builtin or custom field,
+  required or not. A custom field
   keeps a label (`label: null` is 400), and `example: null` removes its example.
   `region` and `association` take only a label, and `label: null` restores the default
   one. `productionDate`, `productionDateEnd`, `production` and `cropType` take neither
   a label nor an example. `type` is accepted only to refuse a different one.
 - `PATCH /admin/fields/{key}` with `{"enabled": <bool>}` enables or disables a builtin
-  or custom field. Its stored `required` and `in_report` stay, so enabling it again
-  brings them back.
+  or custom field. Its stored `required`, `in_report` and `eudr` stay, so enabling it
+  again brings them back.
 - **The two production dates are kept coherent.** Enabling `productionDateEnd` while
   `productionDate` is disabled, requiring `productionDateEnd` while `productionDate`
   is optional, and making `productionDate` optional while `productionDateEnd` is
@@ -1942,20 +2051,24 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   siempre está en la plantilla; sólo puedes cambiar su posición.», «Sugerido: viene con
   Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región
   y Asociación pueden cambiar de nombre.» and «Propio: lo creó tu país; puedes
-  editarlo, desactivarlo o eliminarlo.» The kinds were named «Núcleo», «Predefinido»
+  editarlo, desactivarlo o eliminarlo.» A line under it explains the EUDR switch:
+  «EUDR: marca los datos que pide la debida diligencia EUDR. No los hace
+  obligatorios: la plantilla los destaca y la carga avisa cuántas parcelas no los
+  tienen. El productor y las coordenadas siempre lo son.» The kinds were named «Núcleo», «Predefinido»
   and «Nuevo» until December 2026 (`fieldRules.ts`). Fixed rows are the producer,
   ID, coordinates, area and documents; suggested rows are the production date, end
   date, production, crop type, region and association.
 - One row per field, in order: its label in the admin's language, its kind («Fijo»,
   «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
-  up and down arrows, switches for enabled, required and in the report (text on a fixed
-  field, see below), a pencil icon to edit the field and, on a custom field's row only,
+  up and down arrows, switches for enabled, required, in the report and «EUDR» (text on
+  a fixed field, see below), a pencil icon to edit the field and, on a custom field's row only,
   a trash icon to delete it. An arrow moves the field one place and sends the whole order. Each icon is named, as
   its accessible name and its tooltip, by the action and the field ("Edit
   Certificación RFA", "Delete Certificación RFA").
 - A fixed (core) field has no switches, because its state never changes: its row says it
-  as text, «Siempre activo · Obligatorio · En el reporte» for the producer and the
-  coordinates, or «Opcional» in the middle for the ID, the area and the documents. It reads the same when the fields
+  as text, «Siempre activo · Obligatorio · En el reporte · EUDR» for the producer and
+  the coordinates, or «Siempre activo · Opcional · En el reporte» for the ID, the area
+  and the documents. It reads the same when the fields
   file can't be read.
 - A disabled field shows a red warning chip «No activo» / «Not active» next to its
   label.
@@ -1963,8 +2076,8 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   the reason is also its accessible description (`aria-describedby` to a hidden
   span), so a screen reader hears it while the control keeps its name: a core field's
   pencil, `documents`' included («Este campo es fijo: sólo puedes cambiar su
-  posición.»), the required and report switches of a disabled field («Activa el campo
-  para cambiar esto.»), the pencil of the four production fields («Su nombre es fijo:
+  posición.»), the required, report and EUDR switches of a disabled field («Activa el
+  campo para cambiar esto.»), the pencil of the four production fields («Su nombre es fijo:
   no se puede editar.»), the enable switch of the end date while the start date is
   disabled («Activa primero la fecha de producción.»), the end date's required switch
   while the start date is optional («Haz obligatoria primero la fecha de
