@@ -713,6 +713,7 @@ describe("useUploadSources and the country's upload fields", () => {
       enabled: true,
       required: true,
       inReport: true,
+      eudr: false,
       example: null,
     },
   ];

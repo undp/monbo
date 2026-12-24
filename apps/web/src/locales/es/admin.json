@@ -280,7 +280,8 @@
       "label": "Tipos de campo",
       "core": "Fijo: siempre está en la plantilla; sólo puedes cambiar su posición.",
       "builtin": "Sugerido: viene con Monbo; puedes activarlo, hacerlo obligatorio e incluirlo en el reporte. Sólo Región y Asociación pueden cambiar de nombre.",
-      "custom": "Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo."
+      "custom": "Propio: lo creó tu país; puedes editarlo, desactivarlo o eliminarlo.",
+      "eudr": "EUDR: marca los datos que pide la debida diligencia EUDR. No los hace obligatorios: la plantilla los destaca y la carga avisa cuántas parcelas no los tienen. El productor y las coordenadas siempre lo son."
     },
     "refusals": {
       "label_line_break": "El nombre no puede tener saltos de línea.",
@@ -304,9 +305,11 @@
       "enabled": "Activo",
       "required": "Obligatorio",
       "inReport": "En el reporte",
+      "eudr": "EUDR",
       "enabledLabel": "Activar el campo {{name}}",
       "requiredLabel": "Hacer obligatorio el campo {{name}}",
       "inReportLabel": "Incluir el campo {{name}} en el reporte",
+      "eudrLabel": "Marcar el campo {{name}} como necesario para la EUDR",
       "moveUp": "Subir {{name}}",
       "moveDown": "Bajar {{name}}"
     },

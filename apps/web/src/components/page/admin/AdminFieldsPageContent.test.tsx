@@ -99,7 +99,7 @@ describe("AdminFieldsPageContent", () => {
     await renderPage();
     await screen.findByRole("article", { name: "Producer name" });
     const states: Record<string, string> = {
-      "Producer name": "Always enabled · Required · In report",
+      "Producer name": "Always enabled · Required · In report · EUDR",
       ID: "Always enabled · Optional · In report",
       Documents: "Always enabled · Optional · In report",
     };
@@ -116,10 +116,10 @@ describe("AdminFieldsPageContent", () => {
     }
   });
 
-  it("keeps the three switches of a suggested field", async () => {
+  it("keeps the four switches of a suggested field", async () => {
     await renderPage();
     await screen.findByRole("article", { name: "Region" });
-    expect(row("Region").getAllByRole("switch")).toHaveLength(3);
+    expect(row("Region").getAllByRole("switch")).toHaveLength(4);
   });
 
   it("still says the state of a core field when the fields file can't be written", async () => {
@@ -151,6 +151,7 @@ describe("AdminFieldsPageContent", () => {
     for (const name of [
       "Make the field Cooperative required",
       "Include the field Cooperative in the report",
+      "Mark the field Cooperative as needed for the EUDR",
     ]) {
       expect(isDisabled(card.getByRole("switch", { name, description: reason }))).toBe(true);
     }
@@ -163,7 +164,7 @@ describe("AdminFieldsPageContent", () => {
     await screen.findByRole("article", { name: "Crop type" });
     for (const name of ["Crop type", "Production", "Production date", "Production end date"]) {
       const card = row(name);
-      expect(card.getAllByRole("switch")).toHaveLength(3);
+      expect(card.getAllByRole("switch")).toHaveLength(4);
       const pencil = card.getByRole("button", { name: `Edit ${name}`, description: reason });
       expect(isDisabled(pencil)).toBe(true);
       expect(card.queryByText(reason, VISIBLE)).toBeNull();
@@ -377,6 +378,43 @@ describe("AdminFieldsPageContent", () => {
     await waitFor(() =>
       expect(updateAdminField).toHaveBeenCalledWith("token", "region", { inReport: false })
     );
+  });
+
+  it("sends only the EUDR flag when marking a field and shows the switch on", async () => {
+    const data = makeAdminUploadFields();
+    const region = data.fields.find((f) => f.id === "region") as UploadField;
+    vi.mocked(updateAdminField).mockResolvedValue({ ...region, eudr: true });
+    await renderPage(data);
+    const name = "Mark the field Region as needed for the EUDR";
+    const toggle = await screen.findByRole("switch", { name });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(updateAdminField).toHaveBeenCalledWith("token", "region", { eudr: true })
+    );
+    await waitFor(() =>
+      expect((screen.getByRole("switch", { name }) as HTMLInputElement).checked).toBe(true)
+    );
+  });
+
+  it("locks the EUDR switch of a disabled field with the enable-first reason", async () => {
+    const data = makeAdminUploadFields();
+    data.fields = data.fields.map((f) =>
+      f.id === "cropType" ? { ...f, enabled: false, required: false, inReport: false } : f
+    );
+    await renderPage(data);
+    const toggle = await screen.findByRole("switch", {
+      name: "Mark the field Crop type as needed for the EUDR",
+      description: "Enable the field to change this.",
+    });
+    expect(isDisabled(toggle)).toBe(true);
+  });
+
+  it("explains the EUDR mark in the legend", async () => {
+    await renderPage();
+    expect(
+      await screen.findByText(/^EUDR: marks the data the EUDR due diligence asks for\./)
+    ).toBeTruthy();
   });
 
   it("adds a created field at the end of the list", async () => {

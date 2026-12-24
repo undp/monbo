@@ -10,6 +10,7 @@ import {
   headerKeywordsMappings,
   normalizeHeader,
 } from "@/utils/templateHeaders";
+import { eudrFieldIds } from "@/utils/uploadFields";
 
 export type GeoAttributeKey =
   | "id"
@@ -169,6 +170,8 @@ export interface GeoColumn {
   shapefile: string;
   /** The field of a builtin or custom column */
   field: BuiltinUploadField | CustomUploadField | null;
+  /** Marked as needed for the EUDR; never changes what is read or required */
+  eudr: boolean;
 }
 
 const builtinOf = (
@@ -190,6 +193,7 @@ const builtinOf = (
 export const geoAttributeColumns = (
   fields: readonly UploadField[] | null
 ): GeoColumn[] => {
+  const eudrIds = eudrFieldIds(fields);
   const claimed = new Set<string>([
     ...geoAttributeAcceptedNames("id"),
     ...geoAttributeAcceptedNames("country"),
@@ -203,6 +207,7 @@ export const geoAttributeColumns = (
     key: GeoAttributeKey,
     field: BuiltinUploadField | null,
     required: boolean,
+    eudr: boolean,
     labels: string[] = []
   ): GeoColumn => ({
     column: key,
@@ -211,16 +216,22 @@ export const geoAttributeColumns = (
     geoFile: geoAttributeMappings[key].geoFile,
     shapefile: geoAttributeMappings[key].shapefile,
     field,
+    eudr,
   });
 
   const columns: GeoColumn[] = CORE_COLUMNS.map((key) =>
-    fixed(key, null, geoAttributeMappings[key].mandatory)
+    fixed(
+      key,
+      null,
+      geoAttributeMappings[key].mandatory,
+      key === "producerName" && eudrIds.has("producer")
+    )
   );
   const hidden: GeoColumn[] = [];
   PRODUCTION_COLUMNS.forEach(([key, id]) => {
     const field = builtinOf(fields, id);
     const required = field ? field.enabled && field.required : geoAttributeMappings[key].mandatory;
-    const column = fixed(key, field, required);
+    const column = fixed(key, field, required, eudrIds.has(id));
     (field && !field.enabled ? hidden : columns).push(column);
   });
   (["region", "association"] as const).forEach((id) => {
@@ -229,11 +240,12 @@ export const geoAttributeColumns = (
       id,
       field,
       field?.enabled === true && field.required,
+      eudrIds.has(id),
       field ? [field.label.es, field.label.en] : []
     );
     (field && !field.enabled ? hidden : columns).push(column);
   });
-  DOCUMENT_COLUMNS.forEach((key) => columns.push(fixed(key, null, false)));
+  DOCUMENT_COLUMNS.forEach((key) => columns.push(fixed(key, null, false, false)));
 
   fields?.forEach((field) => {
     if (field.kind !== "custom" || !field.enabled) return;
@@ -244,6 +256,7 @@ export const geoAttributeColumns = (
       geoFile: field.id,
       shapefile: field.id.toUpperCase(),
       field,
+      eudr: field.eudr,
     });
   });
   return columns;

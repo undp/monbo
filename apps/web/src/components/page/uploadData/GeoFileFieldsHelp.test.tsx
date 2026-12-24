@@ -49,11 +49,11 @@ describe("GeoFileFieldsHelp", () => {
     await renderHelp(null);
 
     expect(rowOf(/ID de la parcela/)).toEqual(["ID de la parcela", "id", "ID"]);
-    expect(rowOf(/Nombre productor/)?.[0]).toBe("Nombre productor *");
-    expect(rowOf(/Fecha producción \*/)?.[0]).toBe("Fecha producción *");
-    expect(rowOf(/Cantidad producción/)?.[0]).toBe("Cantidad producción *");
-    expect(rowOf(/Unidad cantidad/)?.[0]).toBe("Unidad cantidad producción *");
-    expect(rowOf(/Tipo de cultivo/)?.[0]).toBe("Tipo de cultivo *");
+    expect(rowOf(/Nombre productor/)?.[0]).toBe("Nombre productor * EUDR");
+    expect(rowOf(/Fecha producción \*/)?.[0]).toBe("Fecha producción * EUDR");
+    expect(rowOf(/Cantidad producción/)?.[0]).toBe("Cantidad producción * EUDR");
+    expect(rowOf(/Unidad cantidad/)?.[0]).toBe("Unidad cantidad producción * EUDR");
+    expect(rowOf(/Tipo de cultivo/)?.[0]).toBe("Tipo de cultivo * EUDR");
     expect(rowOf(/Fecha fin producción/)?.[0]).toBe(
       "Fecha fin producción (solo para un rango)"
     );
@@ -65,5 +65,25 @@ describe("GeoFileFieldsHelp", () => {
     ]);
     expect(screen.queryByText(/campos personalizados/)).toBeNull();
     expect(screen.getAllByText(/\*/).filter((node) => node.tagName === "TD")).toHaveLength(5);
+  });
+
+  it("marks a custom field marked for the EUDR", async () => {
+    await renderHelp([
+      ...defaultUploadFields,
+      makeCustomField({ id: "cert_rfa", eudr: true }),
+    ] as UploadField[]);
+
+    expect(rowOf(/Certificación RFA/)?.[0]).toBe("Certificación RFA EUDR");
+    expect(rowOf(/Región/)?.[0]).toBe("Región");
+  });
+
+  it("explains the mark", async () => {
+    await renderHelp(null);
+
+    expect(
+      screen.getByText(
+        "EUDR: dato necesario para la debida diligencia EUDR; no es obligatorio para cargar el archivo."
+      )
+    ).not.toBeNull();
   });
 });

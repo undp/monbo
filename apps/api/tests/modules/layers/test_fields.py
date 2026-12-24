@@ -28,6 +28,7 @@ DEFAULT_IDS = [
 ]
 CORE_IDS = {"id", "producer", "coordinates", "area", "documents"}
 REQUIRED_IDS = {"producer", "productionDate", "production", "coordinates", "cropType"}
+EUDR_IDS = {"producer", "coordinates", "productionDate", "production", "cropType"}
 PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"]
 
 
@@ -67,6 +68,7 @@ def assert_default(fields: list[dict]) -> None:
     assert ids(fields) == DEFAULT_IDS
     by_id = {item["id"]: item for item in fields}
     assert {i for i, item in by_id.items() if item["required"]} == REQUIRED_IDS
+    assert {i for i, item in by_id.items() if item["eudr"]} == EUDR_IDS
     assert all(item["enabled"] and item["inReport"] for item in fields)
     assert {i for i, item in by_id.items() if item["kind"] == "core"} == CORE_IDS
     assert {i for i, item in by_id.items() if item["kind"] == "builtin"} == {
@@ -204,6 +206,70 @@ class TestFileRespected:
             False,
             True,
         )
+
+    def test_a_bare_stored_entry_keeps_its_eudr_default(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "cropType"}, {"id": "region"}])
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        assert by_id["cropType"]["eudr"] is True
+        assert by_id["region"]["eudr"] is False
+
+    def test_a_stored_eudr_flag(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "region", "eudr": True}, custom("lote", eudr=True), custom("b")],
+        )
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        assert by_id["region"]["eudr"] is True
+        assert by_id["lote"]["eudr"] is True
+        assert by_id["b"]["eudr"] is False
+
+    def test_a_disabled_field_is_not_marked(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "cropType", "enabled": False}, custom("lote", enabled=False)],
+        )
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        assert by_id["cropType"]["eudr"] is False
+        write_fields(country_root, [custom("lote", eudr=True, enabled=False)])
+        assert {i["id"]: i for i in get_fields("CO")}["lote"]["eudr"] is False
+
+    def test_the_end_date_is_not_marked_while_the_start_date_is_disabled(
+        self, country_root
+    ):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [
+                {"id": "productionDate", "enabled": False},
+                {"id": "productionDateEnd", "eudr": True},
+            ],
+        )
+        end = {item["id"]: item for item in get_fields("CO")}["productionDateEnd"]
+        assert end["eudr"] is False
+
+    def test_a_core_entry_cannot_change_its_eudr_flag(self, country_root):
+        country_root.register("CO")
+        write_fields(
+            country_root,
+            [{"id": "producer", "eudr": False}, {"id": "area", "eudr": True}],
+        )
+        read = country_root.store("CO").read_fields()
+        assert not read.is_default and read.errors == []
+        by_id = {item["id"]: item for item in get_fields("CO")}
+        assert by_id["producer"]["eudr"] is True
+        assert by_id["area"]["eudr"] is False
+
+    def test_a_non_boolean_eudr_flag_invalidates_the_file(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region", "eudr": "true"}])
+        assert_default(get_fields("CO"))
+        read = country_root.store("CO").read_fields()
+        assert read.is_default
+        assert len(read.errors) == 1
+        assert "entry 0 ('region')" in read.errors[0]
 
     def test_documents_flags_are_ignored(self, country_root):
         country_root.register("CO")

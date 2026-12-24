@@ -53,6 +53,7 @@ import {
   uploadSummaryText,
 } from "@/utils/uploadSources";
 import { DrawArea } from "./DrawArea";
+import { EudrGapsBanner } from "./EudrGapsBanner";
 import { GeoFileFieldsHelp } from "./GeoFileFieldsHelp";
 import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
@@ -220,6 +221,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   const { sources, reading, addGeoFileWithExcel } = upload;
   const summary = uploadSummary(sources);
+  const eudrRows = sources.filter(isUploadable).flatMap(sourceRows);
   const canSubmit =
     !disabled && !reading && sources.length > 0 && sources.every(isUploadable);
   const footerReason =
@@ -564,6 +566,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
       </Box>
     ) : (
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <EudrGapsBanner rows={eudrRows} fields={fields} />
         {fileSources.map((source) => (
           <SourceBlock
             key={source.key}

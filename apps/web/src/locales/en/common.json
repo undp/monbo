@@ -180,6 +180,7 @@
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Mandatory",
+      "eudr": "EUDR: data needed for the EUDR due diligence; not required to upload the file.",
       "notes": "The Excel template's headers and the EUDR names (ProducerName, Area) are accepted too, so a GeoJSON downloaded from Monbo can be uploaded again as it is. In KML/KMZ, without an id the placemark's name is used. Dates are written dd/mm/yyyy or yyyy-mm-dd, day first. The Shapefile goes in a .zip with its .prj and can carry polygons and points as two Shapefiles.",
       "fields": {
         "id": "Farm ID",
@@ -205,7 +206,13 @@
     "rowWithoutFeature": "Row {{row}} of the Excel (ID {{id}}) has no geometry in the geo file",
     "featureWithoutRow": "There is no row in the Excel for {{feature}}"
   },
+  "eudrMark": "EUDR",
   "farmsUpload": {
+    "eudrGaps": {
+      "summary_one": "{{count}} farm without data needed for the EUDR: {{fields}}.",
+      "summary_other": "{{count}} farms without data needed for the EUDR: {{fields}}.",
+      "hint": "You can continue anyway; fill them in if you will declare these farms in the EUDR due diligence."
+    },
     "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",
     "intro": "Choose a method. You can combine them: everything adds up in the same list.",
     "dropzoneActive": "Drop the files here",
@@ -414,6 +421,7 @@
     "unavailable": "We couldn't load the fields for {{country}}. Reload the page to download the template.",
     "sheet": "Template",
     "mandatory": "MANDATORY",
+    "eudr": "EUDR",
     "columns": {
       "id": "ID",
       "producerName": "Producer name",

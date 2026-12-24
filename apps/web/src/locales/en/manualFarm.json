@@ -111,7 +111,8 @@
       "qq": "qq (quintals)",
       "other": "Other"
     },
-    "otherUnit": "Other unit"
+    "otherUnit": "Other unit",
+    "eudrNote": "EUDR: data needed for the EUDR due diligence. You can add the farm without it."
   },
   "fieldErrors": {
     "required": "Mandatory",

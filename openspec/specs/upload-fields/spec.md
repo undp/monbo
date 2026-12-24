@@ -953,3 +953,125 @@ The route SHALL refuse at the first problem, in the same order as before. Beside
 - **WHEN** CO's `productionDateEnd` is stored enabled, a CO admin disables `productionDate` and then enables it again
 - **THEN** `GET /fields?country=CO` returns `productionDateEnd` enabled, as stored
 
+### Requirement: Each field says whether the EUDR needs it
+
+Every upload field SHALL carry an effective boolean `eudr`, "needed for the EUDR due diligence", in `GET /fields`, `GET /admin/fields` and every admin route that returns a field. It SHALL be required in the OpenAPI.
+
+- A core field's `eudr` SHALL be fixed in code: `true` for `producer` and `coordinates`, `false` for `id`, `area` and `documents`. An `eudr` key stored on a core entry SHALL be ignored.
+- A builtin or custom entry of `fields.json` MAY set `eudr` to a JSON boolean. A missing key SHALL take the field's default: `true` for `productionDate`, `production` and `cropType`; `false` for `productionDateEnd`, `region`, `association` and every custom field. Any other value SHALL make the file invalid, like a non-boolean `required`.
+- The effective `eudr` SHALL be `false` whenever the field is disabled, and for `productionDateEnd` whenever `productionDate` is disabled, whatever is stored.
+- `eudr` SHALL NOT make a field required: `POST /farms/parse` SHALL validate and refuse exactly as without it.
+
+#### Scenario: The default configuration
+
+- **WHEN** a country without `fields.json` calls `GET /fields`
+- **THEN** `producer`, `coordinates`, `productionDate`, `production` and `cropType` have `eudr: true` and every other field has `eudr: false`
+
+#### Scenario: A bare stored entry keeps its default
+
+- **WHEN** CO's `fields.json` holds `{"id": "cropType"}` and `{"id": "region"}`
+- **THEN** `GET /fields?country=CO` returns `cropType` with `eudr: true` and `region` with `eudr: false`
+
+#### Scenario: A stored flag
+
+- **WHEN** CO's `fields.json` holds `{"id": "region", "eudr": true}` and a custom field `lote` with `"eudr": true`
+- **THEN** both have `eudr: true` in `GET /fields?country=CO`
+
+#### Scenario: A disabled field is not marked
+
+- **WHEN** CO's `fields.json` holds `{"id": "cropType", "enabled": false}`
+- **THEN** `cropType` has `eudr: false`
+
+#### Scenario: The end date follows the start date
+
+- **WHEN** CO's `fields.json` holds `{"id": "productionDate", "enabled": false}` and `{"id": "productionDateEnd", "eudr": true}`
+- **THEN** `productionDateEnd` has `eudr: false`
+
+#### Scenario: A core entry can't change its flag
+
+- **WHEN** CO's `fields.json` holds `{"id": "producer", "eudr": false}` and `{"id": "area", "eudr": true}`
+- **THEN** the file is valid, `producer` has `eudr: true` and `area` has `eudr: false`
+
+#### Scenario: A non-boolean flag
+
+- **WHEN** CO's `fields.json` holds `{"id": "region", "eudr": "true"}`
+- **THEN** CO gets the default configuration and the file's problem names the entry
+
+#### Scenario: The flag doesn't require the data
+
+- **WHEN** CO marks the optional `region` with `eudr: true` and a farm of CO is sent to `POST /farms/parse` without a region
+- **THEN** the farm is accepted with `region: null`
+
+### Requirement: The admin edits a field's EUDR flag
+
+`PUT /admin/fields/{key}` SHALL accept `eudr` (boolean) in its partial update of a builtin or custom field: an omitted `eudr` keeps the stored value, `eudr: null` SHALL answer 422, and the stored entry SHALL receive the `eudr` key only. A core field SHALL keep answering 400. `POST /admin/fields` SHALL create a custom field with `eudr: false` and SHALL NOT take `eudr` in its body.
+
+#### Scenario: Marking a field
+
+- **WHEN** CO's admin sends `PUT /admin/fields/region` with `{"eudr": true}`
+- **THEN** the response has `eudr: true`, CO's stored `region` entry gains `"eudr": true` and keeps its other keys
+
+#### Scenario: Unmarking a default
+
+- **WHEN** CO's admin sends `PUT /admin/fields/cropType` with `{"eudr": false}`
+- **THEN** `GET /fields?country=CO` returns `cropType` with `eudr: false`
+
+#### Scenario: A null flag
+
+- **WHEN** CO's admin sends `PUT /admin/fields/region` with `{"eudr": null}`
+- **THEN** the API answers 422 and writes nothing
+
+#### Scenario: A core field
+
+- **WHEN** CO's admin sends `PUT /admin/fields/producer` with `{"eudr": false}`
+- **THEN** the API answers 400 and writes nothing
+
+#### Scenario: A new custom field
+
+- **WHEN** CO's admin creates a custom field
+- **THEN** the response has `eudr: false`
+
+### Requirement: The web's EUDR fallback matches the API's default configuration
+
+The web SHALL take a country's EUDR fields from the effective `eudr` of its fields (`GET /fields`). While the fields are `null` (loading or failed), every part that shows the EUDR mark SHALL use the default configuration's EUDR fields: `producer`, `coordinates`, `productionDate`, `production` and `cropType`. A web test SHALL check that this fallback equals the fields with `eudr: true` in the API's default configuration fixture (`src/test/fixtures/defaultUploadFields.json`).
+
+#### Scenario: The default changes on one side only
+
+- **WHEN** the API's default marks another field for the EUDR, or the web's fallback lists another one, without the other side changing
+- **THEN** the web parity test fails
+
+#### Scenario: A loaded country
+
+- **WHEN** CO's fields mark `region` with `eudr: true` and `cropType` with `eudr: false`
+- **THEN** the web's EUDR fields for CO include `region` and not `cropType`
+
+### Requirement: The fields page edits the EUDR flag
+
+The admin's Fields page SHALL let the country's admin mark which fields the EUDR needs:
+
+- each builtin or custom field's row SHALL have a fourth switch, «EUDR», after «En el reporte», showing the field's `eudr`. Its accessible name SHALL name the field («Marcar el campo {{name}} como necesario para la EUDR» / "Mark the field {{name}} as needed for the EUDR");
+- the switch SHALL send only `{"eudr": <bool>}` through `PUT /admin/fields/{key}` and replace only the returned field, as the required and report switches do;
+- while the field is disabled, the switch SHALL be locked with the reason «Activa el campo para cambiar esto.», like the required and report switches; while the file can't be written, with the file's reason;
+- a fixed (core) field's row SHALL keep its text instead of switches and add «EUDR» to it when the field's `eudr` is true: «Siempre activo · Obligatorio · En el reporte · EUDR» for the producer and the coordinates;
+- under the legend of field kinds, a line SHALL explain the flag: «EUDR: marca los datos que pide la debida diligencia EUDR. No los hace obligatorios: la plantilla los destaca y la carga avisa cuántas parcelas no los tienen. El productor y las coordenadas siempre lo son.» / "EUDR: marks the data the EUDR due diligence asks for. It doesn't make them required: the template highlights them and the upload says how many farms lack them. The producer and the coordinates always are."
+
+#### Scenario: Marking a field
+
+- **WHEN** CO's admin turns on «EUDR» on the «Región» row
+- **THEN** `PUT /admin/fields/region` receives exactly `{"eudr": true}` and the row shows the switch on
+
+#### Scenario: A disabled field
+
+- **WHEN** `cropType` is disabled
+- **THEN** its «EUDR» switch is off and locked, with the reason «Activa el campo para cambiar esto.»
+
+#### Scenario: The fixed fields
+
+- **WHEN** the admin opens the Fields page with the default fields in Spanish
+- **THEN** the producer's and the coordinates' rows read «Siempre activo · Obligatorio · En el reporte · EUDR», and the ID's reads «Siempre activo · Opcional · En el reporte»
+
+#### Scenario: The legend
+
+- **WHEN** the admin opens the Fields page
+- **THEN** the line explaining «EUDR» is shown under the legend of field kinds
+

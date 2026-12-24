@@ -7,6 +7,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "core",
     "id": "id"
   },
@@ -18,6 +19,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
+    "eudr": true,
     "kind": "core",
     "id": "producer"
   },
@@ -29,6 +31,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
+    "eudr": true,
     "kind": "builtin",
     "id": "productionDate"
   },
@@ -40,6 +43,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "builtin",
     "id": "productionDateEnd"
   },
@@ -51,6 +55,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
+    "eudr": true,
     "kind": "builtin",
     "id": "production"
   },
@@ -62,6 +67,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "builtin",
     "id": "region"
   },
@@ -73,6 +79,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
+    "eudr": true,
     "kind": "core",
     "id": "coordinates"
   },
@@ -84,6 +91,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "core",
     "id": "area"
   },
@@ -95,6 +103,7 @@
     "enabled": true,
     "required": true,
     "inReport": true,
+    "eudr": true,
     "kind": "builtin",
     "id": "cropType"
   },
@@ -106,6 +115,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "builtin",
     "id": "association"
   },
@@ -117,6 +127,7 @@
     "enabled": true,
     "required": false,
     "inReport": true,
+    "eudr": false,
     "kind": "core",
     "id": "documents"
   }

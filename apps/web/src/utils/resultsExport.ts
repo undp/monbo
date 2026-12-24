@@ -76,6 +76,7 @@ export const exportColumns = (
     header: t(`common:uploadTemplate:columns:${column}`, { lng: lang }),
     example: t(`common:uploadTemplate:examples:${column}`, { lng: lang }),
     mandatory: mandatory.has(column),
+    eudr: false,
     textFormat: false,
   }));
 };

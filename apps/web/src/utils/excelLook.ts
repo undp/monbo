@@ -38,14 +38,22 @@ const font = (
 
 /**
  * Sets the border, the fill and the font of a cell by its row: 1 the mandatory
- * marks, 2 the headers, 3 the example, and the farms below. It never touches the
- * value, the number format or the alignment.
+ * marks, 2 the headers, 3 the example, and the farms below. `eudr` turns a header
+ * green; only the upload template passes it. It never touches the value, the number
+ * format or the alignment.
  */
-export const styleSheetCell = (cell: ExcelJS.Cell, row: number): void => {
+export const styleSheetCell = (
+  cell: ExcelJS.Cell,
+  row: number,
+  options: { eudr?: boolean } = {}
+): void => {
   cell.border = BORDER;
   if (row === 1) {
     cell.fill = solidFill(MONBO_COLORS.blue);
     cell.font = font(MONBO_COLORS.white, { italic: true });
+  } else if (row === 2 && options.eudr) {
+    cell.fill = solidFill(MONBO_COLORS.leafLight);
+    cell.font = font(MONBO_COLORS.onLeafLight, { bold: true });
   } else if (row === 2) {
     cell.fill = solidFill(MONBO_COLORS.blueTint);
     cell.font = font(MONBO_COLORS.ink, { bold: true });

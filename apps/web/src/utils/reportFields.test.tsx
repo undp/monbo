@@ -38,6 +38,7 @@ const custom = (
   enabled: true,
   required: false,
   inReport: true,
+  eudr: false,
   example: null,
   ...overrides,
 });

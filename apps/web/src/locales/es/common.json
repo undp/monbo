@@ -180,6 +180,7 @@
       "geoFile": "GeoJSON / KML / KMZ",
       "shapefile": "Shapefile (.zip)",
       "mandatory": "* Obligatorio",
+      "eudr": "EUDR: dato necesario para la debida diligencia EUDR; no es obligatorio para cargar el archivo.",
       "notes": "También se aceptan los encabezados de la plantilla Excel y los nombres EUDR (ProducerName, Area), así que un GeoJSON descargado de Monbo se puede volver a cargar tal cual. En KML/KMZ, si no hay id se usa el nombre del elemento. Las fechas se escriben dd/mm/aaaa o aaaa-mm-dd, con el día primero. El Shapefile va en un .zip con su .prj y puede traer polígonos y puntos en dos Shapefiles.",
       "fields": {
         "id": "ID de la parcela",
@@ -205,7 +206,13 @@
     "rowWithoutFeature": "La fila {{row}} del Excel (ID {{id}}) no tiene geometría en el archivo geográfico",
     "featureWithoutRow": "El {{feature}} no tiene fila en el Excel"
   },
+  "eudrMark": "EUDR",
   "farmsUpload": {
+    "eudrGaps": {
+      "summary_one": "{{count}} parcela sin datos necesarios para la EUDR: {{fields}}.",
+      "summary_other": "{{count}} parcelas sin datos necesarios para la EUDR: {{fields}}.",
+      "hint": "Puedes continuar igual; complétalos si vas a declarar estas parcelas en la debida diligencia EUDR."
+    },
     "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",
     "intro": "Elige un método. Puedes combinarlos: todo se suma en la misma lista.",
     "dropzoneActive": "Suelta los archivos aquí",
@@ -414,6 +421,7 @@
     "unavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar la plantilla.",
     "sheet": "Plantilla",
     "mandatory": "OBLIGATORIO",
+    "eudr": "EUDR",
     "columns": {
       "id": "ID",
       "producerName": "Nombre productor",

@@ -495,7 +495,7 @@ def update_field(
     key: FieldKey, body: FieldUpdate, session: Session = Depends(require_admin)
 ):
     """
-    Update a builtin or custom field's `required` and `inReport`, and its `label` and
+    Update a builtin or custom field's `required`, `inReport` and `eudr`, and its `label` and
     `example` where it has them. A property the body omits keeps its stored value.
     A custom field has a label (required, null is 400) and may have an example (null
     removes it); `region` and `association` may have a label (null restores the
@@ -515,6 +515,8 @@ def update_field(
             changes["required"] = body.required
         if body.inReport is not None:
             changes["in_report"] = body.inReport
+        if body.eudr is not None:
+            changes["eudr"] = body.eudr
         drop: tuple = ()
         _check_required_pair(effective, key, body.required)
         if body.label is not None and not _is_stored_label(field, body.label):

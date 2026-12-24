@@ -23,6 +23,17 @@ const fields = defaultFields as UploadField[];
 
 const MARK = { es: "OBLIGATORIO", en: "MANDATORY" };
 
+const DEFAULT_EUDR_COLUMNS = [
+  "producerName",
+  "coordinatesFormat",
+  "geometryType",
+  "farmCoordinates",
+  "productionDate",
+  "productionQuantity",
+  "productionQuantityUnit",
+  "cropType",
+];
+
 const rfa = (overrides: Partial<UploadField> = {}): UploadField =>
   ({
     kind: "custom",
@@ -32,6 +43,7 @@ const rfa = (overrides: Partial<UploadField> = {}): UploadField =>
     example: null,
     enabled: true,
     required: true,
+    eudr: false,
     inReport: true,
     ...overrides,
   }) as UploadField;
@@ -98,7 +110,7 @@ describe("mandatoryCoreColumns", () => {
 
 describe.each(LOCALES)("the %s generated upload template", (locale) => {
   it.each(VARIANTS)(
-    "has the static %s template's rows 1 to 3 with the default fields",
+    "has the static %s template's rows 2 and 3, and its row 1 with the EUDR marks",
     async (variant) => {
       const { columns, mandatory, headers, examples } = await build(
         fields,
@@ -107,11 +119,39 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
       );
       const [row1, row2, row3] = staticRows(locale, variant, columns.length);
 
-      expect(mandatory).toEqual(row1);
+      expect(mandatory).toEqual(
+        row1.map((cell, idx) =>
+          DEFAULT_EUDR_COLUMNS.includes(columns[idx].key)
+            ? [cell, "EUDR"].filter(Boolean).join(" · ")
+            : cell
+        )
+      );
       expect(headers).toEqual(row2);
       expect(examples).toEqual(row3);
     }
   );
+
+  it("gives each column its field's EUDR flag", async () => {
+    const { columns } = await build(fields, "coordinates", locale);
+    const flagged = columns.filter((column) => column.eudr).map((column) => column.key);
+    expect([...flagged].sort()).toEqual([...DEFAULT_EUDR_COLUMNS].sort());
+  });
+
+  it("marks an optional EUDR field with EUDR only, a required one with both", async () => {
+    const markAt = async (patch: Partial<UploadField>) => {
+      const { columns, mandatory } = await build(
+        withCustom(rfa(patch)),
+        "coordinates",
+        locale
+      );
+      return mandatory[columns.findIndex((column) => column.key === "rfa")];
+    };
+    expect(await markAt({ required: false, eudr: true })).toBe("EUDR");
+    expect(await markAt({ required: true, eudr: true })).toBe(
+      `${MARK[locale]} · EUDR`
+    );
+    expect(await markAt({ required: true, eudr: false })).toBe(MARK[locale]);
+  });
 
   it("has fixed headers that the reader maps back to their own column", async () => {
     const { t } = await createTestI18n(locale);
@@ -195,9 +235,14 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     ) as UploadField[];
     const { columns, mandatory } = await build(required, "coordinates", locale);
     const marked = columns
-      .filter((_, idx) => mandatory[idx] === MARK[locale])
+      .filter((_, idx) => mandatory[idx].startsWith(MARK[locale]))
       .map((column) => column.key);
     expect(marked.filter((key) => key.startsWith("document"))).toEqual([]);
+    columns.forEach((column, idx) => {
+      if (column.key.startsWith("document")) {
+        expect(mandatory[idx]).not.toContain("EUDR");
+      }
+    });
   });
 
   it.each(VARIANTS)(
@@ -211,7 +256,7 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
         .map(change("cropType", { enabled: false, required: false }));
       const { columns, mandatory } = await build(optional, variant, locale);
       const keys = columns.map((column) => column.key);
-      const marked = keys.filter((_, idx) => mandatory[idx] === MARK[locale]);
+      const marked = keys.filter((_, idx) => mandatory[idx].startsWith(MARK[locale]));
 
       expect(keys).toContain("productionDate");
       expect(keys).toContain("productionQuantity");
@@ -226,7 +271,7 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
   it("marks both columns of a required production", async () => {
     const { columns, mandatory } = await build(fields, "coordinates", locale);
     const marked = columns
-      .filter((_, idx) => mandatory[idx] === MARK[locale])
+      .filter((_, idx) => mandatory[idx].startsWith(MARK[locale]))
       .map((column) => column.key);
     expect(marked).toEqual(
       expect.arrayContaining(["productionQuantity", "productionQuantityUnit"])
@@ -333,13 +378,21 @@ describe.each(LOCALES)("the %s upload template's look", (locale) => {
       const [one, two, three] = [1, 2, 3].map((row) =>
         sheet.getCell(row, idx + 1)
       );
-      expect(one.value ?? null).toBe(column.mandatory ? MARK[locale] : null);
+      const marks = [
+        column.mandatory ? MARK[locale] : null,
+        column.eudr ? "EUDR" : null,
+      ].filter(Boolean);
+      expect(one.value ?? null).toBe(marks.length ? marks.join(" · ") : null);
       expect(fillOf(one), `row 1, ${column.key}`).toBe(argb(MONBO_COLORS.blue));
       expect(one.font?.color?.argb).toBe(argb(MONBO_COLORS.white));
-      expect(fillOf(two)).toBe(argb(MONBO_COLORS.blueTint));
+      expect(fillOf(two), `row 2, ${column.key}`).toBe(
+        argb(column.eudr ? MONBO_COLORS.leafLight : MONBO_COLORS.blueTint)
+      );
       expect(two.font).toMatchObject({
         bold: true,
-        color: { argb: argb(MONBO_COLORS.ink) },
+        color: {
+          argb: argb(column.eudr ? MONBO_COLORS.onLeafLight : MONBO_COLORS.ink),
+        },
       });
       expect(fillOf(three)).toBe(argb(MONBO_COLORS.pageBackground));
       expect(three.font).toMatchObject({

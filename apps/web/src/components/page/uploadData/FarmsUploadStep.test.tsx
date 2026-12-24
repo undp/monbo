@@ -1009,6 +1009,59 @@ describe("FarmsUploadStep", () => {
     });
   });
 
+  describe("the EUDR warning", () => {
+    const optionalDate = defaultFields.map((field) =>
+      field.id === "productionDate" ? { ...field, required: false } : field
+    ) as UploadField[];
+    const loaded = { selectedCountry: "CO", uploadFields: optionalDate };
+    const warning = () => screen.queryByText(/sin datos necesarios para la EUDR/);
+
+    it("warns about farms without EUDR data and doesn't block", async () => {
+      const { onSubmit } = await renderStep(
+        uploadState([excel([row("F1"), row("F2")])]),
+        {},
+        loaded
+      );
+
+      expect(warning()?.textContent).toContain(
+        "2 parcelas sin datos necesarios para la EUDR: Fecha producción (2)."
+      );
+      expect(screen.getByRole("status", { name: "" })).toBeTruthy();
+      const footer = screen.getByRole("region", { name: "Avance de la etapa" });
+      const submit = within(footer).getByRole("button", { name: /Validar polígonos/ });
+      expect((submit as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(submit);
+      expect(onSubmit).toHaveBeenCalledOnce();
+    });
+
+    it("leaves out sources that can't be uploaded", async () => {
+      const rejected: ExcelSource = {
+        ...excel([row("F1"), row("F2")]),
+        errorMessages: ["Hay un error"],
+      };
+      await renderStep(uploadState([rejected]), {}, loaded);
+
+      expect(warning()).toBeNull();
+    });
+
+    it("says nothing while the country's fields are not loaded", async () => {
+      await renderStep(uploadState([excel([row("F1")])]), {}, {
+        selectedCountry: "CO",
+        uploadFields: null,
+      });
+
+      expect(warning()).toBeNull();
+    });
+
+    it("shows on a phone too", async () => {
+      stubViewportWidth(375);
+      await renderStep(uploadState([excel([row("F1")])]), {}, loaded);
+
+      expect(warning()?.textContent).toContain("1 parcela sin datos necesarios");
+      vi.unstubAllGlobals();
+    });
+  });
+
   it("groups the rows by file, with their state and a delete button", async () => {
     const source = excel([row("F1"), row("F2", "Point")]);
     const drawn = manual({ ...row("F4"), producerName: "José" });

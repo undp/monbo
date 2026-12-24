@@ -109,6 +109,7 @@ class TestCreate:
             "enabled": True,
             "required": False,
             "inReport": True,
+            "eudr": False,
         }
         listed = public_fields(client)
         assert listed[-1]["id"] == "certificac"
@@ -337,6 +338,43 @@ class TestUpdate:
         entry = next(e for e in stored(colombia.root) if e["id"] == "region")
         assert entry["required"] is True
         assert "label" not in entry
+
+    def test_marking_a_field(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [{"id": "region", "required": True}])
+        response = client.put(
+            "/admin/fields/region", json={"eudr": True}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        assert response.json()["eudr"] is True
+        entry = next(e for e in stored(colombia.root) if e["id"] == "region")
+        assert entry == {"id": "region", "required": True, "eudr": True}
+
+    def test_unmarking_a_default(self, client, admin_headers, colombia):
+        response = client.put(
+            "/admin/fields/cropType", json={"eudr": False}, headers=admin_headers
+        )
+        assert response.status_code == 200
+        by_id = {field["id"]: field for field in public_fields(client)}
+        assert by_id["cropType"]["eudr"] is False
+        assert by_id["productionDate"]["eudr"] is True
+
+    def test_null_eudr_is_422(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [{"id": "region"}])
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/region", json={"eudr": None}, headers=admin_headers
+        )
+        assert response.status_code == 422
+        assert raw_bytes(colombia.root) == before
+
+    def test_eudr_on_a_core_field_is_refused(self, client, admin_headers, colombia):
+        write_fields(colombia.root, [{"id": "producer"}])
+        before = raw_bytes(colombia.root)
+        response = client.put(
+            "/admin/fields/producer", json={"eudr": False}, headers=admin_headers
+        )
+        assert response.status_code == 400
+        assert raw_bytes(colombia.root) == before
 
     def test_null_flag_is_422(self, client, admin_headers, colombia):
         response = client.put(

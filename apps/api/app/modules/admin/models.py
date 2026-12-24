@@ -423,11 +423,12 @@ class FieldUpdate(_Strict):
     )
     required: bool | None = Field(default=None, description="Omitted keeps it.")
     inReport: bool | None = Field(default=None, description="Omitted keeps it.")
+    eudr: bool | None = Field(default=None, description="Omitted keeps it.")
     type: CustomFieldType | None = None
 
     @model_validator(mode="after")
     def _flags_are_not_null(self) -> "FieldUpdate":
-        for name in ("required", "inReport"):
+        for name in ("required", "inReport", "eudr"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} can be omitted but not null")
         return self

@@ -53,6 +53,7 @@ const custom = (overrides: Partial<CustomUploadField> = {}): CustomUploadField =
   enabled: true,
   required: false,
   inReport: true,
+  eudr: false,
   ...overrides,
 });
 

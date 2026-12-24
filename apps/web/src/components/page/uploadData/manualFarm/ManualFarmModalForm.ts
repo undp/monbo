@@ -6,7 +6,11 @@ import {
   mandatoryColumns,
   validateData,
 } from "@/utils/excel";
-import { pairedMissingColumns } from "@/utils/uploadFields";
+import {
+  DEFAULT_EUDR_FIELD_IDS,
+  eudrFieldIds,
+  pairedMissingColumns,
+} from "@/utils/uploadFields";
 import { CUSTOM_PREFIX } from "@/utils/templateHeaders";
 import type {
   BuiltinUploadField,
@@ -67,10 +71,10 @@ export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 export type CoreFormField = Exclude<TextField, "region" | "association">;
 
 export type FormItem =
-  | { kind: "core"; name: CoreFormField; required: boolean }
-  | { kind: "builtin"; field: BuiltinUploadField; required: boolean }
-  | { kind: "documents"; required: boolean }
-  | { kind: "custom"; field: CustomUploadField; required: boolean };
+  | { kind: "core"; name: CoreFormField; required: boolean; eudr: boolean }
+  | { kind: "builtin"; field: BuiltinUploadField; required: boolean; eudr: boolean }
+  | { kind: "documents"; required: boolean; eudr: boolean }
+  | { kind: "custom"; field: CustomUploadField; required: boolean; eudr: boolean };
 
 const core = (id: CoreUploadField["id"], required = false): UploadField => ({
   kind: "core",
@@ -78,6 +82,7 @@ const core = (id: CoreUploadField["id"], required = false): UploadField => ({
   enabled: true,
   required,
   inReport: true,
+  eudr: DEFAULT_EUDR_FIELD_IDS.has(id),
   label: { es: "", en: "" },
 });
 const builtin = (
@@ -89,6 +94,7 @@ const builtin = (
   enabled: true,
   required,
   inReport: true,
+  eudr: DEFAULT_EUDR_FIELD_IDS.has(id),
   label: { es: "", en: "" },
 });
 
@@ -125,10 +131,11 @@ const customFields = (fields: readonly UploadField[] | null) =>
       field.kind === "custom" && field.enabled
   );
 
-const coreItem = (name: CoreFormField): FormItem => ({
+const coreItem = (name: CoreFormField, eudr = false): FormItem => ({
   kind: "core",
   name,
   required: name === "area" || name === "producerName",
+  eudr,
 });
 
 /**
@@ -144,29 +151,38 @@ export const formLayout = (
   const mandatory: FormItem[] = [];
   const optional: FormItem[] = [];
   let documents: FormItem | null = null;
+  const eudrIds = eudrFieldIds(fields);
   const place = (item: FormItem) =>
     (item.required ? mandatory : optional).push(item);
 
   formFields(fields).forEach((field) => {
     if (field.kind === "core") {
       if (field.id === "id") place(coreItem("id"));
-      else if (field.id === "producer") place(coreItem("producerName"));
+      else if (field.id === "producer") place(coreItem("producerName", eudrIds.has("producer")));
       else if (field.id === "documents")
-        documents = { kind: "documents", required: false };
+        documents = { kind: "documents", required: false, eudr: false };
       return;
     }
     if (!field.enabled) return;
     const { required } = field;
     if (field.kind === "custom") {
-      place({ kind: "custom", field, required });
+      place({ kind: "custom", field, required, eudr: eudrIds.has(field.id) });
     } else if (field.id === "productionDate") {
       const end = findBuiltin(fields, "productionDateEnd");
-      const items: FormItem[] = [{ kind: "core", name: "productionDate", required }];
+      const items: FormItem[] = [
+        {
+          kind: "core",
+          name: "productionDate",
+          required,
+          eudr: eudrIds.has("productionDate"),
+        },
+      ];
       if (end?.enabled)
         items.push({
           kind: "core",
           name: "productionDateEnd",
           required: end.required,
+          eudr: eudrIds.has("productionDateEnd"),
         });
       (required ? mandatory : optional).push(...items);
     } else if (field.id === "production") {
@@ -174,13 +190,14 @@ export const formLayout = (
         kind: "core",
         name: "productionQuantity",
         required: field.required,
+        eudr: eudrIds.has("production"),
       } as const;
       place(quantity);
       place({ ...quantity, name: "productionQuantityUnit" });
     } else if (field.id === "cropType") {
-      place({ kind: "core", name: "cropType", required });
+      place({ kind: "core", name: "cropType", required, eudr: eudrIds.has("cropType") });
     } else if (field.id !== "productionDateEnd") {
-      place({ kind: "builtin", field, required });
+      place({ kind: "builtin", field, required, eudr: eudrIds.has(field.id) });
     }
   });
   if (documents) place(documents);
