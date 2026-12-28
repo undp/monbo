@@ -525,35 +525,13 @@ describe("LayerResultsTable", () => {
       expect(within(card).getByText("5% del área · Con deforestación")).toBeTruthy();
     });
 
-    it("lists only the farms flagged by the chosen layer, counting them in the chip", async () => {
+    it("lists every card, with no layer selector and no result chips", async () => {
       stubViewportWidth(375);
       await renderTable(phoneContext);
-      expect(screen.getByRole("button", { name: "Todas (4)" }).getAttribute("aria-pressed")).toBe(
-        "true"
-      );
 
-      fireEvent.click(screen.getByRole("button", { name: "Con deforestación (2)" }));
-
-      expect(cardIds()).toEqual(["F02", "F03"]);
-      expect(screen.getByRole("button", { name: "Con deforestación (2)" }).getAttribute("aria-pressed")).toBe(
-        "true"
-      );
-
-      fireEvent.click(screen.getByRole("button", { name: "Sin dato (1)" }));
-      expect(cardIds()).toEqual(["F04"]);
-
-      fireEvent.click(screen.getByRole("button", { name: "Todas (4)" }));
       expect(cardIds()).toHaveLength(4);
-    });
-
-    it("filters by the layer chosen in the map's selector", async () => {
-      stubViewportWidth(375);
-      setSearchParams({ selectedMap: "2" });
-      await renderTable(phoneContext);
-
-      fireEvent.click(screen.getByRole("button", { name: "Con deforestación (1)" }));
-
-      expect(cardIds()).toEqual(["F01"]);
+      expect(screen.queryByRole("combobox")).toBeNull();
+      expect(screen.queryByRole("group", { name: "Filtrar por resultado" })).toBeNull();
     });
 
     it("sums each layer's counts in a summary above the cards", async () => {
@@ -569,13 +547,12 @@ describe("LayerResultsTable", () => {
       expect(within(summary).getByLabelText("Libre de deforestación: 3")).toBeTruthy();
     });
 
-    it("hides the summary and the chips while a search narrows the list", async () => {
+    it("hides the summary while a search narrows the list", async () => {
       stubViewportWidth(375);
       setSearchParams({ search: "Beto" });
       await renderTable(phoneContext);
 
       expect(screen.queryByText("Total")).toBeNull();
-      expect(screen.queryByRole("group", { name: "Filtrar por resultado" })).toBeNull();
       expect(cardIds()).toEqual(["F02"]);
     });
 

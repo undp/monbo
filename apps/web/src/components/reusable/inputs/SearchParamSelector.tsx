@@ -8,8 +8,9 @@ import {
   SelectChangeEvent,
   SxProps,
 } from "@mui/material";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
+import { replaceSearchParam } from "@/utils/searchParams";
 
 interface SelectOption {
   value: string;
@@ -35,17 +36,14 @@ export const SearchParamSelector: React.FC<SelectProps> = ({
 }) => {
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { replace } = useRouter();
 
   const value = searchParams.get(valueKey) || defaultValue;
 
   const handleOnChange = useCallback(
     (event: SelectChangeEvent) => {
-      const params = new URLSearchParams(searchParams);
-      params.set(valueKey, event.target.value);
-      replace(`${pathname}?${params.toString()}`);
+      replaceSearchParam(pathname, searchParams, valueKey, event.target.value);
     },
-    [pathname, replace, searchParams, valueKey]
+    [pathname, searchParams, valueKey]
   );
 
   return (

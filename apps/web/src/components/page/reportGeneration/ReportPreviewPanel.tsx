@@ -8,19 +8,9 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { ReportContext } from "@/context/ReportContext";
 import { useAutoReportPreview } from "@/hooks/useAutoReportPreview";
 import { useReportPreviewRequest } from "@/hooks/useReportPreviewRequest";
-import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
+import { FLOW_COLORS, STAGE_CARD, VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 import { STEP_FOOTER_HEIGHT } from "@/components/page/flow/flowLayoutSizes";
 import { formatNumber } from "@/utils/numbers";
-
-// Read by screen readers, not shown
-const VISUALLY_HIDDEN = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
 
 const PREVIEW_PANEL_TOP = 80;
 

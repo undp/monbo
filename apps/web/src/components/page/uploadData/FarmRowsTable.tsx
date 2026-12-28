@@ -20,7 +20,7 @@ import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslation } from "react-i18next";
 import { FarmTypeLabel } from "@/components/page/flow/FarmTypeLabel";
-import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { FLOW_COLORS, VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 import {
   FLOW_TABLE_FRAME,
   FLOW_TABLE_ID,
@@ -47,16 +47,6 @@ const productionText = (row: FarmRow, language: string): string => {
 };
 
 const EMPTY_CELL = "—";
-
-// Read by screen readers, not shown
-const VISUALLY_HIDDEN = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
 
 // On a phone the crop and the production give way to the rest
 const WIDE_ONLY = { display: { xs: "none", sm: "table-cell" } } as const;

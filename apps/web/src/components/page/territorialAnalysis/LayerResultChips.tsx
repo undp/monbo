@@ -13,12 +13,6 @@ export interface LayerResultGroup {
   count: number;
 }
 
-/** The chips' colors: a result class's pill, or the blue of the "all" chip. */
-const CHIP_COLORS = {
-  ...FLOW_RESULT_PILL,
-  all: { color: FLOW_COLORS.blue, backgroundColor: FLOW_COLORS.blue50 },
-} as const;
-
 /**
  * The result groups of a layer, named with its category's labels. "No data" only
  * shows when it has farms.
@@ -49,10 +43,8 @@ export const layerResultGroups = (
 
 interface LayerResultChipsProps {
   groups: LayerResultGroup[];
-  value: ResultClass | "all";
-  onChange: (next: ResultClass | "all") => void;
-  /** A first chip that lists every farm. */
-  all?: { label: string; count: number };
+  value: ResultClass;
+  onChange: (next: ResultClass) => void;
 }
 
 /** Filters of a list by a layer's result: each chip shows its label and its farms. */
@@ -60,20 +52,15 @@ export const LayerResultChips: React.FC<LayerResultChipsProps> = ({
   groups,
   value,
   onChange,
-  all,
 }) => {
   const { t } = useTranslation();
-  const chips: { id: ResultClass | "all"; label: string; count: number }[] = [
-    ...(all ? [{ id: "all" as const, ...all }] : []),
-    ...groups,
-  ];
   return (
     <Box
       role="group"
       aria-label={t("territorialAnalysis:mapFilters")}
       sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}
     >
-      {chips.map(({ id, label, count }) => {
+      {groups.map(({ id, label, count }) => {
         const selected = value === id;
         return (
           <ButtonBase
@@ -92,10 +79,10 @@ export const LayerResultChips: React.FC<LayerResultChipsProps> = ({
               fontWeight: selected ? 600 : 500,
               textAlign: "left",
               border: "1px solid",
-              borderColor: selected ? CHIP_COLORS[id].color : FLOW_COLORS.line,
-              color: selected ? CHIP_COLORS[id].color : FLOW_COLORS.ink2,
+              borderColor: selected ? FLOW_RESULT_PILL[id].color : FLOW_COLORS.line,
+              color: selected ? FLOW_RESULT_PILL[id].color : FLOW_COLORS.ink2,
               backgroundColor: selected
-                ? CHIP_COLORS[id].backgroundColor
+                ? FLOW_RESULT_PILL[id].backgroundColor
                 : FLOW_COLORS.white,
             }}
           >

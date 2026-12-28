@@ -25,7 +25,7 @@ import {
   listAdminLayers,
   setAdminLayerEnabled,
 } from "@/api/adminLayers";
-import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
+import { FLOW_COLORS, VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 import { FLOW_TABLE_FRAME, FLOW_TABLE_ID, FLOW_TABLE_SX } from "@/components/page/flow/flowTable";
 import { CategoryChip } from "@/components/reusable/CategoryChip";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
@@ -44,16 +44,6 @@ import { layerBlocker, layerVisibility } from "./layerVisibility";
 import { blockerFix, blockerReason } from "./LayerVisibilityNotice";
 
 const COLUMNS = 8;
-
-// Read by screen readers, not shown
-const VISUALLY_HIDDEN = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
 
 /** An amber pill, as the mockup's states: a layer without its raster. */
 const PILL = {

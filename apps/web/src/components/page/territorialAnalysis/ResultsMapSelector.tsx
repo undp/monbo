@@ -65,6 +65,7 @@ export const ResultsMapSelector: React.FC = () => {
       defaultValue={selectedMaps[0]?.id.toString()}
       style={{
         minWidth: 210,
+        width: { xs: "100%", sm: "auto" },
       }}
       renderOption={(option) => {
         const counter = resultCountsByMap.find(

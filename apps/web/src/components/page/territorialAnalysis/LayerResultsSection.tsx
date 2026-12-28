@@ -33,16 +33,27 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
   const { t } = useTranslation();
   const onMap = view === "map";
 
+  // The switch comes first in the DOM, so a phone reads it before the control; from
+  // `sm` up `row-reverse` keeps the control at its left.
   const actions = (
     <Box
       sx={{
         display: "flex",
         flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "flex-end",
+        flexDirection: { xs: "column", sm: "row-reverse" },
+        alignItems: { xs: "stretch", sm: "center" },
+        justifyContent: "flex-start",
         gap: 1.5,
       }}
     >
+      <SearchParamButton
+        searchParamKey="view"
+        searchParamValue={onMap ? "table" : "map"}
+        startIcon={onMap ? <TableRowsOutlinedIcon /> : <MapOutlinedIcon />}
+        sx={{ ...VIEW_LINK_SX, alignSelf: { xs: "flex-end", sm: "auto" } }}
+      >
+        {t(onMap ? "territorialAnalysis:results.seeTable" : "territorialAnalysis:results.seeOnMap")}
+      </SearchParamButton>
       {onMap ? (
         <ResultsMapSelector />
       ) : (
@@ -53,14 +64,6 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
           />
         </Suspense>
       )}
-      <SearchParamButton
-        searchParamKey="view"
-        searchParamValue={onMap ? "table" : "map"}
-        startIcon={onMap ? <TableRowsOutlinedIcon /> : <MapOutlinedIcon />}
-        sx={VIEW_LINK_SX}
-      >
-        {t(onMap ? "territorialAnalysis:results.seeTable" : "territorialAnalysis:results.seeOnMap")}
-      </SearchParamButton>
     </Box>
   );
 
@@ -70,6 +73,7 @@ export const LayerResultsSection: React.FC<{ view: "table" | "map" }> = ({ view 
       subtitle={t("territorialAnalysis:results.byPolygonSubtitle")}
       icon={<GridViewOutlinedIcon />}
       action={actions}
+      actionSx={{ width: { xs: "100%", sm: "auto" } }}
     >
       {onMap ? (
         <Box
