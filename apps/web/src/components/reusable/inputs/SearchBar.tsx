@@ -8,11 +8,12 @@ import {
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { debounce } from "lodash";
 import { Theme } from "@emotion/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { replaceSearchParam } from "@/utils/searchParams";
 
 interface SearchBarProps {
   placeholder: string;
@@ -28,29 +29,27 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { replace } = useRouter();
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") || ""
   );
+  const lastWritten = useRef(searchParams.get("search") || "");
 
-  // Keep searchTerm in sync with URL params
+  // The field leads while typing: the URL overwrites it only when it changed from outside
   useEffect(() => {
-    setSearchTerm(searchParams.get("search") || "");
+    const fromUrl = searchParams.get("search") || "";
+    if (fromUrl === lastWritten.current) return;
+    lastWritten.current = fromUrl;
+    setSearchTerm(fromUrl);
   }, [searchParams]);
 
   // Create a memoized debounced search function
   const debouncedSearch = useMemo(
     () =>
       debounce((term: string) => {
-        const params = new URLSearchParams(searchParams);
-        if (term) {
-          params.set("search", term);
-        } else {
-          params.delete("search");
-        }
-        replace(`${pathname}?${params.toString()}`);
+        lastWritten.current = term;
+        replaceSearchParam(pathname, searchParams, "search", term);
       }, 300),
-    [pathname, replace, searchParams]
+    [pathname, searchParams]
   );
 
   // Clean up the debounced function on unmount
@@ -71,10 +70,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   const handleClear = useCallback(() => {
     setSearchTerm("");
-    const params = new URLSearchParams(searchParams);
-    params.delete("search");
-    replace(`${pathname}?${params.toString()}`);
-  }, [pathname, replace, searchParams]);
+    debouncedSearch.cancel();
+    lastWritten.current = "";
+    replaceSearchParam(pathname, searchParams, "search", null);
+  }, [debouncedSearch, pathname, searchParams]);
 
   return (
     <OutlinedInput

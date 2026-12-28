@@ -69,7 +69,6 @@
   },
   "results": {
     "total": "Total",
-    "allChip": "Todas",
     "noDataCount": "{{value}} sin dato",
     "countLabel": "{{label}}: {{value}}",
     "layerCount_one": "{{count}} capa",
@@ -120,6 +119,7 @@
   "farmDetails": {
     "title": "Detalle del polígono",
     "close": "Cerrar detalle",
+    "backToList": "Volver a la lista",
     "document": "Documento {{number}}"
   },
   "mapFilters": "Filtrar por resultado",

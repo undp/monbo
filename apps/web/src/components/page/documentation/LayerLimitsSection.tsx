@@ -16,6 +16,7 @@ import { groupLayersByCategory, isWebUrl } from "@/utils/layerCatalog";
 import { localizedText } from "@/utils/localizedText";
 import { CatalogStatus } from "./CatalogStatus";
 import { CategoryChip } from "@/components/reusable/CategoryChip";
+import { VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 import { ConsiderationsMarkdown } from "./DocumentationMarkdown";
 import { HEADING_FONT } from "./methodologyStyles";
 
@@ -24,15 +25,6 @@ interface LayerLimitsSectionProps {
   countryName: string | null;
   catalog: CountryLayerCatalogState;
 }
-
-const SR_ONLY = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
 
 /**
  * "Alcances y límites": each layer of the country chosen in the layers section,
@@ -81,7 +73,7 @@ export const LayerLimitsSection: React.FC<LayerLimitsSectionProps> = ({ countryN
                       }}
                     >
                       <Typography sx={{ fontWeight: 600 }}>{map.name ?? map.alias}</Typography>
-                      <Box component="span" sx={SR_ONLY}>, </Box>
+                      <Box component="span" sx={VISUALLY_HIDDEN}>, </Box>
                       {category ? (
                         <CategoryChip
                           name={localizedText(category.name, i18n.language)}
