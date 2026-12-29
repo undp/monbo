@@ -166,9 +166,35 @@ Every event SHALL carry the session ID and the selected country, and `report`, t
 - **WHEN** `POST /events` fails
 - **THEN** the download completes and the user sees no error
 
-Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+#### Scenario: Download of the built-in report
 
-Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+- **WHEN** the farms were parsed with EUDR and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and no `report`
+
+#### Scenario: Download of another report type
+
+- **WHEN** the farms were parsed with `organico` and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and `report` `organico`
+
+#### Scenario: Shared PDF
+
+- **WHEN** the user shares the complete report of 5 farms and the share sheet completes
+- **THEN** a `report_shared` event with outcome `ok`, `farms` 5 and no `format` is sent, and no `report_downloaded` event
+
+#### Scenario: Shared PDF of another report type
+
+- **WHEN** the farms were parsed with `organico` and the user shares the complete report and the share sheet completes
+- **THEN** the `report_shared` event has `report` `organico` and no `format`
+
+#### Scenario: Share sheet closed
+
+- **WHEN** the user opens the share sheet for the report and closes it without choosing a target
+- **THEN** no event is sent
+
+#### Scenario: Share failed
+
+- **WHEN** sharing the complete report of 5 farms fails with the error message shown to the user
+- **THEN** a `report_shared` event with outcome `error` and `farms` 5 is sent
 
 ### Requirement: Public events endpoint with a closed schema
 
@@ -207,9 +233,20 @@ It SHALL stamp the event with the server's UTC time, never a time sent by the cl
 - **WHEN** a client posts an event with an `at` field
 - **THEN** the response is 422 for the extra field
 
-Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+#### Scenario: Malformed report id
 
-Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+- **WHEN** a client posts a `report_requested` event with `report` `Orgánico`
+- **THEN** the endpoint answers 422 and records nothing
+
+#### Scenario: Shared report
+
+- **WHEN** a client posts `{"type":"report_shared","outcome":"ok","farms":5,"country":"PE"}`
+- **THEN** the response is 204 and the event is recorded with `type` `report_shared`, `source` `browser` and no `format`
+
+#### Scenario: Format on a shared report
+
+- **WHEN** a client posts `{"type":"report_shared","outcome":"ok","farms":5,"format":"pdf"}`
+- **THEN** the response is 422 and nothing is recorded
 
 ### Requirement: Events never carry farm data
 
