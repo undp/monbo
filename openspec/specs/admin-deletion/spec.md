@@ -5,9 +5,9 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. A custom field deleted from a report other than EUDR is an entry of that report's `fields` list in `reports.json`, and its tombstone SHALL replace it there, in place. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file (or of that report's `fields`) could have, and SHALL NOT appear again in the same file or report's `fields`, live or as another tombstone: a repeated id SHALL be the file's (or the report's) repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else; a report's tombstone also has `field_keys`, the keys of its custom fields and of its own field tombstones. A custom field deleted from a report other than EUDR is an entry of that report's `fields` list in `reports.json`, and its tombstone SHALL replace it there, in place. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file (or of that report's `fields`) could have, and SHALL NOT appear again in the same file or report's `fields`, live or as another tombstone: a repeated id SHALL be the file's (or the report's) repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
 
-A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken, and every custom field key the API generates SHALL treat as taken the field tombstones of `fields.json` and of every report of the country. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
+A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken, and every custom field key the API generates SHALL treat as taken every key of `fields.json` (read without validating the whole file) and of every report of the country, field tombstones and the `field_keys` of report tombstones included. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
 
 `tools/layers-ops periods` SHALL skip the tombstones of a country's `index.json` (they have no coverage period to fill) and SHALL publish them unchanged, in their positions.
 
@@ -67,6 +67,11 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 
 - **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true}`
 - **THEN** `GET /reports?country=CO` doesn't list `organico`, and no error names the entry
+
+#### Scenario: A report tombstone keeps its field keys
+
+- **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true, "field_keys": ["cert_org"]}` and a CO admin creates a field labelled "Cert org" in the EUDR report
+- **THEN** the new field's key is `cert_org_2`
 
 ### Requirement: Delete and edit actions in the admin
 

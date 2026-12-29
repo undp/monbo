@@ -746,6 +746,18 @@ class LayerStore:
             self._fields_read_error = None
             return copy.deepcopy(parsed)
 
+    def fields_keys(self) -> set[str]:
+        """Every id `fields.json` lists, custom fields and tombstones included,
+        without validating the file (an invalid file still reserves its keys).
+
+        Raises `FieldsUnreadable`."""
+        with self._lock:
+            return {
+                entry["id"]
+                for entry in self._read_fields_entries()
+                if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+            }
+
     def _read_fields_entries(self) -> list:
         """The raw entries of `fields.json`, unvalidated ([] when missing)."""
         path = self.fields_path
@@ -1193,12 +1205,15 @@ class LayersRoot:
         deleted ones), or None when the country doesn't publish it (unknown, disabled
         or invalid). EUDR is always published: it is the country's fields file."""
         reports = self.country_reports(code)
+        deleted_report_keys = (
+            self.country_store(code).read_reports().deleted_report_keys
+        )
         chosen = next(
             (r for r in reports if r["id"] == report_id and r["enabled"]), None
         )
         if chosen is None:
             return None
-        known: set[str] = set()
+        known: set[str] = set(deleted_report_keys)
         for report in reports:
             known |= report["deleted_keys"]
             known |= {f["id"] for f in report["fields"] if f["kind"] == "custom"}

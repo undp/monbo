@@ -112,6 +112,17 @@ def test_a_key_another_report_deleted_is_dropped(co):
     assert attributes(parse([farm(attributes={"lote": "L-1"})])) == {}
 
 
+def test_a_key_of_a_deleted_report_is_dropped(co):
+    write_reports(
+        co,
+        [{"id": "organico", "deleted": True, "field_keys": ["cert_org"]}],
+    )
+    body = [farm(attributes={"cert_org": "x"})]
+
+    for chosen in (None, "eudr"):
+        assert attributes(parse(body, report=chosen)) == {}
+
+
 def test_a_key_no_report_knows_is_refused(co):
     write_fields(co, [LOTE])
     write_reports(co, [report(fields=[custom("cert_org")])])

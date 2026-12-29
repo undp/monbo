@@ -5193,7 +5193,7 @@
     },
     "/admin/reports/{report_id}": {
       "delete": {
-        "description": "Turn a report into a tombstone, `{\"id\": ..., \"deleted\": true}`, in its position:\nits id stays reserved. `fields.json` is not touched. Returns the country's list.\n`eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.",
+        "description": "Turn a report into a tombstone, `{\"id\": ..., \"deleted\": true, \"field_keys\": [...]}`,\nin its position: its id and the keys of its custom fields (live or deleted) stay\nreserved in the country. `fields.json` is not touched. Returns the country's list.\n`eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.",
         "operationId": "delete_report_admin_reports__report_id__delete",
         "parameters": [
           {

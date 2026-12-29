@@ -331,8 +331,9 @@ def set_report_enabled(
 @router.delete("/{report_id}", response_model=AdminReports)
 def delete_report(report_id: ReportId, session: Session = Depends(require_admin)):
     """
-    Turn a report into a tombstone, `{"id": ..., "deleted": true}`, in its position:
-    its id stays reserved. `fields.json` is not touched. Returns the country's list.
+    Turn a report into a tombstone, `{"id": ..., "deleted": true, "field_keys": [...]}`,
+    in its position: its id and the keys of its custom fields (live or deleted) stay
+    reserved in the country. `fields.json` is not touched. Returns the country's list.
     `eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.
     """
     if report_id == BUILTIN_REPORT_ID:
@@ -340,10 +341,22 @@ def delete_report(report_id: ReportId, session: Session = Depends(require_admin)
     store = country_store(session)
     with store.locked():
         reports = _readable(store)
-        _find(report_id, reports, store.read_fields())
+        catalogue = store.read_fields()
+        _find(report_id, reports, catalogue)
+        listed = next(
+            r for r in effective_reports(reports, catalogue) if r["id"] == report_id
+        )
+        keys = sorted(
+            listed["deleted_keys"]
+            | {f["id"] for f in listed["fields"] if f["kind"] == "custom"}
+        )
 
         def mutate(raw: list) -> list:
-            return _replace(raw, report_id, {"id": report_id, "deleted": True})
+            return _replace(
+                raw,
+                report_id,
+                {"id": report_id, "deleted": True, "field_keys": keys},
+            )
 
         _write(store, mutate)
         remaining = _admin_reports(store)

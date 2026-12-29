@@ -809,3 +809,36 @@ class TestOtherReportsMayRelaxTheMinimum:
 
         end = by_key(listed(client, admin_headers))["productionDateEnd"]
         assert end["enabled"] is True
+
+
+def test_an_invalid_fields_file_still_reserves_its_keys(
+    organico, client, admin_headers
+):
+    organico.seed(
+        catalogue=[
+            {
+                "id": "lote",
+                "type": "number",
+                "label": {"es": "Lote", "en": "Lot"},
+                "example": {"es": "1", "en": "1"},
+            },
+            {"id": "cropType", "label": {"es": "x", "en": "x"}},
+        ]
+    )
+
+    response = client.post(
+        PATH,
+        json=create_body("Lote", "Lot"),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["id"] == "lote_2"
+
+
+def test_an_unreadable_fields_file_is_a_409_on_create(organico, client, admin_headers):
+    (organico.root / "fields.json").write_text("{not json")
+
+    response = client.post(PATH, json=create_body(), headers=admin_headers)
+
+    assert response.status_code == 409

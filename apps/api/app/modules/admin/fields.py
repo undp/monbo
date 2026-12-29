@@ -490,12 +490,21 @@ def _admin_fields(scope: _ReportScope) -> AdminUploadFields:
 
 
 def _country_keys(store: LayerStore) -> set[str]:
-    """Every custom key of the country, live or deleted, in `fields.json` and in each
-    valid stored report: a new key can't repeat any of them."""
+    """Every custom key of the country, live or deleted, in `fields.json` (read raw:
+    an invalid file still reserves its keys), in each valid stored report and in the
+    tombstones of the deleted ones: a new key can't repeat any of them."""
     reports = store.read_reports()
     if not reports.readable:
         raise _unreadable_reports(ReportsUnreadable("reports.json can't be read"))
-    keys: set[str] = set()
+    try:
+        keys = store.fields_keys()
+    except FieldsUnreadable as error:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{error}: it must be fixed on the share before fields can be "
+            "edited",
+        ) from error
+    keys |= reports.deleted_report_keys
     for report in effective_reports(reports, store.read_fields()):
         keys |= report["deleted_keys"]
         keys |= {f["id"] for f in report["fields"] if f["kind"] == "custom"}

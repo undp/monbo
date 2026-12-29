@@ -238,12 +238,17 @@ The route SHALL answer 400 with a coded refusal:
 
 ### Requirement: Delete a report
 
-`DELETE /admin/reports/{id}` SHALL replace the report's entry, in place, with the tombstone `{"id": <id>, "deleted": true}` (`admin-deletion`) and SHALL return the country's list. Its id SHALL stay reserved. The report's own fields, its custom fields and their tombstones included, SHALL go with it. Deleting a report SHALL NOT change `fields.json`. On `eudr` it SHALL answer 400. An unknown, deleted or rejected id SHALL answer 404.
+`DELETE /admin/reports/{id}` SHALL replace the report's entry, in place, with the tombstone `{"id": <id>, "deleted": true, "field_keys": [<key>, ...]}` (`admin-deletion`) and SHALL return the country's list. Its id SHALL stay reserved. `field_keys` SHALL list the keys of the report's custom fields and of its own field tombstones, and those keys SHALL stay taken in the country: no new custom field key SHALL repeat one, and a farm's `attributes` key in the list SHALL be dropped on upload like a key of another report. The report's own fields, its custom fields and their tombstones included, SHALL go with it as fields: no route lists them. Deleting a report SHALL NOT change `fields.json`. On `eudr` it SHALL answer 400. An unknown, deleted or rejected id SHALL answer 404.
 
 #### Scenario: Deleting a report
 
 - **WHEN** a CO admin deletes `organico`, which has the custom field `cert_org`
-- **THEN** `reports.json` has `{"id": "organico", "deleted": true}` at its position, `GET /reports?country=CO` doesn't list it, no report lists `cert_org`, and CO's `fields.json` is byte for byte unchanged
+- **THEN** `reports.json` has `{"id": "organico", "deleted": true, "field_keys": ["cert_org"]}` at its position, `GET /reports?country=CO` doesn't list it, no report lists `cert_org`, and CO's `fields.json` is byte for byte unchanged
+
+#### Scenario: A deleted report's keys stay reserved
+
+- **WHEN** CO's `organico` was deleted with `field_keys` `["cert_org"]`, a CO admin creates a field labelled "Cert org" in the EUDR report, and a farm drawn under `organico` with `cert_org` in its `attributes` is uploaded
+- **THEN** the new field's key is `cert_org_2`, and the upload drops `cert_org` instead of answering 400 `unknown_attribute`
 
 #### Scenario: EUDR can't be deleted
 

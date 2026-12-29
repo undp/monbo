@@ -98,6 +98,9 @@ class _StoredEudr(_Stored):
 class _StoredDeletedReport(_Stored):
     id: str = Field(pattern=REPORT_ID_PATTERN)
     deleted: Literal[True]
+    # The custom keys the report had, live or deleted: they stay taken. An entry
+    # written before this field existed has none.
+    field_keys: list[str] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,8 @@ class ReportsFile:
     errors: list[str] = field(default_factory=list)
     # Ids of deleted reports (tombstones): reserved, never listed.
     deleted_ids: frozenset[str] = frozenset()
+    # The custom field keys of the deleted reports: reserved in the country.
+    deleted_report_keys: frozenset[str] = frozenset()
 
 
 def _describe(error: ValidationError) -> str:
@@ -140,6 +145,7 @@ def parse_reports(content: Any) -> ReportsFile:
     eudr_texts: dict | None = None
     invalid_ids: set[str] = set()
     deleted_ids: set[str] = set()
+    deleted_report_keys: set[str] = set()
     errors: list[str] = []
     for position, entry in enumerate(content):
         raw_id = entry.get("id") if isinstance(entry, dict) else None
@@ -164,6 +170,7 @@ def parse_reports(content: Any) -> ReportsFile:
                 invalid_ids.add(tombstone.id)
                 continue
             deleted_ids.add(tombstone.id)
+            deleted_report_keys.update(tombstone.field_keys)
             continue
         model: type[_StoredEudr] | type[StoredReport] = (
             _StoredEudr if raw_id == BUILTIN_REPORT_ID else StoredReport
@@ -199,6 +206,7 @@ def parse_reports(content: Any) -> ReportsFile:
         invalid_ids=frozenset(invalid_ids),
         errors=errors,
         deleted_ids=frozenset(deleted_ids),
+        deleted_report_keys=frozenset(deleted_report_keys),
     )
 
 

@@ -408,7 +408,11 @@ def test_deleting_writes_the_tombstone_in_place(
 
     assert response.status_code == 200
     assert [r["id"] for r in response.json()["reports"]] == ["eudr", "sello"]
-    assert stored(colombia)[0] == {"id": "organico", "deleted": True}
+    assert stored(colombia)[0] == {
+        "id": "organico",
+        "deleted": True,
+        "field_keys": [],
+    }
     assert stored(colombia)[1]["id"] == "sello"
     assert public_ids(client) == ["eudr", "sello"]
     assert (colombia.root / "fields.json").read_bytes() == fields_before
@@ -424,10 +428,52 @@ def test_deleting_a_report_takes_its_fields_with_it(
     response = client.delete("/admin/reports/organico", headers=admin_headers)
 
     assert response.status_code == 200
-    assert stored(colombia) == [{"id": "organico", "deleted": True}]
+    assert stored(colombia) == [
+        {"id": "organico", "deleted": True, "field_keys": ["cert_org"]}
+    ]
     for item in response.json()["reports"]:
         assert "cert_org" not in [f["id"] for f in item["fields"]]
     assert (colombia.root / "fields.json").read_bytes() == fields_before
+
+
+def test_deleting_a_report_keeps_the_keys_of_its_live_and_deleted_fields(
+    colombia, country_root, client, admin_headers
+):
+    seed(
+        country_root,
+        [
+            report(
+                fields=[
+                    *entries_core(),
+                    custom("cert_org"),
+                    {"id": "viejo_cmp", "deleted": True},
+                ]
+            )
+        ],
+    )
+
+    client.delete("/admin/reports/organico", headers=admin_headers)
+
+    assert stored(colombia)[0]["field_keys"] == ["cert_org", "viejo_cmp"]
+
+
+def test_a_deleted_reports_keys_are_not_generated_again(
+    colombia, country_root, client, admin_headers
+):
+    seed(country_root, [report(fields=[*entries_core(), custom("cert_org")])])
+    client.delete("/admin/reports/organico", headers=admin_headers)
+
+    response = client.post(
+        "/admin/reports/eudr/fields",
+        json={
+            "label": {"es": "Cert org", "en": "Org cert"},
+            "type": "text",
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["id"] == "cert_org_2"
 
 
 def test_eudr_cannot_be_deleted(colombia, country_root, client, admin_headers):

@@ -268,8 +268,9 @@ export interface paths {
         post?: never;
         /**
          * Delete Report
-         * @description Turn a report into a tombstone, `{"id": ..., "deleted": true}`, in its position:
-         *     its id stays reserved. `fields.json` is not touched. Returns the country's list.
+         * @description Turn a report into a tombstone, `{"id": ..., "deleted": true, "field_keys": [...]}`,
+         *     in its position: its id and the keys of its custom fields (live or deleted) stay
+         *     reserved in the country. `fields.json` is not touched. Returns the country's list.
          *     `eudr` can't be deleted (400); 404 for an unknown, deleted or rejected id.
          */
         delete: operations["delete_report_admin_reports__report_id__delete"];
