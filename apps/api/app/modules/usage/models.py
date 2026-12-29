@@ -18,7 +18,7 @@ from app.models.maps import COUNTRY_CODE_PATTERN
 from app.modules.layers.reports import REPORT_ID_PATTERN
 
 ServerEventType = Literal["upload", "validation", "analysis"]
-BrowserEventType = Literal["report_requested", "report_downloaded"]
+BrowserEventType = Literal["report_requested", "report_downloaded", "report_shared"]
 ServerOutcome = Literal["ok", "invalid_input", "server_error"]
 BrowserOutcome = Literal["ok", "error"]
 UploadModule = Literal["polygons-validation", "deforestation-analysis"]
@@ -92,7 +92,7 @@ class BrowserEventBody(BaseModel):
     format: ReportFormat | None = Field(
         default=None,
         description="`pdf` (one PDF) or `zip` (one PDF per farm). Required for "
-        "`report_downloaded`, absent otherwise.",
+        "`report_downloaded`, absent on `report_requested` and `report_shared`.",
     )
     report: ReportId | None = Field(
         default=None,

@@ -116,8 +116,10 @@ The web SHALL send events to `POST /events`:
 - **`report_requested`:** when the report page renders its preview on its own (once per visit, see `report-generation`, "The preview renders on entry"), or when the user presses "Actualizar vista previa", with `farms` set to the number of ticked farms. Nothing renders for an empty choice, so no event is sent for one.
 - **`report_downloaded`, outcome `ok`:** after a report is saved. `format` SHALL be `pdf` for the complete report (one PDF) and `zip` for the separated or large report (one PDF per farm), and `farms` the number of farms in it. Saving the GeoJSON SHALL NOT send it.
 - **`report_downloaded`, outcome `error`:** when a download fails with the error message shown to the user, with the same `format` and `farms`.
+- **`report_shared`, outcome `ok`:** after the system share sheet accepts the report's PDF (see `report-generation`, "A touch screen can share the report's PDF"), with `farms` the number of farms in it and no `format`: only one PDF is ever shared.
+- **`report_shared`, outcome `error`:** when sharing fails with the error message shown to the user, with the same `farms`. Closing the share sheet without choosing a target is not a failure and SHALL NOT send an event.
 
-Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 #### Scenario: Generate the preview
 
@@ -164,25 +166,19 @@ Every event SHALL carry the session ID and the selected country, and `report`, t
 - **WHEN** `POST /events` fails
 - **THEN** the download completes and the user sees no error
 
-#### Scenario: Download of the built-in report
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
-- **WHEN** the farms were parsed with EUDR and the user downloads the complete report
-- **THEN** the `report_downloaded` event has `format` `pdf` and no `report`
-
-#### Scenario: Download of another report type
-
-- **WHEN** the farms were parsed with `organico` and the user downloads the complete report
-- **THEN** the `report_downloaded` event has `format` `pdf` and `report` `organico`
+Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 ### Requirement: Public events endpoint with a closed schema
 
 `POST /events` SHALL be public. It SHALL have no authentication, no rate limit and no Origin check. It SHALL accept one event per request, with:
-- `type`: `report_requested` or `report_downloaded`;
+- `type`: `report_requested`, `report_downloaded` or `report_shared`;
 - `outcome`: `ok` or `error`;
 - `session`: optional, a UUID;
 - `country`: optional, two uppercase letters;
 - `farms`: a non-negative integer, at most 100,000;
-- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise;
+- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise (also on `report_shared`);
 - `report`: optional, a report id (`^[a-z][a-z0-9_]{0,49}$`).
 
 It SHALL reject:
@@ -211,10 +207,9 @@ It SHALL stamp the event with the server's UTC time, never a time sent by the cl
 - **WHEN** a client posts an event with an `at` field
 - **THEN** the response is 422 for the extra field
 
-#### Scenario: Malformed report id
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
-- **WHEN** a client posts a `report_requested` event with `report` `Orgánico`
-- **THEN** the endpoint answers 422 and records nothing
+Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 ### Requirement: Events never carry farm data
 

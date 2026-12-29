@@ -7,6 +7,7 @@ import {
   FieldErrors,
   FieldName,
   ManualFarmValues,
+  positiveNumberError,
   TextField,
   validateManualFarm,
 } from "./ManualFarmModalForm";
@@ -84,6 +85,15 @@ export const useManualFarmForm = (
     return result.row;
   };
 
+  /** Marks or clears only the area's error; true when the area is usable. */
+  const validateArea = (): boolean => {
+    const error = positiveNumberError(values.area, i18n.language);
+    setFieldErrors((current) =>
+      error ? { ...current, area: error } : withoutError(current, "area")
+    );
+    return !error;
+  };
+
   return {
     values,
     fieldErrors,
@@ -94,6 +104,7 @@ export const useManualFarmForm = (
     addDocument,
     removeDocument,
     validate,
+    validateArea,
   };
 };
 

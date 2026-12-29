@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -12,6 +12,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import EditLocationAltOutlinedIcon from "@mui/icons-material/EditLocationAltOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -43,6 +44,7 @@ import {
   emptyValues,
   fieldLabel,
   missingFields,
+  positiveNumberError,
   rowToValues,
 } from "./ManualFarmModalForm";
 import { FONT_SIZE } from "@/config/typeScale";
@@ -153,6 +155,10 @@ const ManualFarmModalContent: React.FC<
         rowDrawing && !rowDrawing.editable ? rowDrawing.reason : null,
     };
   });
+  const phoneSteps = fullScreen;
+  const [step, setStep] = useState<"draw" | "data">(() =>
+    initial.drawing ? "data" : "draw"
+  );
   const farm = useFarmDrawing(initial.drawing);
   const { fields } = useUploadFields();
   const form = useManualFarmForm(initial.values, fields);
@@ -218,9 +224,49 @@ const ManualFarmModalContent: React.FC<
       .join(", "),
   });
 
+  const canContinue =
+    hasGeometry && (farm.mode !== "point" || !!form.values.area.trim());
+  const onDrawStep = phoneSteps && step === "draw";
+  const onDataStep = phoneSteps && step === "data";
+  const missingArea = onDrawStep && hasGeometry && !canContinue;
+
+  // The map mounts the first time its column is visible: the Maps API measures
+  // its container once, and a hidden one has no size
+  const [drawShown, setDrawShown] = useState(false);
+  useEffect(() => {
+    if (mapReady && (!phoneSteps || step === "draw")) setDrawShown(true);
+  }, [mapReady, phoneSteps, step]);
+  const showMap = mapReady && drawShown;
+
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stepLabelRef = useRef<HTMLHeadingElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+    stepLabelRef.current?.focus();
+  }, [step]);
+  const stepLabel = (which: "draw" | "data") => (
+    <Box
+      component="h3"
+      tabIndex={-1}
+      ref={step === which ? stepLabelRef : undefined}
+      sx={{ margin: 0, fontSize: FONT_SIZE.md, fontWeight: 700, color: FLOW_COLORS.ink }}
+    >
+      {t(`manualFarm:steps:${which}`)}
+    </Box>
+  );
+
   const submit = () => {
     const row = form.validate(drawing);
     if (row) onSave(row);
+    // The area is asked for on the drawing step
+    if (!row && phoneSteps && farm.mode === "point" && positiveNumberError(form.values.area, language)) setStep("draw");
+  };
+  const onContinue = () => {
+    if (farm.mode === "point" && !form.validateArea()) return;
+    setStep("data");
   };
 
   return (
@@ -232,7 +278,7 @@ const ManualFarmModalContent: React.FC<
         icon={editing ? <EditLocationAltOutlinedIcon /> : <AddLocationAltOutlinedIcon />}
         onClose={onCancel}
       />
-      <DialogContent sx={{ padding: 0 }}>
+      <DialogContent ref={contentRef} sx={{ padding: 0 }}>
         <Box
           sx={{
             display: "grid",
@@ -245,13 +291,14 @@ const ManualFarmModalContent: React.FC<
         >
           <Box
             sx={{
-              display: "flex",
+              display: onDataStep ? "none" : "flex",
               flexDirection: "column",
               gap: 1.5,
               minWidth: 0,
               padding: { xs: 2, md: "20px 24px 24px" },
             }}
           >
+            {phoneSteps && stepLabel("draw")}
             <DrawingToolbar farm={farm} onHowTo={() => setHowToOpen(true)} />
             <Box
               sx={{
@@ -263,7 +310,7 @@ const ManualFarmModalContent: React.FC<
                 backgroundColor: FLOW_COLORS.blue50,
               }}
             >
-              {mapReady && (
+              {showMap && (
                 <DrawingMap
                   mode={farm.mode}
                   drawing={drawing}
@@ -280,7 +327,7 @@ const ManualFarmModalContent: React.FC<
                   onPointMove={farm.movePoint}
                 />
               )}
-              {mapReady && (
+              {showMap && (
                 <MyLocationButton
                   state={myLocation.state}
                   onClick={goToMyLocation}
@@ -342,10 +389,19 @@ const ManualFarmModalContent: React.FC<
                 onSelectVertex={farm.onVertexClick}
               />
             )}
+            {phoneSteps && (
+              <ManualFarmFields
+                form={form}
+                showArea={farm.mode === "point"}
+                fields={fields}
+                part="area"
+              />
+            )}
           </Box>
           {/* The farm's data, in a side panel that runs the content's height */}
           <Box
             sx={{
+              display: onDrawStep ? "none" : undefined,
               minWidth: 0,
               padding: { xs: 2, md: "20px 24px 24px" },
               backgroundColor: FLOW_COLORS.blue25,
@@ -356,10 +412,14 @@ const ManualFarmModalContent: React.FC<
               },
             }}
           >
+            {phoneSteps && (
+              <Box sx={{ marginBottom: 2 }}>{stepLabel("data")}</Box>
+            )}
             <ManualFarmFields
               form={form}
               showArea={farm.mode === "point"}
               fields={fields}
+              part={phoneSteps ? "data" : "all"}
             />
           </Box>
         </Box>
@@ -386,7 +446,7 @@ const ManualFarmModalContent: React.FC<
             color: FLOW_COLORS.muted,
           }}
         >
-          {missing.geometry && (
+          {missing.geometry && !onDataStep && (
             <MissingLine>
               {t(
                 polygon?.open && polygon.parts.length
@@ -395,7 +455,14 @@ const ManualFarmModalContent: React.FC<
               )}
             </MissingLine>
           )}
-          {missing.fields.length > 0 && (
+          {missingArea && (
+            <MissingLine>
+              {t("manualFarm:missingFields", {
+                fields: fieldLabel("area", fields, t, language),
+              })}
+            </MissingLine>
+          )}
+          {missing.fields.length > 0 && !onDrawStep && (
             <MissingLine>
               {fullScreen ? (
                 <>
@@ -412,20 +479,42 @@ const ManualFarmModalContent: React.FC<
             </MissingLine>
           )}
         </Box>
-        <Button onClick={onCancel} sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}>
-          {t("manualFarm:actions:cancel")}
-        </Button>
-        <Button
-          variant="contained"
-          onClick={submit}
-          disabled={!hasGeometry}
-          aria-describedby={
-            missing.geometry || missing.fields.length > 0 ? footerId : undefined
-          }
-          sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
-        >
-          {editing ? t("manualFarm:actions:save") : t("manualFarm:actions:add")}
-        </Button>
+        {onDataStep ? (
+          <Button
+            onClick={() => setStep("draw")}
+            startIcon={<ArrowBackRoundedIcon />}
+            sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}
+          >
+            {t("manualFarm:actions:backToMap")}
+          </Button>
+        ) : (
+          <Button onClick={onCancel} sx={{ ...TEXT_BUTTON, padding: "8px 16px" }}>
+            {t("manualFarm:actions:cancel")}
+          </Button>
+        )}
+        {onDrawStep ? (
+          <Button
+            variant="contained"
+            onClick={onContinue}
+            disabled={!canContinue}
+            aria-describedby={!canContinue ? footerId : undefined}
+            sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
+          >
+            {t("manualFarm:actions:continue")}
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            onClick={submit}
+            disabled={!hasGeometry}
+            aria-describedby={
+              missing.geometry || missing.fields.length > 0 ? footerId : undefined
+            }
+            sx={{ ...PRIMARY_BUTTON, padding: "8px 22px" }}
+          >
+            {editing ? t("manualFarm:actions:save") : t("manualFarm:actions:add")}
+          </Button>
+        )}
       </DialogActions>
       <HowToDraw open={howToOpen} onClose={() => setHowToOpen(false)} />
     </>

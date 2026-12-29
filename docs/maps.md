@@ -59,7 +59,7 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
 ```
 
 - **What an event holds:** the time, the step (upload, validation, analysis, report
-  requested or downloaded), its outcome, an anonymous browser-tab session ID, the
+  requested, downloaded or shared), its outcome, an anonymous browser-tab session ID, the
   country, counts and, only for a report type other than the built-in EUDR one, that
   report's id (`report`; an event without it is EUDR, so an older release, which
   rejects a line with `report`, still counts every EUDR event after a rollback). Never
@@ -71,6 +71,16 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
   page, and "Pidieron un reporte" means that the session reached the report. Until
   December 2026 the preview waited for a click: don't compare those two figures across
   that change. A report downloaded is a PDF or a ZIP, never the GeoJSON.
+- **What counts as a report shared:** the complete PDF handed to a phone's share
+  sheet from the report's "Formato" modal (`report_shared`, sent by the browser with
+  the farm count and no `format`). A share is never a download: "Reportes
+  descargados" keeps its value, donuts, funnel and charts, and only its detail line
+  adds the shares ("3 en un PDF · 2 en un ZIP · 4 compartidos"), on the page and in
+  the usage PDF. `GET /admin/usage` counts them in `reports.shared`, and the failures
+  shown to the user in `reports.shareErrors`; closing the share sheet without sharing
+  sends nothing. Months summarized before December 2026 hold no share, so their rollups
+  read both counters as 0 (`ROLLUP_VERSION` didn't change). In the CSV a share is a row
+  whose `type` is `report_shared`, with an empty `format`.
 - **More analyses than sessions is not an error.** A session is a browser tab, counted
   once per week however much it does (the same person in two tabs counts twice), while
   every analysis that succeeds counts, and so does every report download. The Usage

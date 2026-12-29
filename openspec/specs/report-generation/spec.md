@@ -508,11 +508,11 @@ no other question. The list depends on the report:
   are a ZIP with one PDF per farm"), and "GeoJSON", with the first one chosen each time the modal
   opens.
 
-The modal SHALL have one action, "Descargar", which downloads the chosen card: the PDF (for a large
+The modal SHALL have the action "Descargar", which downloads the chosen card: the PDF (for a large
 report, it closes the modal and builds the ZIP farm by farm, with its progress), or the GeoJSON of
 the ticked polygons, each with the finding and the result of every ticked layer, as the stage 2
 GeoJSON export writes them; after the GeoJSON the modal closes. The cards SHALL be a single radio
-group operable with the keyboard, with one Tab stop.
+group operable with the keyboard, with one Tab stop. On a touch screen, beside "Descargar", the modal SHALL also offer "Compartir" under the conditions of "A touch screen can share the report's PDF"; elsewhere "Descargar" SHALL be its only action.
 
 #### Scenario: Several polygons
 
@@ -555,6 +555,11 @@ group operable with the keyboard, with one Tab stop.
 
 - **WHEN** the focus is on "Un PDF por polígono" and the user presses the down arrow
 - **THEN** "GeoJSON" is chosen and focused
+
+#### Scenario: Only "Descargar" on a computer
+
+- **WHEN** 8 polygons are ticked on a screen with a mouse and the user opens the "Formato" modal
+- **THEN** its only action is "Descargar"
 
 ### Requirement: The report's layer texts follow the UI language
 
@@ -927,4 +932,52 @@ again.
 
 - **WHEN** the preview is shown and the user adds a justification to a polygon that is not ticked
 - **THEN** the preview is not stale and the render requests carry no justification for it
+
+### Requirement: A touch screen can share the report's PDF
+
+On a touch screen (no hover and a coarse pointer, as `useTouchScreen` answers), while the "Formato" modal is open with "Un PDF con todo" or "Un PDF" chosen, the web SHALL prepare the complete report of the current choice (the pre-rendered one when it exists, see "The complete report is ready before the download click") as a file named `monbo-report.pdf` of type `application/pdf`, and SHALL show a secondary button "Compartir" ("Share") beside "Descargar" when the browser says it can share that file (`navigator.canShare({ files })`). While the file is being prepared the button SHALL read "Preparando…" ("Preparing…") and SHALL be disabled. The button SHALL NOT be shown on a screen with a mouse, for "Un PDF por polígono", for a large report, for "GeoJSON", in a browser without `navigator.share` or `navigator.canShare`, or when the browser says it can't share the file.
+
+Pressing "Compartir" SHALL open the system share sheet with that file, within the same tap (the browser refuses a share that starts after an asynchronous wait). When the share completes, the modal SHALL close and a `report_shared` event SHALL be sent (see `usage-tracking`). Closing the share sheet without choosing a target SHALL leave the modal open, with no message and no event. Any other failure SHALL show "No se pudo compartir el reporte" ("The report couldn't be shared") and send a `report_shared` event with outcome `error`. If preparing the file fails, the button SHALL be hidden and "Descargar" SHALL keep working, rendering again and showing its own errors. A layer that changed after the analysis SHALL send the user back to re-run it, as the download does. Leaving the page while preparing SHALL show nothing.
+
+The shared PDF is the same file "Descargar" saves; sharing sends it only to the target the user picks on the device. No API request SHALL carry the file or the justifications.
+
+#### Scenario: Share on a phone
+
+- **WHEN** 3 polygons are ticked on a phone, the user opens the "Formato" modal with "Un PDF con todo" chosen and the browser can share PDF files
+- **THEN** "Compartir" appears beside "Descargar", and pressing it opens the share sheet with `monbo-report.pdf`
+
+#### Scenario: Preparing
+
+- **WHEN** the modal opens on a phone before the complete report has finished rendering
+- **THEN** the button reads "Preparando…" and is disabled until the file is ready
+
+#### Scenario: Not offered for a ZIP or a GeoJSON
+
+- **WHEN** the user chooses "Un PDF por polígono" or "GeoJSON" on a phone
+- **THEN** "Compartir" is not shown
+
+#### Scenario: Not offered on a computer
+
+- **WHEN** the modal is open on a screen with a mouse
+- **THEN** "Compartir" is not shown, even if the browser supports sharing files
+
+#### Scenario: Browser can't share the file
+
+- **WHEN** the browser has `navigator.share` but `navigator.canShare` answers false for the PDF
+- **THEN** "Compartir" is not shown
+
+#### Scenario: Shared
+
+- **WHEN** the user presses "Compartir" for 3 polygons and picks a target
+- **THEN** the modal closes and a `report_shared` event with outcome `ok` and `farms` 3 is sent
+
+#### Scenario: Share sheet closed
+
+- **WHEN** the user presses "Compartir" and closes the share sheet without picking a target
+- **THEN** the modal stays open, no message is shown and no event is sent
+
+#### Scenario: Share failed
+
+- **WHEN** the share sheet fails with an error other than a cancellation
+- **THEN** "No se pudo compartir el reporte" is shown and a `report_shared` event with outcome `error` is sent
 

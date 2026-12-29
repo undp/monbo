@@ -77,7 +77,23 @@ def test_pdf_versus_zip(client, admin_headers, usage_dir):
         "downloaded": {"pdf": 3, "zip": 2},
         "downloadErrors": 1,
         "farmsDownloaded": 19,
+        "shared": 0,
+        "shareErrors": 0,
     }
+
+
+def test_shares_are_not_downloads(client, admin_headers, usage_dir):
+    write_events(
+        usage_dir,
+        [event("2026-11-02", "report_downloaded", format="pdf", farms=5)] * 2
+        + [event("2026-11-03", "report_shared", farms=7)] * 3
+        + [event("2026-11-03", "report_shared", outcome="error", farms=7)],
+    )
+    reports = get_usage(client, admin_headers, **NOVEMBER)["totals"]["reports"]
+    assert reports["downloaded"] == {"pdf": 2, "zip": 0}
+    assert reports["downloadErrors"] == 0
+    assert reports["farmsDownloaded"] == 10
+    assert (reports["shared"], reports["shareErrors"]) == (3, 1)
 
 
 def test_errors_are_split_by_kind(client, admin_headers, usage_dir):
@@ -325,6 +341,20 @@ def test_a_version_change_rebuilds_the_rollup(
     get_usage(client, admin_headers, **OCTOBER)
     data = json.loads(_rollup(usage_dir).read_text())
     assert data["v"] == rollup.ROLLUP_VERSION
+
+
+def test_a_rollup_without_share_counters_reads_zero(client, admin_headers, usage_dir):
+    write_events(usage_dir, OCTOBER_EVENTS)
+    first = get_usage(client, admin_headers, **OCTOBER)
+    data = json.loads(_rollup(usage_dir).read_text())
+    for day in data["days"]:
+        for name in ("reports.shared", "reports.shareErrors"):
+            day["counters"].pop(name, None)
+    _rollup(usage_dir).write_text(json.dumps(data))
+    second = get_usage(client, admin_headers, **OCTOBER)
+    assert second["totals"]["reports"]["shared"] == 0
+    assert second["totals"]["reports"]["shareErrors"] == 0
+    assert second == first
 
 
 def test_a_corrupt_rollup_is_rebuilt(client, admin_headers, usage_dir):

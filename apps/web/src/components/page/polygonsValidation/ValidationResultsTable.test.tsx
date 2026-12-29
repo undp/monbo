@@ -689,6 +689,15 @@ describe("ValidationResultsTable", () => {
     expect(screen.queryByText("CO-003")).toBeNull();
   });
 
+  it("lists only the exact ID, not the IDs that share its prefix", async () => {
+    setSearchParams({ search: "CO-003" });
+    await renderTable();
+
+    expect(screen.getByText("CO-003")).toBeTruthy();
+    expect(screen.queryByText("CO-006")).toBeNull();
+    expect(screen.queryByText("CO-007")).toBeNull();
+  });
+
   it("counts the rows a search leaves", async () => {
     setSearchParams({ search: "Marta" });
     await renderTable();

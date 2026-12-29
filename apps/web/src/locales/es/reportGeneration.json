@@ -71,7 +71,9 @@
       "title": "GeoJSON",
       "description": "Los polígonos con sus resultados, para abrir en un SIG."
     },
-    "download": "Descargar"
+    "download": "Descargar",
+    "share": "Compartir",
+    "preparing": "Preparando…"
   },
   "attributes": {
     "id": "ID",

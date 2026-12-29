@@ -68,6 +68,26 @@ def test_report_requested(client, usage_dir):
     assert "format" not in event
 
 
+@pytest.mark.parametrize("outcome", ["ok", "error"])
+def test_report_shared(client, usage_dir, outcome):
+    body = {
+        "type": "report_shared",
+        "outcome": outcome,
+        "farms": 5,
+        "country": "PE",
+        "session": SESSION,
+    }
+    assert client.post("/events", json=body).status_code == 204
+    [event] = recorded(usage_dir)
+    assert (event["type"], event["source"], event["outcome"]) == (
+        "report_shared",
+        "browser",
+        outcome,
+    )
+    assert event["farms"] == 5
+    assert "format" not in event
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -91,6 +111,10 @@ def test_report_requested(client, usage_dir):
         pytest.param(
             {"type": "report_requested", "outcome": "ok", "farms": 1, "format": "pdf"},
             id="format on report_requested",
+        ),
+        pytest.param(
+            {"type": "report_shared", "outcome": "ok", "farms": 1, "format": "pdf"},
+            id="format on report_shared",
         ),
         pytest.param(
             {"type": "report_requested", "outcome": "ok", "farms": 100_001},

@@ -83,6 +83,7 @@
     "errorParsingDataForGeoJson": "There was an error parsing the data to generate the GeoJSON file",
     "errorGeneratingGeoJsonFile": "There was an error generating the GeoJSON file",
     "errorDownloadingSeparatedReports": "There was an error downloading the separated reports",
+    "errorSharingReport": "The report couldn't be shared",
     "errorDownloadingCompleteReport": "There was an error downloading the complete report",
     "moreUploadErrors_one": "And {{count}} more error in the file",
     "moreUploadErrors_other": "And {{count}} more errors in the file"

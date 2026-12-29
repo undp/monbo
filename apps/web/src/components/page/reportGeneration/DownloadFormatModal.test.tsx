@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { ReportContext } from "@/context/ReportContext";
 import { useReportDownload } from "@/hooks/useReportDownload";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
+import { useReportShare } from "@/hooks/useReportShare";
+import { stubViewportWidth } from "@/test/viewport";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import {
@@ -21,6 +23,7 @@ import { DownloadFormatModal } from "./DownloadFormatModal";
 
 vi.mock("@/hooks/useReportDownload", () => ({ useReportDownload: vi.fn() }));
 vi.mock("@/hooks/useGeoJsonDownload", () => ({ useGeoJsonDownload: vi.fn() }));
+vi.mock("@/hooks/useReportShare", () => ({ useReportShare: vi.fn() }));
 
 const gfw = makeMap({ id: 1, alias: "GFW" });
 const tmf = makeMap({ id: 2, alias: "TMF" });
@@ -123,7 +126,10 @@ const renderModal = async (
 
 const button = (name: string) => screen.getByRole("button", { name });
 
+const share = vi.fn();
+
 beforeEach(() => {
+  vi.mocked(useReportShare).mockReturnValue({ status: "off", share });
   vi.mocked(useReportDownload).mockReturnValue(download);
   vi.mocked(useGeoJsonDownload).mockReturnValue(saveGeoJson);
 });
@@ -310,5 +316,64 @@ describe("DownloadFormatModal", () => {
     const [geoJson] = saveGeoJson.mock.calls[0];
     expect(geoJson.features[0].properties.Justificación).toBe("Acta reservada");
     expect(geoJson.features[1].properties).not.toHaveProperty("Justificación");
+  });
+
+  describe("Compartir", () => {
+    const lastEnabled = () =>
+      vi.mocked(useReportShare).mock.calls.at(-1)?.[0].enabled;
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is offered beside Descargar on a touch screen with a PDF chosen", async () => {
+      stubViewportWidth(375, { touch: true });
+      vi.mocked(useReportShare).mockReturnValue({ status: "ready", share });
+      await renderModal();
+
+      expect(lastEnabled()).toBe(true);
+      fireEvent.click(button("Compartir"));
+
+      expect(share).toHaveBeenCalledOnce();
+      expect(screen.getAllByRole("button", { name: "Descargar" })).toHaveLength(1);
+    });
+
+    it("is not enabled on a computer", async () => {
+      stubViewportWidth(1280);
+      await renderModal();
+
+      expect(lastEnabled()).toBe(false);
+    });
+
+    it("is not enabled for a ZIP, a large report or the GeoJSON", async () => {
+      stubViewportWidth(375, { touch: true });
+      await renderModal();
+
+      fireEvent.click(screen.getByRole("radio", { name: /Un PDF por polígono/ }));
+      expect(lastEnabled()).toBe(false);
+      fireEvent.click(screen.getByRole("radio", { name: /GeoJSON/ }));
+      expect(lastEnabled()).toBe(false);
+      fireEvent.click(screen.getByRole("radio", { name: /Un PDF con todo/ }));
+      expect(lastEnabled()).toBe(true);
+
+      cleanup();
+      await renderModal(farms, true);
+      expect(lastEnabled()).toBe(false);
+    });
+
+    it("reads Preparando… and is disabled while the file is prepared", async () => {
+      stubViewportWidth(375, { touch: true });
+      vi.mocked(useReportShare).mockReturnValue({ status: "preparing", share });
+      await renderModal();
+
+      expect((button("Preparando…") as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
+    });
+
+    it("is hidden when the hook is off", async () => {
+      stubViewportWidth(375, { touch: true });
+      await renderModal();
+
+      expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Preparando…" })).toBeNull();
+    });
   });
 });

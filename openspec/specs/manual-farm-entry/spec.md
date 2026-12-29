@@ -21,7 +21,7 @@ The modal's footer SHALL list, as the user works, what is still missing to add t
 
 Pressing "Add" SHALL validate the fields as the template's rows are validated, and SHALL add the farm to the upload list. A custom value SHALL be checked as the Excel reader checks it, and an invalid one SHALL mark its field: a `number` the form can't read in the page's language (see "The form reads numbers in the page language"), a `link` that isn't an `http` or `https` URL with a host, a `text` longer than 500 characters. Custom values SHALL be sent in the farm's `attributes` under their `key`, a number as a number; a farm without custom values SHALL have no `attributes`. The modal SHALL keep the entered values only until it is closed.
 
-The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (under the map on a phone), and the actions in a footer. Its buttons SHALL be in sentence case.
+The modal SHALL look like the stage pages: a heading with an icon and a subtitle, the map and its tools on the left, the farm's fields in a side panel on the right (on a phone, in a second step: see "On a phone the dialog draws first and asks for the data second"), and the actions in a footer. Its buttons SHALL be in sentence case.
 
 With the default configuration, the modal SHALL show and send exactly what it did before per-country fields.
 
@@ -367,19 +367,21 @@ The manual farm form SHALL mark the production quantity, and a point's area, wit
 ### Requirement: On a phone the drawing map is taller and the missing data is one line
 
 Below 600 px wide the drawing map SHALL be half as tall as the screen, and never less than 300 px.
-There, the dialog's footer SHALL say how many fields are still missing in one line instead of
-listing them; the list SHALL stay in the footer for screen readers, and the add button's
-accessible description SHALL still name every missing field. From 600 px up the footer SHALL list
-the missing fields as before.
+There, on the data step (see "On a phone the dialog draws first and asks for the data second"),
+the dialog's footer SHALL say how many fields are still missing in one line instead of listing
+them; the list SHALL stay in the footer for screen readers, and the add button's accessible
+description SHALL still name every missing field. On the drawing step the footer SHALL say only
+what the drawing still lacks. From 600 px up the footer SHALL list the missing fields as before.
 
 #### Scenario: Phone
 
-- **WHEN** the drawing dialog is opened at 375×812 for a new farm with 5 required fields empty
-- **THEN** the map is at least 406 px tall and the footer shows "Faltan 5 datos." in one line
+- **WHEN** the drawing dialog is opened at 375×812 for a new farm with 5 required fields empty, the
+  user draws the farm and presses "Continuar"
+- **THEN** the map was at least 406 px tall and the footer shows "Faltan 5 datos." in one line
 
 #### Scenario: Screen reader
 
-- **WHEN** the same dialog is read by a screen reader
+- **WHEN** the same dialog, on its data step, is read by a screen reader
 - **THEN** the "Agregar" button's description names the 5 missing fields
 
 #### Scenario: Desktop
@@ -432,4 +434,80 @@ A drawn farm SHALL remember the upload fields it was last checked with. When the
 
 - **WHEN** the user selects another country with a drawn farm listed and that country's fields haven't arrived
 - **THEN** the drawn farm keeps its last check until they arrive, and is then checked against them
+
+### Requirement: On a phone the dialog draws first and asks for the data second
+
+Below 600 px wide the drawing dialog SHALL have two steps, and SHALL show only one at a time, under
+a visible label: "Paso 1 de 2 · Dibuja" / "Step 1 of 2 · Draw" and "Paso 2 de 2 · Datos" /
+"Step 2 of 2 · Details".
+
+- **The drawing step** SHALL hold the drawing tools, the map, "Mi ubicación", the drawing tip and
+  notices, and the coordinates. For a point it SHALL also hold the point's area, under the map,
+  since the area sets the circle drawn on the map. Its footer SHALL have "Cancelar" and the primary
+  button "Continuar", which SHALL be off until the farm is drawn and, for a point, until its area
+  is filled in; the footer SHALL say what is still missing for that (the drawing, an open part, or
+  the area by its label). Pressing "Continuar" with an area that isn't a positive number SHALL mark
+  the area as "Add" would, and SHALL stay on the drawing step.
+- **The data step** SHALL hold every other field of the farm. Its footer SHALL have "Volver al
+  mapa" and the primary button "Agregar" ("Guardar" when editing), with the count of missing
+  fields. If "Agregar" marks the area, the dialog SHALL go back to the drawing step.
+
+Going back to the drawing step SHALL keep the drawing, the map's position and every value typed;
+going forward again SHALL keep them too. Changing step SHALL scroll the dialog to its top and move
+the focus to the new step's label. A new farm, and a listed farm whose geometry can't be edited,
+SHALL open on the drawing step; a listed farm with an editable drawing SHALL open on the data step.
+From 600 px up the dialog SHALL show the map and the fields together, with no steps, whatever step
+was shown below 600 px.
+
+#### Scenario: A new farm on a phone
+
+- **WHEN** the user opens the drawing dialog at 375 px
+- **THEN** it shows "Paso 1 de 2 · Dibuja", the map and "Continuar", and no farm field
+
+#### Scenario: Continue needs the drawing
+
+- **WHEN** the user has drawn only two vertices at 375 px
+- **THEN** "Continuar" is off and the footer reads "Dibuja el polígono o ubica el punto para
+  agregar la parcela."
+
+#### Scenario: Moving to the data
+
+- **WHEN** the user closes the polygon and presses "Continuar"
+- **THEN** the dialog shows "Paso 2 de 2 · Datos", the farm's fields, "Volver al mapa" and
+  "Agregar", no map, and the focus is on the step's label
+
+#### Scenario: Going back keeps everything
+
+- **WHEN** on the data step the user types the producer's name, presses "Volver al mapa" and then
+  "Continuar"
+- **THEN** the drawing is still there, the map was not loaded again, and the producer's name is
+  still filled in
+
+#### Scenario: A point's area is on the drawing step
+
+- **WHEN** the user places a point at 375 px
+- **THEN** the area field is under the map, "Continuar" is off until it is filled in, and the data
+  step doesn't show the area
+
+#### Scenario: An area that isn't a number
+
+- **WHEN** the user places a point, types "abc" as its area and presses "Continuar"
+- **THEN** the dialog stays on the drawing step and the area asks for a number
+
+#### Scenario: Editing a listed farm
+
+- **WHEN** the user edits, at 375 px, a listed farm whose polygon can be edited
+- **THEN** the dialog opens on "Paso 2 de 2 · Datos" with the farm's values, and "Volver al mapa"
+  shows its polygon
+
+#### Scenario: Editing a farm whose geometry can't be edited
+
+- **WHEN** the user edits, at 375 px, a listed farm whose geometry can't be edited
+- **THEN** the dialog opens on "Paso 1 de 2 · Dibuja"
+
+#### Scenario: Desktop is unchanged
+
+- **WHEN** the drawing dialog is opened at 1440 px
+- **THEN** the map and the fields are shown together, with no step label, no "Continuar" and one
+  "Agregar"
 

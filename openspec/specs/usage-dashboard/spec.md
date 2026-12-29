@@ -84,7 +84,8 @@ The response SHALL hold one block for the overall totals, one block for each cou
   - `requested`, and `requestedSessions`;
   - `downloaded` split into `pdf` and `zip`;
   - `downloadErrors`;
-  - `farmsDownloaded`.
+  - `farmsDownloaded`;
+  - `shared`: `report_shared` events with outcome `ok`, and `shareErrors`: those with outcome `error`. A shared report SHALL NOT count in `downloaded`, `downloadErrors` or `farmsDownloaded`.
 - **`sessions`:** distinct sessions with any event.
 
 Session counts SHALL count distinct non-null session IDs. Events without a session SHALL count in every other figure. Events without a country SHALL count in the totals and in a country row with code `unknown`. Lines that aren't valid events SHALL be skipped. The response SHALL list the event sources: `reports` comes from the browser, everything else from the server.
@@ -113,6 +114,16 @@ Session counts SHALL count distinct non-null session IDs. Events without a sessi
 
 - **WHEN** a range holds `upload` events without session or country
 - **THEN** they count in `upload.ok` and in the `unknown` country row, but not in any `sessions` count
+
+#### Scenario: Shared reports
+
+- **WHEN** a range holds 2 `report_downloaded` events with `format` `pdf`, 3 `report_shared` events with outcome `ok` and 1 with outcome `error`
+- **THEN** `reports.downloaded.pdf` is 2, `reports.downloadErrors` is 0, `reports.shared` is 3 and `reports.shareErrors` is 1
+
+#### Scenario: A month summarized before shares existed
+
+- **WHEN** a closed month's rollup was written without share counters
+- **THEN** it is read as it is, with `reports.shared` and `reports.shareErrors` at 0 for that month
 
 ### Requirement: Closed months are summarized once
 
@@ -163,7 +174,7 @@ The frontend SHALL provide `/[locale]/admin/usage`, behind the admin login like 
   - farm uploads, and the average farms per upload;
   - deforestation analyses, and the sessions that analyzed;
   - reports requested, and the sessions that requested them;
-  - reports downloaded, as one PDF and as a ZIP;
+  - reports downloaded, as one PDF and as a ZIP, and the reports shared ("compartidos") in the same detail line;
 - **with "All countries" selected, a donut chart per metric with each country's percentage:** sessions, uploads, analyses and reports downloaded. A country SHALL keep the same color in every donut, with one shared legend. Past five named countries, the rest and the unknown country SHALL fold into "Other". Each percentage SHALL be of the metric's sum over the country rows: a session with events in several countries counts in each, and the page SHALL say so. Each donut SHALL also list its countries with their count and percentage as text;
 - **a usage funnel:** sessions, sessions that uploaded, that analyzed and that requested a report, each with its percentage of all sessions;
 - **successes and errors by step,** stacked: successful, invalid input and failed, for upload, validation, analysis and report download;
@@ -234,6 +245,11 @@ With a country selected, the page SHALL hide the donuts and the country table; t
 - **WHEN** the events download answers an error
 - **THEN** the page says the events couldn't be downloaded, and the button is enabled again
 
+#### Scenario: Shared reports in the tile
+
+- **WHEN** the range holds 3 PDF downloads, 2 ZIP downloads and 4 shared reports, and the admin looks at the "Reportes descargados" tile in Spanish
+- **THEN** the tile shows 5 and its detail reads "3 en un PDF · 2 en un ZIP · 4 compartidos"; the donuts, the outcomes and the weekly chart do not count the shares
+
 ### Requirement: Raw usage events as CSV
 
 `GET /admin/usage/events` SHALL require a valid admin session token and SHALL return every country's events, whatever the session's country, like `GET /admin/usage`. It SHALL take the same `from`, `to` and `country`, with the same defaults, the same 422s and the same 503.
@@ -278,7 +294,7 @@ The usage page SHALL offer a "Download report (PDF)" button ("Descargar informe 
 
 The PDF SHALL hold, in A4 portrait:
 - a header with the Monbo logo, the title "Monbo usage" ("Uso de Monbo"), the selected country's name or "All countries", the range's first and last day, and the date it was generated;
-- the totals of the page's tiles: sessions; farm uploads and the average farms per upload; analyses and the sessions that analyzed; reports requested and the sessions that requested them; reports downloaded, as one PDF and as a ZIP;
+- the totals of the page's tiles: sessions; farm uploads and the average farms per upload; analyses and the sessions that analyzed; reports requested and the sessions that requested them; reports downloaded, as one PDF and as a ZIP, with the reports shared;
 - the usage funnel as horizontal bars, each with its count and its percentage of all sessions;
 - the successes and errors by step as a table (successful, invalid input, failed) with a stacked bar per step;
 - the sessions per week as a bar chart, and a table of sessions, analyses and reports downloaded per week;
@@ -311,4 +327,9 @@ Numbers, percentages and dates SHALL be formatted for the UI language; an averag
 
 - **WHEN** the loaded range has no events
 - **THEN** the PDF shows totals of 0, the average as "—", and says there is no usage in the range instead of empty charts
+
+#### Scenario: Shared reports in the PDF
+
+- **WHEN** the loaded range holds 3 PDF downloads, 2 ZIP downloads and 4 shared reports and the admin downloads the usage PDF in Spanish
+- **THEN** its "Reportes descargados" total reads 5 with the detail "3 en un PDF · 2 en un ZIP · 4 compartidos"
 

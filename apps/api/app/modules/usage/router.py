@@ -11,7 +11,8 @@ def report_event(body: BrowserEventBody) -> Response:
     """
     Records a usage event reported by the browser: a click on "Generate report"
     (`report_requested`) or a finished report download (`report_downloaded`, as one
-    PDF or as a ZIP of one PDF per farm).
+    PDF or as a ZIP of one PDF per farm) or a report shared from the system share
+    sheet (`report_shared`, always one PDF, no format).
 
     Public, with no rate limit, so these figures are labelled "reported by the
     browser" in the admin. The server stamps the time. Bodies over 2048 bytes
