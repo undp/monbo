@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { DataContext } from "@/context/DataContext";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { useSearch } from "@/hooks/useSearch";
+import { FARM_SEARCH } from "@/utils/farmSearch";
 import type { FarmData } from "@/interfaces/Farm";
 import { SearchBar } from "@/components/reusable/inputs/SearchBar";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
@@ -30,8 +31,6 @@ export const FARM_ROW_HEIGHT = 56;
 const LIST_MAX_HEIGHT = 392;
 /** Lists longer than this only render the rows in view (and a few around). */
 const VIRTUALIZE_FROM = 100;
-// Stable, so the search index isn't rebuilt on every render.
-const SEARCH_OPTIONS = { keys: ["id", "producer"] };
 
 /**
  * A category's icon in the colours of the category's class (see
@@ -185,7 +184,7 @@ export const ReportFarmList: React.FC = () => {
     availableCategories,
   } = useContext(DataContext);
   const search = useSearchParams().get("search") ?? "";
-  const listed = useSearch(farmsData, search, SEARCH_OPTIONS);
+  const listed = useSearch(farmsData, search, FARM_SEARCH);
 
   const selectedIds = useMemo(
     () => new Set(selectedFarms.map(({ id }) => id)),

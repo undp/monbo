@@ -51,6 +51,8 @@ const block = (overrides: Partial<UsageBlock> = {}): UsageBlock => ({
     downloaded: { pdf: 0, zip: 0 },
     downloadErrors: 0,
     farmsDownloaded: 0,
+    shared: 0,
+    shareErrors: 0,
   },
   ...overrides,
 });
@@ -73,6 +75,8 @@ const busy = block({
     downloaded: { pdf: 3, zip: 2 },
     downloadErrors: 1,
     farmsDownloaded: 19,
+    shared: 4,
+    shareErrors: 1,
   },
 });
 
@@ -155,7 +159,7 @@ describe("AdminUsagePageContent", () => {
     expect(tile("Territorial analyses").getByText("4")).toBeTruthy();
     expect(tile("Territorial analyses").getByText("2 sessions analyzed")).toBeTruthy();
     expect(tile("Reports downloaded").getByText("5")).toBeTruthy();
-    expect(tile("Reports downloaded").getByText("3 as one PDF · 2 as a ZIP")).toBeTruthy();
+    expect(tile("Reports downloaded").getByText("3 as one PDF · 2 as a ZIP · 4 shared")).toBeTruthy();
     expect(tile("Reports downloaded").getByText("Reported by the browser")).toBeTruthy();
     expect(screen.getByText(/browser sessions, not people/)).toBeTruthy();
   });

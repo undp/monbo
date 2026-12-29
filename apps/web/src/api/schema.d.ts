@@ -473,7 +473,8 @@ export interface paths {
          * Report Event
          * @description Records a usage event reported by the browser: a click on "Generate report"
          *     (`report_requested`) or a finished report download (`report_downloaded`, as one
-         *     PDF or as a ZIP of one PDF per farm).
+         *     PDF or as a ZIP of one PDF per farm) or a report shared from the system share
+         *     sheet (`report_shared`, always one PDF, no format).
          *
          *     Public, with no rate limit, so these figures are labelled "reported by the
          *     browser" in the admin. The server stamps the time. Bodies over 2048 bytes
@@ -1070,7 +1071,7 @@ export interface components {
             farms: number;
             /**
              * Format
-             * @description `pdf` (one PDF) or `zip` (one PDF per farm). Required for `report_downloaded`, absent otherwise.
+             * @description `pdf` (one PDF) or `zip` (one PDF per farm). Required for `report_downloaded`, absent on `report_requested` and `report_shared`.
              */
             format?: ("pdf" | "zip") | null;
             /**
@@ -1084,7 +1085,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "report_requested" | "report_downloaded";
+            type: "report_requested" | "report_downloaded" | "report_shared";
         };
         /** BuiltinUploadField */
         BuiltinUploadField: {
@@ -2125,6 +2126,16 @@ export interface components {
             requested: number;
             /** Requestedsessions */
             requestedSessions: number;
+            /**
+             * Shareerrors
+             * @description Shares that failed with an error shown to the user
+             */
+            shareErrors: number;
+            /**
+             * Shared
+             * @description Reports shared from the system share sheet (one PDF each)
+             */
+            shared: number;
         };
         /** ResultLabels */
         ResultLabels: {

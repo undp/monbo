@@ -149,8 +149,10 @@ export const UsageReportPage = ({
       label: t("admin:usage:tiles:reportsDownloaded"),
       value: count(downloaded(totals)),
       detail: t("admin:usage:tiles:downloadedFormats", {
+        count: totals.reports.shared,
         pdf: count(totals.reports.downloaded.pdf),
         zip: count(totals.reports.downloaded.zip),
+        shared: count(totals.reports.shared),
       }),
     },
   ];

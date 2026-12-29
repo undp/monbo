@@ -3,6 +3,7 @@
 import { useCallback, useContext, useState } from "react";
 import { Box, Button } from "@mui/material";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
+import IosShareRoundedIcon from "@mui/icons-material/IosShareRounded";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,8 @@ import { DataContext } from "@/context/DataContext";
 import { ReportContext } from "@/context/ReportContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { useReportDownload } from "@/hooks/useReportDownload";
+import { useReportShare } from "@/hooks/useReportShare";
+import { useTouchScreen } from "@/hooks/useTouchScreen";
 import { useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { useUploadFields } from "@/hooks/useUploadFields";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
@@ -100,6 +103,7 @@ export const DownloadFormatModal: React.FC<Props> = ({
   const downloadGeoJson = useGeoJsonDownload();
   const [isDownloading, setIsDownloading] = useState(false);
   const [isGeoJson, setIsGeoJson] = useState(false);
+  const touch = useTouchScreen();
 
   const single = selectedFarms.length === 1;
   const format: PdfFormat = downloadType ?? "combined";
@@ -120,6 +124,12 @@ export const DownloadFormatModal: React.FC<Props> = ({
     if (pdfOptions.length > 1 && (value === "combined" || value === "separated"))
       setReportGenerationParams((prev) => ({ ...prev, downloadType: value }));
   };
+
+  const shareEnabled = isOpen && touch && (option === "single" || option === "combined");
+  const { status: shareStatus, share } = useReportShare({
+    enabled: shareEnabled,
+    onShared: handleClose,
+  });
 
   const onDownloadPdf = useCallback(async () => {
     if (isLarge) {
@@ -209,13 +219,24 @@ export const DownloadFormatModal: React.FC<Props> = ({
       icon={<DownloadRoundedIcon />}
       maxWidth="sm"
       actions={
-        <Button
-          variant="contained"
-          onClick={() => (isGeoJson ? onDownloadGeoJson() : onDownloadPdf())}
-          loading={isDownloading}
-        >
-          {text("download")}
-        </Button>
+        <>
+          {shareStatus !== "off" && (
+            <Button
+              startIcon={<IosShareRoundedIcon />}
+              onClick={share}
+              disabled={shareStatus === "preparing" || isDownloading}
+            >
+              {text(shareStatus === "preparing" ? "preparing" : "share")}
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            onClick={() => (isGeoJson ? onDownloadGeoJson() : onDownloadPdf())}
+            loading={isDownloading}
+          >
+            {text("download")}
+          </Button>
+        </>
       }
     >
       <Box

@@ -51,6 +51,10 @@ class DaySummary:
             if event.outcome == "ok":
                 counters["reports.requested"] += 1
                 step = REQUESTED_REPORT
+        elif event.type == "report_shared":
+            counters[
+                "reports.shared" if event.outcome == "ok" else "reports.shareErrors"
+            ] += 1
         elif event.outcome == "ok":
             counters[f"reports.downloaded.{event.format}"] += 1
             counters["reports.farmsDownloaded"] += event.farms or 0
@@ -129,6 +133,12 @@ class ReportsUsage(BaseModel):
     downloaded: DownloadedReports
     downloadErrors: int
     farmsDownloaded: int
+    shared: int = Field(
+        description="Reports shared from the system share sheet (one PDF each)"
+    )
+    shareErrors: int = Field(
+        description="Shares that failed with an error shown to the user"
+    )
 
 
 class UsageBlock(BaseModel):
@@ -218,6 +228,8 @@ def _block_fields(summaries: Iterable[DaySummary]) -> dict:
             ),
             downloadErrors=counters["reports.downloadErrors"],
             farmsDownloaded=counters["reports.farmsDownloaded"],
+            shared=counters["reports.shared"],
+            shareErrors=counters["reports.shareErrors"],
         ),
     }
 

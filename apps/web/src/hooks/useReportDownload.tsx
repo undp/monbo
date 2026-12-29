@@ -10,7 +10,7 @@ import { sendUsageEvent } from "@/api/usageEvents";
 
 // The same in every UI language (D1 of undp/monbo#172): the report covers every
 // layer category, so the name says Monbo, not deforestation.
-const COMPLETE_REPORT_FILE_NAME = "monbo-report.pdf";
+export const COMPLETE_REPORT_FILE_NAME = "monbo-report.pdf";
 const REPORTS_ZIP_FILE_NAME = "monbo-reports.zip";
 
 export const useReportDownload = () => {

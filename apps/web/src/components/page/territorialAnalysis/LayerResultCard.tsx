@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FlowResultCard } from "@/components/page/flow/FlowResultCard";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { LayerResultPill } from "@/components/page/territorialAnalysis/LayerResultPill";
-import { ResultCommentCell } from "@/components/page/territorialAnalysis/ResultCommentCell";
+import { ResultCommentCardSection } from "@/components/page/territorialAnalysis/ResultCommentCardSection";
 import { LayerCategoryIcon } from "@/components/reusable/LayerCategoryIcon";
 import type { LayerReading } from "@/hooks/useLayerRules";
 import type { FarmData } from "@/interfaces/Farm";
@@ -85,7 +85,7 @@ export const LayerResultCard: React.FC<LayerResultCardProps> = ({
           })}
         </Box>
       ))}
-      <ResultCommentCell farmId={farm.id} comment={comment} onEdit={onEditComment} />
+      <ResultCommentCardSection farmId={farm.id} comment={comment} onEdit={onEditComment} />
     </FlowResultCard>
   );
 };

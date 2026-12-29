@@ -37,6 +37,8 @@ const block = (sessions: number, uploads = 0, overrides: Partial<UsageBlock> = {
     downloaded: { pdf: 4, zip: 1 },
     downloadErrors: 2,
     farmsDownloaded: 0,
+    shared: 0,
+    shareErrors: 0,
   },
   ...overrides,
 });
@@ -130,6 +132,8 @@ describe("funnelStages", () => {
         downloaded: { pdf: 0, zip: 0 },
         downloadErrors: 0,
         farmsDownloaded: 0,
+        shared: 0,
+        shareErrors: 0,
       },
     });
     expect(funnelStages(totals)).toEqual([

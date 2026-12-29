@@ -26,6 +26,7 @@ import { FarmOverlapsModal } from "@/components/page/polygonsValidation/FarmOver
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { useSearch } from "@/hooks/useSearch";
+import { FARM_VIEW_SEARCH } from "@/utils/farmSearch";
 import { useValidationTab } from "@/hooks/useValidationTab";
 import { FarmData } from "@/interfaces/Farm";
 import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
@@ -56,7 +57,6 @@ import {
 const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
 const TABS: ValidationTab[] = ["ready", "overlap", "error"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
-const SEARCH_KEYS = ["farm.id", "farm.producer", "farm.cropType"];
 
 /** The farm's status in words, as its row shows it. */
 export const statusText = (
@@ -251,8 +251,11 @@ export const ValidationResultsTable: React.FC = () => {
     () => views.filter((view) => countsInKpi(view, tab)),
     [views, tab]
   );
-  const searchOptions = useMemo(() => ({ keys: SEARCH_KEYS }), []);
-  const rows = useSearch<FarmValidationView>(tabViews, searchValue, searchOptions);
+  const rows = useSearch<FarmValidationView>(
+    tabViews,
+    searchValue,
+    FARM_VIEW_SEARCH
+  );
   const counts = countByTab(views);
   const points = views.filter(({ farm }) => farm.polygon.type === "point").length;
   const kinds = [
