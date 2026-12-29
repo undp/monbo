@@ -3,6 +3,7 @@
 import type { HeaderGroup, SortBy } from "@/components/reusable/Table";
 import { DataContext, DataContextValue } from "@/context/DataContext";
 import { useSearch } from "@/hooks/useSearch";
+import { FARM_SEARCH } from "@/utils/farmSearch";
 import { FarmData } from "@/interfaces/Farm";
 import { removeDiacritics } from "@/utils/strings";
 import { useSearchParams } from "next/navigation";
@@ -53,8 +54,6 @@ const indexResults = (results: Results) =>
 // A line between categories.
 const GROUP_START_SX = { borderLeft: "1px solid", borderLeftColor: "divider" };
 
-// Stable, so the search index isn't rebuilt on every render.
-const SEARCH_OPTIONS = { keys: ["id", "producer"] };
 
 // The farm columns before the layer columns: ID, producer and comment.
 const FARM_COLUMNS = 3;
@@ -92,7 +91,7 @@ export const LayerResultsTable: React.FC = () => {
 
   const resultCountsByMap = useResultCountsByMap();
 
-  const filteredData = useSearch(farmsData, searchValue ?? "", SEARCH_OPTIONS);
+  const filteredData = useSearch(farmsData, searchValue ?? "", FARM_SEARCH);
 
   // The analysed layers, by category (the API's order), then by id.
   const groups = useMemo(

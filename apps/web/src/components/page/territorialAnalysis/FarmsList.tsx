@@ -3,6 +3,7 @@
 import { DataContext } from "@/context/DataContext";
 import { FOCUS_RING_INSET } from "@/config/focusRing";
 import { useSearch } from "@/hooks/useSearch";
+import { FARM_SEARCH } from "@/utils/farmSearch";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
 import { FarmData } from "@/interfaces/Farm";
 import { formatNumber } from "@/utils/numbers";
@@ -48,9 +49,11 @@ export const FarmsList: React.FC<FarmsListProps> = ({
   const { t, i18n } = useTranslation();
 
   const searchValue = searchParams.get("search")?.toString() || "";
-  const filteredData = useSearch<FarmData>(farmsData || [], searchValue, {
-    keys: ["producer", "id"],
-  });
+  const filteredData = useSearch<FarmData>(
+    farmsData || [],
+    searchValue,
+    FARM_SEARCH
+  );
 
   const { id: selectedMapId } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);

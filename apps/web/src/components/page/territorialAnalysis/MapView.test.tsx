@@ -131,6 +131,18 @@ describe("MapView", () => {
     ).toBeTruthy();
   });
 
+  it("searches the crop type", async () => {
+    setSearchParams({ selectedMap: "1", search: "cacao" });
+    await renderMapView(theme, {
+      ...context,
+      farmsData: farms.map((farm) =>
+        farm.id === "F02" ? { ...farm, cropType: "Cacao" } : farm
+      ),
+    });
+
+    expect(listedFarms(screen.getByRole("radiogroup", { name: "Polígonos" }))).toEqual(["F02"]);
+  });
+
   it("lists a farm smaller than the layer's pixel with the no-data farms, naming the reason", async () => {
     await renderMapView(
       theme,
