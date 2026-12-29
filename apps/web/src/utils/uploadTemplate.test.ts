@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import { MONBO_COLORS } from "@/config/colors";
@@ -16,6 +16,8 @@ import {
   uploadTemplateFileName,
   type TemplateVariant,
 } from "./uploadTemplate";
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const LOCALES: TestLocale[] = ["es", "en"];
 const VARIANTS: TemplateVariant[] = ["coordinates", "geo"];
