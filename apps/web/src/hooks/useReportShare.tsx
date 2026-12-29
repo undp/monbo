@@ -5,7 +5,6 @@ import { ReportContext } from "@/context/ReportContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { sendUsageEvent } from "@/api/usageEvents";
-import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import { COMPLETE_REPORT_FILE_NAME } from "@/hooks/useReportDownload";
 
 export type ShareStatus = "off" | "preparing" | "ready";
