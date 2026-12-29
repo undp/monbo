@@ -71,7 +71,9 @@
       "title": "GeoJSON",
       "description": "The polygons with their results, to open in a GIS."
     },
-    "download": "Download"
+    "download": "Download",
+    "share": "Share",
+    "preparing": "Preparing…"
   },
   "attributes": {
     "id": "ID",

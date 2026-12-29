@@ -443,8 +443,10 @@ const UsageReportView: React.FC<ViewProps> = ({
           label={t("admin:usage:tiles:reportsDownloaded")}
           value={format.count(downloaded(totals))}
           detail={t("admin:usage:tiles:downloadedFormats", {
+            count: totals.reports.shared,
             pdf: format.count(totals.reports.downloaded.pdf),
             zip: format.count(totals.reports.downloaded.zip),
+            shared: format.count(totals.reports.shared),
           })}
           source={browser}
           icon={<FileDownloadOutlinedIcon />}

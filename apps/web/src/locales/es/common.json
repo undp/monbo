@@ -83,6 +83,7 @@
     "errorParsingDataForGeoJson": "No se pudieron procesar los datos para el archivo GeoJSON",
     "errorGeneratingGeoJsonFile": "No se pudo generar el archivo GeoJSON",
     "errorDownloadingSeparatedReports": "No se pudieron descargar los reportes por separado",
+    "errorSharingReport": "No se pudo compartir el reporte",
     "errorDownloadingCompleteReport": "No se pudo descargar el reporte completo",
     "moreUploadErrors_one": "Y {{count}} error más en el archivo",
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"

@@ -88,6 +88,8 @@
     "comment": {
       "column": "Justification",
       "add": "+ Add",
+      "addCard": "Add justification",
+      "edit": "Edit",
       "addLabel": "Add a justification to polygon {{id}}",
       "editLabel": "Edit the justification of polygon {{id}}",
       "withComment": "With justification",

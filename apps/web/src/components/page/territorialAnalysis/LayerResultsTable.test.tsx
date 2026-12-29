@@ -556,6 +556,22 @@ describe("LayerResultsTable", () => {
       expect(cardIds()).toEqual(["F02"]);
     });
 
+    it("searches the crop type", async () => {
+      stubViewportWidth(375);
+      setSearchParams({ search: "cacao" });
+      await renderTable({
+        ...phoneContext,
+        farmsData: [
+          makePolygonFarm({ id: "F01", producer: "Ana" }),
+          makePolygonFarm({ id: "F02", producer: "Beto", cropType: "Cacao" }),
+          makePolygonFarm({ id: "F03", producer: "Cata" }),
+          makePolygonFarm({ id: "F04", producer: "Dani" }),
+        ],
+      });
+
+      expect(cardIds()).toEqual(["F02"]);
+    });
+
     it("opens the justification from a card", async () => {
       stubViewportWidth(375);
       await renderTable(phoneContext);

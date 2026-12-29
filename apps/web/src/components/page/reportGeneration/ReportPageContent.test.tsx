@@ -175,6 +175,17 @@ describe("ReportPageContent", () => {
     ).toBe("1 de 2 seleccionados");
   });
 
+  it("searches the crop type", async () => {
+    setSearchParams({ search: "cacao" });
+    await renderPage({
+      farms: [f1, makeFarm({ id: "F02", producer: "Bruno Soto", cropType: "Cacao" })],
+      initial: { seeded: true, selectedMaps: [gfw], selectedFarms: [f1], downloadType: null },
+    });
+
+    expect(farmBox(/F02/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /F01/ })).toBeNull();
+  });
+
   it("offers only the analysed layers", async () => {
     await renderPage({ results: [makeMapResults(1, { F01: 0, F02: 0 })] });
 

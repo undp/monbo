@@ -30,6 +30,8 @@ const block = (overrides: Partial<UsageBlock> = {}): UsageBlock => ({
     downloaded: { pdf: 0, zip: 0 },
     downloadErrors: 0,
     farmsDownloaded: 0,
+    shared: 0,
+    shareErrors: 0,
   },
   ...overrides,
 });
@@ -57,6 +59,8 @@ const busy = block({
     downloaded: { pdf: 150, zip: 40 },
     downloadErrors: 5,
     farmsDownloaded: 600,
+    shared: 4,
+    shareErrors: 1,
   },
 });
 
@@ -121,6 +125,7 @@ describe("UsageReportPage", () => {
     expect(lines).toContain("November 9th, 2026");
     expect(lines).toContain("Unknown country");
     expect(lines).toContain("81%");
+    expect(lines.join(" ")).toContain("150 as one PDF · 40 as a ZIP · 4 shared");
     expect(lines).toContain("19%");
   });
 
@@ -130,6 +135,7 @@ describe("UsageReportPage", () => {
     expect(lines).toContain("Uso de Monbo");
     expect(lines).toContain("Costa Rica");
     expect(lines).toContain("12.340");
+    expect(lines.join(" ")).toContain("150 en un PDF · 40 en un ZIP · 4 compartidos");
     expect(lines).not.toContain("País desconocido");
     expect(lines).not.toContain("Detalle por país");
   });

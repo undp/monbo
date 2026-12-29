@@ -42,6 +42,8 @@
     "removeDocument": "Remove document",
     "cancel": "Cancel",
     "add": "Add",
+    "continue": "Continue",
+    "backToMap": "Back to the map",
     "save": "Save",
     "addPart": "Add part",
     "deletePart": "Delete part",
@@ -83,6 +85,10 @@
     "found": "You are near the blue mark (accuracy ± {{accuracy}}). The mark is not part of the farm: draw it on the image.",
     "denied": "Your browser doesn't have permission to use your location. Allow it in your browser's or phone's settings and try again, or move the map to your farm.",
     "unavailable": "We couldn't get your location. Try again outdoors, or move the map to your farm."
+  },
+  "steps": {
+    "draw": "Step 1 of 2 · Draw",
+    "data": "Step 2 of 2 · Details"
   },
   "missingGeometry": "Draw the polygon or place the point to add the farm.",
   "openRing": "Close or discard the part to add the farm.",

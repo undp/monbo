@@ -11,6 +11,7 @@ import {
   fieldLabel,
   formLayout,
   missingFields,
+  positiveNumberError,
   rowToValues,
   unitChoiceOf,
   validateManualFarm,
@@ -151,6 +152,19 @@ describe("a manual farm's numbers in the page language", () => {
     } as unknown as FarmRow;
     expect(rowToValues(row, "es").area).toBe("2,5");
     expect(rowToValues(row, "en").area).toBe("2.5");
+  });
+});
+
+describe("positiveNumberError", () => {
+  it.each([
+    ["  ", "es", "required"],
+    ["abc", "es", "number"],
+    ["0", "es", "positive"],
+    ["-3", "es", "positive"],
+    ["2,5", "es", null],
+    ["2.5", "en", null],
+  ])("answers %j in %s with %s", (text, language, expected) => {
+    expect(positiveNumberError(text, language)).toBe(expected);
   });
 });
 

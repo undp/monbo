@@ -40,9 +40,11 @@ export const ManualFarmFields: React.FC<{
   form: ManualFarmForm;
   showArea: boolean;
   fields?: readonly UploadField[] | null;
-}> = ({ form, showArea, fields = null }) => {
+  // On a phone the area sits with the drawing and the rest on the data step
+  part?: "all" | "area" | "data";
+}> = ({ form, showArea, fields = null, part = "all" }) => {
   const { t, i18n } = useTranslation();
-  const layout = formLayout(fields, showArea);
+  const layout = formLayout(fields, showArea && part !== "data");
   const { values, fieldErrors, rowErrors } = form;
   const mandatoryId = useId();
   const optionalId = useId();
@@ -303,6 +305,8 @@ export const ManualFarmFields: React.FC<{
         return documentsBlock;
     }
   };
+
+  if (part === "area") return showArea ? renderCore("area", true, false) : null;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
