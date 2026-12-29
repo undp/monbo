@@ -51,8 +51,8 @@ import {
   withFarmStatus,
 } from "@/utils/validationResults";
 
-// A column as narrow as its content, so the producer and status get the rest
-// of the row
+// A column as narrow as its content, so the producer (and the crop, when
+// shown) get the rest of the row
 const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
 const TABS: ValidationTab[] = ["ready", "overlap", "error"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
@@ -129,7 +129,7 @@ const StatusCell: React.FC<{
       sx={{
         display: "flex",
         alignItems: "center",
-        flexWrap: "wrap",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
         justifyContent: "space-between",
         columnGap: 2,
         rowGap: 0.5,
@@ -407,6 +407,8 @@ export const ValidationResultsTable: React.FC = () => {
             }}
           />
         ),
+        headerSx: NARROW,
+        cellSx: NARROW,
         sortValue: ({ kind }) => KIND_ORDER[kind],
         filter: {
           value: ({ kind }) => kind,
