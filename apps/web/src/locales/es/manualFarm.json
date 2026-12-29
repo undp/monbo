@@ -42,6 +42,8 @@
     "removeDocument": "Quitar documento",
     "cancel": "Cancelar",
     "add": "Agregar",
+    "continue": "Continuar",
+    "backToMap": "Volver al mapa",
     "save": "Guardar",
     "addPart": "Agregar parte",
     "deletePart": "Borrar parte",
@@ -83,6 +85,10 @@
     "found": "Estás cerca de la marca azul (precisión ± {{accuracy}}). La marca no es parte de la parcela: dibújala sobre la imagen.",
     "denied": "El navegador no tiene permiso para usar tu ubicación. Actívalo en la configuración del navegador o del teléfono y prueba de nuevo, o mueve el mapa hasta tu parcela.",
     "unavailable": "No pudimos obtener tu ubicación. Prueba de nuevo al aire libre, o mueve el mapa hasta tu parcela."
+  },
+  "steps": {
+    "draw": "Paso 1 de 2 · Dibuja",
+    "data": "Paso 2 de 2 · Datos"
   },
   "missingGeometry": "Dibuja el polígono o ubica el punto para agregar la parcela.",
   "openRing": "Cierra o descarta la parte para agregar la parcela.",

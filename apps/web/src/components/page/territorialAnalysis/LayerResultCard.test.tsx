@@ -14,7 +14,7 @@ const categories = [deforestation, frontier];
 const farm = makePolygonFarm({ id: "E1-001", producer: "Ana Gómez" });
 const values: Record<number, number | null> = { 1: 0.05, 5: null };
 
-const renderCard = async (onEditComment = vi.fn()) => {
+const renderCard = async (onEditComment = vi.fn(), comment?: string) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
@@ -27,7 +27,7 @@ const renderCard = async (onEditComment = vi.fn()) => {
           return { category, rule: categoryRule(category), layer };
         }}
         valueOf={(_, id) => values[id]}
-        comment={undefined}
+        comment={comment}
         onEditComment={onEditComment}
       />
     </I18nextProvider>
@@ -47,6 +47,34 @@ describe("LayerResultCard", () => {
     expect(screen.getByText("5% del área · Con deforestación")).toBeTruthy();
     expect(screen.getByText("UPRA")).toBeTruthy();
     expect(screen.getByText("Sin dato")).toBeTruthy();
+  });
+
+  it("names the justification on a card without one", async () => {
+    const onEditComment = await renderCard();
+
+    const button = screen.getByRole("button", {
+      name: "Agregar justificación al polígono E1-001",
+    });
+    expect(button.textContent).toBe("Agregar justificación");
+
+    fireEvent.click(button);
+
+    expect(onEditComment).toHaveBeenCalledOnce();
+  });
+
+  it("shows the justification's text and an edit button on a card", async () => {
+    const onEditComment = await renderCard(vi.fn(), "Cultivo previo a 2020");
+
+    expect(screen.getByText("Justificación")).toBeTruthy();
+    expect(screen.getByText("Cultivo previo a 2020")).toBeTruthy();
+    const button = screen.getByRole("button", {
+      name: "Editar justificación del polígono E1-001",
+    });
+    expect(button.textContent).toBe("Editar");
+
+    fireEvent.click(button);
+
+    expect(onEditComment).toHaveBeenCalledOnce();
   });
 
   it("opens the justification through its callback", async () => {

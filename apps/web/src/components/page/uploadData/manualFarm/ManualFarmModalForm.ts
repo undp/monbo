@@ -319,6 +319,18 @@ export interface ValidationResult {
   missingGeometry: boolean;
 }
 
+/** Why a typed number can't be used as a positive quantity, or null when it can. */
+export const positiveNumberError = (
+  text: string,
+  language: string
+): "required" | "number" | "positive" | null => {
+  if (!text.trim()) return "required";
+  const value = parseTextNumber(text.trim(), language);
+  if (value === null) return "number";
+  if (!Number.isFinite(value) || value <= 0) return "positive";
+  return null;
+};
+
 /**
  * Validates the form and the drawing, and builds the farm's row. The mandatory
  * fields are the template's, checked as `validateData` checks a row; numbers are
@@ -365,14 +377,9 @@ export const validateManualFarm = ({
   if (end && start && end < start) fieldErrors.productionDateEnd = "beforeStart";
 
   const positiveNumber = (field: TextField) => {
-    if (!trimmed(field)) {
-      fieldErrors[field] = "required";
-      return null;
-    }
-    const value = parseTextNumber(trimmed(field), language);
-    if (value === null) fieldErrors[field] = "number";
-    else if (!Number.isFinite(value) || value <= 0) fieldErrors[field] = "positive";
-    return value;
+    const error = positiveNumberError(values[field], language);
+    if (error) fieldErrors[field] = error;
+    return error === "required" ? null : parseTextNumber(trimmed(field), language);
   };
   const productionQuantity = typed("productionQuantity")
     ? positiveNumber("productionQuantity")

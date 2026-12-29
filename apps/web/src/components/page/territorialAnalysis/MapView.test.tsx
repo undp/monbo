@@ -86,6 +86,8 @@ const renderMapView = async (appTheme = theme, value = context) => {
   return { ...rendered, rerender: () => rendered.rerender(ui()) };
 };
 
+const openLegend = () => fireEvent.click(screen.getByRole("button", { name: "Mostrar leyenda" }));
+
 /** The farm ids listed, sorted. */
 const listedFarms = (panel: HTMLElement) =>
   within(panel)
@@ -129,6 +131,18 @@ describe("MapView", () => {
     ).toBeTruthy();
   });
 
+  it("searches the crop type", async () => {
+    setSearchParams({ selectedMap: "1", search: "cacao" });
+    await renderMapView(theme, {
+      ...context,
+      farmsData: farms.map((farm) =>
+        farm.id === "F02" ? { ...farm, cropType: "Cacao" } : farm
+      ),
+    });
+
+    expect(listedFarms(screen.getByRole("radiogroup", { name: "Polígonos" }))).toEqual(["F02"]);
+  });
+
   it("lists a farm smaller than the layer's pixel with the no-data farms, naming the reason", async () => {
     await renderMapView(
       theme,
@@ -159,6 +173,7 @@ describe("MapView", () => {
 
   it("labels the legend with the layer's coverage period, not its analysis years", async () => {
     await renderMapView();
+    openLegend();
 
     const legend = screen.getByRole("note", { name: "Leyenda de la capa" });
     expect(within(legend).getByText("Período de cobertura: 2021–2023")).toBeTruthy();
@@ -169,6 +184,7 @@ describe("MapView", () => {
   it("names and fills the groups with a required layer's category", async () => {
     setSearchParams({ selectedMap: "5" });
     await renderMapView();
+    openLegend();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Fuera de la frontera agrícola (1)" })
@@ -264,6 +280,7 @@ describe("MapView", () => {
 
   it("draws the opacity slider's focus ring around its thumb", async () => {
     await renderMapView();
+    openLegend();
     const slider = screen.getByRole("slider", { name: /opacidad/i });
 
     focusByKeyboard(slider);
@@ -298,6 +315,7 @@ describe("MapView", () => {
   it("paints the swatch of a required layer with the theme's allowed tile color", async () => {
     setSearchParams({ selectedMap: "5" });
     await renderMapView(themeWithResultColor("layerTileAllowed"));
+    openLegend();
 
     const swatch = screen.getByText("Frontera agrícola").previousElementSibling!;
     expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
@@ -306,6 +324,7 @@ describe("MapView", () => {
   it("paints the swatch of a layer to avoid with the theme's layer tile color", async () => {
     setSearchParams({ selectedMap: "1" });
     await renderMapView(themeWithResultColor("layerTile"));
+    openLegend();
 
     const swatch = screen.getByText("Deforestación").previousElementSibling!;
     expect(getComputedStyle(swatch).backgroundColor).toBe(SENTINEL_RGB);
@@ -314,6 +333,7 @@ describe("MapView", () => {
   it("keeps the swatch green for a required layer and red for the others", async () => {
     setSearchParams({ selectedMap: "5" });
     const frontier = await renderMapView();
+    openLegend();
     expect(
       getComputedStyle(
         screen.getByText("Frontera agrícola").previousElementSibling!
@@ -324,6 +344,7 @@ describe("MapView", () => {
     // A layer whose category is no longer listed is painted red by the API
     setSearchParams({ selectedMap: "9" });
     await renderMapView();
+    openLegend();
     expect(
       getComputedStyle(
         screen.getByText("Sin categoría").previousElementSibling!
@@ -345,9 +366,15 @@ describe("MapView", () => {
     );
   });
 
-  it("folds the legend and says whether it is expanded", async () => {
+  it("starts with the legend folded, and unfolds and folds it", async () => {
     await renderMapView();
     const disclaimer = /imagen satelital de Google Maps/;
+
+    const show = screen.getByRole("button", { name: "Mostrar leyenda" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText(disclaimer)).toBeNull();
+
+    fireEvent.click(show);
 
     const hide = screen.getByRole("button", { name: "Ocultar leyenda" });
     expect(hide.getAttribute("aria-expanded")).toBe("true");
@@ -356,13 +383,19 @@ describe("MapView", () => {
     fireEvent.click(hide);
 
     expect(screen.queryByText(disclaimer)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Mostrar leyenda" }).getAttribute("aria-expanded")
-    ).toBe("false");
+  });
+
+  it("starts with the legend folded on a phone", async () => {
+    stubViewportWidth(375);
+    await renderMapView();
+
+    expect(screen.getByRole("button", { name: "Mostrar leyenda" })).toBeTruthy();
+    expect(screen.queryByText("Opacidad de la capa")).toBeNull();
   });
 
   it("gives the map the layer's opacity from the legend's slider", async () => {
     await renderMapView();
+    openLegend();
     const slider = screen.getByRole("slider", { name: "Opacidad de la capa" });
 
     expect(slider.getAttribute("aria-valuenow")).toBe("0.5");
@@ -375,6 +408,7 @@ describe("MapView", () => {
 
   it("shows the opacity's name and percentage as text, and reads the percentage as its value", async () => {
     await renderMapView();
+    openLegend();
     const slider = screen.getByRole("slider", { name: "Opacidad de la capa" });
     const legend = () => screen.getByText("Opacidad de la capa").parentElement;
 

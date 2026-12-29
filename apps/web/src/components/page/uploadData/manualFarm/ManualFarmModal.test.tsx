@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,10 +20,14 @@ import { validateManualFarm, emptyValues } from "./ManualFarmModalForm";
 // jsdom has no Google Maps: the map is replaced by a stub that records its props,
 // and the tests play the map's events through them.
 let mapProps: DrawingMapProps | null = null;
+let mapMounts = 0;
 vi.mock("./DrawingMap", () => ({
   DrawingMap: (props: DrawingMapProps) => {
     mapProps = props;
-    return <div data-testid="drawing-map" />;
+    useEffect(() => {
+      mapMounts += 1;
+    }, []);
+    return <div data-testid="drawing-map" role="img" aria-label="Mapa de dibujo" />;
   },
 }));
 
@@ -38,9 +43,11 @@ const squareCoordinates =
 
 const renderModal = async (
   props: Partial<React.ComponentProps<typeof ManualFarmModal>> = {},
-  uploadFields: UploadField[] | null = null
+  uploadFields: UploadField[] | null = null,
+  { waitForMap = true } = {}
 ) => {
   mapProps = null;
+  mapMounts = 0;
   const i18n = await createTestI18n("es");
   const onSave = vi.fn();
   const onCancel = vi.fn();
@@ -57,8 +64,17 @@ const renderModal = async (
       </DataContext.Provider>
     </I18nextProvider>
   );
-  // The map mounts once the Dialog has opened
-  await screen.findByTestId("drawing-map");
+  if (waitForMap) {
+    // The map mounts once the Dialog has opened
+    await screen.findByTestId("drawing-map");
+  } else {
+    // A farm that opens on the data step mounts no map: let the Dialog finish
+    // entering, which is when a visible column would have mounted it
+    await screen.findByRole("dialog");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+  }
   return { onSave, onCancel };
 };
 
@@ -1212,6 +1228,7 @@ describe("ManualFarmModal on a phone", () => {
     stubViewportWidth(375);
     await renderModal();
     drawSquare();
+    press("Continuar");
 
     expect(footerStatus().textContent).toContain("Faltan 5 datos.");
     type(/^Nombre productor/, "Juana Pérez");
@@ -1222,6 +1239,7 @@ describe("ManualFarmModal on a phone", () => {
     stubViewportWidth(375);
     await renderModal();
     drawSquare();
+    press("Continuar");
 
     MISSING.forEach((label) => expect(description()).toContain(label));
   });
@@ -1245,6 +1263,207 @@ describe("ManualFarmModal on a phone", () => {
       `Faltan datos: ${MISSING.join(", ")}.`
     );
     expect(footerStatus().textContent).not.toContain("Faltan 5 datos");
+  });
+});
+
+describe("ManualFarmModal's two steps on a phone", () => {
+  const DRAW = "Paso 1 de 2 · Dibuja";
+  const DATA = "Paso 2 de 2 · Datos";
+  const heading = (name: string) => screen.queryByRole("heading", { name });
+  const producer = () => screen.queryByRole("textbox", { name: /Nombre productor/ });
+  const shownMap = () => screen.queryByRole("img", { name: "Mapa de dibujo" });
+  const continueButton = () => screen.getByRole("button", { name: "Continuar" });
+  const polygon: FarmRow = {
+    id: "F1",
+    producerName: "Ana",
+    cropType: "Cacao",
+    productionDate: "2024-05-01",
+    productionQuantity: 3,
+    productionQuantityUnit: "kg",
+    coordinatesFormat: "GeoJSON",
+    geometryType: "Polygon",
+    farmCoordinates: squareCoordinates,
+    documents: [],
+  };
+
+  it("opens a new farm on the drawing step, without the farm's fields", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+
+    expect(heading(DRAW)).toBeTruthy();
+    expect(heading(DATA)).toBeNull();
+    expect(shownMap()).toBeTruthy();
+    expect(producer()).toBeNull();
+    expect(continueButton()).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: "Agregar" })).toBeNull();
+  });
+
+  it("keeps Continuar off until the farm is drawn, and says what is missing", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    act(() => map().onMapClick(square[0]));
+    act(() => map().onMapClick(square[1]));
+
+    expect(continueButton()).toHaveProperty("disabled", true);
+    expect(footerStatus().textContent).toContain("Dibuja el polígono");
+  });
+
+  it("goes to the data step with the focus on its label", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    drawSquare();
+    press("Continuar");
+
+    const label = heading(DATA)!;
+    expect(label).toBeTruthy();
+    expect(heading(DRAW)).toBeNull();
+    expect(producer()).toBeTruthy();
+    expect(shownMap()).toBeNull();
+    expect(screen.getByRole("button", { name: "Volver al mapa" })).toBeTruthy();
+    expect(addButton()).toBeTruthy();
+    expect(document.activeElement).toBe(label);
+  });
+
+  it("keeps the drawing, the map and the values when going back and forth", async () => {
+    stubViewportWidth(375);
+    const { onSave } = await renderModal();
+    drawSquare();
+    press("Continuar");
+    type(/^Nombre productor/, "Juana Pérez");
+    press("Volver al mapa");
+
+    expect(heading(DRAW)).toBeTruthy();
+    expect(screen.getAllByRole("row").length).toBeGreaterThan(4);
+    expect(mapMounts).toBe(1);
+    press("Continuar");
+    expect(field(/^Nombre productor/).value).toBe("Juana Pérez");
+
+    type(/^Fecha producción \(inicio\)/, "2024-05-01");
+    type(/^Cantidad producción/, "1.200,5");
+    pickUnit("kg (kilogramos)");
+    type(/^Tipo de cultivo/, "Café");
+    fireEvent.click(addButton());
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      geometryType: "Polygon",
+      farmCoordinates: squareCoordinates,
+      producerName: "Juana Pérez",
+    });
+  });
+
+  it("asks a point's area on the drawing step, and not on the data step", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+    act(() => map().onMapClick(p(-84.0023, 9.8783)));
+
+    expect(field(/^Superficie/)).toBeTruthy();
+    expect(continueButton()).toHaveProperty("disabled", true);
+    expect(footerStatus().textContent).toContain("Superficie [hectáreas]");
+    type(/^Superficie/, "2,5");
+    expect(continueButton()).toHaveProperty("disabled", false);
+
+    press("Continuar");
+    expect(screen.queryByRole("textbox", { name: /^Superficie/ })).toBeNull();
+    expect(producer()).toBeTruthy();
+  });
+
+  it("marks an area that is not a number and stays on the drawing step", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+    act(() => map().onMapClick(p(-84.0023, 9.8783)));
+    type(/^Superficie/, "abc");
+    press("Continuar");
+
+    expect(heading(DRAW)).toBeTruthy();
+    expect(field(/^Superficie/).getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(/decimales con coma/)).toBeTruthy();
+
+    type(/^Superficie/, "2,5");
+    press("Continuar");
+    // The area check marked nothing else: the data step opens clean
+    expect(heading(DATA)).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("textbox")
+        .filter((input) => input.getAttribute("aria-invalid") === "true")
+    ).toEqual([]);
+  });
+
+  it("opens a listed farm on the data step, and mounts the map when going back", async () => {
+    stubViewportWidth(375);
+    await renderModal({ initialRow: polygon }, null, { waitForMap: false });
+
+    expect(heading(DATA)).toBeTruthy();
+    expect(field(/^Nombre productor/).value).toBe("Ana");
+    expect(mapMounts).toBe(0);
+    expect(mapProps).toBeNull();
+
+    press("Volver al mapa");
+    await screen.findByTestId("drawing-map");
+    expect(map().drawing).toEqual(closed(square));
+    expect(mapMounts).toBe(1);
+  });
+
+  it("opens a farm whose geometry can't be edited on the drawing step", async () => {
+    stubViewportWidth(375);
+    await renderModal({
+      initialRow: {
+        ...polygon,
+        coordinatesFormat: "WKT",
+        farmCoordinates: "POLYGON((0 0, 1 0, 1 1, 0 0))",
+      },
+    });
+
+    expect(heading(DRAW)).toBeTruthy();
+    expect(screen.getByText(/no tiene coordenadas GeoJSON/)).toBeTruthy();
+  });
+
+  it("goes back to the drawing step when Agregar marks the area", async () => {
+    stubViewportWidth(375);
+    const { onSave } = await renderModal(
+      {
+        initialRow: {
+          ...polygon,
+          geometryType: "Point",
+          farmCoordinates: "[-70,-33]",
+          area: "abc",
+        },
+      },
+      null,
+      { waitForMap: false }
+    );
+    expect(heading(DATA)).toBeTruthy();
+    press("Guardar");
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(heading(DRAW)).toBeTruthy();
+    expect(field(/^Superficie/).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows the map and the fields together from 600 px up, with no steps", async () => {
+    stubViewportWidth(1440);
+    await renderModal();
+
+    expect(heading(DRAW)).toBeNull();
+    expect(heading(DATA)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+    expect(shownMap()).toBeTruthy();
+    expect(producer()).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Agregar" })).toHaveLength(1);
+  });
+
+  it("shows everything when a phone is turned past 600 px on the data step", async () => {
+    const setWidth = stubViewportWidth(375);
+    await renderModal();
+    drawSquare();
+    press("Continuar");
+    expect(shownMap()).toBeNull();
+
+    setWidth(1440);
+    expect(shownMap()).toBeTruthy();
+    expect(producer()).toBeTruthy();
+    expect(heading(DATA)).toBeNull();
   });
 });
 

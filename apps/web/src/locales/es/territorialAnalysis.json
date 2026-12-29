@@ -88,6 +88,8 @@
     "comment": {
       "column": "Justificación",
       "add": "+ Agregar",
+      "addCard": "Agregar justificación",
+      "edit": "Editar",
       "addLabel": "Agregar justificación al polígono {{id}}",
       "editLabel": "Editar justificación del polígono {{id}}",
       "withComment": "Con justificación",

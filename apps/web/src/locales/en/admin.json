@@ -605,7 +605,8 @@
       "requestedSessions_one": "from {{value}} session",
       "requestedSessions_other": "from {{value}} sessions",
       "reportsDownloaded": "Reports downloaded",
-      "downloadedFormats": "{{pdf}} as one PDF · {{zip}} as a ZIP",
+      "downloadedFormats_one": "{{pdf}} as one PDF · {{zip}} as a ZIP · {{shared}} shared",
+      "downloadedFormats_other": "{{pdf}} as one PDF · {{zip}} as a ZIP · {{shared}} shared",
       "trend": "{{label}}, week by week"
     },
     "funnel": {

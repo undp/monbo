@@ -756,7 +756,7 @@
                 "type": "null"
               }
             ],
-            "description": "`pdf` (one PDF) or `zip` (one PDF per farm). Required for `report_downloaded`, absent otherwise.",
+            "description": "`pdf` (one PDF) or `zip` (one PDF per farm). Required for `report_downloaded`, absent on `report_requested` and `report_shared`.",
             "title": "Format"
           },
           "outcome": {
@@ -782,7 +782,8 @@
           "type": {
             "enum": [
               "report_requested",
-              "report_downloaded"
+              "report_downloaded",
+              "report_shared"
             ],
             "title": "Type",
             "type": "string"
@@ -3653,6 +3654,16 @@
           "requestedSessions": {
             "title": "Requestedsessions",
             "type": "integer"
+          },
+          "shareErrors": {
+            "description": "Shares that failed with an error shown to the user",
+            "title": "Shareerrors",
+            "type": "integer"
+          },
+          "shared": {
+            "description": "Reports shared from the system share sheet (one PDF each)",
+            "title": "Shared",
+            "type": "integer"
           }
         },
         "required": [
@@ -3660,7 +3671,9 @@
           "requestedSessions",
           "downloaded",
           "downloadErrors",
-          "farmsDownloaded"
+          "farmsDownloaded",
+          "shared",
+          "shareErrors"
         ],
         "title": "ReportsUsage",
         "type": "object"
@@ -5513,7 +5526,7 @@
     },
     "/events": {
       "post": {
-        "description": "Records a usage event reported by the browser: a click on \"Generate report\"\n(`report_requested`) or a finished report download (`report_downloaded`, as one\nPDF or as a ZIP of one PDF per farm).\n\nPublic, with no rate limit, so these figures are labelled \"reported by the\nbrowser\" in the admin. The server stamps the time. Bodies over 2048 bytes\nget 413, unknown types and extra fields 422.",
+        "description": "Records a usage event reported by the browser: a click on \"Generate report\"\n(`report_requested`) or a finished report download (`report_downloaded`, as one\nPDF or as a ZIP of one PDF per farm) or a report shared from the system share\nsheet (`report_shared`, always one PDF, no format).\n\nPublic, with no rate limit, so these figures are labelled \"reported by the\nbrowser\" in the admin. The server stamps the time. Bodies over 2048 bytes\nget 413, unknown types and extra fields 422.",
         "operationId": "report_event_events_post",
         "requestBody": {
           "content": {
