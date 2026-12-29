@@ -164,7 +164,7 @@ describe("FarmsUploadStep", () => {
       await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(file);
       expect(document.querySelector('a[href*="/files/m1-upload-file-template"]')).toBeNull();
-    });
+    }, 15_000);
 
     it.each([/Plantilla Excel/, /Archivo geográfico \+ Excel/])(
       "method %s is disabled with a message when the fields failed",

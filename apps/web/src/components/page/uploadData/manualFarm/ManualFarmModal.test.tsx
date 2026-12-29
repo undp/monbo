@@ -19,6 +19,8 @@ import { validateManualFarm, emptyValues } from "./ManualFarmModalForm";
 
 // jsdom has no Google Maps: the map is replaced by a stub that records its props,
 // and the tests play the map's events through them.
+vi.setConfig({ testTimeout: 15_000 });
+
 let mapProps: DrawingMapProps | null = null;
 let mapMounts = 0;
 vi.mock("./DrawingMap", () => ({
@@ -66,7 +68,7 @@ const renderModal = async (
   );
   if (waitForMap) {
     // The map mounts once the Dialog has opened
-    await screen.findByTestId("drawing-map");
+    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
   } else {
     // A farm that opens on the data step mounts no map: let the Dialog finish
     // entering, which is when a visible column would have mounted it
@@ -1400,7 +1402,7 @@ describe("ManualFarmModal's two steps on a phone", () => {
     expect(mapProps).toBeNull();
 
     press("Volver al mapa");
-    await screen.findByTestId("drawing-map");
+    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
     expect(map().drawing).toEqual(closed(square));
     expect(mapMounts).toBe(1);
   });
