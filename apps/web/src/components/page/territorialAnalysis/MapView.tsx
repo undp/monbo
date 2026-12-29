@@ -45,7 +45,7 @@ export const MapView: React.FC = () => {
   const [group, setGroup] = useState<ResultClass>("flagged");
   const [opacity, setOpacity] = useState(LAYER_TILE_OPACITY);
   const opacityLabelId = useId();
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
   const legendBodyId = useId();
   const isPhone = useMediaQuery(useTheme().breakpoints.down("sm"));
   const mapRef = useRef<HTMLDivElement>(null);
