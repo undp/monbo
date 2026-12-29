@@ -169,9 +169,15 @@ never renumber or reuse one. A hidden layer can be deleted (`DELETE /admin/layer
 the index keeps a tombstone that reserves its id (`admin-deletion`), and its rasters and
 metadata are removed.
 
-An upload field's key and type never change; a builtin field is only turned off, and a custom
-field is turned off or deleted, leaving a tombstone that reserves its key (`admin-deletion`
-spec). Deleting a custom field removes it from every report type of the country. A category is
+Each report type owns its upload fields: the EUDR report's are `fields.json`, every other
+report's (custom field definitions included) are in its `reports.json` entry, and no other
+report reads `fields.json`. An upload field's key and type never change; a builtin field is
+turned off or taken out of a report and added back (`"removed": true` in `fields.json`; the
+EUDR minimum stays), and a custom field belongs to one report and is turned off or deleted
+from it, leaving a tombstone in that report that reserves its key in the whole country
+(`admin-deletion` spec). A deleted report's tombstone keeps its fields' keys reserved
+(`field_keys`). Custom keys are unique in the country; the 10-field cap and the label rules
+are per report. A category is
 deleted the same way, only when it has no layers and is not `deforestation`, and its tombstone
 reserves its id; so is a report type, except the built-in `eudr`. A fixed header or GeoJSON
 export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`, `GEO_ATTRIBUTE_NAMES`,

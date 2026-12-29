@@ -173,8 +173,9 @@ ingestions at once. Don't scale the API out while the admin is enabled.
 
 The upload step of "Polygon validation" and "Deforestation analysis" shows one card
 per way to add farms (`FarmsUploadStep`). The cards build one list of farms, and the
-user sends it with the step's button. Above the cards, a «Tipo de informe» select
-(`ReportTypeSelect`) offers the country's report types when it publishes more than one.
+user sends it with the step's button. When the country publishes more than one report
+type, a section of its own above the cards, «¿Qué tipo de informe quieres generar?»
+(`ReportTypeSection`), holds the «Tipo de informe» select (`ReportTypeSelect`).
 The upload templates are generated in the
 browser from the chosen report's upload fields (`utils/uploadTemplate.ts`, see
 "In the template and the Excel reader" in `docs/maps.md`); none is served. So are
@@ -448,8 +449,8 @@ An echoed value is cut to 40 characters.
 | `field_invalid_number` / `field_invalid_date` / `field_invalid_link` / `field_invalid_text` | a custom value doesn't match its type | `farmId`, `key`, `field` |
 | `field_too_long` | a value is over its cap (500 characters of text, 2048 for any string) | `farmId`, `key`, `field`, `max` |
 | `too_many_attributes` | `attributes` has more than 10 entries | `farmId`, `count`, `max` |
-| `unknown_attribute` | a key that is not, and never was, one of the country's custom fields | `farmId`, `key` |
-| `unknown_report` | the farm's country has no published, valid report type with the requested `report` id (unknown, unpublished, deleted, or any report other than EUDR while `fields.json` is broken) | `farmId`, `report`, `country` |
+| `unknown_attribute` | a key that no report of the country has or had as a custom field (another report's key, live or deleted, is dropped instead) | `farmId`, `key` |
+| `unknown_report` | the farm's country has no published, valid report type with the requested `report` id (unknown, unpublished, deleted or rejected) | `farmId`, `report`, `country` |
 | `polygon_generation_error` | the farm's polygon or circle could not be built | `farmId` |
 
 ```json
@@ -986,20 +987,24 @@ Every admin route works on **the session's country only**:
 - **Report types:** listing, creating, renaming, publishing or unpublishing and
   deleting (`/admin/reports`), in `<CC>/reports.json`, up to 10 with the built-in EUDR
   report, which is always published and can't be deleted. A deleted report's entry
-  becomes a tombstone that keeps its id reserved forever (`docs/maps.md`, "Managing
+  becomes a tombstone that keeps its id reserved forever, and its `field_keys` keep
+  the keys of the fields deleted with it reserved too (`docs/maps.md`, "Managing
   report types in the admin").
-- **Upload fields:** listing, creating, editing, including or leaving out of a report,
-  reordering and deleting, per report (`/admin/reports/{report}/fields`; there is no
-  `/admin/fields` any more). The EUDR report's fields are `<CC>/fields.json`, which is
-  also the catalogue every report draws from (custom fields and the labels of region
-  and association); each other report keeps its own flags and order in its
-  `reports.json` entry. A field's key and type never
-  change, a core field (producer, ID, coordinates, area, documents) only moves, a
-  builtin field (the production date, end date, production, crop type, region and
-  association) is only disabled, and a custom
-  field can be deleted: its entry becomes a tombstone that keeps its key reserved
-  forever, and it leaves every report. A file that is broken is never overwritten (`docs/maps.md`, "Managing
-  fields in the admin" and "Deleting a field").
+- **Upload fields:** listing, adding, creating, editing, activating or deactivating,
+  reordering and deleting or taking out, per report (`/admin/reports/{report}/fields`;
+  there is no `/admin/fields` any more). Each report owns its fields: the EUDR
+  report's are `<CC>/fields.json`, and each other report's, its custom fields'
+  definitions and its labels of region and association included, are in its own
+  `reports.json` entry, so every write touches one file and a broken `fields.json`
+  affects only EUDR. A field's key and type never change, a core field (producer, ID,
+  coordinates, area, documents) only moves, a builtin field (the production date, end
+  date, production, crop type, region and association) is disabled or taken out of a
+  report and added back (in `fields.json`, as `"removed": true`; the EUDR minimum
+  stays), and a custom field belongs to one report and can be deleted from it: its
+  entry becomes a tombstone in that report that keeps its key reserved in the whole
+  country forever. Keys are unique in the country; the cap of 10 custom fields and the
+  label rules are per report. A file that is broken is never overwritten
+  (`docs/maps.md`, "Managing fields in the admin" and "Deleting a field").
 - **Rasters:** uploads go to that country's folder.
 - **Other countries:** an id or a job of another country answers 404, as if it
   didn't exist.
@@ -1013,8 +1018,9 @@ filter; see `docs/maps.md`, "Usage events".
 tombstone, `{"id": <id>, "deleted": true}`, and the id stays reserved: keys and ids
 are what saved templates, exports and reports refer to, and a key is generated from a
 label, so reusing it would make old data read as a new item. Upload fields
-(`fields.json`), categories (`categories.json`), report types (`reports.json`) and
-layers (`index.json`) follow it:
+(`fields.json`, and each report's `fields` in `reports.json`), categories
+(`categories.json`), report types (`reports.json`) and layers (`index.json`) follow
+it:
 
 - the storage module's validated read is the only code that knows tombstones: it
   leaves them out of every public route, admin listing, lookup by id and limit (for
