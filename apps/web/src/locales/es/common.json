@@ -209,6 +209,8 @@
   },
   "farmsUpload": {
     "reportType": {
+      "title": "¿Qué tipo de informe quieres generar?",
+      "subtitle": "Define qué datos pide la plantilla y qué muestra el PDF.",
       "label": "Tipo de informe"
     },
     "filesUnavailable": "No pudimos cargar los campos de {{country}}. Recarga la página para descargar estos archivos.",

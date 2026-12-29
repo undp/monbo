@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import { makeDataContext } from "@/test/renderWithData";
 import type { UploadField } from "@/interfaces/UploadField";
 import { createTestI18n } from "@/test/i18n";
@@ -146,6 +147,48 @@ const drawArea = () =>
 
 describe("FarmsUploadStep", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  describe("the report type section", () => {
+    const eudr = makeReport(defaultUploadFields);
+    const organic = makeReport(defaultUploadFields, {
+      id: "organico",
+      builtin: false,
+      name: { es: "Orgánico", en: "Organic" },
+    });
+    const sectionNames = () =>
+      screen.getAllByRole("region").map((section) => section.getAttribute("aria-label"));
+
+    it("comes before the methods, which no longer hold the select", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadReports: [eudr, organic] });
+
+      expect(sectionNames().slice(0, 2)).toEqual([
+        "¿Qué tipo de informe quieres generar?",
+        "¿Cómo tienes tus polígonos o puntos?",
+      ]);
+      const methods = screen.getByRole("region", {
+        name: "¿Cómo tienes tus polígonos o puntos?",
+      });
+      expect(within(methods).queryByRole("combobox", { name: "Tipo de informe" })).toBeNull();
+    });
+
+    it("is not rendered with one report", async () => {
+      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadReports: [eudr] });
+
+      expect(sectionNames()[0]).toBe("¿Cómo tienes tus polígonos o puntos?");
+      expect(screen.queryByRole("combobox", { name: "Tipo de informe" })).toBeNull();
+    });
+
+    it("keeps the select first in the embedded variant", async () => {
+      await renderStep(
+        uploadState(),
+        { variant: "embedded" },
+        { selectedCountry: "CO", uploadReports: [eudr, organic] }
+      );
+
+      expect(screen.getByRole("combobox", { name: "Tipo de informe" })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "¿Qué tipo de informe quieres generar?" })).toBeNull();
+    });
+  });
 
   describe("template downloads", () => {
     const loaded = {

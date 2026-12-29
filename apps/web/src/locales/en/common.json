@@ -209,6 +209,8 @@
   },
   "farmsUpload": {
     "reportType": {
+      "title": "Which type of report do you want to create?",
+      "subtitle": "It sets which data the template asks for and what the PDF shows.",
       "label": "Report type"
     },
     "filesUnavailable": "We couldn't load the fields for {{country}}. Reload the page to download these files.",

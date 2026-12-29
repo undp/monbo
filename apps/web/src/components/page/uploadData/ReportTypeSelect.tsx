@@ -6,7 +6,8 @@ import { useUploadReports } from "@/hooks/useUploadReports";
 /**
  * The «Tipo de informe» select of the upload step: the country's published reports,
  * with the chosen one's description as helper text. Rendered only where there is a
- * choice, that is, with more than one report.
+ * choice, that is, with more than one report. On the upload pages it sits in its own
+ * section (`ReportTypeSection`); embedded in another card it comes first in the column.
  */
 export function ReportTypeSelect({ disabled }: { disabled?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -25,7 +26,6 @@ export function ReportTypeSelect({ disabled }: { disabled?: boolean }) {
       disabled={disabled}
       onChange={(event) => choose(event.target.value)}
       helperText={description || undefined}
-      sx={{ marginBottom: 2 }}
     >
       {reports.map((report) => (
         <MenuItem key={report.id} value={report.id}>
