@@ -191,6 +191,8 @@ shared results table (see `results-data-table`), at the screen's full width. The
 - Tipo (polygon or point);
 - Estado.
 
+Productor, and Cultivo when shown, SHALL take the width the row has left; ID, Producción, Área, Tipo and Estado SHALL be as wide as their content, so the table never leaves an empty band after Estado.
+
 A farm whose area could not be computed (null, or the negative sentinel) SHALL show "—" as its area,
 never a number such as "-0 ha". A farm without a crop type or a production, in a table that shows
 that column, SHALL show "—" in it, never "0" or "null"; it SHALL sort after the farms that have one. The table SHALL NOT show which file a farm came from: the upload
@@ -242,6 +244,11 @@ sort SHALL last when the user switches tabs. The downloads SHALL keep exporting 
 
 - **WHEN** the user hides a producer in the "Superpuestos" tab and switches to "Listos" and back
 - **THEN** that producer is still hidden in "Superpuestos"
+
+#### Scenario: Columns without production data
+
+- **WHEN** no validated farm has a crop type nor a production, on a wide screen
+- **THEN** Productor takes the free width, and Área, Tipo and Estado sit together at the table's right edge with no empty space after Estado
 
 ### Requirement: The summary cards inform
 
