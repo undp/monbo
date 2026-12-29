@@ -31,6 +31,8 @@ const empty: UsageBlock = {
     downloaded: { pdf: 0, zip: 0 },
     downloadErrors: 0,
     farmsDownloaded: 0,
+    shared: 0,
+    shareErrors: 0,
   },
 };
 
