@@ -1395,6 +1395,26 @@ describe("ManualFarmModal's two steps on a phone", () => {
     expect(producer()).toBeTruthy();
   });
 
+  it("marks no area on the drawing step and the EUDR fields on the data step", async () => {
+    stubViewportWidth(375);
+    await renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Punto" }));
+    act(() => map().onMapClick(p(-84.0023, 9.8783)));
+
+    expect(screen.queryByLabelText(/^Superficie.*EUDR/)).toBeNull();
+    type(/^Superficie/, "2,5");
+    press("Continuar");
+
+    expect(field(/^Nombre productor EUDR/)).toBeTruthy();
+    expect(field(/^Tipo de cultivo EUDR/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Región EUDR/)).toBeNull();
+    expect(
+      screen.getByText(
+        "EUDR: dato necesario para la debida diligencia EUDR. Puedes agregar la parcela sin él."
+      )
+    ).toBeTruthy();
+  });
+
   it("marks an area that is not a number and stays on the drawing step", async () => {
     stubViewportWidth(375);
     await renderModal();
