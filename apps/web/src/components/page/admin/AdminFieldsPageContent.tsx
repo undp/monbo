@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useContext, useEffect, useId, useState } from "react";
-import { Alert, Box, Button, CircularProgress, FormHelperText } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
+import { Alert, Box, CircularProgress, FormHelperText } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import {
+  addAdminBuiltinField,
   deleteAdminField,
   listAdminFields,
   reorderAdminFields,
@@ -16,15 +16,16 @@ import { listAdminReports } from "@/api/adminReports";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import type { AdminUploadFields, UploadField } from "@/interfaces/UploadField";
+import type { AdminUploadFields, BuiltinUploadField, UploadField } from "@/interfaces/UploadField";
 import type { AdminReports } from "@/interfaces/UploadReport";
 import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
 import { adminLanguage } from "./adminLayerText";
+import { AddFieldMenu } from "./AddFieldMenu";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
-import { fieldLocks, moveField } from "./fieldRules";
+import { canDelete, fieldLocks, moveField } from "./fieldRules";
 import { FieldFormDialog } from "./FieldFormDialog";
 import { FieldRow } from "./FieldRow";
 
@@ -40,7 +41,7 @@ interface Props {
 
 /**
  * One report's upload fields in order, with their switches, the arrows that move
- * them and a dialog to create and edit. The API is the source of truth: every
+ * them, a menu to add suggested fields or create one and a dialog to edit. The API is the source of truth: every
  * action waits for its answer.
  */
 export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
@@ -111,6 +112,10 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
       if (errorKey === "admin:fields:deleteError" && e instanceof AdminApiError && e.status === 404) {
         await load();
       }
+      // Added or removed in another tab: the list is stale.
+      if (errorKey === "admin:fields:addError" && e instanceof AdminApiError && (e.status === 400 || e.status === 404)) {
+        await load();
+      }
     } finally {
       setBusy(false);
     }
@@ -154,6 +159,19 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
       });
     }, "admin:fields:toggleError");
 
+  const addBuiltin = (id: BuiltinUploadField["id"]) =>
+    run(async () => {
+      const updated = await withToken((token) => addAdminBuiltinField(token, reportId, id));
+      setData(updated);
+      const added = updated.fields.find((f) => f.id === id);
+      openSnackbar({
+        message: t("admin:fields:add:done", { name: added ? nameOf(added) : id, ...AS_TEXT }),
+        type: "success",
+      });
+    }, "admin:fields:addError");
+
+  const removing = toDelete?.kind === "builtin";
+
   const confirmDelete = async () => {
     const field = toDelete;
     if (!field) return;
@@ -161,7 +179,10 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
       const updated = await withToken((token) => deleteAdminField(token, reportId, field.id));
       setData(updated);
       openSnackbar({
-        message: t("admin:fields:deletedDone", { name: nameOf(field), ...AS_TEXT }),
+        message: t(removing ? "admin:fields:remove:done" : "admin:fields:deletedDone", {
+          name: nameOf(field),
+          ...AS_TEXT,
+        }),
         type: "success",
       });
     }, "admin:fields:deleteError");
@@ -188,14 +209,6 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
 
   const report = reports?.reports.find((r) => r.id === reportId);
   const reportNotFound = missing || (!!reports && !report);
-  const alsoIn = toDelete
-    ? (reports?.reports ?? [])
-        .filter(
-          (r) =>
-            r.id !== reportId && r.fields.some((f) => f.id === toDelete.id && f.enabled)
-        )
-        .map((r) => localizedText(r.name, language))
-    : [];
 
   const readable = data?.readable ?? true;
   const editable = !!data && readable && data.errors.length === 0;
@@ -219,14 +232,15 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
       subtitle={t("admin:fields:subtitle")}
       back={back}
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          disabled={!editable || capReached || busy}
-          onClick={() => setDialog({ field: null })}
-        >
-          {t("admin:fields:new")}
-        </Button>
+        <AddFieldMenu
+          available={data?.availableBuiltins ?? []}
+          fields={data?.fields ?? []}
+          capReached={capReached}
+          customFieldsMax={data?.customFieldsMax ?? 0}
+          disabled={!editable || busy}
+          onAddBuiltin={(id) => void addBuiltin(id)}
+          onCreate={() => setDialog({ field: null })}
+        />
       }
     >
       <Alert severity="info">{t("admin:fields:openTabsNote")}</Alert>
@@ -272,6 +286,7 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
               index={index}
               count={data.fields.length}
               locks={fieldLocks(field, editable, data.fields, !!report?.builtin)}
+              deletable={canDelete(field, !!report?.builtin)}
               busy={busy}
               onMove={(delta) => move(index, delta)}
               onToggleEnabled={(enabled) => toggleEnabled(field, enabled)}
@@ -285,14 +300,14 @@ export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
       )}
       <ConfirmDeleteModal
         open={!!toDelete}
-        title={t("admin:fields:delete:title", { name: toDelete ? nameOf(toDelete) : "", ...AS_TEXT })}
-        description={[
-          t("admin:fields:delete:description", { key: toDelete?.id ?? "", ...AS_TEXT }),
-          alsoIn.length > 0 &&
-            t("admin:fields:delete:alsoIn", { reports: alsoIn.join(", "), ...AS_TEXT }),
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        title={t(removing ? "admin:fields:remove:title" : "admin:fields:delete:title", {
+          name: toDelete ? nameOf(toDelete) : "",
+          ...AS_TEXT,
+        })}
+        description={t(
+          removing ? "admin:fields:remove:description" : "admin:fields:delete:description",
+          { key: toDelete?.id ?? "", ...AS_TEXT }
+        )}
         pending={busy}
         onCancel={() => setToDelete(null)}
         onConfirm={() => void confirmDelete()}

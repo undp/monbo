@@ -269,17 +269,16 @@
     }
   },
   "fields": {
-    "subtitle": "Choose which columns this report asks for, in which order, which are required and which are printed in the PDF. Custom fields are shared by your country's reports.",
+    "subtitle": "Choose which columns this report asks for, in which order, which are required and which are printed in the PDF. Each report has its own fields.",
     "openTabsNote": "Changes apply to anyone who opens or reloads Monbo. A page that is already open keeps the previous fields until it is reloaded.",
-    "new": "New field",
     "loadError": "The fields couldn't be loaded.",
     "invalid": "Your country's fields file can't be read or has errors, so you can't create, edit, move, enable or delete fields. Ask the operations team to fix it on the share:",
-    "capReached": "You reached the limit of {{max}} custom fields, counting those of every report.",
+    "capReached": "You reached the limit of {{max}} custom fields in this report.",
     "legend": {
       "label": "Field kinds",
-      "core": "Fixed: it's always in the template; you can only change its position.",
-      "builtin": "Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.",
-      "custom": "Custom: your country created it; you can edit, disable or delete it."
+      "core": "Fixed: it's always in the report; you can only change its position.",
+      "builtin": "Suggested: it comes with Monbo; you can add it to this report or remove it, activate it, make it required and print it in the PDF. Only Region and Cooperative can be renamed.",
+      "custom": "Custom: you created it for this report; you can edit, deactivate or delete it."
     },
     "refusals": {
       "label_line_break": "The name can't have line breaks.",
@@ -288,10 +287,9 @@
       "label_export_name": "«{{name}}» is a name the exports write on their own. Choose another name.",
       "label_used": "The field «{{field}}» already uses this name. Choose another name.",
       "label_is_key": "This name is the key of the field «{{field}}». Choose another name.",
-      "custom_fields_cap": "You've reached the limit of {{max}} custom fields, counting disabled ones."
+      "custom_fields_cap": "You reached the limit of {{max}} custom fields in this report, counting the inactive ones."
     },
     "row": {
-      "disabled": "Not in this report",
       "kind": {
         "core": "Fixed",
         "builtin": "Suggested",
@@ -300,10 +298,10 @@
       "key": "Key: {{key}}",
       "alwaysEnabled": "Always enabled",
       "optional": "Optional",
-      "enabled": "In this report",
+      "enabled": "Active",
       "required": "Required",
       "inReport": "In the PDF",
-      "enabledLabel": "Include the field {{name}} in this report",
+      "enabledLabel": "Activate the field {{name}} in this report",
       "requiredLabel": "Make the field {{name}} required",
       "inReportLabel": "Print the field {{name}} in the PDF",
       "moveUp": "Move {{name}} up",
@@ -311,9 +309,9 @@
     },
     "locks": {
       "core": "This field is fixed: you can only change its position.",
-      "enableFirst": "Include the field in the report to change this.",
+      "enableFirst": "Activate the field to change this.",
       "fixedName": "Its name is fixed: it can't be edited.",
-      "startDateFirst": "Include the production date first.",
+      "startDateFirst": "Activate the production date first.",
       "startDateRequired": "Make the production date required first.",
       "endDateRequired": "Make the production end date optional first.",
       "file": "The fields file can't be written.",
@@ -367,13 +365,26 @@
     "moveError": "The field couldn't be moved.",
     "delete": {
       "title": "Delete the field {{name}}?",
-      "description": "It is deleted from the country: the template, the upload, the PDF and the exports of every report stop asking for and showing it. Its key {{key}} stays reserved: no new field reuses it. This can't be undone.",
-      "alsoIn": "It is also removed from: {{reports}}."
+      "description": "It is deleted from this report: its template, the upload, the PDF and the exports stop asking for it and showing it. Its key {{key}} stays reserved: no new field reuses it. This can't be undone."
     },
     "deletedDone": "You deleted the field {{name}}.",
     "deleteError": "The field couldn't be deleted.",
     "back": "Reports",
-    "notFound": "This report doesn't exist in your country."
+    "notFound": "This report doesn't exist in your country.",
+    "add": {
+      "button": "Add field",
+      "suggested": "Suggested fields",
+      "none": "This report already has every suggested field.",
+      "create": "Create a new field",
+      "endNeedsStart": "Add and activate the production date first.",
+      "done": "You added {{name}} to this report."
+    },
+    "addError": "The field couldn't be added.",
+    "remove": {
+      "title": "Remove {{name}} from this report?",
+      "description": "This report stops asking for it and showing it. You can add it again with «Add field».",
+      "done": "You removed {{name}} from this report."
+    }
   },
   "reports": {
     "title": "Reports",
@@ -381,7 +392,7 @@
     "new": "New report",
     "loadError": "The reports couldn't be loaded.",
     "invalid": "Your country's reports file can't be read or has errors, so you can't create, edit, publish or delete reports. Ask the operations team to fix it on the share:",
-    "catalogueInvalid": "Your country's fields file has errors, so the reports other than EUDR ask for no fields until it is fixed:",
+    "catalogueInvalid": "Your country's fields file has errors, so the EUDR report uses the default configuration until it is fixed:",
     "selectorNote": "The app shows the report type selector only when your country has more than one published report.",
     "capReached": "You reached the limit of {{max}} report types.",
     "count_one": "Asks for {{count}} field",
@@ -418,7 +429,7 @@
     },
     "delete": {
       "title": "Delete the report {{name}}?",
-      "description": "Open tabs that use it are asked to reload. Its custom fields stay in your country for the other reports. Its id {{id}} stays reserved and can't be reused. This can't be undone."
+      "description": "Open tabs that use it are asked to reload. Its fields are deleted with it. Its id {{id}} stays reserved and can't be reused. This can't be undone."
     },
     "createdDone": "Report {{name}} created.",
     "updatedDone": "Report {{name}} updated.",

@@ -175,6 +175,7 @@ describe("AdminReportsPageContent", () => {
     fireEvent.click(card("Orgánico").getByRole("button", { name: "Eliminar Orgánico" }));
     const modal = within(await screen.findByRole("dialog"));
     expect(modal.getByText("¿Eliminar el informe Orgánico?")).toBeTruthy();
+    expect(modal.getByText(/Sus campos se eliminan con él\./)).toBeTruthy();
     expect(deleteAdminReport).not.toHaveBeenCalled();
     fireEvent.click(modal.getByRole("button", { name: "Eliminar" }));
 
@@ -210,6 +211,11 @@ describe("AdminReportsPageContent", () => {
     );
     await screen.findByRole("article", { name: "Orgánico" });
 
+    expect(
+      screen.getByText(
+        "El archivo de campos de tu país tiene errores, así que el informe EUDR usa la configuración por defecto hasta que se corrija:"
+      )
+    ).toBeTruthy();
     expect(screen.getByText("fields.json: bad field")).toBeTruthy();
     expect(publishSwitch("Orgánico").disabled).toBe(true);
     expect(

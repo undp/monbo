@@ -299,10 +299,11 @@ export const makeAdminUploadFields = (
   readable: true,
   errors: [],
   customFieldsMax: 10,
+  availableBuiltins: [],
   ...overrides,
 });
 
-/** `GET /admin/reports`: the built-in report and `organico`, which shares `certificac` and `cropType`. */
+/** `GET /admin/reports`: the built-in report and `organico`, each with its own custom field. */
 export const makeAdminReports = (
   overrides: Partial<AdminReports> = {}
 ): AdminReports => ({
@@ -326,7 +327,10 @@ export const makeAdminReports = (
       description: { es: "Informe orgánico", en: "Organic report" },
       fields: [
         ...structuredClone(defaultUploadFields),
-        makeCustomField(),
+        makeCustomField({
+          id: "cert_org",
+          label: { es: "Certificado orgánico", en: "Organic certificate" },
+        }),
       ] as unknown as UploadField[],
     },
   ],

@@ -18,6 +18,7 @@ const START_DATE_FIRST_LOCK = "admin:fields:locks:startDateFirst";
 const START_DATE_REQUIRED_LOCK = "admin:fields:locks:startDateRequired";
 const END_DATE_REQUIRED_LOCK = "admin:fields:locks:endDateRequired";
 const EUDR_MINIMUM_LOCK = "admin:fields:locks:eudrMinimum";
+const END_NEEDS_START_LOCK = "admin:fields:add:endNeedsStart";
 // Mirrors the API's EUDR_MINIMUM: the API refuses a write that relaxes it, this only
 // shows the switches as locked.
 const EUDR_MINIMUM_IDS = ["productionDate", "production", "cropType"];
@@ -77,6 +78,18 @@ export const fieldLocks = (
     delete: null,
     move: null,
   };
+};
+
+/** Whether a field can be deleted: custom and suggested fields, except the EUDR minimum. */
+export const canDelete = (field: UploadField, builtinReport: boolean): boolean => {
+  const eudrMinimum = builtinReport && EUDR_MINIMUM_IDS.includes(field.id);
+  return field.kind === "custom" || (field.kind === "builtin" && !eudrMinimum);
+};
+
+/** The reason the production end date can't be added yet, or null when it can. */
+export const endDateAddLock = (fields: readonly UploadField[]): string | null => {
+  const startActive = fields.some((f) => f.id === "productionDate" && f.enabled);
+  return startActive ? null : END_NEEDS_START_LOCK;
 };
 
 /** What the edit form offers for a field; the type is only shown, never changed. */

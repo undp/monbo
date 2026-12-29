@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UploadField } from "@/interfaces/UploadField";
 import { makeAdminUploadFields, makeCustomField } from "@/test/factories";
-import { editableParts, fieldLocks, moveField } from "./fieldRules";
+import { canDelete, editableParts, endDateAddLock, fieldLocks, moveField } from "./fieldRules";
 
 const defaults = makeAdminUploadFields().fields;
 const field = (id: string) => defaults.find((f) => f.id === id) as UploadField;
@@ -143,5 +143,40 @@ describe("moveField", () => {
     expect(moveField(ids, 2, 1)).toEqual(ids);
     expect(moveField(ids, 1, -1)).not.toBe(ids);
     expect(ids).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("canDelete", () => {
+  it("deletes a custom field and a suggested one in any report", () => {
+    for (const builtinReport of [true, false]) {
+      expect(canDelete(makeCustomField(), builtinReport)).toBe(true);
+      expect(canDelete(field("region"), builtinReport)).toBe(true);
+    }
+  });
+
+  it("keeps the EUDR minimum in the built-in report and frees it elsewhere", () => {
+    for (const id of ["productionDate", "production", "cropType"]) {
+      expect(canDelete(field(id), true)).toBe(false);
+    }
+    expect(canDelete(field("cropType"), false)).toBe(true);
+    expect(canDelete(field("productionDateEnd"), true)).toBe(true);
+  });
+
+  it("never deletes a core field", () => {
+    for (const f of defaults.filter((d) => d.kind === "core")) {
+      expect(canDelete(f, true)).toBe(false);
+      expect(canDelete(f, false)).toBe(false);
+    }
+  });
+});
+
+describe("endDateAddLock", () => {
+  it("waits for an active production date", () => {
+    const lock = "admin:fields:add:endNeedsStart";
+    expect(endDateAddLock(defaults.filter((f) => f.id !== "productionDate"))).toBe(lock);
+    expect(
+      endDateAddLock(defaults.map((f) => (f.id === "productionDate" ? { ...f, enabled: false } : f)))
+    ).toBe(lock);
+    expect(endDateAddLock(defaults)).toBeNull();
   });
 });

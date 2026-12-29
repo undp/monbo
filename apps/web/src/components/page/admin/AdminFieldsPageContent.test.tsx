@@ -3,6 +3,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addAdminBuiltinField,
   createAdminField,
   deleteAdminField,
   listAdminFields,
@@ -15,13 +16,14 @@ import { listAdminReports } from "@/api/adminReports";
 import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import type { AdminUploadFields, UploadField } from "@/interfaces/UploadField";
+import type { AdminUploadFields, BuiltinUploadField, UploadField } from "@/interfaces/UploadField";
 import type { AdminReports } from "@/interfaces/UploadReport";
 import { makeAdminReports, makeAdminUploadFields, makeCustomField } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { AdminFieldsPageContent } from "./AdminFieldsPageContent";
 
 vi.mock("@/api/adminFields", () => ({
+  addAdminBuiltinField: vi.fn(),
   listAdminFields: vi.fn(),
   createAdminField: vi.fn(),
   deleteAdminField: vi.fn(),
@@ -68,6 +70,11 @@ const renderPage = async (
   );
 };
 
+const openCreateForm = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Add field" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Create a new field/ }));
+};
+
 const row = (name: string) => within(screen.getByRole("article", { name }));
 const order = () =>
   screen.getAllByRole("article").map((article) => article.getAttribute("aria-label"));
@@ -112,7 +119,7 @@ describe("AdminFieldsPageContent", () => {
     expect(await screen.findByText("This report doesn't exist in your country.")).toBeTruthy();
     expect(screen.queryAllByRole("article")).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Reports" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New field" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add field" })).toBeNull();
   });
 
   it("says the report doesn't exist when the fields route answers 404", async () => {
@@ -132,7 +139,7 @@ describe("AdminFieldsPageContent", () => {
     for (const name of ["Production date", "Production", "Crop type"]) {
       const card = row(name);
       for (const label of [
-        `Include the field ${name} in this report`,
+        `Activate the field ${name} in this report`,
         `Make the field ${name} required`,
         `Print the field ${name} in the PDF`,
       ]) {
@@ -143,9 +150,9 @@ describe("AdminFieldsPageContent", () => {
       expect(card.queryByText(reason, VISIBLE)).toBeNull();
     }
     for (const label of [
-      "Include the field Production end date in this report",
-      "Include the field Region in this report",
-      "Include the field Cooperative in this report",
+      "Activate the field Production end date in this report",
+      "Activate the field Region in this report",
+      "Activate the field Cooperative in this report",
     ]) {
       expect(isDisabled(screen.getByRole("switch", { name: label }))).toBe(false);
     }
@@ -156,7 +163,7 @@ describe("AdminFieldsPageContent", () => {
     await screen.findByRole("article", { name: "Crop type" });
     for (const name of ["Production date", "Production", "Crop type"]) {
       for (const label of [
-        `Include the field ${name} in this report`,
+        `Activate the field ${name} in this report`,
         `Make the field ${name} required`,
         `Print the field ${name} in the PDF`,
       ]) {
@@ -210,8 +217,8 @@ describe("AdminFieldsPageContent", () => {
     expect(card.queryAllByRole("switch")).toHaveLength(0);
   });
 
-  it("disables a field and then flags it as not active with the reason on its switches", async () => {
-    const reason = "Include the field in the report to change this.";
+  it("deactivates a field and locks its other switches with the reason, with no red chip", async () => {
+    const reason = "Activate the field to change this.";
     vi.mocked(setAdminFieldEnabled).mockImplementation(async () => ({
       ...(makeAdminUploadFields().fields.find((f) => f.id === "association") as UploadField),
       enabled: false,
@@ -220,13 +227,17 @@ describe("AdminFieldsPageContent", () => {
     }));
     await renderPage();
     await screen.findByRole("article", { name: "Cooperative" });
-    expect(row("Cooperative").queryByText("Not in this report")).toBeNull();
-    fireEvent.click(await screen.findByRole("switch", { name: "Include the field Cooperative in this report" }));
+    expect(row("Cooperative").getByRole("switch", { name: "Activate the field Cooperative in this report" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("switch", { name: "Activate the field Cooperative in this report" }));
     await waitFor(() =>
       expect(setAdminFieldEnabled).toHaveBeenCalledWith("token", "eudr", "association", false)
     );
     const card = row("Cooperative");
-    expect(await card.findByText("Not in this report")).toBeTruthy();
+    await waitFor(() =>
+      expect(isDisabled(card.getByRole("switch", { name: "Make the field Cooperative required" }))).toBe(true)
+    );
+    expect(card.queryByText("Not in this report")).toBeNull();
+    expect(card.getByText("Active")).toBeTruthy();
     expect(card.queryByText(reason, VISIBLE)).toBeNull();
     for (const name of [
       "Make the field Cooperative required",
@@ -234,7 +245,7 @@ describe("AdminFieldsPageContent", () => {
     ]) {
       expect(isDisabled(card.getByRole("switch", { name, description: reason }))).toBe(true);
     }
-    expect(isDisabled(card.getByRole("switch", { name: "Include the field Cooperative in this report" }))).toBe(false);
+    expect(isDisabled(card.getByRole("switch", { name: "Activate the field Cooperative in this report" }))).toBe(false);
   });
 
   it("gives the production fields their switches and a pencil that says their name is fixed", async () => {
@@ -251,7 +262,7 @@ describe("AdminFieldsPageContent", () => {
   });
 
   it("makes the end date wait for the start date", async () => {
-    const reason = "Include the production date first.";
+    const reason = "Activate the production date first.";
     const fields = makeAdminUploadFields().fields.map((f) =>
       f.id === "productionDate"
         ? { ...f, enabled: false }
@@ -262,9 +273,9 @@ describe("AdminFieldsPageContent", () => {
     await renderPage(makeAdminUploadFields({ fields }));
     await screen.findByRole("article", { name: "Production end date" });
     const card = row("Production end date");
-    expect(card.getByText("Not in this report")).toBeTruthy();
+    expect(card.queryByText("Not in this report")).toBeNull();
     const enable = card.getByRole("switch", {
-      name: "Include the field Production end date in this report",
+      name: "Activate the field Production end date in this report",
       description: reason,
     });
     expect(isDisabled(enable)).toBe(true);
@@ -280,11 +291,14 @@ describe("AdminFieldsPageContent", () => {
     }));
     await renderPage(makeAdminUploadFields(), "organico");
     await screen.findByRole("article", { name: "Crop type" });
-    fireEvent.click(screen.getByRole("switch", { name: "Include the field Crop type in this report" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Activate the field Crop type in this report" }));
     await waitFor(() =>
       expect(setAdminFieldEnabled).toHaveBeenCalledWith("token", "organico", "cropType", false)
     );
-    expect(await row("Crop type").findByText("Not in this report")).toBeTruthy();
+    await waitFor(() =>
+      expect(isDisabled(row("Crop type").getByRole("switch", { name: "Make the field Crop type required" }))).toBe(true)
+    );
+    expect(row("Crop type").queryByText("Not in this report")).toBeNull();
   });
 
   it("reloads the list when the production date is turned off", async () => {
@@ -301,11 +315,13 @@ describe("AdminFieldsPageContent", () => {
     );
     await renderPage(makeAdminUploadFields(), "organico");
     await screen.findByRole("article", { name: "Production end date" });
-    expect(row("Production end date").queryByText("Not in this report")).toBeNull();
+    expect(isDisabled(row("Production end date").getByRole("switch", { name: "Make the field Production end date required" }))).toBe(false);
     vi.mocked(listAdminFields).mockResolvedValue(makeAdminUploadFields({ fields: reloaded }));
-    fireEvent.click(screen.getByRole("switch", { name: "Include the field Production date in this report" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Activate the field Production date in this report" }));
     await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
-    expect(await row("Production end date").findByText("Not in this report")).toBeTruthy();
+    await waitFor(() =>
+      expect(isDisabled(row("Production end date").getByRole("switch", { name: "Make the field Production end date required" }))).toBe(true)
+    );
   });
 
   it("labels the kinds Fixed, Suggested and Custom and gives a free switch no description", async () => {
@@ -342,9 +358,9 @@ describe("AdminFieldsPageContent", () => {
     await renderPage();
     const list = await screen.findByRole("list", { name: "Field kinds" });
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Fixed: it's always in the template; you can only change its position.",
-      "Suggested: it comes with Monbo; you can enable it, make it required and include it in the report. Only Region and Cooperative can be renamed.",
-      "Custom: your country created it; you can edit, disable or delete it.",
+      "Fixed: it's always in the report; you can only change its position.",
+      "Suggested: it comes with Monbo; you can add it to this report or remove it, activate it, make it required and print it in the PDF. Only Region and Cooperative can be renamed.",
+      "Custom: you created it for this report; you can edit, deactivate or delete it.",
     ]);
   });
 
@@ -376,7 +392,7 @@ describe("AdminFieldsPageContent", () => {
       makeAdminUploadFields({ errors: ["entry 3 ('lote'): type: invalid"], isDefault: true })
     );
     expect(await screen.findByText("entry 3 ('lote'): type: invalid")).toBeTruthy();
-    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
+    expect(isDisabled(screen.getByRole("button", { name: "Add field" }))).toBe(true);
     for (const sw of screen.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
     for (const button of screen.getAllByRole("button", { name: /^(Edit .*|Move .*|Delete .*)$/ })) {
       expect(isDisabled(button)).toBe(true);
@@ -386,12 +402,12 @@ describe("AdminFieldsPageContent", () => {
   it("treats an unreadable file the same way", async () => {
     await renderPage(makeAdminUploadFields({ readable: false, errors: [] }));
     await screen.findByRole("article", { name: "ID" });
-    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
+    expect(isDisabled(screen.getByRole("button", { name: "Add field" }))).toBe(true);
     expect(screen.getByText(/can't be read or has errors/)).toBeTruthy();
     for (const sw of screen.getAllByRole("switch")) expect(isDisabled(sw)).toBe(true);
   });
 
-  it("turns off 'New field' at the cap, counting disabled fields, with its reason", async () => {
+  it("turns off 'Create a new field' at the cap, counting inactive fields, with its reason", async () => {
     const custom: UploadField[] = Array.from({ length: 10 }, (_, i) =>
       makeCustomField({
         id: `campo_${i}`,
@@ -403,10 +419,12 @@ describe("AdminFieldsPageContent", () => {
       makeAdminUploadFields({ fields: [...makeAdminUploadFields().fields, ...custom] })
     );
     await screen.findByRole("article", { name: "Field 0" });
-    expect(isDisabled(screen.getByRole("button", { name: "New field" }))).toBe(true);
-    expect(
-      screen.getByText("You reached the limit of 10 custom fields, counting those of every report.")
-    ).toBeTruthy();
+    const sentence = "You reached the limit of 10 custom fields in this report.";
+    expect(screen.getByText(sentence)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+    const create = await screen.findByRole("menuitem", { name: /Create a new field/ });
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    expect(within(create).getByText(sentence)).toBeTruthy();
   });
 
   it("shows the API's reason when a switch is refused", async () => {
@@ -414,7 +432,7 @@ describe("AdminFieldsPageContent", () => {
       new AdminApiError(400, "'association' can't be disabled right now")
     );
     await renderPage();
-    fireEvent.click(await screen.findByRole("switch", { name: "Include the field Cooperative in this report" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Activate the field Cooperative in this report" }));
     await waitFor(() =>
       expect(openSnackbar).toHaveBeenCalledWith({
         message:
@@ -464,7 +482,7 @@ describe("AdminFieldsPageContent", () => {
   it("adds a created field at the end of the list", async () => {
     vi.mocked(createAdminField).mockResolvedValue(makeCustomField());
     await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "New field" }));
+    await openCreateForm();
     fireEvent.change(await screen.findByLabelText("Name in Spanish"), {
       target: { value: "Certificación RFA" },
     });
@@ -486,7 +504,7 @@ describe("AdminFieldsPageContent", () => {
       })
     );
     await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "New field" }));
+    await openCreateForm();
     fireEvent.change(await screen.findByLabelText("Name in Spanish"), {
       target: { value: "CANTIDAD" },
     });
@@ -508,10 +526,13 @@ describe("AdminFieldsPageContent", () => {
         fields: [...makeAdminUploadFields().fields, makeCustomField()],
       });
 
-    it("gives only the custom row a delete button, and every row a named edit button", async () => {
+    it("gives the custom and suggested rows a delete button, and every row a named edit button", async () => {
       await renderPage(withCustom());
       await screen.findByRole("article", { name: "RFA certification" });
       expect(screen.getAllByRole("button", { name: /^Delete / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+        "Delete Production end date",
+        "Delete Region",
+        "Delete Cooperative",
         "Delete RFA certification",
       ]);
       expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
@@ -519,6 +540,18 @@ describe("AdminFieldsPageContent", () => {
       for (const article of screen.getAllByRole("article")) {
         const name = article.getAttribute("aria-label");
         expect(within(article).getByRole("button", { name: `Edit ${name}` })).toBeTruthy();
+      }
+    });
+
+    it("gives the EUDR minimum a delete button in another report", async () => {
+      await renderPage(makeAdminUploadFields(), "organico");
+      await screen.findByRole("article", { name: "Crop type" });
+      const labels = screen.getAllByRole("button", { name: /^Delete / }).map((b) => b.getAttribute("aria-label"));
+      for (const name of ["Production date", "Production", "Crop type"]) {
+        expect(labels).toContain(`Delete ${name}`);
+      }
+      for (const name of ["ID", "Producer name", "Coordinates", "Area [hectares]", "Documents"]) {
+        expect(labels).not.toContain(`Delete ${name}`);
       }
     });
 
@@ -540,22 +573,32 @@ describe("AdminFieldsPageContent", () => {
       expect(deleteAdminField).not.toHaveBeenCalled();
     });
 
-    it("names the other reports that include the field", async () => {
+    it("says a custom field is deleted from this report and names no other report", async () => {
       await renderPage(withCustom());
       fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
       const modal = await screen.findByRole("dialog");
-      expect(within(modal).getByText(/It is also removed from: Organic\./)).toBeTruthy();
+      expect(within(modal).getByText(/It is deleted from this report/)).toBeTruthy();
+      expect(within(modal).queryByText(/also removed from/)).toBeNull();
+      expect(within(modal).queryByText(/Organic/)).toBeNull();
     });
 
-    it("names no report when no other one includes the field", async () => {
-      const reports = makeAdminReports();
-      reports.reports[1].fields = reports.reports[1].fields.map((f) =>
-        f.id === "certificac" ? { ...f, enabled: false } : f
-      );
-      await renderPage(withCustom(), "eudr", reports);
-      fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
+    it("removes a suggested field after a modal that says it can be added again", async () => {
+      const without = makeAdminUploadFields({
+        fields: makeAdminUploadFields().fields.filter((f) => f.id !== "region"),
+      });
+      vi.mocked(deleteAdminField).mockResolvedValue(without);
+      await renderPage(withCustom());
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Region" }));
       const modal = await screen.findByRole("dialog");
-      expect(within(modal).queryByText(/also removed from/)).toBeNull();
+      expect(within(modal).getByText("Remove Region from this report?")).toBeTruthy();
+      expect(within(modal).getByText(/You can add it again with «Add field»/)).toBeTruthy();
+      fireEvent.click(within(modal).getByRole("button", { name: "Delete" }));
+      await waitFor(() => expect(deleteAdminField).toHaveBeenCalledWith("token", "eudr", "region"));
+      await waitFor(() => expect(screen.queryByRole("article", { name: "Region" })).toBeNull());
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "You removed Region from this report.",
+        type: "success",
+      });
     });
 
     it("deletes once on confirm, shows the returned list and says it was deleted", async () => {
@@ -609,6 +652,54 @@ describe("AdminFieldsPageContent", () => {
       );
       const button = await screen.findByRole("button", { name: "Delete RFA certification" });
       expect(isDisabled(button)).toBe(true);
+    });
+  });
+
+  describe("Add field", () => {
+    const withoutRegion = () => {
+      const all = makeAdminUploadFields().fields;
+      const region = all.find((f) => f.id === "region") as BuiltinUploadField;
+      return {
+        region,
+        data: makeAdminUploadFields({
+          fields: all.filter((f) => f.id !== "region"),
+          availableBuiltins: [region],
+        }),
+      };
+    };
+
+    it("adds the chosen suggested field and renders the returned list", async () => {
+      const { data } = withoutRegion();
+      vi.mocked(addAdminBuiltinField).mockResolvedValue(makeAdminUploadFields());
+      await renderPage(data, "organico");
+      await screen.findByRole("article", { name: "Cooperative" });
+      expect(screen.queryByRole("article", { name: "Region" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Region" }));
+      await waitFor(() =>
+        expect(addAdminBuiltinField).toHaveBeenCalledWith("token", "organico", "region")
+      );
+      expect(await screen.findByRole("article", { name: "Region" })).toBeTruthy();
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message: "You added Region to this report.",
+        type: "success",
+      });
+    });
+
+    it("reloads the list when the add is refused with 400", async () => {
+      const { data } = withoutRegion();
+      vi.mocked(addAdminBuiltinField).mockRejectedValue(
+        new AdminApiError(400, "The report already has 'region'")
+      );
+      await renderPage(data, "organico");
+      fireEvent.click(await screen.findByRole("button", { name: "Add field" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Region" }));
+      await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message:
+          "The field couldn't be added. The server refused the change: The report already has 'region'",
+        type: "error",
+      });
     });
   });
 });
