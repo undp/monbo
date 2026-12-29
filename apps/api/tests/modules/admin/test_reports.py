@@ -103,20 +103,27 @@ def test_a_rejected_entry_is_an_error_not_a_report(
     assert any("'sello'" in error for error in result["errors"])
 
 
-def test_catalogue_errors_list_the_stored_reports_without_fields(
+def test_a_broken_catalogue_leaves_the_stored_reports_with_their_fields(
     colombia, country_root, client, admin_headers
 ):
-    seed(country_root, [report()])
+    seed(country_root, [report(fields=[*entries_core(), custom("cert_org")])])
     write_fields(country_root, [{"id": "region"}, {"id": "region"}])
+    public = client.get("/reports", params={"country": "CO"}).json()
 
     result = listed(client, admin_headers)
 
     assert result["catalogueErrors"]
-    [_, organico] = result["reports"]
-    assert organico["id"] == "organico" and organico["fields"] == []
+    [eudr, organico] = result["reports"]
+    assert eudr["id"] == "eudr" and organico["id"] == "organico"
+    assert "cert_org" in [f["id"] for f in organico["fields"]]
+    assert [r["id"] for r in public] == ["eudr", "organico"]
 
 
-def test_a_report_the_catalogue_rejects_is_reported(
+def entries_core() -> list[dict]:
+    return [{"id": key} for key in CORE_IDS]
+
+
+def test_a_report_rejected_for_its_fields_is_reported(
     colombia, country_root, client, admin_headers
 ):
     seed(country_root, [report(fields=[{"id": "color"}])])
@@ -404,6 +411,22 @@ def test_deleting_writes_the_tombstone_in_place(
     assert stored(colombia)[0] == {"id": "organico", "deleted": True}
     assert stored(colombia)[1]["id"] == "sello"
     assert public_ids(client) == ["eudr", "sello"]
+    assert (colombia.root / "fields.json").read_bytes() == fields_before
+
+
+def test_deleting_a_report_takes_its_fields_with_it(
+    colombia, country_root, client, admin_headers
+):
+    seed(country_root, [report(fields=[*entries_core(), custom("cert_org")])])
+    write_fields(country_root, [custom()])
+    fields_before = (colombia.root / "fields.json").read_bytes()
+
+    response = client.delete("/admin/reports/organico", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert stored(colombia) == [{"id": "organico", "deleted": True}]
+    for item in response.json()["reports"]:
+        assert "cert_org" not in [f["id"] for f in item["fields"]]
     assert (colombia.root / "fields.json").read_bytes() == fields_before
 
 

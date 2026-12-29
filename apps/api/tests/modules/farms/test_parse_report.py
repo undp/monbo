@@ -12,7 +12,7 @@ from tests.modules.farms.test_parse_fields import (
     parse,
     without,
 )
-from tests.modules.layers.test_fields import write_fields
+from tests.modules.layers.test_fields import custom, write_fields
 from tests.modules.layers.test_reports import report, write_reports
 
 PRODUCTION_KEYS = (
@@ -82,6 +82,56 @@ def test_a_field_out_of_the_chosen_report_is_dropped(co):
     assert (
         attributes(parse([farm(attributes={"lote": "L-1"})], report="organico")) == {}
     )
+
+
+def test_a_reports_own_required_field_is_refused_when_empty(co):
+    write_reports(co, [report(fields=[custom("cert_org", type="link", required=True)])])
+
+    response = parse([farm(attributes={})], report="organico")
+
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "field_required"
+    assert detail["params"]["key"] == "cert_org"
+    assert attributes(parse([farm()])) == {}
+
+
+def test_another_reports_field_under_eudr_is_dropped(co):
+    write_reports(co, [report(fields=[custom("cert_org", type="link")])])
+    body = [farm(attributes={"cert_org": "https://example.org/c.pdf"})]
+
+    assert attributes(parse(body)) == {}
+    assert attributes(parse(body, report="organico")) == {
+        "cert_org": "https://example.org/c.pdf"
+    }
+
+
+def test_a_key_another_report_deleted_is_dropped(co):
+    write_reports(co, [report(fields=[{"id": "id"}, {"id": "lote", "deleted": True}])])
+
+    assert attributes(parse([farm(attributes={"lote": "L-1"})])) == {}
+
+
+def test_a_key_no_report_knows_is_refused(co):
+    write_fields(co, [LOTE])
+    write_reports(co, [report(fields=[custom("cert_org")])])
+
+    for chosen in (None, "organico"):
+        response = parse([farm(attributes={"color": "red"})], report=chosen)
+        assert response.status_code == 400, response.text
+        assert response.json()["detail"]["code"] == "unknown_attribute"
+
+
+def test_a_broken_fields_file_leaves_the_published_report(co):
+    write_fields(co, [{"id": "region", "enabled": "yes"}])
+    write_reports(co, [report(fields=[custom("cert_org")])])
+
+    response = parse(
+        [without(farm(attributes={"cert_org": "x"}), *PRODUCTION_KEYS)],
+        report="organico",
+    )
+
+    assert attributes(response) == {"cert_org": "x"}
 
 
 @pytest.mark.parametrize("report_id", ["Organico!", "1organico", "a" * 51, ""])

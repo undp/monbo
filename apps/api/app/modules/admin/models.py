@@ -19,7 +19,12 @@ from app.models.categories import (
     LocalizedText,
     ResultLabels,
 )
-from app.models.fields import CustomFieldType, UploadField
+from app.models.fields import (
+    BuiltinFieldId,
+    BuiltinUploadField,
+    CustomFieldType,
+    UploadField,
+)
 from app.models.maps import CATEGORY_ID_DESCRIPTION
 from app.modules.layers.categories import (
     CATEGORY_ID_PATTERN,
@@ -401,11 +406,19 @@ class FieldExampleInput(_Strict):
 
 class FieldCreate(_Strict):
     """Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from
-    the Spanish label, unique in the country and never reused, and returns it."""
+    the Spanish label, unique in the country (every report's fields count) and never
+    reused, and returns it. The field belongs to that report only."""
 
     label: FieldLabelInput
     type: CustomFieldType
     example: FieldExampleInput | None = None
+
+
+class BuiltinFieldAdd(_Strict):
+    """Body of `POST /admin/reports/{report_id}/fields/builtin`: the suggested field
+    to add to the report."""
+
+    id: BuiltinFieldId
 
 
 class FieldUpdate(_Strict):
@@ -496,7 +509,8 @@ class ReportUpdate(_Strict):
 
 class AdminReport(BaseModel):
     """A report type as the admin sees it, published or not, with its effective
-    fields as `GET /reports` returns them."""
+    fields as `GET /reports` returns them (the builtin fields out of the report
+    included, disabled)."""
 
     # Responses always include defaulted fields: mark them required in the OpenAPI.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
@@ -521,7 +535,8 @@ class AdminReports(BaseModel):
         description="Problems of `reports.json`, rejected reports included"
     )
     catalogueErrors: list[str] = Field(
-        description="Problems of `fields.json`: the stored reports then list no fields"
+        description="Problems of `fields.json`: the EUDR report then uses the default "
+        "configuration"
     )
     reportsMax: int = REPORTS_MAX
 
@@ -546,15 +561,20 @@ class ReportRefusalResponse(BaseModel):
 
 
 class AdminUploadFields(BaseModel):
-    """A country's upload fields as the admin sees them: every field in order,
-    enabled or not, and the problems of its `fields.json`."""
+    """The upload fields of one report as the admin sees them: the fields in the
+    report in order, enabled or not, and the suggested fields it doesn't have. For
+    `eudr`, the problems of the country's `fields.json`."""
 
     # Responses always include defaulted fields: mark them required in the OpenAPI.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
-    fields: list[UploadField]
+    fields: list[UploadField] = Field(description="The fields in the report")
+    availableBuiltins: list[BuiltinUploadField] = Field(
+        description="The suggested fields the report doesn't have, in default order"
+    )
     isDefault: bool = Field(
-        description="No file, or an invalid or unreadable one: the default applies"
+        description="No file, or an invalid or unreadable one: the default applies "
+        "(always false for a report other than `eudr`)"
     )
     readable: bool
     errors: list[str]

@@ -366,7 +366,7 @@
         "type": "object"
       },
       "AdminReport": {
-        "description": "A report type as the admin sees it, published or not, with its effective\nfields as `GET /reports` returns them.",
+        "description": "A report type as the admin sees it, published or not, with its effective\nfields as `GET /reports` returns them (the builtin fields out of the report\nincluded, disabled).",
         "properties": {
           "builtin": {
             "description": "The EUDR report every country has",
@@ -428,7 +428,7 @@
         "description": "A country's report types and the problems of its files.",
         "properties": {
           "catalogueErrors": {
-            "description": "Problems of `fields.json`: the stored reports then list no fields",
+            "description": "Problems of `fields.json`: the EUDR report then uses the default configuration",
             "items": {
               "type": "string"
             },
@@ -472,8 +472,16 @@
         "type": "object"
       },
       "AdminUploadFields": {
-        "description": "A country's upload fields as the admin sees them: every field in order,\nenabled or not, and the problems of its `fields.json`.",
+        "description": "The upload fields of one report as the admin sees them: the fields in the\nreport in order, enabled or not, and the suggested fields it doesn't have. For\n`eudr`, the problems of the country's `fields.json`.",
         "properties": {
+          "availableBuiltins": {
+            "description": "The suggested fields the report doesn't have, in default order",
+            "items": {
+              "$ref": "#/components/schemas/BuiltinUploadField"
+            },
+            "title": "Availablebuiltins",
+            "type": "array"
+          },
           "customFieldsMax": {
             "default": 10,
             "title": "Customfieldsmax",
@@ -487,6 +495,7 @@
             "type": "array"
           },
           "fields": {
+            "description": "The fields in the report",
             "items": {
               "discriminator": {
                 "mapping": {
@@ -512,7 +521,7 @@
             "type": "array"
           },
           "isDefault": {
-            "description": "No file, or an invalid or unreadable one: the default applies",
+            "description": "No file, or an invalid or unreadable one: the default applies (always false for a report other than `eudr`)",
             "title": "Isdefault",
             "type": "boolean"
           },
@@ -523,6 +532,7 @@
         },
         "required": [
           "fields",
+          "availableBuiltins",
           "isDefault",
           "readable",
           "errors",
@@ -913,6 +923,29 @@
           "farms"
         ],
         "title": "BrowserEventBody",
+        "type": "object"
+      },
+      "BuiltinFieldAdd": {
+        "additionalProperties": false,
+        "description": "Body of `POST /admin/reports/{report_id}/fields/builtin`: the suggested field\nto add to the report.",
+        "properties": {
+          "id": {
+            "enum": [
+              "productionDate",
+              "productionDateEnd",
+              "production",
+              "cropType",
+              "region",
+              "association"
+            ],
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "BuiltinFieldAdd",
         "type": "object"
       },
       "BuiltinUploadField": {
@@ -1916,7 +1949,7 @@
       },
       "FieldCreate": {
         "additionalProperties": false,
-        "description": "Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from\nthe Spanish label, unique in the country and never reused, and returns it.",
+        "description": "Body of `POST /admin/reports/{report_id}/fields`: no key. The API makes it from\nthe Spanish label, unique in the country (every report's fields count) and never\nreused, and returns it. The field belongs to that report only.",
         "properties": {
           "example": {
             "anyOf": [
@@ -5078,7 +5111,7 @@
     },
     "/admin/reports": {
       "get": {
-        "description": "Every report type of the session's country, published or not, EUDR first, with\nits effective fields. `readable` and `errors` report the problems of\n`reports.json` (a rejected report is not listed) and `catalogueErrors` those of\n`fields.json`, while which the stored reports list no fields.",
+        "description": "Every report type of the session's country, published or not, EUDR first, with\nits effective fields. `readable` and `errors` report the problems of\n`reports.json` (a report rejected for its fields is not listed, and its error\nnames the field) and `catalogueErrors` those of `fields.json`, while which EUDR\nuses the default configuration; the other reports keep their own fields.",
         "operationId": "list_reports_admin_reports_get",
         "responses": {
           "200": {
@@ -5333,7 +5366,7 @@
     },
     "/admin/reports/{report_id}/fields": {
       "get": {
-        "description": "Every field of the report in order, enabled or not, like the report's list in\n`GET /reports` (`GET /fields` for `eudr`). `isDefault` is true when the country\nhas no catalogue or its file is invalid or unreadable; `readable` and `errors`\nreport the catalogue's problems. 404 for an unknown, deleted or rejected report.",
+        "description": "The fields in the report, in order, enabled or not, in the shape of `GET /reports`\n(`GET /fields` for `eudr`), and `availableBuiltins`: the suggested fields the\nreport doesn't have, in default order. `isDefault`, `readable` and `errors` report\nthe problems of `fields.json` for `eudr`; a stored report is always `isDefault`\nfalse, readable and without errors. 404 for an unknown, deleted or rejected\nreport; 409 when `reports.json` can't be read.",
         "operationId": "list_fields_admin_reports__report_id__fields_get",
         "parameters": [
           {
@@ -5380,7 +5413,7 @@
         ]
       },
       "post": {
-        "description": "Create a custom field in the country's catalogue, from the editor of a report. It\nis enabled, not required, in the report and last in the list of that report only:\nin `fields.json` it is disabled unless the report is `eudr`. The API makes its\npermanent key from the Spanish label (\"Certificación RFA\" → `certificac`, at most\n10 characters), with `_2`, `_3`... when it is reserved, the country already uses\nit (disabled and deleted fields included) or it equals another field's label, as\nthe reader compares. 400 at the 10th custom field plus one or a repeated label;\ndeleting a field frees a place.",
+        "description": "Create a custom field in the report, last in its list: enabled, not required and\nin the report. It belongs to that report only. The API makes its permanent key\nfrom the Spanish label (\"Certificación RFA\" → `certificac`, at most 10\ncharacters), with `_2`, `_3`... when it is reserved, any report of the country\nalready uses it (deleted fields included) or it equals another field's label in\nthe report, as the reader compares. 400 at the 10th custom field of the report\nplus one or a repeated label; deleting a field frees a place. 409 when\n`reports.json` can't be read, since the key is unique in the country.",
         "operationId": "create_field_admin_reports__report_id__fields_post",
         "parameters": [
           {
@@ -5447,7 +5480,7 @@
         ]
       },
       "put": {
-        "description": "Store the report's fields in `order`: the key of every field of the country, core\nand builtin included, enabled or not, each exactly once; deleted fields are not\npart of it (their keys are unknown) and keep their place after the others. `eudr`\nstores the order in `fields.json`, any other report in its `reports.json` entry,\nwithout changing another report's order. 400 naming the keys that are missing,\nunknown or repeated.",
+        "description": "Store the report's fields in `order`: the key of every field in the report, core\nand builtin included, enabled or not, each exactly once. The builtin fields out of\nthe report and the deleted ones aren't part of it (their keys are unknown) and\nkeep their place after the others. `eudr` stores the order in `fields.json`, any\nother report in its `reports.json` entry. 400 naming the keys that are missing,\nunknown or repeated.",
         "operationId": "reorder_fields_admin_reports__report_id__fields_put",
         "parameters": [
           {
@@ -5504,9 +5537,78 @@
         ]
       }
     },
+    "/admin/reports/{report_id}/fields/builtin": {
+      "post": {
+        "description": "Add a suggested (builtin) field the report doesn't have: last in its list,\nenabled, not required and in the report. In `eudr` it brings back a field taken\nout of `fields.json`. Returns the report's fields, like a reorder. 400 when the\nreport already has it, or for `productionDateEnd` while the report's\n`productionDate` isn't enabled; 422 for an id that isn't a builtin field.",
+        "operationId": "add_builtin_field_admin_reports__report_id__fields_builtin_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]{0,49}$",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuiltinFieldAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUploadFields"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Builtin Field",
+        "tags": [
+          "Admin Module"
+        ]
+      }
+    },
     "/admin/reports/{report_id}/fields/{key}": {
       "delete": {
-        "description": "Delete a custom field from the country, whichever report's editor asks. Its entry\nbecomes a tombstone that keeps the key reserved forever, so no later field gets\nit; its labels are free again and the deletion frees a place under the 10 custom\nfields. It leaves every report that listed it. Returns the report's fields, like\na reorder. A core field is 400, a builtin one is 400 too (disable it instead),\nand a key the country doesn't have, or has already deleted, is 404.",
+        "description": "Take a field out of the report. A custom field is deleted for good: its entry\nbecomes a tombstone in that report (in `fields.json` for `eudr`) that keeps the key\nreserved in the whole country, its labels are free again and the deletion frees a\nplace under the 10 custom fields. A builtin field leaves the report and can be\nadded again (`POST .../fields/builtin`); in `eudr` it stays in `fields.json`,\ndisabled and marked `removed`. Returns the report's fields, like a reorder. A core\nfield is 400, so is the EUDR minimum in `eudr`, and a key that isn't a field in\nthe report is 404.",
         "operationId": "delete_field_admin_reports__report_id__fields__key__delete",
         "parameters": [
           {
@@ -5563,7 +5665,7 @@
         ]
       },
       "patch": {
-        "description": "Enable or disable a builtin or custom field in this report; enabling a field the\nreport doesn't list adds it last. A disabled field stays in the list with\n`required` and `inReport` false. A core field (`documents` included) can't be\ndisabled (400), `productionDateEnd` can't be enabled while `productionDate` is\ndisabled (400), and in `eudr` neither can the EUDR minimum (`productionDate`,\n`production` and `cropType`).",
+        "description": "Enable or disable a builtin or custom field in this report. A disabled field stays\nin the list with `required` and `inReport` false. A core field (`documents`\nincluded) can't be disabled (400), `productionDateEnd` can't be enabled while\n`productionDate` is disabled (400), and in `eudr` neither can the EUDR minimum\n(`productionDate`, `production` and `cropType`). 404 for a key that isn't a field\nin the report: a suggested field is added with `POST .../fields/builtin`.",
         "operationId": "set_field_enabled_admin_reports__report_id__fields__key__patch",
         "parameters": [
           {
@@ -5649,7 +5751,7 @@
         ]
       },
       "put": {
-        "description": "Update a builtin or custom field's `required` and `inReport` in this report, and\nits `label` and `example` where it has them, in the catalogue every report\nshares. A property the body omits keeps its stored value. A custom field has a\nlabel (required, null is 400) and may have an example (null removes it);\n`region` and `association` may have a label (null restores the default); the four\nproduction fields have neither. The type is fixed at creation (400), `enabled`\nchanges only through `PATCH`, and a core field only changes position (400). In\n`eudr`, `productionDate`, `production` and `cropType` can't be made optional or\nleft out of the report (400).",
+        "description": "Update a builtin or custom field's `required` and `inReport`, and its `label` and\n`example` where it has them, in this report only. A property the body omits keeps\nits stored value. A custom field has a label (required, null is 400) and may have\nan example (null removes it); `region` and `association` may have a label (null\nrestores the default); the four production fields have neither. The type is fixed\nat creation (400), `enabled` changes only through `PATCH`, and a core field only\nchanges position (400). In `eudr`, `productionDate`, `production` and `cropType`\ncan't be made optional or left out of the report (400). 404 for a key that isn't a\nfield in the report.",
         "operationId": "update_field_admin_reports__report_id__fields__key__put",
         "parameters": [
           {
@@ -6735,7 +6837,7 @@
     },
     "/reports": {
       "get": {
-        "description": "A country's enabled report types, the built-in EUDR report first and then the\ncountry's own in the order of its `reports.json`. Each carries its fields in the\nshape and order of `GET /fields`: disabled fields are included, with\n`enabled: false`. A report that doesn't validate is left out. A country that\nisn't registered or is disabled, with an invalid `fields.json`, or in the flat\nlayout, gets only the EUDR report on the default configuration.",
+        "description": "A country's enabled report types, the built-in EUDR report first and then the\ncountry's own in the order of its `reports.json`. Each carries its fields in the\nshape and order of `GET /fields`: disabled fields are included, with\n`enabled: false`. A report that doesn't validate is left out. A country that\nisn't registered or is disabled, or in the flat layout, gets only the EUDR report\non the default configuration; an invalid `fields.json` puts EUDR on the default\nconfiguration without hiding the other reports.",
         "operationId": "get_reports_reports_get",
         "parameters": [
           {

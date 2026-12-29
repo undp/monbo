@@ -68,7 +68,6 @@ from app.modules.layers.fields import (
     parse_fields,
 )
 from app.modules.layers.reports import (
-    BUILTIN_REPORT_ID,
     REPORTS_FILENAME,
     ReportsFile,
     effective_reports,
@@ -360,8 +359,8 @@ class LayerStore:
 
     def read_reports(self) -> ReportsFile:
         """The stored report types (`reports.json`), validated one by one. A missing
-        file is readable and empty. Only the shape is checked here: the references to
-        `fields.json` are resolved on every call by `effective_reports`.
+        file is readable and empty. Each report's own fields are checked here too, so a
+        report with a problem is rejected whole.
 
         Cached while the file is unchanged, each problem logged once per version of
         the file, and an I/O error never cached (it may be transient on SMB)."""
@@ -1189,35 +1188,31 @@ class LayersRoot:
     def country_report(
         self, code: str, report_id: str
     ) -> tuple[list[dict], frozenset[str]] | None:
-        """The fields and the deleted keys of report `report_id` in `code`, or None
-        when the country doesn't publish it (unknown, disabled or invalid). EUDR is
-        the country's fields file, so a request for it is the default one."""
-        file = self.country_fields_file(code)
-        if report_id == BUILTIN_REPORT_ID:
-            return file.fields, file.deleted_keys
-        report = next(
-            (
-                entry
-                for entry in self.country_reports(code)
-                if entry["id"] == report_id and entry["enabled"]
-            ),
-            None,
+        """The fields of report `report_id` in `code` and the custom keys its farms
+        drop (those of any other report of the country, live or deleted, and its own
+        deleted ones), or None when the country doesn't publish it (unknown, disabled
+        or invalid). EUDR is always published: it is the country's fields file."""
+        reports = self.country_reports(code)
+        chosen = next(
+            (r for r in reports if r["id"] == report_id and r["enabled"]), None
         )
-        return None if report is None else (report["fields"], file.deleted_keys)
+        if chosen is None:
+            return None
+        known: set[str] = set()
+        for report in reports:
+            known |= report["deleted_keys"]
+            known |= {f["id"] for f in report["fields"] if f["kind"] == "custom"}
+        own = {f["id"] for f in chosen["fields"] if f["kind"] == "custom"}
+        return chosen["fields"], frozenset(known - own)
 
     def country_reports(self, code: str) -> list[dict]:
         """The report types of `code`, enabled or not, EUDR first: only EUDR on the
         default fields in the flat layout and for a country that isn't registered or
         is disabled."""
         if code not in (self.enabled_countries() or set()):
-            return effective_reports(ReportsFile(), default_fields_file())[0]
+            return effective_reports(ReportsFile(), default_fields_file())
         store = self.country_store(code)
-        reports, errors = effective_reports(store.read_reports(), store.read_fields())
-        for error in errors:
-            if (code, error) not in self._logged_issues:
-                self._logged_issues.add((code, error))
-                logger.error("Invalid reports of '%s': %s", code, error)
-        return reports
+        return effective_reports(store.read_reports(), store.read_fields())
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(

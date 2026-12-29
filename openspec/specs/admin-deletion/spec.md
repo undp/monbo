@@ -5,9 +5,9 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. A custom field deleted from a report other than EUDR is an entry of that report's `fields` list in `reports.json`, and its tombstone SHALL replace it there, in place. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file (or of that report's `fields`) could have, and SHALL NOT appear again in the same file or report's `fields`, live or as another tombstone: a repeated id SHALL be the file's (or the report's) repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
 
-A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
+A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken, and every custom field key the API generates SHALL treat as taken the field tombstones of `fields.json` and of every report of the country. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
 
 `tools/layers-ops periods` SHALL skip the tombstones of a country's `index.json` (they have no coverage period to fill) and SHALL publish them unchanged, in their positions.
 
@@ -15,13 +15,23 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 
 #### Scenario: A deleted field leaves a tombstone
 
-- **WHEN** CO's `fields.json` has the custom field `certificac` and a CO admin deletes it
+- **WHEN** CO's `fields.json` has the custom field `certificac` and a CO admin deletes it from the EUDR report
 - **THEN** the file has `{"id": "certificac", "deleted": true}` at the position the field had, and `GET /fields?country=CO` doesn't list `certificac`
+
+#### Scenario: A field deleted from another report
+
+- **WHEN** CO's `organico` has the custom field `cert_org` and a CO admin deletes it from `organico`
+- **THEN** `organico`'s `fields` has `{"id": "cert_org", "deleted": true}` at the position the field had, and `organico` no longer lists `cert_org`
 
 #### Scenario: The key stays reserved
 
 - **WHEN** CO deleted `certificac` and a CO admin creates a field labelled "Certificación RFA"
 - **THEN** the new field's key is `certific_2`
+
+#### Scenario: A key deleted in another report stays reserved
+
+- **WHEN** CO's `organico` deleted `cert_org` and a CO admin creates a field labelled "Cert org" in the EUDR report
+- **THEN** the new field's key is `cert_org_2`
 
 #### Scenario: Later writes keep the tombstone
 

@@ -134,9 +134,34 @@ class TestReportsFile:
         country_root.register("CO")
         write_reports(country_root, [report(fields=[{"id": "color"}])])
         assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-        reports, errors = effective_for(country_root)
-        assert len(reports) == 1
+        errors = country_root.store("CO").read_reports().errors
+        assert len(effective_for(country_root)) == 1
         assert "'organico'" in errors[0] and "'color'" in errors[0]
+
+    def test_an_item_without_its_definition_rejects_the_report(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom()])
+        write_reports(country_root, [report(fields=[{"id": "id"}, {"id": "lote"}])])
+        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
+        read = country_root.store("CO").read_reports()
+        assert read.invalid_ids == {"organico"}
+        assert any("organico" in e and "'lote'" in e for e in read.errors)
+
+    def test_eleven_custom_fields_reject_the_report(self, country_root):
+        country_root.register("CO")
+        write_reports(
+            country_root, [report(fields=[custom(f"f{n}") for n in range(11)])]
+        )
+        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
+        errors = country_root.store("CO").read_reports().errors
+        assert any("organico" in error and "10" in error for error in errors)
+
+    def test_ten_custom_fields_are_allowed(self, country_root):
+        country_root.register("CO")
+        write_reports(
+            country_root, [report(fields=[custom(f"f{n}") for n in range(10)])]
+        )
+        assert [r["id"] for r in get_reports("CO")] == ["eudr", "organico"]
 
     def test_repeated_field(self, country_root):
         country_root.register("CO")
@@ -145,12 +170,15 @@ class TestReportsFile:
 
     def test_deleted_field_is_dropped_without_an_error(self, country_root):
         country_root.register("CO")
-        write_fields(country_root, [{"id": "lote", "deleted": True}])
-        write_reports(country_root, [report(fields=[{"id": "id"}, {"id": "lote"}])])
-        reports, errors = effective_for(country_root)
+        write_reports(
+            country_root,
+            [report(fields=[{"id": "id"}, {"id": "lote", "deleted": True}])],
+        )
+        reports = effective_for(country_root)
         assert [r["id"] for r in reports] == ["eudr", "organico"]
-        assert errors == []
+        assert country_root.store("CO").read_reports().errors == []
         assert "lote" not in [f["id"] for f in reports[1]["fields"]]
+        assert reports[1]["deleted_keys"] == {"lote"}
 
     def test_unreadable_file(self, country_root, caplog):
         country_root.register("CO")
@@ -169,7 +197,7 @@ class TestReportsFile:
         assert not read.readable and read.errors
 
 
-def effective_for(country_root, code: str = "CO"):
+def effective_for(country_root, code: str = "CO") -> list[dict]:
     store = country_root.store(code)
     return effective_reports(store.read_reports(), store.read_fields())
 
@@ -231,7 +259,17 @@ class TestEffectiveFields:
         assert fields["cropType"]["enabled"] is False
         assert len(organico["fields"]) == 11
 
-    def test_labels_come_from_the_catalogue(self, country_root):
+    def test_a_new_report_lists_the_six_builtins_disabled(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom()])
+        write_reports(country_root, [report()])
+        organico = by_id(get_reports("CO"))["organico"]
+        builtins_ = [f for f in organico["fields"] if f["kind"] == "builtin"]
+        assert len(builtins_) == 6
+        assert not any(f["enabled"] or f["required"] for f in builtins_)
+        assert "lote" not in [f["id"] for f in organico["fields"]]
+
+    def test_labels_are_the_reports_own(self, country_root):
         country_root.register("CO")
         write_fields(
             country_root,
@@ -241,22 +279,43 @@ class TestEffectiveFields:
             country_root, [report(fields=[{"id": "region", "required": True}])]
         )
         region = by_id(by_id(get_reports("CO"))["organico"]["fields"])["region"]
-        assert region["label"]["es"] == "Departamento"
+        assert region["label"]["es"] == "Región"
         assert region["enabled"] and region["required"] and region["inReport"]
 
-    def test_custom_field_definition_and_report_flags(self, country_root):
+    def test_a_reports_own_region_label(self, country_root):
         country_root.register("CO")
-        write_fields(country_root, [custom(enabled=False)])
         write_reports(
             country_root,
-            [report(fields=[{"id": "lote", "required": True, "in_report": False}])],
+            [
+                report(
+                    fields=[
+                        {
+                            "id": "region",
+                            "label": {"es": "Provincia", "en": "Province"},
+                        }
+                    ]
+                )
+            ],
+        )
+        region = by_id(by_id(get_reports("CO"))["organico"]["fields"])["region"]
+        assert region["label"] == {"es": "Provincia", "en": "Province"}
+        assert by_id(get_fields("CO"))["region"]["label"]["es"] == "Región"
+
+    def test_custom_field_definition_and_flags_are_inline(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [custom("otro")])
+        write_reports(
+            country_root,
+            [report(fields=[custom(required=True, in_report=False)])],
         )
         reports = by_id(get_reports("CO"))
         lote = by_id(reports["organico"]["fields"])["lote"]
         assert lote["kind"] == "custom" and lote["type"] == "text"
         assert lote["label"]["en"] == "Lot number"
         assert lote["enabled"] and lote["required"] and not lote["inReport"]
-        assert by_id(reports["eudr"]["fields"])["lote"]["enabled"] is False
+        assert "lote" not in by_id(reports["eudr"]["fields"])
+        assert "otro" not in by_id(reports["organico"]["fields"])
+        assert "lote" not in [f["id"] for f in get_fields("CO")]
 
     def test_flags_are_effective_only_while_enabled(self, country_root):
         country_root.register("CO")
@@ -298,15 +357,14 @@ class TestEffectiveFields:
         assert by_id(reports["sin"]["fields"])["productionDateEnd"]["enabled"] is False
         assert by_id(reports["con"]["fields"])["productionDateEnd"]["enabled"] is True
 
-    def test_a_broken_catalogue_hides_the_other_reports(self, country_root):
+    def test_a_broken_catalogue_leaves_the_other_reports(self, country_root):
         country_root.register("CO")
         write_fields(country_root, [{"id": "region", "enabled": "yes"}])
-        write_reports(country_root, [report()])
+        write_reports(country_root, [report(fields=[custom("cert_org")])])
         reports = get_reports("CO")
-        assert [r["id"] for r in reports] == ["eudr"]
+        assert [r["id"] for r in reports] == ["eudr", "organico"]
         assert reports[0]["fields"] == get_fields("CO")
-        write_fields(country_root, [{"id": "region"}])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr", "organico"]
+        assert "cert_org" in by_id(reports[1]["fields"])
 
 
 class TestRoute:
@@ -368,12 +426,14 @@ class TestCacheAndIo:
         ]
         assert len(parses) == 2
 
-    def test_a_change_to_the_catalogue_alone_is_seen(self, country_root):
+    def test_a_change_to_the_catalogue_never_reaches_a_stored_report(
+        self, country_root
+    ):
         country_root.register("CO")
-        write_reports(country_root, [report(fields=[{"id": "lote"}])])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-        write_fields(country_root, [custom()])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr", "organico"]
+        write_reports(country_root, [report(fields=[custom("cert_org")])])
+        before = by_id(get_reports("CO"))["organico"]["fields"]
+        write_fields(country_root, [custom(), {"id": "region", "removed": True}])
+        assert by_id(get_reports("CO"))["organico"]["fields"] == before
 
     def test_io_error_is_not_cached(self, country_root, monkeypatch):
         country_root.register("CO")

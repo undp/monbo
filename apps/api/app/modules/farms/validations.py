@@ -385,8 +385,8 @@ def parse_farms_validation(
                     country=country_key,
                 )
             reports_by_country[country_key] = reported
-        report_fields, deleted_keys = reports_by_country[country_key]
-        farm_fields = validate_farm_fields(farm, report_fields, locale, deleted_keys)
+        report_fields, dropped_keys = reports_by_country[country_key]
+        farm_fields = validate_farm_fields(farm, report_fields, locale, dropped_keys)
         data.append(
             PreProcessedFarmData(
                 id=farm_id,

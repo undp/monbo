@@ -1,10 +1,11 @@
 """A country's report types as stored in its `reports.json`, and the effective fields
 of each.
 
-`fields.json` stays the country's field catalogue (custom field definitions and the
-`region` and `association` labels) and is also the EUDR report's order and flags, so a
-country without `reports.json` has exactly the configuration it always had. A report
-other than EUDR lists the catalogue fields it uses, with its own flags and order.
+`fields.json` is the EUDR report's order and flags, so a country without `reports.json`
+has exactly the configuration it always had. A report other than EUDR owns its fields:
+its `fields` holds the core fields it places, its builtin fields with their flags (and
+the `region` and `association` labels), the full definition of its custom fields and
+the tombstones of the ones it deleted. It never refers to `fields.json`.
 
 The file is a JSON list. Each report is validated on its own, so one bad entry doesn't
 take the others down; an id that appears more than once is rejected in every copy. A
@@ -14,11 +15,10 @@ given again. A file that is not JSON or not a list serves no stored report.
 Every country has the built-in `eudr` report. A stored `eudr` entry only overrides its
 name and description, and it can't be deleted.
 
-Parsing checks the shape only. The references to the catalogue are checked on every
-read (`report_fields`), so a change to `fields.json` alone never serves a stale
-report. A report whose field list can't be resolved is rejected whole, because
-dropping one field would silently change its template. When the catalogue itself is
-not usable, no report other than EUDR is served.
+Parsing checks the report's fields too (`parse_report_fields`): a report whose field
+list has an invalid item, a repeated id or too many custom fields is rejected whole,
+because dropping one field would silently change its template. A change to
+`fields.json` never reaches a stored report.
 """
 
 from collections import Counter
@@ -36,6 +36,7 @@ from app.modules.layers.fields import (
     CORE_FIELD_IDS,
     DEFAULT_ORDER,
     FieldsFile,
+    parse_report_fields,
 )
 
 REPORTS_FILENAME = "reports.json"
@@ -73,20 +74,9 @@ class _Description(_Stored):
     en: str = Field(max_length=DESCRIPTION_MAX_LENGTH)
 
 
-class StoredReportField(_Stored):
-    # The definition (label, type, example) lives in the catalogue; only the id and
-    # the report's own flags are read here.
-    id: str
-    enabled: bool = True
-    required: bool = False
-    in_report: bool = True
-
-
-def _default_report_fields() -> list[StoredReportField]:
+def _default_report_fields() -> list[dict]:
     return [
-        StoredReportField(id=field_id)
-        for field_id in DEFAULT_ORDER
-        if field_id in CORE_FIELD_IDS
+        {"id": field_id} for field_id in DEFAULT_ORDER if field_id in CORE_FIELD_IDS
     ]
 
 
@@ -95,7 +85,8 @@ class StoredReport(_Stored):
     name: _Name
     description: _Description
     enabled: bool = True
-    fields: list[StoredReportField] = Field(default_factory=_default_report_fields)
+    # The report's own fields, validated by `parse_report_fields`.
+    fields: list[dict] = Field(default_factory=_default_report_fields)
 
 
 class _StoredEudr(_Stored):
@@ -134,8 +125,8 @@ def _describe(error: ValidationError) -> str:
 
 
 def parse_reports(content: Any) -> ReportsFile:
-    """Validate the parsed content of a `reports.json` (None when it isn't JSON).
-    Shape only: references to the catalogue are checked by `report_fields`."""
+    """Validate the parsed content of a `reports.json` (None when it isn't JSON),
+    each report's own fields included."""
     if not isinstance(content, list):
         return ReportsFile(
             readable=False, errors=[f"{REPORTS_FILENAME} is not a JSON list"]
@@ -189,6 +180,12 @@ def parse_reports(content: Any) -> ReportsFile:
             if report.id != BUILTIN_REPORT_ID:
                 invalid_ids.add(report.id)
             continue
+        if isinstance(report, StoredReport):
+            problems = parse_report_fields(report.fields).errors
+            if problems:
+                errors.extend(f"{where}: {problem}" for problem in problems)
+                invalid_ids.add(report.id)
+                continue
         if isinstance(report, _StoredEudr):
             eudr_texts = {
                 "name": report.name.model_dump(),
@@ -205,49 +202,11 @@ def parse_reports(content: Any) -> ReportsFile:
     )
 
 
-def report_fields(entries: list[dict], catalogue: FieldsFile) -> list[dict] | str:
-    """The effective fields of a report other than EUDR: every catalogue field once,
-    the listed ones first, in the report's order and with its flags. Returns the
-    reason instead when the list names an unknown or repeated id."""
-    by_id = {entry["id"]: entry for entry in catalogue.fields}
-    listed: dict[str, dict] = {}
-    for entry in entries:
-        entry_id = entry["id"]
-        if entry_id in listed:
-            return f"the field '{entry_id}' is repeated"
-        if entry_id in catalogue.deleted_keys:
-            continue
-        base = by_id.get(entry_id)
-        if base is None:
-            return f"the field '{entry_id}' is not in the country's fields"
-        effective = dict(base)
-        if base["kind"] != "core":
-            effective.update(
-                enabled=entry["enabled"],
-                required=entry["enabled"] and entry["required"],
-                in_report=entry["enabled"] and entry["in_report"],
-            )
-        listed[entry_id] = effective
-    for entry_id, base in by_id.items():
-        if entry_id in listed:
-            continue
-        listed[entry_id] = (
-            dict(base)
-            if base["kind"] == "core"
-            else {**base, "enabled": False, "required": False, "in_report": False}
-        )
-    if not listed["productionDate"]["enabled"]:
-        listed["productionDateEnd"].update(
-            enabled=False, required=False, in_report=False
-        )
-    return list(listed.values())
-
-
-def effective_reports(
-    reports: ReportsFile, catalogue: FieldsFile
-) -> tuple[list[dict], list[str]]:
-    """A country's reports, enabled or not: the built-in EUDR first, then the valid
-    stored ones in file order. Also the errors of the reports rejected here."""
+def effective_reports(reports: ReportsFile, catalogue: FieldsFile) -> list[dict]:
+    """A country's reports, enabled or not: the built-in EUDR first, on the
+    catalogue's `fields.json`, then the valid stored ones in file order, each on its
+    own fields. Every report also carries its `unlisted` builtin fields and its
+    `deleted_keys`."""
     texts = reports.eudr_texts or {
         "name": _BUILTIN_NAME,
         "description": _BUILTIN_DESCRIPTION,
@@ -260,26 +219,25 @@ def effective_reports(
             "description": texts["description"],
             "enabled": True,
             "fields": catalogue.fields,
+            "unlisted": catalogue.unlisted,
+            "deleted_keys": catalogue.deleted_keys,
         }
     ]
-    errors: list[str] = []
-    if not catalogue.errors:
-        for report in reports.reports:
-            fields = report_fields(report["fields"], catalogue)
-            if isinstance(fields, str):
-                errors.append(f"report '{report['id']}': {fields}")
-                continue
-            result.append(
-                {
-                    "id": report["id"],
-                    "builtin": False,
-                    "name": report["name"],
-                    "description": report["description"],
-                    "enabled": report["enabled"],
-                    "fields": fields,
-                }
-            )
-    return result, errors
+    for report in reports.reports:
+        own = parse_report_fields(report["fields"])
+        result.append(
+            {
+                "id": report["id"],
+                "builtin": False,
+                "name": report["name"],
+                "description": report["description"],
+                "enabled": report["enabled"],
+                "fields": own.fields,
+                "unlisted": own.unlisted,
+                "deleted_keys": own.deleted_keys,
+            }
+        )
+    return result
 
 
 def _listed(entry: dict) -> list[dict]:
@@ -287,47 +245,48 @@ def _listed(entry: dict) -> list[dict]:
     fields."""
     if "fields" in entry:
         return entry["fields"]
-    return [item.model_dump() for item in _default_report_fields()]
+    return _default_report_fields()
 
 
-def with_field_flags(entry: dict, key: str, changes: dict) -> list[dict]:
-    """The `fields` of the raw report `entry` with `changes` set on `key`; a field the
-    report doesn't list is appended, disabled unless `changes` enable it."""
-    fields = _listed(entry)
-    if any(item["id"] == key for item in fields):
-        return [{**item, **changes} if item["id"] == key else item for item in fields]
-    return [*fields, {"id": key, "enabled": False, **changes}]
+def with_new_field(entry: dict, item: dict) -> list[dict]:
+    """The `fields` of the raw report `entry` with `item` (a custom field's full
+    definition or a builtin's flags) appended."""
+    return [*_listed(entry), item]
 
 
-def with_field_order(
-    entry: dict, order: list[str], effective: list[dict]
+def with_field_changes(
+    entry: dict, key: str, changes: dict, drop: tuple = ()
 ) -> list[dict]:
-    """The `fields` of the raw report `entry` in `order`, every id listed: the stored
-    flags are kept and a field the report didn't list is written out of the report
-    (a core field has no flags to write)."""
-    stored = {item["id"]: item for item in _listed(entry)}
-    core = {item["id"] for item in effective if item["kind"] == "core"}
+    """The `fields` of the raw report `entry` with `changes` set on the item `key`
+    (minus the keys in `drop`); every other item, and the unknown keys of this one,
+    stay as stored."""
     return [
-        stored.get(key)
-        or ({"id": key} if key in core else {"id": key, "enabled": False})
-        for key in order
+        (
+            {k: v for k, v in {**item, **changes}.items() if k not in drop}
+            if item["id"] == key
+            else item
+        )
+        for item in _listed(entry)
     ]
 
 
-def without_field(entries: list, key: str) -> list:
-    """The raw `reports.json` entries with `key` removed from the field list of every
-    valid report. Tombstones, rejected entries and the rest stay as stored."""
-    valid = {report["id"] for report in parse_reports(entries).reports}
+def with_field_order(entry: dict, order: list[str]) -> list[dict]:
+    """The `fields` of the raw report `entry` with its items in `order`, then its
+    tombstones. A core field the entry didn't list is written `{"id": key}`."""
+    stored = {item["id"]: item for item in _listed(entry) if "deleted" not in item}
+    tombstones = [item for item in _listed(entry) if "deleted" in item]
+    return [stored.get(key) or {"id": key} for key in order] + tombstones
+
+
+def without_field(entry: dict, key: str) -> list[dict]:
+    """The `fields` of the raw report `entry` without the item `key`."""
+    return [item for item in _listed(entry) if item["id"] != key]
+
+
+def with_field_deleted(entry: dict, key: str) -> list[dict]:
+    """The `fields` of the raw report `entry` with the item `key` replaced, in place,
+    by its tombstone."""
     return [
-        (
-            {
-                **entry,
-                "fields": [item for item in _listed(entry) if item.get("id") != key],
-            }
-            if isinstance(entry, dict)
-            and entry.get("id") in valid
-            and any(item["id"] == key for item in _listed(entry))
-            else entry
-        )
-        for entry in entries
+        {"id": key, "deleted": True} if item["id"] == key else item
+        for item in _listed(entry)
     ]

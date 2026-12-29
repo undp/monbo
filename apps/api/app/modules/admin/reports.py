@@ -81,37 +81,21 @@ def _to_admin_report(report: dict) -> AdminReport:
     )
 
 
-def _listing(
-    reports: ReportsFile, catalogue: FieldsFile
-) -> tuple[list[AdminReport], list[str]]:
-    """Every valid report, published or not, EUDR first; the second item is the
-    errors of the reports the catalogue rejects. While `fields.json` has problems
-    the stored reports are listed with no fields."""
-    effective, errors = effective_reports(reports, catalogue)
-    listed = [_to_admin_report(report) for report in effective]
-    if catalogue.errors:
-        for report in reports.reports:
-            listed.append(
-                AdminReport(
-                    id=report["id"],
-                    builtin=False,
-                    enabled=report["enabled"],
-                    name=LocalizedText(**report["name"]),
-                    description=LocalizedText(**report["description"]),
-                    fields=[],
-                )
-            )
-    return listed, errors
+def _listing(reports: ReportsFile, catalogue: FieldsFile) -> list[AdminReport]:
+    """Every valid report, published or not, EUDR first, each on its own fields. A
+    broken `fields.json` only puts EUDR on the default configuration."""
+    return [
+        _to_admin_report(report) for report in effective_reports(reports, catalogue)
+    ]
 
 
 def _admin_reports(store: LayerStore) -> AdminReports:
     reports = store.read_reports()
     catalogue = store.read_fields()
-    listed, errors = _listing(reports, catalogue)
     return AdminReports(
-        reports=listed,
+        reports=_listing(reports, catalogue),
         readable=reports.readable,
-        errors=[*reports.errors, *errors],
+        errors=reports.errors,
         catalogueErrors=catalogue.errors,
     )
 
@@ -136,7 +120,7 @@ def _name_used(
     """The id of another live report whose name, in either language, equals one of
     `names`."""
     wanted = {_normalized(names["es"]), _normalized(names["en"])}
-    for report in effective_reports(reports, catalogue)[0]:
+    for report in effective_reports(reports, catalogue):
         if report["id"] == except_id:
             continue
         theirs = {_normalized(report["name"]["es"]), _normalized(report["name"]["en"])}
@@ -174,9 +158,7 @@ def _replace(raw: list, report_id: str, entry: dict) -> list:
 
 def _find(report_id: str, reports: ReportsFile, catalogue: FieldsFile) -> AdminReport:
     """The listed report `report_id`, or 404: an unknown, deleted or rejected id."""
-    found = next(
-        (r for r in _listing(reports, catalogue)[0] if r.id == report_id), None
-    )
+    found = next((r for r in _listing(reports, catalogue) if r.id == report_id), None)
     if found is None:
         raise HTTPException(status_code=404, detail="Report not found")
     return found
@@ -199,8 +181,9 @@ def list_reports(session: Session = Depends(require_admin)):
     """
     Every report type of the session's country, published or not, EUDR first, with
     its effective fields. `readable` and `errors` report the problems of
-    `reports.json` (a rejected report is not listed) and `catalogueErrors` those of
-    `fields.json`, while which the stored reports list no fields.
+    `reports.json` (a report rejected for its fields is not listed, and its error
+    names the field) and `catalogueErrors` those of `fields.json`, while which EUDR
+    uses the default configuration; the other reports keep their own fields.
     """
     store = country_store(session)
     with store.locked():

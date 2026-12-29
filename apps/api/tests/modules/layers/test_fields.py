@@ -314,6 +314,45 @@ def invalid_files():
     yield "numeric-id", [{"id": 7}]
 
 
+class TestRemovedBuiltins:
+    def test_a_removed_builtin_is_served_disabled_and_unlisted(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region", "removed": True}])
+        read = country_root.store("CO").read_fields()
+        assert read.errors == [] and not read.is_default
+        assert read.unlisted == {"region"}
+        region = next(item for item in read.fields if item["id"] == "region")
+        assert (region["enabled"], region["required"], region["in_report"]) == (
+            False,
+            False,
+            False,
+        )
+
+    def test_removed_on_the_eudr_minimum_is_ignored(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "cropType", "removed": True}])
+        read = country_root.store("CO").read_fields()
+        assert read.errors == [] and read.unlisted == frozenset()
+        crop = next(item for item in read.fields if item["id"] == "cropType")
+        assert (crop["enabled"], crop["required"], crop["in_report"]) == (True,) * 3
+
+    def test_a_non_boolean_removed_invalidates_the_file(self, country_root):
+        country_root.register("CO")
+        write_fields(country_root, [{"id": "region", "removed": "yes"}])
+        read = country_root.store("CO").read_fields()
+        assert read.is_default
+        assert any("region" in error and "removed" in error for error in read.errors)
+
+    def test_a_reader_that_ignores_removed_reads_the_field_disabled(self, country_root):
+        country_root.register("CO")
+        written = {"id": "region", "enabled": False, "removed": True}
+        stored = {key: value for key, value in written.items() if key != "removed"}
+        write_fields(country_root, [stored])
+        read = country_root.store("CO").read_fields()
+        region = next(item for item in read.fields if item["id"] == "region")
+        assert region["enabled"] is False and read.unlisted == frozenset()
+
+
 class TestAllOrNothing:
     @pytest.mark.parametrize(
         "content", [c for _, c in invalid_files()], ids=[n for n, _ in invalid_files()]

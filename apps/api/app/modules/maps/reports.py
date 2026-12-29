@@ -19,8 +19,9 @@ def get_reports(
     country's own in the order of its `reports.json`. Each carries its fields in the
     shape and order of `GET /fields`: disabled fields are included, with
     `enabled: false`. A report that doesn't validate is left out. A country that
-    isn't registered or is disabled, with an invalid `fields.json`, or in the flat
-    layout, gets only the EUDR report on the default configuration.
+    isn't registered or is disabled, or in the flat layout, gets only the EUDR report
+    on the default configuration; an invalid `fields.json` puts EUDR on the default
+    configuration without hiding the other reports.
     """
     return [
         UploadReport(

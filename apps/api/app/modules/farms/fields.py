@@ -55,12 +55,13 @@ def validate_farm_fields(
     farm: InputFarmData,
     fields: list[dict],
     locale: str,
-    deleted_keys: frozenset[str] = frozenset(),
+    dropped_keys: frozenset[str] = frozenset(),
 ) -> FarmFields:
     """
     Checks a farm against its country's effective fields and drops the values of the
-    disabled ones and of the deleted ones (`deleted_keys`, so a tab opened before a
-    deletion still uploads). Raises a coded refusal (400) naming the farm and the field at the
+    disabled ones and of the dropped ones (`dropped_keys`: the custom fields of the
+    country's other reports and its deleted ones, so a farm drawn under another report
+    or a tab opened before a deletion still uploads). Raises a coded refusal (400) naming the farm and the field at the
     first problem: too many or unknown `attributes` first, then each field in the
     country's order (required, length, type), then the production pairing rules (a
     quantity needs its unit and an end date its start date; a unit alone is dropped).
@@ -92,7 +93,7 @@ def validate_farm_fields(
             max=ATTRIBUTES_MAX,
         )
     for key in sent:
-        if key not in custom_keys and key not in deleted_keys:
+        if key not in custom_keys and key not in dropped_keys:
             raise refuse(
                 "unknown_attribute",
                 f"Farm {farm_id}: unknown attribute {repr(key)[:MAX_ECHOED]}.",

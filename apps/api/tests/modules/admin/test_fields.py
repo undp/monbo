@@ -1150,14 +1150,98 @@ class TestDelete:
         assert self.delete(client, admin_headers, "lote").status_code == 200
         assert stored(colombia.root)[0] == {"id": "lote", "deleted": True}
 
-    @pytest.mark.parametrize("key", ["region", "association", "cropType"])
-    def test_a_builtin_field_is_refused(self, client, admin_headers, colombia, key):
+    @pytest.mark.parametrize("key", ["region", "association"])
+    def test_a_builtin_field_is_taken_out_in_place(
+        self, client, admin_headers, colombia, key
+    ):
+        write_fields(colombia.root, [lote()])
+        response = self.delete(client, admin_headers, key)
+        assert response.status_code == 200
+        body = response.json()
+        assert key not in ids(body["fields"])
+        assert ids(body["availableBuiltins"]) == [key]
+        position = [entry["id"] for entry in stored(colombia.root)].index(key)
+        assert stored(colombia.root)[position] == {
+            "id": key,
+            "enabled": False,
+            "removed": True,
+        }
+        public = {item["id"]: item for item in public_fields(client)}
+        assert public[key]["enabled"] is False and public[key]["inReport"] is False
+
+    @pytest.mark.parametrize("key", ["cropType", "production", "productionDate"])
+    def test_the_eudr_minimum_cant_be_taken_out(
+        self, client, admin_headers, colombia, key
+    ):
         write_fields(colombia.root, [lote()])
         before = raw_bytes(colombia.root)
         response = self.delete(client, admin_headers, key)
         assert response.status_code == 400
-        assert "disable" in response.json()["detail"]
+        assert "EUDR minimum" in response.json()["detail"]
         assert raw_bytes(colombia.root) == before
+
+    def test_a_taken_out_field_cant_be_edited_and_comes_back_last(
+        self, client, admin_headers, colombia
+    ):
+        self.delete(client, admin_headers, "region")
+        path = "/admin/reports/eudr/fields/region"
+        put = client.put(path, json=update_body(label=None), headers=admin_headers)
+        patch = client.patch(path, json={"enabled": True}, headers=admin_headers)
+        assert (put.status_code, patch.status_code) == (404, 404)
+
+        added = client.post(
+            "/admin/reports/eudr/fields/builtin",
+            json={"id": "region"},
+            headers=admin_headers,
+        )
+        assert added.status_code == 200
+        body = added.json()
+        assert body["availableBuiltins"] == []
+        assert ids(body["fields"])[-1] == "region"
+        assert stored(colombia.root)[-1] == {
+            "id": "region",
+            "enabled": True,
+            "required": False,
+            "in_report": True,
+        }
+        region = {item["id"]: item for item in public_fields(client)}["region"]
+        assert (region["enabled"], region["required"], region["inReport"]) == (
+            True,
+            False,
+            True,
+        )
+
+    def test_a_builtin_in_the_report_cant_be_added_again(
+        self, client, admin_headers, colombia
+    ):
+        response = client.post(
+            "/admin/reports/eudr/fields/builtin",
+            json={"id": "region"},
+            headers=admin_headers,
+        )
+        assert response.status_code == 400
+        assert not (colombia.root / "fields.json").exists()
+
+    def test_a_removed_builtin_stays_after_a_reorder(
+        self, client, admin_headers, colombia
+    ):
+        write_fields(
+            colombia.root,
+            [lote(), {"id": "certificac", "deleted": True}, lote("otro")],
+        )
+        self.delete(client, admin_headers, "region")
+        order = ["otro", *[k for k in DEFAULT_ORDER if k != "region"], "lote"]
+        response = client.put(
+            "/admin/reports/eudr/fields",
+            json={"order": order},
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        assert ids(response.json()["fields"]) == order
+        after = stored(colombia.root)
+        assert [e["id"] for e in after][: len(order)] == order
+        assert after[len(order)] == {"id": "region", "enabled": False, "removed": True}
+        assert after[-1] == {"id": "certificac", "deleted": True}
 
     def test_a_core_field_is_refused(self, client, admin_headers, colombia):
         write_fields(colombia.root, [lote()])
