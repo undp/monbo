@@ -191,7 +191,7 @@ shared results table (see `results-data-table`), at the screen's full width. The
 - Tipo (polygon or point);
 - Estado.
 
-Productor, and Cultivo when shown, SHALL take the width the row has left; ID, Producción, Área, Tipo and Estado SHALL be as wide as their content, so the table never leaves an empty band after Estado.
+Productor, and Cultivo when shown, SHALL take the width the row has left; ID, Producción, Área, Tipo and Estado SHALL be as wide as their content, so the table never leaves an empty band after Estado. From the `sm` breakpoint up, a status and its action SHALL stay on one line; below it they MAY wrap.
 
 A farm whose area could not be computed (null, or the negative sentinel) SHALL show "—" as its area,
 never a number such as "-0 ha". A farm without a crop type or a production, in a table that shows

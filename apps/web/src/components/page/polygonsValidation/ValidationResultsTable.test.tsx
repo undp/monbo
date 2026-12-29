@@ -807,6 +807,15 @@ describe("ValidationResultsTable", () => {
       expect(width(/Productor/)).not.toBe("1%");
     });
 
+    it("keeps a status's action on the chip's line", async () => {
+      await renderTable();
+
+      const action = within(rowOf("CO-003")).getByRole("button", {
+        name: /Validar manualmente/,
+      });
+      expect(getComputedStyle(action.parentElement!).flexWrap).toBe("nowrap");
+    });
+
     it("has both columns, with a dash for a farm without values, when some farm has them", async () => {
       await renderTable({
         farms: FARMS.map((farm) =>

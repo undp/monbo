@@ -129,7 +129,7 @@ const StatusCell: React.FC<{
       sx={{
         display: "flex",
         alignItems: "center",
-        flexWrap: "wrap",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
         justifyContent: "space-between",
         columnGap: 2,
         rowGap: 0.5,
