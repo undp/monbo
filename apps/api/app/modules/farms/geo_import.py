@@ -6,12 +6,14 @@ the web can send it unchanged to `/farms/parse`. Problems with the whole file ra
 user sees all of them at once.
 """
 
+import io
+import json
 import math
 import tempfile
 import zipfile
 from datetime import date, datetime, time
 from pathlib import Path
-from typing import Any, Literal
+from typing import IO, Any, Literal
 from xml.etree import ElementTree
 
 import geopandas as gpd
@@ -31,7 +33,7 @@ logger = get_logger("farms.geo_import")
 MAX_UPLOAD_MB = 20
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 # A KMZ or zipped Shapefile is read without extracting it, but GDAL still inflates
-# its members: cap what they add up to (zip bomb).
+# its members: cap what they add up to.
 MAX_UNCOMPRESSED_MB = 200
 MAX_UNCOMPRESSED_BYTES = MAX_UNCOMPRESSED_MB * 1024 * 1024
 
@@ -44,6 +46,34 @@ FORMATS: dict[str, FileFormat] = {
     ".kml": "kml",
     ".kmz": "kmz",
     ".zip": "shapefile",
+}
+
+# The GeoJSON sniff parses at most the upload cap (it is already in memory).
+MAX_SNIFF_BYTES = MAX_UPLOAD_BYTES
+GEOJSON_TYPES = {
+    "FeatureCollection",
+    "Feature",
+    "Point",
+    "MultiPoint",
+    "LineString",
+    "MultiLineString",
+    "Polygon",
+    "MultiPolygon",
+    "GeometryCollection",
+}
+# A Shapefile's main file starts with the file code 9994, big-endian.
+SHAPEFILE_MAGIC = (9994).to_bytes(4, "big")
+# What a zip may hold, by family.
+KMZ_MEMBER_EXTENSIONS = {".kml"}
+SHAPEFILE_MEMBER_EXTENSIONS = {
+    ".shp",
+    ".shx",
+    ".dbf",
+    ".prj",
+    ".cpg",
+    ".sbn",
+    ".sbx",
+    ".qix",
 }
 
 # Columns the KML drivers add to every placemark, which never carry farm data.
@@ -105,6 +135,7 @@ def import_geo_file(filename: str, content: bytes) -> ImportedFile:
         raise GeoImportError("empty_file", "The file is empty")
     if len(content) > MAX_UPLOAD_BYTES:
         raise file_too_large()
+    _check_declared_format(content, file_format)
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / f"upload{extension}"
@@ -124,6 +155,89 @@ def import_geo_file(filename: str, content: bytes) -> ImportedFile:
     if not features:
         raise GeoImportError("no_features", "The file has no features")
     return ImportedFile(format=file_format, features=features)
+
+
+# --- Declared format ---------------------------------------------------------------
+
+
+def _malformed(file_format: str) -> GeoImportError:
+    return GeoImportError(
+        "malformed_file",
+        f"The file's contents are not a valid {file_format}",
+        format=file_format,
+    )
+
+
+def _check_declared_format(content: bytes, file_format: FileFormat) -> None:
+    """Reject a file whose contents are not the format its name declares, before
+    it is read."""
+    if file_format == "geojson":
+        _check_geojson(content)
+    elif file_format == "kml":
+        _check_kml(content)
+    else:
+        _check_zip_members(
+            content,
+            file_format,
+            (
+                KMZ_MEMBER_EXTENSIONS
+                if file_format == "kmz"
+                else SHAPEFILE_MEMBER_EXTENSIONS
+            ),
+        )
+
+
+def _check_geojson(content: bytes) -> None:
+    try:
+        document = json.loads(content[:MAX_SNIFF_BYTES].decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise _malformed("geojson") from exc
+    if not isinstance(document, dict) or document.get("type") not in GEOJSON_TYPES:
+        raise _malformed("geojson")
+
+
+def _is_kml(stream: IO[bytes]) -> bool:
+    """Whether the XML in the stream has a `kml` root. Stops at the root element."""
+    try:
+        for _, element in ElementTree.iterparse(stream, events=("start",)):
+            return element.tag.rsplit("}", 1)[-1] == "kml"
+    except (ElementTree.ParseError, ValueError):
+        pass
+    return False
+
+
+def _check_kml(content: bytes) -> None:
+    if not _is_kml(io.BytesIO(content)):
+        raise _malformed("kml")
+
+
+def _check_zip_members(
+    content: bytes, file_format: FileFormat, allowed: set[str]
+) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            infos = archive.infolist()
+            _check_uncompressed_size(infos)
+            if file_format == "shapefile" and not any(
+                info.filename.lower().endswith(".shp") for info in infos
+            ):
+                return  # the reading below answers no_shapefile
+            for info in infos:
+                if info.is_dir() or info.filename.startswith("__MACOSX/"):
+                    continue
+                extension = Path(info.filename).suffix.lower()
+                if extension not in allowed:
+                    raise _malformed(file_format)
+                with archive.open(info) as member:
+                    if extension == ".kml" and not _is_kml(member):
+                        raise _malformed(file_format)
+                    if extension == ".shp" and member.read(4) != SHAPEFILE_MAGIC:
+                        raise _malformed(file_format)
+    except zipfile.BadZipFile:
+        return  # the reading below answers unreadable_file
+    except (RuntimeError, NotImplementedError) as exc:
+        # An encrypted member or a compression method zipfile cannot read
+        raise _malformed(file_format) from exc
 
 
 # --- Reading -----------------------------------------------------------------------
@@ -168,6 +282,11 @@ def _zip_members(path: Path) -> list[str]:
             infos = archive.infolist()
     except zipfile.BadZipFile as exc:
         raise _unreadable() from exc
+    _check_uncompressed_size(infos)
+    return [info.filename for info in infos if not info.is_dir()]
+
+
+def _check_uncompressed_size(infos: list[zipfile.ZipInfo]) -> None:
     if sum(info.file_size for info in infos) > MAX_UNCOMPRESSED_BYTES:
         raise GeoImportError(
             "archive_too_large",
@@ -175,7 +294,6 @@ def _zip_members(path: Path) -> list[str]:
             "once uncompressed",
             maxMb=MAX_UNCOMPRESSED_MB,
         )
-    return [info.filename for info in infos if not info.is_dir()]
 
 
 def _kml_placemark_ids(path: Path, file_format: str) -> set[str]:
