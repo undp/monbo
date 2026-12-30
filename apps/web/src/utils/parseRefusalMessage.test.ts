@@ -29,13 +29,15 @@ const NUMERIC: Record<string, number> = {
   lng: -184.37,
   lat: 10.14,
   max: 7,
+  maxHa: 9,
+  maxVertices: 8,
   count: 12,
 };
 
 // One distinct value per placeholder of the Spanish text, which every locale shares.
 const sampleParams = (code: string) => {
   const text = (esCommon.parseRefusals as Record<string, string>)[code];
-  const keys = [...text.matchAll(/{{(\w+)}}/g)].map(
+  const keys = [...text.matchAll(/{{(\w+)(?:, [^}]+)?}}/g)].map(
     ([, key]) => API_NAME[key] ?? key,
   );
   return Object.fromEntries(
@@ -114,6 +116,27 @@ describe("parseRefusalMessage texts", () => {
     expect(
       parseRefusalMessage(refusal("open_ring", { farmId: "F01" }), t),
     ).toBe("generic:common:snackbarAlerts:parsingFarmsDataError");
+  });
+
+  it("groups the thousands of a limit as the page's language writes them", async () => {
+    const es = (await createTestI18n("es")).t;
+    const en = (await createTestI18n("en")).t;
+
+    expect(
+      parseRefusalMessage(
+        refusal("area_over_limit", { farmId: "F08", maxHa: 10000 }),
+        es,
+      ),
+    ).toBe("La parcela F08 supera el máximo de 10.000 ha.");
+    expect(
+      parseRefusalMessage(
+        refusal("too_many_vertices", { farmId: "F08", maxVertices: 50000 }),
+        en,
+      ),
+    ).toBe("The polygon of farm F08 has more than 50,000 vertices.");
+    expect(parseRefusalMessage(refusal("too_many_farms", { max: 5000 }), es)).toBe(
+      "Puedes subir hasta 5.000 parcelas a la vez. Sube las parcelas en partes.",
+    );
   });
 
   it("says the reported open ring in Spanish", async () => {
