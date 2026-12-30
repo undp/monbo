@@ -63,18 +63,6 @@ GEOJSON_TYPES = {
 }
 # A Shapefile's main file starts with the file code 9994, big-endian.
 SHAPEFILE_MAGIC = (9994).to_bytes(4, "big")
-# What a zip may hold, by family.
-KMZ_MEMBER_EXTENSIONS = {".kml"}
-SHAPEFILE_MEMBER_EXTENSIONS = {
-    ".shp",
-    ".shx",
-    ".dbf",
-    ".prj",
-    ".cpg",
-    ".sbn",
-    ".sbx",
-    ".qix",
-}
 
 # Columns the KML drivers add to every placemark, which never carry farm data.
 KML_NOISE_COLUMNS = {
@@ -176,15 +164,7 @@ def _check_declared_format(content: bytes, file_format: FileFormat) -> None:
     elif file_format == "kml":
         _check_kml(content)
     else:
-        _check_zip_members(
-            content,
-            file_format,
-            (
-                KMZ_MEMBER_EXTENSIONS
-                if file_format == "kmz"
-                else SHAPEFILE_MEMBER_EXTENSIONS
-            ),
-        )
+        _check_zip_members(content, file_format)
 
 
 def _check_geojson(content: bytes) -> None:
@@ -211,27 +191,31 @@ def _check_kml(content: bytes) -> None:
         raise _malformed("kml")
 
 
-def _check_zip_members(
-    content: bytes, file_format: FileFormat, allowed: set[str]
-) -> None:
+def _check_zip_members(content: bytes, file_format: FileFormat) -> None:
+    """Check the geographic members of a zip by their contents. Other members
+    (sidecars, icons, unrelated files) are tolerated: they are never read as a
+    dataset."""
+    key = ".kml" if file_format == "kmz" else ".shp"
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             infos = archive.infolist()
             _check_uncompressed_size(infos)
-            if file_format == "shapefile" and not any(
-                info.filename.lower().endswith(".shp") for info in infos
-            ):
+            members = [
+                info
+                for info in infos
+                if not info.is_dir()
+                and not info.filename.startswith("__MACOSX/")
+                and Path(info.filename).suffix.lower() == key
+            ]
+            if not members and file_format == "shapefile":
                 return  # the reading below answers no_shapefile
-            for info in infos:
-                if info.is_dir() or info.filename.startswith("__MACOSX/"):
-                    continue
-                extension = Path(info.filename).suffix.lower()
-                if extension not in allowed:
-                    raise _malformed(file_format)
+            if not members:
+                raise _malformed(file_format)
+            for info in members:
                 with archive.open(info) as member:
-                    if extension == ".kml" and not _is_kml(member):
+                    if key == ".kml" and not _is_kml(member):
                         raise _malformed(file_format)
-                    if extension == ".shp" and member.read(4) != SHAPEFILE_MAGIC:
+                    if key == ".shp" and member.read(4) != SHAPEFILE_MAGIC:
                         raise _malformed(file_format)
     except zipfile.BadZipFile:
         return  # the reading below answers unreadable_file

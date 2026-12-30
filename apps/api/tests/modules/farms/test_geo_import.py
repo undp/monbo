@@ -474,13 +474,61 @@ def test_rejects_file_whose_contents_dont_match_declared_extension(tmp_path, nam
     assert "hunter2" not in response.text
 
 
-def test_rejects_shapefile_zip_with_an_unexpected_member(tmp_path):
+def test_shapefile_zip_with_extra_members_is_read(tmp_path):
+    folder = tmp_path / "shp"
+    folder.mkdir()
+    _frame([{"Name": "F-1", "geometry": POLYGON}]).to_file(
+        folder / "farms.shp", engine="pyogrio"
+    )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zipped:
-        zipped.writestr("farms.shp", geo_import.SHAPEFILE_MAGIC + b"\0" * 96)
-        zipped.writestr("farms.xml", _foreign_document(_sentinel(tmp_path)))
+        for file in folder.iterdir():
+            zipped.write(file, file.name)
+        zipped.writestr("farms.shp.xml", "<metadata/>")
+        zipped.writestr("readme.txt", "notes")
+        zipped.writestr(".DS_Store", b"\x00\x01")
+        zipped.writestr("__MACOSX/._farms.shp", b"\x00")
 
     response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 200
+    [feature] = response.json()["features"]
+    assert feature["properties"]["Name"] == "F-1"
+
+
+def test_kmz_with_non_kml_members_is_read(tmp_path):
+    content = _write(
+        _frame([{"Name": "F-1", "geometry": POLYGON}]), tmp_path / "farms.kmz", "LIBKML"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as source:
+        with zipfile.ZipFile(buffer, "w") as zipped:
+            for info in source.infolist():
+                zipped.writestr(info.filename, source.read(info))
+            zipped.writestr("files/icon.png", b"\x89PNG\r\n\x1a\n")
+
+    response = _upload("farms.kmz", buffer.getvalue())
+
+    assert response.status_code == 200
+    [feature] = response.json()["features"]
+    assert feature["properties"]["Name"] == "F-1"
+
+
+def test_shapefile_zip_with_a_foreign_shp_and_extra_member_is_malformed(tmp_path):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("farms.shp", _foreign_document(_sentinel(tmp_path)))
+        zipped.writestr("farms.xml", "<metadata/>")
+
+    response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+def test_kmz_without_a_kml_is_malformed():
+    response = _upload("farms.kmz", _zip_with(b"\x89PNG", "icon.png"))
 
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "malformed_file"
