@@ -191,6 +191,12 @@ def _check_kml(content: bytes) -> None:
         raise _malformed("kml")
 
 
+def _is_member_of_kind(name: str, key: str) -> bool:
+    """Whether a zip member counts as a `.shp` or `.kml`. The one rule for choosing
+    the members to check and the members to read, so none is read unchecked."""
+    return name.lower().endswith(key) and not name.startswith("__MACOSX/")
+
+
 def _check_zip_members(content: bytes, file_format: FileFormat) -> None:
     """Check the geographic members of a zip by their contents. Other members
     (sidecars, icons, unrelated files) are tolerated: they are never read as a
@@ -203,9 +209,7 @@ def _check_zip_members(content: bytes, file_format: FileFormat) -> None:
             members = [
                 info
                 for info in infos
-                if not info.is_dir()
-                and not info.filename.startswith("__MACOSX/")
-                and Path(info.filename).suffix.lower() == key
+                if not info.is_dir() and _is_member_of_kind(info.filename, key)
             ]
             if not members and file_format == "shapefile":
                 return  # the reading below answers no_shapefile
@@ -239,9 +243,7 @@ def _layers(path: Path, file_format: str) -> list[_Layer]:
     if file_format == "shapefile":
         members = _zip_members(path)
         shapefiles = [
-            member
-            for member in members
-            if member.lower().endswith(".shp") and not member.startswith("__MACOSX/")
+            member for member in members if _is_member_of_kind(member, ".shp")
         ]
         if not shapefiles:
             raise GeoImportError("no_shapefile", "The zip file has no Shapefile (.shp)")
@@ -292,7 +294,7 @@ def _kml_placemark_ids(path: Path, file_format: str) -> set[str]:
                 documents = [
                     archive.read(name)
                     for name in archive.namelist()
-                    if name.lower().endswith(".kml")
+                    if _is_member_of_kind(name, ".kml")
                 ]
         else:
             documents = [path.read_bytes()]

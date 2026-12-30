@@ -596,3 +596,46 @@ def test_unneeded_drivers_are_not_available():
     assert not set(gdal.VECTOR_DRIVERS_OFF) & set(vector_drivers)
     assert not set(gdal.RASTER_DRIVERS_OFF) & set(raster_drivers)
     assert "GTiff" in raster_drivers
+
+
+@pytest.mark.parametrize("member", [".shp", "d/.shp", "D/.SHP"])
+def test_shapefile_zip_with_a_dot_named_foreign_shp_is_malformed(tmp_path, member):
+    response = _upload(
+        "farms.zip", _zip_with(_foreign_document(_sentinel(tmp_path)), member)
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+@pytest.mark.parametrize("member", [".kml", "d/.kml"])
+def test_kmz_with_a_dot_named_foreign_kml_is_malformed(tmp_path, member):
+    response = _upload(
+        "farms.kmz", _zip_with(_foreign_document(_sentinel(tmp_path)), member)
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+def test_shapefile_zip_with_a_valid_shp_and_a_hidden_foreign_one_is_malformed(
+    tmp_path,
+):
+    folder = tmp_path / "shp"
+    folder.mkdir()
+    _frame([{"Name": "F-1", "geometry": POLYGON}]).to_file(
+        folder / "farms.shp", engine="pyogrio"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        for file in folder.iterdir():
+            zipped.write(file, file.name)
+        zipped.writestr("d/.shp", _foreign_document(_sentinel(tmp_path)))
+
+    response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text

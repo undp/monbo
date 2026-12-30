@@ -90,7 +90,9 @@ geospatial reader (GDAL).
   hold at least one `.kml` and every `.kml` SHALL have a `kml` root element; a Shapefile
   zip's `.shp` members SHALL start with the Shapefile file code. Other members (sidecars
   such as `.shp.xml`, icons, overlays, unrelated files) SHALL be tolerated and never read
-  as a dataset; `__MACOSX/` entries and directories are ignored.
+  as a dataset; `__MACOSX/` entries and directories are ignored. A member counts as a
+  `.shp` or `.kml` by the same rule whether it is being checked or read, whatever its
+  base name (a member named just `.shp` included), so none is read without being checked.
 - A file that does not match its declared format SHALL be answered with the error code
   `malformed_file`, a message and parameters, in the same shape as the other
   whole-file problems (400).
