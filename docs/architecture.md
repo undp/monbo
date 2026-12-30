@@ -425,16 +425,18 @@ refusal, in the shape of the geo import's `ImportIssue` and the field admin's
 farm, and is the fallback for logs and other clients), and `params` carries what the
 user needs to fix it (`ParseRefusal` in `app/models/farms.py`, built by `refuse` in
 `app/utils/refusals.py`; the route declares the 400 as `ParseRefusalResponse`). The
-route stops at the first problem of the batch: the locale and the IDs first, then
-each farm in order (coordinates, area, country, fields, dates, quantity, documents),
-then the polygons.
+route stops at the first problem of the batch: the locale, the number of farms and the
+IDs first, then each farm in order (coordinates, area, country, fields, dates,
+quantity, documents), then the polygons and their size limits (see
+[The limits of a public request](#the-limits-of-a-public-request)).
 An echoed value is cut to 40 characters.
 
 | `code` | Refused when | `params` |
 |---|---|---|
 | `invalid_locale` | `locale` is not `es` or `en` | `locale` |
 | `duplicate_ids` | two farms share an ID | `ids` (joined with ", ") |
-| `too_many_farms_without_id` | more than 10,000 farms need a generated ID | `max` |
+| `too_many_farms` | more than 5,000 farms in one request, checked before anything else | `max` |
+| `too_many_farms_without_id` | more than 10,000 farms need a generated ID (no longer reachable: `too_many_farms` refuses first; kept so the contract doesn't change) | `max` |
 | `invalid_production_date` / `invalid_production_date_end` | the date isn't `yyyy-mm-dd` or `dd/mm/yyyy`, or names no real day | `farmId`, `value` |
 | `production_end_before_start` | the end date is before the start date | `farmId`, `start`, `end` (ISO days) |
 | `invalid_production_quantity` / `invalid_area` | a text number not in the locale's format | `farmId`, `value` |
@@ -452,6 +454,9 @@ An echoed value is cut to 40 characters.
 | `unknown_attribute` | a key that no report of the country has or had as a custom field (another report's key, live or deleted, is dropped instead) | `farmId`, `key` |
 | `unknown_report` | the farm's country has no published, valid report type with the requested `report` id (unknown, unpublished, deleted or rejected) | `farmId`, `report`, `country` |
 | `polygon_generation_error` | the farm's polygon or circle could not be built | `farmId` |
+| `too_many_vertices` | the farm has more than 50,000 vertices, summed over every ring, hole and part | `farmId`, `maxVertices` |
+| `extent_over_limit` | a polygon farm's bounding box is longer than 50 km on either side | `farmId`, `maxKm` |
+| `area_over_limit` | the farm's area is over 10,000 ha (a polygon's geodesic area, a point's declared area) | `farmId`, `maxHa` |
 
 ```json
 {"detail": {"code": "invalid_area",
@@ -526,7 +531,9 @@ upload changes.
   WKT (Point, Polygon with holes, or MultiPolygon).
 
 Problems come back as `snake_case` codes, which the web translates. The upload is
-limited to 20 MB, or 200 MB uncompressed. In a KML, the placemark's XML `id` (an
+limited to 20 MB, or 200 MB uncompressed. A request body over 21 MB (the file plus
+room for the multipart envelope) is refused with the same `file_too_large` before the
+file is read (see [The limits of a public request](#the-limits-of-a-public-request)). In a KML, the placemark's XML `id` (an
 exporting tool's id like `fincas.1`) is dropped, so the farm's ID is its
 ExtendedData `id` or, failing that, its name.
 
@@ -535,6 +542,101 @@ virtual file systems it does not need are not registered, once at process start
 (`app/config/gdal.py`, imported from `app/__init__.py` before pyogrio, geopandas or
 rasterio), so the restriction also covers the raster upload in
 `app/modules/admin/ingestion.py`.
+
+## The limits of a public request
+
+The public routes have no authentication, so each request is bounded. The limits are
+safety bounds on the work of one request, not product rules: they sit far above any
+real farm, and the regression, numeric-baseline and EUDR acceptance farms are all well
+within them, with unchanged results. Inside the limits, every validation, ratio and
+image is exactly what it was before December 2026, when they were added.
+
+| Limit | Value | Where it is refused |
+|---|---|---|
+| Farms per request | 5,000 | `/farms/parse`, `/polygons_validation/validate`, `/layer_analysis/analyze` |
+| Area of one farm | 10,000 ha | the same three, and `/layer_analysis/generate-image` |
+| Vertices of one farm | 50,000 | the same four |
+| Extent of one farm | 50 km on either side of its bounding box | the same four, polygons only |
+| JSON request body | 32 MB | `/farms/parse`, `/polygons_validation/validate`, `/layer_analysis/analyze`, `/layer_analysis/generate-image` |
+| Imported geo file | 20 MB (21 MB of request body) | `/farms/import` |
+| Usage event body | 2 KB | `/events` (see "Usage events" in `docs/maps.md`) |
+
+The values live in `RequestLimits` (`app/config/constants.py`), and the farm checks in
+`app/utils/farm_limits.py`, so every route applies the same rule. Changing a limit is
+changing one constant (and its statement in the specs and in this table): the web's
+texts read the limit from the refusal's `params`, so they need no change.
+
+**How a farm is measured.**
+
+- **Vertices** are the positions of every exterior ring, hole and part of the farm. A
+  point counts as one.
+- **Area** is a polygon's geodesic area, the one `/farms/parse` returns, and a point's
+  declared area (the area of its circle). A polygon that is invalid (area −1) or empty
+  (area 0) is never refused by area: it keeps its own outcome.
+- **Extent** is the longer side of the polygon's bounding box, in meters on the
+  ellipsoid: the width along the parallel of the box nearest the equator (where the box
+  is widest), the height along a meridian. A box more than 180 degrees wide, or one with
+  a latitude outside ±90, counts as over the limit. The extent bounds what the farm
+  encloses, not only what it covers, so a MultiPolygon of two 1 ha squares 80 km apart
+  is refused, while a strip 40 km long and 0.5 km wide is accepted. A point is not
+  checked by extent: its area bounds its radius.
+- The checks run in that order: vertices, extent, then area. The first one broken is
+  the one reported.
+
+**`/farms/parse`** refuses with coded refusals, like the rest of its 400s (see "When
+`/farms/parse` refuses" above): `too_many_farms` (`max`) before any farm is validated
+or given an ID, and then, per farm, `too_many_vertices` (`farmId`, `maxVertices`),
+`extent_over_limit` (`farmId`, `maxKm`) and `area_over_limit` (`farmId`, `maxHa`),
+once the farm's geometry has been built. The usage event of the upload is recorded as
+`invalid_input`.
+
+**The other routes are a second barrier**, for a caller that sends farms straight to
+them without going through `/farms/parse`. Farms the parse accepted are within the
+limits, so the web doesn't meet it in its flow.
+
+- `/polygons_validation/validate` and `/layer_analysis/analyze` answer FastAPI's 422
+  to more than 5,000 farms, before any work (the OpenAPI schema states the bound as
+  `maxItems`).
+- Both answer 400, with a plain-text `detail` naming the farm and the limit, to a
+  polygon farm over the vertex, extent or area limit, before any validation runs or
+  any raster is opened. A farm whose geometry can't be built doesn't fail the
+  request: it keeps its per-farm outcome (`value: null` in the analysis).
+- `/layer_analysis/analyze` also refuses a point whose radius is over 5,641.9 m, the
+  radius `/farms/parse` gives a point of exactly 10,000 ha, rounded the same way. A
+  point is compared by its radius, without building its circle, so a point the parse
+  accepted is never refused here.
+- `/polygons_validation/validate` keeps its own handling of points: a point over 4 ha
+  is the `point_area_over_limit` finding, and the request succeeds (see
+  [polygon_area_calculation.md](polygon_area_calculation.md#points-over-4-ha)).
+- `/layer_analysis/generate-image` answers 400 to a polygon feature over the vertex,
+  extent or area limit, before drawing. A point keeps its `pointRadiusMeters` bound
+  (see "4. Report images" below).
+
+**Request bodies.** The usage middleware (`BODY_CAPS` in
+`app/modules/usage/tracking.py`) answers 413 to a POST body over its route's cap,
+before the route parses it: at once when `Content-Length` is over the cap, and as soon
+as a body sent without `Content-Length` goes over it while being read. The JSON routes
+answer `{"detail": "Body over <cap> bytes"}`. `/farms/import` answers the
+`file_too_large` issue (`maxMb` 20), the same body the route answers for a file over
+20 MB, so the web shows the same text. The cap runs inside the usage tracking, so a
+refused upload, validation or analysis is still recorded, as `invalid_input`.
+
+**What the user sees.** The upload pages show the four parse refusals in the page's
+language, naming the farm by the ID the user wrote:
+
+| `code` | Spanish | English |
+|---|---|---|
+| `too_many_farms` | «Puedes subir hasta 5.000 parcelas a la vez. Sube las parcelas en partes.» | "You can upload up to 5,000 farms at a time. Upload the farms in parts." |
+| `area_over_limit` | «La parcela F08 supera el máximo de 10.000 ha.» | "Farm F08 is over the 10,000 ha limit." |
+| `too_many_vertices` | «El polígono de la parcela F08 tiene más de 50.000 vértices.» | "The polygon of farm F08 has more than 50,000 vertices." |
+| `extent_over_limit` | «La parcela F08 se extiende más de 50 km de lado a lado.» | "Farm F08 spans more than 50 km across." |
+
+The limits are written with their thousands grouped as the page's language writes
+them, through i18next's formatter (`{{maxHa, number(useGrouping: always)}}` in
+`common:parseRefusals`). `useGrouping: always` is needed because plain `es` doesn't
+group a four-digit number ("5000"). An imported file over 20 MB reads «El archivo pesa
+más de 20 MB». A 413 on the JSON routes, and a 400 of the second barrier, are not
+coded refusals: the page shows its generic error.
 
 ## A farm's geometry
 
@@ -849,7 +951,9 @@ the report embeds as is.
 - **A point is drawn as the circle that was analysed.** The web sends the farm's
   `polygon.details.radius` as `pointRadiusMeters` (more than 0 and at most 10,000 m,
   a bound on the raster window a public request can ask for). A point without it is
-  a 400, a value out of range a 422; a polygon ignores it.
+  a 400, a value out of range a 422; a polygon ignores it. A polygon over the vertex,
+  extent or area limit is a 400 (see
+  [The limits of a public request](#the-limits-of-a-public-request)).
 - **Drawn like the tiles.** The loss comes from `render_loss_mask` on the image's
   own 640×420 grid, with the same overview rule: a farm more than about 10 km across
   (zoom 11 or lower for a 30 m layer) is drawn from an overview, so its painted share is

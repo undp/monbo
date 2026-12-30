@@ -9,7 +9,7 @@ import pycountry
 from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry import Point as ShapelyPoint
 
-from app.config.constants import FarmDefaults
+from app.config.constants import FarmDefaults, RequestLimits
 from app.models.farms import (
     Document,
     InputFarmData,
@@ -345,6 +345,7 @@ def parse_farms_validation(
     Raises:
         HTTPException: A coded refusal (400, see `ParseRefusal`) if validation fails
         for any of the following:
+            - More farms than one request may carry
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
               (only when the country's field is enabled and the farm has one)
@@ -357,6 +358,13 @@ def parse_farms_validation(
             - A field the farm's country made required that is empty, an unknown or
               too many `attributes`, or a custom value of the wrong type or too long
     """
+    if len(body) > RequestLimits.MAX_FARMS_PER_REQUEST:
+        raise refuse(
+            "too_many_farms",
+            f"A request takes at most {RequestLimits.MAX_FARMS_PER_REQUEST} farms",
+            max=RequestLimits.MAX_FARMS_PER_REQUEST,
+        )
+
     validate_unique_ids(body)
 
     # Ensure all farms have appropriate IDs

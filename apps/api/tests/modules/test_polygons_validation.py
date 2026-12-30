@@ -1106,3 +1106,59 @@ def test_empty_wkt_row_parses_and_validates_as_empty_polygon(wkt):
         json=[empty, _farm("good", _box(0, 0, 1, 1))],
     )
     _assert_empty_polygon_reported(response)
+
+
+# --- /validate: the limits of one request ---------------------------------------
+
+
+def test_validate_refuses_more_farms_than_a_request_may_carry():
+    farms = [_farm(f"F{i}", _box(2 * i, 0, 2 * i + 1, 1)) for i in range(5_001)]
+
+    response = client.post("/polygons_validation/validate", json=farms)
+
+    assert response.status_code == 422
+
+
+def test_validate_refuses_an_oversized_polygon():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_farm("huge", _box(-105, -105, 105, 105))],
+    )
+
+    assert response.status_code == 400
+
+
+def test_validate_refuses_a_farm_of_two_parts_far_apart():
+    near = _box(0, 0, 1, 1)
+    far = [(0.72 + x, y) for x, y in near]
+
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_multi_farm("far", (near, ()), (far, ()))],
+    )
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+
+
+def test_validate_refuses_a_polygon_with_too_many_vertices():
+    count = 50_001
+    ring = [
+        (
+            0.002 * math.cos(2 * math.pi * i / count),
+            0.002 * math.sin(2 * math.pi * i / count),
+        )
+        for i in range(count)
+    ]
+
+    response = client.post("/polygons_validation/validate", json=[_farm("dense", ring)])
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+
+
+def test_validate_still_reports_a_huge_point_instead_of_refusing_it():
+    statuses, inconsistencies = _validate(_point("huge", 20_000))
+
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+    assert statuses == {"huge": "NOT_VALID"}

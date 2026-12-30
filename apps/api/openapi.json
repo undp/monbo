@@ -586,6 +586,7 @@
             "items": {
               "$ref": "#/components/schemas/FarmPolygonDetailData"
             },
+            "maxItems": 5000,
             "title": "Farms",
             "type": "array"
           },
@@ -3362,7 +3363,11 @@
               "too_many_attributes",
               "unknown_attribute",
               "unknown_report",
-              "polygon_generation_error"
+              "polygon_generation_error",
+              "too_many_farms",
+              "area_over_limit",
+              "too_many_vertices",
+              "extent_over_limit"
             ],
             "title": "Code",
             "type": "string"
@@ -6813,6 +6818,7 @@
                 "items": {
                   "$ref": "#/components/schemas/FarmToValidate"
                 },
+                "maxItems": 5000,
                 "title": "Body",
                 "type": "array"
               }

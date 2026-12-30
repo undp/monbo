@@ -1,4 +1,5 @@
 import asyncio
+import math
 import shutil
 import time
 from io import BytesIO
@@ -769,7 +770,7 @@ def test_analyze_a_part_outside_the_raster(maps_root):
             _multi_polygon_farm(
                 "half-outside",
                 (_square(-8, -8, -2, -2), []),
-                (_square(1000, 1000, 1006, 1006), []),
+                (_square(200, 200, 206, 206), []),
             )
         ]
     )
@@ -921,3 +922,230 @@ def test_tiles_of_a_layer_without_raster_filename_are_not_found(country_root):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Map raster not found"}
+
+
+# --- the limits of one request ---------------------------------------------------
+
+
+def _square_around_origin(half_side):
+    return [
+        (-half_side, -half_side),
+        (-half_side, half_side),
+        (half_side, half_side),
+        (half_side, -half_side),
+    ]
+
+
+# About 54,000 ha: over the area limit of a farm
+HUGE_SQUARE = _square_around_origin(0.105)
+PARSED_POINT_RADIUS = get_point_area_and_radius(10_000)[1]
+
+
+def _small_farms(count):
+    return [_polygon_farm(f"F{i}", SQUARE_ON_LOSS) for i in range(count)]
+
+
+def test_analyze_refuses_more_farms_than_a_request_may_carry():
+    response = client.post(
+        "/layer_analysis/analyze", json={"maps": [0], "farms": _small_farms(5_001)}
+    )
+
+    assert response.status_code == 422
+
+
+def test_analyze_refuses_an_oversized_polygon_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("huge", HUGE_SQUARE)]},
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
+def test_analyze_refuses_a_latitude_out_of_range_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+    tall = [(0, 0), (0, 200), (0.05, 200), (0.05, 0)]
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("tall", tall)]},
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
+def test_analyze_refuses_an_oversized_point_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+    point = {
+        "id": "wide",
+        "type": "point",
+        "details": {"center": {"lng": 0, "lat": 0}, "radius": 6_000},
+    }
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze", json={"maps": [0], "farms": [point]}
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
+def test_analyze_accepts_a_point_of_exactly_the_area_limit(maps_root):
+    _write_loss_layer(maps_root)
+    point = {
+        "id": "edge",
+        "type": "point",
+        "details": {"center": {"lng": 0, "lat": 0}, "radius": PARSED_POINT_RADIUS},
+    }
+
+    response = client.post(
+        "/layer_analysis/analyze", json={"maps": [0], "farms": [point]}
+    )
+
+    assert response.status_code == 200
+
+
+def test_analyze_keeps_null_for_a_farm_whose_geometry_cant_be_built(maps_root):
+    _write_loss_layer(maps_root)
+
+    results = _analyze(
+        [
+            _polygon_farm("single", [(-0.005, -0.005)]),
+            _polygon_farm("good", SQUARE_ON_LOSS),
+        ]
+    )
+
+    assert results == {"single": None, "good": 1.0}
+
+
+def test_generate_image_refuses_an_oversized_polygon(image_generate):
+    feature = {
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[*HUGE_SQUARE, HUGE_SQUARE[0]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    image_generate.assert_not_called()
+
+
+def _circle_ring(vertices, radius=0.002, center=(-0.005, -0.005)):
+    """A closed ring of `vertices` positions in all (the last closes the ring)."""
+    count = vertices - 1
+    ring = [
+        (
+            center[0] + radius * math.cos(2 * math.pi * i / count),
+            center[1] + radius * math.sin(2 * math.pi * i / count),
+        )
+        for i in range(count)
+    ]
+    return [*ring, ring[0]]
+
+
+def _two_far_squares():
+    """Two squares of about 1 ha, 80 km apart: a small area over a wide extent."""
+    near = [(0, 0), (0, 0.0009), (0.0009, 0.0009), (0.0009, 0)]
+    far = [(0.72, 0), (0.72, 0.0009), (0.7209, 0.0009), (0.7209, 0)]
+    return near, far
+
+
+def test_analyze_refuses_a_farm_of_two_parts_far_apart_without_opening_a_raster(
+    maps_root,
+):
+    _write_loss_layer(maps_root)
+    near, far = _two_far_squares()
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={
+                "maps": [0],
+                "farms": [_multi_polygon_farm("far", (near, ()), (far, ()))],
+            },
+        )
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+    raster_open.assert_not_called()
+
+
+def test_analyze_accepts_a_long_thin_polygon_within_the_extent(maps_root):
+    _write_loss_layer(maps_root)
+    strip = [(0, 0), (0, 0.0045), (0.36, 0.0045), (0.36, 0)]
+
+    response = client.post(
+        "/layer_analysis/analyze",
+        json={"maps": [0], "farms": [_polygon_farm("strip", strip)]},
+    )
+
+    assert response.status_code == 200
+
+
+def test_analyze_refuses_a_polygon_with_too_many_vertices_without_opening_a_raster(
+    maps_root,
+):
+    _write_loss_layer(maps_root)
+    dense = _circle_ring(50_001)
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("dense", dense)]},
+        )
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+    raster_open.assert_not_called()
+
+
+def test_generate_image_refuses_a_farm_of_two_parts_far_apart(image_generate):
+    near, far = _two_far_squares()
+    feature = {
+        "geometry": {
+            "type": "MultiPolygon",
+            "coordinates": [[[*near, near[0]]], [[*far, far[0]]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+    image_generate.assert_not_called()
+
+
+def test_generate_image_refuses_a_polygon_with_too_many_vertices(image_generate):
+    feature = {"geometry": {"type": "Polygon", "coordinates": [_circle_ring(50_001)]}}
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+    image_generate.assert_not_called()
+
+
+def test_generate_image_refuses_a_multipolygon_over_the_area_limit(image_generate):
+    first = [(0, 0), (0, 0.08), (0.08, 0.08), (0.08, 0)]
+    second = [(0.081, 0), (0.081, 0.08), (0.161, 0.08), (0.161, 0)]
+    feature = {
+        "geometry": {
+            "type": "MultiPolygon",
+            "coordinates": [[[*first, first[0]]], [[*second, second[0]]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "ha" in response.json()["detail"]
+    image_generate.assert_not_called()

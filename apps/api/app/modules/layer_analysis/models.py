@@ -1,5 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.config.constants import RequestLimits
 from app.models.farms import FarmPolygonDetailData
 from app.models.maps import CountryCode
 
@@ -9,7 +10,9 @@ class AnalyzeBody(BaseModel):
     # with the per-country layout; optional with the flat one (global ids).
     country: CountryCode | None = None
     maps: list[int]
-    farms: list[FarmPolygonDetailData]
+    farms: list[FarmPolygonDetailData] = Field(
+        max_length=RequestLimits.MAX_FARMS_PER_REQUEST
+    )
 
 
 class FarmLayerResult(BaseModel):
