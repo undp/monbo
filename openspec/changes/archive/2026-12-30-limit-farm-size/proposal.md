@@ -1,8 +1,7 @@
 ## Why
 
-The public API runs as a single replica of 1 CPU and 2 GiB
-(`infra/terraform/apps/api.tf:74-75`, `infra/terraform/apps/variables.tf:43`), and its
-farm routes put no upper bound on how much work one request asks for:
+The public API runs as a single replica, and its farm routes put no upper bound on how
+much work one request asks for:
 
 - `POST /farms/parse` takes any number of farms (`app/modules/farms/validations.py:360`
   starts validating with no count check) of any size.
@@ -14,10 +13,9 @@ farm routes put no upper bound on how much work one request asks for:
 - `POST /layer_analysis/generate-image` bounds a point's radius
   (`app/modules/layer_analysis/router.py:187`), but not a polygon's area or vertices.
 
-The cost of the analysis grows with a farm's area: measured locally on the 30 m GFW
-raster, a 4,000,000 ha square farm takes about 700 MB and 5 s, while the real farms of
-the EUDR acceptance and regression suites are at most 54 ha. One oversized request can
-take most of the replica's memory, and the app is down for everyone while it runs.
+The cost of the analysis grows with a farm's area, while the real farms of the EUDR
+acceptance and regression suites are at most 54 ha. The limits bound the work of one
+request on the single replica.
 
 ## What Changes
 
@@ -43,8 +41,6 @@ take most of the replica's memory, and the app is down for everyone while it run
 - The web copy for the new refusals: the next change, `parse-limit-refusal-copy`.
 - The request body-size cap: the change after it, `cap-public-request-bodies`.
 - Rate limiting or a WAF at the edge. These limits bound one request, not many.
-- The overlap check's worst case (thousands of farms stacked on one spot) and the
-  Google Maps key quota: noted, separate decisions.
 - Any change to the ratio, the thresholds or the numeric baseline. The limits sit far
   above the real farms; regenerating a baseline to pass would be a bug.
 

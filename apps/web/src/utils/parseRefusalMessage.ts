@@ -12,6 +12,7 @@ export const PARSE_REFUSAL_CODES = {
   too_many_farms: true,
   area_over_limit: true,
   too_many_vertices: true,
+  extent_over_limit: true,
   invalid_production_date: true,
   invalid_production_date_end: true,
   production_end_before_start: true,

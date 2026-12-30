@@ -19,7 +19,11 @@ from app.models.farms import (
     PreProcessedFarmData,
 )
 from app.models.polygons import Coordinates, PointDetails, PolygonDetails
-from app.utils.farm_limits import farm_limit_violation, geometry_vertices
+from app.utils.farm_limits import (
+    farm_limit_violation,
+    geometry_extent_m,
+    geometry_vertices,
+)
 from app.utils.polygons import (
     FarmGeometry,
     farm_center,
@@ -293,6 +297,11 @@ def parse_base_information(farm: PreProcessedFarmData) -> FarmData:
         farm.id,
         area_m2=summary.area,
         vertices=geometry_vertices(geometry),
+        extent_m=(
+            None
+            if isinstance(geometry, ShapelyPoint) or geometry.is_empty
+            else geometry_extent_m(geometry)
+        ),
     )
     if violation is not None:
         raise refuse(violation.code, violation.message, **violation.params)

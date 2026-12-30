@@ -46,6 +46,7 @@ BODY_CAPS: dict[str, int] = {
     "/farms/parse": RequestLimits.MAX_JSON_BODY_BYTES,
     "/layer_analysis/analyze": RequestLimits.MAX_JSON_BODY_BYTES,
     "/polygons_validation/validate": RequestLimits.MAX_JSON_BODY_BYTES,
+    "/layer_analysis/generate-image": RequestLimits.MAX_JSON_BODY_BYTES,
     IMPORT_PATH: MAX_IMPORT_BODY_BYTES,
 }
 

@@ -36,7 +36,7 @@ def _chunks(body: bytes, size: int = 100):
 def test_oversized_parse_is_refused_and_counted(client, usage_dir, monkeypatch):
     _cap(monkeypatch, "/farms/parse")
 
-    with patch("app.modules.farms.router.parse_farms") as route:
+    with patch("app.modules.farms.router.parse_farms_validation") as route:
         response = client.post("/farms/parse", content=OVER_CAP, headers=JSON_HEADERS)
 
     assert response.status_code == 413
@@ -55,6 +55,21 @@ def test_oversized_chunked_analyze_is_refused(client, monkeypatch):
 
     assert response.status_code == 413
     assert response.json() == {"detail": f"Body over {SMALL_CAP} bytes"}
+
+
+def test_oversized_generate_image_is_refused_without_reading_the_map(
+    client, usage_dir, monkeypatch
+):
+    path = "/layer_analysis/generate-image"
+    _cap(monkeypatch, path)
+
+    with patch("app.modules.layer_analysis.router.get_map_by_id") as get_map:
+        response = client.post(path, content=OVER_CAP, headers=JSON_HEADERS)
+
+    assert response.status_code == 413
+    assert response.json() == {"detail": f"Body over {SMALL_CAP} bytes"}
+    get_map.assert_not_called()
+    assert recorded(usage_dir) == []
 
 
 def test_oversized_validate_is_refused(client, monkeypatch):
@@ -81,6 +96,30 @@ def test_oversized_import_is_refused_without_reading_the_file(client, monkeypatc
     detail = response.json()["detail"]
     assert detail["code"] == "file_too_large"
     assert detail["params"] == {"maxMb": 20}
+    importer.assert_not_called()
+
+
+def test_oversized_chunked_import_is_refused_without_reading_the_file(
+    client, monkeypatch
+):
+    _cap(monkeypatch, tracking.IMPORT_PATH)
+    boundary = "monbo-boundary"
+    head = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="farms.geojson"\r\n'
+        "Content-Type: application/geo+json\r\n\r\n"
+    ).encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+
+    with patch.object(geo_import, "import_geo_file") as importer:
+        response = client.post(
+            "/farms/import",
+            content=_chunks(head + b"x" * (2 * SMALL_CAP) + tail),
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+
+    assert response.status_code == 413
+    assert response.json()["detail"]["code"] == "file_too_large"
     importer.assert_not_called()
 
 

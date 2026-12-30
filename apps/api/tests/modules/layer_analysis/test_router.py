@@ -1,4 +1,5 @@
 import asyncio
+import math
 import shutil
 import time
 from io import BytesIO
@@ -769,7 +770,7 @@ def test_analyze_a_part_outside_the_raster(maps_root):
             _multi_polygon_farm(
                 "half-outside",
                 (_square(-8, -8, -2, -2), []),
-                (_square(1000, 1000, 1006, 1006), []),
+                (_square(200, 200, 206, 206), []),
             )
         ]
     )
@@ -1021,4 +1022,116 @@ def test_generate_image_refuses_an_oversized_polygon(image_generate):
     response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
 
     assert response.status_code == 400
+    image_generate.assert_not_called()
+
+
+def _circle_ring(vertices, radius=0.002, center=(-0.005, -0.005)):
+    """A closed ring of `vertices` positions in all (the last closes the ring)."""
+    count = vertices - 1
+    ring = [
+        (
+            center[0] + radius * math.cos(2 * math.pi * i / count),
+            center[1] + radius * math.sin(2 * math.pi * i / count),
+        )
+        for i in range(count)
+    ]
+    return [*ring, ring[0]]
+
+
+def _two_far_squares():
+    """Two squares of about 1 ha, 80 km apart: a small area over a wide extent."""
+    near = [(0, 0), (0, 0.0009), (0.0009, 0.0009), (0.0009, 0)]
+    far = [(0.72, 0), (0.72, 0.0009), (0.7209, 0.0009), (0.7209, 0)]
+    return near, far
+
+
+def test_analyze_refuses_a_farm_of_two_parts_far_apart_without_opening_a_raster(
+    maps_root,
+):
+    _write_loss_layer(maps_root)
+    near, far = _two_far_squares()
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={
+                "maps": [0],
+                "farms": [_multi_polygon_farm("far", (near, ()), (far, ()))],
+            },
+        )
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+    raster_open.assert_not_called()
+
+
+def test_analyze_accepts_a_long_thin_polygon_within_the_extent(maps_root):
+    _write_loss_layer(maps_root)
+    strip = [(0, 0), (0, 0.0045), (0.36, 0.0045), (0.36, 0)]
+
+    response = client.post(
+        "/layer_analysis/analyze",
+        json={"maps": [0], "farms": [_polygon_farm("strip", strip)]},
+    )
+
+    assert response.status_code == 200
+
+
+def test_analyze_refuses_a_polygon_with_too_many_vertices_without_opening_a_raster(
+    maps_root,
+):
+    _write_loss_layer(maps_root)
+    dense = _circle_ring(50_001)
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("dense", dense)]},
+        )
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+    raster_open.assert_not_called()
+
+
+def test_generate_image_refuses_a_farm_of_two_parts_far_apart(image_generate):
+    near, far = _two_far_squares()
+    feature = {
+        "geometry": {
+            "type": "MultiPolygon",
+            "coordinates": [[[*near, near[0]]], [[*far, far[0]]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+    image_generate.assert_not_called()
+
+
+def test_generate_image_refuses_a_polygon_with_too_many_vertices(image_generate):
+    feature = {"geometry": {"type": "Polygon", "coordinates": [_circle_ring(50_001)]}}
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+    image_generate.assert_not_called()
+
+
+def test_generate_image_refuses_a_multipolygon_over_the_area_limit(image_generate):
+    first = [(0, 0), (0, 0.08), (0.08, 0.08), (0.08, 0)]
+    second = [(0.081, 0), (0.081, 0.08), (0.161, 0.08), (0.161, 0)]
+    feature = {
+        "geometry": {
+            "type": "MultiPolygon",
+            "coordinates": [[[*first, first[0]]], [[*second, second[0]]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    assert "ha" in response.json()["detail"]
     image_generate.assert_not_called()

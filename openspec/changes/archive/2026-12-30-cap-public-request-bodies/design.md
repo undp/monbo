@@ -23,7 +23,7 @@ can't import `app.modules.farms` at module load without an import cycle.
 Add to `RequestLimits` (`app/config/constants.py`, created by `limit-farm-size`):
 
 ```python
-    # About 5,000 farms of ~100 vertices; parsing takes 6-10x the body in memory.
+    # About 5,000 farms of ~100 vertices.
     MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
     # Room for the multipart headers around a file at the import's own limit.
     IMPORT_MULTIPART_ALLOWANCE_BYTES = 1024 * 1024
@@ -69,8 +69,8 @@ inside a function. The coder picks one; the value must stay single-sourced.
   `_capped` already has and tests.
 - **Starlette's request size options.** Starlette caps multipart fields, not files or
   JSON bodies.
-- **64 MB or 16 MB.** Chosen with the user: 32 MB keeps the worst case near 300–550 MB
-  of the 2 GiB replica and admits a full 5,000-farm upload.
+- **64 MB or 16 MB.** Chosen with the user: 32 MB admits a full 5,000-farm upload and
+  bounds the work of one request on the single replica.
 
 ## API contract
 

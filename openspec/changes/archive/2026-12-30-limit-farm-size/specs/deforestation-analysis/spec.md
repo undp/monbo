@@ -4,8 +4,8 @@
 
 `POST /layer_analysis/analyze` SHALL bound the work one request can demand, with the
 limits of `POST /farms/parse` (see `farm-geometry`, "A parse request has an upper limit
-on farms, area and vertices"), so a caller that skips the parse still cannot make one
-request take most of the replica.
+on farms, area and vertices"), so a caller that skips the parse is held to the same
+bound on the work of one request.
 
 - A request with more than **5,000** farms SHALL be answered with 422 before any
   analysis, and the OpenAPI schema SHALL state the bound as `maxItems`.

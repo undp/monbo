@@ -9,8 +9,9 @@ The API SHALL answer 413 to a POST body over its route's cap, before the route p
 it: at once when `Content-Length` is over the cap, and as soon as a body sent without
 `Content-Length` goes over it while being read. The caps SHALL be:
 
-- `POST /farms/parse`, `POST /layer_analysis/analyze` and
-  `POST /polygons_validation/validate`: **32 MB**, with the body
+- `POST /farms/parse`, `POST /layer_analysis/analyze`,
+  `POST /layer_analysis/generate-image` and `POST /polygons_validation/validate`:
+  **32 MB**, with the body
   `{"detail": "Body over <cap> bytes"}`;
 - `POST /farms/import`: its 20 MB file limit plus 1 MB for the multipart envelope,
   with the same `file_too_large` issue (`maxMb`) the route answers for a file over
@@ -24,6 +25,11 @@ the outcome `invalid_input`.
 
 - **WHEN** a client posts a body over 32 MB to `/layer_analysis/analyze`
 - **THEN** the response is 413 and the body is not parsed
+
+#### Scenario: An oversized image request
+
+- **WHEN** a client posts a body over 32 MB to `/layer_analysis/generate-image`
+- **THEN** the response is 413 and the route does not run
 
 #### Scenario: An oversized body without Content-Length
 

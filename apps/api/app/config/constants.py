@@ -18,7 +18,8 @@ class RequestLimits:
     MAX_FARMS_PER_REQUEST = 5_000
     MAX_FARM_AREA_HECTARES = 10_000
     MAX_FARM_VERTICES = 50_000
-    # About 5,000 farms of ~100 vertices; parsing takes 6-10x the body in memory.
+    MAX_FARM_EXTENT_KM = 50
+    # About 5,000 farms of ~100 vertices.
     MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
     MAX_IMPORT_FILE_MB = 20
     # Room for the multipart headers around a file at the import's own limit.

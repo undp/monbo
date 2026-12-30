@@ -3,13 +3,12 @@
 The farm routes read the whole request body before anything checks its size. Only
 `POST /events` is capped, at 2 KB, by the usage middleware
 (`apps/api/app/modules/usage/tracking.py:35-36`, `:150-175`). `POST /farms/parse`,
-`/layer_analysis/analyze` and `/polygons_validation/validate` parse any JSON body, and
-measured locally, parsing a JSON farm list takes 6 to 10 times its size in memory (a
-28 MB body, about 330 MB). `POST /farms/import` refuses a file over 20 MB
+`/layer_analysis/analyze` and `/polygons_validation/validate` parse any JSON body.
+`POST /farms/import` refuses a file over 20 MB
 (`apps/api/app/modules/farms/geo_import.py:33-34`), but only after the whole multipart
-body has been received: a 120 MB upload to dev was taken in full before its 413. The
-Azure ingress does not cap the body either. The farm limits of `limit-farm-size` act
-after parsing, so the body size needs its own, earlier bound.
+body has been received. The farm limits of `limit-farm-size` act after parsing, so the
+body size needs its own, earlier bound on the work of one request on the single
+replica.
 
 ## What Changes
 
@@ -27,7 +26,7 @@ after parsing, so the body size needs its own, earlier bound.
 
 ## Non-goals
 
-- Edge rate limiting, or a cap at the Azure ingress.
+- Edge rate limiting, or a cap outside the API.
 - Declaring the 413 in the OpenAPI of the JSON routes: `/events` does not declare its
   413 either, so the contract does not change.
 - Any change to the farm limits (`limit-farm-size`) or to the web.

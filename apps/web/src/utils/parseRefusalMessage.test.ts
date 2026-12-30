@@ -31,6 +31,7 @@ const NUMERIC: Record<string, number> = {
   max: 7,
   maxHa: 9,
   maxVertices: 8,
+  maxKm: 6,
   count: 12,
 };
 
@@ -134,6 +135,18 @@ describe("parseRefusalMessage texts", () => {
         en,
       ),
     ).toBe("The polygon of farm F08 has more than 50,000 vertices.");
+    expect(
+      parseRefusalMessage(
+        refusal("extent_over_limit", { farmId: "F08", maxKm: 1000 }),
+        es,
+      ),
+    ).toBe("La parcela F08 se extiende más de 1.000 km de lado a lado.");
+    expect(
+      parseRefusalMessage(
+        refusal("extent_over_limit", { farmId: "F08", maxKm: 1000 }),
+        en,
+      ),
+    ).toBe("Farm F08 spans more than 1,000 km across.");
     expect(parseRefusalMessage(refusal("too_many_farms", { max: 5000 }), es)).toBe(
       "Puedes subir hasta 5.000 parcelas a la vez. Sube las parcelas en partes.",
     );

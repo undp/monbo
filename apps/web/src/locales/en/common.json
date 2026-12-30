@@ -96,6 +96,7 @@
     "too_many_farms": "You can upload up to {{max, number(useGrouping: always)}} farms at a time. Upload the farms in parts.",
     "area_over_limit": "Farm {{farmId}} is over the {{maxHa, number(useGrouping: always)}} ha limit.",
     "too_many_vertices": "The polygon of farm {{farmId}} has more than {{maxVertices, number(useGrouping: always)}} vertices.",
+    "extent_over_limit": "Farm {{farmId}} spans more than {{maxKm, number(useGrouping: always)}} km across.",
     "invalid_production_date": "Farm {{farmId}} has an invalid production date ({{value}}). Use dd/mm/yyyy or yyyy-mm-dd.",
     "invalid_production_date_end": "Farm {{farmId}} has an invalid production end date ({{value}}). Use dd/mm/yyyy or yyyy-mm-dd.",
     "production_end_before_start": "In farm {{farmId}}, the production end date ({{end}}) is before the start date ({{start}}).",

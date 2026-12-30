@@ -199,13 +199,14 @@ color SHALL NOT change which pixels are painted nor the ratio.
 
 `POST /layer_analysis/analyze` SHALL bound the work one request can demand, with the
 limits of `POST /farms/parse` (see `farm-geometry`, "A parse request has an upper limit
-on farms, area and vertices"), so a caller that skips the parse still cannot make one
-request take most of the replica.
+on farms, area and vertices"), plus its extent limit, so a caller that skips the parse
+is held to the same bound on the work of one request.
 
 - A request with more than **5,000** farms SHALL be answered with 422 before any
   analysis, and the OpenAPI schema SHALL state the bound as `maxItems`.
-- A farm with more than 50,000 vertices, a polygon whose geodesic area is over
-  10,000 ha, or a point whose radius is over the radius the parse gives a point of
+- A farm with more than 50,000 vertices, a polygon whose bounding box is longer than
+  50 km on either side (as `farm-geometry` measures it), a polygon whose geodesic
+  area is over 10,000 ha, or a point whose radius is over the radius the parse gives a point of
   10,000 ha (5,641.9 m), SHALL make the request fail with 400 before any raster is
   opened. A point SHALL be compared by its radius, without building its circle.
 - A farm whose geometry can't be built SHALL NOT fail the request: it keeps its
@@ -221,6 +222,18 @@ Within the limits, every ratio SHALL be exactly what it is today.
 #### Scenario: An oversized polygon sent straight to the analysis
 
 - **WHEN** a request sends a valid polygon farm of 50,000 ha to `/layer_analysis/analyze`
+- **THEN** the response is 400 and no raster is opened
+
+#### Scenario: A farm of two parts far apart sent straight to the analysis
+
+- **WHEN** a request sends a MultiPolygon farm of two squares of 1 ha, 80 km apart, to
+  `/layer_analysis/analyze`
+- **THEN** the response is 400 and no raster is opened
+
+#### Scenario: A polygon with too many vertices sent straight to the analysis
+
+- **WHEN** a request sends a polygon farm with 50,001 vertices to
+  `/layer_analysis/analyze`
 - **THEN** the response is 400 and no raster is opened
 
 #### Scenario: An oversized point sent straight to the analysis
@@ -241,11 +254,29 @@ Within the limits, every ratio SHALL be exactly what it is today.
 ### Requirement: The map image refuses an oversized polygon
 
 `POST /layer_analysis/generate-image` SHALL answer 400, before drawing, when the
-feature is a polygon with more than 50,000 vertices or a geodesic area over
-10,000 ha. A point keeps its existing radius bound.
+feature is a polygon with more than 50,000 vertices, a bounding box longer than 50 km
+on either side, or a geodesic area over 10,000 ha, checked in that order. A point keeps
+its existing radius bound.
 
 #### Scenario: An oversized polygon image
 
 - **WHEN** `/layer_analysis/generate-image` receives a polygon of 50,000 ha
+- **THEN** the response is 400 and no image is drawn
+
+#### Scenario: A MultiPolygon image over the area limit
+
+- **WHEN** `/layer_analysis/generate-image` receives a MultiPolygon whose parts are
+  each under 10,000 ha and together over it
+- **THEN** the response is 400 and no image is drawn
+
+#### Scenario: A polygon image with too many vertices
+
+- **WHEN** `/layer_analysis/generate-image` receives a polygon with 50,001 vertices
+- **THEN** the response is 400 and no image is drawn
+
+#### Scenario: A farm of two parts far apart in the image
+
+- **WHEN** `/layer_analysis/generate-image` receives a MultiPolygon of two squares of
+  1 ha, 80 km apart
 - **THEN** the response is 400 and no image is drawn
 

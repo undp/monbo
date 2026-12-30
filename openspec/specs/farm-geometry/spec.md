@@ -170,8 +170,8 @@ have it.
 
 ### Requirement: A parse request has an upper limit on farms, area and vertices
 
-`POST /farms/parse` SHALL refuse a request far larger than any real upload, as a safety
-bound for the single API replica, not as a product rule. The limits SHALL sit well
+`POST /farms/parse` SHALL refuse a request far larger than any real upload, as a bound on
+the work of one request on the single API replica, not as a product rule. The limits SHALL sit well
 above every acceptance and regression farm, so they never change a legitimate result.
 Each refusal SHALL use the coded-refusal shape of the other parse refusals (`code`,
 `message`, `params`), so the web can show it in the user's language.
@@ -185,7 +185,15 @@ Each refusal SHALL use the coded-refusal shape of the other parse refusals (`cod
   NOT be refused by this limit: it keeps its existing outcome.
 - A farm with more than **50,000** vertices, summed over every exterior ring, hole and
   part, SHALL be refused with `too_many_vertices` (`farmId`, `maxVertices`). The vertex
-  limit SHALL be checked before the area limit.
+  limit SHALL be checked before the extent and area limits.
+- A polygon farm whose bounding box is longer than **50 km** on either side SHALL be
+  refused with `extent_over_limit` (`farmId`, `maxKm`), even when its area and vertices
+  are within their limits: the analysis reads the raster window that encloses the
+  geometry, not only the farm. The width SHALL be measured along the parallel of the
+  box nearest the equator and the height along the meridian, both on the ellipsoid; a
+  box more than 180 degrees wide SHALL count as over the limit. The extent limit SHALL
+  be checked after the vertex limit and before the area limit. A point is not checked
+  by extent: its radius is bounded by its area.
 
 #### Scenario: Too many farms
 
@@ -218,6 +226,17 @@ Each refusal SHALL use the coded-refusal shape of the other parse refusals (`cod
 - **WHEN** a polygon farm arrives with 50,001 vertices in all
 - **THEN** the response is 400 with the code `too_many_vertices`, `farmId` naming the
   farm and `maxVertices` 50000
+
+#### Scenario: A farm of two small parts far apart
+
+- **WHEN** a MultiPolygon farm of two squares of 1 ha, 80 km apart, arrives
+- **THEN** the response is 400 with the code `extent_over_limit`, `farmId` naming the
+  farm and `maxKm` 50
+
+#### Scenario: A long thin polygon within the extent
+
+- **WHEN** a polygon farm 40 km long and 0.5 km wide arrives
+- **THEN** the farm is parsed
 
 #### Scenario: An oversized polygon that is also invalid
 

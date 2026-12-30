@@ -332,8 +332,9 @@ area and vertices").
 
 - A request with more than **5,000** farms SHALL be answered with 422 before any
   validation, and the OpenAPI schema SHALL state the bound as `maxItems`.
-- A polygon farm with more than 50,000 vertices or a geodesic area over 10,000 ha
-  SHALL make the request fail with 400 before the validation runs.
+- A polygon farm with more than 50,000 vertices, a bounding box longer than 50 km on
+  either side (as `farm-geometry` measures it) or a geodesic area over 10,000 ha SHALL
+  make the request fail with 400 before the validation runs.
 - A point farm SHALL keep today's handling: a radius over 10 km is reported as
   `point_area_over_limit` without building its circle, and the request succeeds.
 
@@ -348,6 +349,18 @@ it is today.
 #### Scenario: An oversized polygon
 
 - **WHEN** a request sends a valid polygon farm of 50,000 ha to
+  `/polygons_validation/validate`
+- **THEN** the response is 400
+
+#### Scenario: A farm of two parts far apart
+
+- **WHEN** a request sends a MultiPolygon farm of two squares of 1 ha, 80 km apart, to
+  `/polygons_validation/validate`
+- **THEN** the response is 400
+
+#### Scenario: A polygon with too many vertices
+
+- **WHEN** a request sends a polygon farm with 50,001 vertices to
   `/polygons_validation/validate`
 - **THEN** the response is 400
 

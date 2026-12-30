@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Iterable, Literal
 
@@ -20,7 +21,7 @@ MAX_POINT_RADIUS_METERS = get_point_area_and_radius(
 
 @dataclass(frozen=True)
 class FarmLimitViolation:
-    code: Literal["area_over_limit", "too_many_vertices"]
+    code: Literal["area_over_limit", "too_many_vertices", "extent_over_limit"]
     message: str
     params: dict[str, str | int | float]
 
@@ -46,8 +47,24 @@ def detail_vertices(details: PolygonDetails) -> int:
     )
 
 
+def geometry_extent_m(geometry: BaseGeometry) -> float:
+    """The longer side of the geometry's bounding box, in meters: the raster window
+    the analysis reads. The width is measured along the parallel nearest the
+    equator, where the box is widest; a box over 180 degrees wide is infinite."""
+    if geometry.is_empty:
+        return 0.0
+    minx, miny, maxx, maxy = geometry.bounds
+    if maxx - minx > 180:
+        return math.inf
+    lat0 = min(max(0.0, miny), maxy)
+    geod = GeometryCalculator.GEOD
+    width = geod.inv(minx, lat0, maxx, lat0)[2]
+    height = geod.inv(minx, miny, minx, maxy)[2]
+    return float(max(width, height))
+
+
 def farm_limit_violation(
-    farm_id: str, *, area_m2: float | None, vertices: int
+    farm_id: str, *, area_m2: float | None, vertices: int, extent_m: float | None
 ) -> FarmLimitViolation | None:
     """The limit a farm breaks, if any. An invalid (-1), empty (0) or missing area
     never exceeds the cap, so it is not refused by area."""
@@ -61,6 +78,18 @@ def farm_limit_violation(
             params={
                 "farmId": farm_id,
                 "maxVertices": RequestLimits.MAX_FARM_VERTICES,
+            },
+        )
+    if extent_m is not None and (extent_m > RequestLimits.MAX_FARM_EXTENT_KM * 1_000):
+        return FarmLimitViolation(
+            code="extent_over_limit",
+            message=(
+                f"Farm {farm_id}: it spans more than "
+                f"{RequestLimits.MAX_FARM_EXTENT_KM} km"
+            ),
+            params={
+                "farmId": farm_id,
+                "maxKm": RequestLimits.MAX_FARM_EXTENT_KM,
             },
         )
     if area_m2 is not None and (
@@ -107,7 +136,10 @@ def refuse_oversized_farms(
         if farm.type != "polygon" or not isinstance(details, PolygonDetails):
             continue
         violation = farm_limit_violation(
-            farm.id, area_m2=None, vertices=detail_vertices(details)
+            farm.id,
+            area_m2=None,
+            vertices=detail_vertices(details),
+            extent_m=None,
         )
         if violation is None:
             try:
@@ -118,6 +150,7 @@ def refuse_oversized_farms(
                 farm.id,
                 area_m2=GeometryCalculator.calculate_polygon_area(polygon),
                 vertices=0,
+                extent_m=geometry_extent_m(polygon),
             )
         if violation is not None:
             raise _refuse(violation)
@@ -129,13 +162,14 @@ def refuse_oversized_geometry(geometry: BaseGeometry, label: str) -> None:
     if not isinstance(geometry, (Polygon, MultiPolygon)):
         return
     violation = farm_limit_violation(
-        label, area_m2=None, vertices=geometry_vertices(geometry)
+        label, area_m2=None, vertices=geometry_vertices(geometry), extent_m=None
     )
     if violation is None:
         violation = farm_limit_violation(
             label,
             area_m2=GeometryCalculator.calculate_polygon_area(geometry),
             vertices=0,
+            extent_m=geometry_extent_m(geometry),
         )
     if violation is not None:
         raise _refuse(violation)

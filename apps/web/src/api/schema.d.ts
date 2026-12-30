@@ -2180,7 +2180,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_locale" | "duplicate_ids" | "too_many_farms_without_id" | "invalid_production_date" | "invalid_production_date_end" | "production_end_before_start" | "invalid_production_quantity" | "invalid_area" | "area_out_of_range" | "production_quantity_out_of_range" | "invalid_country" | "open_ring" | "coordinates_out_of_range" | "geometry_type_mismatch" | "invalid_coordinates" | "invalid_document_url" | "field_required" | "field_invalid_number" | "field_invalid_date" | "field_invalid_link" | "field_invalid_text" | "field_too_long" | "too_many_attributes" | "unknown_attribute" | "unknown_report" | "polygon_generation_error" | "too_many_farms" | "area_over_limit" | "too_many_vertices";
+            code: "invalid_locale" | "duplicate_ids" | "too_many_farms_without_id" | "invalid_production_date" | "invalid_production_date_end" | "production_end_before_start" | "invalid_production_quantity" | "invalid_area" | "area_out_of_range" | "production_quantity_out_of_range" | "invalid_country" | "open_ring" | "coordinates_out_of_range" | "geometry_type_mismatch" | "invalid_coordinates" | "invalid_document_url" | "field_required" | "field_invalid_number" | "field_invalid_date" | "field_invalid_link" | "field_invalid_text" | "field_too_long" | "too_many_attributes" | "unknown_attribute" | "unknown_report" | "polygon_generation_error" | "too_many_farms" | "area_over_limit" | "too_many_vertices" | "extent_over_limit";
             /** Message */
             message: string;
             /** Params */

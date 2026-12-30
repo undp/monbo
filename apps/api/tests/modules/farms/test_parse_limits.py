@@ -74,6 +74,39 @@ def test_a_point_at_the_area_limit_is_accepted():
     assert response.json()[0]["polygon"]["area"] == 100_000_000
 
 
+def two_squares(gap_degrees: float) -> str:
+    """Two squares of about 1 ha, `gap_degrees` of longitude apart."""
+    a, b = 0.0009, gap_degrees
+    return (
+        f"MULTIPOLYGON ((({0} {0}, {a} {0}, {a} {a}, {0} {a}, {0} {0})), "
+        f"(({b} {0}, {b + a} {0}, {b + a} {a}, {b} {a}, {b} {0})))"
+    )
+
+
+def test_a_farm_of_two_small_parts_far_apart_is_refused_by_its_extent():
+    detail = refusal(
+        [
+            farm(
+                "FAR",
+                geometryType="MultiPolygon",
+                farmCoordinates=two_squares(0.72),
+            )
+        ]
+    )
+
+    assert detail["code"] == "extent_over_limit"
+    assert detail["params"] == {"farmId": "FAR", "maxKm": 50}
+
+
+def test_a_long_thin_polygon_within_the_extent_is_accepted():
+    strip = "POLYGON ((0 0, 0.36 0, 0.36 0.0045, 0 0.0045, 0 0))"
+
+    response = client.post("/farms/parse", json=[farm("STRIP", farmCoordinates=strip)])
+
+    assert response.status_code == 200
+    assert response.json()[0]["polygon"]["area"] < 10_000 * 10_000
+
+
 def test_a_polygon_with_too_many_vertices_is_refused():
     detail = refusal([farm("DENSE", farmCoordinates=circle(50_001))])
 

@@ -33,13 +33,12 @@ Current code:
 ## Goals / Non-Goals
 
 **Goals**
-- No single farm or farm list can make one request take most of the replica.
+- The work of one request on the single replica is bounded.
 - The real farms are unaffected: the regression, numeric-baseline and EUDR-acceptance
   suites stay green without regenerating anything.
 
 **Non-Goals**
-- Web copy (next change), the body cap (third change), edge rate limiting, the overlap
-  check's worst case, the Maps key quota.
+- Web copy (next change), the body cap (third change), edge rate limiting.
 
 ## Decisions
 
