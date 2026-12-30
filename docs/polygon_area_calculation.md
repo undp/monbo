@@ -56,5 +56,6 @@ The EUDR lets a plot be geolocated with a single point only up to 4 ha (Regulati
 - A flagged point up to a radius of 10,000 m still takes part in the overlap and geometry checks.
 - A radius over 10,000 m (`MAX_POINT_RADIUS_METERS` in `apps/api/app/modules/polygons_validation/router.py`, a declared area of more than about 31,416 ha) is flagged the same way, but its circle is never built: the farm is left out of the overlap and geometry checks, and the rest of the batch is validated normally.
 - A radius that is not a finite number, is 0 or less, or whose area overflows, makes the request a 400.
+- `/farms/parse` refuses a point declared over 10,000 ha (`area_over_limit`), and `POST /layer_analysis/analyze` refuses a point whose radius is over 5,641.9 m, the radius the parse gives a point of exactly 10,000 ha. These are request limits, not EUDR rules: see [architecture.md](architecture.md#the-limits-of-a-public-request).
 
 The web shows the flag as a geometry error, "Punto de N ha: más de 4 ha se declara como polígono", with no manual validation.
