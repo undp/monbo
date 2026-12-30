@@ -35,6 +35,7 @@ countries.json                                   # the country registry
 CO/index.json                                    # Colombia's layers
 CO/categories.json                               # Colombia's layer categories (optional)
 CO/fields.json                                   # Colombia's upload fields (optional, see "Upload fields")
+CO/reports.json                                  # Colombia's report types (optional, see "Report types")
 CO/layers/rasters/<stem>-v<version>.tif          # one Cloud Optimized GeoTIFF per raster version
 CO/metadata/attributes/<en|es>/<name>.json       # name, alias, source... per language
 CO/metadata/considerations/<en|es>/<name>.md     # Markdown notes per language (optional)
@@ -59,7 +60,10 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
 
 - **What an event holds:** the time, the step (upload, validation, analysis, report
   requested, downloaded or shared), its outcome, an anonymous browser-tab session ID, the
-  country and counts. Never farm data: no IDs, producers, coordinates,
+  country, counts and, only for a report type other than the built-in EUDR one, that
+  report's id (`report`; an event without it is EUDR, so an older release, which
+  rejects a line with `report`, still counts every EUDR event after a rollback). Never
+  farm data: no IDs, producers, coordinates,
   justifications of the results, file names or IP addresses.
 - **What counts as a report requested:** the preview the report page renders on its
   own, once per visit with a polygon and a layer ticked, and each "Actualizar vista
@@ -98,8 +102,9 @@ usage/rollups/<YYYY-MM>.json            # a closed month, summarized: a cache
   "Download events (CSV)" calls `GET /admin/usage/events` with the same `from`, `to`
   and `country`: one row per event, read from the event files (never the rollups),
   ordered by time, with the columns `at`, `type`, `outcome`, `source`, `session`,
-  `country`, `module`, `farms`, `polygons`, `points`, `invalidFarms`, `maps` and
-  `format`. It holds exactly what the events hold, so no farm data either.
+  `country`, `module`, `farms`, `polygons`, `points`, `invalidFarms`, `maps`, `format`
+  and `report` (empty for EUDR and for events from before report types). It holds
+  exactly what the events hold, so no farm data either.
   "Download report (PDF)" is built in the browser from the figures already on the
   page and is not recorded as an event.
 
@@ -263,7 +268,9 @@ category, the farm sheet compares its layers' `period_end` with the last day of 
 farm's production period and says it once, at the end of the category's card:
 "Cobertura incompleta" with the layers and the gap in calendar months when production
 ends later, or "Cobertura no informada por la fuente" with the layers whose
-`period_end` is `null`. The summary page says it once for the whole report, and the map
+`period_end` is `null`. A farm without a production date, or a report whose country
+keeps `productionDate` out of it, gets neither line (see
+[In the report](#in-the-report)). The summary page says it once for the whole report, and the map
 pages don't say it. A temporal layer without `period_end` on a share therefore shows
 as "no informada" on every farm sheet and on the summary until its country's admin
 fills it in the layer form or the next release fills it from the years. The notice
@@ -778,12 +785,23 @@ A country's upload fields are the columns its upload template, its report and it
 exports carry, in order. They live next to the layers because they are per-country
 configuration on the same share, read and written by the same storage module.
 
+Since December 2026 a country has one field list per **report type** (see
+[Report types](#report-types)): the built-in EUDR report, whose list is
+`<CC>/fields.json`, and up to 9 more in `<CC>/reports.json`. **Each report owns its
+fields**: its builtin fields and their flags, its labels of `region` and `association`,
+its order and its custom fields, which no other report shares. `fields.json` is only
+the EUDR report; no other report reads it (until late December 2026 it was also the
+country's catalogue, from which every report drew its custom fields and labels). What
+this section says about "the country's fields" holds for the EUDR report, and for every
+other report with that report's own fields (see [Report types](#report-types)).
+
 **Wired into: the API, the upload template, the upload examples, the Excel reader,
 the geo file reader, the manual farm form, the farm details, the PDF report and the
-Excel and GeoJSON exports.** Each country's admin edits them on the **Fields** page (see
+Excel and GeoJSON exports.** Each country's admin edits them in each report's editor,
+from the **Reports** page (see
 [Managing fields in the admin](#managing-fields-in-the-admin)), the API serves them
-(`GET /fields`), the web loads them for the selected country, and `POST /farms/parse`
-validates each farm against them (see
+with each report (`GET /reports`), the web loads them for the selected country, and
+`POST /farms/parse` validates each farm against the chosen report's (see
 [Validating uploaded farms](#validating-uploaded-farms)). The upload template is
 generated from them and the Excel of methods 1 and 3 is read by them (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), and so
@@ -792,33 +810,58 @@ and the farms drawn on the map (see
 [In the manual farm form](#in-the-manual-farm-form)). The Excel and GeoJSON examples
 of each upload card are generated from them too, so they upload without errors (see
 [In the upload examples](#in-the-upload-examples)). The farm details on the
-results map show a farm's enabled region, association, documents and custom values
-(see [In the farm details](#in-the-farm-details)), and the PDF report
+results map show a farm's enabled region, association and custom values, and its
+documents (see [In the farm details](#in-the-farm-details)), and the PDF report
 prints the ones in the report (see [In the report](#in-the-report)). The results Excel
 exports write the country's template columns and the GeoJSON exports its fields in the
-report (see [In the exports](#in-the-exports)). The tables (upload list, validation,
-analysis) keep their fixed columns: a `fields.json` changes no other public screen or
-file.
+report (see [In the exports](#in-the-exports)). The upload step reads the fields of the
+report chosen for the flow; the farm details, the report and the exports read the fields
+of the report the loaded farms were parsed with. The tables (upload list, validation,
+analysis) don't read the fields: their crop and production columns follow the farms'
+values instead (see [Farms without production data](#farms-without-production-data)).
+A `fields.json` or `reports.json` changes no other public screen or file.
 
 ### Kinds of field
 
 Every field has an `id` and one of three kinds:
 
-- **core**: `id`, `producer`, `productionDate`, `productionDateEnd`, `production`
-  (quantity and unit), `coordinates` (format, geometry type and coordinates),
-  `area` and `cropType`. The app needs them, so they are fixed in code: always
-  enabled, always in the report, with their default labels, required for `producer`,
-  `productionDate`, `production`, `coordinates` and `cropType` and optional for the
-  others. A country only chooses their position.
-- **builtin**: `region`, `association` and `documents` (three document name/link
-  pairs). Each can be enabled, required and in the report. `region` and
-  `association` can also be relabelled.
-- **custom**: up to 10 fields a country adds, each with its own key, type and labels.
+- **core**: `id`, `producer`, `coordinates` (format, geometry type and coordinates),
+  `area` and `documents` (three document name/link pairs). They are fixed in code:
+  always enabled, always in the report, with their default labels, required for
+  `producer` and `coordinates` and optional for `id`, `area` and `documents`. A
+  country only chooses their position.
+- **builtin**: `productionDate`, `productionDateEnd`, `production` (quantity and
+  unit), `cropType`, `region` and `association`. Each can be enabled, required and in
+  the report. Only `region` and `association` can be relabelled: the four production
+  fields keep their default labels. In the EUDR report, `productionDate`, `production`
+  and `cropType` are the **EUDR minimum**: always enabled, required and in the report,
+  whatever `fields.json` stores. Only the other report types can relax them. A builtin
+  field may be taken out of a report and added back (see
+  [Managing fields in the admin](#managing-fields-in-the-admin)); out of a report it is
+  still listed, disabled, so every reader finds every builtin field.
+- **custom**: up to 10 fields per report that a country's admin creates in that
+  report, each with its own key, type and labels. A custom field belongs to one report
+  only: EUDR's live in `fields.json`, another report's in its entry of `reports.json`.
+  Its key is unique in the whole country (see
+  [Managing fields in the admin](#managing-fields-in-the-admin)).
+
+Until December 2026 the four production fields were core (always enabled and
+required) and `documents` was builtin. They became configurable because a country
+that analyses other categories than deforestation (agricultural frontier, protected
+areas) may not have that data, and none of it feeds the analysis: the ratio and the
+results never read it. `documents` became core, always present and optional, so a
+country can no longer require nor hide them: a country that had disabled, required or
+excluded them from the report gets them back enabled, optional and in the report, and
+every farm's document links are checked again (spec `upload-fields`). With report
+types, the EUDR report locked the production date, the production and the crop type
+again (stored flags that relax them are ignored, without making the file invalid), and
+a country that doesn't ask for them uses another report type.
 
 ### The fields file
 
-A country's fields live in `<CC>/fields.json`, a JSON list whose order is the order
-of the template, the report and the exports. Its keys are snake_case, like the rest
+The EUDR report's fields live in `<CC>/fields.json`, a JSON list whose order is the
+order of that report's template, report and exports (another report type keeps its own
+fields, in its own order, in `reports.json`, see [Report types](#report-types)). Its keys are snake_case, like the rest
 of the share:
 
 ```json
@@ -837,11 +880,27 @@ of the share:
 
 - **A core entry** (`{"id": "producer"}`) only places the field. Any other key on it
   (flags, `label`) is ignored, so a core field can't be disabled, made optional,
-  relabelled or left out of the report.
+  relabelled or left out of the report. That includes a `documents` entry stored with
+  flags or a label while it was builtin: the file stays valid and the flags are
+  ignored.
 - **A builtin entry** may set `enabled`, `required` and `in_report`. A missing flag
-  takes the default (enabled, not required, in the report). `label` (`es` and `en`, 1
-  to 60 characters each) is accepted only on `region` and `association`: on
-  `documents` it is an error.
+  takes the field's default: enabled and in the report for every builtin, required
+  for `productionDate`, `production` and `cropType`, not required for
+  `productionDateEnd`, `region` and `association`. So a bare `{"id": "cropType"}`, as
+  the admin writes for every field the first time, keeps the crop type required.
+  For the EUDR minimum (`productionDate`, `production`, `cropType`) the stored flags
+  are kept in the file but ignored: those three are always enabled, required and in
+  the report. `label` (`es` and `en`, 1 to 60 characters each) is accepted only on
+  `region` and `association`: on a production field it is an error.
+- **`removed: true` on a builtin entry** takes the field out of the EUDR report: it is
+  served with `enabled`, `required` and `in_report` all `false` whatever its other
+  flags, and the admin lists it under «Agregar campo» instead of as a row. The admin
+  writes it as `{"id": "region", "enabled": false, "removed": true}`, in the entry's
+  place and without its label, so a release that doesn't know `removed` (unknown keys
+  are ignored) reads the field as disabled: it stays out either way. Absence can't mean
+  "out", because a builtin the file doesn't list is appended enabled (below). `removed`
+  is strict (`"yes"` makes the file invalid), and on the EUDR minimum it is ignored like
+  any flag that relaxes it. Adding the field back replaces the entry and drops the flag.
 - **Any other entry is a custom field:**
   - `id`, its key: lowercase letters, digits and `_`, starting with a letter, at most
     10 characters, and none of `id`, `area`, `country`, `croptype`, `documents`,
@@ -854,6 +913,8 @@ of the share:
   - `label`: `es` and `en`, 1 to 60 characters each;
   - `example` (optional): `es` and `en`, 1 to 100 characters each;
   - `enabled`, `required` and `in_report`, defaulting to `true`, `false` and `true`.
+    `enabled: false` is the «Activo» switch off: the field stays in the EUDR report's
+    editor and asks for nothing. Another report's custom fields are never here.
 - **An entry with a `deleted` key is a tombstone**, what the admin leaves in place of
   a custom field it deletes: `{"id": "<key>", "deleted": true}`. `deleted` must be the
   JSON `true` (`"true"`, `1` or `false` make the file invalid, so a hand edit can't
@@ -870,22 +931,33 @@ of the share:
   that adds a builtin field doesn't invalidate any country's file.
 - **A disabled field keeps its stored flags**, but its effective `required` and
   `in_report` are `false`: `GET /fields` returns them that way.
+- **The end date follows the start date.** While `productionDate` is disabled,
+  `productionDateEnd` is effectively disabled too (`enabled`, `required` and
+  `in_report` all `false` in `GET /fields`, `GET /reports`,
+  `GET /admin/reports/{report}/fields` and `POST /farms/parse`), whatever its stored
+  flags. The same holds inside each report type, with that report's flags. The file stays valid and its stored
+  entry is kept, so enabling the start date again brings the end date back as stored.
+  The admin refuses the incoherent combinations (see
+  [Managing fields in the admin](#managing-fields-in-the-admin)).
 
 ### The default configuration
 
 The default is the template as it was before per-country fields: `id`, `producer`,
 `productionDate`, `productionDateEnd`, `production`, `region`, `coordinates`, `area`,
-`cropType`, `association` and `documents`, every field enabled and in the report, only
-the core required fields required, and the template's row-2 headers as labels
-(`DEFAULT_FIELDS` in `apps/api/app/modules/layers/fields.py`). A country gets it when:
+`cropType`, `association` and `documents`, every field enabled and in the report,
+`producer`, `coordinates`, `productionDate`, `production` and `cropType` required, and
+the template's row-2 headers as labels
+(`DEFAULT_FIELDS` in `apps/api/app/modules/layers/fields.py`). A country's EUDR report
+gets it when:
 
 - it has no `fields.json` (no problem is reported);
 - its file is invalid or can't be read (see below);
 - the root uses the flat layout;
 - the country isn't registered or is disabled, even with a valid file.
 
-The web gets a country's configuration only from `GET /fields`, never from anywhere
-else. While a country's fields are `null` (not loaded yet, or the request failed),
+The web gets a country's configuration only from `GET /reports`, never from anywhere
+else. While a country's fields are `null` (not loaded yet, the request failed, or the
+farms' report is no longer listed),
 each part that reads them falls back on its behaviour from before per-country fields,
 which equals the default configuration: the Excel and geo file readers, the manual
 farm form (its own `DEFAULT_FORM_FIELDS`), the report and the exports (see each one's
@@ -914,9 +986,11 @@ Dropping only the bad entry would silently change the country's template, so one
 resets the whole country, core fields included (they look the same either way). The
 API logs one error per problem, naming the file and the entry (`Invalid fields at
 '<path>': entry 3 ('lote'): type: …`), and keeps the problems, without the share's
-path, for the admin's Fields page to show. Fix the file on the share: it is in the
+path, for the admin's report editor to show. Fix the file on the share: it is in the
 share's snapshots. The admin never overwrites a broken file (every write answers
-409) and offers no way to repair or reset it.
+409) and offers no way to repair or reset it. A broken `fields.json` affects only the
+EUDR report: the other report types keep their own fields (see
+[Report types](#report-types)).
 
 The file is cached while its modification time and size don't change, like
 `categories.json`, and each problem is logged once per version of the file. An I/O
@@ -925,8 +999,11 @@ retries. A persistent one is logged once.
 
 ### `GET /fields`
 
-`GET /fields?country=CC` is public and returns the country's whole effective list in
-order, core, builtin and custom fields alike, disabled ones included:
+`GET /fields?country=CC` is public and returns the EUDR report's whole effective list
+in order, core, builtin and custom fields alike, disabled ones included. It is the same
+list as that report's `fields` in `GET /reports` (see [Report types](#report-types)),
+and the web no longer calls it: it is kept so that a tab opened before report types
+keeps working.
 
 ```json
 [
@@ -952,15 +1029,8 @@ order, core, builtin and custom fields alike, disabled ones included:
 - A malformed country code (`co`, `COL`) answers 422. A country's file never makes it
   answer 500: a broken file gives the default.
 
-The web loads it into `DataContext` (`uploadFields`, `uploadFieldsError`) whenever a
-country is selected, including one restored on page load, and reads it through
-`hooks/useUploadFields.ts`. It is fetched once per country: not polled, not again on a
-language change, and not cleared by starting a new analysis. Changing the country
-clears the previous country's fields at once and ignores a late response for it. A
-failed request leaves the fields `null` with the error flag set, and the layers and
-categories still load; changing the country or reloading retries. The URL is
-`GET_FIELDS_URL` (`config/env.ts`), `${NEXT_PUBLIC_API_URL}/fields` unless the
-build-time `NEXT_PUBLIC_GET_FIELDS_URL` overrides it.
+Every report in `GET /reports` carries its fields in this same shape. How the web
+loads them is in [Report types](#report-types), "In the web".
 
 **Rolling back** to a release without upload fields needs nothing: older releases
 never read `fields.json`. An API older than the file it reads ignores keys it doesn't
@@ -970,15 +1040,216 @@ tombstone read by an API from before field deletion: it reads as a custom entry
 without `type` or `label`, the file is invalid and the country gets the default, never
 the deleted field back.
 
+### Report types
+
+A report type («tipo de informe») is a named list of upload fields: which fields the
+upload asks for, in what order, which are required and which go in the PDF. Every
+country has the built-in **EUDR** report, and its admin can create others for data
+EUDR doesn't need, or doesn't ask for, such as an organic certification. The user
+chooses one in the upload step; the choice decides the template, how the files are
+read, what `POST /farms/parse` validates and what the results print. Layers and
+categories don't depend on it: any layer can be analysed with any report.
+
+**The reports file.** A country's report types live in `<CC>/reports.json`, a JSON list
+of entries and tombstones (snake_case, like the rest of the share):
+
+```json
+[
+  {"id": "eudr", "name": {"es": "EUDR Colombia", "en": "EUDR Colombia"},
+   "description": {"es": "", "en": ""}},
+  {"id": "organico",
+   "name": {"es": "Certificación orgánica", "en": "Organic certification"},
+   "description": {"es": "Para certificación orgánica.", "en": "For organic certification."},
+   "enabled": true,
+   "fields": [
+     {"id": "producer"}, {"id": "id"}, {"id": "coordinates"},
+     {"id": "cropType", "enabled": true, "required": false, "in_report": true},
+     {"id": "region", "required": true,
+      "label": {"es": "Provincia", "en": "Province"}},
+     {"id": "cert_org", "type": "link",
+      "label": {"es": "Certificado", "en": "Certificate"},
+      "enabled": true, "required": true, "in_report": true},
+     {"id": "lote_org", "deleted": true},
+     {"id": "area"}, {"id": "documents"}
+   ]},
+  {"id": "sello", "deleted": true, "field_keys": ["sello_num"]}
+]
+```
+
+- `id`: lowercase letters, digits and `_`, starting with a letter, at most 50
+  characters. `name` (`es` and `en`, 1 to 100 characters each) and `description` (`es`
+  and `en`, up to 1000 characters each). `enabled` (default `true`) publishes it.
+- `fields` holds the report's own fields, in its order; without it the report has only
+  the five core fields. It never refers to `fields.json`. Each item is one of:
+  - a core field, `{"id": "producer"}`: it only places the field, and any other key is
+    ignored, as in `fields.json`;
+  - a builtin field in the report: its `id`, the strict flags `enabled` (default
+    `true`), `required` (default `false`) and `in_report` (default `true`) and, only on
+    `region` and `association`, a `label` (`es` and `en`, 1 to 60 characters each).
+    Without a label they keep their default label, whatever `fields.json` says;
+  - a custom field of the report, with exactly the shape and rules of a custom entry
+    of `fields.json` (see [The fields file](#the-fields-file)): key, `type`, `label`,
+    optional `example` and flags;
+  - the tombstone of a custom field the report deleted, `{"id": <key>, "deleted":
+    true}`; a core or builtin id can't be one.
+
+  A builtin field the report doesn't list is out of the report. There is no `removed`
+  flag here: absence is enough, because a report's unlisted builtins are not appended
+  enabled as `fields.json`'s are.
+- **A deleted report's tombstone** also carries `field_keys`, the keys of its custom
+  fields and of its own field tombstones when it was deleted. They stay taken in the
+  country (see [Managing fields in the admin](#managing-fields-in-the-admin)), and an
+  upload that still sends one drops it (see
+  [Validating uploaded farms](#validating-uploaded-farms)). A tombstone written before
+  `field_keys` existed has none.
+- **No migration of `fields.json`.** It keeps its shape and meaning as the EUDR report,
+  so a country without `reports.json` has exactly the configuration it had before, and
+  a rollback to a release without report types loses only the other reports. The demo
+  `reports.json` of the first report types iteration, whose items named `fields.json`
+  fields by id only, is not migrated: such an item is an invalid custom field, and the
+  report is rejected with an error naming it.
+
+**Validation is per entry**, like `categories.json`, not all-or-nothing like
+`fields.json`:
+
+- an invalid entry, or an id repeated in the file (tombstones included), is rejected
+  alone, with one error naming it, and the other reports are served;
+- a report whose `fields` has an invalid item, repeats an id (tombstones included) or
+  has more than 10 custom fields is rejected whole, with one error that names the
+  report and the item (`entry 1 ('organico'): field 'color': type: Field required`):
+  dropping the one item would silently change its template;
+- a file that is not JSON, not a list or can't be read serves only the EUDR report;
+- **a broken `fields.json` doesn't hide the other reports**: EUDR uses the default
+  configuration, and every other report keeps its own fields, since none of them reads
+  `fields.json`.
+
+The file is cached on its modification time and size like `fields.json`, each problem
+is logged once per version, and an I/O error is not cached. No cap on reports is
+checked on read: a hand edit with more than 10 reports is served. Reports are validated
+one by one, so a hand edit that gives two reports the same custom key is accepted;
+only the admin keeps keys unique. The code is `apps/api/app/modules/layers/reports.py`
+(`parse_reports`, `effective_reports`) and `parse_report_fields` in
+`apps/api/app/modules/layers/fields.py`, which applies to a report's items the same
+per-entry rules as `parse_fields`.
+
+**The built-in EUDR report** (`BUILTIN_REPORT_ID`, `eudr`) is first in every list,
+always published, and its fields are `fields.json`'s. Its name is «Debida diligencia
+EUDR» / "EUDR due diligence" and its description says which data the regulation asks
+for. A stored `eudr` entry overrides only its name and description (its `enabled` and
+`fields` are ignored); an invalid one keeps the built-in texts, and a tombstone for it
+is an error that doesn't remove it.
+
+**A report's effective fields** are, in order: the items its `fields` lists (core
+fields with their fixed flags; builtin fields with the report's flags and, for `region`
+and `association`, the report's label or the default one; custom fields with their own
+label, type, example and flags), then the core fields it doesn't list, in default
+order, then the builtin fields it doesn't list, in default order, with their default
+labels and `enabled`, `required` and `in_report` all `false`. It has no custom field
+but its own: neither EUDR's nor another report's, and no tombstone. So a report's list
+keeps the `GET /fields` shape, every core and builtin field appears exactly once, and
+"not in the report" is simply a disabled builtin, which every reader already handles
+(the PDF plan counts on a builtin never being missing). The end date follows the start
+date inside each report.
+
+**`GET /reports?country=CC`** is public and returns the country's published, valid
+reports, EUDR first and then in file order, each with `id`, `builtin`, `name`,
+`description` (both languages) and `fields` in the `GET /fields` shape (`UploadReport`
+in `apps/api/app/models/reports.py`). A malformed country answers 422; an unregistered
+or disabled country, and every country of the flat layout, gets only EUDR on the
+default configuration. A country's files never make it answer 500. The web tells the
+built-in report by `builtin: true` and keeps no copy of its id.
+
+#### In the web
+
+- **Loading.** `DataContext` loads `GET /reports` whenever a country is selected,
+  including one restored on page load (`uploadReports`, `uploadReportsError`, read
+  through `hooks/useUploadReports.ts`). It is fetched once per country: not polled,
+  not again on a language change, and not cleared by starting a new analysis.
+  Changing the country clears the previous country's reports at once and ignores a
+  late response for it. A failed request leaves the reports and the fields `null` with
+  the error flag set, and the layers and categories still load; changing the country
+  or reloading retries. The URL is `GET_REPORTS_URL` (`config/env.ts`),
+  `${NEXT_PUBLIC_API_URL}/reports` unless the build-time `NEXT_PUBLIC_GET_REPORTS_URL`
+  overrides it (it replaced `NEXT_PUBLIC_GET_FIELDS_URL`, which nothing reads any
+  more).
+- **The chosen report** (`selectedReportId`) is the flow's choice, by id. It starts as
+  the built-in report, falls back to it when the kept id is not among the selected
+  country's reports (a country change), and is reset by "Empezar de nuevo" and a new
+  analysis; a refresh drops it with the rest of the flow. Its fields are
+  `uploadFields`, read through `hooks/useUploadFields.ts` by the template, the
+  examples, the readers and the manual form.
+- **The selector.** When the country publishes more than one report, the upload page
+  of both stages shows a section of its own above «¿Cómo tienes tus polígonos o
+  puntos?»: «¿Qué tipo de informe quieres generar?» / "Which type of report do you want
+  to create?", with the subtitle «Define qué datos pide la plantilla y qué muestra el
+  PDF.» (`ReportTypeSection`). It holds the «Tipo de informe» / "Report type" select
+  (`ReportTypeSelect`), with the reports' names in the page language, EUDR first, and
+  the chosen one's description as its helper text; the methods' card no longer holds
+  it. With one report, or while the reports are `null`, there is neither section nor
+  select, never an empty card. While the step is off the select is disabled and the
+  section faded. Where the upload step is embedded in another card instead of a page,
+  the select stays first in its column, above the methods. Choosing another report keeps the list, reads
+  its files again with the new fields, checks the drawn farms again (see
+  [In the manual farm form](#in-the-manual-farm-form)) and counts as a change of the
+  upload list, so stage 2's "Elegir capas" parses it again, after the confirmation it
+  asks before dropping an analysis.
+- **The upload** sends the chosen report's id as `report` to `POST /farms/parse` (none
+  while the reports are `null`, which the API reads as EUDR), the id chosen when the
+  request starts. When the farms arrive, `farmsReportId` records it (none for no
+  `report`, meaning the built-in report); a response that arrives after the user
+  started over or left records nothing.
+- **The results** read the fields of the farms' report, not the one chosen afterwards
+  (`hooks/useFarmsReport.ts`): the farm details, the Excel and GeoJSON exports and
+  every PDF. No recorded id means the built-in report; a recorded report that is no
+  longer listed gives `null` fields, and each reader falls back to its default
+  behaviour.
+- **A report retired meanwhile.** When the admin unpublishes or deletes the chosen
+  report after the page loaded, `POST /farms/parse` answers `unknown_report`. The page
+  doesn't ask for a reload, which would drop the loaded files and drawn farms: it asks
+  for `GET /reports` again, the chosen report falls back to EUDR (the selector no longer
+  offers the retired one), the list is kept and counts as changed, and a notice names
+  both reports: «El tipo de informe «Orgánico» ya no está disponible. Tus archivos y
+  parcelas siguen cargados y se revisarán con «Debida diligencia EUDR»; si prefieres
+  otro tipo de informe, elígelo y vuelve a continuar.» (`parseFailureNotice` in
+  `utils/parseFailureNotice.ts`). If the new list can't be fetched, the page shows the
+  refusal's own sentence, which doesn't ask for a reload either.
+- **File names.** A template or example generated for a report other than EUDR adds
+  `-<id>` after the country code: `m1-upload-file-template-co-organico-es.xlsx`,
+  `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`. EUDR's names don't change.
+- **The PDF** names the farms' report: the cover's data row starts with «Tipo de
+  informe» / "Report type" and its name (EUDR's included), and the PDF's title becomes
+  "Reporte de análisis territorial — <name>". When the reports never loaded, neither
+  shows.
+- **Usage events** carry `report` only for a report other than EUDR: the upload event
+  (recorded by the API from the request's `report`) and the browser's report events
+  (from the farms' report). See [Usage events](#usage-events).
+
+The start page no longer offers "Descargar plantilla" on step 1's card: the template
+depends on the report, which is chosen in the upload step.
+
+**Rolling back** to a release without report types needs nothing: it never reads
+`reports.json`, and `fields.json` is still the EUDR report. The other reports, with
+their own fields, disappear until the release is back. A builtin the admin took out of
+the EUDR report (`removed: true`) reads as a disabled field there. An older web build
+calls `GET /fields`, which still answers.
+
 ### Validating uploaded farms
 
-`POST /farms/parse` checks each farm against the effective fields of its `country`,
-the same list `GET /fields` returns, so a country without `fields.json` (or with a
-broken one, or in the flat layout) gets the default configuration and the same
-answers as before per-country fields. The code is looked up in upper case: a farm
-sent with `co` gets CO's fields. The fields are read once per country per request,
-so one request can mix farms of several countries, each checked against its own.
-The logic is `validate_farm_fields` in `apps/api/app/modules/farms/fields.py`.
+`POST /farms/parse` checks each farm against the effective fields of the chosen report
+in its `country`. The report is the optional query parameter `report` (a report id; a
+malformed one is a 422), and without it the EUDR report, the same list `GET /fields`
+returns, so a request without `report` to a country without `fields.json` (or with a
+broken one, or in the flat layout) gets the default configuration and the same answers
+as before per-country fields. The code is looked up in upper case: a farm sent with
+`co` gets CO's fields. The fields are read once per country per request, so one request
+can mix farms of several countries, each checked against its own. When a farm's country
+has no published, valid report with that id (unknown, unpublished, deleted or
+rejected; a broken `fields.json` no longer hides the other reports), the route answers 400
+`unknown_report` (`params`: `farmId`, `report`, `country`) and returns nothing about the
+other farms. The route stores the report id nowhere; only the upload's usage event
+carries it (see [Usage events](#usage-events)). The logic is `validate_farm_fields` in
+`apps/api/app/modules/farms/fields.py`, and the report lookup is in
+`modules/farms/validations.py`.
 
 **Custom values travel in `attributes`.** `InputFarmData.attributes` is an optional
 object from a custom field's `id` to a string, a number or `null`; a boolean, a list
@@ -1002,10 +1273,18 @@ rejected before it is read.
 these:
 
 - `attributes` has more than 10 entries (the custom-field limit, `too_many_attributes`),
-  or a key that is not one of the country's custom fields and was never one
-  (`unknown_attribute`; a deleted key is not unknown, see below);
-- a builtin field the country made required is empty: `region` or `association`
-  missing or blank, or `documents` an empty list (`field_required`);
+  or a key that no report of the country has or had (`unknown_attribute`). A key that
+  is a custom field of another report of the country, live or deleted (EUDR included,
+  published or not, and the `field_keys` of a deleted report), and not one of the
+  chosen report's, is not unknown: its value is dropped like a disabled field's, so a
+  farm drawn under one report still uploads after the user picks another;
+- a builtin field the report makes required is empty: `productionDate`,
+  `productionDateEnd`, `cropType`, `region` or `association` missing or blank, or
+  `production` with its quantity or its unit missing or blank (`field_required`);
+- an enabled `production` has a quantity and no unit (`field_required` on
+  `production`), or an enabled `productionDateEnd` has a value and the start date is
+  empty (`field_required` on `productionDate`), even when those fields aren't
+  required. A unit without a quantity is not an error: both come back `null`;
 - a required custom field is empty (`field_required`);
 - a custom value doesn't match its type (`field_invalid_number`, `field_invalid_date`,
   `field_invalid_link`, `field_invalid_text`) or is longer than its cap
@@ -1017,23 +1296,37 @@ its key (`Farm F01: the field 'Departamento' (region) is required.`), and `param
 carries the same as `farmId`, `field` and `key`; an unknown key is repeated truncated
 to 40 characters (`Farm F03: unknown attribute 'color'.`), never the whole value.
 
-**A disabled field is dropped, never an error**, whatever its value: a disabled
-`region` or `association` comes back `null`, disabled `documents` come back `[]`
-without checking their links, and a disabled custom key is left out of `attributes`.
-A template downloaded before an admin disabled a field therefore still uploads, and
-the field can't reach the report.
+**A disabled field is dropped, never an error**, whatever its value, before anything
+parses it: a disabled `region`, `association` or `cropType` comes back `null`, a
+disabled `production` comes back with `production` and `productionQuantityUnit`
+`null`, a disabled `productionDate` makes `productionPeriod` `null` whatever the end
+date, a disabled `productionDateEnd` makes the period a single date (`end` equal to
+`start`), and a disabled custom key is left out of `attributes`. So an invalid date or
+quantity in a disabled field is never refused. A template downloaded before an admin
+disabled a field therefore still uploads, and the field can't reach the report.
+`documents` can't be disabled: every farm's document links are checked
+(`invalid_document_url`), whatever the stored flags.
 
-**A deleted field is dropped the same way.** A key the country deleted
-(`FieldsFile.deleted_keys`, read from its tombstones) is left out of `attributes`
-without an error, so a tab opened before the deletion, which still sends the field,
-still uploads. The web side needs nothing: a template column of a field the country
+**A deleted field is dropped the same way.** A key any report of the country deleted
+(the tombstones of `fields.json` and of each report's `fields`, and the `field_keys` of
+deleted reports) is left out of `attributes` without an error, so a tab opened before
+the deletion, which still sends the field, still uploads. `LayersRoot.country_report`
+returns the chosen report's fields and the keys to drop: every custom key, live or
+deleted, of every report of the country, minus the chosen report's live ones. The web side needs nothing: a template column of a field the country
 no longer has is a header nobody claims, and the reader ignores it (see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
 
-The core fields don't change: `producerName`, `productionQuantity`,
-`productionQuantityUnit` and `cropType` stay mandatory and are validated as before (a
-missing one is still a 422). Nothing about the fields is stored or reaches the usage
-events. Every source of the web sends `attributes`: an Excel, a geo file and the
+**The production data is optional in the contract.** `InputFarmData.productionDate`,
+`productionQuantity`, `productionQuantityUnit` and `cropType` may be left out, and
+`FarmData.productionPeriod`, `production`, `productionQuantityUnit` and `cropType` are
+`null` when the farm didn't declare them or the field is disabled. They stay required
+properties of `FarmData` in the OpenAPI, as nullable ones. A date or a quantity that is
+present is validated as before (see "When `/farms/parse` refuses" in
+`docs/architecture.md`); a blank one in a required field is `field_required`, where it
+used to be `invalid_production_date` or `invalid_production_quantity`. The order of the
+checks is unchanged: coordinates, area, country, fields, then the period and the
+quantity. `producerName` stays mandatory (a missing one is still a 422). Nothing about
+the fields is stored or reaches the usage events (only the id of a report other than EUDR does). Every source of the web sends `attributes`: an Excel, a geo file and the
 manual form. Each checks them first with the same rules (`readCustomValue` in
 `utils/fieldValues.ts`, see
 [In the template and the Excel reader](#in-the-template-and-the-excel-reader)), so a
@@ -1045,7 +1338,7 @@ generic error it showed before.
 ### In the template and the Excel reader
 
 The upload template and the reader of an uploaded Excel (methods 1 and 3) follow the
-selected country's fields. Nothing reads a static template any more: the template is
+fields of the report chosen in the upload step (see [Report types](#report-types)). Nothing reads a static template any more: the template is
 built in the browser (`apps/web/src/utils/uploadTemplate.ts`) and the reader matches
 headers with `utils/templateHeaders.ts` (`utils/excel.ts` reads the file).
 
@@ -1054,8 +1347,10 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
 2 has the headers and row 3 an example, and the farms go from row 4.
 
 - **Columns:** one per column of each enabled field, in the country's order. A
-  disabled field has no column. Method 1's variant (`coordinates`) has the three
-  coordinate columns; method 3's (`geo`) has none.
+  disabled field has no column: a disabled `production` has neither the quantity nor
+  the unit column, and a disabled `productionDate` has no end-date column either.
+  Method 1's variant (`coordinates`) has the three coordinate columns; method 3's
+  (`geo`) has none.
 - **Headers:** a single-column field (`id`, `producer`, the two dates, `area`,
   `cropType`, `region`, `association` and every custom field) uses its label in that
   language. Production (quantity and unit), the coordinates (format, geometry type and
@@ -1068,11 +1363,12 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   English. A custom field uses its `example` in that language or, without one, a hint
   for its type: "Texto" / "Text", «Número (decimales con coma: 1,5)» / "Number
   (decimal point: 1.5)", "dd/mm/aaaa" / "dd/mm/yyyy", "https://…".
-- **Required marks:** producer, production date, production quantity and unit, and
-  crop type always; the three coordinate columns in method 1's template, the ID instead
-  in method 3's (`CORE_MANDATORY_COLUMNS` and `mandatoryCoreColumns`). A builtin or
-  custom field is marked when its `required` is true. A required `documents` marks
-  only "Enlace documento 1" / "Document link 1": it means at least one link.
+- **Required marks:** the producer always; the three coordinate columns in method 1's
+  template, the ID instead in method 3's (`CORE_MANDATORY_COLUMNS` and
+  `mandatoryCoreColumns`). A builtin or custom field is marked when its `required` is
+  true, both columns for a required `production`. The document columns are never
+  marked. With the default configuration the marks are the ones before: producer,
+  production date, quantity and unit, and crop type.
 - **Look:** Monbo's, down to row 940. `styleSheetCell` in `utils/excelLook.ts` defines it
   once, with the colors of `config/colors.ts`, for the templates, the Excel examples and
   the Excel results downloads:
@@ -1091,7 +1387,8 @@ the UI language: row 1 marks the required columns ("OBLIGATORIO" / "MANDATORY"),
   month-first date.
 - **File name:** `m1-upload-file-template-<cc>-<lang>.xlsx`, or
   `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, the country in lower
-  case.
+  case. For a report other than EUDR, its id follows the country code
+  (`m1-upload-file-template-co-organico-es.xlsx`).
 
 With the default configuration the generated templates have, cell for cell, the text of
 rows 1 to 3 of the four templates Monbo served before, now test fixtures in
@@ -1102,20 +1399,15 @@ template file either (see [In the exports](#in-the-exports)).
 
 **The download** (`hooks/useCountryFileDownload.ts` and
 `components/reusable/CountryFileDownloadButton.tsx`, shared with the generated examples
-of [In the upload examples](#in-the-upload-examples)) is offered in methods 1 and 3 and
-on the start page's step 1 card (method 1's template), for the country selected in the
-header or with the start page's pills. Without a country (the `noCountry` status, only
-possible on the start page) it stays on, and pressing it opens the modal that asks for
-the country (`setCountryPrompt({ type: "download", file })`); once the user continues in a
-country, the file downloads as soon as that country's `GET /fields` answers, and not at
-all if they fail or the country changes first. It is off, and marked busy, until the tab's
-stored country has been read and while `GET /fields` loads. When the fields fail to load it stays off and says so:
-"No pudimos cargar los campos de {{country}}. Recarga la página para descargar la
-plantilla." on the start page, and in the upload step one message per method for all
-its generated files: "No pudimos cargar los campos de {{country}}. Recarga la página
-para descargar estos archivos." No download falls back to a static file: a wrong
-template is worse than none. On the start page only the button follows the country;
-the step cards don't re-render.
+of [In the upload examples](#in-the-upload-examples)) is offered in methods 1 and 3,
+for the selected country and the chosen report. It is off, and marked busy, until the
+tab's stored country has been read and while `GET /reports` loads. When the reports
+fail to load it stays off and says so, one message per method for all its generated
+files: "No pudimos cargar los campos de {{country}}. Recarga la página para descargar
+estos archivos." No download falls back to a static file: a wrong template is worse
+than none. Until December 2026 the start page's step 1 card also offered method 1's
+template, and without a country it opened the country modal and resumed the download;
+both are gone, because the template now depends on the report type.
 
 **The reader** reads row 2's headers over the sheet's whole width (no longer
 `A1:AA3`, which hid a 28th column). A header is recognized by, in this order, with the
@@ -1142,7 +1434,10 @@ downloaded before the deletion) are ignored.
   in the file, empty rows above it counted (`rowNumbers`); the option 3 join
   (`joinRowsWithGeoFeatures`) uses the same numbers.
 - **A farm on row 3 gets a warning.** When row 3's production date is a valid date
-  (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is), reading the
+  (the template's example, "dd/mm/aaaa" and a sample date in one cell, never is) or, in
+  a file without a production date column (a country that disabled it), when row 3's
+  ID is filled and is none of the templates' ID examples in Spanish or English, of
+  either method (compared as headers are), reading the
   file shows a warning that doesn't block it: "La fila 3 es la del ejemplo y no se lee.
   Si es una parcela, muévela a la fila 4 o más abajo." (`common:farmsUpload:exampleRowFarm`,
   the source's `notices`). It shows in the file's block, in the warning colour, also for
@@ -1155,9 +1450,19 @@ downloaded before the deletion) are ignored.
   clears the others' marks (see [In the geo file reader](#in-the-geo-file-reader) for
   geo files, and `docs/architecture.md`, "How farms come in"). IDs are compared as the
   upload compares them (`normalizeFarmId`), and a row without an ID is never marked.
-- **Required columns** are the core ones the template marks for its variant plus each
-  enabled builtin or custom field whose `required` is true (`documents`: any document
-  link column). They are the old fixed lists for the default configuration.
+- **Required columns** are the core ones the template marks for its variant plus the
+  columns of each enabled builtin or custom field whose `required` is true (both
+  columns of `production`). They are the old fixed lists for the default
+  configuration.
+- **A quantity needs its unit, and an end date a start date.** In a row, a production
+  quantity without its unit is an error that names the unit column as missing, and an
+  end date without a start date names the production date column, even when those
+  fields aren't required (`pairedMissingColumns` in `utils/uploadFields.ts`). A unit
+  without a quantity is not an error: the API reads it as no production.
+- **An Excel filled from another template still uploads.** A column of a field the
+  country disabled is a header nobody claims, so an Excel filled from the default
+  template, with every production column, uploads under a country without production
+  data, and its farms are sent without it.
 - **A required column the file doesn't have** is one problem of the whole file, not
   one per row: "Falta la columna obligatoria «…»." followed by a "Descargar plantilla"
   link, in the file's block header and in its errors panel, that downloads the selected
@@ -1231,9 +1536,12 @@ downloaded before the deletion) are ignored.
   (`hasOpenRing` in `utils/excel.ts`), only when its coordinates are otherwise valid:
   invalid ones keep the one "Coordenadas inválidas" error. The ring is never closed
   for the user (see "A farm's geometry" in `docs/architecture.md`).
-- **Without fields** (`GET /fields` failed), the reader keeps the core rules and the
-  fixed names: builtin columns are optional and custom columns are ignored. The API
-  still checks every farm against the country's fields.
+- **Without fields** (`GET /reports` failed), the reader keeps the fixed names and the
+  default configuration's required columns (producer, production date, quantity and
+  unit, crop type, and the coordinates or the ID: `EXCEL_MANDATORY_HEADERS` and
+  `GEO_FILE_EXCEL_MANDATORY_HEADERS`); region, association and documents are optional
+  and custom columns are ignored. The API still checks every farm against the
+  country's fields.
 - **Changing the country** reads the listed files again with the new country's fields.
   Each source remembers the country and the fields it was read with (`readFor` and
   `readWith` in `utils/uploadSources.ts`). While the new fields load, the list counts
@@ -1257,16 +1565,24 @@ feature, `null` where a feature lacks it, and an empty spelling never hides one 
 value, whatever their order (`cleanProperties`). Before, the last spelling won, so a
 feature could lose a required value and the file was rejected.
 
-- **Core attributes** keep their fixed names and mandatory flags (`geoAttributeMappings`):
-  the geo name (`producerName`), the Shapefile name of at most 10 characters
-  (`PRODUCTOR`), the EUDR and Monbo export names (`ProducerName`, `Area`) and the Excel
-  template's es/en headers. The ID and `ProducerCountry` / `PAIS` are read as before.
+- **Core attributes** (the producer and the area) keep their fixed names and
+  mandatory flags (`geoAttributeMappings`): the geo name (`producerName`), the
+  Shapefile name of at most 10 characters (`PRODUCTOR`), the EUDR and Monbo export
+  names (`ProducerName`, `Area`) and the Excel template's es/en headers. The ID and
+  `ProducerCountry` / `PAIS` are read as before.
+- **The production attributes** (`productionDate`, `productionDateEnd`,
+  `productionQuantity`, `productionQuantityUnit`, `cropType` and their Shapefile names
+  `FECHA_PROD`, `FECHA_FIN`, `CANTIDAD`, `UNIDAD`, `CULTIVO`) keep their fixed names
+  and follow their field: a disabled one is not read nor listed in the help panel, and
+  a required one must have a value (both the quantity and the unit for `production`).
+  A quantity without its unit lacks the unit, and an end date without a start date
+  lacks the production date, even when those fields aren't required.
 - **`region` and `association`** are also read by the country's current es/en labels.
   A disabled one is not read, and a required one must have a value.
 - **Documents**: up to three, from `documentName1` / `documentUrl1` …
   `documentName3` / `documentUrl3`, the Shapefile names `DOC1_NOM` / `DOC1_URL` …
-  `DOC3_URL`, or the template's headers. A pair counts only with its link. Disabled
-  documents are not read; required ones need at least one link.
+  `DOC3_URL`, or the template's headers. A pair counts only with its link. They are
+  always read and never required.
 - **Each enabled custom field** is read by its key (the help panel shows it, and in
   upper case for a Shapefile: keys have at most 10 characters) or by its es/en labels.
   Its value goes through `readCustomValue` (`utils/fieldValues.ts`), the Excel
@@ -1274,7 +1590,7 @@ feature could lose a required value and the file was rejected.
   (`"1200.5"`) is read as a number, whatever the page language.
 - **Ambiguous text numbers** in the production quantity, the area or a custom `number`
   attribute (`"1.200"`, `"1,200"`) are an error of their feature, naming the attribute
-  (its geo and Shapefile names for the core ones, its label for a custom field), the
+  (its geo and Shapefile names for the fixed ones, its label for a custom field), the
   value and the feature, with the Excel reader's rule (see
   [In the template and the Excel reader](#in-the-template-and-the-excel-reader)).
   Before, `"1.200"` was read as 1.2 without a warning. Any other text number not in
@@ -1293,8 +1609,9 @@ feature could lose a required value and the file was rejected.
   (spec `farm-upload`, "A geo file's mixed column keeps the ambiguity check"): it shows
   up, while reading the value as a number risked a silently wrong one. The fix for the
   user is to write the column with one type.
-- **A fixed name always wins.** The ID, the country and the core, region, association
-  and document names are claimed first, disabled ones included, so a custom key or
+- **A fixed name always wins.** The ID, the country and the producer, area,
+  production, region, association and document names are claimed first, disabled
+  ones included, so a custom key or
   label equal to one of them (`cultivo`, `cantidad`) never takes that attribute. The
   field admin therefore refuses such a label and never makes such a key (see
   [Managing fields in the admin](#managing-fields-in-the-admin)); only a hand-written
@@ -1309,7 +1626,7 @@ names each one as the feature errors do, by its position and its ID when it has 
 `utils/uploadSources.ts`); with more, it only counts them. Deleted rows are left out of
 both. An invalid or too long custom value is an error of its
 feature, naming the field's label and the value cut to 40 characters. Without fields
-(`GET /fields` failed), the reader keeps the fixed names: region,
+(`GET /reports` failed), the reader keeps the fixed names: region,
 association and documents are optional and custom attributes are ignored. The API
 still checks every farm against the country's fields.
 
@@ -1358,8 +1675,9 @@ geometries come from that KML. In another country, module 1 shows their country 
   - The two Excel examples have exactly the country's template for their method in
     rows 1 to 3, and the farms from row 4.
   - The GeoJSON keeps the static example's farms and attribute names (`ProducerName`,
-    `Area`, `productionQuantity` …), drops a disabled `region` or `association`, and
-    adds each enabled custom field under its `key`.
+    `Area`, `productionQuantity` …), drops a disabled `productionDate`, `production`,
+    `cropType`, `region` or `association`, and adds each enabled custom field under
+    its `key`. It carries no documents.
   - A country's place is Costa Rica's shapes moved by a fixed offset (longitude,
     latitude), so every polygon stays a valid closed ring of about 1 ha. The offsets
     and regions are `EXAMPLE_PLACES` in `utils/uploadExampleFarms.ts`, and
@@ -1370,7 +1688,7 @@ geometries come from that KML. In another country, module 1 shows their country 
     below keep matching. A new country gets its own place by adding an entry whose
     anchors are well inside its border.
   - Every farm has a value for every required field and every custom field: the
-    association and a document on every farm when those are required, `100` for a
+    association on every farm when it is required, `100` for a
     `number`, the production day for a `date` (`dd/mm/aaaa` in the Excel, ISO in the
     GeoJSON), `https://www.example.org/<id>` for a `link`, and for a `text` its
     `example` in that language or "Texto de ejemplo" / "Example text". The crop and
@@ -1379,7 +1697,9 @@ geometries come from that KML. In another country, module 1 shows their country 
     `ejemplo-parcelas-con-datos-<cc>.geojson` and
     `ejemplo-datos-produccion-por-id-<cc>.xlsx` (`example-farms-with-coordinates-<cc>`,
     `example-farms-with-data-<cc>` and `example-production-data-by-id-<cc>` in
-    English; `exampleFileName` in `config/uploadExamples.ts`).
+    English; `exampleFileName` in `config/uploadExamples.ts`). For a report other than
+    EUDR, its id follows the country code
+    (`ejemplo-parcelas-con-coordenadas-co-organico.xlsx`).
 - **The static ones** are in `apps/web/public/files/examples/{es,en}/`, with the sample
   reports (`config/uploadExamples.ts`, `public/files/examples/README.md`):
   `ejemplo-parcelas-con-datos-shapefile.zip` (layers `parcelas_poligonos` and
@@ -1413,12 +1733,18 @@ The form of a farm drawn on the map (`components/page/uploadData/manualFarm/`,
 country's fields, in two sections: "Datos de producción" with the mandatory fields and
 "Opcionales" with the rest, each in the country's order.
 
-- **Core fields** keep their inputs, labels and mandatory flags (unit list, crop
-  suggestions). The end date stays under the start date, and a point's area closes
-  the mandatory section.
+- **Core fields** keep their inputs, labels and mandatory flags. The producer is
+  always mandatory, and a point's area closes the mandatory section. **Documents**
+  close "Opcionales", up to three, and are never required.
+- **The production fields** keep their inputs and labels (unit list, crop
+  suggestions), are hidden when disabled, and are in "Datos de producción" when
+  required and in "Opcionales" otherwise. The end date sits under the start date, in
+  the start date's section, and shows only while the start date is enabled. A
+  quantity without its unit marks the unit as mandatory, and an end date without a
+  start date marks the start date, even when those fields aren't required; neither
+  adds the farm. An optional field left empty is sent as `null`.
 - **`region` and `association`** use the country's label, are hidden when disabled and
-  are mandatory when required. **Documents** close their section, are hidden when
-  disabled and, when required, need at least one document with its link.
+  are mandatory when required.
 - **Each enabled custom field** gets a control for its type, labelled in the page
   language: text, number (decimal keyboard), date (date input) or link (URL keyboard).
 
@@ -1436,20 +1762,36 @@ Editing a farm shows its numbers in the page language. The
 footer's "missing data" line lists the empty mandatory fields, configurable ones
 included. Custom values go to the row's `attributes`. Editing a drawn farm loads its
 custom values, so saving keeps them. Without fields, the form shows the fields it had
-before per-country fields, with region, association and documents optional. A drawn
-farm is not checked again when the country or its fields change: `POST /farms/parse`
-checks it on upload.
+before per-country fields (`DEFAULT_FORM_FIELDS`): production date, quantity, unit and
+crop type mandatory, region, association and documents optional.
+
+**A drawn farm is checked again when the fields change** (another report type chosen,
+or another country selected). Each drawn farm remembers the fields it was last checked
+with (`readWith` in `useUploadSources.ts`); when the current fields differ, the step
+checks it against their mandatory data with the form's rules, without opening the form
+or changing the farm. A missing datum is one problem per field, named by the form's
+label: «Falta «Tipo de cultivo» en esta parcela dibujada. Edítala para completarlo.»
+(`common:manualFieldMissing`). The row then reads "Con error" with the warning icon and
+tint, the list can't be uploaded, and editing the farm or going back to a report that
+doesn't ask for the datum clears it. While the new country's fields load, the farm
+keeps its last check. Before report types a drawn farm was not checked again, and only
+`POST /farms/parse` caught it on upload.
 
 ### In the farm details
 
 The farm details on the results map (`FarmDetails` in
 `components/page/territorialAnalysis/`, the side panel that opens when a farm is
 clicked) are the one public screen that shows the configurable fields. Between the crop
-type and the selected layer's result, they add one row per builtin (`region`,
-`association`, `documents`) or custom field that is enabled in the selected country and
-has a value on that farm, in the country's order and labelled with its label in the UI
-language. Core fields keep their own fixed rows and are never repeated. Custom values
-reach the panel from every source: an Excel, a geo file or the manual form.
+type and the selected layer's result, they add one row per `region`, `association`,
+`documents` or custom field that is enabled in the report the farms were parsed with
+(`useFarmsReport`, see [Report types](#report-types)) and has a value on that farm, in
+that report's order and labelled with its label in the UI language.
+`documents` is core but always enabled, so a farm's documents always get their row,
+whatever a country's stored flags say. The producer, ID and area keep their own fixed
+rows and are never repeated. The crop type keeps its own row too, shown only when the
+farm has one (never "null" or an empty value), and the production date, end date and
+production get no row. Custom values reach the panel from every source: an Excel, a
+geo file or the manual form.
 
 - **What counts as a value.** `region` and `association` when not blank, `documents`
   when the list isn't empty, a custom field when `attributes` has its key with a
@@ -1466,8 +1808,9 @@ reach the panel from every source: an Excel, a geo file or the manual form.
   - `text`: as written.
 - **Documents** stack one per line, each by its name or "Documento N" / "Document N"
   when it has none, linked under the same `http(s)` rule.
-- **Before the fields arrive**, or after `GET /fields` failed, the panel shows only its
-  fixed rows: producer, ID, area, crop type and the layer result.
+- **Before the fields arrive**, after `GET /reports` failed, or when the farms' report is no longer listed, the panel shows only its
+  fixed rows: producer, ID, area, the crop type when the farm has one, and the layer
+  result.
 - **The panel scrolls on its own** within the sidebar (at most 60% of its height), so
   a farm with many fields never pushes the layer result or the farm list out of view.
 - **On a phone** (below 600 px) the details fill the width under the map instead of the
@@ -1480,26 +1823,68 @@ The values are user-uploaded, so a link is never rendered from a value that fail
 `isHttpUrl`: that check is what keeps a `javascript:` value from becoming a link. The
 manual farm form uses the same `isHttpUrl` to accept a document link. `inReport` does
 not apply here: it governs only the report and the GeoJSON exports. The tables (upload list,
-validation, analysis) and the lists' secondary text keep their fixed columns.
+validation, analysis) and the lists' secondary text don't read the fields (see
+[Farms without production data](#farms-without-production-data)).
+
+### Farms without production data
+
+Since the production fields can be optional or disabled, a farm's
+`productionPeriod`, `production`, `productionQuantityUnit` and `cropType` can be
+`null`. No screen or file shows that `null` as a value: never "null", `0` or an empty
+string. The tables don't read the country's fields, only the farms:
+
+- **The upload list** (`FarmRowsTable`) and **the validation table**
+  (`ValidationResultsTable`) show the Cultivo and Producción columns only when at least
+  one farm of the list has a value for them. A country that disables both therefore
+  gets the columns ID, Productor, Tipo and Estado in its upload list. In a column that
+  is shown, a farm without a value reads "—".
+- **The validation cards on a phone** leave the crop and the production out of the
+  card's line when the farm has none: the line shows its type and area, with no "—"
+  in their place.
+- **Rows without a value sort last**, ascending and descending alike (`sortRows` in
+  `utils/dataTable.ts`). It holds for every `FlowDataTable`, the analysis table
+  included, where a farm whose layer result could not be computed or is not
+  assessable (its sort value is `null`) goes after every farm with a finding ratio in
+  both directions.
+
+The farm details, the report and the exports have their own rules (see
+[In the farm details](#in-the-farm-details), [In the report](#in-the-report) and
+[In the exports](#in-the-exports)).
 
 ### In the report
 
 The PDF report (built in the browser, see `docs/onboarding.md` §2.2, module 3) prints
-the farm data the selected country's fields put in the report: a field is in the
-report when it is enabled and its `inReport` is true. What each page prints is decided
+the farm data that the fields of the farms' report type put in the report (the report
+they were parsed with, through `useFarmsReport`, never the one chosen afterwards; see
+[Report types](#report-types)): a field is in the report when it is enabled and its
+`inReport` is true. What each page prints is decided
 by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan` and
 `customFieldValues`); `utils/report/sections.tsx` only places the cells.
 
-- **Farm sheet, core data:** ID, producer with its ID, crop, production, production
-  date, country and area keep today's cells, order, labels and formats, whatever the
-  configuration says. Reordering core fields in the admin doesn't move them on the
-  sheet.
+- **Farm sheet, core data:** ID, producer with its ID, country and area keep today's
+  cells, order, labels and formats, whatever the configuration says. Reordering fields
+  in the admin doesn't move them on the sheet.
+- **Crop, production and production date:** each keeps its cell, order, label and
+  format, and is on the sheet only when its field (`cropType`, `production`,
+  `productionDate`) is in the report. A farm without a value prints "N/D" / "N/A" in
+  that cell, never 0 nor an empty cell. When `productionDateEnd` is out of the report,
+  the date cell prints only the start day, even for a range (`printedPeriod` in
+  `farmFields.ts`).
+- **Coverage notices** (see [`period_start` / `period_end`](#the-index)) compare each
+  temporal layer's `period_end` with the farm's real production end
+  (`productionCoverageEnd`), even when the end date is out of the report: that field
+  only decides what the sheet prints, never what is compared. A farm without a
+  production period, or a country whose `productionDate` is out of the report, gets no
+  coverage line at all, not even "Cobertura no informada por la fuente": a missing
+  date is never compared as a default day, so it can't pass as a production within
+  the coverage.
 - **Region:** when `region` is in the report, the place cell reads "País / <region
   label>" / "Country / <region label>" with the country and the region (or the
   country alone when the farm has none). Otherwise it reads "País" / "Country" with
   the country alone. The country alert note stays under it either way.
-- **Documents:** the Documentation block shows only when `documents` is in the report
-  and the farm has at least one document. A farm without documents gets no block.
+- **Documents:** the field is core and always in the report, so the Documentation
+  block shows whenever the farm has at least one document, whatever a country's stored
+  flags say. A farm without documents gets no block.
 - **Custom fields:** each custom field in the report for which the farm has a value is
   one more cell of the sheet's data, after "Superficie total" / "Total area", in the
   country's order and under its label in the report's language. A field the farm left
@@ -1513,29 +1898,40 @@ by one pure module, `apps/web/src/utils/report/farmFields.ts` (`reportFieldPlan`
     hyphen). Each line links to the URL when the PDF shows links, and is plain text
     in the preview, which shows none;
   - `text` as uploaded.
-- **Cover:** the association shows in the cover's data row only when `association` is
+- **Cover:** the data row starts with «Tipo de informe» / "Report type" and the farms'
+  report's name in the report's language, EUDR's included, and the PDF's title adds
+  " — <name>" (`pdfTitle` in `utils/report.tsx`); neither shows when the reports never
+  loaded. The association shows in the cover's data row only when `association` is
   in the report and a farm has one. Association never goes on the farm sheet, and no
   custom field goes on the cover.
+- **Summary page:** the "Producción total" block and the table's production column
+  are there only when `production` is in the report; without the column, the
+  category columns share its width (`summaryTableLayout`). The coverage lines are
+  there only when `productionDate` is in the report and at least one polygon has a
+  production period, and a polygon without one counts neither as after nor as within
+  a coverage end ("2 de 3 polígonos" when the third has no date).
 - **Labels:** `region` and `association` print the country's label in the report's
   language, unless that label is the upload template's own header for the field (as
   in the default configuration). Then the report prints its own name: "Región" /
   "Region" and "Asociación" / "Association". The check is `getHeaderKey(label)`
-  returning the field's own column, because `GET /fields` sends a label for every
+  returning the field's own column, because `GET /reports` sends a label for every
   field and the web can't tell a stored one from the default. Without it, the default
   English cover would read "COOPERATIVE" (the template's header) instead of
   "ASSOCIATION". A country label equal to *another* template header prints as written.
-  `documents` can't be relabelled and always prints "Documentación" /
-  "Documentation".
+  `documents` and the production fields can't be relabelled: they always print the
+  report's own names ("Documentación" / "Documentation", "Tipo de cultivo" …).
 
 **Without fields, the report is the one before per-country fields.** While
-`GET /fields` hasn't answered, or after it failed (`uploadFields` is `null`), the report
-stays available and prints the region, the Documentation block and the association as
-always, and no custom field. The default configuration prints the same pages too. The
+`GET /reports` hasn't answered, after it failed, or when the farms' report is no longer
+listed (the fields are `null`), the report
+stays available and prints the crop, the production, the production date or range, the
+region, the Documentation block and the association as always, and no custom field. The default configuration prints the same pages too. The
 ten EUDR cases (`src/utils/reportAcceptance.test.tsx`) render without fields and are
 unchanged.
 
-**Every PDF of a report uses the same fields.** `ReportProvider` takes `uploadFields`
-from `DataContext` into the selection it sends to the PDF worker, for the preview, the
+**Every PDF of a report uses the same fields.** `ReportProvider` takes the farms'
+report (`useFarmsReport`), its fields and its name, into the selection it sends to the
+PDF worker, for the preview, the
 complete report, a large report's one-farm preview and the `start` command of the
 per-farm ZIP, so each ZIP PDF equals the complete report for its farm. The fields are
 part of the selection's key: a complete report pre-rendered for other fields is
@@ -1550,8 +1946,8 @@ form. `farmFields.ts` imports
 
 ### In the exports
 
-The results downloads follow the selected country's fields, which their buttons read
-from `DataContext` through `useUploadFields()`. The Excel is the format
+The results downloads follow the fields of the report the farms were parsed with,
+which their buttons read through `useFarmsReport()` (see [Report types](#report-types)). The Excel is the format
 that uploads again, so it carries every enabled field. The GeoJSON is the file handed
 to TRACES, so it follows `inReport`, like the report.
 
@@ -1567,7 +1963,8 @@ farm columns of the country's generated method 1 template: `exportColumns` in
 - **A custom field's cell** is the farm's value from `attributes` under its key: a
   `number` as a number cell, a `date` as its `yyyy-mm-dd` day, `text` and `link` as
   uploaded, empty when the farm has none. The core and builtin cells are the ones
-  written before per-country fields.
+  written before per-country fields, and a farm without a production period, crop
+  type, quantity or unit leaves those cells empty, never `0` or "null".
 - **The columns only the export has** come after the template's, as before: the
   validation result, the inconsistency type and the overlap percentage (merged per
   inconsistency, its column counted from the template's width), and two columns per
@@ -1609,8 +2006,13 @@ PDF farm sheet links) are built by `getRowCommonDataAsObject` in `utils/download
 through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own rule
 (`reportFieldPlan`, see [In the report](#in-the-report)):
 
-- **The TRACES and core properties don't change** (see "A farm's geometry" in
+- **The TRACES properties and `id` don't change** (see "A farm's geometry" in
   `docs/architecture.md`).
+- **The production properties** are written only when their field is enabled and in
+  the report and the farm has the value: `productionDate` (the period's start),
+  `productionDateEnd` (only for a range, and only while `productionDate` is in the
+  report too), `production` with `productionQuantityUnit`, and `cropType`. A missing
+  value is no property, never `0`, `"null"` or `""`.
 - **`region` and `association`** are written only when the field is enabled and in the
   report (`""` when the farm has none). Before per-country fields they were always
   written.
@@ -1632,7 +2034,7 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 - **The export's own properties win.** Stage 1's `status`, stage 2's layer results and
   the justification are spread after the farm's, so a custom key equal to one of them is
   overwritten. The field admin never makes a key equal to `status`, `ProductionPlace`, a
-  core property or the justification header, nor accepts a label equal to one, so a
+  fixed property or the justification header, nor accepts a label equal to one, so a
   re-upload never reads the justification as a custom field. The layer result names come
   from the category and layer names, so no fixed list reserves them; a key (lowercase
   ASCII, at most 10 characters) can't plausibly equal one.
@@ -1641,7 +2043,8 @@ through `generateGeoJsonFeature` in `utils/geojson.ts`, with the report's own ru
 the geo file reader reads a custom field by its key (see
 [In the geo file reader](#in-the-geo-file-reader)), and `region` and `association` by
 their names. It brings back only what it holds: no documents, no custom field kept out
-of the report, and no `region` or `association` when they are out of the report. A
+of the report, and no production data, `region` or `association` when they are out of
+the report. A
 country that requires one of those gets the reader's missing-data warning for every
 farm; the Excel export carries them all.
 
@@ -1651,72 +2054,218 @@ requests don't change. The per-farm link is the GeoJSON URL-encoded into the PDF
 each custom value lengthens it (at most 10 fields, each capped by the API).
 
 **Without fields, the exports are the ones before per-country fields.** When
-`GET /fields` hasn't answered or failed (`uploadFields` is `null`), the Excel writes the
+`GET /reports` hasn't answered or failed, or the farms' report is gone (the fields are `null`), the Excel writes the
 fixed 19 template columns with their i18n headers and examples, and the GeoJSON writes
-`region` and `association` and no custom property. The default configuration gives
-the same files.
+the production properties, `region` and `association` (a null production value left
+out) and no custom property. The default configuration gives the same files.
+
+### Managing report types in the admin
+
+The admin API manages the session's country's report types (`/admin/reports`), and the
+admin's **Reports** page (`/[locale]/admin/reports`, «Informes») uses it. It sits after
+Categories in the admin sidebar and the header's admin menu, where «Campos» used to be.
+No route takes a country: an id the country doesn't have, has deleted or whose entry was
+rejected answers 404.
+
+- `GET /admin/reports` lists every report, EUDR first and then in file order, published
+  or not, each with `id`, `builtin`, `enabled`, `name`, `description` and its effective
+  `fields`. It also says whether `reports.json` can be read (`readable`), its problems
+  (`errors`, rejected reports included, without the share's path), the problems of
+  `fields.json` (`catalogueErrors`; while there are any, EUDR is listed on the default
+  configuration and every other report with its own fields) and the cap (`reportsMax`,
+  10). A report rejected for its fields is not listed, and one of the `errors` names it
+  and the item.
+- `POST /admin/reports` creates a report from `name` and `description` (both
+  languages): unpublished, with only the five core fields, at the end of the file (201).
+  The permanent id is made from the Spanish name as category ids are
+  (`apps/api/app/utils/slugs.py`: «Certificación orgánica» → `certificacion_organica`),
+  with `_2`, `_3`… when it is taken by a report, a rejected entry or a tombstone, and
+  never `eudr` or `new`.
+- `PUT /admin/reports/{id}` changes the name or the description; what the body leaves
+  out keeps its value. On `eudr` it stores, or replaces, the `eudr` entry's texts (at
+  the start of the file when absent) and never touches EUDR's fields.
+- `PATCH /admin/reports/{id}` with `{"enabled": <bool>}` publishes or unpublishes a
+  report. An unpublished report is left out of `GET /reports` and refused by the upload
+  (`unknown_report`). On `eudr` it answers 400: EUDR is always published.
+- `DELETE /admin/reports/{id}` replaces the entry, in place, by the tombstone
+  `{"id": <id>, "deleted": true, "field_keys": [...]}` and returns the list. The id
+  stays reserved forever. The report's fields go with it, its custom fields included:
+  no route lists them again. `field_keys` keeps their keys (live and deleted), so no
+  new field in the country takes one and an upload that still sends one drops it.
+  `fields.json` doesn't change, and a tab that uploads with the deleted report falls
+  back to EUDR (see [Report types](#report-types), "In the web"). On `eudr` it answers
+  400.
+
+**Refusals.** Creating over the cap (10 reports, EUDR and unpublished ones included,
+deleted ones not) answers 400 `reports_cap` (`params.max` 10), and a name equal, in
+either language, to either language of another report's name (ignoring case,
+surrounding spaces and repeated inner spaces) answers 400 `report_name_used`
+(`params.report`, the other report's id); both are `ReportRefusal` objects, declared as
+`ReportRefusalResponse`. A body that breaks a shape rule (an empty name, a name over 100
+or a description over 1000 characters, an unknown property) answers 422.
+
+**How a write touches the file.** Every write is one read-modify-write under the
+store's lock that keeps every entry it doesn't touch exactly as stored: tombstones,
+rejected entries and unknown keys. A `reports.json` that can't be read, isn't JSON or
+isn't a list is never overwritten: every write answers 409 and says to fix it on the
+share. The log line (`Admin created report <id> in <CC>`) names only the id and the
+country. The code is `apps/api/app/modules/admin/reports.py`.
+
+**The Reports page** (`AdminReportsPageContent`, one `ReportCard` per report):
+
+- Each card shows the name and description in the admin's language, an «EUDR» chip on
+  the built-in report, «Publicado» or «Sin publicar», and how many fields it asks for
+  («Pide 8 campos», counting the fields in the report). It offers «Editar campos»,
+  which opens the report's editor (`/[locale]/admin/reports/{id}`, see below), a
+  pencil to edit the texts, a publish switch and a trash. EUDR's switch is on and
+  locked, and it has no trash, both with «El informe EUDR siempre está publicado.» as
+  the tooltip and accessible description.
+- «Nuevo informe» opens a form (`ReportFormDialog`) with the names and descriptions in
+  both languages, saying that the report starts unpublished with the fixed fields only
+  and that its id comes from the Spanish name and can't change. Saving opens the new
+  report's editor. The pencil opens the same form and sends only what changed. At the
+  cap the button is off with «Llegaste al límite de 10 tipos de informe.», and
+  `report_name_used` shows «Ya hay un informe con ese nombre.» under the name.
+- The trash opens the shared confirmation modal, which names the report and says that
+  a tab already open keeps using it until it validates or reloads and then switches to
+  the EUDR report, that its fields are deleted with it («Sus
+  campos se eliminan con él.»), that its id stays reserved and that it can't be
+  undone.
+- Under the list, a note says that the public app shows the report selector only when
+  the country has more than one published report.
+- When `reports.json` is unreadable or has errors, the page lists them, says to fix the
+  file on the share and offers no create, edit, publish or delete. `catalogueErrors`
+  show too, with «El archivo de campos de tu país tiene errores, así que el informe
+  EUDR usa la configuración por defecto hasta que se corrija:». A 404 on any write (deleted in another tab) reloads the list.
 
 ### Managing fields in the admin
 
-The admin API manages the session's country's fields (`/admin/fields`), and the
-admin's **Fields** page (`/[locale]/admin/fields`, «Campos») uses it. No route takes a
-country: an admin only reaches its own country's `fields.json`, and a key that is not
-a field of that country answers 404.
+The admin API manages the fields of each report of the session's country
+(`/admin/reports/{report}/fields`), and the report editor (`/[locale]/admin/reports/{id}`,
+opened from the Reports page) uses it. Until report types the routes were
+`/admin/fields` and the page was «Campos» (`/[locale]/admin/fields`); both are gone,
+without aliases. No route takes a country: an admin only reaches its own country's
+files, and a report or a key that is not of that country answers 404.
 
-- `GET /admin/fields` lists every field in order, enabled or not, in the same shape
-  and with the same effective flags as `GET /fields`. It also says whether the default
-  applies (`isDefault`: no file, or an invalid or unreadable one), whether the file can
-  be read (`readable`), its problems (`errors`, without the share's path) and the
-  custom-field limit (`customFieldsMax`, 10).
-- `POST /admin/fields` creates a custom field from its `label` (`es` and `en`), `type`
-  and an optional `example`: enabled, not required, in the report, and last. The
-  request takes no key. The API makes the permanent key from the Spanish label
-  ("Certificación RFA" → `certificac`): lowercase ASCII, at most 10 characters, and
-  `field` when the label has no letter to start one with. A key that is reserved, is a
-  core or builtin id in any case, is already in the file (disabled and deleted fields
-  included), equals another field's Spanish or English label as the Excel reader compares
-  headers, or equals one of the reserved geo and export names below, gets `_2`,
-  `_3`..., with the base shortened to stay within 10 characters ("Cultivo." →
-  `cultivo_2`, "Status:" → `status_2`).
+**Which file a write touches.** Every write touches exactly one file: `fields.json`
+for `eudr`, as the old routes did, and the report's own entry in `reports.json` for any
+other report, its membership, order, flags, labels, custom fields and their tombstones
+included. No write touches both, so none can be left half done. A write of `eudr`
+answers 409 while `fields.json` can't be read, isn't a JSON list or is invalid; a write
+of another report answers 409 while `reports.json` can't be read, and doesn't depend on
+`fields.json` at all. Creating a field is the one exception, from any report: the new
+key must be unique in the country, so it also answers 409 while `reports.json` can't be
+read, or while `fields.json` can't be read as a JSON list (an invalid but readable
+`fields.json` still reserves its keys). Until late December 2026 another report's
+writes also went to `fields.json`, the shared catalogue, in two steps.
+
+In the list below, "the field" is a field in the report `{report}`; `{report}` is any
+report of the country, published or not. A builtin out of the report, a deleted key
+and another report's field are not fields of the report: every `PUT`, `PATCH` and
+`DELETE` on one answers 404.
+
+- `GET /admin/reports/{report}/fields` lists the fields in the report, in its order,
+  enabled or not, in the same shape and with the same effective flags as that report
+  has in `GET /reports` (for `eudr`, `GET /fields`); a builtin out of the report is not
+  in `fields`. `availableBuiltins` lists the builtins out of the report, in default
+  order, as `GET /reports` serves them (disabled): what «Agregar campo» offers. For
+  `eudr` it also says whether the default applies (`isDefault`: no `fields.json`, or an
+  invalid or unreadable one), whether `fields.json` can be read (`readable`) and its
+  problems (`errors`, without the share's path); for another report `isDefault` is
+  `false`, `readable` `true` and `errors` empty. `customFieldsMax` is the custom-field
+  limit, 10 per report.
+- `POST /admin/reports/{report}/fields` creates a custom field in this report only,
+  from its `label` (`es` and `en`), `type` and an optional `example`: in `fields.json`
+  for `eudr`, in the report's entry otherwise. It is enabled, not required, in the
+  report, and last, and no other report gets it. The request takes no key. The API
+  makes the permanent key from the Spanish label ("Certificación RFA" → `certificac`):
+  lowercase ASCII, at most 10 characters, and `field` when the label has no letter to
+  start one with. A key that is reserved, is a core or builtin id in any case, is
+  already a key anywhere in the country (in `fields.json`, read raw so an invalid file
+  still counts, and in every report's fields, enabled, disabled or deleted, and the
+  `field_keys` of deleted reports), equals the Spanish or English label of another
+  field of this report as the Excel reader compares headers, or equals one of the
+  reserved geo and export names below, gets `_2`, `_3`..., with the base shortened to
+  stay within 10 characters ("Cultivo." → `cultivo_2`, "Status:" → `status_2`; "Lote"
+  in `organico` while EUDR has `lote` → `lote_2`). Keys are unique in the country
+  because a drawn farm keeps its `attributes` when the user switches report: with a key
+  shared by two reports, a value would be checked against the other report's type.
   The response (201) returns the field with its key.
-- `PUT /admin/fields/{key}` is a partial update of a builtin or custom field's
-  `required`, `inReport`, `label` and `example`: whatever the body leaves out keeps its
-  stored value, and `required` or `inReport` sent as `null` is a 422. A custom field
-  keeps a label (`label: null` is 400), and `example: null` removes its example.
-  `region` and `association` take only a label, and `label: null` restores the default
-  one. `documents` takes neither. `type` is accepted only to refuse a different one.
-- `PATCH /admin/fields/{key}` with `{"enabled": <bool>}` enables or disables a builtin
-  or custom field. Its stored `required` and `in_report` stay, so enabling it again
-  brings them back.
-- `PUT /admin/fields` with `{"order": [...]}` stores the fields in that order. The list
-  names every field of the country, core, builtin and custom, enabled or not, each
-  exactly once. A deleted field is not part of it (its key is unknown) and its
-  tombstone keeps its place after the live fields. The order lives on the collection,
-  not on `/admin/fields/order`, because `order` is a valid custom key.
-- `DELETE /admin/fields/{key}` deletes a custom field (see
-  [Deleting a field](#deleting-a-field)) and returns the country's fields, in the
-  same shape as `GET /admin/fields`. A key the country doesn't have, or has already
-  deleted, answers 404.
+- `POST /admin/reports/{report}/fields/builtin` with `{"id": <builtin id>}` adds a
+  suggested field the report doesn't have: enabled, not required, in the report, last,
+  and for `region` and `association` with the default label. For `eudr` the field's
+  entry in `fields.json` is replaced by `{"id": <id>, "enabled": true, "required":
+  false, "in_report": true}` at the end of the file, which clears `removed`; for
+  another report that item is appended to its `fields`. It returns the report's fields,
+  like the `GET`. It answers 400 when the field is already in the report and for
+  `productionDateEnd` while the report's `productionDate` isn't enabled, and 422 for an
+  id that isn't a builtin. The path doesn't collide with `…/fields/{key}`, because
+  there is no `POST` on a key.
+- `PUT /admin/reports/{report}/fields/{key}` is a partial update of a builtin or
+  custom field of this report: its `required` and `inReport`, and its `label` and
+  `example`, in this report only. Whatever the body leaves out keeps its stored value,
+  and `required` or `inReport` sent as `null` is a 422. A custom field keeps a label
+  (`label: null` is 400), and `example: null` removes its example. `region` and
+  `association` take only a label, each report its own, and `label: null` restores the
+  default one. `productionDate`, `productionDateEnd`, `production` and `cropType` take
+  neither a label nor an example. `type` is accepted only to refuse a different one.
+- `PATCH /admin/reports/{report}/fields/{key}` with `{"enabled": <bool>}` is the
+  «Activo» switch of a field in the report. Its stored `required` and `in_report` stay,
+  so enabling it again brings them back. It never adds a field to the report: that is
+  `POST …/fields/builtin` or a creation.
+- **The EUDR minimum can't be relaxed.** In `eudr`, disabling `productionDate`,
+  `production` or `cropType`, making one optional, taking it out of the PDF or taking
+  it out of the report answers 400 ("part of the EUDR minimum") and writes nothing.
+  Other reports can do all of it.
+- **The two production dates are kept coherent**, inside each report. Enabling or
+  adding `productionDateEnd` while `productionDate` is disabled or out of the report,
+  requiring `productionDateEnd` while `productionDate` is optional, and making
+  `productionDate` optional while `productionDateEnd` is required all answer 400 and
+  write nothing. Disabling or taking out `productionDate` doesn't touch the end date's
+  entry: it is only effectively disabled (see [The fields file](#the-fields-file)).
+- `PUT /admin/reports/{report}/fields` with `{"order": [...]}` stores this report's
+  fields in that order, without changing any other report's. The list names every
+  field in the report, core, builtin and custom, enabled or not, each exactly once; a
+  builtin out of the report or a deleted key is unknown there. For `eudr` the order
+  goes to `fields.json`, followed by the builtins out of the report (their `removed`
+  entries) and then the tombstones, each as stored. For another report it goes to its
+  entry, followed by its tombstones; a core field the entry didn't list is written as
+  `{"id": <id>}`. The order lives on the collection, not on `…/fields/order`, because
+  `order` is a valid custom key.
+- `DELETE /admin/reports/{report}/fields/{key}` acts by kind and returns this report's
+  fields, in the same shape as the `GET`. A **custom** field is deleted from this report
+  for good: its entry becomes a tombstone in place, in `fields.json` for `eudr` or in
+  the report's `fields` otherwise (see [Deleting a field](#deleting-a-field)). A
+  **builtin** field is taken out of the report and can be added back: in `eudr` its
+  entry becomes `{"id": <id>, "enabled": false, "removed": true}` in place, its label
+  dropped; in another report its item is removed, flags and label included. A core
+  field answers 400 ("only its position can change"), and so does the EUDR minimum in
+  `eudr`. Taking out `productionDate` leaves `productionDateEnd` in the report,
+  effectively disabled. No other report changes.
 
 **A field never changes identity.** Its key and type are fixed at creation, and a
 core field only moves: saved templates and reports refer to the keys. A builtin field
-is only disabled; a custom field is disabled or deleted, and a deleted key is never
-given to another field. The API answers 400, with a message that names what is
-wrong, when:
+is disabled or taken out of a report, and added back with its default flags; a custom
+field is disabled or deleted, and a deleted key is never given to another field in the
+country. The API answers 400, with a message that names what is wrong, when:
 
 | Action | Refused when |
 |---|---|
 | Edit, enable or disable | the field is core ("only its position can change") |
-| Create | the country already has 10 custom fields, disabled ones included (deleted ones don't count) |
-| Delete | the field is core ("only its position can change") or builtin ("disable it instead") |
+| Create | the report already has 10 custom fields, disabled ones included (deleted ones and other reports' don't count) |
+| Add a builtin | it is already in the report; `productionDateEnd` while the report's `productionDate` isn't enabled |
+| Delete | the field is core ("only its position can change"), or in `eudr` it is `productionDate`, `production` or `cropType` ("part of the EUDR minimum") |
 | Create, or set or restore a label | the Spanish or English label has a line break ("A label can't have a line break") |
 | Create, or set or restore a label | the label is one of the fixed headers the Excel reader always recognizes, unless it belongs to the field's own column (`region` may be "Región"). The message names the field that owns it |
-| Create, or set or restore a label | the label equals the Spanish or English label of another field: core and builtin defaults and disabled fields count. The message names the other field |
-| Create, or set or restore a label | the label equals another custom field's key (a field may use its own). The message names that field |
+| Create, or set or restore a label | the label equals the Spanish or English label of another field of the same report: core and builtin defaults and disabled fields count. The message names the other field. A field of another report may have the same label, since each report has its own template |
+| Create, or set or restore a label | the label equals another custom field's key in the same report (a field may use its own). The message names that field |
 | Create, or set or restore a label | the label is a name the geo file reader reads for a fixed column (its GeoJSON name, Shapefile name or alias: `productionDate`, `CANTIDAD`, `ProducerName`), unless it belongs to the field's own column (`association` may be "ASOCIACION"). The message names the field that owns it |
-| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES and core properties), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
-| Edit | a `type` different from the stored one; a `label` on `documents`; a `type` or an `example` on a builtin field; `label: null` on a custom field |
-| Reorder | the order misses a field, names an unknown one or repeats one. The message lists them, so a stale order from another tab is refused |
+| Create, or set or restore a label | the label is a name the exports write on their own: a property of the GeoJSON export (`status`, `ProductionPlace`, the TRACES properties and the farm's fixed ones, production included), the justification header («Justificación», «Justification») or one of the three validation columns of the stage 1 Excel («Resultado Validación», «Tipo de Inconsistencia», «Porcentaje de Traslape» and their English names). The message names it |
+| Edit | a `type` different from the stored one; a `label` on a production field (`productionDate`, `productionDateEnd`, `production`, `cropType`); a `type` or an `example` on a builtin field; `label: null` on a custom field |
+| Edit | `required: true` on `productionDateEnd` while `productionDate` is optional, or `required: false` on `productionDate` while `productionDateEnd` is required |
+| Enable | `productionDateEnd` while `productionDate` is disabled |
+| Disable, or edit `required` or `inReport` | in `eudr`, a change that relaxes `productionDate`, `production` or `cropType` ("part of the EUDR minimum") |
+| Reorder | the order misses a field, names an unknown, out-of-report or deleted one, or repeats one. The message lists them, so a stale order from another tab is refused |
 
 A body that breaks a shape rule (an empty label, a label over 60 or an example over
 100 characters, an unknown type or property) answers 422. Nothing is written on any
@@ -1736,7 +2285,7 @@ above and `params` carries what the admin needs to understand it (`FieldRefusal`
 | `label_export_name` | the label is a name the exports write on their own | `name` |
 | `label_used` | the label is another field's label | `field` |
 | `label_is_key` | the label is another custom field's key | `field` |
-| `custom_fields_cap` | the country already has 10 custom fields | `max` (10) |
+| `custom_fields_cap` | the report already has 10 custom fields | `max` (10) |
 
 ```json
 {"detail": {"code": "label_geo_name",
@@ -1746,8 +2295,8 @@ above and `params` carries what the admin needs to understand it (`FieldRefusal`
 
 Every other 400 of the field routes (a core field, a type change, `label: null` on a
 custom field, a reorder that misses a field …) keeps its string `detail`: the admin's
-UI prevents most of them, and the page shows them with the API's reason. `POST /admin/fields` and
-`PUT /admin/fields/{key}` declare the 400 as `FieldRefusalResponse` (`detail`: a
+UI prevents most of them, and the page shows them with the API's reason. `POST /admin/reports/{report}/fields` and
+`PUT /admin/reports/{report}/fields/{key}` declare the 400 as `FieldRefusalResponse` (`detail`: a
 `FieldRefusal` or a string) in the OpenAPI. The checks run in a fixed order (line
 break, fixed header, geo or export name, another label, another key), and that order
 decides which code a label that breaks several rules gets. A new label rule added
@@ -1782,65 +2331,107 @@ web test until the fixture changes, and then the API test until the API reserves
 They are not in `RESERVED_CUSTOM_KEYS`, because that list also validates the stored
 file.
 
-The rules apply only to the admin's writes: a label already stored, or a hand-written
-`fields.json`, is not rejected. An edit that sends the field's stored label again (both
+The rules apply only to the admin's writes, and each report is checked on its own: a
+label already stored, or a hand-written `fields.json` or `reports.json`, is not
+rejected. An edit that sends the field's stored label again (both
 languages equal as the reader compares) doesn't check it, so a saved field that now
 conflicts can still change its flags or example; a label that differs in either
 language is checked in full.
 
-**How a write touches the file.** Every write is one read-modify-write under the
-store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.py`):
+**How a write touches the files.** Every write is one read-modify-write under the
+store's lock (`LayerStore.update_fields`, and `update_reports` for `reports.json`, in
+`apps/api/app/modules/layers/store.py`):
 
 - The entries the write doesn't touch, and the unknown keys of the one it does, stay
-  exactly as stored. That includes every tombstone: a write starts from the raw
-  entries (`_read_fields_entries`), never from the validated list, which has no
-  tombstones, so no later create, edit, toggle or reorder frees a deleted key.
-- Core and builtin fields the file doesn't list are written explicitly, in default
-  order, where readers already put them. The first write to a country without a file
-  therefore stores all eleven, and a new custom field lands after them.
+  exactly as stored. That includes every tombstone and every `removed` builtin: a write
+  starts from the raw entries (`_read_fields_entries`, or the report's raw `fields`),
+  never from the validated list, which has no tombstones, so no later create, edit,
+  toggle or reorder frees a deleted key. A write of another report changes only that
+  report's entry in `reports.json`.
+- In `fields.json`, core and builtin fields the file doesn't list are written
+  explicitly, in default order, where readers already put them. The first write to a
+  country without a file therefore stores all eleven, and a new custom field lands
+  after them. A report's entry lists only its fields: core ones it didn't list are
+  written as `{"id": <id>}` on a reorder, and builtins out of it stay unlisted.
 - A file that can't be read, isn't a JSON list or is invalid is never overwritten:
   the write answers 409 with the file's problems and says it must be fixed on the
   share.
-- The store never writes a file its own validation would reject, and `GET /fields`
+- The store never writes a file its own validation would reject, and `GET /reports`
   returns the new configuration on the next call.
-- The log line (`Admin created field <key> in <CC>`, `Admin deleted field <key> in
-  <CC>`) names only the key and the country, never a label or an example.
+- The log line (`Admin created field <key> in <CC>, report <id>`, `Admin added field
+  <key> …`, `Admin deleted field <key> …`) names only the key, the country and the
+  report, never a label or an example.
 
-**The Fields page** sits after Categories in the admin sidebar:
+**The report editor** (`AdminFieldsPageContent`, at `/[locale]/admin/reports/{id}`) is
+titled with the report's name in the admin's language, from `GET /admin/reports`, and
+offers a way back to «Informes»; an id the country doesn't have shows that the report
+doesn't exist, with the same way back. Its subtitle ends «Cada informe tiene sus propios
+campos.» / «Each report has its own fields.». It lists only the fields in the report
+(the `fields` of the `GET`): a builtin out of the report has no row, and is offered
+under «Agregar campo» instead. Every report, EUDR included, has the same design. Until
+late December 2026 it listed every field of the country, with a red chip «No está en
+este informe» on those out of the report and «En este informe» as the include switch:
 
 - Under the page's note, a legend «Tipos de campo» says what each kind allows: «Fijo:
-  la app lo necesita; sólo puedes cambiar su posición.», «Sugerido: viene con Monbo;
-  puedes activarlo, hacerlo obligatorio, incluirlo en el reporte y, salvo Documentos,
-  cambiar su nombre.» and «Propio: lo creó tu país; puedes editarlo, desactivarlo o
-  eliminarlo.» The kinds are the same as before December 2026, when they were named
-  «Núcleo», «Predefinido» and «Nuevo»; what each allows didn't change (`fieldRules.ts`).
-- One row per field, in order: its label in the admin's language, its kind («Fijo»,
-  «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom field's type and key),
-  up and down arrows, switches for enabled, required and in the report (text on a fixed
-  field, see below), a pencil icon to edit the field and, on a custom field's row only,
-  a trash icon to delete it. An arrow moves the field one place and sends the whole order. Each icon is named, as
-  its accessible name and its tooltip, by the action and the field ("Edit
-  Certificación RFA", "Delete Certificación RFA").
-- A fixed (core) field has no switches, because its state never changes: its row says it
-  as text, «Siempre activo · Obligatorio · En el reporte», or «Opcional» in the middle
-  for a field the app doesn't require, such as the ID. It reads the same when the fields
-  file can't be read.
-- A disabled field shows a red warning chip «No activo» / «Not active» next to its
-  label.
+  siempre está en el informe; sólo puedes cambiar su posición.», «Sugerido: viene con
+  Monbo; puedes agregarlo a este informe o quitarlo, activarlo, hacerlo obligatorio y
+  mostrarlo en el PDF. Sólo Región y Asociación pueden cambiar de nombre.» and «Propio:
+  lo creaste para este informe; puedes editarlo, desactivarlo o eliminarlo.» The kinds
+  were named «Núcleo», «Predefinido» and «Nuevo» until December 2026 (`fieldRules.ts`).
+  Fixed rows are the producer, ID, coordinates, area and documents; suggested rows are
+  the production date, end date, production, crop type, region and association.
+- One row per field in the report, in order: its label in the admin's language, its
+  kind («Fijo», «Sugerido» or «Propio» / Fixed, Suggested or Custom, and a custom
+  field's type and key), up and down arrows, the switches «Activo» / «Active»,
+  «Obligatorio» / «Required» and «Sale en el PDF» / «In the PDF» (text on a fixed
+  field, see below), a pencil icon to edit the field and a trash icon on every
+  suggested and custom field's row, except, in the EUDR report, those of
+  `productionDate`, `production` and `cropType`. An arrow moves the field one place
+  and sends the whole order of the listed fields. Each icon is named, as its accessible
+  name and its tooltip, by the action and the field ("Edit Certificación RFA", "Delete
+  Certificación RFA"). No row says that a field is out of the report.
+- A fixed (core) field has no switches and no trash, because its state never changes:
+  its row says it as text, «Siempre activo · Obligatorio · Sale en el PDF» for the
+  producer and the coordinates, or «Opcional» in the middle for the ID, the area and
+  the documents. It reads the same when the fields file can't be read.
+- In the EUDR report, the three switches of `productionDate`, `production` and
+  `cropType` are on and locked with «El informe EUDR siempre pide este dato.» / «The
+  EUDR report always asks for this data.», and their rows have no trash, which keeps
+  the admin from meeting the API's 400 for the EUDR minimum. In the other reports they
+  can be used and removed.
 - A control that can't be used says why in its tooltip, never as text in the row, and
   the reason is also its accessible description (`aria-describedby` to a hidden
   span), so a screen reader hears it while the control keeps its name: a core field's
-  pencil («La app necesita este campo: sólo puedes cambiar su
-  posición.»), the required and report switches of a disabled field («Activa el campo
-  para cambiar esto.») and the pencil of `documents` («Los nombres de sus columnas son
-  fijos: no se puede editar.»). The pencil uses the `disabledReason` of
+  pencil, `documents`' included («Este campo es fijo: sólo puedes cambiar su
+  posición.»), the required and PDF switches of a field whose «Activo» is off («Activa
+  el campo para cambiar esto.»), the pencil of the four production fields («Su nombre
+  es fijo: no se puede editar.»), the «Activo» switch of the end date while the start
+  date is off («Activa primero la fecha de producción.»), the end date's required switch
+  while the start date is optional («Haz obligatoria primero la fecha de
+  producción.») and the start date's required switch while the end date is required
+  («Haz opcional primero la fecha de fin de producción.»). The three date locks keep
+  the admin from meeting the API's 400s for those combinations. The pencil uses the `disabledReason` of
   `AdminIconButtons.tsx`; the switches do the same in `FieldSwitch` (`FieldRow.tsx`),
   and a switch without a lock renders without the tooltip wrapper. A control that is
   off only while a write runs has no reason.
-- "New field" opens a dialog with the Spanish and English names, the type (each one
+- The header's main action is «Agregar campo» / «Add field» (`AddFieldMenu.tsx`; it
+  was «Nuevo campo»), a menu with, under «Campos sugeridos» / «Suggested fields», each
+  of `availableBuiltins` by its label in the admin's language, or «Este informe ya
+  tiene todos los campos sugeridos.» when there is none, and then «Crear campo nuevo» /
+  «Create a new field». A suggested field calls `POST …/fields/builtin`
+  (`addAdminBuiltinField` in `api/adminFields.ts`), shows the returned list and says
+  «Agregaste Región a este informe.». The end date is off in the menu, with the visible
+  reason «Agrega y activa primero la fecha de producción.», while the start date is out
+  of the report or off. «Crear campo nuevo» opens the field dialog; when the report has
+  10 custom fields it is off with «Llegaste al límite de 10 campos propios en este
+  informe.», which the page also shows under its header, while the suggested fields
+  can still be added. The whole menu is off while the file can't be written or a write
+  runs. An add refused with 400 or 404 (another tab changed the report) shows the
+  refusal and reloads the list.
+- The field dialog asks for the Spanish and English names, the type (each one
   explained) and an optional example, in both languages or neither. It says the key
-  is made from the Spanish name and that the key and the type are permanent. At the
-  limit it is off and says that the 10 count disabled fields.
+  is made from the Spanish name and that the key and the type are permanent. The new
+  field is created in this report only.
 - The pencil offers a custom field's names and example, and shows its type and key as
   fixed. On `region` and `association` it offers only the names.
 - When the API refuses to save the dialog with a coded refusal (see "Coded refusals"
@@ -1853,47 +2444,64 @@ store's lock (`LayerStore.update_fields` in `apps/api/app/modules/layers/store.p
   it is); `name` shows as the API sent it. A string `detail`, or a code the web
   doesn't know, shows as before: the translated sentence and the API's reason. The
   translation is `fieldRefusalMessage` in `components/page/admin/fieldRefusals.ts`.
-- The trash icon opens a confirmation ("Delete the field Certificación RFA?") that
-  says the template, the upload, the report and the exports stop asking for and
-  showing the field, that its key stays reserved, and that it can't be undone. Only
-  "Delete" calls the API; "Cancel", Escape, the backdrop and the close button don't,
-  and the focus starts on "Cancel". While the deletion runs both buttons are off and
-  the dialog doesn't close. The page then shows the list the API returns, or the
-  API's reason when it refuses; a field already deleted in another tab (404) reloads
-  the list.
+- The trash icon opens a confirmation that speaks per kind and names no other report.
+  For a custom field: «¿Eliminar el campo Certificación RFA?», saying that it is
+  deleted from this report, so its template, the upload, the PDF and the exports stop
+  asking for and showing it, that its key stays reserved and that it can't be undone;
+  then «Eliminaste el campo Certificación RFA.». For a suggested field: «¿Quitar Región
+  de este informe?», saying that the report stops asking for and showing it and that
+  it can be added again with «Agregar campo»; then «Quitaste Región de este informe.».
+  Only "Delete" calls the API; "Cancel", Escape, the backdrop and the close button
+  don't, and the focus starts on "Cancel". While the deletion runs both buttons are
+  off and the dialog doesn't close. The page then shows the list the API returns, or
+  the API's reason when it refuses; a field already deleted in another tab (404)
+  reloads the list.
 - Each switch sends only its own flag, and the dialog sends only the names and the
   example, a builtin's names only when they changed. Saving untouched therefore never
   stores a default label as an override, nor a disabled field's effective `false`
   flags.
-- When the file is unreadable or invalid, the page lists its problems, says to have
-  it fixed on the share, and locks every control.
+- When the file is unreadable or invalid (only `fields.json`, in the EUDR report's
+  editor), the page lists its problems, says to have it fixed on the share, and locks
+  every control, «Agregar campo» included.
 - A refused move shows the API's reason and reloads the list.
 - A fixed note says that changes apply to whoever opens or reloads Monbo: a public
   tab already open keeps the previous fields until it is reloaded, because the web
-  fetches a country's fields once per tab (see [`GET /fields`](#get-fields)).
+  fetches a country's reports once per tab (see [Report types](#report-types)).
 
 ### Deleting a field
 
-A country's admin can delete a **custom** field it no longer needs. `region`,
-`association` and `documents` can only be disabled, and a core field only moves.
+A country's admin can delete a **custom** field a report no longer needs, from that
+report's editor. A builtin field (`productionDate`, `productionDateEnd`, `production`,
+`cropType`, `region`, `association`) is not deleted but taken out of the report, and
+can be added back (see [Managing fields in the admin](#managing-fields-in-the-admin));
+a core field (`documents` included) only moves.
 
-- **The entry becomes a tombstone**, in place: `{"id": "certificac", "deleted":
-  true}` replaces the whole field, label, type and example included. Nothing else of
-  the field is kept, and no route undoes it: to have the data again, create a new
-  field.
+- **The entry becomes a tombstone** in the report's own list, in place: in
+  `fields.json` for the EUDR report, in the report's `fields` in `reports.json` for any
+  other. `{"id": "certificac", "deleted": true}` replaces the whole field, label, type
+  and example included. No other report changes: each has its own fields. Nothing else
+  of the field is kept, and no route undoes it: to have the data again, create a new
+  field. Until late December 2026 the tombstone went to `fields.json`, the shared
+  catalogue, and the key was removed from every report.
+- **Deleting a report deletes its fields.** Its tombstone keeps their keys in
+  `field_keys` (see [Managing report types in the admin](#managing-report-types-in-the-admin)),
+  so they stay reserved like a field tombstone's.
 - **The key stays reserved forever.** Keys come from the Spanish label, so a deletion
   that left no trace would give the same key to the next field with the same label,
   and a file that carries the old field by its key (a GeoJSON export) would read as
   the new field. With the tombstone,
-  "Certificación RFA" after deleting `certificac` gets `certific_2`. The admin
+  "Certificación RFA" after deleting `certificac` gets `certific_2`. The reservation
+  holds in the whole country, not only in the report that deleted it: "Cert org" in
+  the EUDR report after `organico` deleted `cert_org` gets `cert_org_2`. The admin
   doesn't list reserved keys.
 - **The labels are free again.** A new field may take the deleted one's names. An
   Excel downloaded before the deletion then reads that column as the new field, which
   is accepted: the same label means the same data, and the new field's type check
   still applies.
-- **It frees a place** under the 10 custom fields: tombstones don't count.
-- **Readers never see it.** `GET /fields`, `GET /admin/fields` and the field lookups
-  of every admin route leave it out (an edit, toggle or delete of a deleted key is a
+- **It frees a place** under the report's 10 custom fields: tombstones don't count.
+- **Readers never see it.** `GET /fields`, `GET /reports`, every
+  `GET /admin/reports/{report}/fields` and the field lookups of every admin route leave
+  it out (an edit, toggle or delete of a deleted key is a
   404), so the template, the examples, the readers, the manual form, the farm details,
   the report and the exports drop the field on their next load of the country's
   fields. `POST /farms/parse` drops a deleted key's values instead of answering 400
@@ -1904,17 +2512,18 @@ A country's admin can delete a **custom** field it no longer needs. `region`,
   empties the share first. A seed is an environment reset, not an edit, so that is
   accepted.
 
-**Categories and layers follow the same convention.** A deleted category becomes
-`{"id": "<its id>", "deleted": true}` in `categories.json` (see
-[Deleting a category](#deleting-a-category)), and a deleted layer the same object
-with its integer id in `index.json` (see [Deleting a layer](#deleting-a-layer)). The
-same rules hold in the three files: an entry is a tombstone if and only if it has a
+**Categories, report types and layers follow the same convention.** A deleted category
+becomes `{"id": "<its id>", "deleted": true}` in `categories.json` (see
+[Deleting a category](#deleting-a-category)), a deleted report type the same object in
+`reports.json`, plus its `field_keys` (see [Managing report types in the admin](#managing-report-types-in-the-admin)),
+and a deleted layer the same object with its integer id in `index.json` (see
+[Deleting a layer](#deleting-a-layer)). The same rules hold in the four files: an entry is a tombstone if and only if it has a
 `deleted` key, `deleted` is strictly `true`, other keys on a tombstone are ignored, an
 id appears once per file whether live or deleted, the validated read leaves tombstones
 out of every public route, admin listing and lookup by id (a deleted layer id resolves
 like an unknown one), every id the API assigns counts them as taken (the next layer id
 is computed over tombstones too), every write keeps them, and no route undoes them. The `admin-deletion` spec (`openspec/specs/admin-deletion/spec.md`)
-states it once for the three files.
+states it once for the four files.
 
 ## Managing layers in the admin
 

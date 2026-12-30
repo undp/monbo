@@ -6,7 +6,9 @@ import {
   makeMap,
   makeMapResults,
 } from "@/test/factories";
+import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { FarmData } from "@/interfaces/Farm";
+import type { UploadField } from "@/interfaces/UploadField";
 import { categoryCell, reportSummary, sumDeclared } from "./reportSummary";
 
 const deforestation = makeCategory();
@@ -19,13 +21,21 @@ const summary = (
   farms: FarmData[],
   values: Record<number, Record<string, number | null>>,
   maps = [gfw, tmf, frontierMap],
-  categories = [deforestation, frontier]
+  categories = [deforestation, frontier],
+  uploadFields: UploadField[] | null = null
 ) =>
   reportSummary(
     farms,
     Object.entries(values).map(([mapId, v]) => makeMapResults(Number(mapId), v)),
     maps,
-    categories
+    categories,
+    uploadFields
+  );
+
+const DEFAULTS = defaultFields as UploadField[];
+const without = (id: string) =>
+  DEFAULTS.map((field) =>
+    field.id === id ? ({ ...field, inReport: false } as UploadField) : field
   );
 
 describe("the summary's buckets", () => {
@@ -136,6 +146,7 @@ describe("the summary's production", () => {
     ];
     const result = summary(farms, { 1: { A: 0, B: 0, C: 0, D: 0 } }, [gfw], [deforestation]);
     expect(result.production).toEqual({
+      inReport: true,
       totals: [
         { unit: "kg", amount: 12400 },
         { unit: "t", amount: 3 },
@@ -148,7 +159,11 @@ describe("the summary's production", () => {
   it("leaves NaN and negative production out", () => {
     const farms = [withProduction("A", NaN, "kg"), withProduction("B", -5, "kg")];
     const result = summary(farms, { 1: { A: 0, B: 0 } }, [gfw], [deforestation]);
-    expect(result.production).toEqual({ totals: [], undeclared: 2 });
+    expect(result.production).toEqual({
+      inReport: true,
+      totals: [],
+      undeclared: 2,
+    });
   });
 
   it("keeps an empty unit as its own total", () => {
@@ -217,5 +232,67 @@ describe("the summary's coverage", () => {
       [deforestation, frontier]
     );
     expect(result.coverage).toEqual([]);
+  });
+});
+
+describe("the summary with the country's upload fields", () => {
+  const ending = (id: string, end: string | null) =>
+    makeFarm({
+      id,
+      productionPeriod: end ? { start: "2023-01-01", end } : null,
+    });
+  const covered = [gfw, tmf].map((m) => ({ ...m, periodEnd: "2023-12-31" }));
+  const values = { 1: { A: 0, B: 0, C: 0 }, 2: { A: 0, B: 0, C: 0 } };
+  const run = (farms: FarmData[], fields: UploadField[] | null = null) =>
+    summary(farms, values, covered, [deforestation], fields);
+
+  it("keeps the production out when the field is out of the report", () => {
+    const farms = [ending("A", "2025-06-15")];
+    expect(run(farms).production.inReport).toBe(true);
+    expect(run(farms, DEFAULTS).production.inReport).toBe(true);
+    expect(run(farms, without("production")).production.inReport).toBe(false);
+  });
+
+  it("counts a null production as undeclared, never as an amount", () => {
+    const result = run([makeFarm({ id: "A", production: null })]);
+    expect(result.rows[0].production).toBeNull();
+    expect(result.production.undeclared).toBe(1);
+    expect(result.production.totals).toEqual([]);
+  });
+
+  it("has no coverage entry when no polygon has a production date", () => {
+    const farms = [ending("A", null), ending("B", null), ending("C", null)];
+    expect(run(farms).coverage).toEqual([]);
+  });
+
+  it("counts only the polygons with a production date", () => {
+    const farms = [ending("A", "2025-06-15"), ending("B", "2025-01-15"), ending("C", null)];
+    const [entry] = run(farms).coverage;
+    expect(entry.incomplete).toEqual([
+      { coverageEnd: "2023-12-31", layerIds: [1, 2], farms: 2 },
+    ]);
+  });
+
+  it("has no coverage entry when the production date is out of the report", () => {
+    const farms = [ending("A", "2025-06-15")];
+    expect(run(farms, without("productionDate")).coverage).toEqual([]);
+  });
+
+  it("compares the real end when the end date is out of the report", () => {
+    const farms = [ending("A", "2025-06-15")];
+    const [entry] = run(farms, without("productionDateEnd")).coverage;
+    expect(entry.incomplete).toEqual([
+      { coverageEnd: "2023-12-31", layerIds: [1, 2], farms: 1 },
+    ]);
+  });
+
+  it("lists an undated layer as unknown only when some polygon has a period", () => {
+    const ideam = makeMap({ id: 5, alias: "IDEAM", periodEnd: null });
+    const go = (farms: FarmData[]) =>
+      summary(farms, { 5: { A: 0 } }, [ideam], [deforestation]).coverage;
+    expect(go([ending("A", null)])).toEqual([]);
+    expect(go([ending("A", "2025-06-15")])).toEqual([
+      { categoryId: "deforestation", incomplete: [], unknownLayerIds: [5] },
+    ]);
   });
 });

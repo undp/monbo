@@ -69,6 +69,7 @@ const generatedExcel = async (
     country: COUNTRY,
     t,
     language: locale,
+    report: null,
   });
   return toFile(await blob.arrayBuffer(), name);
 };
@@ -487,6 +488,7 @@ const generatedGeojsonImport = async (
     country: COUNTRY,
     t,
     language: locale,
+    report: null,
   });
   const collection = JSON.parse(await blob.text()) as {
     features: {

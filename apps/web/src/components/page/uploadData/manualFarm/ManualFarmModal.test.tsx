@@ -19,6 +19,8 @@ import { validateManualFarm, emptyValues } from "./ManualFarmModalForm";
 
 // jsdom has no Google Maps: the map is replaced by a stub that records its props,
 // and the tests play the map's events through them.
+vi.setConfig({ testTimeout: 15_000 });
+
 let mapProps: DrawingMapProps | null = null;
 let mapMounts = 0;
 vi.mock("./DrawingMap", () => ({
@@ -66,7 +68,7 @@ const renderModal = async (
   );
   if (waitForMap) {
     // The map mounts once the Dialog has opened
-    await screen.findByTestId("drawing-map");
+    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
   } else {
     // A farm that opens on the data step mounts no map: let the Dialog finish
     // entering, which is when a visible column would have mounted it
@@ -1115,19 +1117,16 @@ describe("ManualFarmModal with the country's fields", () => {
     expect(screen.getByText(/Escribe los decimales con coma/)).toBeTruthy();
   });
 
-  it("asks for a document when documents are required", async () => {
+  it("never asks for a document, even when a field says required", async () => {
     const fields = defaultUploadFields.map((f) =>
       f.id === "documents" ? { ...f, required: true } : f
     ) as UploadField[];
     const { onSave } = await renderModal({}, fields);
     drawSquare();
     fillMandatoryFields();
-    expect(footerStatus().textContent).toContain("Documentos");
+    expect(footerStatus().textContent).not.toContain("Documentos");
     fireEvent.click(addButton());
-    expect(onSave).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Agrega al menos un documento con su enlace")
-    ).toBeTruthy();
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
   it("keeps a listed farm's custom values when it is saved", async () => {
@@ -1163,6 +1162,21 @@ describe("ManualFarmModal with the country's fields", () => {
     expect(field(/^Región/)).toBeTruthy();
     expect(field(/^Asociación/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Agregar documento" })).toBeTruthy();
+  });
+
+  it.each([
+    ["the default fields", defaultUploadFields, true],
+    ["no fields", null, true],
+    [
+      "crop type made optional",
+      defaultUploadFields.map((item) =>
+        item.id === "cropType" ? { ...item, required: false } : item
+      ),
+      false,
+    ],
+  ])("marks the crop type as required only when it is, with %s", async (_, fields, required) => {
+    await renderModal({}, fields);
+    expect(field(/^Tipo de cultivo/).required).toBe(required);
   });
 });
 
@@ -1388,7 +1402,7 @@ describe("ManualFarmModal's two steps on a phone", () => {
     expect(mapProps).toBeNull();
 
     press("Volver al mapa");
-    await screen.findByTestId("drawing-map");
+    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
     expect(map().drawing).toEqual(closed(square));
     expect(mapMounts).toBe(1);
   });

@@ -60,10 +60,17 @@ const EXAMPLE_EXTENSIONS = {
   exampleGeojson: "geojson",
 } as const;
 
-/** A generated example's file name for the country, in lower case: `<name>-<cc>.<ext>`. */
+/**
+ * A generated example's file name for the country, in lower case:
+ * `<name>-<cc>[-<report>].<ext>`. `report` is the id of a non-built-in report, as in
+ * `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`; null for the built-in one.
+ */
 export const exampleFileName = (
   file: keyof typeof EXAMPLE_NAMES,
   country: string,
-  language: Language
-): string =>
-  `${EXAMPLE_NAMES[file][language]}-${country.toLowerCase()}.${EXAMPLE_EXTENSIONS[file]}`;
+  language: Language,
+  report: string | null
+): string => {
+  const reportPart = report ? `-${report}` : "";
+  return `${EXAMPLE_NAMES[file][language]}-${country.toLowerCase()}${reportPart}.${EXAMPLE_EXTENSIONS[file]}`;
+};

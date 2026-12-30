@@ -14,8 +14,6 @@ entry of the file as stored, so a rejected entry can be repaired with `PUT` and 
 never silently dropped.
 """
 
-import re
-import unicodedata
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -27,6 +25,7 @@ from app.modules.layers.categories import (
     layer_id_of,
 )
 from app.modules.layers.store import CategoriesUnreadable, LayerStore
+from app.utils.slugs import new_slug_id
 
 from .auth import Session, logger, require_admin
 from .helpers import (
@@ -60,31 +59,17 @@ RESERVED_CATEGORY_IDS = frozenset({DEFAULT_CATEGORY_ID, "new"})
 FALLBACK_CATEGORY_ID = "category"
 
 
-def _slug(name: str) -> str:
-    """ "Frontera agrícola" → "frontera_agricola": lowercase ASCII letters, digits and
-    underscores, starting with a letter. Empty when the name has no such letter."""
-    ascii_name = "".join(
-        char
-        for char in unicodedata.normalize("NFD", name)
-        if not unicodedata.combining(char)
-    ).lower()
-    slug = re.sub(r"[^a-z0-9]+", "_", ascii_name)
-    slug = re.sub(r"^[^a-z]+", "", slug)
-    return slug[:CATEGORY_ID_MAX_LENGTH].rstrip("_")
-
-
 def new_category_id(name_es: str, taken: set[str]) -> str:
     """The id of a new category: the slug of its Spanish name, with `_2`, `_3`...
     when the country already uses (or used) it or it's reserved. It always matches
     `CATEGORY_ID_PATTERN`."""
-    base = _slug(name_es) or FALLBACK_CATEGORY_ID
-    unavailable = taken | RESERVED_CATEGORY_IDS
-    candidate, number = base, 1
-    while candidate in unavailable:
-        number += 1
-        suffix = f"_{number}"
-        candidate = base[: CATEGORY_ID_MAX_LENGTH - len(suffix)].rstrip("_") + suffix
-    return candidate
+    return new_slug_id(
+        name_es,
+        taken,
+        reserved=RESERVED_CATEGORY_IDS,
+        fallback=FALLBACK_CATEGORY_ID,
+        max_length=CATEGORY_ID_MAX_LENGTH,
+    )
 
 
 def _to_admin_category(category: dict, index: list[dict]) -> AdminCategory:

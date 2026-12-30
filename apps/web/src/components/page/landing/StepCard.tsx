@@ -5,7 +5,6 @@ import { FOCUS_RING_INSET } from "@/config/focusRing";
 import type { SvgIconComponent } from "@mui/icons-material";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { CountryFileDownloadButton } from "@/components/reusable/CountryFileDownloadButton";
 import { VISUALLY_HIDDEN } from "@/components/page/flow/flowStyles";
 
 export type StepLink =
@@ -15,16 +14,15 @@ export type StepLink =
       // `download`: a file saved without leaving the page; `newTab`: opens beside
       // it; otherwise an in-app page.
       kind: "download" | "newTab" | "page";
-    }
-  // The selected country's generated template: only its button follows the country.
-  | { label: string; kind: "template" };
+    };
+
 
 interface StepCardProps {
   step: number;
   Icon: SvgIconComponent;
   title: string;
   description: string;
-  link: StepLink;
+  link?: StepLink;
   // Opens the step's stage. Without it the card can't be pressed.
   onOpen?: () => void;
   children?: React.ReactNode;
@@ -167,17 +165,7 @@ export const StepCard: React.FC<StepCardProps> = ({
         {description}
       </Box>
       {children}
-      {link.kind === "template" ? (
-        <CountryFileDownloadButton
-          file="template"
-          label={
-            <>
-              {link.label} <span aria-hidden>↓</span>
-            </>
-          }
-          sx={linkSx}
-        />
-      ) : link.kind === "page" ? (
+      {!link ? null : link.kind === "page" ? (
         <Box component={Link} href={link.href} sx={linkSx}>
           {link.label} <span aria-hidden>→</span>
         </Box>

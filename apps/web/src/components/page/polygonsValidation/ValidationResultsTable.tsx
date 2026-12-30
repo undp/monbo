@@ -52,8 +52,8 @@ import {
   withFarmStatus,
 } from "@/utils/validationResults";
 
-// A column as narrow as its content, so the producer and status get the rest
-// of the row
+// A column as narrow as its content, so the producer (and the crop, when
+// shown) get the rest of the row
 const NARROW = { width: "1%", whiteSpace: "nowrap" } as const;
 const TABS: ValidationTab[] = ["ready", "overlap", "error"];
 const tabId = (tab: ValidationTab) => `validation-tab-${tab}`;
@@ -129,7 +129,7 @@ const StatusCell: React.FC<{
       sx={{
         display: "flex",
         alignItems: "center",
-        flexWrap: "wrap",
+        flexWrap: { xs: "wrap", sm: "nowrap" },
         justifyContent: "space-between",
         columnGap: 2,
         rowGap: 0.5,
@@ -199,8 +199,14 @@ const StatusCell: React.FC<{
   );
 };
 
-const productionText = (farm: FarmData, language: string) =>
-  `${formatNumber(farm.production, 2, language)} ${farm.productionQuantityUnit}`;
+const productionText = (farm: FarmData, language: string): string =>
+  farm.production === null
+    ? ""
+    : [formatNumber(farm.production, 2, language), farm.productionQuantityUnit]
+        .filter(Boolean)
+        .join(" ");
+
+const EMPTY_CELL = "—";
 
 /** The order of the statuses when sorting by them: what needs a look first. */
 const KIND_ORDER: Record<FarmValidationView["kind"], number> = {
@@ -270,6 +276,9 @@ export const ValidationResultsTable: React.FC = () => {
       ? views.find(({ farm }) => farm.id === review.farmId) ?? null
       : null;
 
+  const showCrop = views.some(({ farm }) => !!farm.cropType?.trim());
+  const showProduction = views.some(({ farm }) => farm.production !== null);
+
   const columns = useMemo<FlowColumn<FarmValidationView>[]>(() => {
     const numericIds = rows.every(({ farm }) => !isNaN(Number(farm.id)));
     const text = (value: string) => removeDiacritics(value).toLowerCase();
@@ -309,21 +318,34 @@ export const ValidationResultsTable: React.FC = () => {
         sortValue: ({ farm }) => text(farm.producer),
         filter: { value: ({ farm }) => farm.producer },
       },
-      {
-        attr: "cropType",
-        ...header("crop"),
-        render: ({ farm }) => farm.cropType,
-        sortValue: ({ farm }) => text(farm.cropType),
-        filter: { value: ({ farm }) => farm.cropType },
-      },
-      {
-        attr: "production",
-        ...header("production"),
-        render: ({ farm }) => productionText(farm, i18n.language),
-        sortValue: ({ farm }) => farm.production,
-        headerSx: { ...NARROW, textAlign: "right" },
-        cellSx: { ...NARROW, textAlign: "right" },
-      },
+      ...(showCrop
+        ? [
+            {
+              attr: "cropType",
+              ...header("crop"),
+              render: ({ farm }: FarmValidationView) =>
+                farm.cropType || EMPTY_CELL,
+              sortValue: ({ farm }: FarmValidationView) =>
+                farm.cropType ? text(farm.cropType) : null,
+              filter: {
+                value: ({ farm }: FarmValidationView) => farm.cropType ?? "",
+              },
+            },
+          ]
+        : []),
+      ...(showProduction
+        ? [
+            {
+              attr: "production",
+              ...header("production"),
+              render: ({ farm }: FarmValidationView) =>
+                productionText(farm, i18n.language) || EMPTY_CELL,
+              sortValue: ({ farm }: FarmValidationView) => farm.production,
+              headerSx: { ...NARROW, textAlign: "right" as const },
+              cellSx: { ...NARROW, textAlign: "right" as const },
+            },
+          ]
+        : []),
       {
         attr: "area",
         ...header("area"),
@@ -388,6 +410,8 @@ export const ValidationResultsTable: React.FC = () => {
             }}
           />
         ),
+        headerSx: NARROW,
+        cellSx: NARROW,
         sortValue: ({ kind }) => KIND_ORDER[kind],
         filter: {
           value: ({ kind }) => kind,
@@ -398,7 +422,15 @@ export const ValidationResultsTable: React.FC = () => {
         },
       },
     ];
-  }, [rows, t, i18n.language, setPolygonsValidationResults, openSnackbar]);
+  }, [
+    rows,
+    showCrop,
+    showProduction,
+    t,
+    i18n.language,
+    setPolygonsValidationResults,
+    openSnackbar,
+  ]);
 
   const actions = (
     // Only when the farms came from the flow's upload list (even if it was
@@ -506,7 +538,14 @@ export const ValidationResultsTable: React.FC = () => {
           onRowClick={({ farm }) => setDetail({ cells: {}, data: farm })}
           renderCard={(view) => {
             const render = (attr: string) =>
-              columns.find((column) => column.attr === attr)!.render(view);
+              columns.find((column) => column.attr === attr)?.render(view);
+            const details = ["type", "cropType", "production", "area"]
+              .map((attr) => ({ attr, node: render(attr) }))
+              .filter(
+                ({ attr, node }) =>
+                  node !== undefined &&
+                  !(attr !== "type" && attr !== "area" && node === EMPTY_CELL)
+              );
             return (
               <FlowResultCard
                 title={render("id")}
@@ -515,10 +554,10 @@ export const ValidationResultsTable: React.FC = () => {
               >
                 {render("status")}
                 <Box sx={{ fontSize: 14, color: FLOW_COLORS.ink2 }}>
-                  {["type", "cropType", "production", "area"].map((attr, index) => (
+                  {details.map(({ attr, node }, index) => (
                     <React.Fragment key={attr}>
                       {index > 0 && " · "}
-                      {render(attr)}
+                      {node}
                     </React.Fragment>
                   ))}
                 </Box>

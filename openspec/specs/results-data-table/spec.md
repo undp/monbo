@@ -163,6 +163,15 @@ applied SHALL show. The filters SHALL combine with each other and with the page'
 - **WHEN** Productor's filter hides two producers and the user presses "Limpiar" in its menu
 - **THEN** their rows come back
 
+### Requirement: Rows without a value sort last
+
+When a results table is sorted by a column, a row whose sort value is null (a result that could not be computed, or a crop or production not declared) SHALL go after every row with a value, whether the column is sorted ascending or descending. This holds for every results table, the layer results of the territorial analysis included.
+
+#### Scenario: Sorted ascending or descending
+
+- **WHEN** a column's values are 5, 2 and null and the user sorts it ascending, then descending
+- **THEN** the order is 2, 5, null and then 5, 2, null
+
 ### Requirement: On a phone a results table can be a list of cards
 
 Below 600 px wide, a results table whose page gives a card renderer SHALL show its rows as a list

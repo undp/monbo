@@ -5,6 +5,7 @@ import { setRuntimeConfig } from "@/config/runtime";
 import { DataContext } from "@/context/DataContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
+import type { DataContextValue } from "@/context/DataContext";
 import {
   makeCategory,
   makeFarm,
@@ -16,6 +17,7 @@ import {
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import { createTestI18n } from "@/test/i18n";
 import { setSearchParams } from "@/test/navigation";
+import { makeReport } from "@/test/uploadFields";
 import { makeDataContext } from "@/test/renderWithData";
 import { FarmDetails } from "./FarmDetails";
 
@@ -24,6 +26,7 @@ const renderDetails = async (
   onClose = () => {},
   value: number | null = null,
   uploadFields: UploadField[] | null = null,
+  overrides: Partial<DataContextValue> = {},
   layout?: "panel" | "page"
 ) => {
   const i18n = await createTestI18n("es");
@@ -32,7 +35,8 @@ const renderDetails = async (
     territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [makeMap({ id: 1 })], excludedFarms: [], countryAlerts: [] },
     territorialAnalysisResults: [makeMapResults(1, { [farm.id]: value })],
     availableCategories: [makeCategory()],
-    uploadFields,
+    uploadReports: uploadFields ? [makeReport(uploadFields)] : null,
+    ...overrides,
   });
   render(
     <I18nextProvider i18n={i18n}>
@@ -143,6 +147,29 @@ describe("FarmDetails", () => {
     expect(labels()).toEqual(TODAY_LABELS);
   });
 
+  it("shows the fields of the report the farms were parsed with, not the one chosen after", async () => {
+    const organico = custom({ id: "cert_org", label: { es: "Certificación orgánica", en: "Organic certification" } });
+    await renderDetails(bareFarm({ attributes: { cert_org: "ORG-1" } }), () => {}, 0, null, {
+      uploadReports: [
+        makeReport(DEFAULT_FIELDS),
+        makeReport(withCustom(organico), { id: "organico", builtin: false }),
+      ],
+      farmsReportId: "organico",
+      selectedReportId: "eudr",
+    });
+
+    expect(screen.getByText("Certificación orgánica:").nextElementSibling?.textContent).toBe("ORG-1");
+  });
+
+  it("shows today's rows when the report the farms were parsed with is gone", async () => {
+    await renderDetails(bareFarm({ attributes: { rfa: "RA-123" } }), () => {}, 0, null, {
+      uploadReports: [makeReport(withCustom(custom()))],
+      farmsReportId: "sello",
+    });
+
+    expect(labels()).toEqual(TODAY_LABELS);
+  });
+
   it("shows a custom field with a value between the crop and the result", async () => {
     await renderDetails(
       bareFarm({ attributes: { rfa: "RA-123" } }),
@@ -207,11 +234,31 @@ describe("FarmDetails", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("has no crop row for a farm without a crop type", async () => {
+    await renderDetails(bareFarm({ cropType: null }), () => {}, 0, DEFAULT_FIELDS);
+
+    expect(labels()).toEqual(TODAY_LABELS.filter((label) => label !== "Tipo de cultivo:"));
+  });
+
+  it("shows the documents, a core field, with the stored flags of a country", async () => {
+    const fields = DEFAULT_FIELDS.map((field) =>
+      field.id === "documents" ? { ...field, inReport: false } : field
+    );
+    await renderDetails(
+      bareFarm({ documents: [{ name: "Escritura", url: "https://example.org/e.pdf" }] }),
+      () => {},
+      0,
+      fields
+    );
+
+    expect(screen.getByRole("link", { name: /Escritura/ })).toBeTruthy();
+  });
 });
 
 describe("FarmDetails on a page layout", () => {
   const renderPage = (farm: FarmData, onClose = () => {}) =>
-    renderDetails(farm, onClose, 0, DEFAULT_FIELDS, "page");
+    renderDetails(farm, onClose, 0, DEFAULT_FIELDS, {}, "page");
 
   it("reads the back button, the farm, the layer's result and the rows in order", async () => {
     await renderPage(

@@ -72,14 +72,13 @@ describe("geoAttributeColumns", () => {
     expect(columns.documentName3.shapefile).toBe("DOC3_NOM");
   });
 
-  it("requires what the country requires: a builtin, documents as one link, a custom field", () => {
+  it("requires what the country requires: a builtin or a custom field, never the documents", () => {
     const fields = withField("region", { required: true });
     const documents = withField("documents", { required: true });
 
     expect(byColumn(fields).region.required).toBe(true);
     expect(byColumn(fields).association.required).toBe(false);
-    expect(byColumn(documents).documentUrl1.required).toBe(true);
-    expect(byColumn(documents).documentUrl2.required).toBe(false);
+    expect(byColumn(documents).documentUrl1.required).toBe(false);
     expect(byColumn([...fields, { ...CERT_RFA, required: true }])["attr:cert_rfa"].required).toBe(
       true
     );
@@ -104,9 +103,60 @@ describe("geoAttributeColumns", () => {
     expect(columns).not.toHaveProperty("region");
     expect(columns).not.toHaveProperty("attr:cert_rfa");
     expect(columns).toHaveProperty("association");
-    expect(byColumn(withField("documents", { enabled: false }))).not.toHaveProperty(
+    expect(byColumn(withField("documents", { enabled: false }))).toHaveProperty(
       "documentUrl1"
     );
+  });
+
+  it("requires each production column as its field does", () => {
+    const optional = byColumn(
+      defaultUploadFields.map((field) =>
+        ["productionDate", "production", "cropType"].includes(field.id)
+          ? ({ ...field, required: false } as UploadField)
+          : field
+      )
+    );
+
+    for (const key of [
+      "productionDate",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ]) {
+      expect(optional[key].required, key).toBe(false);
+    }
+    const required = byColumn(defaultUploadFields);
+    expect(required.productionQuantity.required).toBe(true);
+    expect(required.productionQuantityUnit.required).toBe(true);
+  });
+
+  it("leaves out the columns of a disabled production field", () => {
+    const columns = byColumn(
+      defaultUploadFields.map((field) =>
+        ["productionDate", "production", "cropType"].includes(field.id)
+          ? ({ ...field, enabled: false, required: false } as UploadField)
+          : field
+      )
+    );
+
+    for (const key of [
+      "productionDate",
+      "productionQuantity",
+      "productionQuantityUnit",
+      "cropType",
+    ]) {
+      expect(columns).not.toHaveProperty(key);
+    }
+    expect(columns).toHaveProperty("producerName");
+  });
+
+  it("falls back to the default mandatory data without the fields", () => {
+    const columns = byColumn(null);
+
+    for (const key of ["productionDate", "productionQuantity", "cropType"]) {
+      expect(columns[key].required, key).toBe(true);
+    }
+    expect(columns.productionDateEnd.required).toBe(false);
   });
 
   it("also reads region and association by their current labels", () => {

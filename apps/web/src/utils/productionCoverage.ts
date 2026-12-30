@@ -24,9 +24,10 @@ const monthIndex = (day: string) =>
  */
 export const productionCoverage = (
   periodEnd: string | null,
-  productionEnd: string,
+  productionEnd: string | null,
   category: LayerCategory | null
 ): ProductionCoverage | null => {
+  if (productionEnd === null) return null;
   if (!category?.temporal) return null;
   if (periodEnd === null || !DATE_ONLY.test(periodEnd)) return { kind: "unknown" };
   if (productionEnd <= periodEnd) return null;
@@ -58,9 +59,10 @@ export interface CategoryCoverage {
 /** null when no layer of the category adds a notice (covered, or not temporal). */
 export const categoryCoverage = (
   layers: MapData[],
-  productionEnd: string,
+  productionEnd: string | null,
   category: LayerCategory | null
 ): CategoryCoverage | null => {
+  if (productionEnd === null) return null;
   const incomplete: CoverageGroup[] = [];
   const unknown: MapData[] = [];
   for (const layer of layers) {

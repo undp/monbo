@@ -8,7 +8,7 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
 import { useLayerReading } from "@/hooks/useLayerRules";
 import { useSelectedMap } from "@/hooks/useSelectedMapName";
-import { useUploadFields } from "@/hooks/useUploadFields";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { FarmData } from "@/interfaces/Farm";
 import { configurableFieldRows } from "@/utils/farmFieldRows";
@@ -49,7 +49,7 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({
   const { territorialAnalysisResults } = useVisibleDataForAnalysisPage();
   const { id: selectedMapId, alias: selectedMapAlias } = useSelectedMap();
   const { category, rule, layer } = useLayerReading(selectedMapId);
-  const { fields } = useUploadFields();
+  const { fields } = useFarmsReport();
   const scale = layer ? resultScale(farm, layer) : null;
   const isPoint = farm.polygon.type === "point";
 
@@ -77,11 +77,15 @@ export const FarmDetails: React.FC<FarmDetailsProps> = ({
       label: t("common:surface"),
       values: textValue(formatArea(farm.polygon.area, i18n.language)),
     },
-    {
-      key: "cropType",
-      label: t("common:tableColumns:cropType"),
-      values: textValue(farm.cropType),
-    },
+    ...(farm.cropType?.trim()
+      ? [
+          {
+            key: "cropType",
+            label: t("common:tableColumns:cropType"),
+            values: textValue(farm.cropType),
+          },
+        ]
+      : []),
     ...fieldRows,
     {
       key: "result",

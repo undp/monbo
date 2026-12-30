@@ -31,6 +31,13 @@ const makeRequired = (id: string, fields: UploadField[]): UploadField[] =>
     field.id === id ? ({ ...field, required: true } as UploadField) : field
   );
 
+const withoutProduction = (): UploadField[] =>
+  defaultUploadFields.map((field) =>
+    ["productionDate", "production", "cropType"].includes(field.id)
+      ? ({ ...field, enabled: false, required: false } as UploadField)
+      : field
+  );
+
 const generate = async (
   file: CountryFile,
   fields: UploadField[] = defaultUploadFields,
@@ -43,6 +50,7 @@ const generate = async (
     country,
     t,
     language: locale,
+    report: null,
   });
   const workbook = XLSX.read(await blob.arrayBuffer(), { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -110,14 +118,23 @@ describe("buildCountryFile examples", () => {
     expect(farms.every((farm) => typeof farm["Asociación"] === "string")).toBe(true);
   });
 
-  it("gives every farm a document when the field is required", async () => {
+  it("doesn't give every farm a document, which is never required", async () => {
     const { farms } = await generate(
       "example",
       makeRequired("documents", defaultUploadFields)
     );
     expect(
       farms.every((farm) => String(farm["Enlace documento 1"]).startsWith("https://"))
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it("has no production or crop type columns when they are disabled", async () => {
+    const { headers } = await generate("example", withoutProduction());
+    expect(headers).not.toContain("Fecha producción");
+    expect(headers).not.toContain("Cantidad producción");
+    expect(headers).not.toContain("Unidad cantidad producción");
+    expect(headers).not.toContain("Tipo de cultivo");
+    expect(headers).toContain("Nombre productor");
   });
 
   describe("custom fields", () => {
@@ -201,6 +218,7 @@ const generateGeojson = async (
     country,
     t,
     language: locale,
+    report: null,
   });
   const text = await blob.text();
   const collection = JSON.parse(text) as {
@@ -211,6 +229,18 @@ const generateGeojson = async (
 };
 
 describe("buildCountryFile GeoJSON example", () => {
+  it("names the file after a non-built-in report", async () => {
+    const { t } = await createTestI18n("es");
+    const { name } = await buildCountryFile("exampleGeojson", {
+      fields: defaultUploadFields,
+      country: "CO",
+      t,
+      language: "es",
+      report: "organico",
+    });
+    expect(name).toBe("ejemplo-parcelas-con-datos-co-organico.geojson");
+  });
+
   it("has the five farms with today's property names and no custom one", async () => {
     const { features, collection, blob } = await generateGeojson();
 
@@ -284,16 +314,37 @@ describe("buildCountryFile GeoJSON example", () => {
     ).toBe(true);
   });
 
-  it("gives every feature a document when documents are required", async () => {
+  it("has no production or crop type properties when they are disabled", async () => {
+    const { features } = await generateGeojson(withoutProduction());
+
+    for (const feature of features) {
+      expect(feature.properties).not.toHaveProperty("productionDate");
+      expect(feature.properties).not.toHaveProperty("productionQuantity");
+      expect(feature.properties).not.toHaveProperty("productionQuantityUnit");
+      expect(feature.properties).not.toHaveProperty("cropType");
+      expect(feature.properties).toHaveProperty("ProducerName");
+    }
+  });
+
+  it("leaves out only the production property of a disabled production date", async () => {
+    const { features } = await generateGeojson(
+      defaultUploadFields.map((field) =>
+        field.id === "productionDate"
+          ? ({ ...field, enabled: false, required: false } as UploadField)
+          : field
+      )
+    );
+
+    expect(features[0].properties).not.toHaveProperty("productionDate");
+    expect(features[0].properties).toHaveProperty("productionQuantity");
+    expect(features[0].properties).toHaveProperty("cropType");
+  });
+
+  it("never gives every feature a document", async () => {
     const { features } = await generateGeojson(
       makeRequired("documents", defaultUploadFields)
     );
-    expect(
-      features.every((feature) =>
-        String(feature.properties.documentUrl1).startsWith("https://")
-      )
-    ).toBe(true);
-    expect(features.every((feature) => feature.properties.documentName1)).toBe(true);
+    expect(features.every((feature) => !("documentUrl1" in feature.properties))).toBe(true);
   });
 
   it("has no document property by default", async () => {
@@ -344,12 +395,12 @@ describe("shapefileExampleUploads", () => {
     ).toBe(true);
   });
 
-  it("is false when association, documents or a custom field is required", () => {
+  it("is false when association or a custom field is required", () => {
     expect(shapefileExampleUploads(makeRequired("association", defaultUploadFields))).toBe(
       false
     );
     expect(shapefileExampleUploads(makeRequired("documents", defaultUploadFields))).toBe(
-      false
+      true
     );
     expect(shapefileExampleUploads(withCustom(custom("text")))).toBe(false);
   });

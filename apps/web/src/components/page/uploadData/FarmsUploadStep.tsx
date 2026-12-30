@@ -58,6 +58,8 @@ import { HowToSteps } from "./HowToSteps";
 import { ManualFarmModal } from "./manualFarm/ManualFarmModal";
 import { MethodButton } from "./MethodButton";
 import { PairDropZone } from "./PairDropZone";
+import { ReportTypeSelect } from "./ReportTypeSelect";
+import { ReportTypeSection } from "./ReportTypeSection";
 import { SourceBlock, sourceBlockId } from "./SourceBlock";
 import { HowToLink } from "./uploadStepStyles";
 import { UploadSourcesState } from "./useUploadSources";
@@ -666,6 +668,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
   if (variant === "page")
     return (
       <>
+        <ReportTypeSection disabled={disabled} />
         <FlowSection
           title={t("common:farmsUpload:methodsTitle")}
           subtitle={t("common:farmsUpload:methodsSubtitle")}
@@ -715,6 +718,7 @@ export const FarmsUploadStep: React.FC<FarmsUploadStepProps> = ({
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2, flexGrow: 1 }}>
+      <ReportTypeSelect disabled={disabled} />
       {picker}
       <Box>
         <Box

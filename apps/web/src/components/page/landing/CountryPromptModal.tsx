@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { Box, Button, Skeleton, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { BaseModal } from "@/components/reusable/BaseModal";
@@ -8,8 +8,6 @@ import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { FONT_SIZE } from "@/config/typeScale";
 import { DataContext, type CountryPromptResume } from "@/context/DataContext";
 import type { AvailableCountry } from "@/hooks/useAvailableCountries";
-import { useCountryFileDownload } from "@/hooks/useCountryFileDownload";
-import type { CountryFile } from "@/utils/countryFiles";
 import { localizedPath } from "@/utils/languageChange";
 import { CountryPill } from "./CountryPill";
 
@@ -20,12 +18,10 @@ interface CountryPromptModalProps {
   requestCountryChange: (code: string, options?: { navigateTo?: string }) => void;
 }
 
-type PendingDownload = { country: string };
-
 /**
  * The start page's "choose your country first" prompt: it lists the countries, marks
  * one without choosing it, and on "Continue" sets the country and resumes what opened
- * it (a page to open, or a file to download once the country's fields arrive).
+ * it (the page to open).
  * Closing any other way only closes it.
  */
 export const CountryPromptModal: React.FC<CountryPromptModalProps> = ({
@@ -40,20 +36,6 @@ export const CountryPromptModal: React.FC<CountryPromptModalProps> = ({
   const descriptionId = useId();
   const { selectedCountry, countryPrompt, setCountryPrompt } = useContext(DataContext);
   const [marked, setMarked] = useState<string | null>(null);
-  const pendingRef = useRef<PendingDownload | null>(null);
-  const [pendingFile, setPendingFile] = useState<CountryFile>("template");
-  const { status, download } = useCountryFileDownload(pendingFile);
-
-  useEffect(() => {
-    const pending = pendingRef.current;
-    if (!pending) return;
-    if (selectedCountry !== pending.country || status === "unavailable") {
-      pendingRef.current = null;
-    } else if (status === "ready") {
-      pendingRef.current = null;
-      void download();
-    }
-  }, [selectedCountry, status, download]);
 
   const handleClose = () => {
     setCountryPrompt(null);
@@ -62,15 +44,9 @@ export const CountryPromptModal: React.FC<CountryPromptModalProps> = ({
 
   const handleContinue = (resume: CountryPromptResume, country: string) => {
     handleClose();
-    if (resume.type === "navigate") {
-      requestCountryChange(country, {
-        navigateTo: localizedPath(resume.path, i18n.language),
-      });
-      return;
-    }
-    requestCountryChange(country);
-    pendingRef.current = { country };
-    setPendingFile(resume.file);
+    requestCountryChange(country, {
+      navigateTo: localizedPath(resume.path, i18n.language),
+    });
   };
 
   const markedName = countries.find(({ code }) => code === marked)?.name;

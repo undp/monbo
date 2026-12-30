@@ -43,7 +43,7 @@ describe("CountryFileDownloadButton", () => {
   });
 
   it.each(["template", "exampleGeo"] as const)(
-    "is enabled without a country and a click asks for one to resume the %s download",
+    "is disabled without a country and a click neither asks for one nor saves the %s",
     async (file) => {
       const Probe = () => (
         <output>{JSON.stringify(useContext(DataContext).countryPrompt)}</output>
@@ -54,15 +54,11 @@ describe("CountryFileDownloadButton", () => {
           <Probe />
         </>
       );
-      expect(screen.getByRole("status").textContent).toBe("null");
 
-      expect((button() as HTMLButtonElement).disabled).toBe(false);
-      expect(button().getAttribute("aria-busy")).toBe("false");
+      expect((button() as HTMLButtonElement).disabled).toBe(true);
       fireEvent.click(button());
 
-      expect(screen.getByRole("status").textContent).toBe(
-        JSON.stringify({ type: "download", file })
-      );
+      expect(screen.getByRole("status").textContent).toBe("null");
       expect(saveAs).not.toHaveBeenCalled();
     }
   );

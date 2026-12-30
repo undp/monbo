@@ -24,6 +24,8 @@ import {
   geoAttributeMappings,
 } from "@/utils/geoAttributes";
 import { CUSTOM_PREFIX, normalizeHeader } from "@/utils/templateHeaders";
+import { pairedMissingColumns } from "@/utils/uploadFields";
+import type { TemplateColumn } from "@/utils/excel";
 
 // A geo file (GeoJSON, KML, KMZ or zipped Shapefile) is read by /farms/import: each
 // feature is a farm. Its data comes from its attributes (geoFeaturesToFarmRows), or
@@ -334,14 +336,13 @@ export const geoFeaturesToFarmRows = (
 
     const country = geoFeatureCountry(feature.properties);
 
+    const paired = pairedMissingColumns(row);
     const missingColumns = columns.filter((column) =>
       column.required
         ? column.column.startsWith(CUSTOM_PREFIX)
           ? emptyCustom.has((column.field as CustomUploadField).id)
-          : column.column === "documentUrl1"
-            ? (row.documents as unknown[]).length === 0
-            : row[column.column] === null
-        : false
+          : row[column.column] === null
+        : paired.includes(column.column as TemplateColumn)
     );
     const missingHere = missingColumns.map(({ column }) => column);
     const start = readProductionDay(row.productionDate);

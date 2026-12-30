@@ -64,7 +64,7 @@ The API SHALL record exactly one event for every request to `POST /farms/parse` 
 That includes a 422 raised before the route runs.
 
 On success, the event SHALL carry these counts:
-- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type).
+- **`upload`:** `farms` (farms returned), `polygons` and `points` (farms of each polygon type), and `report`, the id of the report type the farms were validated for, only when it is not the built-in one: an upload for `eudr` (with or without the request's `report`) SHALL carry no `report`. The built-in report is the absence of the field, so an earlier release, which rejects a line with `report`, still counts every EUDR event after a rollback.
 - **`validation`:** `farms` (farms validated) and `invalidFarms` (farms reported `NOT_VALID`).
 - **`analysis`:** `farms` (farms analyzed) and `maps` (layers analyzed).
 
@@ -95,6 +95,21 @@ On an error, the counts SHALL be absent.
 - **WHEN** a client posts an analysis body to `/deforestation_analysis/analize`, which answers 404
 - **THEN** no `analysis` event is recorded
 
+#### Scenario: Upload for a report type
+
+- **WHEN** an upload with `report=organico` succeeds for 3 farms
+- **THEN** its event has `report` `organico`
+
+#### Scenario: Upload for the built-in report
+
+- **WHEN** an upload without `report`, or with `report=eudr`, succeeds
+- **THEN** its event has no `report` key
+
+#### Scenario: Refused upload
+
+- **WHEN** an upload with `report=organico` is refused with `unknown_report`
+- **THEN** its event is `invalid_input` and has no counts and no `report`
+
 ### Requirement: The browser reports report requests and downloads
 
 The web SHALL send events to `POST /events`:
@@ -104,7 +119,7 @@ The web SHALL send events to `POST /events`:
 - **`report_shared`, outcome `ok`:** after the system share sheet accepts the report's PDF (see `report-generation`, "A touch screen can share the report's PDF"), with `farms` the number of farms in it and no `format`: only one PDF is ever shared.
 - **`report_shared`, outcome `error`:** when sharing fails with the error message shown to the user, with the same `farms`. Closing the share sheet without choosing a target is not a failure and SHALL NOT send an event.
 
-Every event SHALL carry the session ID and the selected country. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
+Every event SHALL carry the session ID and the selected country, and `report`, the id of the report type the loaded farms were parsed with, when the web knows it (`report-types`, "Results use the loaded farms' report") and it is not the built-in one; otherwise it SHALL leave `report` out, so an event without `report` means the built-in report. The web SHALL NOT send an event when the user cancels a large report, closes the share sheet without sharing, leaves the page during a render, or is sent back to re-run the analysis because a layer changed. The web SHALL send events in the background with `keepalive`, SHALL ignore their failures, and SHALL NOT show them to the user.
 
 #### Scenario: Generate the preview
 
@@ -151,10 +166,25 @@ Every event SHALL carry the session ID and the selected country. The web SHALL N
 - **WHEN** `POST /events` fails
 - **THEN** the download completes and the user sees no error
 
+#### Scenario: Download of the built-in report
+
+- **WHEN** the farms were parsed with EUDR and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and no `report`
+
+#### Scenario: Download of another report type
+
+- **WHEN** the farms were parsed with `organico` and the user downloads the complete report
+- **THEN** the `report_downloaded` event has `format` `pdf` and `report` `organico`
+
 #### Scenario: Shared PDF
 
 - **WHEN** the user shares the complete report of 5 farms and the share sheet completes
 - **THEN** a `report_shared` event with outcome `ok`, `farms` 5 and no `format` is sent, and no `report_downloaded` event
+
+#### Scenario: Shared PDF of another report type
+
+- **WHEN** the farms were parsed with `organico` and the user shares the complete report and the share sheet completes
+- **THEN** the `report_shared` event has `report` `organico` and no `format`
 
 #### Scenario: Share sheet closed
 
@@ -174,7 +204,8 @@ Every event SHALL carry the session ID and the selected country. The web SHALL N
 - `session`: optional, a UUID;
 - `country`: optional, two uppercase letters;
 - `farms`: a non-negative integer, at most 100,000;
-- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise (also on `report_shared`).
+- `format`: `pdf` or `zip`, required for `report_downloaded` and absent otherwise (also on `report_shared`);
+- `report`: optional, a report id (`^[a-z][a-z0-9_]{0,49}$`).
 
 It SHALL reject:
 - unknown types and extra fields, with 422;
@@ -202,6 +233,11 @@ It SHALL stamp the event with the server's UTC time, never a time sent by the cl
 - **WHEN** a client posts an event with an `at` field
 - **THEN** the response is 422 for the extra field
 
+#### Scenario: Malformed report id
+
+- **WHEN** a client posts a `report_requested` event with `report` `Orgánico`
+- **THEN** the endpoint answers 422 and records nothing
+
 #### Scenario: Shared report
 
 - **WHEN** a client posts `{"type":"report_shared","outcome":"ok","farms":5,"country":"PE"}`
@@ -219,7 +255,7 @@ An event SHALL contain only:
 - the server's UTC timestamp;
 - the type, the outcome and the source (`server` or `browser`);
 - the session ID, the country and the module;
-- the counts and the format named in the requirements above.
+- the counts, the format and the report type's id named in the requirements above.
 
 It SHALL NOT contain farm IDs, producer names, coordinates, geometries, file names, request bodies, IP addresses or user agents.
 

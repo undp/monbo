@@ -373,9 +373,9 @@ describe("loadExcelFileFarmsData and the example row", () => {
     const sheet = XLSX.utils.aoa_to_sheet(
       [
         [...headers, "x"].map(() => "OBLIGATORIO"),
-        [...headers, "Enlace documento 1"],
+        [...headers, "Asociación"],
         [...TEMPLATE_EXAMPLE, "ejemplo"],
-        [...farm("QA-1"), "https://example.org/a"],
+        [...farm("QA-1"), "Cooperativa del Sur"],
         blank,
         [...farm("QA-2"), null],
       ],
@@ -385,7 +385,7 @@ describe("loadExcelFileFarmsData and the example row", () => {
     XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
     const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
     const fields = defaultUploadFields.map((field) =>
-      field.id === "documents" ? { ...field, required: true } : field
+      field.id === "association" ? { ...field, required: true } : field
     );
 
     const { errorMessages } = await loadExcelFileFarmsData(
@@ -396,7 +396,7 @@ describe("loadExcelFileFarmsData and the example row", () => {
       { fields }
     );
 
-    expect(errorMessages).toEqual(["Falta dato obligatorio (Enlace documento 1) en la fila 6"]);
+    expect(errorMessages).toEqual(["Falta dato obligatorio (Asociación) en la fila 6"]);
   });
 
   it("numbers a custom field's problem by the file row", async () => {
@@ -449,5 +449,62 @@ describe("loadExcelFileFarmsData and the example row", () => {
     const { notices } = await read([blank, farm("QA-1")]);
 
     expect(notices).toEqual([]);
+  });
+  describe("without a production date column", () => {
+    const noDate = (row: unknown[]) => row.filter((_, idx) => idx !== 2);
+    const noDateHeaders = noDate(headers);
+    const noDateFields = defaultUploadFields.map((field) =>
+      field.id === "productionDate"
+        ? { ...field, enabled: false, required: false }
+        : field
+    );
+    const readNoDate = async (rows: unknown[][]) => {
+      const { t } = await createTestI18n("es");
+      const sheet = XLSX.utils.aoa_to_sheet(
+        [
+          noDateHeaders.map(() => "OBLIGATORIO"),
+          noDateHeaders,
+          ...rows.map(noDate),
+        ],
+        { cellDates: true }
+      );
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, "Plantilla");
+      const bytes: ArrayBuffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" });
+      return loadExcelFileFarmsData(toFile(bytes, "datos.xlsx"), t, "es", "CO", {
+        fields: noDateFields,
+      });
+    };
+
+    it("warns about a farm on row 3 by its ID", async () => {
+      const { data, notices } = await readNoDate([farm("QA-1"), farm("QA-2")]);
+
+      expect(data.map((row) => row.id)).toEqual(["QA-2"]);
+      expect(notices).toEqual([NOTICE]);
+    });
+
+    it("doesn't warn when row 3 is the template's example", async () => {
+      const example = TEMPLATE_EXAMPLE.map((cell, idx) =>
+        idx === 0 ? "Ejemplo \n(no borrar esta fila)" : cell
+      );
+      const { notices } = await readNoDate([example, farm("QA-1")]);
+
+      expect(notices).toEqual([]);
+    });
+
+    it("doesn't warn when row 3 is the geo template's example", async () => {
+      const example = TEMPLATE_EXAMPLE.map((cell, idx) =>
+        idx === 0 ? "F-001\n(ejemplo: no borrar esta fila)" : cell
+      );
+      const { notices } = await readNoDate([example, farm("QA-1")]);
+
+      expect(notices).toEqual([]);
+    });
+
+    it("doesn't warn when row 3 has no ID", async () => {
+      const { notices } = await readNoDate([blank, farm("QA-1")]);
+
+      expect(notices).toEqual([]);
+    });
   });
 });

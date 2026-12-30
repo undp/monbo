@@ -173,6 +173,30 @@ describe("sortRows and cycleSort", () => {
     ]);
   });
 
+  it("puts the rows without a value last, ascending or descending", () => {
+    const sparse = [
+      { ...rows[0], id: "F5" },
+      { ...rows[1], id: "Fx" },
+      { ...rows[2], id: "F1" },
+    ];
+    const withGaps: DataColumn<Row>[] = [
+      {
+        attr: "id",
+        sortValue: ({ id }) => (id === "Fx" ? null : Number(id.slice(1))),
+      },
+    ];
+    expect(ids(sortRows(sparse, withGaps, { attr: "id", order: "asc" }))).toEqual([
+      "F1",
+      "F5",
+      "Fx",
+    ]);
+    expect(ids(sortRows(sparse, withGaps, { attr: "id", order: "desc" }))).toEqual([
+      "F5",
+      "F1",
+      "Fx",
+    ]);
+  });
+
   it("keeps the order with no sort or a column that does not sort", () => {
     expect(sortRows(rows, columns, null)).toBe(rows);
     expect(sortRows(rows, columns, { attr: "crop", order: "asc" })).toBe(rows);

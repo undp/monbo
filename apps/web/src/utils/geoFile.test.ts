@@ -626,21 +626,79 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
     expect(data[0]).not.toHaveProperty("documentName2");
   });
 
-  it("flags required documents when a feature has no link", async () => {
+  it("reads documents without ever flagging a missing one", async () => {
     const { data, rowProblems } = await toRows(
       [
         feature({ ...COMPLETE, documentUrl1: "https://example.org/a.pdf" }),
-        feature({ ...COMPLETE, documentName1: "Sin enlace" }, { position: 2 }),
+        feature({ ...COMPLETE }, { position: 2 }),
       ],
       { fields: withField("documents", { required: true }) }
     );
 
     expect(data[0].documents).toHaveLength(1);
-    expect(rowProblems[0].missing).toEqual([]);
-    expect(rowProblems[1].missing).toEqual(["documentUrl1"]);
-    expect(rowProblems[1].errors).toEqual([
-      "Falta dato obligatorio (documentUrl1 / DOC1_URL) en el elemento 2",
-    ]);
+    expect(data[1].documents).toEqual([]);
+    expect(rowProblems.map(({ missing }) => missing)).toEqual([[], []]);
+    expect(rowProblems.flatMap(({ errors }) => errors)).toEqual([]);
+  });
+
+  describe("without production data", () => {
+    const without = defaultUploadFields.map((field) =>
+      ["productionDate", "production", "cropType"].includes(field.id)
+        ? ({ ...field, enabled: false, required: false } as UploadField)
+        : field
+    );
+    const optional = defaultUploadFields.map((field) =>
+      ["productionDate", "production", "cropType"].includes(field.id)
+        ? ({ ...field, required: false } as UploadField)
+        : field
+    );
+
+    it("adds the farms of a country without production data without missing data", async () => {
+      const { data, rowProblems } = await toRows(
+        [feature({ producerName: "María Muñoz" })],
+        { fields: without }
+      );
+
+      expect(rowProblems[0].missing).toEqual([]);
+      expect(rowProblems[0].errors).toEqual([]);
+      expect(data[0]).toMatchObject({ producerName: "María Muñoz" });
+      expect(data[0].productionDate ?? null).toBeNull();
+      expect(data[0].productionQuantity ?? null).toBeNull();
+    });
+
+    it("ignores the production attributes a file still carries", async () => {
+      const { data } = await toRows([feature({ ...COMPLETE })], { fields: without });
+
+      expect(data[0].productionQuantity ?? null).toBeNull();
+      expect(data[0].cropType ?? null).toBeNull();
+    });
+
+    it("asks for the unit of a quantity even when production is optional", async () => {
+      const { rowProblems } = await toRows(
+        [
+          feature({ producerName: "María Muñoz", productionQuantity: 12 }),
+          feature({ producerName: "María Muñoz" }, { position: 2 }),
+        ],
+        { fields: optional }
+      );
+
+      expect(rowProblems[0].missing).toEqual(["productionQuantityUnit"]);
+      expect(rowProblems[0].errors).toEqual([
+        "Falta dato obligatorio (productionQuantityUnit / UNIDAD) en el elemento 1",
+      ]);
+      expect(rowProblems[1].missing).toEqual([]);
+    });
+
+    it("asks for the start date of an end date, once", async () => {
+      const { rowProblems } = await toRows(
+        [feature({ producerName: "María Muñoz", productionDateEnd: "2025-05-01" })],
+        { fields: defaultUploadFields }
+      );
+
+      expect(rowProblems[0].missing.filter((column) => column === "productionDate")).toHaveLength(
+        1
+      );
+    });
   });
 
   it("reads a fixed name as the fixed attribute, never as a custom field", async () => {

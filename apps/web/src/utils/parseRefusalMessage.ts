@@ -30,6 +30,7 @@ export const PARSE_REFUSAL_CODES = {
   field_too_long: true,
   too_many_attributes: true,
   unknown_attribute: true,
+  unknown_report: true,
   polygon_generation_error: true,
 } satisfies Record<ParseRefusal["code"], true>;
 

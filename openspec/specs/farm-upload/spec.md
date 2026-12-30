@@ -45,13 +45,13 @@ When the user presses the step's button and the upload is refused, for example f
 
 The upload step of "Polygon validation" and "Deforestation analysis" SHALL build one list of farms from any mix of sources: Excel files, geo files (each one with or without an Excel joined to it), and farms added manually.
 
-The list SHALL show **one block per file**, in the order the files were added, and one block "Dibujo" ("Drawing") with the farms added manually, after the files, in the order they were drawn. A block SHALL hold the file's header (see "The list summarizes what will be uploaded"), its errors panel when open, and a table with **one row per farm** of that block. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Estado (see "Rows with problems are marked in the list"); the upload list SHALL NOT have an Origen column, since the block names the file. Each table SHALL be named after its block ("Parcelas de <archivo>", or "Parcelas dibujadas"). A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. A long table SHALL scroll inside its block, so the step's button stays reachable, and from 100 rows on only the rows in view SHALL be in the page.
+The list SHALL show **one block per file**, in the order the files were added, and one block "Dibujo" ("Drawing") with the farms added manually, after the files, in the order they were drawn. A block SHALL hold the file's header (see "The list summarizes what will be uploaded"), its errors panel when open, and a table with **one row per farm** of that block. The columns SHALL be ID, Productor, Cultivo, Producción (with its unit), Tipo (polygon or point) and Estado (see "Rows with problems are marked in the list"); Cultivo and Producción SHALL be shown only when at least one farm of the list has a value for them, and a farm without one SHALL show "—"; the upload list SHALL NOT have an Origen column, since the block names the file. Each table SHALL be named after its block ("Parcelas de <archivo>", or "Parcelas dibujadas"). A farm without an ID SHALL show "—". The area SHALL NOT be shown before the validation, since the API computes it. Every row SHALL have a delete button. A manual farm's row SHALL also have its edit button. A long table SHALL scroll inside its block, so the step's button stays reachable, and from 100 rows on only the rows in view SHALL be in the page.
 
 Deleting a row SHALL remove only that farm. Removing a file from its block SHALL remove all its rows. A row deleted from a file SHALL stay deleted when the file is read again, for example after the country changes. A file left with no rows SHALL leave the list.
 
 The processing SHALL start only when the user presses the step's button: all the listed farms are then sent together, in list order, as one upload. The button SHALL be disabled while the list is empty.
 
-A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL stay as they are. A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
+A file's farms are checked against the country selected when it is read. If the user changes the country while the list has files, the step SHALL read them again against the new country, so a file with farms in another country stops being uploadable. A file is also read with the selected country's upload fields: after a country change, the step SHALL wait for the new country's fields and read the files again with them, and the list SHALL count as being read, so it can't be sent, until then. If the fields can't be loaded, the files SHALL be read with the core rules only. Manual farms SHALL NOT be read again against the country, but SHALL be checked again against the new fields' mandatory data (`manual-farm-entry`, "A drawn farm is checked again when the fields change"). A source the user edits while the files are being read again SHALL keep the edit, for example an Excel detached, a manual farm saved or removed, or a row deleted. An edited file SHALL still be checked against the new country before the list can be uploaded.
 
 #### Scenario: A file and two drawn farms
 
@@ -112,6 +112,11 @@ A file's farms are checked against the country selected when it is read. If the 
 
 - **WHEN** an Excel without a "Certificación RFA" column is listed for EC, and the user picks CO, whose fields require the custom field `rfa` labelled "Certificación RFA"
 - **THEN** the button stays disabled until CO's fields arrive, and then the Excel is listed with an error saying the "Certificación RFA" column is missing
+
+#### Scenario: A list without production data
+
+- **WHEN** the country disables `production` and `cropType` and the user loads an Excel
+- **THEN** the block's table has the columns ID, Productor, Tipo and Estado only
 
 ### Requirement: Each way to upload has its own card
 
@@ -322,9 +327,9 @@ Each feature of a geo file SHALL be a farm. Without an Excel joined to it, each 
 
 An enabled custom field SHALL be read from the attribute named as its `key` or as its Spanish or English label. Names SHALL be matched ignoring case, surrounding spaces and repeated inner spaces. A fixed name SHALL win over a label or a custom key: an attribute named as a fixed name SHALL never be read as a custom field. When several accepted names of the same data are present, the first one with a value SHALL win.
 
-The mandatory data SHALL be producer name, production date, production quantity and unit, and crop type, plus each builtin or custom field whose `required` is true; for `documents`, at least one document link. A disabled builtin field SHALL not be read nor required, and a disabled custom field SHALL be ignored. A feature that lacks mandatory data SHALL name the missing attribute; a custom value SHALL be checked as the Excel reader checks it (see "The Excel reader follows the country's fields"), and an invalid one SHALL be an error of its feature that names the field's label and the value. A custom field's value SHALL go to the farm's `attributes` under its `key`; a farm without custom values SHALL have no `attributes`. A number written in a geo file as plain decimals (`1200.5`) SHALL be read as that number in any page language.
+The mandatory data SHALL be the producer name, plus each builtin or custom field whose `required` is true (`productionDate`, `productionDateEnd`, the quantity and the unit of `production`, `cropType`, `region`, `association`, a custom field). A production quantity without its unit SHALL lack the unit, and a production end date without a start date SHALL lack the production date, even when those fields aren't required. A disabled builtin field SHALL not be read nor required, and a disabled custom field SHALL be ignored. A feature that lacks mandatory data SHALL name the missing attribute; a custom value SHALL be checked as the Excel reader checks it (see "The Excel reader follows the country's fields"), and an invalid one SHALL be an error of its feature that names the field's label and the value. A custom field's value SHALL go to the farm's `attributes` under its `key`; a farm without custom values SHALL have no `attributes`. A number written in a geo file as plain decimals (`1200.5`) SHALL be read as that number in any page language.
 
-The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names of the selected country's fields: each enabled field with its name in the page's language, its GeoJSON / KML / KMZ name and its Shapefile name, the mandatory ones marked; a disabled builtin field SHALL not be listed. Without the country's fields (still loading or failed), the core and builtin data SHALL be read as with the default configuration.
+The optional production end date SHALL be read from `productionDateEnd` (`FECHA_FIN` in a Shapefile). In a KML or KMZ without an ID attribute, the placemark's name SHALL be the ID. An area of 0 SHALL count as missing. A `ProducerCountry` other than the selected country SHALL be rejected, as the old template's country column. The step SHALL show a help panel with the accepted names of the selected country's fields: each enabled field with its name in the page's language, its GeoJSON / KML / KMZ name and its Shapefile name, the mandatory ones marked; a disabled builtin field SHALL not be listed. Without the country's fields (still loading or failed), the core and builtin data SHALL be read and required as with the default configuration (producer name, production date, production quantity and unit, and crop type mandatory).
 
 With the default configuration, a geo file SHALL be read exactly as before per-country fields.
 
@@ -380,8 +385,13 @@ With the default configuration, a geo file SHALL be read exactly as before per-c
 
 #### Scenario: Documents in a geo file
 
-- **WHEN** CO requires `documents` and a GeoJSON's first feature has `documentUrl1` `https://example.org/a.pdf` while the second has no document
-- **THEN** the first farm has that document and the second is missing the document link
+- **WHEN** a GeoJSON's first feature has `documentUrl1` `https://example.org/a.pdf` while the second has no document
+- **THEN** the first farm has that document, and the second is read without documents and without a missing attribute
+
+#### Scenario: A country without production data
+
+- **WHEN** CO disables `production`, `productionDate` and `cropType`, and the user drops a Shapefile whose features only have `PRODUCTOR`
+- **THEN** all its farms are added without missing data, and the help panel lists neither `FECHA_PROD`, `CANTIDAD`, `UNIDAD` nor `CULTIVO`
 
 #### Scenario: The help panel follows the country
 
@@ -597,9 +607,9 @@ Whole-file problems SHALL stay until the file is removed or fixed: a geo file th
 
 ### Requirement: Rows with problems are marked in the list
 
-Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada". The Spanish states SHALL be feminine, after "parcela".
+Each row of the upload list SHALL show its state in the Estado column: "Cargada" ("Loaded") when its file can be uploaded; "Con error" ("Error") when it has problems of its own (see "Deleting a row drops its problems"); "Excluida" ("Excluded") when it has none but its file can't be uploaded, since a file with any error uploads none of its farms. A drawn farm SHALL be "Cargada" while it has every mandatory datum of the current fields, and "Con error" when it lacks one (`manual-farm-entry`, "A drawn farm is checked again when the fields change"). The Spanish states SHALL be feminine, after "parcela".
 
-A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A deleted row's problems SHALL never be shown on another row.
+A row with problems of its own SHALL also show an icon in its ID cell: the warning icon of the file headers when the row only lacks mandatory data, and their error icon otherwise. Hovering or focusing the icon SHALL show the row's problems, the other-country message first. The icon SHALL be reachable with the keyboard and SHALL have an accessible name with the farm's name and its problems, in the user's language. The row SHALL be tinted with the warning background when it only lacks mandatory data, and with the error background otherwise. An "Excluida" row SHALL be drawn in the muted text colour, which keeps AA contrast. A row without problems of its own, a drawn farm that lacks no mandatory datum, and a row of an Excel joined to a geo file SHALL show no icon and no tint. A drawn farm that lacks mandatory data SHALL show the warning icon and the warning tint. A deleted row's problems SHALL never be shown on another row.
 
 #### Scenario: Excel row with malformed coordinates
 
@@ -625,6 +635,11 @@ A row with problems of its own SHALL also show an icon in its ID cell: the warni
 
 - **WHEN** the page is in Spanish and a row's file can be uploaded
 - **THEN** its state reads "Cargada" in the green of good states, never "Válida", because the polygons haven't been validated yet
+
+#### Scenario: A drawn farm that lacks data of the new fields
+
+- **WHEN** the list has a drawn farm without a crop type and the fields change so that the crop type is mandatory
+- **THEN** its row reads "Con error" with the warning icon and the warning tint, and its tooltip names «Tipo de cultivo»
 
 ### Requirement: The upload page's footer shows from the empty list
 
@@ -666,13 +681,13 @@ and a button of the flow's standard size.
 
 The upload template SHALL be generated in the browser from a country's upload fields (`GET /fields`), a language and a variant: method 1's, with the coordinate columns, or method 3's, without them.
 
-- Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always producer, production date, production quantity and unit, and crop type; the three coordinate columns in method 1's template; the ID in method 3's; a builtin or custom field whose `required` is true; for a required `documents`, the first document link.
+- Row 1 SHALL mark each required column with "OBLIGATORIO" (es) or "MANDATORY" (en): always the producer; the three coordinate columns in method 1's template; the ID in method 3's; and the column of each builtin or custom field whose `required` is true (both columns of a required `production`). The document columns SHALL never be marked.
 - Row 2 SHALL hold one header per column of each enabled field, in the order of the fields: the field's label in the language for a single-column field, and the fixed header of each column for production, coordinates and documents. The Spanish header of the coordinates column SHALL be "Coordenadas parcela".
 - Row 3 SHALL hold an example: the fixed one for the core and builtin columns, and for a custom field its example in the language, or else a hint for its type (`dd/mm/aaaa` or `dd/mm/yyyy` for a date).
-- A disabled field SHALL have no column.
+- A disabled field SHALL have no column; a disabled `production` has neither the quantity nor the unit column, and a disabled `productionDate` has no end-date column either.
 - The date columns, a custom date field's included, SHALL be formatted as text from row 3 down, so a typed date stays as written.
 
-The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
+The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-upload-file-template-geo-<cc>-<lang>.xlsx` for method 3, with the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. For example `m1-upload-file-template-co-organico-es.xlsx`. With the default configuration, the generated templates SHALL have the same rows 1 to 3 as the default template fixtures (`src/test/fixtures/upload-templates/`), column for column.
 
 #### Scenario: A country with a required custom field
 
@@ -683,6 +698,16 @@ The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-uploa
 
 - **WHEN** CO's fields have `region` disabled
 - **THEN** neither of CO's templates has a "Región" column
+
+#### Scenario: Optional and disabled production fields
+
+- **WHEN** CO's fields have `cropType` enabled and not required, and `production` and `productionDate` disabled
+- **THEN** CO's Spanish method 1 template has a "Tipo de cultivo" column with no mark in row 1, and no "Fecha producción", "Fecha fin producción", "Cantidad producción" or "Unidad cantidad producción" column
+
+#### Scenario: The documents are never marked
+
+- **WHEN** any country's template is generated
+- **THEN** no document column is marked "OBLIGATORIO"
 
 #### Scenario: A renamed builtin
 
@@ -698,6 +723,11 @@ The file SHALL be named `m1-upload-file-template-<cc>-<lang>.xlsx`, or `m1-uploa
 
 - **WHEN** any country's method 1 template is generated in Spanish
 - **THEN** its coordinates column's header is "Coordenadas parcela"
+
+#### Scenario: The template of another report
+
+- **WHEN** CO is selected, the chosen report is `organico` and the user downloads method 3's template in Spanish
+- **THEN** the browser saves `m1-upload-file-template-geo-co-organico-es.xlsx`, generated from `organico`'s fields
 
 ### Requirement: The step's template downloads follow the selected country
 
@@ -728,7 +758,8 @@ Methods 1 and 3 SHALL download the selected country's generated template (method
 The Excel reader of methods 1 and 3 SHALL take the selected country's upload fields:
 
 - a header SHALL be recognized by the fixed Spanish and English names of the core and builtin columns, by their legacy names (the Spanish "coordenadas finca" of the coordinates column, printed by the templates before "Coordenadas parcela"), by the country's current Spanish and English labels of `region` and `association`, and by a custom field's `key` or its Spanish and English labels, ignoring case, surrounding spaces and repeated inner spaces; a fixed or legacy name SHALL win over a label;
-- the required columns SHALL be producer, crop type, production quantity and unit, and production date; the three coordinate columns in method 1 and the ID in method 3; plus each builtin or custom field whose `required` is true, and for `documents` at least one document link;
+- the required columns SHALL be the producer; the three coordinate columns in method 1 and the ID in method 3; plus the columns of each builtin or custom field whose `required` is true (`productionDate`, `productionDateEnd`, both columns of `production`, `cropType`, `region`, `association`, a custom field). Without the country's fields (still loading or failed), they SHALL be the default configuration's: producer, production date, production quantity and unit, and crop type, plus the coordinates or the ID;
+- in a row, a production quantity without its unit SHALL be an error of the row that names the unit column as missing, and a production end date without a start date SHALL name the production date column as missing, even when those fields aren't required; a unit without a quantity SHALL NOT be an error;
 - a custom field's values SHALL go to the row's `attributes` under its `key`, and SHALL be left out when empty; a row without custom values SHALL have no `attributes`;
 - a column of a disabled field, or of no known field, SHALL be ignored;
 - the header row SHALL be read over the whole width of the sheet.
@@ -789,6 +820,21 @@ With the default configuration, a file SHALL be read exactly as before per-count
 - **WHEN** CO disables `region` and the Excel has a "Región" column
 - **THEN** its farms have no region
 
+#### Scenario: An Excel from the default template under a country without production
+
+- **WHEN** CO disables `production`, `productionDate` and `cropType`, and the user drops an Excel filled from the default template, with every production column filled in
+- **THEN** its farms are read without errors and are sent without production date, quantity, unit and crop type
+
+#### Scenario: Optional production data left empty
+
+- **WHEN** CO keeps `production` and `cropType` enabled and not required, and row 5 leaves the quantity, the unit and the crop type empty
+- **THEN** row 5 has no error
+
+#### Scenario: A quantity without its unit
+
+- **WHEN** CO keeps `production` enabled and not required, and row 6 has the quantity "12" and no unit
+- **THEN** row 6 has an error saying the unit column's data is missing in row 6
+
 #### Scenario: A custom number in the wrong format
 
 - **WHEN** CO has the number field `peso`, the page is in English and a row has the text "1.234,5" in it
@@ -802,7 +848,7 @@ Card 1's example and card 3's Excel example SHALL be generated in the browser fr
 - a custom field SHALL get a valid value for its type on every farm: for `text`, its example in the language when it has one of at most 500 characters, otherwise a fixed text; for `number`, a number cell; for `date`, the farm's production date; for `link`, an `https` URL;
 - with the default configuration, the farms SHALL be read with the same values as the default example fixtures (`src/test/fixtures/upload-examples/`).
 
-The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case.
+The download SHALL follow the selected country like the template's: disabled while its fields load; disabled, with one message per method saying to reload the page, when they can't be loaded. No Excel example SHALL be downloaded from a static file. The files SHALL be named `ejemplo-parcelas-con-coordenadas-<cc>.xlsx` and `ejemplo-datos-produccion-por-id-<cc>.xlsx` in Spanish, and `example-farms-with-coordinates-<cc>.xlsx` and `example-production-data-by-id-<cc>.xlsx` in English, with the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. For example `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`.
 
 #### Scenario: A required field the example data leaves empty
 
@@ -829,9 +875,14 @@ The download SHALL follow the selected country like the template's: disabled whi
 - **WHEN** `GET /fields` failed for the selected country
 - **THEN** card 1's template and example are disabled, and the card shows one message saying to reload the page
 
+#### Scenario: The example of another report
+
+- **WHEN** CO is selected, the chosen report is `organico` and the user downloads method 1's example in Spanish
+- **THEN** the browser saves `ejemplo-parcelas-con-coordenadas-co-organico.xlsx`
+
 ### Requirement: Card 2's examples follow the country's fields
 
-Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case, and its download SHALL follow the selected country like the Excel examples'.
+Card 2's GeoJSON example SHALL be generated in the browser from the selected country's upload fields and the page's language: one feature per example farm (four polygons and a point), with the attribute names of today's example (`id`, `ProducerName`, `productionDate`, `productionQuantity`, `productionQuantityUnit`, `cropType`, `Area`, `region`, `association`), without a disabled builtin field, plus each enabled custom field under its `key` with a valid value for its type (a JSON number for `number`, `yyyy-mm-dd` for `date`). Every farm SHALL have a value for every required field, the first document link for a required `documents` included. With the default configuration, its farms SHALL be read with the same values as the static GeoJSON before per-country fields. It SHALL be named `ejemplo-parcelas-con-datos-<cc>.geojson` in Spanish and `example-farms-with-data-<cc>.geojson` in English, the country code in lower case. When the flow's chosen report is not the built-in one (`report-types`), its id SHALL follow the country code, after a hyphen; the built-in report's names SHALL NOT change. Its download SHALL follow the selected country like the Excel examples'.
 
 Card 2 SHALL offer the static Shapefile example only when the country's fields are loaded and every required attribute of them is one that the Shapefile fills on every feature (producer, production date, quantity and unit, crop type and region). Otherwise it SHALL NOT be offered, and, with the fields loaded, a note SHALL say to use the GeoJSON example. The Spanish Shapefile example SHALL be `ejemplo-parcelas-con-datos-shapefile.zip`, and card 3's Spanish KML example `ejemplo-parcelas-por-id.kml`.
 
@@ -910,7 +961,7 @@ A country without places of its own SHALL get Costa Rica's farms and regions. Co
 
 The Excel reader SHALL read the headers from row 2 and SHALL NOT read row 3, by its position, whether it is empty, holds the template's example or holds anything else. Every row from row 4 down that isn't empty SHALL be read as a farm, and every message about a farm SHALL name the row it is on in the file, empty rows above it included.
 
-When row 3 looks like a farm, that is, its production date cell is a valid date (the template's example never is), reading the file SHALL show a warning that says row 3 is the example row, isn't read, and that a farm on it must move to row 4 or below. The warning SHALL NOT block the file. This SHALL hold for the Excel with coordinates and for the Excel joined to a geo file.
+When row 3 looks like a farm, reading the file SHALL show a warning that says row 3 is the example row, isn't read, and that a farm on it must move to row 4 or below. Row 3 looks like a farm when its production date cell is a valid date (the template's example never is), or, in a file without a production date column, when its ID cell is filled and is none of the templates' ID examples in Spanish or English, of either method (compared ignoring case, surrounding spaces and repeated inner spaces or line breaks). The warning SHALL NOT block the file. This SHALL hold for the Excel with coordinates and for the Excel joined to a geo file.
 
 #### Scenario: A blank example row
 
@@ -925,6 +976,16 @@ When row 3 looks like a farm, that is, its production date cell is a valid date 
 #### Scenario: The template's example
 
 - **WHEN** the user drops an Excel whose row 3 is the template's example
+- **THEN** no warning about row 3 is shown
+
+#### Scenario: A farm on row 3 without a production date column
+
+- **WHEN** CO disables `productionDate`, and the user drops CO's Excel whose example row was deleted, so the farm "QA-1" is on row 3
+- **THEN** the warning about row 3 is shown
+
+#### Scenario: The example row without a production date column
+
+- **WHEN** CO disables `productionDate` and the user drops CO's template, filled from row 4, with row 3 untouched
 - **THEN** no warning about row 3 is shown
 
 ### Requirement: A repeated ID inside one file is marked on its rows
@@ -1466,4 +1527,35 @@ list's total. From 600 px up the table SHALL be shown as before.
 - **WHEN** the user drops an Excel of 2000 farms at 375 px
 - **THEN** its list has fewer than 100 cards in the page, the first one is the file's first farm,
   and each card tells screen readers it is one of 2000
+
+### Requirement: The upload step offers the country's report types
+
+When the selected country has more than one report type, the upload page of both stages SHALL show, above the upload methods' section «¿Cómo tienes tus polígonos o puntos?», a section of its own titled «¿Qué tipo de informe quieres generar?» ("Which type of report do you want to create?"), with the subtitle «Define qué datos pide la plantilla y qué muestra el PDF.» ("It sets which data the template asks for and what the PDF shows."). The section SHALL hold a select labelled «Tipo de informe» ("Report type") listing the country's reports by name in the page language, in the order `GET /reports` gives them (the built-in report first), with the chosen report selected and the chosen report's description, when it has one, as the select's helper text. The methods' section SHALL NOT contain the select. With one report, or while the reports are `null`, the page SHALL show neither the section nor the select. The select SHALL be disabled, and the section's content faded, when the step is. Where the upload step is embedded in another card instead of a page, it SHALL show the select first, above the methods.
+
+Choosing a report SHALL make it the flow's chosen report (`report-types`, "The web keeps the chosen report"): the listed files SHALL be read again with its fields, drawn farms SHALL be checked again (`manual-farm-entry`, "A drawn farm is checked again when the fields change"), and the step's templates and examples SHALL follow its fields. Choosing it SHALL NOT clear the list.
+
+#### Scenario: One report
+
+- **WHEN** CO has only the EUDR report
+- **THEN** the upload page shows no «¿Qué tipo de informe quieres generar?» section and no «Tipo de informe» select
+
+#### Scenario: Two reports
+
+- **WHEN** CO has EUDR and `organico` («Orgánico», description «Para certificación orgánica.»)
+- **THEN** the upload page shows the section «¿Qué tipo de informe quieres generar?» before «¿Cómo tienes tus polígonos o puntos?», and inside it «Tipo de informe» with «Debida diligencia EUDR» selected and the EUDR description under it, whose options are «Debida diligencia EUDR» and «Orgánico», in that order
+
+#### Scenario: The methods card no longer holds the select
+
+- **WHEN** CO has two reports
+- **THEN** the section «¿Cómo tienes tus polígonos o puntos?» has no «Tipo de informe» select
+
+#### Scenario: Choosing a report
+
+- **WHEN** the user chooses «Orgánico» with an Excel listed
+- **THEN** the select shows «Orgánico» and «Para certificación orgánica.», the Excel is read again with `organico`'s fields, and the list keeps the Excel
+
+#### Scenario: English
+
+- **WHEN** the page is in English and CO has two reports
+- **THEN** the section is titled "Which type of report do you want to create?", the select is labelled "Report type" and its options use the reports' English names
 

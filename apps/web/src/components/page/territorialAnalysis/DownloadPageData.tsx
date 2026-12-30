@@ -9,7 +9,7 @@ import {
 import { useVisibleDataForAnalysisPage } from "@/hooks/useVisibleDataForAnalysisPage";
 import { DataContext } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import { useUploadFields } from "@/hooks/useUploadFields";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 import { useExcelDownload } from "@/hooks/useExcelDownload";
 import { GeoJsonData, useGeoJsonDownload } from "@/hooks/useGeoJsonDownload";
 import { useTranslation } from "react-i18next";
@@ -29,7 +29,7 @@ export const DownloadPageData = () => {
   const downloadAsExcel = useExcelDownload();
   const downloadAsGeoJson = useGeoJsonDownload();
   const { t, i18n } = useTranslation(["common"]);
-  const { fields } = useUploadFields();
+  const { fields } = useFarmsReport();
 
   const isDisabled = !farmsData || !territorialAnalysisResults;
 

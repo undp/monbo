@@ -17,7 +17,7 @@ from app.models.farms import (
     ProductionPeriod,
 )
 from app.modules.farms.fields import validate_farm_fields
-from app.modules.layers.fields import FieldsFile
+from app.modules.layers.reports import BUILTIN_REPORT_ID
 from app.modules.layers.store import get_layers_root
 from app.utils.dates import parse_production_day
 from app.utils.farms import (
@@ -329,6 +329,7 @@ def validate_documents(farm_id: str, documents: list[Document]) -> list[Document
 def parse_farms_validation(
     body: list[InputFarmData],
     locale: str,
+    report: str = BUILTIN_REPORT_ID,
 ) -> list[PreProcessedFarmData]:
     """
     Validates and preprocesses a list of farm data inputs.
@@ -336,6 +337,7 @@ def parse_farms_validation(
     Args:
         body (list[InputFarmData]): List of raw farm data to validate
         locale (str): Locale string for number parsing (e.g. 'en', 'es')
+        report (str): Id of the report each farm is validated against in its country
 
     Returns:
         list[PreProcessedFarmData]: List of validated and preprocessed farm data
@@ -345,8 +347,10 @@ def parse_farms_validation(
         for any of the following:
             - Duplicate farm IDs (if IDs are provided)
             - Invalid production date or end date, or an end date before the start
+              (only when the country's field is enabled and the farm has one)
             - Invalid production quantity number format for the given locale
             - Invalid country code (must be ISO 3166-1 alpha-2)
+            - A report the farm's country doesn't publish
             - Invalid farm coordinates format
             - Invalid area number format for the given locale
             - Invalid document URLs
@@ -359,7 +363,7 @@ def parse_farms_validation(
     ensure_farm_ids(body)
 
     data = []
-    fields_by_country: dict[str, FieldsFile] = {}
+    reports_by_country: dict[str, tuple[list[dict], frozenset[str]]] = {}
 
     for farm in body:
         farm_id = str(farm.id)
@@ -369,31 +373,47 @@ def parse_farms_validation(
         area = validate_area(farm_id, farm.area, locale)
         country = validate_country_code(farm_id, farm.country)
         country_key = country.upper()
-        if country_key not in fields_by_country:
-            fields_by_country[country_key] = get_layers_root().country_fields_file(
-                country_key
-            )
-        country_fields = fields_by_country[country_key]
-        farm_fields = validate_farm_fields(
-            farm, country_fields.fields, locale, country_fields.deleted_keys
-        )
+        if country_key not in reports_by_country:
+            reported = get_layers_root().country_report(country_key, report)
+            if reported is None:
+                raise refuse(
+                    "unknown_report",
+                    f"Farm {farm_id}: the report '{report}' is not available in "
+                    f"{country_key}.",
+                    farmId=farm_id,
+                    report=report,
+                    country=country_key,
+                )
+            reports_by_country[country_key] = reported
+        report_fields, dropped_keys = reports_by_country[country_key]
+        farm_fields = validate_farm_fields(farm, report_fields, locale, dropped_keys)
         data.append(
             PreProcessedFarmData(
                 id=farm_id,
                 producerName=farm.producerName,
-                productionPeriod=validate_production_period(
-                    farm_id, farm.productionDate, farm.productionDateEnd
+                productionPeriod=(
+                    None
+                    if farm_fields.production_date is None
+                    else validate_production_period(
+                        farm_id,
+                        farm_fields.production_date,
+                        farm_fields.production_date_end,
+                    )
                 ),
-                productionQuantity=validate_production_quantity(
-                    farm_id, farm.productionQuantity, locale
+                productionQuantity=(
+                    None
+                    if farm_fields.production_quantity is None
+                    else validate_production_quantity(
+                        farm_id, farm_fields.production_quantity, locale
+                    )
                 ),
-                productionQuantityUnit=farm.productionQuantityUnit,
+                productionQuantityUnit=farm_fields.production_quantity_unit,
                 country=country,
                 region=farm_fields.region,
                 coordinatesFormat=farm.coordinatesFormat,
                 geometryType=farm.geometryType,
                 farmCoordinates=farm_coordinates,
-                cropType=farm.cropType,
+                cropType=farm_fields.crop_type,
                 association=farm_fields.association,
                 area=(
                     FarmDefaults.DEFAULT_POINT_AREA_HECTARES if area is None else area

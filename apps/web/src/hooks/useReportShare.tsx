@@ -6,6 +6,7 @@ import { SnackbarContext } from "@/context/SnackbarContext";
 import { MapLayerChangedError } from "@/api/layerAnalysis";
 import { sendUsageEvent } from "@/api/usageEvents";
 import { COMPLETE_REPORT_FILE_NAME } from "@/hooks/useReportDownload";
+import { useFarmsReport } from "@/hooks/useFarmsReport";
 
 export type ShareStatus = "off" | "preparing" | "ready";
 
@@ -33,6 +34,7 @@ export const useReportShare = ({
     selectedCountry,
     reportGenerationParams: { selectedFarms },
   } = useContext(DataContext);
+  const { report: reportType } = useFarmsReport();
   const { getCompleteReport } = useContext(ReportContext);
   const [prepared, setPrepared] = useState<{
     status: ShareStatus;
@@ -71,7 +73,12 @@ export const useReportShare = ({
     if (!file) return;
     const report = (outcome: "ok" | "error") =>
       sendUsageEvent(
-        { type: "report_shared", outcome, farms: selectedFarms.length },
+        {
+          type: "report_shared",
+          outcome,
+          farms: selectedFarms.length,
+          ...(reportType && !reportType.builtin ? { report: reportType.id } : {}),
+        },
         selectedCountry
       );
     navigator
@@ -89,7 +96,15 @@ export const useReportShare = ({
           type: "error",
         });
       });
-  }, [prepared, selectedFarms.length, selectedCountry, onShared, openSnackbar, t]);
+  }, [
+    prepared,
+    selectedFarms.length,
+    selectedCountry,
+    reportType,
+    onShared,
+    openSnackbar,
+    t,
+  ]);
 
   return { status: prepared.status, share };
 };

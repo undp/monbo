@@ -126,7 +126,10 @@ export const withColumnHidden = (
   return hidden.length > 0 ? { ...rest, [attr]: hidden } : rest;
 };
 
-/** The rows ordered by the sorted column, in their own order when `sort` is null. */
+/**
+ * The rows ordered by the sorted column, in their own order when `sort` is null.
+ * Rows without a value (null) go last in either direction.
+ */
 export const sortRows = <T>(
   rows: T[],
   columns: DataColumn<T>[],
@@ -134,7 +137,11 @@ export const sortRows = <T>(
 ): T[] => {
   const sortValue = sort && columns.find(({ attr }) => attr === sort.attr)?.sortValue;
   if (!sort || !sortValue) return rows;
-  return orderBy(rows, [sortValue], [sort.order]);
+  return orderBy(
+    rows,
+    [(row) => sortValue(row) === null, sortValue],
+    ["asc", sort.order]
+  );
 };
 
 /** A header press: ascending, then descending, then the table's order. */

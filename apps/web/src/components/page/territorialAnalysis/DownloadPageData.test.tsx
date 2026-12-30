@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
-import { DataContext } from "@/context/DataContext";
+import { DataContext, type DataContextValue } from "@/context/DataContext";
 import type { GeoJsonData } from "@/hooks/useGeoJsonDownload";
 import { makeCategory, makeCustomField, makeFarm, makeMap, makeMapResults, makeRuntimeConfig} from "@/test/factories";
-import { defaultUploadFields } from "@/test/uploadFields";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import { readPublicFile } from "@/test/files";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
@@ -37,14 +37,19 @@ const context = makeDataContext({
   ],
   availableMaps: [gfw],
   availableCategories: [makeCategory()],
-  uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
+  uploadReports: [
+    makeReport([...defaultUploadFields, makeCustomField({ id: "cert_rfa" })]),
+  ],
 });
 
-const download = async (format: "Excel" | "GeoJSON") => {
+const download = async (
+  format: "Excel" | "GeoJSON",
+  value: DataContextValue = context
+) => {
   const i18n = await createTestI18n("es");
   render(
     <I18nextProvider i18n={i18n}>
-      <DataContext.Provider value={context}>
+      <DataContext.Provider value={value}>
         <DownloadPageData />
       </DataContext.Provider>
     </I18nextProvider>
@@ -103,6 +108,24 @@ describe("DownloadPageData", () => {
     await waitFor(() => expect(downloads.geoJson).toHaveBeenCalledOnce());
     const data = downloads.geoJson.mock.calls[0][0] as GeoJsonData;
     expect(data.features[0].properties).toMatchObject({ cert_rfa: "RA-123" });
+  });
+
+  it("exports the fields of the report the farms were parsed with, not the one chosen after", async () => {
+    const organico = makeReport(
+      [...defaultUploadFields, makeCustomField({ id: "cert_org" })],
+      { id: "organico", builtin: false }
+    );
+    await download("GeoJSON", {
+      ...context,
+      farmsData: [makeFarm({ id: "F01", attributes: { cert_org: "ORG-1" } })],
+      uploadReports: [makeReport(defaultUploadFields), organico],
+      farmsReportId: "organico",
+      selectedReportId: "eudr",
+    });
+    await waitFor(() => expect(downloads.geoJson).toHaveBeenCalledOnce());
+
+    const data = downloads.geoJson.mock.calls[0][0] as GeoJsonData;
+    expect(data.features[0].properties).toMatchObject({ cert_org: "ORG-1" });
   });
 
   it("keeps it in the GeoJSON too", async () => {

@@ -38,6 +38,26 @@ def test_valid_event(client, usage_dir):
     assert event["at"].endswith("Z")
 
 
+def test_event_with_a_report(client, usage_dir):
+    body = {
+        "type": "report_downloaded",
+        "outcome": "ok",
+        "format": "pdf",
+        "farms": 2,
+        "report": "organico",
+    }
+    assert client.post("/events", json=body).status_code == 204
+    [event] = recorded(usage_dir)
+    assert event["report"] == "organico"
+
+
+@pytest.mark.parametrize("report", ["Orgánico", "a" * 51, "", "1abc", "x y"])
+def test_malformed_report_id(client, usage_dir, report):
+    body = {"type": "report_requested", "outcome": "ok", "farms": 1, "report": report}
+    assert client.post("/events", json=body).status_code == 422
+    assert recorded(usage_dir) == []
+
+
 def test_report_requested(client, usage_dir):
     response = client.post(
         "/events", json={"type": "report_requested", "outcome": "ok", "farms": 5}

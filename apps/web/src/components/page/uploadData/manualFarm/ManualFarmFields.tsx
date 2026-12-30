@@ -230,7 +230,7 @@ export const ManualFarmFields: React.FC<{
                 {...params}
                 name="cropType"
                 label={t("manualFarm:fields:cropType")}
-                required
+                required={required}
                 error={!!fieldErrors.cropType}
                 helperText={errorText("cropType")}
                 slotProps={{

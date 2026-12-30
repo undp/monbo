@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.modules.usage.tracking import outcome_for
+from tests.modules.farms.test_parse_fields import farm
+from tests.modules.layers.test_reports import report, write_reports
 from tests.modules.usage.conftest import recorded
 
 SESSION = "3f1c2b8e-1d2a-4c5b-9e7f-0a1b2c3d4e5f"
@@ -80,6 +82,45 @@ def test_successful_upload(client, usage_dir):
     assert event["session"] == SESSION
     assert event["country"] == "CR"
     assert event["module"] == "deforestation-analysis"
+    assert "report" not in event
+
+
+@pytest.fixture
+def co_client(usage_dir, country_root):
+    country_root.register("CO")
+    write_reports(country_root, [report()])
+    return TestClient(create_app(), raise_server_exceptions=False)
+
+
+def test_upload_for_a_report_type_records_it(co_client, usage_dir):
+    response = co_client.post("/farms/parse?report=organico", json=[farm()])
+    assert response.status_code == 200, response.text
+
+    [event] = recorded(usage_dir)
+    assert event["outcome"] == "ok" and event["report"] == "organico"
+
+
+def test_upload_without_a_report_records_no_report(co_client, usage_dir):
+    assert co_client.post("/farms/parse", json=[farm()]).status_code == 200
+
+    [event] = recorded(usage_dir)
+    assert event["outcome"] == "ok" and "report" not in event
+
+
+def test_upload_for_eudr_by_name_records_no_report(co_client, usage_dir):
+    assert co_client.post("/farms/parse?report=eudr", json=[farm()]).status_code == 200
+
+    [event] = recorded(usage_dir)
+    assert event["outcome"] == "ok" and "report" not in event
+
+
+def test_refused_upload_records_no_report(co_client, usage_dir):
+    response = co_client.post("/farms/parse?report=sello", json=[farm()])
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "unknown_report"
+
+    [event] = recorded(usage_dir)
+    assert event["outcome"] == "invalid_input" and "report" not in event
 
 
 def test_rejected_upload_has_no_counts(client, usage_dir):
@@ -89,6 +130,7 @@ def test_rejected_upload_has_no_counts(client, usage_dir):
     [event] = recorded(usage_dir)
     assert event["type"] == "upload" and event["outcome"] == "invalid_input"
     assert "farms" not in event and "polygons" not in event
+    assert "report" not in event
 
 
 def test_validation_counts_the_farms_not_valid(client, usage_dir):

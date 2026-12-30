@@ -24,6 +24,7 @@ export const getRowCommonDataAsObject = (
 ): Record<string, string | number> => {
   const area = areaHectares(farm);
   const plan = reportFieldPlan(fields, "es");
+  const period = farm.productionPeriod;
   return {
     id: farm.id,
     /* EUDR GeoJson File Description Additional Properties */
@@ -34,14 +35,20 @@ export const getRowCommonDataAsObject = (
     // The EUDR reads Area as a number of hectares and a string as 0
     ...(area !== null ? { Area: area } : {}),
     /* Our custom properties */
-    productionDate: farm.productionPeriod.start,
-    ...(farm.productionPeriod.end !== farm.productionPeriod.start
-      ? { productionDateEnd: farm.productionPeriod.end }
+    ...(period && plan.productionDate.inReport
+      ? { productionDate: period.start }
       : {}),
-    production: farm.production,
-    productionQuantityUnit: farm.productionQuantityUnit || "",
+    ...(period && plan.productionDateEnd.inReport && period.end !== period.start
+      ? { productionDateEnd: period.end }
+      : {}),
+    ...(plan.production.inReport && farm.production !== null
+      ? {
+          production: farm.production,
+          productionQuantityUnit: farm.productionQuantityUnit || "",
+        }
+      : {}),
     ...(plan.region.inReport ? { region: farm.region || "" } : {}),
-    cropType: farm.cropType,
+    ...(plan.cropType.inReport && farm.cropType ? { cropType: farm.cropType } : {}),
     ...(plan.association.inReport
       ? { association: farm.association || "" }
       : {}),

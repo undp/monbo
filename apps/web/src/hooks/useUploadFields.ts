@@ -3,9 +3,9 @@ import { DataContext } from "@/context/DataContext";
 import type { UploadField } from "@/interfaces/UploadField";
 
 /**
- * The selected country's upload fields (`GET /fields`). `fields` is null until they
- * arrive and after a failed fetch; `loading` is true while a country is selected and
- * neither has happened.
+ * The chosen report type's upload fields (from `GET /reports`, the built-in report
+ * when none is chosen). `fields` is null until they arrive and after a failed fetch;
+ * `loading` is true while a country is selected and neither has happened.
  */
 export function useUploadFields(): {
   fields: UploadField[] | null;

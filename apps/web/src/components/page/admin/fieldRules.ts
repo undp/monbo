@@ -13,9 +13,23 @@ export interface FieldLocks {
 export const FILE_LOCK = "admin:fields:locks:file";
 const CORE_LOCK = "admin:fields:locks:core";
 const ENABLE_FIRST_LOCK = "admin:fields:locks:enableFirst";
-const DOCUMENTS_LOCK = "admin:fields:locks:documents";
+const FIXED_NAME_LOCK = "admin:fields:locks:fixedName";
+const START_DATE_FIRST_LOCK = "admin:fields:locks:startDateFirst";
+const START_DATE_REQUIRED_LOCK = "admin:fields:locks:startDateRequired";
+const END_DATE_REQUIRED_LOCK = "admin:fields:locks:endDateRequired";
+const EUDR_MINIMUM_LOCK = "admin:fields:locks:eudrMinimum";
+const END_NEEDS_START_LOCK = "admin:fields:add:endNeedsStart";
+// Mirrors the API's EUDR_MINIMUM: the API refuses a write that relaxes it, this only
+// shows the switches as locked.
+const EUDR_MINIMUM_IDS = ["productionDate", "production", "cropType"];
+const PRODUCTION_IDS = ["productionDate", "productionDateEnd", "production", "cropType"];
 
-export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks => {
+export const fieldLocks = (
+  field: UploadField,
+  editable: boolean,
+  fields: readonly UploadField[],
+  builtinReport: boolean
+): FieldLocks => {
   if (!editable) {
     return {
       enabled: FILE_LOCK,
@@ -36,15 +50,46 @@ export const fieldLocks = (field: UploadField, editable: boolean): FieldLocks =>
       move: null,
     };
   }
+  if (builtinReport && EUDR_MINIMUM_IDS.includes(field.id)) {
+    return {
+      enabled: EUDR_MINIMUM_LOCK,
+      required: EUDR_MINIMUM_LOCK,
+      inReport: EUDR_MINIMUM_LOCK,
+      edit: FIXED_NAME_LOCK,
+      delete: null,
+      move: null,
+    };
+  }
   const enableFirst = !field.enabled ? ENABLE_FIRST_LOCK : null;
+  const startDateOff = fields.some((f) => f.id === "productionDate" && !f.enabled);
+  const startOptional = fields.some((f) => f.id === "productionDate" && !f.required);
+  const endRequired = fields.some((f) => f.id === "productionDateEnd" && f.required);
+  let pairLock: string | null = null;
+  if (field.id === "productionDateEnd" && !field.required && startOptional) {
+    pairLock = START_DATE_REQUIRED_LOCK;
+  } else if (field.id === "productionDate" && field.required && endRequired) {
+    pairLock = END_DATE_REQUIRED_LOCK;
+  }
   return {
-    enabled: null,
-    required: enableFirst,
+    enabled: field.id === "productionDateEnd" && startDateOff ? START_DATE_FIRST_LOCK : null,
+    required: enableFirst ?? pairLock,
     inReport: enableFirst,
-    edit: field.id === "documents" ? DOCUMENTS_LOCK : null,
+    edit: PRODUCTION_IDS.includes(field.id) ? FIXED_NAME_LOCK : null,
     delete: null,
     move: null,
   };
+};
+
+/** Whether a field can be deleted: custom and suggested fields, except the EUDR minimum. */
+export const canDelete = (field: UploadField, builtinReport: boolean): boolean => {
+  const eudrMinimum = builtinReport && EUDR_MINIMUM_IDS.includes(field.id);
+  return field.kind === "custom" || (field.kind === "builtin" && !eudrMinimum);
+};
+
+/** The reason the production end date can't be added yet, or null when it can. */
+export const endDateAddLock = (fields: readonly UploadField[]): string | null => {
+  const startActive = fields.some((f) => f.id === "productionDate" && f.enabled);
+  return startActive ? null : END_NEEDS_START_LOCK;
 };
 
 /** What the edit form offers for a field; the type is only shown, never changed. */
@@ -56,7 +101,7 @@ export interface EditableParts {
 
 export const editableParts = (field: UploadField): EditableParts => {
   if (field.kind === "custom") return { label: true, example: true, type: true };
-  if (field.kind === "builtin" && field.id !== "documents") {
+  if (field.kind === "builtin" && (field.id === "region" || field.id === "association")) {
     return { label: true, example: false, type: false };
   }
   return { label: false, example: false, type: false };

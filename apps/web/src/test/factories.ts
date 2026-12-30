@@ -10,6 +10,7 @@ import type {
   LayerAnalysisMapResults,
   MapData,
 } from "@/interfaces/LayerAnalysis";
+import type { AdminReports } from "@/interfaces/UploadReport";
 import type { LayerCategory } from "@/interfaces/LayerCategory";
 import type { AnalysisRun } from "@/utils/analysisRun";
 import type { RuntimeConfig } from "@/config/runtime";
@@ -298,5 +299,44 @@ export const makeAdminUploadFields = (
   readable: true,
   errors: [],
   customFieldsMax: 10,
+  availableBuiltins: [],
+  ...overrides,
+});
+
+/** `GET /admin/reports`: the built-in report and `organico`, each with its own custom field. */
+export const makeAdminReports = (
+  overrides: Partial<AdminReports> = {}
+): AdminReports => ({
+  reports: [
+    {
+      id: "eudr",
+      builtin: true,
+      enabled: true,
+      name: { es: "EUDR", en: "EUDR" },
+      description: { es: "Informe EUDR", en: "EUDR report" },
+      fields: [
+        ...structuredClone(defaultUploadFields),
+        makeCustomField(),
+      ] as unknown as UploadField[],
+    },
+    {
+      id: "organico",
+      builtin: false,
+      enabled: true,
+      name: { es: "Orgánico", en: "Organic" },
+      description: { es: "Informe orgánico", en: "Organic report" },
+      fields: [
+        ...structuredClone(defaultUploadFields),
+        makeCustomField({
+          id: "cert_org",
+          label: { es: "Certificado orgánico", en: "Organic certificate" },
+        }),
+      ] as unknown as UploadField[],
+    },
+  ],
+  catalogueErrors: [],
+  errors: [],
+  readable: true,
+  reportsMax: 10,
   ...overrides,
 });

@@ -398,11 +398,11 @@ shows up in the next plan and is reverted by the next deploy.
 `tools/layers-ops/layers-ops.sh <env> seed` also works on a share that already has
 layers. After you type the share's name to confirm, it prepares the new layers,
 **deletes every file on the share** (layers, raster versions, admin edits including
-each country's `categories.json` and `fields.json`, ingestion jobs, and the usage
+each country's `categories.json`, `fields.json` and `reports.json`, ingestion jobs, and the usage
 events and rollups under `usage/`, so the admin's Usage page starts empty), and
 uploads the Git-tracked layers again. Every country gets a new passkey, the default
-Deforestación category and no `fields.json`, so its upload fields go back to the
-default configuration.
+Deforestación category and no `fields.json` or `reports.json`, so it goes back to the
+EUDR report alone, on the default configuration.
 
 Before emptying the share, `seed` takes a snapshot of it and prints its timestamp:
 that is the one to restore (see [Rollback](#rollback)). `countries.json` is uploaded last, so if the upload dies midway the share

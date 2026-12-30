@@ -11,6 +11,7 @@ import { ReportPdfWorkerTerminatedError } from "@/workers/reportPdfClient";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
 import { makeFarm } from "@/test/factories";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import { useReportShare } from "./useReportShare";
 
 vi.mock("@/api/usageEvents", () => ({ sendUsageEvent: vi.fn() }));
@@ -29,7 +30,10 @@ const stubNavigator = (share: unknown, canShare: unknown) => {
   Object.defineProperty(navigator, "canShare", { configurable: true, value: canShare });
 };
 
-const renderShare = async (enabled = true) => {
+const renderShare = async (
+  enabled = true,
+  context: Partial<React.ContextType<typeof DataContext>> = {}
+) => {
   const i18n = await createTestI18n("es");
   const data = makeDataContext({
     selectedCountry: "CR",
@@ -40,6 +44,7 @@ const renderShare = async (enabled = true) => {
       selectedFarms: [makeFarm({ id: "a" }), makeFarm({ id: "b" }), makeFarm({ id: "c" })],
       downloadType: null,
     },
+    ...context,
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <I18nextProvider i18n={i18n}>
@@ -123,6 +128,26 @@ describe("useReportShare", () => {
       "CR"
     );
     expect(onShared).toHaveBeenCalledOnce();
+  });
+
+  it("names the report type of the loaded farms", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    stubNavigator(share, vi.fn(() => true));
+    const { result } = await renderShare(true, {
+      uploadReports: [
+        makeReport(defaultUploadFields),
+        makeReport(defaultUploadFields, { id: "organico", builtin: false }),
+      ],
+      farmsReportId: "organico",
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => result.current.share());
+
+    expect(sendUsageEvent).toHaveBeenCalledWith(
+      { type: "report_shared", outcome: "ok", farms: 3, report: "organico" },
+      "CR"
+    );
   });
 
   it("stays silent when the share sheet is closed", async () => {

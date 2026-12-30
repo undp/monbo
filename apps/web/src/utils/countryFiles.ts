@@ -56,10 +56,10 @@ const dayAsIso = (day: string): string => day;
 const documentUrl = (farm: ExampleFarm) =>
   `https://www.example.org/${farm.id}.pdf`;
 
-/** Whether a builtin field is required, so every farm needs a value for it. */
+/** Whether the association is required, so every farm needs a value for it. */
 const mustFillEveryFarm = (
   fields: readonly UploadField[],
-  id: "association" | "documents"
+  id: "association"
 ): boolean => {
   const field = fields.find(
     (candidate) => candidate.kind === "builtin" && candidate.id === id
@@ -104,7 +104,6 @@ export const exampleRows = (
   fields: readonly UploadField[]
 ): TemplateCell[][] => {
   const associationEveryFarm = mustFillEveryFarm(fields, "association");
-  const documentEveryFarm = mustFillEveryFarm(fields, "documents");
   const customFields = new Map(
     fields.flatMap((field) =>
       field.kind === "custom" ? [[field.id, field] as const] : []
@@ -115,7 +114,7 @@ export const exampleRows = (
     const custom = customFields.get(key);
     if (custom) return customValue(custom, farm, t, language);
 
-    const withDocument = farm.document || documentEveryFarm;
+    const withDocument = farm.document;
     switch (key) {
       case "id":
         return farm.id;
@@ -162,7 +161,12 @@ const customFieldsOf = (fields: readonly UploadField[]): CustomUploadField[] =>
 
 const builtinEnabled = (
   fields: readonly UploadField[],
-  id: "region" | "association" | "documents"
+  id:
+    | "region"
+    | "association"
+    | "productionDate"
+    | "production"
+    | "cropType"
 ): boolean => {
   const field = fields.find(
     (candidate) => candidate.kind === "builtin" && candidate.id === id
@@ -177,26 +181,23 @@ const geojsonFeature = (
   language: TemplateLanguage
 ) => {
   const associationEveryFarm = mustFillEveryFarm(fields, "association");
-  const withDocument = mustFillEveryFarm(fields, "documents");
   const properties: Record<string, TemplateCell> = {
     id: farm.id,
     ProducerName: farm.producerName,
-    productionDate: farm.productionDate,
-    productionQuantity: farm.productionQuantity,
-    productionQuantityUnit: EXAMPLE_PRODUCTION_UNIT,
-    cropType: t("common:uploadExamples:crop", { lng: language }),
-    Area: farm.area,
   };
+  if (builtinEnabled(fields, "productionDate"))
+    properties.productionDate = farm.productionDate;
+  if (builtinEnabled(fields, "production")) {
+    properties.productionQuantity = farm.productionQuantity;
+    properties.productionQuantityUnit = EXAMPLE_PRODUCTION_UNIT;
+  }
+  if (builtinEnabled(fields, "cropType"))
+    properties.cropType = t("common:uploadExamples:crop", { lng: language });
+  properties.Area = farm.area;
   if (builtinEnabled(fields, "region")) properties.region = farm.region;
   if (builtinEnabled(fields, "association")) {
     properties.association =
       farm.association ?? (associationEveryFarm ? EXAMPLE_ASSOCIATION : null);
-  }
-  if (withDocument) {
-    properties.documentName1 = t("common:uploadExamples:documentName", {
-      lng: language,
-    });
-    properties.documentUrl1 = documentUrl(farm);
   }
   for (const field of customFieldsOf(fields)) {
     properties[field.id] = customValue(field, farm, t, language, dayAsIso);
@@ -227,12 +228,13 @@ interface BuildContext {
   country: string;
   t: TFunction;
   language: TemplateLanguage;
+  report: string | null;
 }
 
 /** A generated template or example, with the name it is saved under. */
 export const buildCountryFile = async (
   file: CountryFile,
-  { fields, country, t, language }: BuildContext
+  { fields, country, t, language, report }: BuildContext
 ): Promise<{ blob: Blob; name: string }> => {
   if (file === "exampleGeojson") {
     const collection = {
@@ -245,7 +247,7 @@ export const buildCountryFile = async (
       blob: new Blob([`${JSON.stringify(collection, null, 2)}\n`], {
         type: "application/geo+json",
       }),
-      name: exampleFileName(file, country, language),
+      name: exampleFileName(file, country, language, report),
     };
   }
   const variant = VARIANT[file];
@@ -254,12 +256,12 @@ export const buildCountryFile = async (
   if (file === "template" || file === "templateGeo") {
     return {
       blob: await buildUploadTemplate(columns, t, language),
-      name: uploadTemplateFileName(country, language, variant),
+      name: uploadTemplateFileName(country, language, variant, report),
     };
   }
   const rows = exampleRows(columns, exampleFarms(file, country), t, language, fields);
   return {
     blob: await buildUploadTemplate(columns, t, language, rows),
-    name: exampleFileName(file, country, language),
+    name: exampleFileName(file, country, language, report),
   };
 };

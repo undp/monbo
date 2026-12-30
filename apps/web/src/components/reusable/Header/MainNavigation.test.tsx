@@ -252,7 +252,7 @@ describe("MainNavigation", () => {
     expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Capas",
       "Categorías",
-      "Campos",
+      "Informes",
       "Uso",
       "Volver al inicio",
       "Metodología",
@@ -358,7 +358,7 @@ describe("MainNavigation", () => {
       expect(items(menu)).toEqual([
         "Capas",
         "Categorías",
-        "Campos",
+        "Informes",
         "Uso",
         "Volver al inicio",
         "Metodología",

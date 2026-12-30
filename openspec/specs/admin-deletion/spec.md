@@ -5,9 +5,9 @@ TBD - created by archiving change delete-custom-upload-fields. Update Purpose af
 ## Requirements
 ### Requirement: Deleted entries are tombstones
 
-When an admin route deletes an entry of a country file (`fields.json`, `categories.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file could have, and SHALL NOT appear again in the same file, live or as another tombstone: a repeated id SHALL be the file's repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the three files, because it has one.
+When an admin route deletes an entry of a country file (`fields.json`, `categories.json`, `reports.json` or `index.json`), the storage module SHALL replace the entry, in place, by a tombstone: an object with the entry's `id`, of the same type as a live entry's, and `"deleted": true`, and nothing else; a report's tombstone also has `field_keys`, the keys of its custom fields and of its own field tombstones. A custom field deleted from a report other than EUDR is an entry of that report's `fields` list in `reports.json`, and its tombstone SHALL replace it there, in place. An entry SHALL be a tombstone if and only if it has the key `deleted`. `deleted` SHALL be the JSON boolean `true`; any other value SHALL make the entry invalid under the file's own validation rules. A tombstone's `id` SHALL be one a deletable entry of that file (or of that report's `fields`) could have, and SHALL NOT appear again in the same file or report's `fields`, live or as another tombstone: a repeated id SHALL be the file's (or the report's) repeated-id problem. "And nothing else" describes what the API writes, not a read check: a reader SHALL ignore any other key of a tombstone and SHALL NOT reject a tombstone, in any of the four files, because it has one.
 
-A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
+A tombstone SHALL NOT be returned by any public route, admin listing or lookup by id, SHALL NOT count toward any limit and SHALL NOT be part of any order a route asks for. Its id SHALL stay reserved forever: every id the API generates or assigns for that file SHALL treat it as taken, and every custom field key the API generates SHALL treat as taken every key of `fields.json` (read without validating the whole file) and of every report of the country, field tombstones and the `field_keys` of report tombstones included. Every write SHALL keep the file's tombstones exactly as stored. No route SHALL undo a deletion.
 
 `tools/layers-ops periods` SHALL skip the tombstones of a country's `index.json` (they have no coverage period to fill) and SHALL publish them unchanged, in their positions.
 
@@ -15,13 +15,23 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 
 #### Scenario: A deleted field leaves a tombstone
 
-- **WHEN** CO's `fields.json` has the custom field `certificac` and a CO admin deletes it
+- **WHEN** CO's `fields.json` has the custom field `certificac` and a CO admin deletes it from the EUDR report
 - **THEN** the file has `{"id": "certificac", "deleted": true}` at the position the field had, and `GET /fields?country=CO` doesn't list `certificac`
+
+#### Scenario: A field deleted from another report
+
+- **WHEN** CO's `organico` has the custom field `cert_org` and a CO admin deletes it from `organico`
+- **THEN** `organico`'s `fields` has `{"id": "cert_org", "deleted": true}` at the position the field had, and `organico` no longer lists `cert_org`
 
 #### Scenario: The key stays reserved
 
 - **WHEN** CO deleted `certificac` and a CO admin creates a field labelled "Certificación RFA"
 - **THEN** the new field's key is `certific_2`
+
+#### Scenario: A key deleted in another report stays reserved
+
+- **WHEN** CO's `organico` deleted `cert_org` and a CO admin creates a field labelled "Cert org" in the EUDR report
+- **THEN** the new field's key is `cert_org_2`
 
 #### Scenario: Later writes keep the tombstone
 
@@ -53,11 +63,21 @@ A tombstone in `categories.json` or `index.json` SHALL be safe under the release
 - **WHEN** CO's `categories.json` has `{"id": "frontier", "deleted": true}` and the valid category `wetlands`, and it is read by the release before tombstones
 - **THEN** `frontier` is rejected as one invalid entry and is not listed, `wetlands` is listed, and nothing raises
 
+#### Scenario: A report tombstone
+
+- **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true}`
+- **THEN** `GET /reports?country=CO` doesn't list `organico`, and no error names the entry
+
+#### Scenario: A report tombstone keeps its field keys
+
+- **WHEN** CO's `reports.json` has `{"id": "organico", "deleted": true, "field_keys": ["cert_org"]}` and a CO admin creates a field labelled "Cert org" in the EUDR report
+- **THEN** the new field's key is `cert_org_2`
+
 ### Requirement: Delete and edit actions in the admin
 
-Wherever the admin offers to delete an item (a field, a category or a layer), the row SHALL offer it as a trash icon button, and wherever it offers to edit an item, as a pencil icon button. Each icon button SHALL have an accessible name and a tooltip that say the action and the item's name («Eliminar Certificación RFA», «Editar Certificación RFA»). An off-limits edit or delete SHALL keep showing its reason as visible text, except a published layer's trash in the layers list (`layer-administration`) and an upload field's pencil (`upload-fields`): their tooltip SHALL say the reason instead, and the reason SHALL be the button's accessible description, while its accessible name stays the action and the item's name.
+Wherever the admin offers to delete an item (a field, a category, a layer or a report type), the row SHALL offer it as a trash icon button, and wherever it offers to edit an item, as a pencil icon button. Taking a suggested field out of a report (`upload-fields`, "Fields administration UI") SHALL be offered the same way. Each icon button SHALL have an accessible name and a tooltip that say the action and the item's name («Eliminar Certificación RFA», «Editar Certificación RFA»). An off-limits edit or delete SHALL keep showing its reason as visible text, except a published layer's trash in the layers list (`layer-administration`) and an upload field's pencil (`upload-fields`): their tooltip SHALL say the reason instead, and the reason SHALL be the button's accessible description, while its accessible name stays the action and the item's name.
 
-The trash icon SHALL open a confirmation modal that names the item, says what deleting it does and that it can't be undone, and offers «Cancelar» and «Eliminar». Only «Eliminar» SHALL call the API. «Cancelar», Escape, the backdrop and the close button SHALL close the modal without calling the API. While the deletion is pending, the modal's buttons SHALL be off-limits and the modal SHALL NOT close. The modal and the icon buttons SHALL be shared by the admin's fields, categories and layers pages.
+The trash icon SHALL open a confirmation modal that names the item, says what deleting it does and that it can't be undone, and offers «Cancelar» and «Eliminar». The modal of a suggested field taken out of a report SHALL say instead that the field can be added again. Only «Eliminar» SHALL call the API. «Cancelar», Escape, the backdrop and the close button SHALL close the modal without calling the API. While the deletion is pending, the modal's buttons SHALL be off-limits and the modal SHALL NOT close. The modal and the icon buttons SHALL be shared by the admin's report editor, report types, categories and layers pages.
 
 #### Scenario: Cancel doesn't delete
 
@@ -71,8 +91,13 @@ The trash icon SHALL open a confirmation modal that names the item, says what de
 
 #### Scenario: Named icon buttons
 
-- **WHEN** a CO admin opens the fields page
+- **WHEN** a CO admin opens the built-in report's editor
 - **THEN** the row of `certificac` has buttons named «Editar Certificación RFA» and «Eliminar Certificación RFA», and no button with the text «Editar»
+
+#### Scenario: A suggested field's modal
+
+- **WHEN** a CO admin opens the delete modal of `region` in the built-in report's editor
+- **THEN** the modal says the field can be added again with «Agregar campo», and doesn't say it can't be undone
 
 #### Scenario: An off icon button with its reason in the tooltip
 

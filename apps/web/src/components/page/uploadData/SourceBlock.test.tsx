@@ -66,6 +66,8 @@ const manual = (id: string): ManualSource => ({
   kind: "manual",
   key: `manual-${id}`,
   row: row(id),
+  readWith: null,
+  problems: NO_ROW_PROBLEMS,
 });
 
 const renderBlock = async (props: React.ComponentProps<typeof SourceBlock>) => {

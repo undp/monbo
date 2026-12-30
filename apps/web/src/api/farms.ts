@@ -10,7 +10,8 @@ import { UsageModule, usageHeaders } from "@/utils/usageSession";
 // The spreadsheet's rows as read: the API validates them against InputFarmData and
 // reports each problem, so they aren't typed as InputFarmData here.
 // `usage` is the context of the upload's usage event: the selected country and the
-// page that sent it.
+// page that sent it. `report` is the id of the report the farms are validated against
+// (the API uses EUDR when it is null).
 /** `POST /farms/parse` refused the farms; `refusal` says why, by code. */
 export class ParseFarmsRequestError extends Error {
   constructor(readonly refusal: ParseRefusal) {
@@ -30,8 +31,13 @@ export const generateFarmsData = async (
   data: Record<string, unknown>[],
   locale: string | undefined,
   usage: { country: string | null; module: UsageModule },
+  report: string | null
 ): Promise<FarmData[]> => {
-  const url = `${FARMS_PARSER_URL}${locale ? `?locale=${locale}` : ""}`;
+  const params = new URLSearchParams();
+  if (locale) params.set("locale", locale);
+  if (report) params.set("report", report);
+  const query = params.toString();
+  const url = `${FARMS_PARSER_URL}${query ? `?${query}` : ""}`;
   const response = await fetch(url, {
     method: "POST",
     headers: {

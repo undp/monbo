@@ -5,7 +5,6 @@ import { Box, Chip, FormControlLabel, IconButton, Switch, Tooltip } from "@mui/m
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { useTranslation } from "react-i18next";
 import { FLOW_COLORS, STAGE_CARD } from "@/components/page/flow/flowStyles";
 import type { UploadField } from "@/interfaces/UploadField";
@@ -20,6 +19,8 @@ interface Props {
   index: number;
   count: number;
   locks: FieldLocks;
+  /** The trash is offered: custom and suggested fields, not the fixed ones. */
+  deletable: boolean;
   /** A write is pending: every control waits for the API's answer. */
   busy: boolean;
   onMove: (delta: -1 | 1) => void;
@@ -76,12 +77,13 @@ const FieldSwitch: React.FC<SwitchProps> = ({ checked, lock, busy, onChange, lab
   );
 };
 
-/** One upload field of the country: what it is, its position and its switches. */
+/** One upload field of the report: what it is, its position and its switches. */
 export const FieldRow: React.FC<Props> = ({
   field,
   index,
   count,
   locks,
+  deletable,
   busy,
   onMove,
   onToggleEnabled,
@@ -154,18 +156,6 @@ export const FieldRow: React.FC<Props> = ({
                 </Box>
               </>
             )}
-            {!field.enabled && (
-              <Chip
-                size="small"
-                icon={<WarningAmberRoundedIcon />}
-                label={t("admin:fields:row:disabled")}
-                sx={{
-                  color: FLOW_COLORS.bad,
-                  backgroundColor: FLOW_COLORS.badBackground,
-                  "& .MuiChip-icon": { color: FLOW_COLORS.bad },
-                }}
-              />
-            )}
           </Box>
         </Box>
         {fixed ? (
@@ -213,7 +203,7 @@ export const FieldRow: React.FC<Props> = ({
             disabled={!!locks.edit || busy}
             disabledReason={locks.edit ? t(locks.edit) : undefined}
           />
-          {field.kind === "custom" && (
+          {deletable && (
             <DeleteIconButton name={name} onClick={onDelete} disabled={!!locks.delete || busy} />
           )}
         </Box>

@@ -7,7 +7,7 @@ import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
 import { makeCustomField, makeFarm, makeValidationResults } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
-import { defaultUploadFields } from "@/test/uploadFields";
+import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import type { SheetData } from "@/utils/excel";
 import { DownloadPageData } from "./DownloadPageData";
 
@@ -26,7 +26,9 @@ const context = makeDataContext({
   polygonsValidationResults: makeValidationResults({
     F01: FarmValidationStatus.VALID,
   }),
-  uploadFields: [...defaultUploadFields, makeCustomField({ id: "cert_rfa" })],
+  uploadReports: [
+    makeReport([...defaultUploadFields, makeCustomField({ id: "cert_rfa" })]),
+  ],
 });
 
 const download = async (format: "Excel" | "GeoJSON") => {

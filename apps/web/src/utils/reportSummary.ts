@@ -14,6 +14,8 @@ import {
   type ResultClass,
 } from "./layerResults";
 import { reportLayerGroups } from "./reportLayers";
+import { productionCoverageEnd, reportFieldPlan } from "./report/farmFields";
+import type { UploadField } from "@/interfaces/UploadField";
 
 // The report's summary page: what the PDF, the separated ZIP and the large report's
 // ZIP print once for the whole report. Pure and structured-cloneable (no @react-pdf,
@@ -70,7 +72,12 @@ export interface ReportSummary {
   farmCount: number;
   /** The three add up to `farmCount`. */
   counts: { flagged: number; ok: number; unknown: number };
-  production: { totals: ProductionTotal[]; undeclared: number };
+  production: {
+    /** False when the country keeps the production out of the report. */
+    inReport: boolean;
+    totals: ProductionTotal[];
+    undeclared: number;
+  };
   /** The report's categories (null: layers of an unknown category) and their layers. */
   categories: { categoryId: string | null; layerIds: number[] }[];
   rows: SummaryRow[];
@@ -90,15 +97,17 @@ export const reportSummary = (
   farms: FarmData[],
   results: LayerAnalysisMapResults[],
   maps: MapData[],
-  categories: LayerCategory[]
+  categories: LayerCategory[],
+  uploadFields: UploadField[] | null = null
 ): ReportSummary => {
+  const plan = reportFieldPlan(uploadFields, "es");
   const groups = reportLayerGroups(results, maps, categories);
 
   const rows: SummaryRow[] = farms.map((farm) => ({
     farmId: farm.id,
     producer: producerOf(farm),
     production:
-      Number.isFinite(farm.production) && farm.production > 0
+      farm.production !== null && Number.isFinite(farm.production) && farm.production > 0
         ? { amount: farm.production, unit: (farm.productionQuantityUnit ?? "").trim() }
         : null,
     cells: groups.map(({ category, layers: groupLayers }) =>
@@ -148,13 +157,16 @@ export const reportSummary = (
   }));
 
   const coverage: SummaryCoverage[] = [];
+  const withPrintedPeriod = farms.some(
+    (farm) => productionCoverageEnd(farm, plan) !== null
+  );
   for (const { category, layers: groupLayers } of groups) {
-    if (!category?.temporal) continue;
+    if (!plan.productionDate.inReport || !category?.temporal) continue;
     const incomplete: SummaryCoverage["incomplete"] = [];
     const unknownLayerIds: number[] = [];
     for (const { map } of groupLayers) {
       if (map.periodEnd === null || !DATE_ONLY.test(map.periodEnd)) {
-        unknownLayerIds.push(map.id);
+        if (withPrintedPeriod) unknownLayerIds.push(map.id);
         continue;
       }
       const group = incomplete.find((g) => g.coverageEnd === map.periodEnd);
@@ -169,8 +181,10 @@ export const reportSummary = (
     const withFarms = incomplete
       .map((group) => ({
         ...group,
-        farms: farms.filter((farm) => farm.productionPeriod.end > group.coverageEnd)
-          .length,
+        farms: farms.filter((farm) => {
+          const end = productionCoverageEnd(farm, plan);
+          return end !== null && end > group.coverageEnd;
+        }).length,
       }))
       .filter((group) => group.farms > 0);
     if (withFarms.length || unknownLayerIds.length)
@@ -184,7 +198,7 @@ export const reportSummary = (
   return {
     farmCount: farms.length,
     counts,
-    production: { totals, undeclared },
+    production: { inReport: plan.production.inReport, totals, undeclared },
     categories: groups.map(({ category, layers: groupLayers }) => ({
       categoryId: category?.id ?? null,
       layerIds: groupLayers.map(({ id }) => id),

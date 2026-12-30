@@ -299,6 +299,56 @@ describe.each(TIME_ZONES)("the production period of a GeoJSON feature in %s", (z
   });
 });
 
+describe("the production properties of a GeoJSON feature", () => {
+  const withoutProduction = makeFarm({
+    productionPeriod: null,
+    production: null,
+    productionQuantityUnit: null,
+    cropType: null,
+  });
+  const outOfReport = (ids: string[]): UploadField[] =>
+    defaultUploadFields.map((field) =>
+      ids.includes(field.id) ? { ...field, inReport: false } : field
+    );
+
+  it("are left out for a farm without production data", () => {
+    const { properties } = generateGeoJsonFeature(withoutProduction);
+    for (const name of [
+      "productionDate",
+      "productionDateEnd",
+      "production",
+      "productionQuantityUnit",
+      "cropType",
+    ])
+      expect(properties).not.toHaveProperty(name);
+  });
+
+  it("are left out when their field is outside the report", () => {
+    const { properties } = generateGeoJsonFeature(
+      makeFarm({ productionPeriod: { start: "2024-01-01", end: "2024-06-30" } }),
+      outOfReport(["productionDate", "production", "cropType"])
+    );
+    expect(properties).not.toHaveProperty("productionDate");
+    expect(properties).not.toHaveProperty("production");
+    expect(properties).not.toHaveProperty("productionQuantityUnit");
+    expect(properties).not.toHaveProperty("cropType");
+  });
+
+  it("leave out the end of a range whose end field is outside the report", () => {
+    const { properties } = generateGeoJsonFeature(
+      makeFarm({ productionPeriod: { start: "2024-01-01", end: "2024-06-30" } }),
+      outOfReport(["productionDateEnd"])
+    );
+    expect(properties.productionDate).toBe("2024-01-01");
+    expect(properties).not.toHaveProperty("productionDateEnd");
+  });
+
+  it("keep a production of 0, which is a value", () => {
+    const { properties } = generateGeoJsonFeature(makeFarm({ production: 0 }));
+    expect(properties.production).toBe(0);
+  });
+});
+
 describe("generateGeoJsonFarmsDataWithPolygonsValidation", () => {
   it("adds each farm's validation status", () => {
     const data = generateGeoJsonFarmsDataWithPolygonsValidation(

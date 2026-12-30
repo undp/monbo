@@ -16,13 +16,13 @@ import { formatOverlapPercentage } from "./numbers";
 import { layerResultColumns } from "./layerCategories";
 import { commentOf, type ResultComments } from "./resultComments";
 import {
+  mandatoryColumns,
   SheetData,
   TEMPLATE_COLUMNS,
   TemplateColumn,
 } from "./excel";
 import {
   TemplateColumnSpec,
-  mandatoryCoreColumns,
   templateColumns,
 } from "./uploadTemplate";
 import { getFarmGeoJsonGeometry } from "./geojson";
@@ -70,7 +70,7 @@ export const exportColumns = (
 ): TemplateColumnSpec[] => {
   const lang = language === "en" ? "en" : "es";
   if (fields) return templateColumns(fields, "coordinates", t, lang);
-  const mandatory = mandatoryCoreColumns("coordinates");
+  const mandatory = new Set(mandatoryColumns(null, "coordinates"));
   return TEMPLATE_COLUMNS.map((column) => ({
     key: column,
     header: t(`common:uploadTemplate:columns:${column}`, { lng: lang }),
@@ -93,12 +93,13 @@ export const farmToTemplateRow = (
   const values: Record<TemplateColumn, Cell> = {
     id: farm.id,
     producerName: farm.producer,
-    productionDate: farm.productionPeriod.start,
+    productionDate: farm.productionPeriod?.start ?? "",
     productionDateEnd:
+      farm.productionPeriod &&
       farm.productionPeriod.end !== farm.productionPeriod.start
         ? farm.productionPeriod.end
         : "",
-    productionQuantity: farm.production,
+    productionQuantity: farm.production ?? "",
     productionQuantityUnit: farm.productionQuantityUnit || "",
     region: farm.region || "",
     coordinatesFormat: "GeoJSON",
@@ -108,7 +109,7 @@ export const farmToTemplateRow = (
     // the point 4 ha, so a small point must keep its exact area. Empty when the
     // API could not compute it (null or -1) and when the point's area was assumed.
     area: areaHectares(farm) ?? "",
-    cropType: farm.cropType,
+    cropType: farm.cropType ?? "",
     association: farm.association || "",
     documentName1: farm.documents[0]?.name || "",
     documentUrl1: farm.documents[0]?.url || "",

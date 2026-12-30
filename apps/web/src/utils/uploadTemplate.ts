@@ -26,13 +26,7 @@ export const TEMPLATE_LAST_ROW = 940;
 const COORDINATE_COLUMNS: readonly TemplateColumn[] = FIELD_COLUMNS.coordinates;
 
 /** Columns every template marks mandatory, whatever the country's fields say. */
-export const CORE_MANDATORY_COLUMNS: readonly TemplateColumn[] = [
-  "producerName",
-  "productionDate",
-  "productionQuantity",
-  "productionQuantityUnit",
-  "cropType",
-];
+export const CORE_MANDATORY_COLUMNS: readonly TemplateColumn[] = ["producerName"];
 
 /** The core columns a variant marks mandatory: the coordinates, or the ID without them. */
 export const mandatoryCoreColumns = (
@@ -71,8 +65,13 @@ export const templateColumns = (
     textFormat: DATE_COLUMNS.includes(column),
   });
 
+  const dateDisabled = fields.some(
+    (field) => field.id === "productionDate" && !field.enabled
+  );
+
   return fields.flatMap((field): TemplateColumnSpec[] => {
     if (!field.enabled) return [];
+    if (field.id === "productionDateEnd" && dateDisabled) return [];
 
     if (field.kind === "custom") {
       return [
@@ -110,9 +109,9 @@ export const templateColumns = (
     return columns.map((column) =>
       fixed(
         column,
-        field.id === "documents"
-          ? field.required && column === "documentUrl1"
-          : coreMandatory.has(column)
+        field.kind === "builtin"
+          ? field.required
+          : field.id === "documents" ? false : coreMandatory.has(column)
       )
     );
   });
@@ -179,10 +178,17 @@ export const buildUploadTemplate = async (
   });
 };
 
-/** `m1-upload-file-template[-geo]-<cc>-<lang>.xlsx`, the country in lower case. */
+/**
+ * `m1-upload-file-template[-geo]-<cc>[-<report>]-<lang>.xlsx`, the country in lower
+ * case. `report` is the id of a non-built-in report, as in
+ * `m1-upload-file-template-co-organico-es.xlsx`; null for the built-in one.
+ */
 export const uploadTemplateFileName = (
   country: string,
   language: TemplateLanguage,
-  variant: TemplateVariant
-): string =>
-  `m1-upload-file-template${variant === "geo" ? "-geo" : ""}-${country.toLowerCase()}-${language}.xlsx`;
+  variant: TemplateVariant,
+  report: string | null
+): string => {
+  const reportPart = report ? `-${report}` : "";
+  return `m1-upload-file-template${variant === "geo" ? "-geo" : ""}-${country.toLowerCase()}${reportPart}-${language}.xlsx`;
+};

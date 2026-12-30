@@ -120,6 +120,16 @@ describe("configurableFieldRows", () => {
     ]);
   });
 
+  it("gives the production fields no row, with or without a value", () => {
+    expect(rowsOf(makeFarm({ ...bare, association: null }))).toEqual([]);
+  });
+
+  it("keeps the documents row although they are a core field", () => {
+    const farm = { ...bare, documents: [{ name: "Doc A", url: "https://example.org/a" }] };
+
+    expect(rowsOf(farm).map((row) => row.id)).toEqual(["documents"]);
+  });
+
   it("formats a custom value by its type", () => {
     const fields = withField(
       custom({ id: "peso", type: "number" }),

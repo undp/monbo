@@ -67,6 +67,12 @@ from app.modules.layers.fields import (
     default_fields_file,
     parse_fields,
 )
+from app.modules.layers.reports import (
+    REPORTS_FILENAME,
+    ReportsFile,
+    effective_reports,
+    parse_reports,
+)
 
 logger = get_logger("modules.layers.store")
 
@@ -95,6 +101,11 @@ def is_country_folder_name(code: str) -> bool:
 class CategoriesUnreadable(Exception):
     """A country's `categories.json` can't be read or parsed, so it can't be safely
     rewritten. The message names the cause, never the share's path."""
+
+
+class ReportsUnreadable(Exception):
+    """A country's `reports.json` can't be read, isn't JSON or isn't a list, so it
+    can't be safely rewritten. The message names the cause, never the share's path."""
 
 
 class FieldsUnreadable(Exception):
@@ -160,6 +171,8 @@ class LayerStore:
         self._categories_read_error: str | None = None
         self._fields_cache: tuple[tuple[int, int], FieldsFile] | None = None
         self._fields_read_error: str | None = None
+        self._reports_cache: tuple[tuple[int, int], ReportsFile] | None = None
+        self._reports_read_error: str | None = None
 
     # --- Paths ---------------------------------------------------------------
 
@@ -174,6 +187,10 @@ class LayerStore:
     @property
     def fields_path(self) -> Path:
         return self.root / FIELDS_FILENAME
+
+    @property
+    def reports_path(self) -> Path:
+        return self.root / REPORTS_FILENAME
 
     @property
     def rasters_dir(self) -> Path:
@@ -338,6 +355,55 @@ class LayerStore:
         return CategoriesFile(
             readable=False,
             errors=[f"{CATEGORIES_FILENAME} can't be read: {error.strerror or error}"],
+        )
+
+    def read_reports(self) -> ReportsFile:
+        """The stored report types (`reports.json`), validated one by one. A missing
+        file is readable and empty. Each report's own fields are checked here too, so a
+        report with a problem is rejected whole.
+
+        Cached while the file is unchanged, each problem logged once per version of
+        the file, and an I/O error never cached (it may be transient on SMB)."""
+        with self._lock:
+            path = self.reports_path
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                self._reports_cache = None
+                self._reports_read_error = None
+                return ReportsFile()
+            except OSError as e:
+                return self._reports_io_error(path, e)
+            key = (stat.st_mtime_ns, stat.st_size)
+            if self._reports_cache is None or self._reports_cache[0] != key:
+                try:
+                    with open(path, "r", encoding="utf-8") as file:
+                        content = json.load(file)
+                except OSError as e:
+                    return self._reports_io_error(path, e)
+                except ValueError as e:  # not JSON, or not UTF-8
+                    reports = ReportsFile(
+                        readable=False,
+                        errors=[f"{REPORTS_FILENAME} is not valid JSON: {e}"],
+                    )
+                else:
+                    reports = parse_reports(content)
+                for error in reports.errors:
+                    logger.error("Invalid reports at '%s': %s", path, error)
+                self._reports_cache = (key, reports)
+            self._reports_read_error = None
+            return copy.deepcopy(self._reports_cache[1])
+
+    def _reports_io_error(self, path: Path, error: OSError) -> ReportsFile:
+        message = str(error)
+        if message != self._reports_read_error:
+            logger.error("Cannot read reports at '%s': %s", path, error)
+            self._reports_read_error = message
+        # `errors` may reach the country's admin: only the cause, never the share's
+        # path (the log above has it).
+        return ReportsFile(
+            readable=False,
+            errors=[f"{REPORTS_FILENAME} can't be read: {error.strerror or error}"],
         )
 
     def read_fields(self) -> FieldsFile:
@@ -599,6 +665,48 @@ class LayerStore:
             raise CategoriesUnreadable(f"{CATEGORIES_FILENAME} is not a JSON list")
         return content
 
+    def update_reports(self, mutate: Callable[[list], list]) -> ReportsFile:
+        """One locked read-modify-write of `reports.json`. `mutate` gets the raw
+        entries ([] when the file is missing) and returns the entries to store. Every
+        entry it doesn't touch is written back as stored: tombstones, rejected
+        entries and unknown keys included. Returns the parsed file as stored.
+
+        Raises `ReportsUnreadable` (the file is never overwritten) and `ValueError`
+        when `mutate` makes an entry readers would reject."""
+        with self._lock:
+            raw = self._read_reports_entries()
+            before = parse_reports(raw)
+            entries = mutate(raw)
+            parsed = parse_reports(entries)
+            if len(parsed.errors) > len(before.errors):
+                raise ValueError("Invalid reports: " + "; ".join(parsed.errors))
+            data = json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+            self._atomic_write(self.reports_path, data.encode("utf-8"))
+            stat = self.reports_path.stat()
+            # Like `update_fields`: never read back a stale cached version.
+            self._reports_cache = ((stat.st_mtime_ns, stat.st_size), parsed)
+            self._reports_read_error = None
+            return copy.deepcopy(parsed)
+
+    def _read_reports_entries(self) -> list:
+        """The raw entries of `reports.json`, unvalidated ([] when missing)."""
+        path = self.reports_path
+        try:
+            with open(path, "r", encoding="utf-8") as file:
+                content = json.load(file)
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            logger.error("Cannot read reports at '%s': %s", path, e)
+            raise ReportsUnreadable(
+                f"{REPORTS_FILENAME} can't be read: {e.strerror or e}"
+            ) from e
+        except ValueError as e:
+            raise ReportsUnreadable(f"{REPORTS_FILENAME} is not valid JSON") from e
+        if not isinstance(content, list):
+            raise ReportsUnreadable(f"{REPORTS_FILENAME} is not a JSON list")
+        return content
+
     def update_fields(self, mutate: Callable[[list[dict]], list[dict]]) -> FieldsFile:
         """One locked read-modify-write of `fields.json`. `mutate` gets the raw
         entries, with the core and builtin ones the file doesn't list appended in
@@ -637,6 +745,18 @@ class LayerStore:
             )
             self._fields_read_error = None
             return copy.deepcopy(parsed)
+
+    def fields_keys(self) -> set[str]:
+        """Every id `fields.json` lists, custom fields and tombstones included,
+        without validating the file (an invalid file still reserves its keys).
+
+        Raises `FieldsUnreadable`."""
+        with self._lock:
+            return {
+                entry["id"]
+                for entry in self._read_fields_entries()
+                if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+            }
 
     def _read_fields_entries(self) -> list:
         """The raw entries of `fields.json`, unvalidated ([] when missing)."""
@@ -1076,6 +1196,38 @@ class LayersRoot:
     def country_fields(self, code: str) -> list[dict]:
         """The upload fields of `code`, in order."""
         return self.country_fields_file(code).fields
+
+    def country_report(
+        self, code: str, report_id: str
+    ) -> tuple[list[dict], frozenset[str]] | None:
+        """The fields of report `report_id` in `code` and the custom keys its farms
+        drop (those of any other report of the country, live or deleted, and its own
+        deleted ones), or None when the country doesn't publish it (unknown, disabled
+        or invalid). EUDR is always published: it is the country's fields file."""
+        reports = self.country_reports(code)
+        deleted_report_keys = (
+            self.country_store(code).read_reports().deleted_report_keys
+        )
+        chosen = next(
+            (r for r in reports if r["id"] == report_id and r["enabled"]), None
+        )
+        if chosen is None:
+            return None
+        known: set[str] = set(deleted_report_keys)
+        for report in reports:
+            known |= report["deleted_keys"]
+            known |= {f["id"] for f in report["fields"] if f["kind"] == "custom"}
+        own = {f["id"] for f in chosen["fields"] if f["kind"] == "custom"}
+        return chosen["fields"], frozenset(known - own)
+
+    def country_reports(self, code: str) -> list[dict]:
+        """The report types of `code`, enabled or not, EUDR first: only EUDR on the
+        default fields in the flat layout and for a country that isn't registered or
+        is disabled."""
+        if code not in (self.enabled_countries() or set()):
+            return effective_reports(ReportsFile(), default_fields_file())
+        store = self.country_store(code)
+        return effective_reports(store.read_reports(), store.read_fields())
 
     def find_layer(self, country: str | None, layer_id: int) -> dict | None:
         return next(

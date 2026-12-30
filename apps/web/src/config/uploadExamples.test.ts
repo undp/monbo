@@ -18,11 +18,17 @@ describe("Spanish upload examples", () => {
   });
 
   it("names the generated examples with the country in lower case", () => {
-    expect(exampleFileName("example", "CO", "es")).toBe(
+    expect(exampleFileName("example", "CO", "es", null)).toBe(
       "ejemplo-parcelas-con-coordenadas-co.xlsx"
     );
-    expect(exampleFileName("exampleGeojson", "CO", "es")).toBe(
+    expect(exampleFileName("exampleGeojson", "CO", "es", null)).toBe(
       "ejemplo-parcelas-con-datos-co.geojson"
+    );
+  });
+
+  it("puts a non-built-in report's id after the country", () => {
+    expect(exampleFileName("example", "CO", "es", "organico")).toBe(
+      "ejemplo-parcelas-con-coordenadas-co-organico.xlsx"
     );
   });
 

@@ -34,8 +34,7 @@
     "steps": {
       "validation": {
         "title": "Valida tus polígonos",
-        "description": "Súbelos o dibújalos. Revisamos errores y traslapes.",
-        "link": "Descargar plantilla"
+        "description": "Súbelos o dibújalos. Revisamos errores y traslapes."
       },
       "analysis": {
         "title": "Análisis territorial",

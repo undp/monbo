@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useContext, useEffect, useId, useState } from "react";
-import { Alert, Box, Button, CircularProgress, FormHelperText } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
+import { Alert, Box, CircularProgress, FormHelperText } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import {
+  addAdminBuiltinField,
   deleteAdminField,
   listAdminFields,
   reorderAdminFields,
@@ -12,17 +12,20 @@ import {
   updateAdminField,
 } from "@/api/adminFields";
 import { AdminApiError } from "@/api/adminLayers";
+import { listAdminReports } from "@/api/adminReports";
 import { FLOW_COLORS } from "@/components/page/flow/flowStyles";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import type { AdminUploadFields, UploadField } from "@/interfaces/UploadField";
+import type { AdminUploadFields, BuiltinUploadField, UploadField } from "@/interfaces/UploadField";
+import type { AdminReports } from "@/interfaces/UploadReport";
 import { AS_TEXT } from "@/utils/asText";
 import { localizedText } from "@/utils/localizedText";
 import { apiRefusalReason } from "./adminErrors";
 import { adminLanguage } from "./adminLayerText";
+import { AddFieldMenu } from "./AddFieldMenu";
 import { AdminPageContainer } from "./AdminPageContainer";
 import { ConfirmDeleteModal } from "./ConfirmDeleteModal";
-import { fieldLocks, moveField } from "./fieldRules";
+import { canDelete, fieldLocks, moveField } from "./fieldRules";
 import { FieldFormDialog } from "./FieldFormDialog";
 import { FieldRow } from "./FieldRow";
 
@@ -30,18 +33,26 @@ const FIELD_KINDS = ["core", "builtin", "custom"] as const;
 
 type Dialog = { field: UploadField | null } | null;
 
+const REPORTS_PATH = "/admin/reports";
+
+interface Props {
+  reportId: string;
+}
+
 /**
- * The session's country's upload fields in order, with their switches, the arrows
- * that move them and a dialog to create and edit. The API is the source of truth:
- * every action waits for its answer.
+ * One report's upload fields in order, with their switches, the arrows that move
+ * them, a menu to add suggested fields or create one and a dialog to edit. The API is the source of truth: every
+ * action waits for its answer.
  */
-export const AdminFieldsPageContent: React.FC = () => {
+export const AdminFieldsPageContent: React.FC<Props> = ({ reportId }) => {
   const { t, i18n } = useTranslation();
   const legendId = useId();
   const language = adminLanguage(i18n.language);
   const { session, withToken } = useContext(AdminSessionContext);
   const { openSnackbar } = useContext(SnackbarContext);
   const [data, setData] = useState<AdminUploadFields | null>(null);
+  const [reports, setReports] = useState<AdminReports | null>(null);
+  const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -49,10 +60,18 @@ export const AdminFieldsPageContent: React.FC = () => {
 
   const load = useCallback(
     () =>
-      withToken(listAdminFields)
-        .then(setData)
-        .catch(() => setLoadError(true)),
-    [withToken]
+      withToken((token) =>
+        Promise.all([listAdminFields(token, reportId), listAdminReports(token)])
+      )
+        .then(([fields, allReports]) => {
+          setData(fields);
+          setReports(allReports);
+        })
+        .catch((e) => {
+          if (e instanceof AdminApiError && e.status === 404) setMissing(true);
+          else setLoadError(true);
+        }),
+    [withToken, reportId]
   );
 
   useEffect(() => {
@@ -93,6 +112,10 @@ export const AdminFieldsPageContent: React.FC = () => {
       if (errorKey === "admin:fields:deleteError" && e instanceof AdminApiError && e.status === 404) {
         await load();
       }
+      // Added or removed in another tab: the list is stale.
+      if (errorKey === "admin:fields:addError" && e instanceof AdminApiError && (e.status === 400 || e.status === 404)) {
+        await load();
+      }
     } finally {
       setBusy(false);
     }
@@ -105,15 +128,16 @@ export const AdminFieldsPageContent: React.FC = () => {
     const ids = data.fields.map(({ id }) => id);
     const order = moveField(ids, index, delta);
     await run(async () => {
-      const updated = await withToken((token) => reorderAdminFields(token, order));
+      const updated = await withToken((token) => reorderAdminFields(token, reportId, order));
       setData(updated);
     }, "admin:fields:moveError");
   };
 
   const toggleEnabled = (field: UploadField, enabled: boolean) =>
     run(async () => {
-      const updated = await withToken((token) => setAdminFieldEnabled(token, field.id, enabled));
-      replace(updated);
+      const updated = await withToken((token) => setAdminFieldEnabled(token, reportId, field.id, enabled));
+      if (field.id === "productionDate") await load();
+      else replace(updated);
       openSnackbar({
         message: t(enabled ? "admin:fields:enabledDone" : "admin:fields:disabledDone", {
           name: nameOf(updated),
@@ -126,7 +150,7 @@ export const AdminFieldsPageContent: React.FC = () => {
   const toggleFlag = (field: UploadField, flag: "required" | "inReport", value: boolean) =>
     run(async () => {
       const updated = await withToken((token) =>
-        updateAdminField(token, field.id, { [flag]: value })
+        updateAdminField(token, reportId, field.id, { [flag]: value })
       );
       replace(updated);
       openSnackbar({
@@ -135,14 +159,30 @@ export const AdminFieldsPageContent: React.FC = () => {
       });
     }, "admin:fields:toggleError");
 
+  const addBuiltin = (id: BuiltinUploadField["id"]) =>
+    run(async () => {
+      const updated = await withToken((token) => addAdminBuiltinField(token, reportId, id));
+      setData(updated);
+      const added = updated.fields.find((f) => f.id === id);
+      openSnackbar({
+        message: t("admin:fields:add:done", { name: added ? nameOf(added) : id, ...AS_TEXT }),
+        type: "success",
+      });
+    }, "admin:fields:addError");
+
+  const removing = toDelete?.kind === "builtin";
+
   const confirmDelete = async () => {
     const field = toDelete;
     if (!field) return;
     await run(async () => {
-      const updated = await withToken((token) => deleteAdminField(token, field.id));
+      const updated = await withToken((token) => deleteAdminField(token, reportId, field.id));
       setData(updated);
       openSnackbar({
-        message: t("admin:fields:deletedDone", { name: nameOf(field), ...AS_TEXT }),
+        message: t(removing ? "admin:fields:remove:done" : "admin:fields:deletedDone", {
+          name: nameOf(field),
+          ...AS_TEXT,
+        }),
         type: "success",
       });
     }, "admin:fields:deleteError");
@@ -167,24 +207,40 @@ export const AdminFieldsPageContent: React.FC = () => {
     });
   };
 
+  const report = reports?.reports.find((r) => r.id === reportId);
+  const reportNotFound = missing || (!!reports && !report);
+
   const readable = data?.readable ?? true;
   const editable = !!data && readable && data.errors.length === 0;
   const customCount = data?.fields.filter(({ kind }) => kind === "custom").length ?? 0;
   const capReached = !!data && customCount >= data.customFieldsMax;
 
+  const title = report ? localizedText(report.name, language) : reportId;
+  const back = { label: t("admin:fields:back"), path: REPORTS_PATH };
+
+  if (reportNotFound) {
+    return (
+      <AdminPageContainer title={title} back={back}>
+        <Alert severity="error">{t("admin:fields:notFound")}</Alert>
+      </AdminPageContainer>
+    );
+  }
+
   return (
     <AdminPageContainer
-      title={t("admin:fields:title")}
+      title={title}
       subtitle={t("admin:fields:subtitle")}
+      back={back}
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          disabled={!editable || capReached || busy}
-          onClick={() => setDialog({ field: null })}
-        >
-          {t("admin:fields:new")}
-        </Button>
+        <AddFieldMenu
+          available={data?.availableBuiltins ?? []}
+          fields={data?.fields ?? []}
+          capReached={capReached}
+          customFieldsMax={data?.customFieldsMax ?? 0}
+          disabled={!editable || busy}
+          onAddBuiltin={(id) => void addBuiltin(id)}
+          onCreate={() => setDialog({ field: null })}
+        />
       }
     >
       <Alert severity="info">{t("admin:fields:openTabsNote")}</Alert>
@@ -229,7 +285,8 @@ export const AdminFieldsPageContent: React.FC = () => {
               field={field}
               index={index}
               count={data.fields.length}
-              locks={fieldLocks(field, editable)}
+              locks={fieldLocks(field, editable, data.fields, !!report?.builtin)}
+              deletable={canDelete(field, !!report?.builtin)}
               busy={busy}
               onMove={(delta) => move(index, delta)}
               onToggleEnabled={(enabled) => toggleEnabled(field, enabled)}
@@ -243,14 +300,21 @@ export const AdminFieldsPageContent: React.FC = () => {
       )}
       <ConfirmDeleteModal
         open={!!toDelete}
-        title={t("admin:fields:delete:title", { name: toDelete ? nameOf(toDelete) : "", ...AS_TEXT })}
-        description={t("admin:fields:delete:description", { key: toDelete?.id ?? "", ...AS_TEXT })}
+        title={t(removing ? "admin:fields:remove:title" : "admin:fields:delete:title", {
+          name: toDelete ? nameOf(toDelete) : "",
+          ...AS_TEXT,
+        })}
+        description={t(
+          removing ? "admin:fields:remove:description" : "admin:fields:delete:description",
+          { key: toDelete?.id ?? "", ...AS_TEXT }
+        )}
         pending={busy}
         onCancel={() => setToDelete(null)}
         onConfirm={() => void confirmDelete()}
       />
       {dialog && (
         <FieldFormDialog
+          reportId={reportId}
           field={dialog.field}
           fields={data?.fields ?? []}
           onClose={() => setDialog(null)}

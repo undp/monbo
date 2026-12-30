@@ -34,8 +34,7 @@
     "steps": {
       "validation": {
         "title": "Validate your polygons",
-        "description": "Upload or draw them. We check errors and overlaps.",
-        "link": "Download template"
+        "description": "Upload or draw them. We check errors and overlaps."
       },
       "analysis": {
         "title": "Territorial analysis",
