@@ -77,3 +77,65 @@ Problems with one feature (`empty_geometry`, `unsupported_geometry`) SHALL come 
 - **WHEN** a `.zip` would expand to more than 200 MB
 - **THEN** the answer is 400 with the code `archive_too_large`, without expanding it
 
+### Requirement: A geo file is read only as its declared format
+
+`POST /farms/import` SHALL choose how to read a file from its declared extension and
+SHALL reject a file whose contents are not that format before handing it to the
+geospatial reader (GDAL).
+
+- A GeoJSON (`.geojson`, `.json`) SHALL parse as JSON whose top value is a GeoJSON
+  object (a `FeatureCollection`, a `Feature`, or a geometry).
+- A KML (`.kml`) SHALL parse as XML whose root element is `kml`.
+- A KMZ (`.kmz`) and a zipped Shapefile (`.zip`) SHALL be a ZIP archive. A KMZ SHALL
+  hold at least one `.kml` and every `.kml` SHALL have a `kml` root element; a Shapefile
+  zip's `.shp` members SHALL start with the Shapefile file code. Other members (sidecars
+  such as `.shp.xml`, icons, overlays, unrelated files) SHALL be tolerated and never read
+  as a dataset; `__MACOSX/` entries and directories are ignored. A member counts as a
+  `.shp` or `.kml` by the same rule whether it is being checked or read, whatever its
+  base name (a member named just `.shp` included), so none is read without being checked.
+- A file that does not match its declared format SHALL be answered with the error code
+  `malformed_file`, a message and parameters, in the same shape as the other
+  whole-file problems (400).
+
+In addition, the geospatial reader SHALL be restricted, on the import path and the
+admin raster-upload path, to the formats the app uses: the drivers and virtual file
+systems the app does not need SHALL NOT be available. Reading a valid GeoJSON, KML,
+KMZ or zipped Shapefile, and uploading a valid raster, SHALL keep working.
+
+#### Scenario: A file whose contents are not GeoJSON
+
+- **WHEN** a file named `farms.geojson` whose contents are not a GeoJSON document is
+  uploaded to `POST /farms/import`
+- **THEN** the response is 400 with the error code `malformed_file`
+
+#### Scenario: A Shapefile zip whose members are not a Shapefile
+
+- **WHEN** a `.zip` is uploaded whose `.shp` member is not a Shapefile
+- **THEN** the response is 400 (`malformed_file` or `no_shapefile`)
+
+#### Scenario: A Shapefile zip with extra members
+
+- **WHEN** a valid zipped Shapefile also holds a `.shp.xml` sidecar and unrelated files
+  such as `readme.txt`
+- **THEN** it is imported and its features are returned
+
+#### Scenario: A KMZ with non-kml members
+
+- **WHEN** a valid KMZ also holds an icon image next to its `.kml`
+- **THEN** it is imported and its features are returned
+
+#### Scenario: A KMZ without a kml
+
+- **WHEN** a `.kmz` holds no `.kml`, or a `.kml` whose root is not `kml`
+- **THEN** the response is 400 with the error code `malformed_file`
+
+#### Scenario: A valid GeoJSON still imports
+
+- **WHEN** a valid GeoJSON `FeatureCollection` of polygons is uploaded
+- **THEN** it is read as before and its features are returned
+
+#### Scenario: A valid Shapefile zip still imports
+
+- **WHEN** a valid zipped Shapefile with its `.shp`, `.shx`, `.dbf` and `.prj` is
+  uploaded
+- **THEN** it is read as before and its features are returned

@@ -502,6 +502,14 @@ in `apps/web/src/content/documentation/{es,en}/upload.md`: update it whenever th
 upload changes.
 
 `POST /farms/import` (`app/modules/farms/geo_import.py`) does the following:
+- checks that the file's contents match the format its name declares, before reading
+  it: a GeoJSON must parse as JSON with a GeoJSON top value, a KML must have a `kml`
+  root, and a KMZ or zipped Shapefile must be a zip whose geographic members are valid
+  files of that family. A mismatch is refused with the code `malformed_file` (400).
+  Extra, legitimate members of an archive (ArcGIS sidecars, a KMZ's icons or overlays,
+  `readme.txt`, `.DS_Store`, `__MACOSX/`) are tolerated and never read as a dataset; the
+  same rule chooses the members to check and the members to read, so none is read
+  unchecked (`_is_member_of_kind`);
 - reads the file with GDAL, without extracting a `.zip` or `.kmz` to disk;
 - reads every `.shp` in a zip and every KML layer;
 - reprojects to EPSG:4326 and drops Z. A Shapefile without `.prj` is rejected;
@@ -521,6 +529,12 @@ Problems come back as `snake_case` codes, which the web translates. The upload i
 limited to 20 MB, or 200 MB uncompressed. In a KML, the placemark's XML `id` (an
 exporting tool's id like `fincas.1`) is dropped, so the farm's ID is its
 ExtendedData `id` or, failing that, its name.
+
+The geospatial reader is restricted to the formats the app uses: the drivers and
+virtual file systems it does not need are not registered, once at process start
+(`app/config/gdal.py`, imported from `app/__init__.py` before pyogrio, geopandas or
+rasterio), so the restriction also covers the raster upload in
+`app/modules/admin/ingestion.py`.
 
 ## A farm's geometry
 
