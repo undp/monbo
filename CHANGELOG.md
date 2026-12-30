@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-30
+
+The geo-file import is more robust: it checks that a file's contents are the format its name declares, and the geospatial reader is limited to the formats the app uses. No calculation changes.
+
+### Fixed
+
+- A GeoJSON, KML, KMZ or zipped Shapefile whose contents are not that format is refused with the code `malformed_file` (400) before it is read
+- The geospatial reader is restricted to the formats the app uses
+
 ## [2.1.2] - 2026-12-22
 
 A refused farm upload now says which farm failed and why, and numbers that used to load wrong without a warning are refused (#304, #305). The start page's country dialog now picks the country and carries on with what the user pressed (#307). No calculation changes. Read the entry marked **Contract** if a script calls `POST /farms/parse` and reads its 400s.

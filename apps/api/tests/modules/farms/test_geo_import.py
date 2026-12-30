@@ -1,13 +1,20 @@
+import http.server
+import io
 import json
+import threading
 import zipfile
 from pathlib import Path
 
 import geopandas as gpd
+import pyogrio
 import pytest
+import rasterio
 from fastapi.testclient import TestClient
+from rasterio.drivers import raster_driver_extensions
 from shapely import wkt
 from shapely.geometry import MultiPolygon, Point, Polygon
 
+from app.config import gdal
 from app.main import app
 from app.modules.farms import geo_import
 
@@ -248,7 +255,7 @@ def test_oversized_upload_is_rejected(monkeypatch):
     [
         ("farms.xlsx", b"not geo", "unsupported_format"),
         ("farms.geojson", b"", "empty_file"),
-        ("farms.geojson", b"not geojson", "unreadable_file"),
+        ("farms.geojson", b"not geojson", "malformed_file"),
         ("farms.kmz", b"not a zip", "unreadable_file"),
         (
             "farms.geojson",
@@ -424,3 +431,211 @@ def test_a_geojson_column_of_numbers_keeps_its_numbers():
         for feature in response.json()["features"]
     ]
     assert quantities == [1500, 1200.5, 7]
+
+
+# --- A file is read only as the format its name declares -------------------------
+
+
+def _foreign_document(target: Path) -> bytes:
+    return (
+        f"<settings><source>CSV:{target}</source><layer>x</layer></settings>"
+    ).encode()
+
+
+def _sentinel(tmp_path: Path) -> Path:
+    sentinel = tmp_path / "sentinel.csv"
+    sentinel.write_text("name,value\nsentinel-marker,hunter2\n")
+    return sentinel
+
+
+def _zip_with(content: bytes, member: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr(member, content)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    "name", ["farms.geojson", "farms.json", "farms.kml", "farms.zip", "farms.kmz"]
+)
+def test_rejects_file_whose_contents_dont_match_declared_extension(tmp_path, name):
+    payload = _foreign_document(_sentinel(tmp_path))
+    if name.endswith("zip"):
+        content = _zip_with(payload, "farms.shp")
+    elif name.endswith("kmz"):
+        content = _zip_with(payload, "doc.kml")
+    else:
+        content = payload
+
+    response = _upload(name, content)
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+def test_shapefile_zip_with_extra_members_is_read(tmp_path):
+    folder = tmp_path / "shp"
+    folder.mkdir()
+    _frame([{"Name": "F-1", "geometry": POLYGON}]).to_file(
+        folder / "farms.shp", engine="pyogrio"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        for file in folder.iterdir():
+            zipped.write(file, file.name)
+        zipped.writestr("farms.shp.xml", "<metadata/>")
+        zipped.writestr("readme.txt", "notes")
+        zipped.writestr(".DS_Store", b"\x00\x01")
+        zipped.writestr("__MACOSX/._farms.shp", b"\x00")
+
+    response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 200
+    [feature] = response.json()["features"]
+    assert feature["properties"]["Name"] == "F-1"
+
+
+def test_kmz_with_non_kml_members_is_read(tmp_path):
+    content = _write(
+        _frame([{"Name": "F-1", "geometry": POLYGON}]), tmp_path / "farms.kmz", "LIBKML"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as source:
+        with zipfile.ZipFile(buffer, "w") as zipped:
+            for info in source.infolist():
+                zipped.writestr(info.filename, source.read(info))
+            zipped.writestr("files/icon.png", b"\x89PNG\r\n\x1a\n")
+
+    response = _upload("farms.kmz", buffer.getvalue())
+
+    assert response.status_code == 200
+    [feature] = response.json()["features"]
+    assert feature["properties"]["Name"] == "F-1"
+
+
+def test_shapefile_zip_with_a_foreign_shp_and_extra_member_is_malformed(tmp_path):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        zipped.writestr("farms.shp", _foreign_document(_sentinel(tmp_path)))
+        zipped.writestr("farms.xml", "<metadata/>")
+
+    response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+def test_kmz_without_a_kml_is_malformed():
+    response = _upload("farms.kmz", _zip_with(b"\x89PNG", "icon.png"))
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+
+
+@pytest.mark.parametrize(
+    "name, content",
+    [
+        ("farms.geojson", b"[1, 2]"),
+        ("farms.geojson", b'{"type": "Unknown"}'),
+        ("farms.geojson", b"\xff\xfe"),
+        ("farms.kml", b"<gpx></gpx>"),
+        ("farms.kml", b"not xml"),
+    ],
+)
+def test_content_that_is_not_the_declared_format_is_malformed(name, content):
+    response = _upload(name, content)
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+
+
+def test_geospatial_reader_does_not_read_local_paths(tmp_path):
+    path = tmp_path / "upload.geojson"
+    path.write_bytes(_foreign_document(_sentinel(tmp_path)))
+
+    with pytest.raises(Exception) as raised:
+        pyogrio.read_dataframe(path)
+
+    assert "hunter2" not in str(raised.value)
+
+
+def test_geospatial_reader_does_not_reach_the_network():
+    hits: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(404)
+            self.end_headers()
+
+        do_HEAD = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/farms.geojson"
+        with pytest.raises(Exception):
+            pyogrio.list_layers(url)
+        with pytest.raises(Exception):
+            rasterio.open(url)
+    finally:
+        server.shutdown()
+
+    assert hits == []
+
+
+def test_unneeded_drivers_are_not_available():
+    vector_drivers = pyogrio.list_drivers()
+    raster_drivers = raster_driver_extensions().values()
+    assert not set(gdal.VECTOR_DRIVERS_OFF) & set(vector_drivers)
+    assert not set(gdal.RASTER_DRIVERS_OFF) & set(raster_drivers)
+    assert "GTiff" in raster_drivers
+
+
+@pytest.mark.parametrize("member", [".shp", "d/.shp", "D/.SHP"])
+def test_shapefile_zip_with_a_dot_named_foreign_shp_is_malformed(tmp_path, member):
+    response = _upload(
+        "farms.zip", _zip_with(_foreign_document(_sentinel(tmp_path)), member)
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+@pytest.mark.parametrize("member", [".kml", "d/.kml"])
+def test_kmz_with_a_dot_named_foreign_kml_is_malformed(tmp_path, member):
+    response = _upload(
+        "farms.kmz", _zip_with(_foreign_document(_sentinel(tmp_path)), member)
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
+
+
+def test_shapefile_zip_with_a_valid_shp_and_a_hidden_foreign_one_is_malformed(
+    tmp_path,
+):
+    folder = tmp_path / "shp"
+    folder.mkdir()
+    _frame([{"Name": "F-1", "geometry": POLYGON}]).to_file(
+        folder / "farms.shp", engine="pyogrio"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        for file in folder.iterdir():
+            zipped.write(file, file.name)
+        zipped.writestr("d/.shp", _foreign_document(_sentinel(tmp_path)))
+
+    response = _upload("farms.zip", buffer.getvalue())
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "malformed_file"
+    assert "hunter2" not in response.text
