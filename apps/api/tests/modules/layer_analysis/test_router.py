@@ -966,6 +966,20 @@ def test_analyze_refuses_an_oversized_polygon_without_opening_a_raster(maps_root
     raster_open.assert_not_called()
 
 
+def test_analyze_refuses_a_latitude_out_of_range_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+    tall = [(0, 0), (0, 200), (0.05, 200), (0.05, 0)]
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("tall", tall)]},
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
 def test_analyze_refuses_an_oversized_point_without_opening_a_raster(maps_root):
     _write_loss_layer(maps_root)
     point = {

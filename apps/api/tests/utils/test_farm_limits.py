@@ -148,5 +148,18 @@ def test_a_box_over_180_degrees_wide_is_infinite():
     assert geometry_extent_m(box(-100, 0, 81, 1)) == math.inf
 
 
+@pytest.mark.parametrize("latitudes", [(0, 200), (-200, 0), (-91, 1), (1, 90.5)])
+def test_a_latitude_out_of_range_has_an_infinite_extent(latitudes):
+    assert geometry_extent_m(box(0, latitudes[0], 0.05, latitudes[1])) == math.inf
+
+
+def test_a_latitude_out_of_range_is_refused_by_extent():
+    extent_m = geometry_extent_m(box(0, 0, 0.05, 200))
+    violation = farm_limit_violation("F1", area_m2=-1, vertices=4, extent_m=extent_m)
+
+    assert violation is not None
+    assert violation.code == "extent_over_limit"
+
+
 def test_an_empty_geometry_has_no_extent():
     assert geometry_extent_m(Polygon()) == 0

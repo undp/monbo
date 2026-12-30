@@ -50,17 +50,19 @@ def detail_vertices(details: PolygonDetails) -> int:
 def geometry_extent_m(geometry: BaseGeometry) -> float:
     """The longer side of the geometry's bounding box, in meters: the raster window
     the analysis reads. The width is measured along the parallel nearest the
-    equator, where the box is widest; a box over 180 degrees wide is infinite."""
+    equator, where the box is widest; a box over 180 degrees wide, one with a
+    latitude outside [-90, 90] or one that can't be measured is infinite."""
     if geometry.is_empty:
         return 0.0
     minx, miny, maxx, maxy = geometry.bounds
-    if maxx - minx > 180:
+    if maxx - minx > 180 or miny < -90 or maxy > 90:
         return math.inf
     lat0 = min(max(0.0, miny), maxy)
     geod = GeometryCalculator.GEOD
     width = geod.inv(minx, lat0, maxx, lat0)[2]
     height = geod.inv(minx, miny, minx, maxy)[2]
-    return float(max(width, height))
+    extent = float(max(width, height))
+    return extent if math.isfinite(extent) else math.inf
 
 
 def farm_limit_violation(
