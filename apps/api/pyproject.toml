@@ -4,7 +4,7 @@ version = "2.1.3"
 description = "FastAPI application"
 requires-python = ">=3.13"
 dependencies = [
-    "fastapi[standard]==0.168.3",
+    "fastapi[standard]==0.169.0",
     "shapely==2.2.0",
     "pyproj==3.8.0",
     "uvicorn==0.58.0",
@@ -14,7 +14,7 @@ dependencies = [
     "colorlog==6.12.0",
     "mercantile==1.2.1",
     "pillow==13.0.0",
-    "python-dotenv==1.2.4",
+    "python-dotenv==1.2.5",
     "pycountry==26.2.16",
 ]
 
