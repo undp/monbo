@@ -44,7 +44,7 @@ def _input_farm(farm_id, coordinates, geometry="Point"):
 POINT = _input_farm(FARM_ID, "POINT (-84.123 10.456)")
 SQUARE = _input_farm(
     "farm-2",
-    "POLYGON ((-84.1 10.1, -84.1 10.2, -84.0 10.2, -84.0 10.1, -84.1 10.1))",
+    "POLYGON ((-84.1 10.1, -84.1 10.11, -84.09 10.11, -84.09 10.1, -84.1 10.1))",
     geometry="Polygon",
 )
 
