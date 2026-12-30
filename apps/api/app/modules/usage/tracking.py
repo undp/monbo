@@ -1,5 +1,5 @@
 """Records an event for every upload, validation and analysis (design decision 5), and
-caps the size of `POST /events` bodies (decision 6).
+caps the size of the public POST bodies (`BODY_CAPS`; `POST /events` is decision 6).
 
 A pure ASGI middleware, so it sees every outcome: a 422 that FastAPI raises before the
 route runs, and an unhandled exception. The route stays in charge of its own counts,
@@ -17,6 +17,7 @@ from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.config.constants import RequestLimits
 from app.models.maps import COUNTRY_CODE_PATTERN
 
 from .models import UsageEvent
@@ -35,6 +36,18 @@ TRACKED_ROUTES = {
 EVENTS_PATH = "/events"
 MAX_EVENT_BODY_BYTES = 2048
 TOO_LARGE = f"Event body over {MAX_EVENT_BODY_BYTES} bytes"
+IMPORT_PATH = "/farms/import"
+MAX_IMPORT_BODY_BYTES = (
+    RequestLimits.MAX_IMPORT_FILE_MB * 1024 * 1024
+    + RequestLimits.IMPORT_MULTIPART_ALLOWANCE_BYTES
+)
+BODY_CAPS: dict[str, int] = {
+    EVENTS_PATH: MAX_EVENT_BODY_BYTES,
+    "/farms/parse": RequestLimits.MAX_JSON_BODY_BYTES,
+    "/layer_analysis/analyze": RequestLimits.MAX_JSON_BODY_BYTES,
+    "/polygons_validation/validate": RequestLimits.MAX_JSON_BODY_BYTES,
+    IMPORT_PATH: MAX_IMPORT_BODY_BYTES,
+}
 
 _MODULES = ("polygons-validation", "deforestation-analysis")
 _COUNTRY = re.compile(COUNTRY_CODE_PATTERN)
@@ -116,10 +129,10 @@ class UsageMiddleware:
             await self.app(scope, receive, send)
             return
         path = scope["path"]
-        if path == EVENTS_PATH:
-            await self._capped(scope, receive, send)
-        elif path in TRACKED_ROUTES:
+        if path in TRACKED_ROUTES:
             await self._tracked(TRACKED_ROUTES[path], scope, receive, send)
+        elif path in BODY_CAPS:
+            await self._capped(scope, receive, send)
         else:
             await self.app(scope, receive, send)
 
@@ -138,7 +151,7 @@ class UsageMiddleware:
             await send(message)
 
         try:
-            await self.app(scope, receive, send_and_watch)
+            await self._capped(scope, receive, send_and_watch)
         except Exception:
             status = None
             raise
@@ -148,12 +161,15 @@ class UsageMiddleware:
             )
 
     async def _capped(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Answer 413 to a body over the cap, before the route parses it."""
+        """Answer 413 to a body over its route's cap, before the route parses it."""
+        cap = BODY_CAPS.get(scope["path"])
+        if cap is None:
+            await self.app(scope, receive, send)
+            return
+        detail = _too_large_detail(scope["path"], cap)
         length = Headers(scope=scope).get("content-length")
-        if length is not None and (
-            not length.isdigit() or int(length) > MAX_EVENT_BODY_BYTES
-        ):
-            await _too_large(send)
+        if length is not None and (not length.isdigit() or int(length) > cap):
+            await _too_large(send, detail)
             return
 
         # A body without Content-Length (chunked) is counted as it is read. FastAPI
@@ -165,15 +181,26 @@ class UsageMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > MAX_EVENT_BODY_BYTES:
-                    raise HTTPException(status_code=413, detail=TOO_LARGE)
+                if received > cap:
+                    raise HTTPException(status_code=413, detail=detail)
             return message
 
         await self.app(scope, counting_receive, send)
 
 
-async def _too_large(send: Send) -> None:
-    body = json.dumps({"detail": TOO_LARGE}).encode()
+def _too_large_detail(path: str, cap: int) -> str | dict[str, Any]:
+    if path == EVENTS_PATH:
+        return TOO_LARGE
+    if path == IMPORT_PATH:
+        # Imported here: `app.modules.farms` imports this module.
+        from app.modules.farms import geo_import
+
+        return geo_import.file_too_large().as_issue().model_dump()
+    return f"Body over {cap} bytes"
+
+
+async def _too_large(send: Send, detail: str | dict[str, Any]) -> None:
+    body = json.dumps({"detail": detail}).encode()
     await send(
         {
             "type": "http.response.start",

@@ -201,6 +201,10 @@ export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`,
   or polygons, URLs in documents and in `link` fields, and `attributes` (at most 10 keys).
   `POST /events` is public and has no rate limit: it accepts a closed list of events with a size
   cap, and its figures are labeled browser-reported because anyone can fake them.
+  Every public request is bounded: 5,000 farms per request, 10,000 ha and 50,000 vertices per
+  farm (refused at `/farms/parse`, and again on `/analyze`, `/validate` and `/generate-image`),
+  a 32 MB JSON body and a 20 MB import file, answered with 413 before the body is read in full
+  (`BODY_CAPS` in `modules/usage/tracking.py`, `RequestLimits` in `config/constants.py`).
 - **`/admin` requires a per-country session token.**
   - Login is by passkey: only its SHA-256 hash is stored, compared in constant time, and failed
     logins are rate-limited.

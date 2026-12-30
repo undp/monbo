@@ -18,6 +18,11 @@ class RequestLimits:
     MAX_FARMS_PER_REQUEST = 5_000
     MAX_FARM_AREA_HECTARES = 10_000
     MAX_FARM_VERTICES = 50_000
+    # About 5,000 farms of ~100 vertices; parsing takes 6-10x the body in memory.
+    MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
+    MAX_IMPORT_FILE_MB = 20
+    # Room for the multipart headers around a file at the import's own limit.
+    IMPORT_MULTIPART_ALLOWANCE_BYTES = 1024 * 1024
 
 
 # Natural Earth 1:50m admin-0 boundaries of every country, written by

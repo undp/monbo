@@ -25,12 +25,13 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
+from app.config.constants import RequestLimits
 from app.config.logger import get_logger
 from app.models.farms import ImportedFeature, ImportedFile, ImportIssue
 
 logger = get_logger("farms.geo_import")
 
-MAX_UPLOAD_MB = 20
+MAX_UPLOAD_MB = RequestLimits.MAX_IMPORT_FILE_MB
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 # A KMZ or zipped Shapefile is read without extracting it, but GDAL still inflates
 # its members: cap what they add up to.
