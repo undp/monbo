@@ -1,11 +1,13 @@
 import math
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 
+from app.config.constants import RequestLimits
 from app.models.farms import FarmPolygonDetailData
 from app.models.polygons import PointDetails
 from app.modules.usage.tracking import note_usage
+from app.utils.farm_limits import refuse_oversized_farms
 from app.utils.farms import FarmDetailsMismatchError, build_farm_geometry
 
 from .country import get_country_alerts
@@ -51,7 +53,9 @@ def _point_radius(farm: FarmPolygonDetailData) -> float | None:
 )
 def get_polygon_inconsistencies(
     request: Request,
-    body: list[FarmToValidate],
+    body: Annotated[
+        list[FarmToValidate], Body(max_length=RequestLimits.MAX_FARMS_PER_REQUEST)
+    ],
 ) -> PolygonInconsistenciesResponse:
     """
     Validates a list of farm polygons by checking for overlaps and geometry
@@ -78,6 +82,7 @@ def get_polygon_inconsistencies(
     5. Marks farms as "NOT_VALID" if they are involved in any inconsistency
     6. Compares each farm that declares a country with that country's boundary
     """
+    refuse_oversized_farms(body, include_points=False)
     farms_polygons = []
     # Farms whose polygon can't be built (a ring of 1 or 2 vertices, a point
     # radius past the cap) or that have none (a polygon without details, from an

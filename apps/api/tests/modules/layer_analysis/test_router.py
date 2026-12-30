@@ -921,3 +921,104 @@ def test_tiles_of_a_layer_without_raster_filename_are_not_found(country_root):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Map raster not found"}
+
+
+# --- the limits of one request ---------------------------------------------------
+
+
+def _square_around_origin(half_side):
+    return [
+        (-half_side, -half_side),
+        (-half_side, half_side),
+        (half_side, half_side),
+        (half_side, -half_side),
+    ]
+
+
+# About 54,000 ha: over the area limit of a farm
+HUGE_SQUARE = _square_around_origin(0.105)
+PARSED_POINT_RADIUS = get_point_area_and_radius(10_000)[1]
+
+
+def _small_farms(count):
+    return [_polygon_farm(f"F{i}", SQUARE_ON_LOSS) for i in range(count)]
+
+
+def test_analyze_refuses_more_farms_than_a_request_may_carry():
+    response = client.post(
+        "/layer_analysis/analyze", json={"maps": [0], "farms": _small_farms(5_001)}
+    )
+
+    assert response.status_code == 422
+
+
+def test_analyze_refuses_an_oversized_polygon_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze",
+            json={"maps": [0], "farms": [_polygon_farm("huge", HUGE_SQUARE)]},
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
+def test_analyze_refuses_an_oversized_point_without_opening_a_raster(maps_root):
+    _write_loss_layer(maps_root)
+    point = {
+        "id": "wide",
+        "type": "point",
+        "details": {"center": {"lng": 0, "lat": 0}, "radius": 6_000},
+    }
+
+    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
+        response = client.post(
+            "/layer_analysis/analyze", json={"maps": [0], "farms": [point]}
+        )
+
+    assert response.status_code == 400
+    raster_open.assert_not_called()
+
+
+def test_analyze_accepts_a_point_of_exactly_the_area_limit(maps_root):
+    _write_loss_layer(maps_root)
+    point = {
+        "id": "edge",
+        "type": "point",
+        "details": {"center": {"lng": 0, "lat": 0}, "radius": PARSED_POINT_RADIUS},
+    }
+
+    response = client.post(
+        "/layer_analysis/analyze", json={"maps": [0], "farms": [point]}
+    )
+
+    assert response.status_code == 200
+
+
+def test_analyze_keeps_null_for_a_farm_whose_geometry_cant_be_built(maps_root):
+    _write_loss_layer(maps_root)
+
+    results = _analyze(
+        [
+            _polygon_farm("single", [(-0.005, -0.005)]),
+            _polygon_farm("good", SQUARE_ON_LOSS),
+        ]
+    )
+
+    assert results == {"single": None, "good": 1.0}
+
+
+def test_generate_image_refuses_an_oversized_polygon(image_generate):
+    feature = {
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[*HUGE_SQUARE, HUGE_SQUARE[0]]],
+        }
+    }
+
+    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
+
+    assert response.status_code == 400
+    image_generate.assert_not_called()

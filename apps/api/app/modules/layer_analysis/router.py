@@ -22,6 +22,7 @@ from app.modules.layers.categories import invalid_index_fields, layer_id_of
 from app.modules.layers.store import is_layer
 from app.modules.maps.helpers import get_country_maps, get_map_by_id, require_country
 from app.modules.usage.tracking import note_usage
+from app.utils.farm_limits import refuse_oversized_farms, refuse_oversized_geometry
 from app.utils.farms import build_farm_geometry
 from app.utils.image_generation.constants import MapColors
 from app.utils.image_generation.errors import NoRasterDataOverlapError
@@ -68,6 +69,7 @@ def analyze(body: AnalyzeBody, request: Request):
             detail=f"Layers {invalid_version} of {body.country or 'the request'} can't "
             "be analyzed: their index field 'version' is invalid",
         )
+    refuse_oversized_farms(body.farms, include_points=True)
     results = []
 
     for map_data in requested_maps:
@@ -223,6 +225,7 @@ async def generate_image(
     )
     try:
         geom = shape(body.feature["geometry"])
+        refuse_oversized_geometry(geom, "feature")
         # Pass the radius only for Point geometries
         if geom.geom_type == "Point":
             img = await MapImageGenerator.generate(
