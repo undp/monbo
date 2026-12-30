@@ -2127,7 +2127,8 @@ country. The code is `apps/api/app/modules/admin/reports.py`.
   cap the button is off with «Llegaste al límite de 10 tipos de informe.», and
   `report_name_used` shows «Ya hay un informe con ese nombre.» under the name.
 - The trash opens the shared confirmation modal, which names the report and says that
-  open tabs using it are asked to reload, that its fields are deleted with it («Sus
+  a tab already open keeps using it until it validates or reloads and then switches to
+  the EUDR report, that its fields are deleted with it («Sus
   campos se eliminan con él.»), that its id stays reserved and that it can't be
   undone.
 - Under the list, a note says that the public app shows the report selector only when

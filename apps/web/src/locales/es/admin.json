@@ -429,7 +429,7 @@
     },
     "delete": {
       "title": "¿Eliminar el informe {{name}}?",
-      "description": "Las pestañas abiertas que lo usan reciben la petición de recargar. Sus campos se eliminan con él. Su identificador {{id}} queda reservado y no se puede reutilizar. No se puede deshacer."
+      "description": "Una pestaña ya abierta lo sigue usando hasta que valida o recarga, y entonces pasa al informe EUDR. Sus campos se eliminan con él. Su identificador {{id}} queda reservado y no se puede reutilizar. No se puede deshacer."
     },
     "createdDone": "Informe {{name}} creado.",
     "updatedDone": "Informe {{name}} actualizado.",

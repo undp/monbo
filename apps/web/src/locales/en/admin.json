@@ -429,7 +429,7 @@
     },
     "delete": {
       "title": "Delete the report {{name}}?",
-      "description": "Open tabs that use it are asked to reload. Its fields are deleted with it. Its id {{id}} stays reserved and can't be reused. This can't be undone."
+      "description": "A tab that is already open keeps using it until it validates or reloads, and then switches to the EUDR report. Its fields are deleted with it. Its id {{id}} stays reserved and can't be reused. This can't be undone."
     },
     "createdDone": "Report {{name}} created.",
     "updatedDone": "Report {{name}} updated.",

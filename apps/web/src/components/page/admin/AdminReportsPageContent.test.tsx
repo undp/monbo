@@ -176,6 +176,10 @@ describe("AdminReportsPageContent", () => {
     const modal = within(await screen.findByRole("dialog"));
     expect(modal.getByText("¿Eliminar el informe Orgánico?")).toBeTruthy();
     expect(modal.getByText(/Sus campos se eliminan con él\./)).toBeTruthy();
+    // An open tab isn't asked to reload: it switches to EUDR on its next validation.
+    expect(
+      modal.getByText(/sigue usando hasta que valida o recarga, y entonces pasa al informe EUDR\./)
+    ).toBeTruthy();
     expect(deleteAdminReport).not.toHaveBeenCalled();
     fireEvent.click(modal.getByRole("button", { name: "Eliminar" }));
 
