@@ -203,9 +203,11 @@ export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`,
   cap, and its figures are labeled browser-reported because anyone can fake them.
   Every public request is bounded: 5,000 farms per request, 10,000 ha, 50,000 vertices and
   50 km across per farm (refused at `/farms/parse`, and again on `/analyze`, `/validate` and
-  `/generate-image`), a 32 MB JSON body (the three farm routes and `/generate-image`) and a
-  20 MB import file, answered with 413 before the body is read in full (`BODY_CAPS` in
-  `modules/usage/tracking.py`, `RequestLimits` in `config/constants.py`).
+  `/generate-image`), 50,000 candidate pairs in the overlap check (`/validate`, coded 400
+  `too_many_overlaps`), 100 layers per `/analyze` (422), a 32 MB JSON body (the three farm
+  routes and `/generate-image`) and a 20 MB import file, answered with 413 before the body is
+  read in full (`BODY_CAPS` in `modules/usage/tracking.py`, `RequestLimits` in
+  `config/constants.py`).
 - **`/admin` requires a per-country session token.**
   - Login is by passkey: only its SHA-256 hash is stored, compared in constant time, and failed
     logins are rate-limited.
