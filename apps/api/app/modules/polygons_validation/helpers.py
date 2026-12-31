@@ -50,9 +50,16 @@ def detect_overlaps(polygons: List[Polygon]):
                 raise TooManyOverlapsError(RequestLimits.MAX_OVERLAP_CANDIDATE_PAIRS)
             pairs.append((i, int(idx)))
 
+    validity: dict[int, bool] = {}
+
+    def is_valid(index: int) -> bool:
+        if index not in validity:
+            validity[index] = polygons[index].is_valid
+        return validity[index]
+
     overlaps = []
     for i, idx in pairs:
-        if not polygons[i].is_valid or not polygons[idx].is_valid:
+        if not is_valid(i) or not is_valid(idx):
             continue
 
         if polygons[i].intersects(polygons[idx]):
@@ -112,6 +119,13 @@ def get_overlap_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon
 
     overlaps = detect_overlaps(polygons)
 
+    areas: dict[int, float] = {}
+
+    def farm_area(index: int) -> float:
+        if index not in areas:
+            areas[index] = GeometryCalculator.calculate_polygon_area(polygons[index])
+        return areas[index]
+
     inconsistencies = []
     for overlap in overlaps:
         intersection = polygonal_part(overlap["intersection_polygon"])
@@ -122,12 +136,8 @@ def get_overlap_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon
 
         overlap_ratio = get_overlap_ratio(
             overlap_area,
-            GeometryCalculator.calculate_polygon_area(
-                polygons[overlap["polygon1_idx"]]
-            ),
-            GeometryCalculator.calculate_polygon_area(
-                polygons[overlap["polygon2_idx"]]
-            ),
+            farm_area(overlap["polygon1_idx"]),
+            farm_area(overlap["polygon2_idx"]),
         )
 
         if is_overlap_above_threshold(overlap_ratio):

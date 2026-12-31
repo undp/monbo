@@ -1,5 +1,7 @@
 import json
 import math
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +13,7 @@ from shapely.geometry import (
     Polygon,
 )
 from shapely.geometry import Point as SPoint
+from shapely.geometry.base import BaseGeometry
 
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.main import app
@@ -18,6 +21,7 @@ from app.models.polygons import Coordinates
 from app.modules.polygons_validation.helpers import (
     detect_overlaps,
     get_overlap_criticality,
+    get_overlap_inconsistencies,
     get_overlap_ratio,
     is_overlap_above_threshold,
     polygonal_part,
@@ -1206,3 +1210,51 @@ def test_overlaps_keep_their_order_and_values():
     assert [o["farmIds"] for o in overlaps] == [["a", "b"], ["a", "c"], ["b", "c"]]
     assert [round(o["data"]["percentage"], 3) for o in overlaps] == [0.5, 0.25, 0.75]
     assert [round(o["data"]["area"]) for o in overlaps] == [24618, 12309, 36927]
+
+
+def _hub_and_satellites():
+    boxes = [_box(0, 0, 4, 4)] + [_box(n / 10, 0, n / 10 + 1, 1) for n in range(5)]
+    return [
+        SimpleNamespace(id=f"f{n}", polygon=Polygon(box)) for n, box in enumerate(boxes)
+    ]
+
+
+def _is_one_of(geometry, farms):
+    return any(geometry is farm.polygon for farm in farms)
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_each_farm_is_measured_once_however_many_pairs_it_is_in():
+    farms = _hub_and_satellites()
+    real_area = GeometryCalculator.calculate_polygon_area
+    area_calls = []
+
+    def counting_area(polygon):
+        if _is_one_of(polygon, farms):
+            area_calls.append(polygon)
+        return real_area(polygon)
+
+    with patch.object(
+        GeometryCalculator, "calculate_polygon_area", side_effect=counting_area
+    ):
+        inconsistencies = get_overlap_inconsistencies(farms)
+
+    assert len(inconsistencies) == 15
+    assert len(area_calls) == 6
+
+
+def test_each_farm_is_checked_for_validity_once_however_many_pairs_it_is_in():
+    farms = _hub_and_satellites()
+    real_is_valid = BaseGeometry.is_valid
+    validity_calls = []
+
+    def counting_is_valid(self):
+        if _is_one_of(self, farms):
+            validity_calls.append(self)
+        return real_is_valid.fget(self)
+
+    with patch.object(BaseGeometry, "is_valid", property(counting_is_valid)):
+        overlaps = detect_overlaps([farm.polygon for farm in farms])
+
+    assert len(overlaps) == 15
+    assert len(validity_calls) == 6
