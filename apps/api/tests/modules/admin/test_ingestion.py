@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from rasterio.transform import from_origin
 
 from app.config import env
+from app.config.constants import RasterLimits
 from app.main import create_app
 from app.modules.admin import ingestion
 from app.modules.admin.ingestion import ingestion_slot, new_job
@@ -387,6 +388,73 @@ def test_only_the_gtiff_driver_parses_uploads(tmp_path, monkeypatch):
     with pytest.raises(processing.IngestionError, match="GeoTIFF"):
         processing.validate_raster(path, None, temporal=True)
     assert opened == ["GTiff"]
+
+
+def test_a_raster_above_the_pixel_cap_is_refused(
+    layers, staging, client, admin_headers, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(RasterLimits, "MAX_PIXELS", 64 * 64 - 1)
+
+    job = job_for(
+        client,
+        admin_headers,
+        upload(client, admin_headers, write_tif(tmp_path / "in.tif", binary())),
+    )
+
+    assert job["status"] == "failed"
+    assert job["error"]["code"] == "too_many_pixels"
+    assert job["error"]["params"] == {"width": 64, "height": 64, "maxPixels": 4095}
+    assert entry(layers, 6)["raster_filename"] is None
+    assert entry(layers, 6)["version"] == 0
+    assert_no_staging_left(layers, staging)
+
+
+def test_a_raster_at_the_pixel_cap_is_accepted(
+    layers, client, admin_headers, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(RasterLimits, "MAX_PIXELS", 64 * 64)
+
+    job = job_for(
+        client,
+        admin_headers,
+        upload(client, admin_headers, write_tif(tmp_path / "in.tif", binary())),
+    )
+
+    assert job["status"] == "succeeded", job["error"]
+
+
+def test_every_open_names_the_gtiff_driver_and_the_cog_copies_a_dataset(
+    layers, client, admin_headers, tmp_path, monkeypatch
+):
+    from app.modules.layers import processing
+
+    data = binary()
+    data[:4, :] = 3
+    content = write_tif(tmp_path / "in.tif", data)
+    opened = []
+    copied = []
+    real_open = processing.rasterio.open
+    real_copy = processing.rasterio.shutil.copy
+
+    def open_spy(path, *args, **kwargs):
+        opened.append(kwargs.get("driver"))
+        return real_open(path, *args, **kwargs)
+
+    def copy_spy(source, *args, **kwargs):
+        copied.append(source)
+        return real_copy(source, *args, **kwargs)
+
+    monkeypatch.setattr(processing.rasterio, "open", open_spy)
+    monkeypatch.setattr(processing.rasterio.shutil, "copy", copy_spy)
+
+    job = job_for(
+        client, admin_headers, upload(client, admin_headers, content, nodata=3)
+    )
+
+    assert job["status"] == "succeeded", job["error"]
+    assert opened and set(opened) == {"GTiff"}
+    assert len(copied) == 1
+    assert not isinstance(copied[0], (str, os.PathLike))
 
 
 def test_loss_years_message_explains_what_to_do(
