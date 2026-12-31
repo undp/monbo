@@ -13,6 +13,7 @@ import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { analyzeLayers } from "@/api/layerAnalysis";
 import { validatePolygons } from "@/api/polygonValidation";
+import { ValidatePolygonsRequestError } from "@/utils/validationRefusal";
 import { createTestI18n } from "@/test/i18n";
 import { deferred } from "@/test/deferred";
 import { makeDataContext } from "@/test/renderWithData";
@@ -629,6 +630,25 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       expect(screen.getByRole("button", { name: "Analizar" })).toBeTruthy();
       expect(openSnackbar).toHaveBeenCalledWith({
         message: "No se pudo hacer el análisis",
+        type: "error",
+      });
+    });
+
+    it("says why when the direct-entry validation is refused for too many overlaps", async () => {
+      vi.mocked(validatePolygons).mockRejectedValue(
+        new ValidatePolygonsRequestError({
+          code: "too_many_overlaps",
+          message: "Too many overlaps",
+          params: { max: 5 },
+        }),
+      );
+      await analyse({});
+      await settle();
+
+      expect(analyzeLayers).not.toHaveBeenCalled();
+      expect(openSnackbar).toHaveBeenCalledWith({
+        message:
+          "Hay demasiadas parcelas encimadas en un mismo lugar. Revisa si hay parcelas repetidas o si subiste el mismo archivo varias veces.",
         type: "error",
       });
     });

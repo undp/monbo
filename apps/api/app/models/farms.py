@@ -189,6 +189,10 @@ ParseRefusalCode = Literal[
     "unknown_attribute",
     "unknown_report",
     "polygon_generation_error",
+    "too_many_farms",
+    "area_over_limit",
+    "too_many_vertices",
+    "extent_over_limit",
 ]
 
 

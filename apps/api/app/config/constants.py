@@ -12,6 +12,23 @@ class FarmDefaults:
     MAX_POINT_AREA_HECTARES = 4.0
 
 
+class RequestLimits:
+    """Upper bounds on one public request: safety limits far above any real farm."""
+
+    MAX_FARMS_PER_REQUEST = 5_000
+    MAX_FARM_AREA_HECTARES = 10_000
+    MAX_FARM_VERTICES = 50_000
+    MAX_FARM_EXTENT_KM = 50
+    # Pairs of farms whose bounding boxes touch, which the overlap check compares.
+    MAX_OVERLAP_CANDIDATE_PAIRS = 50_000
+    MAX_LAYERS_PER_REQUEST = 100
+    # About 5,000 farms of ~100 vertices.
+    MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
+    MAX_IMPORT_FILE_MB = 20
+    # Room for the multipart headers around a file at the import's own limit.
+    IMPORT_MULTIPART_ALLOWANCE_BYTES = 1024 * 1024
+
+
 # Natural Earth 1:50m admin-0 boundaries of every country, written by
 # apps/web/scripts/generate-country-bounds.py. A plain file, not LFS: module 1 must
 # work without `git lfs pull`.

@@ -21,7 +21,7 @@ Las tarjetas de resumen filtran la tabla; otro clic en la misma muestra todas la
 - **Un error de geometría:** **Revisar** explica el problema. No se puede validar manualmente: hay que corregirla en el archivo.
 - **Fuera del país declarado / Cruza la frontera:** la parcela no está, o no está entera, en el país declarado, según límites aproximados (Natural Earth 1:50m). Es solo una alerta: no la deja no válida ni la saca del análisis, y sale en la ficha de la parcela del reporte.
 
-Al validar de nuevo tras **Agregar más polígonos**, se revisan todas las parcelas juntas. Una parcela validada manualmente lo sigue estando solo si se traslapa con las mismas parcelas que antes; si una parcela nueva la pisa, vuelve a quedar por revisar.
+Al validar de nuevo tras **Agregar más polígonos**, se revisan todas las parcelas juntas. Una parcela validada manualmente lo sigue estando solo si se traslapa con las mismas parcelas que antes; si una parcela nueva la pisa, vuelve a quedar por revisar. Si hay demasiadas parcelas encimadas en un mismo lugar, la validación no se hace y el aviso pide revisar si hay parcelas repetidas.
 :::
 
 ### ¿Por qué mi parcela aparece como no válida?

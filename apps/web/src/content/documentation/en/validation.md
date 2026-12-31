@@ -21,7 +21,7 @@ The summary cards filter the table; another click on the same card shows every f
 - **A geometry error:** **Review** explains the problem. It can't be validated manually: it has to be fixed in the file.
 - **Outside the declared country / Crosses the border:** the farm is not, or not entirely, in its declared country, by approximate borders (Natural Earth 1:50m). It is only an alert: the farm stays valid and in the analysis, and the alert appears on its sheet in the report.
 
-When you validate again after **Add more polygons**, all the farms are checked together. A farm validated manually stays validated only if it overlaps the same farms as before; if a new farm overlaps it, it needs a review again.
+When you validate again after **Add more polygons**, all the farms are checked together. A farm validated manually stays validated only if it overlaps the same farms as before; if a new farm overlaps it, it needs a review again. If too many farms are stacked on the same place, the validation does not run, and the notice asks you to check for repeated farms.
 :::
 
 ### Why is my farm not valid?

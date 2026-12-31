@@ -1,5 +1,7 @@
 import json
 import math
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +13,7 @@ from shapely.geometry import (
     Polygon,
 )
 from shapely.geometry import Point as SPoint
+from shapely.geometry.base import BaseGeometry
 
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.main import app
@@ -18,6 +21,7 @@ from app.models.polygons import Coordinates
 from app.modules.polygons_validation.helpers import (
     detect_overlaps,
     get_overlap_criticality,
+    get_overlap_inconsistencies,
     get_overlap_ratio,
     is_overlap_above_threshold,
     polygonal_part,
@@ -1106,3 +1110,151 @@ def test_empty_wkt_row_parses_and_validates_as_empty_polygon(wkt):
         json=[empty, _farm("good", _box(0, 0, 1, 1))],
     )
     _assert_empty_polygon_reported(response)
+
+
+# --- /validate: the limits of one request ---------------------------------------
+
+
+def test_validate_refuses_more_farms_than_a_request_may_carry():
+    farms = [_farm(f"F{i}", _box(2 * i, 0, 2 * i + 1, 1)) for i in range(5_001)]
+
+    response = client.post("/polygons_validation/validate", json=farms)
+
+    assert response.status_code == 422
+
+
+def test_validate_refuses_an_oversized_polygon():
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_farm("huge", _box(-105, -105, 105, 105))],
+    )
+
+    assert response.status_code == 400
+
+
+def test_validate_refuses_a_farm_of_two_parts_far_apart():
+    near = _box(0, 0, 1, 1)
+    far = [(0.72 + x, y) for x, y in near]
+
+    response = client.post(
+        "/polygons_validation/validate",
+        json=[_multi_farm("far", (near, ()), (far, ()))],
+    )
+
+    assert response.status_code == 400
+    assert "spans more than 50 km" in response.json()["detail"]
+
+
+def test_validate_refuses_a_polygon_with_too_many_vertices():
+    count = 50_001
+    ring = [
+        (
+            0.002 * math.cos(2 * math.pi * i / count),
+            0.002 * math.sin(2 * math.pi * i / count),
+        )
+        for i in range(count)
+    ]
+
+    response = client.post("/polygons_validation/validate", json=[_farm("dense", ring)])
+
+    assert response.status_code == 400
+    assert "vertices" in response.json()["detail"]
+
+
+def test_validate_still_reports_a_huge_point_instead_of_refusing_it():
+    statuses, inconsistencies = _validate(_point("huge", 20_000))
+
+    assert len(_point_area_over_limit(inconsistencies)) == 1
+    assert statuses == {"huge": "NOT_VALID"}
+
+
+# --- /validate: the overlap check is bounded ------------------------------------
+
+
+def _stacked_farms(count):
+    return [_farm(f"f{n}", _box(0, 0, 2, 2)) for n in range(count)]
+
+
+def test_too_many_candidate_pairs_are_refused(monkeypatch):
+    monkeypatch.setattr(
+        "app.modules.polygons_validation.helpers.RequestLimits."
+        "MAX_OVERLAP_CANDIDATE_PAIRS",
+        10,
+    )
+    response = client.post("/polygons_validation/validate", json=_stacked_farms(6))
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail["code"] == "too_many_overlaps"
+    assert detail["params"] == {"max": 10}
+    assert "10" in detail["message"]
+
+
+def test_exactly_the_limit_of_candidate_pairs_is_validated(monkeypatch):
+    monkeypatch.setattr(
+        "app.modules.polygons_validation.helpers.RequestLimits."
+        "MAX_OVERLAP_CANDIDATE_PAIRS",
+        15,
+    )
+    _, inconsistencies = _validate(*_stacked_farms(6))
+    assert len(_overlaps(inconsistencies)) == 15
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_overlaps_keep_their_order_and_values():
+    _, inconsistencies = _validate(
+        _farm("a", _box(0, 0, 2, 2)),
+        _farm("b", _box(1, 0, 3, 2)),
+        _farm("c", _box(1.5, 0, 3.5, 2)),
+    )
+    overlaps = _overlaps(inconsistencies)
+    assert [o["farmIds"] for o in overlaps] == [["a", "b"], ["a", "c"], ["b", "c"]]
+    assert [round(o["data"]["percentage"], 3) for o in overlaps] == [0.5, 0.25, 0.75]
+    assert [round(o["data"]["area"]) for o in overlaps] == [24618, 12309, 36927]
+
+
+def _hub_and_satellites():
+    boxes = [_box(0, 0, 4, 4)] + [_box(n / 10, 0, n / 10 + 1, 1) for n in range(5)]
+    return [
+        SimpleNamespace(id=f"f{n}", polygon=Polygon(box)) for n, box in enumerate(boxes)
+    ]
+
+
+def _is_one_of(geometry, farms):
+    return any(geometry is farm.polygon for farm in farms)
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_each_farm_is_measured_once_however_many_pairs_it_is_in():
+    farms = _hub_and_satellites()
+    real_area = GeometryCalculator.calculate_polygon_area
+    area_calls = []
+
+    def counting_area(polygon):
+        if _is_one_of(polygon, farms):
+            area_calls.append(polygon)
+        return real_area(polygon)
+
+    with patch.object(
+        GeometryCalculator, "calculate_polygon_area", side_effect=counting_area
+    ):
+        inconsistencies = get_overlap_inconsistencies(farms)
+
+    assert len(inconsistencies) == 15
+    assert len(area_calls) == 6
+
+
+def test_each_farm_is_checked_for_validity_once_however_many_pairs_it_is_in():
+    farms = _hub_and_satellites()
+    real_is_valid = BaseGeometry.is_valid
+    validity_calls = []
+
+    def counting_is_valid(self):
+        if _is_one_of(self, farms):
+            validity_calls.append(self)
+        return real_is_valid.fget(self)
+
+    with patch.object(BaseGeometry, "is_valid", property(counting_is_valid)):
+        overlaps = detect_overlaps([farm.polygon for farm in farms])
+
+    assert len(overlaps) == 15
+    assert len(validity_calls) == 6

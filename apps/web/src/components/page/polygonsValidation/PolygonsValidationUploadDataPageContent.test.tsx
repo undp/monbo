@@ -4,6 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
+import { ValidatePolygonsRequestError } from "@/utils/validationRefusal";
 import { DataContext, readFlowGeneration, type DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
@@ -371,6 +372,25 @@ describe("PolygonsValidationUploadDataPageContent", () => {
 
     expect(openSnackbar).toHaveBeenCalledWith({
       message: "No se pudieron procesar los datos de las parcelas",
+      type: "error",
+    });
+  });
+
+  it("says why when the validation is refused for too many overlaps", async () => {
+    vi.mocked(validatePolygons).mockRejectedValueOnce(
+      new ValidatePolygonsRequestError({
+        code: "too_many_overlaps",
+        message: "Too many overlaps",
+        params: { max: 5 },
+      }),
+    );
+    await renderPage();
+
+    await upload();
+
+    expect(openSnackbar).toHaveBeenCalledWith({
+      message:
+        "Hay demasiadas parcelas encimadas en un mismo lugar. Revisa si hay parcelas repetidas o si subiste el mismo archivo varias veces.",
       type: "error",
     });
   });

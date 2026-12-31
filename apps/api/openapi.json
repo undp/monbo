@@ -586,6 +586,7 @@
             "items": {
               "$ref": "#/components/schemas/FarmPolygonDetailData"
             },
+            "maxItems": 5000,
             "title": "Farms",
             "type": "array"
           },
@@ -593,6 +594,7 @@
             "items": {
               "type": "integer"
             },
+            "maxItems": 100,
             "title": "Maps",
             "type": "array"
           }
@@ -3362,7 +3364,11 @@
               "too_many_attributes",
               "unknown_attribute",
               "unknown_report",
-              "polygon_generation_error"
+              "polygon_generation_error",
+              "too_many_farms",
+              "area_over_limit",
+              "too_many_vertices",
+              "extent_over_limit"
             ],
             "title": "Code",
             "type": "string"
@@ -4386,6 +4392,55 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValidationRefusal": {
+        "description": "Why `/polygons_validation/validate` refused the farms. The web translates it\nby `code` (with `params`); `message` is the English fallback.",
+        "properties": {
+          "code": {
+            "const": "too_many_overlaps",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "ValidationRefusal",
+        "type": "object"
+      },
+      "ValidationRefusalResponse": {
+        "description": "Body of a refused validation: a coded refusal, or the reason as text.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationRefusalResponse",
+        "type": "object"
+      },
       "ValidationUsage": {
         "properties": {
           "errors": {
@@ -4466,7 +4521,7 @@
   },
   "info": {
     "title": "Monbo API",
-    "version": "2.1.2"
+    "version": "2.1.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6813,6 +6868,7 @@
                 "items": {
                   "$ref": "#/components/schemas/FarmToValidate"
                 },
+                "maxItems": 5000,
                 "title": "Body",
                 "type": "array"
               }
@@ -6830,6 +6886,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "422": {
             "content": {
