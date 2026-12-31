@@ -9,7 +9,7 @@ class AnalyzeBody(BaseModel):
     # The country of the layers: ids are numbered within each country. Required
     # with the per-country layout; optional with the flat one (global ids).
     country: CountryCode | None = None
-    maps: list[int]
+    maps: list[int] = Field(max_length=RequestLimits.MAX_LAYERS_PER_REQUEST)
     farms: list[FarmPolygonDetailData] = Field(
         max_length=RequestLimits.MAX_FARMS_PER_REQUEST
     )

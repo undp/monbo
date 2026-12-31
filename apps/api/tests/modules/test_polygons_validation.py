@@ -1162,3 +1162,47 @@ def test_validate_still_reports_a_huge_point_instead_of_refusing_it():
 
     assert len(_point_area_over_limit(inconsistencies)) == 1
     assert statuses == {"huge": "NOT_VALID"}
+
+
+# --- /validate: the overlap check is bounded ------------------------------------
+
+
+def _stacked_farms(count):
+    return [_farm(f"f{n}", _box(0, 0, 2, 2)) for n in range(count)]
+
+
+def test_too_many_candidate_pairs_are_refused(monkeypatch):
+    monkeypatch.setattr(
+        "app.modules.polygons_validation.helpers.RequestLimits."
+        "MAX_OVERLAP_CANDIDATE_PAIRS",
+        10,
+    )
+    response = client.post("/polygons_validation/validate", json=_stacked_farms(6))
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail["code"] == "too_many_overlaps"
+    assert detail["params"] == {"max": 10}
+    assert "10" in detail["message"]
+
+
+def test_exactly_the_limit_of_candidate_pairs_is_validated(monkeypatch):
+    monkeypatch.setattr(
+        "app.modules.polygons_validation.helpers.RequestLimits."
+        "MAX_OVERLAP_CANDIDATE_PAIRS",
+        15,
+    )
+    _, inconsistencies = _validate(*_stacked_farms(6))
+    assert len(_overlaps(inconsistencies)) == 15
+
+
+@pytest.mark.usefixtures("overlap_threshold_1")
+def test_overlaps_keep_their_order_and_values():
+    _, inconsistencies = _validate(
+        _farm("a", _box(0, 0, 2, 2)),
+        _farm("b", _box(1, 0, 3, 2)),
+        _farm("c", _box(1.5, 0, 3.5, 2)),
+    )
+    overlaps = _overlaps(inconsistencies)
+    assert [o["farmIds"] for o in overlaps] == [["a", "b"], ["a", "c"], ["b", "c"]]
+    assert [round(o["data"]["percentage"], 3) for o in overlaps] == [0.5, 0.25, 0.75]
+    assert [round(o["data"]["area"]) for o in overlaps] == [24618, 12309, 36927]

@@ -12,6 +12,7 @@ from app.utils.farms import FarmDetailsMismatchError, build_farm_geometry
 
 from .country import get_country_alerts
 from .helpers import (
+    TooManyOverlapsError,
     get_geometry_inconsistencies,
     get_overlap_inconsistencies,
     get_point_area_inconsistencies,
@@ -21,6 +22,8 @@ from .models import (
     FarmToValidate,
     FarmToValidateWithPolygon,
     PolygonInconsistenciesResponse,
+    ValidationRefusal,
+    ValidationRefusalResponse,
 )
 
 router = APIRouter()
@@ -50,6 +53,7 @@ def _point_radius(farm: FarmPolygonDetailData) -> float | None:
     "/validate",
     response_model=PolygonInconsistenciesResponse,
     name="Validate Polygons",
+    responses={400: {"model": ValidationRefusalResponse}},
 )
 def get_polygon_inconsistencies(
     request: Request,
@@ -132,7 +136,20 @@ def get_polygon_inconsistencies(
     results_lookup = {result["farmId"]: result for result in results}
 
     # Get inconsistencies
-    overlap_inconsistencies = get_overlap_inconsistencies(farms_polygons)
+    try:
+        overlap_inconsistencies = get_overlap_inconsistencies(farms_polygons)
+    except TooManyOverlapsError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=ValidationRefusal(
+                code="too_many_overlaps",
+                message=(
+                    f"Too many farms overlap or sit close together: the check "
+                    f"compares at most {exc.limit} pairs of farms"
+                ),
+                params={"max": exc.limit},
+            ).model_dump(),
+        ) from exc
     geometry_inconsistencies = get_geometry_inconsistencies(farms_polygons)
     point_area_inconsistencies = get_point_area_inconsistencies(farms_polygons)
 

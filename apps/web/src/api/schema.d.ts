@@ -2554,6 +2554,32 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * ValidationRefusal
+         * @description Why `/polygons_validation/validate` refused the farms. The web translates it
+         *     by `code` (with `params`); `message` is the English fallback.
+         */
+        ValidationRefusal: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "too_many_overlaps";
+            /** Message */
+            message: string;
+            /** Params */
+            params: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * ValidationRefusalResponse
+         * @description Body of a refused validation: a coded refusal, or the reason as text.
+         */
+        ValidationRefusalResponse: {
+            /** Detail */
+            detail: components["schemas"]["ValidationRefusal"] | string;
+        };
         /** ValidationUsage */
         ValidationUsage: {
             errors: components["schemas"]["ErrorCounts"];
@@ -4057,6 +4083,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolygonInconsistenciesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationRefusalResponse"];
                 };
             };
             /** @description Validation Error */

@@ -594,6 +594,7 @@
             "items": {
               "type": "integer"
             },
+            "maxItems": 100,
             "title": "Maps",
             "type": "array"
           }
@@ -4391,6 +4392,55 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValidationRefusal": {
+        "description": "Why `/polygons_validation/validate` refused the farms. The web translates it\nby `code` (with `params`); `message` is the English fallback.",
+        "properties": {
+          "code": {
+            "const": "too_many_overlaps",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "params"
+        ],
+        "title": "ValidationRefusal",
+        "type": "object"
+      },
+      "ValidationRefusalResponse": {
+        "description": "Body of a refused validation: a coded refusal, or the reason as text.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationRefusal"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationRefusalResponse",
+        "type": "object"
+      },
       "ValidationUsage": {
         "properties": {
           "errors": {
@@ -6836,6 +6886,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationRefusalResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "422": {
             "content": {
