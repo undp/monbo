@@ -150,7 +150,7 @@ jobs:
   # The unit tests are the slowest part of the workflow, so each of three runners takes a
   # third of the files.
   web-tests:
-    name: Web tests (${{ matrix.shard }}/3)
+    name: Web tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     # Same rules as the api job (fail-open, drafts skipped).
     if: >-
@@ -193,7 +193,7 @@ jobs:
 
       # Vitest unit tests (apps/web/README.md, Testing)
       - name: Test
-        run: pnpm test --shard=${{ matrix.shard }}/3
+        run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           # Production's API URL, which the sample reports link (sampleReports.test.ts)
           SAMPLE_REPORTS_API_URL: ${{ vars.SAMPLE_REPORTS_API_URL }}
