@@ -1722,9 +1722,9 @@ geometries come from that KML. In another country, module 1 shows their country 
   and Shapefile to `public/` (it is out of step with the template today, so don't run
   it until undp/monbo#276 is fixed); the web's `utils/uploadExamples.test.ts` and the API's
   `tests/modules/farms/test_upload_examples.py` upload every example, and CI runs
-  both jobs when the fixtures change. `utils/publicFiles.test.ts` fails if
-  `public/files/examples/` serves an `.xlsx` or `.geojson` again, so an old URL can't
-  hand out an example made for the default fields.
+  both jobs when the fixtures change. `public/files/examples/` must
+  not serve an `.xlsx` or `.geojson` again: an old URL would hand out an example made
+  for the default fields.
 
 ### In the manual farm form
 

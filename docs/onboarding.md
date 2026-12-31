@@ -308,7 +308,7 @@ A component that sets no style of its own already has Monbo's look, because the 
 
 **What the theme gives:**
 
-- `primary` is the blue `#0d64a0`, `text.primary` the ink `#0b2545` and `text.secondary` the muted `#546a80`. Each has at least 4.5:1 contrast on the app's light backgrounds (`config/theme.test.tsx`, which also fails on the old `#03689E` and `#3A3541` outside the PDF).
+- `primary` is the blue `#0d64a0`, `text.primary` the ink `#0b2545` and `text.secondary` the muted `#546a80`. Each has at least 4.5:1 contrast on the app's light backgrounds (`config/theme.test.tsx`).
 - Every outlined field has a white background, 10 px corners, a border that turns blue on focus, and red for an error, also while focused. A box drawn by hand to match a field uses `MONBO_COLORS.fieldLine` and `FIELD_RADIUS` (from `theme.ts`), as the considerations' preview in `LayerForm.tsx` does.
 - A disabled button, filled or outlined, has muted text on the hairline color (`line`).
 

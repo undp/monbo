@@ -29,4 +29,20 @@ describe("localized navigation", () => {
     );
     expect(offenders).toEqual([]);
   });
+
+  it("flags a literal path and not a localized one", () => {
+    const source = [
+      'router.push("/x");',
+      "router.replace(`/${locale}/x`);",
+      'router.push(localizedPath("/x", l));',
+      "router.push(`${pathname}?${q}`);",
+      "router.push(\n  '/y'\n);",
+    ].join("\n");
+
+    expect(bareNavigations("hooks/useX.ts", source)).toEqual([
+      "hooks/useX.ts:1",
+      "hooks/useX.ts:2",
+      "hooks/useX.ts:5",
+    ]);
+  });
 });

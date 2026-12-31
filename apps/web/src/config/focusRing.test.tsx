@@ -253,6 +253,28 @@ describe("no component draws its own outline", () => {
     expect(own).toEqual(["components/page/admin/CategoryForm.tsx"]);
   });
 
+  it("tells an outline written by hand from one that isn't", () => {
+    for (const written of [
+      'outline: "2px solid red"',
+      "outline: `1px solid ${color}`",
+      'outline: selected ? "2px solid" : "none"',
+      'outline: focused ? "none" : "1px solid"',
+      "outline: hidden ? 0 : 1",
+      'outline: selected\n  ? "2px solid"\n  : "none"',
+    ]) {
+      expect(LITERAL_OUTLINE.test(written) || TERNARY_OUTLINE.test(written), written).toBe(true);
+    }
+    for (const fine of [
+      "outlineOffset: 2",
+      "...FOCUS_RING",
+      '"&.Mui-focusVisible": FOCUS_RING',
+      "const outline = useOutline();",
+      "outline: styles?.outline",
+    ]) {
+      expect(LITERAL_OUTLINE.test(fine) || TERNARY_OUTLINE.test(fine), fine).toBe(false);
+    }
+  });
+
   it("removes an outline only on the start page's stretched step button", () => {
     const removed = withSource()
       .filter(({ source }) => /\boutline:\s*(?:["'`](?:none|0)["'`]|0\b)/.test(source))

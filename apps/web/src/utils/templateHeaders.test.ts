@@ -55,6 +55,10 @@ describe("templateHeaders", () => {
     expect(heavyImports(resolve(__dirname, "report/farmFields.ts"))).toEqual([]);
   });
 
+  it("detects a heavy import in a module graph", () => {
+    expect(heavyImports(resolve(__dirname, "excel.ts")).length).toBeGreaterThan(0);
+  });
+
   it("maps the coordinates header of the current template", () => {
     expect(getHeaderKey("Coordenadas parcela")).toBe("farmCoordinates");
     expect(getHeaderKey("COORDENADAS  PARCELA ")).toBe("farmCoordinates");
