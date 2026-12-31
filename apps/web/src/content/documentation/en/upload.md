@@ -50,7 +50,7 @@ The Excel template's headers and the EUDR GeoJSON names (`ProducerName`, `Area`,
 
 **Coordinate systems.** A geo file in another system (UTM, for example) is converted to WGS84 when it is read. A GeoJSON, KML or KMZ with no declared system is read as WGS84. A Shapefile **without its `.prj` file is rejected**, because without it there is no way to know where its coordinates are. Heights (Z) are dropped.
 
-**Limits.** A geo file can weigh up to 20 MB, and a `.zip` or `.kmz` can take up to 200 MB uncompressed. A `.zip` can hold several Shapefiles, for example one of polygons and one of points.
+**Limits.** A geo file can weigh up to 20 MB, and a `.zip` or `.kmz` can take up to 200 MB uncompressed. A `.zip` can hold several Shapefiles, for example one of polygons and one of points. Each upload takes up to 5,000 farms, and each farm up to 10,000 ha, 50,000 vertices and 50 km from side to side. A larger farm is refused, and the notice says which one.
 :::
 
 [Technical detail of the upload](https://github.com/undp/monbo/blob/dev/docs/architecture.md#how-farms-come-in)

@@ -50,7 +50,7 @@ También se aceptan los encabezados de la plantilla Excel y los nombres del GeoJ
 
 **Sistemas de coordenadas.** Un archivo geográfico en otro sistema (por ejemplo, UTM) se convierte a WGS84 al leerlo. Un GeoJSON, KML o KMZ sin sistema declarado se lee como WGS84. Un Shapefile **sin su archivo `.prj` se rechaza**, porque sin él no se sabe dónde están sus coordenadas. Las alturas (Z) se descartan.
 
-**Límites.** Un archivo geográfico puede pesar hasta 20 MB, y un `.zip` o `.kmz` puede ocupar hasta 200 MB descomprimido. Un `.zip` puede traer varios Shapefiles, por ejemplo uno de polígonos y otro de puntos.
+**Límites.** Un archivo geográfico puede pesar hasta 20 MB, y un `.zip` o `.kmz` puede ocupar hasta 200 MB descomprimido. Un `.zip` puede traer varios Shapefiles, por ejemplo uno de polígonos y otro de puntos. Cada carga admite hasta 5.000 parcelas, y cada parcela hasta 10.000 ha, 50.000 vértices y 50 km de lado a lado. Una parcela más grande se rechaza y el aviso dice cuál.
 :::
 
 [Detalle técnico de la carga (en inglés)](https://github.com/undp/monbo/blob/dev/docs/architecture.md#how-farms-come-in)
