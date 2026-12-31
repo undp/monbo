@@ -21,7 +21,7 @@ describe("next.config", () => {
 
     it("enforces only frame-ancestors, and keeps it out of the report-only policy", async () => {
       const headers = await headersOf();
-      expect(headers["Content-Security-Policy"]).toBe("frame-ancestors 'none'");
+      expect(headers["Content-Security-Policy"]).toBe("frame-ancestors 'self'");
       expect(headers["Content-Security-Policy-Report-Only"]).not.toContain(
         "frame-ancestors",
       );

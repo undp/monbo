@@ -393,7 +393,17 @@ def test_only_the_gtiff_driver_parses_uploads(tmp_path, monkeypatch):
 def test_a_raster_above_the_pixel_cap_is_refused(
     layers, staging, client, admin_headers, tmp_path, monkeypatch
 ):
+    from app.modules.layers import processing
+
     monkeypatch.setattr(RasterLimits, "MAX_PIXELS", 64 * 64 - 1)
+    scanned = []
+    real_windows = processing._windows
+
+    def spy(width, height):
+        scanned.append((width, height))
+        return real_windows(width, height)
+
+    monkeypatch.setattr(processing, "_windows", spy)
 
     job = job_for(
         client,
@@ -404,6 +414,8 @@ def test_a_raster_above_the_pixel_cap_is_refused(
     assert job["status"] == "failed"
     assert job["error"]["code"] == "too_many_pixels"
     assert job["error"]["params"] == {"width": 64, "height": 64, "maxPixels": 4095}
+    # The cap is checked before any pixel is read.
+    assert scanned == []
     assert entry(layers, 6)["raster_filename"] is None
     assert entry(layers, 6)["version"] == 0
     assert_no_staging_left(layers, staging)

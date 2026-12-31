@@ -617,7 +617,7 @@
       "not_geotiff": "The file is not a readable GeoTIFF.",
       "band_count": "The raster must have exactly one band (it has {{bands}}).",
       "not_integer": "The raster must have integer values (it has {{dtype}}). Use 0 outside the layer and 1 inside it.",
-      "too_many_pixels": "The raster has {{width, number(useGrouping: always)}} × {{height, number(useGrouping: always)}} pixels, more than the maximum of {{maxPixels, number(useGrouping: always)}}. Crop it to the layer's area or split it.",
+      "too_many_pixels": "The raster has {{width, number(useGrouping: always)}} × {{height, number(useGrouping: always)}} pixels, more than the maximum of {{maxPixels, number(useGrouping: always)}}. Crop it to the layer's area.",
       "no_crs": "The raster must have a coordinate reference system.",
       "nodata_is_positive": "Nodata cannot be 1, because 1 marks the pixels inside the layer. Use a different nodata value.",
       "resolution_unavailable": "The raster's pixel size could not be determined from its reference system and grid.",
