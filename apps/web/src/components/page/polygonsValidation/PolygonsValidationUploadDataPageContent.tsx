@@ -30,6 +30,7 @@ import {
   reconcileManualValidations,
 } from "@/utils/validationResults";
 import { parseFailureNotice } from "@/utils/parseFailureNotice";
+import { validationRefusalMessage } from "@/utils/validationRefusal";
 
 export function PolygonsValidationUploadDataPageContent() {
   const [loading, setLoading] = useState<boolean>(false);
@@ -133,7 +134,7 @@ export function PolygonsValidationUploadDataPageContent() {
       } catch (error) {
         console.error(error);
         openSnackbar({
-          message: t("common:snackbarAlerts:performingAnalysisError"),
+          message: validationRefusalMessage(error, t),
           type: "error",
         });
         setLoading(false);

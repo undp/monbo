@@ -1,6 +1,10 @@
 import { POLYGON_VALIDATION_URL } from "@/config/env";
 import { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
 import { FarmData } from "@/interfaces/Farm";
+import {
+  ValidatePolygonsRequestError,
+  isValidationRefusal,
+} from "@/utils/validationRefusal";
 import { usageHeaders, type UsageModule } from "@/utils/usageSession";
 import type { components } from "./schema";
 
@@ -26,6 +30,11 @@ export const validatePolygons = async (
   });
 
   if (!response.ok) {
+    const detail = await response
+      .json()
+      .then((json) => json?.detail)
+      .catch(() => null);
+    if (isValidationRefusal(detail)) throw new ValidatePolygonsRequestError(detail);
     throw new Error("Error validating polygons");
   }
 

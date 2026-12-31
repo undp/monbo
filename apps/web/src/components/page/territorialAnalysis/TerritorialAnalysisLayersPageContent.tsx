@@ -40,6 +40,7 @@ import { AnalysisScopeStats } from "./AnalysisScopeStats";
 import { groupLayersByCategory } from "@/utils/layerResults";
 import { analysisExclusions } from "@/utils/analysisExclusions";
 import { newAnalysisRun } from "@/utils/analysisRun";
+import { validationRefusalMessage } from "@/utils/validationRefusal";
 import { ActionModal } from "@/components/reusable/Modals/ActionModal";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 
@@ -343,10 +344,10 @@ export function TerritorialAnalysisLayersPageContent() {
             : t("common:snackbarAlerts:dataAnalyzedSuccessfully"),
           type: "success",
         });
-      } catch {
+      } catch (error) {
         if (!isCurrent()) return settleStale();
         openSnackbar({
-          message: t("common:snackbarAlerts:performingAnalysisError"),
+          message: validationRefusalMessage(error, t),
           type: "error",
         });
         setLoading(false);
