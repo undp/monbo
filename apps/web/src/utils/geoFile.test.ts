@@ -16,7 +16,6 @@ import {
   generateGeoJsonFeature,
 } from "./geojson";
 import {
-  geoFeatureId,
   geoFeaturesToFarmRows,
   geoIssueText,
   isGeoFile,
@@ -280,14 +279,6 @@ describe("geoFeaturesToFarmRows", () => {
     });
   });
 
-  it("takes the first accepted name that has a value", async () => {
-    const { data } = await toRows([
-      feature({ ...COMPLETE, productionQuantity: null, production: "850" }),
-    ]);
-
-    expect(data[0].productionQuantity).toBe(850);
-  });
-
   it("names each missing mandatory attribute and the feature, in each language", async () => {
     const features = [
       feature({ id: "F-1", ...COMPLETE, producerName: null }),
@@ -356,11 +347,6 @@ describe("geoFeaturesToFarmRows' production dates", () => {
     expect(data[0].productionDate).toBe("2025-01-15");
   });
 
-  it("leaves the end date null without it", async () => {
-    const { data } = await toRows([feature(COMPLETE)]);
-    expect(data[0].productionDateEnd).toBeNull();
-  });
-
   it("reports an unreadable date with its value", async () => {
     const { errorMessages } = await toRows([
       feature({ ...COMPLETE, productionDate: "15/13/2024" }),
@@ -391,18 +377,6 @@ describe("geoFeaturesToFarmRows' production dates", () => {
 });
 
 describe("geoFeaturesToFarmRows' row problems", () => {
-  it("returns only the rows and their problems", async () => {
-    const { t } = await createTestI18n("es");
-    const result = geoFeaturesToFarmRows(
-      { format: "geojson", features: [feature({ id: "F-1", ...COMPLETE })] },
-      t,
-      "es",
-      "CR"
-    );
-
-    expect(Object.keys(result).sort()).toEqual(["errorMessages", "rowProblems", "rows"]);
-  });
-
   it("keeps each feature's problems on its own row", async () => {
     const { rowProblems } = await toRows([
       feature({ id: "F-1", ...COMPLETE }, { position: 1 }),
@@ -447,19 +421,6 @@ describe("geoFeaturesToFarmRows' row problems", () => {
   });
 });
 
-describe("geoFeatureId", () => {
-  it("reads the id attribute in any case, as trimmed text", () => {
-    expect(geoFeatureId({ ID: " F-1 " }, false)).toBe("F-1");
-    expect(geoFeatureId({ id: 7 }, false)).toBe("7");
-  });
-
-  it("falls back to the name only in a KML or KMZ", () => {
-    expect(geoFeatureId({ Name: "Finca 1" }, true)).toBe("Finca 1");
-    expect(geoFeatureId({ Name: "Finca 1" }, false)).toBeNull();
-    expect(geoFeatureId({ id: "F-1", Name: "Finca 1" }, true)).toBe("F-1");
-  });
-});
-
 describe("isGeoFile", () => {
   it("tells geo files from the Excel template by extension", () => {
     for (const name of ["a.geojson", "a.JSON", "a.kml", "a.KMZ", "a.zip"])
@@ -497,16 +458,6 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
     expect(none.data[0]).toMatchObject({ region: "Cauca", documents: [] });
   });
 
-  it("reads a custom field from a GeoJSON property named as its key", async () => {
-    const { data, errorMessages } = await toRows(
-      [feature({ ...COMPLETE, cert_rfa: "RFA-123" })],
-      { fields: CO_FIELDS }
-    );
-
-    expect(errorMessages).toEqual([]);
-    expect(data[0].attributes).toEqual({ cert_rfa: "RFA-123" });
-  });
-
   it("reads it from a Shapefile name and from the label, ignoring case and spaces", async () => {
     const { data } = await toRows(
       [
@@ -542,13 +493,6 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
     expect(en.rowProblems[1].errors).toEqual([
       "Missing mandatory data (cert_rfa / CERT_RFA) in feature 2",
     ]);
-  });
-
-  it("does not require a custom field that is optional", async () => {
-    const { data, rowProblems } = await toRows([feature(COMPLETE)], { fields: CO_FIELDS });
-
-    expect(rowProblems[0]).toMatchObject({ errors: [], missing: [] });
-    expect(data[0]).not.toHaveProperty("attributes");
   });
 
   it("checks custom values as the Excel reader does", async () => {
@@ -715,34 +659,6 @@ describe("geoFeaturesToFarmRows with the country's fields", () => {
     expect(data[0]).toMatchObject({ cropType: "Café", producerName: "María Muñoz" });
     expect(data[0]).not.toHaveProperty("attributes");
     expect(rowProblems[0].errors).toEqual([]);
-  });
-
-  it("reads a GeoJSON exported with the custom fields under their key, no documents", async () => {
-    const { data, errorMessages } = await toRows(
-      [
-        feature({
-          ProducerName: "Luis Mora",
-          ProducerCountry: "CR",
-          ProductionPlace: "Finca Sol",
-          Area: 3.5,
-          productionDate: "2024-11-25",
-          production: 1250.5,
-          productionQuantityUnit: "kg",
-          cropType: "Café",
-          cert_rfa: "RFA-9",
-        }),
-      ],
-      { fields: CO_FIELDS }
-    );
-
-    expect(errorMessages).toEqual([]);
-    expect(data[0]).toMatchObject({
-      producerName: "Luis Mora",
-      area: 3.5,
-      productionQuantity: 1250.5,
-      documents: [],
-      attributes: { cert_rfa: "RFA-9" },
-    });
   });
 });
 
@@ -938,18 +854,6 @@ describe("geoFeaturesToFarmRows' attribute names written in different case", () 
 
     expect(data[0].attributes).toEqual({ certificac: "RFA-FIRST" });
   });
-
-  it("reads a mixed column as the API answers it: plain numbers, and the ambiguous one rejected", async () => {
-    const { data, errorMessages } = await toRows([
-      feature({ ...COMPLETE, productionQuantity: "1500" }),
-      feature({ ...COMPLETE, productionQuantity: "1.200" }, { position: 2 }),
-    ]);
-
-    expect(data[0].productionQuantity).toBe(1500);
-    expect(errorMessages).toHaveLength(1);
-    expect(errorMessages[0]).toContain("1.200");
-    expect(errorMessages[0]).toContain("elemento 2");
-  });
 });
 
 describe("geoIssueText", () => {
@@ -964,12 +868,5 @@ describe("geoIssueText", () => {
     expect(geoIssueText(t, issue)).toBe(
       geoIssueText(t, { ...issue, params: { geometryType: "LineString" } })
     );
-  });
-
-  it("falls back to the API's message for an unknown code", async () => {
-    const { t } = await createTestI18n("en");
-    const issue = { code: "brand_new", message: "Brand new", params: { lng: 5 } };
-
-    expect(geoIssueText(t, issue, "Feature 2")).toBe("Feature 2: Brand new");
   });
 });

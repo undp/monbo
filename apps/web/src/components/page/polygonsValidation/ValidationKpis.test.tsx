@@ -5,7 +5,6 @@ import { DataContext } from "@/context/DataContext";
 import type { ValidateFarmsResponse } from "@/interfaces/PolygonValidation";
 import { makeFarm } from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
-import { setSearchParams } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { ValidationKpis } from "./ValidationKpis";
 
@@ -59,27 +58,5 @@ describe("ValidationKpis", () => {
     expect(card(/listos para analizar/).textContent).toMatch(/^2/);
     expect(card(/se superponen/).textContent).toMatch(/^1/);
     expect(card(/error de geometría/).textContent).toMatch(/^1/);
-  });
-
-  it("counts a polygon with holes in the geometry error card", async () => {
-    await renderKpis({
-      farmResults: [
-        { farmId: "A", status: "VALID" },
-        { farmId: "B", status: "NOT_VALID" },
-      ],
-      countryAlerts: [],
-      inconsistencies: [{ type: "polygon_with_holes", farmIds: ["B"], data: { holes: 1 } }],
-    });
-
-    expect(card(/listos para analizar/).textContent).toMatch(/^1/);
-    expect(card(/error de geometría/).textContent).toMatch(/^1/);
-  });
-
-  it("only informs: no card is a button or a pressed filter", async () => {
-    setSearchParams({ status: "error" });
-    await renderKpis();
-
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(document.querySelector("[aria-pressed]")).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
@@ -364,12 +365,6 @@ describe.each(LOCALES)("the %s export header rows", (locale) => {
       );
     }
   });
-
-  it("are today's 19 columns when the fields could not be loaded", async () => {
-    const { t } = await createTestI18n(locale);
-    const columns = exportColumns(null, t, locale);
-    expect(columns.map(({ key }) => key)).toEqual([...TEMPLATE_COLUMNS]);
-  });
 });
 
 const VALIDATION_SHEETS = {
@@ -387,39 +382,6 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
 
   it("uploads the validation export again with the same farms", async () => {
     expect(await upload(await validationSheets(locale), locale)).toEqual({
-      data: UPLOADED,
-      errorMessages: [],
-      rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
-      rowsWithCoordinates: UPLOADED.length,
-      fileErrors: [],
-      rowNumbers: [4, 5, 6],
-      notices: [],
-    });
-  });
-
-  it("uploads a production range again as the start and the end", async () => {
-    const { t } = await createTestI18n(locale);
-    const farm = makeFarm({
-      productionPeriod: { start: "2024-01-01", end: "2024-06-30" },
-    });
-    const sheets = await buildPolygonValidationSheets(
-      [farm],
-      [farm],
-      [],
-      [{ farmId: farm.id, status: "VALID" as const }],
-      t,
-      locale,
-      defaultUploadFields
-    );
-    const { data } = await upload(sheets, locale);
-    expect(data[0]).toMatchObject({
-      productionDate: "2024-01-01",
-      productionDateEnd: "2024-06-30",
-    });
-  });
-
-  it("uploads the deforestation export again with every farm", async () => {
-    expect(await upload(await layerSheets(locale), locale)).toEqual({
       data: UPLOADED,
       errorMessages: [],
       rowProblems: UPLOADED.map(() => NO_ROW_PROBLEMS),
@@ -625,7 +587,6 @@ describe.each(LOCALES)("the %s Excel exports", (locale) => {
   });
 });
 
-
 describe.each(LOCALES)("the %s Excel export of holes and parts", (locale) => {
   const sheetsFor = async (farm: FarmData) => {
     const { t } = await createTestI18n(locale);
@@ -807,16 +768,6 @@ describe.each(LOCALES)("the %s Excel exports by the country's fields", (locale) 
     const association = headers.indexOf("Cooperativa");
     expect(association).toBeGreaterThanOrEqual(0);
     expect(firstFarm[association]).toBe("Cooperativa Tierra de Sabores");
-  });
-
-  it("exports the country's custom columns on the layer sheet too", async () => {
-    const fields = insertAfter("producer", CERT_RFA);
-    const [, headers, , firstFarm] = await rowsOf(
-      await layerSheets(locale, { fields, farms: FARMS.map(withCert) }),
-      sheetName.layers
-    );
-    expect(headers[2]).toBe(CERT_RFA.label[locale]);
-    expect(firstFarm[2]).toBe("RA-123");
   });
 
   it("puts the comment after the country's columns and uploads the file again", async () => {

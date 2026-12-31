@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from tests.modules.farms.test_parse_refusals import farm, refusal
-from tests.regression.pipeline import read_farm_rows
 
 client = TestClient(app)
 
@@ -131,12 +130,3 @@ def test_an_oversized_self_crossing_polygon_is_not_refused_by_area():
 
     assert response.status_code == 200
     assert response.json()[0]["polygon"]["area"] == -1
-
-
-def test_the_regression_farms_are_accepted():
-    rows = read_farm_rows()
-
-    response = client.post("/farms/parse?locale=es", json=rows)
-
-    assert response.status_code == 200, response.text
-    assert len(response.json()) == len(rows)

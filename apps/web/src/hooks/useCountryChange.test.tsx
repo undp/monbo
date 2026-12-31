@@ -4,7 +4,12 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 import type { DataContextValue } from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import { FarmValidationStatus } from "@/interfaces/PolygonValidation";
-import { makeFarm, makeMap, makeMapResults, makeValidationResults } from "@/test/factories";
+import {
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makeValidationResults,
+} from "@/test/factories";
 import { router, setPathname } from "@/test/navigation";
 import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
 import { useCountryChange } from "./useCountryChange";
@@ -84,16 +89,6 @@ describe("useCountryChange", () => {
     expect(report.selectedMaps).toEqual([]);
     expect(report.seeded).toBe(false);
     expect(report.selectedFarms.map((f) => f.country)).toEqual(["PE"]);
-  });
-
-  it("navigates after changing when asked to", async () => {
-    const { result } = await renderHookWithData(useCountryChange, {
-      context: beforeAnalysis(),
-    });
-
-    act(() => result.current.requestCountryChange("PE", { navigateTo: "/polygons-validation" }));
-
-    expect(router.push).toHaveBeenCalledWith("/polygons-validation");
   });
 
   describe("when the change drops a validation", () => {

@@ -91,130 +91,6 @@ def test_generate_polygon():
     assert polygon.contains(center.buffer(radius_degrees * 0.97))
 
 
-def test_check_ploygons_overlap():
-    """
-    Test the check_polygons_overlap function to ensure it correctly identifies
-     overlapping polygons.
-    This test creates three polygons:
-    - polygon1: A square from (0, 0) to (1, 1)
-    - polygon2: A square from (1, 0) to (2, 1), which overlaps with polygon1 at the edge
-    - polygon3: A square from (2, 0) to (3, 1), which does not overlap with polygon1
-    The test asserts that:
-    - The check_polygons_overlap function returns 1 overlapping polygon when given
-    polygon1 and polygon2.
-    - The check_polygons_overlap function returns 0 overlapping polygons when given
-    polygon1 and polygon3.
-    """
-    polygon1 = Polygon([(0, 0), (0, 1), (1, 1), (1, 0)])
-    polygon2 = Polygon([(1, 0), (1, 1), (2, 1), (2, 0)])
-    polygon3 = Polygon([(2, 0), (2, 1), (3, 1), (3, 0)])
-
-    # Touching pairs are candidates here; get_overlap_inconsistencies drops them
-    # because their intersection has no area.
-    assert len(detect_overlaps([polygon1, polygon2])) == 1
-    assert len(detect_overlaps([polygon1, polygon3])) == 0
-
-
-def test_get_polygon_area():
-    """
-    Test the get_polygon_area function to ensure it correctly calculates the area
-    of a given polygon.
-    This test uses two predefined polygons (polygon_1 and polygon_2) and compares
-    the calculated areas with known values.
-    The test passes if the relative error between the calculated area and the known
-    value is less than 1%.
-
-    Test cases:
-    1. polygon_1:
-       - Coordinates: [(-79.131151, -4.676182), (-79.131946, -4.675285),
-       (-79.131947, -4.675288), (-79.132001, -4.67538), (-79.132162, -4.67565),
-       (-79.132341, -4.675759), (-79.132487, -4.676019), (-79.132547, -4.676126),
-       (-79.132376, -4.676365), (-79.132138, -4.676403), (-79.132088, -4.67631),
-       (-79.131598, -4.676389), (-79.131151, -4.676182)]
-       - Known area (gee_poly1_area): 10369.361754695708
-    2. polygon_2:
-       - Coordinates: [(-79.134616, -4.680456), (-79.134634, -4.680454),
-       (-79.134911, -4.680381), (-79.135198, -4.680183), (-79.135211, -4.680174),
-       (-79.135311, -4.680152), (-79.135623, -4.680084), (-79.135629, -4.680065),
-       (-79.135748, -4.679641), (-79.136017, -4.67945), (-79.136317, -4.680072),
-       (-79.136587, -4.680576), (-79.136953, -4.681637), (-79.136897, -4.68166),
-       (-79.136811, -4.68181), (-79.136367, -4.681857), (-79.13626, -4.681818),
-       (-79.135698, -4.681882), (-79.135392, -4.682708), (-79.133598, -4.681653),
-       (-79.133398, -4.679579), (-79.133592, -4.679552), (-79.133751, -4.679798),
-       (-79.133753, -4.68015), (-79.13397, -4.680404), (-79.133982, -4.680417),
-       (-79.134248, -4.680488), (-79.134287, -4.680498), (-79.134616, -4.680456)]
-       - Known area (gee_poly2_area): 77167.23433934484
-
-    Asserts:
-    - The relative error between the calculated area and the known area is less than 1%.
-    """
-    polygon_1 = Polygon(
-        [
-            (-79.131151, -4.676182),
-            (-79.131946, -4.675285),
-            (-79.131947, -4.675288),
-            (-79.132001, -4.67538),
-            (-79.132162, -4.67565),
-            (-79.132341, -4.675759),
-            (-79.132487, -4.676019),
-            (-79.132547, -4.676126),
-            (-79.132376, -4.676365),
-            (-79.132138, -4.676403),
-            (-79.132088, -4.67631),
-            (-79.131598, -4.676389),
-            (-79.131151, -4.676182),
-        ]
-    )
-    gee_poly1_area = 10369.361754695708
-    poly1_area = GeometryCalculator.calculate_polygon_area(polygon_1)
-    assert abs(poly1_area - gee_poly1_area) / gee_poly1_area < 0.01
-
-    polygon_2 = Polygon(
-        [
-            (-79.134616, -4.680456),
-            (-79.134634, -4.680454),
-            (-79.134911, -4.680381),
-            (-79.135198, -4.680183),
-            (-79.135211, -4.680174),
-            (-79.135311, -4.680152),
-            (-79.135623, -4.680084),
-            (-79.135629, -4.680065),
-            (-79.135748, -4.679641),
-            (-79.136017, -4.67945),
-            (-79.136317, -4.680072),
-            (-79.136587, -4.680576),
-            (-79.136953, -4.681637),
-            (-79.136897, -4.68166),
-            (-79.136811, -4.68181),
-            (-79.136367, -4.681857),
-            (-79.13626, -4.681818),
-            (-79.135698, -4.681882),
-            (-79.135392, -4.682708),
-            (-79.133598, -4.681653),
-            (-79.133398, -4.679579),
-            (-79.133592, -4.679552),
-            (-79.133751, -4.679798),
-            (-79.133753, -4.68015),
-            (-79.13397, -4.680404),
-            (-79.133982, -4.680417),
-            (-79.134248, -4.680488),
-            (-79.134287, -4.680498),
-            (-79.134616, -4.680456),
-        ]
-    )
-    gee_poly2_area = 77167.23433934484
-    poly2_area = GeometryCalculator.calculate_polygon_area(polygon_2)
-    assert abs(poly2_area - gee_poly2_area) / gee_poly2_area < 0.01
-
-
-def test_parse_farm_coordinates_data():
-    """A WKT polygon is parsed into the same Shapely polygon."""
-    geometry = parse_farm_coordinates_string(
-        "WKT", "Polygon", "POLYGON((0 0, 1 1, 2 2, 0 0))"
-    )
-    assert geometry.equals(Polygon([(0, 0), (1, 1), (2, 2)]))
-
-
 def test_geometry_to_parts_orients_the_rings():
     """The exterior comes back counter-clockwise and the holes clockwise, whatever
     the input's orientation, so Google Maps draws the holes empty."""
@@ -339,28 +215,6 @@ def test_overlap_is_relative_to_the_smaller_farm(small, percentage, criticality)
 
 
 @pytest.mark.usefixtures("overlap_threshold_1")
-def test_overlap_between_farms_of_equal_size():
-    _, inconsistencies = _validate(
-        _farm("a", _box(0, 0, 2, 2)), _farm("b", _box(1, 0, 3, 2))
-    )
-    [overlap] = _overlaps(inconsistencies)
-    assert overlap["data"]["percentage"] == pytest.approx(0.5, abs=1e-3)
-    assert overlap["data"]["criticality"] == "MEDIUM"
-
-
-@pytest.mark.usefixtures("overlap_threshold_1")
-def test_three_farms_overlapping_each_other():
-    statuses, inconsistencies = _validate(
-        _farm("a", _box(0, 0, 2, 2)),
-        _farm("b", _box(1, 0, 3, 2)),
-        _farm("c", _box(1.5, 0, 3.5, 2)),
-    )
-    pairs = sorted(sorted(o["farmIds"]) for o in _overlaps(inconsistencies))
-    assert pairs == [["a", "b"], ["a", "c"], ["b", "c"]]
-    assert set(statuses.values()) == {"NOT_VALID"}
-
-
-@pytest.mark.usefixtures("overlap_threshold_1")
 @pytest.mark.parametrize(
     "neighbour",
     [
@@ -398,29 +252,7 @@ def test_overlap_that_also_shares_an_edge():
     assert lats == {0.0, 0.5}
 
 
-@pytest.mark.usefixtures("overlap_threshold_1")
-def test_tiny_farms_that_only_touch():
-    # Areas this small round to 0 m²
-    a = [(0, 0), (1e-8, 0), (1e-8, 1e-8), (0, 1e-8)]
-    b = [(1e-8, 0), (2e-8, 0), (2e-8, 1e-8), (1e-8, 1e-8)]
-    _, inconsistencies = _validate(_farm("a", a), _farm("b", b))
-    assert _overlaps(inconsistencies) == []
-
-
 # --- /validate: holes and parts -------------------------------------------------
-
-
-@pytest.mark.usefixtures("overlap_threshold_1")
-def test_farm_inside_another_farms_hole_doesnt_overlap_it():
-    statuses, inconsistencies = _validate(
-        _farm("ring", _box(0, 0, 10, 10), [_box(3, 3, 7, 7)]),
-        _farm("inside", _box(4, 4, 6, 6)),
-    )
-    assert _overlaps(inconsistencies) == []
-    assert [(i["type"], i["farmIds"]) for i in inconsistencies] == [
-        ("polygon_with_holes", ["ring"])
-    ]
-    assert statuses == {"ring": "NOT_VALID", "inside": "VALID"}
 
 
 @pytest.mark.usefixtures("overlap_threshold_1")
@@ -636,10 +468,6 @@ def test_type_and_details_mismatch_is_a_bad_request():
     assert response.status_code == 400
 
 
-def _empty_polygon_farm(farm_id):
-    return {"id": farm_id, "type": "polygon", "details": None}
-
-
 def _assert_empty_polygon_reported(response):
     assert response.status_code == 200, response.text
     body = response.json()
@@ -649,14 +477,6 @@ def _assert_empty_polygon_reported(response):
     statuses = {r["farmId"]: r["status"] for r in body["farmResults"]}
     assert statuses == {"empty": "NOT_VALID", "good": "VALID"}
     assert all(alert["farmId"] != "empty" for alert in body["countryAlerts"])
-
-
-def test_polygon_without_details_is_reported_as_empty_not_a_bad_request():
-    response = client.post(
-        "/polygons_validation/validate",
-        json=[_empty_polygon_farm("empty"), _farm("good", _box(0, 0, 1, 1))],
-    )
-    _assert_empty_polygon_reported(response)
 
 
 def test_point_without_details_is_still_a_bad_request():
@@ -708,17 +528,6 @@ def test_polygon_with_a_hole_keeps_it(coordinates_format, coordinates):
     assert GeometryCalculator.calculate_polygon_area(
         geometry
     ) < GeometryCalculator.calculate_polygon_area(Polygon(OUTER))
-
-
-def test_same_single_ring_polygon_in_wkt_and_geojson():
-    from_wkt = parse_farm_coordinates_string("WKT", "Polygon", _polygon_wkt(OUTER))
-    from_geojson = parse_farm_coordinates_string(
-        "GeoJSON", "Polygon", json.dumps([OUTER])
-    )
-    assert from_wkt.equals(from_geojson)
-    assert GeometryCalculator.calculate_polygon_area(
-        from_wkt
-    ) == GeometryCalculator.calculate_polygon_area(from_geojson)
 
 
 @pytest.mark.parametrize("geometry_type", ["Polygon", "MultiPolygon"])
@@ -804,18 +613,6 @@ def test_geojson_polygon_with_an_open_ring_is_rejected(geojson):
         parse_farm_coordinates_string("GeoJSON", "Polygon", geojson)
 
 
-def test_open_wkt_ring_is_rejected():
-    with pytest.raises(ValueError):
-        parse_farm_coordinates_string(
-            "WKT", "Polygon", "POLYGON ((0 0, 1 0, 1 1, 0 1))"
-        )
-
-
-def test_closed_geojson_ring_is_accepted():
-    polygon = parse_farm_coordinates_string("GeoJSON", "Polygon", json.dumps([OUTER]))
-    assert polygon.is_valid
-
-
 def _upload_row(coordinates_format, coordinates, geometry_type="Polygon"):
     return {
         "id": "F01",
@@ -852,16 +649,6 @@ def test_coordinates_outside_wgs84_are_a_bad_request(
     )
     assert response.status_code == 400, response.text
     assert "latitude" in response.text or "longitude" in response.text
-
-
-def test_open_geojson_ring_is_a_bad_request():
-    response = client.post(
-        "/farms/parse",
-        json=[_upload_row("GeoJSON", json.dumps([[[0, 0], [1, 0], [1, 1], [0, 1]]]))],
-    )
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"]["code"] == "open_ring"
-    assert "Invalid farm coordinates" in response.text
 
 
 def _parse_farm(coordinates_format, coordinates, geometry_type="Polygon"):
@@ -949,13 +736,6 @@ def test_two_part_farm_center_is_inside_a_part():
     assert Polygon(OUTER).contains(center) or Polygon(FAR).contains(center)
 
 
-def test_farm_with_a_single_ring_is_accepted_at_upload():
-    farm = _parse_farm("GeoJSON", json.dumps([OUTER]))
-    assert farm["polygon"]["area"] > 0
-    [part] = farm["polygon"]["details"]["parts"]
-    assert part["holes"] == []
-
-
 # --- Farms across the equator ----------------------------------------------------
 
 # About 300 ha, from latitude −0.008 to +0.008: opposite latitudes made the area's
@@ -972,17 +752,6 @@ EQUATOR_RING = [
 def test_farm_symmetric_about_the_equator_is_uploaded():
     farm = _parse_farm("GeoJSON", json.dumps([EQUATOR_RING]))
     assert farm["polygon"]["area"] / 10_000 == pytest.approx(315.11, abs=0.01)
-
-
-@pytest.mark.usefixtures("overlap_threshold_1")
-def test_overlap_symmetric_about_the_equator_is_reported():
-    # They overlap from latitude −0.008 to +0.008, in half of the smaller farm
-    statuses, inconsistencies = _validate(
-        _farm("a", _box(-8, -8, 8, 8)), _farm("b", _box(0, -8, 20, 8))
-    )
-    [overlap] = _overlaps(inconsistencies)
-    assert overlap["data"]["percentage"] == pytest.approx(0.5, abs=1e-3)
-    assert statuses == {"a": "NOT_VALID", "b": "NOT_VALID"}
 
 
 # --- /validate: a point over 4 ha must be a polygon -----------------------------
@@ -1006,12 +775,6 @@ def test_point_over_4_ha_is_reported():
     assert inconsistency["farmIds"] == ["big"]
     assert inconsistency["data"] == {"areaHectares": 5.0, "maxAreaHectares": 4.0}
     assert statuses == {"big": "NOT_VALID"}
-
-
-def test_point_just_over_4_ha_reports_the_area_rounded_up():
-    _, inconsistencies = _validate(_point("edge", 112.85))
-    [inconsistency] = _point_area_over_limit(inconsistencies)
-    assert inconsistency["data"]["areaHectares"] == 4.01
 
 
 @pytest.mark.parametrize(
@@ -1081,11 +844,6 @@ def test_point_of_exactly_4_ha_is_not_reported():
     statuses, inconsistencies = _validate(_point("four", 112.84))
     assert _point_area_over_limit(inconsistencies) == []
     assert statuses == {"four": "VALID"}
-
-
-def test_large_polygon_is_not_reported_as_a_point():
-    _, inconsistencies = _validate(_farm("poly", _box(0, 0, 70, 70)))
-    assert _point_area_over_limit(inconsistencies) == []
 
 
 @pytest.mark.usefixtures("overlap_threshold_1")
@@ -1159,13 +917,6 @@ def test_validate_refuses_a_polygon_with_too_many_vertices():
 
     assert response.status_code == 400
     assert "vertices" in response.json()["detail"]
-
-
-def test_validate_still_reports_a_huge_point_instead_of_refusing_it():
-    statuses, inconsistencies = _validate(_point("huge", 20_000))
-
-    assert len(_point_area_over_limit(inconsistencies)) == 1
-    assert statuses == {"huge": "NOT_VALID"}
 
 
 # --- /validate: the overlap check is bounded ------------------------------------

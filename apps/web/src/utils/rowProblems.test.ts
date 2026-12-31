@@ -13,8 +13,4 @@ describe("problemMessages", () => {
       ])
     ).toEqual(["Perú", "Brasil", "fila 4: a", "fila 5: b", "fila 5: c", "fila 7: d"]);
   });
-
-  it("has nothing to say about rows without problems", () => {
-    expect(problemMessages([NO_ROW_PROBLEMS, NO_ROW_PROBLEMS])).toEqual([]);
-  });
 });

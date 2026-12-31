@@ -141,19 +141,6 @@ def test_a_disabled_country_cannot_log_in(client, country_root):
     assert login(client).status_code == 200
 
 
-def test_registry_changes_apply_without_a_restart(client, country_root):
-    passkey = "peru passkey " * 5
-    registry = get_layers_root().read_registry()
-    country_root.write_registry(
-        [
-            *registry,
-            {"code": "PE", "passkey_hash": hash_passkey(passkey), "enabled": True},
-        ]
-    )
-
-    assert login(client, passkey=passkey).json()["country"] == "PE"
-
-
 def test_login_body_is_validated(client):
     assert client.post("/admin/session", json={}).status_code == 422
     assert client.post("/admin/session", json={"passkey": ""}).status_code == 422

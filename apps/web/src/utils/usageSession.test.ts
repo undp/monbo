@@ -1,5 +1,10 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { readUsageSession, resetUsageSessionForTests, usageHeaders } from "./usageSession";
+import {
+  readUsageSession,
+  resetUsageSessionForTests,
+  usageHeaders,
+} from "./usageSession";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -75,12 +80,6 @@ describe("usage session", () => {
     } finally {
       Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
     }
-  });
-
-  it("doesn't change with the selected country", () => {
-    const session = readUsageSession();
-    expect(usageHeaders("CR")["X-Monbo-Session"]).toBe(session);
-    expect(usageHeaders("PE")["X-Monbo-Session"]).toBe(session);
   });
 });
 

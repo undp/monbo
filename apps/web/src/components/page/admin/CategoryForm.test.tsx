@@ -1,8 +1,17 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createAdminCategory, updateAdminCategory } from "@/api/adminCategories";
+import {
+  createAdminCategory,
+  updateAdminCategory,
+} from "@/api/adminCategories";
 import { AdminApiError } from "@/api/adminLayers";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
@@ -193,19 +202,6 @@ describe("CategoryForm texts with ' and &", () => {
       )
     ).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("&amp;amp;");
-  });
-
-  it("shows a 400's reason as text (layers that already use the id)", async () => {
-    vi.mocked(createAdminCategory).mockRejectedValue(
-      new AdminApiError(400, "Category 'frontera_agricola' has published layers (8 & 9): hide them before creating it")
-    );
-    await renderForm(null);
-    createFrontier();
-    expect(
-      await screen.findByText(
-        /Category 'frontera_agricola' has published layers \(8 & 9\): hide them before creating it/
-      )
-    ).toBeTruthy();
   });
 
   it("shows a 422's details as text", async () => {

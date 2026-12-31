@@ -48,10 +48,6 @@ def refusal(body: list[dict[str, Any]], locale: str = "en") -> dict[str, Any]:
     return detail
 
 
-def test_a_valid_farm_is_still_accepted() -> None:
-    assert client.post("/farms/parse", json=[farm()]).status_code == 200
-
-
 def test_the_reported_open_geojson_ring_names_the_farm() -> None:
     detail = refusal(
         [

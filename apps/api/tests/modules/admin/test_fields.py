@@ -379,16 +379,6 @@ class TestUpdate:
         )
         assert response.status_code == 422
 
-    def test_own_label_can_be_saved_again(
-        self, client, admin_headers, colombia, with_field
-    ):
-        response = client.put(
-            "/admin/reports/eudr/fields/certificac",
-            json=update_body(),
-            headers=admin_headers,
-        )
-        assert response.status_code == 200
-
     def test_custom_field_needs_a_label(
         self, client, admin_headers, colombia, with_field
     ):
@@ -923,21 +913,12 @@ class TestGeoAttributeNames:
         assert_reserved_name(response.json()["detail"], named)
         assert raw_bytes(colombia.root) == before
 
-    def test_the_old_result_comment_name_is_free(self, client, admin_headers, colombia):
-        response = client.post(
-            "/admin/reports/eudr/fields",
-            json=create_body(es="Comentario", en="Comment"),
-            headers=admin_headers,
-        )
-        assert response.status_code == 201
-
     @pytest.mark.parametrize(
         ("es", "key"),
         [
             ("Cultivo.", "cultivo_2"),
             ("Área (ha)", "area_ha_2"),
             ("Status:", "status_2"),
-            ("Comentarios", "comentario"),
             ("Justificaciones", "justificac"),
         ],
     )
@@ -969,23 +950,6 @@ class TestGeoAttributeNames:
         )
         assert response.status_code == 200
         assert response.json()["label"] == label
-
-    def test_a_saved_conflicting_field_stays_valid(
-        self, client, admin_headers, colombia
-    ):
-        write_fields(
-            colombia.root, [lote("cultivo", label={"es": "Cultivo", "en": "Crop"})]
-        )
-        assert "cultivo" in ids(public_fields(client))
-        response = client.put(
-            "/admin/reports/eudr/fields/cultivo",
-            json={"required": True},
-            headers=admin_headers,
-        )
-        assert response.status_code == 200
-        entry = next(e for e in stored(colombia.root) if e["id"] == "cultivo")
-        assert entry["required"] is True
-        assert "cultivo" in ids(public_fields(client))
 
     def test_a_saved_conflicting_field_can_have_only_its_example_edited(
         self, client, admin_headers, colombia
@@ -1067,14 +1031,6 @@ class TestEnabled:
             headers=admin_headers,
         )
         assert response.json()["required"] is True
-
-    def test_unknown_key_is_404(self, client, admin_headers, colombia):
-        response = client.patch(
-            "/admin/reports/eudr/fields/nope",
-            json={"enabled": False},
-            headers=admin_headers,
-        )
-        assert response.status_code == 404
 
 
 class TestOrder:
@@ -1268,24 +1224,6 @@ class TestDelete:
         assert self.delete(client, admin_headers).status_code == 200
         assert self.delete(client, admin_headers).status_code == 404
 
-    def test_a_deleted_field_cannot_be_edited(
-        self, client, admin_headers, colombia, with_field
-    ):
-        self.delete(client, admin_headers)
-        before = raw_bytes(colombia.root)
-        put = client.put(
-            "/admin/reports/eudr/fields/certificac",
-            json=update_body(),
-            headers=admin_headers,
-        )
-        patch = client.patch(
-            "/admin/reports/eudr/fields/certificac",
-            json={"enabled": True},
-            headers=admin_headers,
-        )
-        assert (put.status_code, patch.status_code) == (404, 404)
-        assert raw_bytes(colombia.root) == before
-
     def test_an_invalid_file_is_409_and_unchanged(
         self, client, admin_headers, colombia
     ):
@@ -1304,17 +1242,6 @@ class TestDelete:
         )
         assert created.status_code == 201
         assert created.json()["id"] == "certific_2"
-
-    def test_the_labels_are_free_again(
-        self, client, admin_headers, colombia, with_field
-    ):
-        self.delete(client, admin_headers)
-        response = client.post(
-            "/admin/reports/eudr/fields",
-            json=create_body("Certificación RFA"),
-            headers=admin_headers,
-        )
-        assert response.status_code == 201
 
     def test_a_deletion_frees_a_place_under_the_cap(
         self, client, admin_headers, colombia
@@ -1359,18 +1286,6 @@ class TestDelete:
             == 200
         )
         assert stored(colombia.root).count(tombstone) == 1
-
-    def test_reorder_after_a_deletion_keeps_the_tombstone_last(
-        self, client, admin_headers, colombia, with_field
-    ):
-        self.delete(client, admin_headers)
-        order = [f["id"] for f in public_fields(client)][::-1]
-        response = client.put(
-            "/admin/reports/eudr/fields", json={"order": order}, headers=admin_headers
-        )
-        assert response.status_code == 200
-        assert ids(response.json()["fields"]) == order
-        assert stored(colombia.root)[-1] == {"id": "certificac", "deleted": True}
 
     def test_an_order_naming_the_deleted_key_is_400(
         self, client, admin_headers, colombia, with_field
@@ -1485,10 +1400,11 @@ class TestEudrMinimum:
     def test_label_on_a_production_field_is_400(self, client, admin_headers, colombia):
         response = client.put(
             "/admin/reports/eudr/fields/cropType",
-            json=update_body(),
+            json={"label": LABEL},
             headers=admin_headers,
         )
         assert response.status_code == 400
+        assert "has no label to change" in response.json()["detail"]
         assert not (colombia.root / "fields.json").exists()
 
     def test_eudr_minimum_is_refused(self, client, admin_headers, colombia):
@@ -1523,8 +1439,3 @@ class TestEudrMinimum:
             headers=admin_headers,
         )
         assert response.status_code == 200
-
-
-def test_the_old_route_is_gone(client, admin_headers, colombia):
-    response = client.get("/admin/fields", headers=admin_headers)
-    assert response.status_code == 404

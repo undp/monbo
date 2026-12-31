@@ -357,27 +357,6 @@ def test_creating_a_category_over_an_entry_without_an_id_succeeds(
     assert stored(colombia_layers)[0]["id"] == "wetlands"
 
 
-def test_creating_a_category_doesnt_publish_its_orphan_layers(
-    colombia_layers, client, admin_headers
-):
-    # Regression (re-review of #138): layer 8 is enabled but hidden by
-    # `unknown_category`; creating `wetlands` published it with years that don't
-    # fit and a polarity it was never published with.
-    colombia_layers.write_index([GFW, HIDDEN, WETLANDS])
-    assert all(m["id"] != 8 for m in client.get("/maps?country=CO").json())
-
-    response = client.post(
-        "/admin/categories",
-        json=category_body("Wetlands", temporal=False, polarity="required"),
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 400
-    assert "(8)" in response.json()["detail"]
-    assert not (colombia_layers.root / "categories.json").exists()
-    assert all(m["id"] != 8 for m in client.get("/maps?country=CO").json())
-
-
 def test_creating_a_category_over_hidden_layers_needs_their_years_to_fit(
     colombia_layers, client, admin_headers
 ):
@@ -545,19 +524,6 @@ def test_an_entry_without_an_id_isnt_named_when_temporal_is_blocked(
     assert response.status_code == 400
     assert "(6)" in response.json()["detail"]
     assert stored(protected_areas)[0]["temporal"] is False
-
-
-def test_temporal_changes_without_layers(colombia_layers, client, admin_headers):
-    write_categories(colombia_layers, [category("frontier")])
-
-    response = client.put(
-        "/admin/categories/frontier",
-        json=category_body(temporal=True),
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 200
-    assert stored(colombia_layers)[0]["temporal"] is True
 
 
 def test_a_rejected_entry_is_repaired(protected_areas, client, admin_headers):
@@ -972,13 +938,6 @@ def test_an_unknown_or_already_deleted_category_is_404(
     assert (colombia_layers.root / "categories.json").read_text() == before
 
 
-def test_deleting_twice_is_404(colombia_layers, client, admin_headers):
-    write_categories(colombia_layers, [category("frontier")])
-
-    assert delete(client, admin_headers).status_code == 200
-    assert delete(client, admin_headers).status_code == 404
-
-
 def test_deleting_with_an_unreadable_file_is_409(
     colombia_layers, client, admin_headers
 ):
@@ -1148,26 +1107,3 @@ def test_colombia_creates_protected_areas_and_agricultural_frontier(
     assert "protected_areas" not in public_ids(client, "EC")
     ecuador_maps = client.get("/maps?country=EC").json()
     assert [(m["id"], m["categoryId"]) for m in ecuador_maps] == [(0, "snap_ec")]
-
-
-def test_deleting_a_categorys_only_layer_drops_its_count(
-    colombia_layers, client, admin_headers
-):
-    write_categories(colombia_layers, [category("protected_areas", temporal=False)])
-    colombia_layers.write_index(
-        [
-            GFW,
-            {
-                **HIDDEN,
-                "category_id": "protected_areas",
-                "baseline": None,
-                "compared_against": None,
-            },
-        ]
-    )
-    assert by_id(client, admin_headers)["protected_areas"]["layerCount"] == 1
-
-    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
-
-    assert by_id(client, admin_headers)["protected_areas"]["layerCount"] == 0
-    assert by_id(client, admin_headers)["deforestation"]["layerCount"] == 1

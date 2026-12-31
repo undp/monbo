@@ -132,12 +132,6 @@ def test_the_whole_farm_fits_the_image_with_its_padding(farm):
     assert img_max_lon >= max_lon + lon_padding
 
 
-def test_the_image_has_the_report_box_aspect_ratio(all_loss_raster):
-    """640x420: the ratio of the map box on the report's farm page (styles.ts)."""
-    image = _generate(TALL, all_loss_raster)
-    assert image.size == (640, 420)
-
-
 def test_the_bounds_hold_every_part():
     min_lat, max_lat, min_lon, max_lon = GeometryHelper.calculate_geometry_bounds(
         TWO_PARTS

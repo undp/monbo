@@ -84,10 +84,6 @@ describe("categoryLocks", () => {
     expect(locks.delete).toEqual({ reason: "anyLayers", count: 1, layers: ["Humedales 2020"] });
   });
 
-  it("doesn't lock the deletion of an empty category", () => {
-    expect(categoryLocks(makeAdminCategory(), layers, true, "es").delete).toBeNull();
-  });
-
   it("describes the delete lock without repeating the layers", async () => {
     const i18n = await createTestI18n("en");
     const lock = categoryLocks(

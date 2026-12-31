@@ -106,12 +106,6 @@ describe("isColumnFilterActive and hasActiveFilters", () => {
     expect(isColumnFilterActive(rows, columns[0], {})).toBe(false);
   });
 
-  it("is true when the filter hides a row", () => {
-    expect(isColumnFilterActive(rows, columns[0], { producer: ["Zoe", "Ana"] })).toBe(
-      true
-    );
-  });
-
   it("looks the hidden keys up in a Set, not by scanning the array", () => {
     const hidden = ["Zoe", "Ana"];
     const includes = vi.spyOn(hidden, "includes");

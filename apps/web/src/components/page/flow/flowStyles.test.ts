@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
@@ -7,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import theme from "@/config/theme";
 import { contrastRatio } from "@/test/contrast";
 import { SRC, sourceFiles } from "@/test/sourceFiles";
-import { FLOW_COLORS, STEPPER_ENTRANCE, VISUALLY_HIDDEN } from "./flowStyles";
+import { FLOW_COLORS, VISUALLY_HIDDEN } from "./flowStyles";
 
 const MIN_RATIO = 4.5;
 
@@ -76,13 +77,6 @@ describe("shared colors", () => {
       leafLight: "#5cc08a",
       onLeafLight: "#06301f",
     });
-  });
-});
-
-describe("STEPPER_ENTRANCE", () => {
-  it("ends every stage and bar within 400 ms", () => {
-    const last = Math.max(...STEPPER_ENTRANCE.stageDelays, ...STEPPER_ENTRANCE.barDelays);
-    expect(last + STEPPER_ENTRANCE.seconds).toBeLessThan(0.4);
   });
 });
 

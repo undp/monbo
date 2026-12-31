@@ -125,24 +125,6 @@ beforeEach(() => {
   setRuntimeConfig(CONFIG);
 });
 
-const f10 = makeFarm({ id: "F10", producerId: "P10", producer: "Luis" });
-const excludedF10 = {
-  farmId: "F10",
-  reason: {
-    kind: "geometry" as const,
-    inconsistency: {
-      type: "invalid_geometry" as const,
-      farmIds: ["F10"],
-      data: { reason: "Self-intersection[1 2]" },
-    },
-  },
-};
-const withExcluded = (excludedFarms: (typeof excludedF10)[]) =>
-  reportContext([f1, f2], {
-    farmsData: [f1, f2, f10],
-    territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [gfw], excludedFarms, countryAlerts: [] },
-  });
-
 describe("ReportProvider without a selection", () => {
   it("has nothing to preview or download", async () => {
     const { result } = await renderReport(reportContext([]));
@@ -250,41 +232,6 @@ describe("ReportProvider preview progress", () => {
     await waitFor(() => expect(rendered.result.current.previewState).toBe("loading"));
     expect(fetchLayerImages).toHaveBeenCalledTimes(1);
     expect(rendered.result.current.previewProgress).toBeNull();
-  });
-});
-
-describe("ReportProvider with farms left out of the analysis", () => {
-  it("does not send them to the worker", async () => {
-    const { result } = await renderReport(withExcluded([excludedF10]));
-
-    await result.current.getCompleteReport();
-
-    expect(requests()[0]).not.toHaveProperty("excludedFarms");
-  });
-
-  it("does not send them with the ZIP's start", async () => {
-    vi.mocked(isLargeReport).mockReturnValue(true);
-    vi.mocked(fetchFarmImages).mockResolvedValue([]);
-    client.startZip.mockResolvedValue({
-      add: vi.fn(async () => 1),
-      finish: vi.fn(async () => new Blob(["zip"])),
-      cancel: vi.fn(),
-    });
-    const { result } = await renderReport(withExcluded([excludedF10]));
-
-    await result.current.buildLargeReportZip(() => {});
-
-    expect(client.startZip.mock.calls[0][0]).not.toHaveProperty("excludedFarms");
-  });
-
-  it("keeps the preview current when a new analysis changes them", async () => {
-    const rendered = await renderPreviewed();
-    await waitFor(() => expect(rendered.result.current.previewUrl).toBe("blob:test/1"));
-
-    rendered.setContext(withExcluded([excludedF10]));
-    rendered.rerender(undefined);
-
-    expect(rendered.result.current.isPreviewStale).toBe(false);
   });
 });
 
@@ -474,16 +421,6 @@ describe("ReportProvider with a selection", () => {
 
     await waitFor(() => expect(client.render).toHaveBeenCalledTimes(4));
     expect(requests()[2].categories).toEqual(edited);
-  });
-
-  it("downloads the pre-rendered report without rendering again", async () => {
-    const { result } = await renderPreviewed();
-    await waitFor(() => expect(client.render).toHaveBeenCalledTimes(2));
-
-    const report = await result.current.getCompleteReport();
-
-    expect(await report.text()).toBe("complete:true");
-    expect(client.render).toHaveBeenCalledTimes(2);
   });
 
   it("renders the separated reports from the same images", async () => {

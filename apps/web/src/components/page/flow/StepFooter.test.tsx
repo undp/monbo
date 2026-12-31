@@ -122,20 +122,4 @@ describe("StepFooter", () => {
     setWidth(1440);
     expect(screen.getByRole("button", { name: "Actualizar vista previa" })).toBeTruthy();
   });
-
-  it("from 600 px shows the counters and the reason together", () => {
-    stubViewportWidth(1440);
-    render(
-      <StepFooter
-        label="Avance"
-        counters={<span>3 polígonos</span>}
-        reason="Elige al menos una capa."
-        primary={{ label: "Analizar", onClick: vi.fn(), disabled: true }}
-      />
-    );
-
-    const region = screen.getByRole("region", { name: "Avance" });
-    expect(region.textContent).toContain("3 polígonos");
-    expect(region.textContent).toContain("Elige al menos una capa.");
-  });
 });

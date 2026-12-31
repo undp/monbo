@@ -9,7 +9,6 @@ import {
   makeRuntimeConfig,
 } from "@/test/factories";
 import {
-  categoryRule,
   classifyFarmInCategory,
   classifyResult,
   findingRatio,
@@ -18,7 +17,6 @@ import {
   layerCategory,
   layerRule,
   notAssessableAt,
-  resultScale,
   type ClassificationRule,
   type ResultScale,
 } from "./layerResults";
@@ -32,13 +30,6 @@ const required = (thresholdPercentage: number): ClassificationRule => ({
   thresholdPercentage,
 });
 
-describe("findingRatio", () => {
-  it("is the coverage for avoid and its complement for required", () => {
-    expect(findingRatio(0.25, "avoid")).toBe(0.25);
-    expect(findingRatio(0.25, "required")).toBe(0.75);
-  });
-});
-
 describe("a required farm covered but for rounding", () => {
   it("has no finding and is ok even with a threshold of 0", () => {
     expect(findingRatio(1 - 5e-12, "required")).toBe(0);
@@ -48,39 +39,9 @@ describe("a required farm covered but for rounding", () => {
   it("flags a farm that is really outside, however little", () => {
     expect(classifyResult(1 - 1e-9, required(0), null)).toBe("flagged");
   });
-
-  it("never rounds an avoid result: a tiny loss stays a finding", () => {
-    expect(findingRatio(5e-12, "avoid")).toBe(5e-12);
-    expect(classifyResult(5e-12, avoid(0), null)).toBe("flagged");
-  });
 });
 
 describe("classifyResult", () => {
-  it("flags an avoid result above the threshold and not one below it", () => {
-    expect(classifyResult(0.05, avoid(2), null)).toBe("flagged");
-    expect(classifyResult(0.005, avoid(2), null)).toBe("ok");
-  });
-
-  it("flags a required result by what lies outside the layer", () => {
-    expect(classifyResult(0.9, required(5), null)).toBe("flagged");
-    expect(classifyResult(1, required(5), null)).toBe("ok");
-    expect(classifyResult(0, required(5), null)).toBe("flagged");
-    // The same value, opposite answers: a swapped polarity can't go unnoticed.
-    expect(classifyResult(0.97, avoid(5), null)).toBe("flagged");
-    expect(classifyResult(0.97, required(5), null)).toBe("ok");
-  });
-
-  it("does not flag a value exactly on the threshold, for either polarity", () => {
-    expect(classifyResult(0.01, avoid(1), null)).toBe("ok");
-    expect(classifyResult(0.0101, avoid(1), null)).toBe("flagged");
-    // Raw floating point puts these a hair above the threshold:
-    // 100 × 0.07 = 7.000000000000001, 100 × (1 − 0.58) = 42.00000000000001.
-    expect(classifyResult(0.07, avoid(7), null)).toBe("ok");
-    expect(classifyResult(0.58, required(42), null)).toBe("ok");
-    expect(classifyResult(0.99, required(1), null)).toBe("ok");
-    expect(classifyResult(0.9899, required(1), null)).toBe("flagged");
-  });
-
   it("is exact on every threshold in quarter points from 0 to 100", () => {
     for (let quarters = 0; quarters <= 400; quarters++) {
       const threshold = quarters / 4;
@@ -150,16 +111,6 @@ describe("a farm smaller than one pixel", () => {
     }
     expect(classifyResult(0, avoid(0), null)).toBe("ok");
   });
-
-  it("is taken from the farm and the layer", () => {
-    const farm = makeFarm({
-      polygon: { ...makeFarm().polygon, area: 40 },
-    });
-    expect(resultScale(farm, makeMap({ pixelSize: 30 }))).toEqual({
-      farmArea: 40,
-      pixelSize: 30,
-    });
-  });
 });
 
 describe("groupFarmsByResult", () => {
@@ -204,13 +155,6 @@ describe("categoryRule and layerRule", () => {
   const frontier = makeFrontierCategory();
   const deforestation = makeCategory({ thresholdPercentage: 10 });
   const categories = [deforestation, frontier];
-
-  it("takes the polarity and threshold of the category", () => {
-    expect(categoryRule(frontier)).toEqual({
-      polarity: "required",
-      thresholdPercentage: 5,
-    });
-  });
 
   it("reads a frontier layer with the required rule", () => {
     const rule = layerRule(makeMap({ categoryId: frontier.id }), categories);

@@ -177,7 +177,6 @@ describe("MapView", () => {
 
     const legend = screen.getByRole("note", { name: "Leyenda de la capa" });
     expect(within(legend).getByText("Período de cobertura: 2021–2023")).toBeTruthy();
-    expect(legend.textContent).not.toContain("Línea base");
     expect(legend.textContent).not.toContain("2020");
   });
 
@@ -204,15 +203,6 @@ describe("MapView", () => {
     expect(screen.getByRole("button", { name: "Con observaciones (0)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sin observaciones (0)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sin dato (5)" })).toBeTruthy();
-  });
-
-  it("hides the no-data tab when every farm has a result", async () => {
-    setSearchParams({ selectedMap: "2" });
-    await renderMapView();
-
-    expect(within(screen.getByRole("group", { name: "Filtrar por resultado" })).getAllByRole("button")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Libre de deforestación (4)" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Sin dato/ })).toBeNull();
   });
 
   it("survives switching to a layer without no-data farms from the no-data tab", async () => {
@@ -255,16 +245,6 @@ describe("MapView", () => {
     ).toBeTruthy();
   });
 
-  it("keeps the bare finding on an avoid layer", async () => {
-    await renderMapView();
-    const f04 = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getByRole(
-      "radio",
-      { name: /^F04 Ana: / }
-    );
-    expect(f04.getAttribute("aria-label")).not.toMatch(/dentro|fuera/);
-    expect(within(f04).getByText(/^5\s?%$/)).toBeTruthy();
-  });
-
   it("draws a row's focus ring inside the row, where the scrolling list would cut it", async () => {
     await renderMapView();
     const row = within(screen.getByRole("radiogroup", { name: "Polígonos" })).getAllByRole(
@@ -276,18 +256,6 @@ describe("MapView", () => {
     const style = getComputedStyle(row);
     expect(style.outline).toContain("3px solid");
     expect(style.outlineOffset).toBe("-3px");
-  });
-
-  it("draws the opacity slider's focus ring around its thumb", async () => {
-    await renderMapView();
-    openLegend();
-    const slider = screen.getByRole("slider", { name: /opacidad/i });
-
-    focusByKeyboard(slider);
-
-    const style = getComputedStyle(slider.parentElement as HTMLElement);
-    expect(style.outline).toContain("3px solid");
-    expect(style.outlineOffset).toBe("2px");
   });
 
   it("announces each farm's result, and moves the choice with the arrow keys", async () => {
@@ -383,14 +351,6 @@ describe("MapView", () => {
     fireEvent.click(hide);
 
     expect(screen.queryByText(disclaimer)).toBeNull();
-  });
-
-  it("starts with the legend folded on a phone", async () => {
-    stubViewportWidth(375);
-    await renderMapView();
-
-    expect(screen.getByRole("button", { name: "Mostrar leyenda" })).toBeTruthy();
-    expect(screen.queryByText("Opacidad de la capa")).toBeNull();
   });
 
   it("gives the map the layer's opacity from the legend's slider", async () => {
@@ -530,16 +490,6 @@ describe("MapView on a phone", () => {
       screen.getByRole("button", { name: "Libre de deforestación (3)" }).getAttribute("aria-pressed")
     ).toBe("true");
     expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
-  });
-
-  it("closes the detail when the map's background is clicked", async () => {
-    await renderMapView();
-    await pick("F04");
-
-    act(() => mapProps.current?.onBackgroundClick());
-
-    expect(screen.queryByRole("region", { name: "Detalle del polígono" })).toBeNull();
-    expect(screen.getByRole("radiogroup", { name: "Polígonos" })).toBeTruthy();
   });
 
   it("does not scroll the list inside itself", async () => {

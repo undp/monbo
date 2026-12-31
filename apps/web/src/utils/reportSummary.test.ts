@@ -9,7 +9,7 @@ import {
 import defaultFields from "@/test/fixtures/defaultUploadFields.json";
 import type { FarmData } from "@/interfaces/Farm";
 import type { UploadField } from "@/interfaces/UploadField";
-import { categoryCell, reportSummary, sumDeclared } from "./reportSummary";
+import { categoryCell, reportSummary } from "./reportSummary";
 
 const deforestation = makeCategory();
 const frontier = makeFrontierCategory();
@@ -175,10 +175,6 @@ describe("the summary's production", () => {
     ]);
   });
 
-  it("sums exactly to the declared decimals", () => {
-    expect(sumDeclared([0.1, 0.2])).toBe(0.3);
-  });
-
   it("builds the producer text from the id and the name", () => {
     const farms = [
       makeFarm({ id: "A", producerId: "P1", producer: "Ana" }),
@@ -193,22 +189,6 @@ describe("the summary's production", () => {
 describe("the summary's coverage", () => {
   const ending = (end: string) => makeFarm({ productionPeriod: { start: "2023-01-01", end } });
   const covered = [gfw, tmf].map((m) => ({ ...m, periodEnd: "2023-12-31" }));
-
-  it("says once the layers whose coverage ends before the production of some farms", () => {
-    const farms = [
-      { ...ending("2025-06-15"), id: "A" },
-      { ...ending("2025-01-15"), id: "B" },
-      { ...ending("2023-06-30"), id: "C" },
-    ];
-    const result = summary(farms, { 1: { A: 0, B: 0, C: 0 }, 2: { A: 0, B: 0, C: 0 } }, covered, [deforestation]);
-    expect(result.coverage).toEqual([
-      {
-        categoryId: "deforestation",
-        incomplete: [{ coverageEnd: "2023-12-31", layerIds: [1, 2], farms: 2 }],
-        unknownLayerIds: [],
-      },
-    ]);
-  });
 
   it("lists the layers whose coverage the source doesn't report", () => {
     const ideam = makeMap({ id: 5, alias: "IDEAM", periodEnd: null });

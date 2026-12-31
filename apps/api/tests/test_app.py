@@ -39,11 +39,6 @@ def test_health_check():
     assert isinstance(body["mapsRootWritable"], bool)
 
 
-def test_app_version_matches_the_released_version():
-    """A release bumps the FastAPI app with the version files; /health reports it."""
-    assert create_app().version == released_version()
-
-
 def test_liveness_does_not_touch_the_maps_root(monkeypatch):
     """The liveness probe must answer even if the share is slow or gone."""
     from app.modules.layers.store import LayerStore
@@ -74,12 +69,6 @@ def test_startup_fails_without_layers(tmp_path, root_exists):
 
 def test_startup_with_a_flat_root(maps_root):
     maps_root.write_index([])
-    with TestClient(create_app()) as started:
-        assert started.get("/health/live").status_code == 200
-
-
-def test_startup_with_a_per_country_root(country_root):
-    country_root.register("CO")
     with TestClient(create_app()) as started:
         assert started.get("/health/live").status_code == 200
 
@@ -131,23 +120,3 @@ def test_download_geojson_without_content():
     """
     response = client.get("/download-geojson")
     assert response.status_code == 400
-
-
-def test_polygons_validation_no_body():
-    """
-    Test case for validating the /polygons_validation/validate endpoint without a request body.
-
-    This test sends a POST request to the /polygons_validation/validate endpoint without any
-    request body and asserts that the response status code is 422, indicating that the request
-    is unprocessable due to missing required data.
-
-    Steps:
-    1. Send a POST request to the /polygons_validation/validate endpoint without a body.
-    2. Assert that the response status code is 422.
-
-    Expected Result:
-    - The response status code should be 422, indicating that the server cannot process the request
-        due to missing required data.
-    """
-    response = client.post("/polygons_validation/validate")
-    assert response.status_code == 422

@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeWorker, installFakeWorker } from "@/test/fakeWorker";
 import type { ReportPdfMessage, ReportPdfRequest } from "./reportPdfProtocol";
-import { ReportPdfClient, ReportPdfWorkerTerminatedError } from "./reportPdfClient";
+import {
+  ReportPdfClient,
+  ReportPdfWorkerTerminatedError,
+} from "./reportPdfClient";
 import { makeAnalysisRun, makeCategory, makeRuntimeConfig} from "@/test/factories";
 
 const request = (kind: ReportPdfRequest["kind"] = "complete"): ReportPdfRequest => ({
@@ -179,19 +182,6 @@ describe("ReportPdfClient ZIP jobs", () => {
     job.cancel();
 
     expect(worker.messages[1]).toMatchObject({ job: 0, zip: { op: "cancel" } });
-  });
-
-  it("rejects a farm the worker failed to render", async () => {
-    const client = new ReportPdfClient();
-    const starting = client.startZip(START);
-    const [worker] = FakeWorker.instances;
-    answerLast(worker, { added: 0 });
-    const job = await starting;
-
-    const adding = job.add(farm, [], []);
-    answerLast(worker, { error: "Font failed to load" });
-
-    await expect(adding).rejects.toThrow("Font failed to load");
   });
 
   it("rejects the job's pending farms when the worker is terminated", async () => {

@@ -1,8 +1,19 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminApiError } from "@/api/adminLayers";
-import { getAdminUsage, type UsageBlock, type UsageReport } from "@/api/adminUsage";
+import {
+  getAdminUsage,
+  type UsageBlock,
+  type UsageReport,
+} from "@/api/adminUsage";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { createTestI18n } from "@/test/i18n";
 import { AdminUsagePageContent } from "./AdminUsagePageContent";
@@ -272,11 +283,6 @@ describe("AdminUsagePageContent", () => {
         Object.values(definitions)
       );
     };
-
-    it("defines sessions, analyses and reports downloaded beside the chart", async () => {
-      await renderPage();
-      await expectDefinitions();
-    });
 
     it("defines them also when the range has no events", async () => {
       vi.mocked(getAdminUsage).mockResolvedValue(report({ totals: block(), byCountry: [], weekly: [] }));

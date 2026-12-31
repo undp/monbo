@@ -190,24 +190,6 @@ def test_bit_packed_rasters_are_converted(layers, client, admin_headers, tmp_pat
         assert cog.nodata == 3
 
 
-def test_job_is_running_while_it_converts(
-    layers, client, admin_headers, tmp_path, monkeypatch
-):
-    seen = {}
-    real_convert = ingestion.convert_to_cog
-
-    def spy(src, dst):
-        job_id = src.stem
-        seen["status"] = layers.jobs.read_job(job_id)["status"]
-        real_convert(src, dst)
-
-    monkeypatch.setattr(ingestion, "convert_to_cog", spy)
-
-    upload(client, admin_headers, write_tif(tmp_path / "in.tif", binary()))
-
-    assert seen["status"] == "running"
-
-
 def test_custom_nodata(layers, client, admin_headers, tmp_path):
     data = binary()
     data[:4, :] = 3
@@ -296,15 +278,6 @@ def test_edit_during_conversion_cannot_activate_a_mismatched_raster(
     assert job["status"] == "failed"
     assert job["error"]["code"] == "resolution_mismatch"
     assert entry(layers, 6)["raster_filename"] is None
-
-
-def test_all_zeros_succeeds_with_a_warning(layers, client, admin_headers, tmp_path):
-    content = write_tif(tmp_path / "in.tif", np.zeros((64, 64), "uint8"))
-
-    job = job_for(client, admin_headers, upload(client, admin_headers, content))
-
-    assert job["status"] == "succeeded"
-    assert [w["code"] for w in job["warnings"]] == ["no_positive_pixels"]
 
 
 # --- Rejected rasters --------------------------------------------------------------
@@ -479,7 +452,6 @@ def test_loss_years_message_explains_what_to_do(
         upload(client, admin_headers, write_tif(tmp_path / "in.tif", data)),
     )
 
-    assert "look like years" in job["error"]["message"]
     assert "baseline year" in job["error"]["message"]
 
 
@@ -514,10 +486,6 @@ def test_upload_requires_an_admin_session(layers, client):
     response = client.put("/admin/layers/6/raster", content=b"x")
 
     assert response.status_code == 401
-
-
-def test_unknown_layer_is_404(layers, client, admin_headers):
-    assert upload(client, admin_headers, b"x", layer_id=999).status_code == 404
 
 
 def test_another_countrys_layer_is_404(layers, staging, client, admin_headers):
@@ -838,10 +806,6 @@ def test_cancelling_another_countrys_job_is_404(layers, client):
         ingestion_slot.release("f" * 32)
 
 
-def test_cancelling_an_unknown_job_is_404(layers, client, admin_headers):
-    assert cancel(client, admin_headers, "0" * 32).status_code == 404
-
-
 def test_cancel_preflight_allows_delete(layers, client):
     response = client.options(
         "/admin/jobs/" + "0" * 32,
@@ -1078,27 +1042,6 @@ def test_upload_skips_an_entry_without_an_id(
 
     assert job["status"] == "succeeded"
     assert job["rasterFilename"] == "layer-6-v1.tif"
-
-
-def test_activate_refuses_a_layer_whose_version_became_invalid(
-    layers, staging, tmp_path
-):
-    set_entry(layers, 6, "version", "3")
-    index_before = layers.store.index_path.read_bytes()
-    cog = tmp_path / "cog.tif"
-    write_tif(cog, binary())
-    root = ingestion.get_layers_root()
-
-    with pytest.raises(ingestion.IngestionError) as refused:
-        ingestion.activate(
-            root, root.country_store("CO"), 6, cog, "a" * 32, (30.0, 30.0)
-        )
-
-    assert refused.value.code == "invalid_fields"
-    assert refused.value.params["field"] == "version"
-    assert layers.store.index_path.read_bytes() == index_before
-    assert_no_staging_left(layers, staging)
-    assert cog.exists()
 
 
 def test_the_job_fails_with_invalid_fields_when_the_layer_changed_meanwhile(

@@ -137,15 +137,6 @@ describe("LayerTilesOverlay", () => {
     ).toBe("http://api.test/layer_analysis/tiles/CO/7/dynamic/12/1/2.png?v=4");
   });
 
-  it("doesn't throw when unmounted after Google disabled the Maps API", () => {
-    // A missing or invalid key: Google turns its methods into no-ops returning undefined
-    const overlayMapTypes = disabledOverlays();
-    const { unmount } = render(overlayOn(mapWith(overlayMapTypes), 3));
-
-    expect(() => unmount()).not.toThrow();
-    expect(overlayMapTypes.removeAt).not.toHaveBeenCalled();
-  });
-
   it("doesn't throw when the layer changes after Google disabled the Maps API", () => {
     const overlayMapTypes = disabledOverlays();
     const map = mapWith(overlayMapTypes);

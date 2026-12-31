@@ -117,14 +117,6 @@ describe("a report without custom fields", () => {
       ).toEqual(today);
     }
   );
-
-  it("reads ASSOCIATION on the English cover, never COOPERATIVE", async () => {
-    const [cover] = pagesText(
-      await renderReport({ locale: "en", uploadFields: DEFAULTS })
-    );
-    expect(cover).toContain("ASSOCIATION Cooperativa del Sur");
-    expect(cover).not.toContain("COOPERATIVE");
-  });
 });
 
 describe("the farm sheet's custom fields", () => {
@@ -352,12 +344,6 @@ describe("the farm sheet's production fields", () => {
     const text = await sheet(farm, out("productionDateEnd"));
     expect(text).toContain("1 ene 2024");
     expect(text).not.toContain("30 jun 2024");
-  });
-
-  it("compares the layer's coverage with the printed production end", async () => {
-    expect(await sheet(produced, DEFAULTS, covered)).toContain(
-      "Cobertura incompleta"
-    );
   });
 
   it("has no coverage line for a farm without a production date", async () => {

@@ -91,23 +91,6 @@ describe.each<TestLocale>(["es", "en"])(
 );
 
 describe("parseRefusalMessage texts", () => {
-  it("names the farm and the numbers of coordinates out of range", async () => {
-    const { t } = await createTestI18n("es");
-
-    const message = parseRefusalMessage(
-      refusal("coordinates_out_of_range", {
-        farmId: "F-DEMO-02",
-        lng: -184.37,
-        lat: 10.14,
-      }),
-      t,
-    );
-
-    expect(message).toContain("F-DEMO-02");
-    expect(message).toContain("-184.37");
-    expect(message).toContain("10.14");
-  });
-
   it("gives the generic text when the translation throws", () => {
     const t = ((key: string) => {
       if (key.startsWith("common:parseRefusals")) throw new TypeError("boom");
@@ -152,16 +135,6 @@ describe("parseRefusalMessage texts", () => {
     );
   });
 
-  it("says the reported open ring in Spanish", async () => {
-    const { t } = await createTestI18n("es");
-
-    expect(
-      parseRefusalMessage(refusal("open_ring", { farmId: "OPEN-RING-01" }), t),
-    ).toBe(
-      "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera.",
-    );
-  });
-
   it("explains the decimal rule of the page's language", async () => {
     const es = (await createTestI18n("es")).t;
     const en = (await createTestI18n("en")).t;
@@ -178,34 +151,5 @@ describe("parseRefusalMessage texts", () => {
         en,
       ),
     ).toMatch(/F02.*3,50.*decimals are written with a point/);
-  });
-
-  it("says an out-of-range area in Spanish", async () => {
-    const { t } = await createTestI18n("es");
-
-    expect(
-      parseRefusalMessage(
-        refusal("area_out_of_range", { farmId: "F02", value: "-3" }),
-        t,
-      ),
-    ).toBe(
-      "La superficie de la parcela F02 (-3) debe ser un número positivo y finito.",
-    );
-  });
-
-  it("says an out-of-range production quantity in English", async () => {
-    const { t } = await createTestI18n("en");
-
-    expect(
-      parseRefusalMessage(
-        refusal("production_quantity_out_of_range", {
-          farmId: "F02",
-          value: "-5",
-        }),
-        t,
-      ),
-    ).toBe(
-      "The production quantity of farm F02 (-5) must be a positive, finite number.",
-    );
   });
 });

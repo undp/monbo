@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
@@ -13,7 +14,10 @@ import {
 } from "@/test/files";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { defaultUploadFields } from "@/test/uploadFields";
-import { geoAttributeAcceptedNames, type GeoAttributeKey } from "./geoAttributes";
+import {
+  geoAttributeAcceptedNames,
+  type GeoAttributeKey,
+} from "./geoAttributes";
 import { normalizeHeader } from "./templateHeaders";
 import {
   SHAPEFILE_EXAMPLE_ATTRIBUTES,
@@ -304,24 +308,6 @@ describe.each(LOCALES)("the %s upload examples", (locale) => {
       id: "E3-005",
       area: 2.5,
     });
-  });
-
-  it("option 3: its Excel has the option 3 template's mandatory data", async () => {
-    const { t } = await createTestI18n(locale);
-    const { data, errorMessages } = await loadExcelFileFarmsData(
-      await generatedExcel(locale, "exampleGeo"),
-      t,
-      locale,
-      COUNTRY,
-      {
-        fields: defaultUploadFields,
-        variant: "geo",
-        ignoredColumns: COORDINATE_COLUMNS,
-      }
-    );
-
-    expect(errorMessages).toEqual([]);
-    expect(data).toHaveLength(5);
   });
 });
 

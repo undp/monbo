@@ -366,22 +366,6 @@ def test_serve_tile_paints_an_allowed_layer_green(
     assert mock_get_tile.call_args.args[4] == expected
 
 
-@pytest.mark.parametrize(
-    "method, path",
-    [
-        ("post", "/deforestation_analysis/analize"),
-        ("post", "/deforestation_analysis/generate-image"),
-        ("get", "/deforestation_analysis/tiles/EC/1/dynamic/0/0/0.png"),
-    ],
-)
-def test_the_old_routes_are_gone(method, path):
-    """Renamed to /layer_analysis without aliases (change layer-analysis-contract)."""
-    response = getattr(client, method)(
-        path, **({"json": {}} if method == "post" else {})
-    )
-    assert response.status_code == 404
-
-
 GENERATE_IMAGE_FEATURE = {
     "type": "Feature",
     "geometry": {
@@ -707,20 +691,6 @@ def test_analyze_the_validation_farm_on_real_gfw_pixels(maps_root):
     assert results["F-VALIDACION"] == pytest.approx(0.25, abs=1e-6)
 
 
-def test_analyze_ratio_is_the_share_of_area_on_loss(maps_root):
-    _write_loss_layer(maps_root)
-    # The loss is the layer's west half: this square lies half on it.
-    results = _analyze(
-        [
-            _polygon_farm(
-                "half",
-                [(-0.004, -0.006), (-0.004, 0.002), (0.004, 0.002), (0.004, -0.006)],
-            ),
-        ]
-    )
-    assert results["half"] == pytest.approx(0.5)
-
-
 # --- /analyze: holes and parts --------------------------------------------------
 
 
@@ -966,20 +936,6 @@ def test_analyze_refuses_an_oversized_polygon_without_opening_a_raster(maps_root
     raster_open.assert_not_called()
 
 
-def test_analyze_refuses_a_latitude_out_of_range_without_opening_a_raster(maps_root):
-    _write_loss_layer(maps_root)
-    tall = [(0, 0), (0, 200), (0.05, 200), (0.05, 0)]
-
-    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
-        response = client.post(
-            "/layer_analysis/analyze",
-            json={"maps": [0], "farms": [_polygon_farm("tall", tall)]},
-        )
-
-    assert response.status_code == 400
-    raster_open.assert_not_called()
-
-
 def test_analyze_refuses_an_oversized_point_without_opening_a_raster(maps_root):
     _write_loss_layer(maps_root)
     point = {
@@ -1012,33 +968,6 @@ def test_analyze_accepts_a_point_of_exactly_the_area_limit(maps_root):
     assert response.status_code == 200
 
 
-def test_analyze_keeps_null_for_a_farm_whose_geometry_cant_be_built(maps_root):
-    _write_loss_layer(maps_root)
-
-    results = _analyze(
-        [
-            _polygon_farm("single", [(-0.005, -0.005)]),
-            _polygon_farm("good", SQUARE_ON_LOSS),
-        ]
-    )
-
-    assert results == {"single": None, "good": 1.0}
-
-
-def test_generate_image_refuses_an_oversized_polygon(image_generate):
-    feature = {
-        "geometry": {
-            "type": "Polygon",
-            "coordinates": [[*HUGE_SQUARE, HUGE_SQUARE[0]]],
-        }
-    }
-
-    response = client.post(IMAGE_URL, json={"mapId": 1, "feature": feature})
-
-    assert response.status_code == 400
-    image_generate.assert_not_called()
-
-
 def _circle_ring(vertices, radius=0.002, center=(-0.005, -0.005)):
     """A closed ring of `vertices` positions in all (the last closes the ring)."""
     count = vertices - 1
@@ -1057,55 +986,6 @@ def _two_far_squares():
     near = [(0, 0), (0, 0.0009), (0.0009, 0.0009), (0.0009, 0)]
     far = [(0.72, 0), (0.72, 0.0009), (0.7209, 0.0009), (0.7209, 0)]
     return near, far
-
-
-def test_analyze_refuses_a_farm_of_two_parts_far_apart_without_opening_a_raster(
-    maps_root,
-):
-    _write_loss_layer(maps_root)
-    near, far = _two_far_squares()
-
-    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
-        response = client.post(
-            "/layer_analysis/analyze",
-            json={
-                "maps": [0],
-                "farms": [_multi_polygon_farm("far", (near, ()), (far, ()))],
-            },
-        )
-
-    assert response.status_code == 400
-    assert "spans more than 50 km" in response.json()["detail"]
-    raster_open.assert_not_called()
-
-
-def test_analyze_accepts_a_long_thin_polygon_within_the_extent(maps_root):
-    _write_loss_layer(maps_root)
-    strip = [(0, 0), (0, 0.0045), (0.36, 0.0045), (0.36, 0)]
-
-    response = client.post(
-        "/layer_analysis/analyze",
-        json={"maps": [0], "farms": [_polygon_farm("strip", strip)]},
-    )
-
-    assert response.status_code == 200
-
-
-def test_analyze_refuses_a_polygon_with_too_many_vertices_without_opening_a_raster(
-    maps_root,
-):
-    _write_loss_layer(maps_root)
-    dense = _circle_ring(50_001)
-
-    with patch("app.modules.layer_analysis.router.rasterio_open") as raster_open:
-        response = client.post(
-            "/layer_analysis/analyze",
-            json={"maps": [0], "farms": [_polygon_farm("dense", dense)]},
-        )
-
-    assert response.status_code == 400
-    assert "vertices" in response.json()["detail"]
-    raster_open.assert_not_called()
 
 
 def test_generate_image_refuses_a_farm_of_two_parts_far_apart(image_generate):

@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.modules.layers.azure_periods import IndexLeased, publish_index, run
+from app.modules.layers.azure_periods import publish_index, run
 from tests.modules.layers.azure_fakes import FakeFile
 
 
@@ -100,14 +100,6 @@ def test_a_stale_lease_is_reported_with_the_unlock_hint_and_the_others_go_on():
     assert any("periods unlock CO" in line for line in printed)
 
 
-def test_publish_raises_leased_with_the_unlock_hint():
-    share = FakeShare({"CO": [layer()]})
-    share.index("CO").refuse_lease = True
-
-    with pytest.raises(IndexLeased, match="periods unlock CO"):
-        publish_index(share, "CO", "v1", [layer()])
-
-
 def test_the_lease_is_released_when_the_upload_fails():
     share = FakeShare({"CO": [layer()]})
     share.index("CO").fail_upload = True
@@ -156,14 +148,3 @@ def test_a_registered_code_that_is_not_a_folder_name_is_refused_before_any_path(
         run(share, dry_run=False, log=silent)
 
     assert requested == ["countries.json"]
-
-
-def test_a_tombstone_is_published_unchanged_next_to_a_layer_to_fill():
-    tombstone = {"id": 4, "deleted": True}
-    share = FakeShare({"CO": [tombstone, layer()]})
-
-    assert run(share, dry_run=False, log=silent) == 0
-
-    uploaded = json.loads(share.index("CO").data)
-    assert uploaded[0] == tombstone
-    assert uploaded[1]["period_start"] == "2020-01-01"

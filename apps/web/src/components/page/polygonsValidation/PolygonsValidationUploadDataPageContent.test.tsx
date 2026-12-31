@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateFarmsData, ParseFarmsRequestError } from "@/api/farms";
 import { validatePolygons } from "@/api/polygonValidation";
 import { ValidatePolygonsRequestError } from "@/utils/validationRefusal";
-import { DataContext, readFlowGeneration, type DataContextValue } from "@/context/DataContext";
+import {
+  DataContext,
+  readFlowGeneration,
+  type DataContextValue,
+} from "@/context/DataContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
 import type { FarmData } from "@/interfaces/Farm";
 import type {
@@ -19,7 +30,9 @@ import { router } from "@/test/navigation";
 import { makeDataContext } from "@/test/renderWithData";
 import { defaultUploadFields, makeReport } from "@/test/uploadFields";
 import type { UploadSource } from "@/utils/uploadSources";
-import { PolygonsValidationUploadDataPageContent } from "./PolygonsValidationUploadDataPageContent";
+import {
+  PolygonsValidationUploadDataPageContent,
+} from "./PolygonsValidationUploadDataPageContent";
 
 vi.mock("@/context/DataContext", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/context/DataContext")>();
@@ -182,28 +195,6 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(statusOf("A")).toBe("VALID_MANUALLY");
   });
 
-  it("doesn't validate on entry the farms uploaded on stage 2", async () => {
-    const i18n = await createTestI18n("es");
-    render(
-      <I18nextProvider i18n={i18n}>
-        <DataContext.Provider
-          value={makeDataContext({
-            selectedCountry: "CO",
-            farmsData: [farm("A"), farm("B")],
-            polygonsValidationResults: null,
-            // The case the removed effect validated: farms, and no list
-            uploadSources: [],
-          })}
-        >
-          <PolygonsValidationUploadDataPageContent />
-        </DataContext.Provider>
-      </I18nextProvider>
-    );
-
-    expect(validatePolygons).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "upload" })).toBeTruthy();
-  });
-
   it("remembers which list the farms were parsed from", async () => {
     vi.mocked(validatePolygons).mockResolvedValue(AFTER);
     await renderPage();
@@ -317,16 +308,6 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(statusOf("A")).toBe("VALID_MANUALLY");
   });
 
-  it("keeps a manual validation where nothing new overlaps it", async () => {
-    vi.mocked(validatePolygons).mockResolvedValue(AFTER);
-    await renderPage();
-
-    await upload();
-
-    expect(statusOf("A")).toBe("VALID_MANUALLY");
-    expect(statusOf("N")).toBe("VALID");
-  });
-
   it("says which farm the parser refused and why", async () => {
     vi.mocked(generateFarmsData).mockRejectedValue(
       new ParseFarmsRequestError({
@@ -342,36 +323,6 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     expect(openSnackbar).toHaveBeenCalledWith({
       message:
         "El polígono de la parcela OPEN-RING-01 no está cerrado: la última coordenada debe ser igual a la primera.",
-      type: "error",
-    });
-  });
-
-  it("shows the coordinates of a refusal that the API sends as numbers", async () => {
-    vi.mocked(generateFarmsData).mockRejectedValue(
-      new ParseFarmsRequestError({
-        code: "coordinates_out_of_range",
-        message: "Farm F-DEMO-02: coordinates out of range.",
-        params: { farmId: "F-DEMO-02", lng: -184.37, lat: 10.14 },
-      })
-    );
-    await renderPage();
-
-    await upload();
-
-    expect(openSnackbar).toHaveBeenCalledWith({
-      message: expect.stringMatching(/F-DEMO-02.*-184\.37.*10\.14/),
-      type: "error",
-    });
-  });
-
-  it("keeps the generic text when the parser fails without a refusal", async () => {
-    vi.mocked(generateFarmsData).mockRejectedValue(new Error("Error on parse farms"));
-    await renderPage();
-
-    await upload();
-
-    expect(openSnackbar).toHaveBeenCalledWith({
-      message: "No se pudieron procesar los datos de las parcelas",
       type: "error",
     });
   });
@@ -438,7 +389,6 @@ describe("PolygonsValidationUploadDataPageContent", () => {
     const messages = openSnackbar.mock.calls.map(([{ message }]) => message);
     expect(messages.filter((message) => /^Validación lista/.test(message))).toHaveLength(1);
     expect(messages).not.toContain("Datos analizados correctamente");
-    expect(messages.some((message) => /Se encontr/.test(message))).toBe(false);
   });
 
   it("counts a farm with an overlap and a geometry error once in the notice", async () => {

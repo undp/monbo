@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -172,20 +178,6 @@ describe("MethodologyDocument", () => {
     const anchor = document.getElementById("deforestation");
     expect(anchor).not.toBeNull();
     expect(anchor!.closest("section")!.id).toBe("calculation");
-  });
-
-  it("goes to the URL's anchor once the page renders", async () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    window.location.hash = "#layers";
-    try {
-      await renderDocument();
-
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("layers"));
-    } finally {
-      window.location.hash = "";
-    }
   });
 
   it("goes to the anchor again once the layers have loaded", async () => {

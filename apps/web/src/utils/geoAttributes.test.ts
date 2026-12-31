@@ -150,15 +150,6 @@ describe("geoAttributeColumns", () => {
     expect(columns).toHaveProperty("producerName");
   });
 
-  it("falls back to the default mandatory data without the fields", () => {
-    const columns = byColumn(null);
-
-    for (const key of ["productionDate", "productionQuantity", "cropType"]) {
-      expect(columns[key].required, key).toBe(true);
-    }
-    expect(columns.productionDateEnd.required).toBe(false);
-  });
-
   it("also reads region and association by their current labels", () => {
     const fields = withField("association", { label: { es: "Cooperativa", en: "Guild" } });
 

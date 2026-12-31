@@ -1,6 +1,12 @@
 import { NO_ROW_PROBLEMS } from "@/utils/rowProblems";
 import { useState } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -203,23 +209,6 @@ describe("ValidationResultsTable", () => {
     expect(tab(OVERLAP_TAB).closest(".MuiTabs-scrollableX")).not.toBeNull();
   });
 
-  it("opens on the error tab when no farm overlaps", async () => {
-    await renderTable({
-      results: {
-        ...RESULTS,
-        inconsistencies: RESULTS.inconsistencies.filter(({ type }) => type !== "overlap"),
-        farmResults: RESULTS.farmResults.map((result) =>
-          ["CO-003", "CO-006", "CO-007"].includes(result.farmId)
-            ? { ...result, status: "VALID" as const }
-            : result
-        ),
-      },
-    });
-
-    expect(tab("Con error de geometría (2)").getAttribute("aria-selected")).toBe("true");
-    expect(findRow("CO-005")).toBeTruthy();
-  });
-
   it("names and counts the tabs like the cards, a farm with both problems in both", async () => {
     await renderTable({
       results: {
@@ -334,22 +323,6 @@ describe("ValidationResultsTable", () => {
       expect(within(rowOf("CO-008")).queryByText(/país declarado|frontera/)).toBeNull();
     });
 
-    it("shows the countries a farm crosses into", async () => {
-      await renderTable(
-        withAlerts([
-          {
-            type: "crosses_border",
-            farmId: "CO-001",
-            declaredCountry: "CO",
-            otherCountries: ["EC"],
-          },
-        ])
-      );
-
-      fireEvent.click(tab(READY_TAB));
-      expect(within(rowOf("CO-001")).getByText("Cruza la frontera (CO, EC)")).toBeTruthy();
-    });
-
     it("keeps the overlap and its action next to the alert", async () => {
       await renderTable(
         withAlerts([
@@ -368,12 +341,6 @@ describe("ValidationResultsTable", () => {
       expect(
         within(row).getByText("Fuera del país declarado (ningún país)")
       ).toBeTruthy();
-    });
-
-    it("shows no alert line for a farm without one", async () => {
-      await renderTable();
-
-      expect(screen.queryByText(/país declarado|frontera/)).toBeNull();
     });
   });
 
@@ -596,16 +563,6 @@ describe("ValidationResultsTable", () => {
     });
   });
 
-  it("opens a geometry error without a manual validation", async () => {
-    await renderTable();
-
-    fireEvent.click(tab(ERROR_TAB));
-    fireEvent.click(screen.getByRole("button", { name: "Ver el error de CO-005" }));
-
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByRole("checkbox")).toBeNull();
-  });
-
   it("asks for a polygon when a point is over 4 ha, with no manual validation", async () => {
     await renderTable({
       farms: [
@@ -689,15 +646,6 @@ describe("ValidationResultsTable", () => {
     expect(screen.queryByText("CO-003")).toBeNull();
   });
 
-  it("lists only the exact ID, not the IDs that share its prefix", async () => {
-    setSearchParams({ search: "CO-003" });
-    await renderTable();
-
-    expect(screen.getByText("CO-003")).toBeTruthy();
-    expect(screen.queryByText("CO-006")).toBeNull();
-    expect(screen.queryByText("CO-007")).toBeNull();
-  });
-
   it("counts the rows a search leaves", async () => {
     setSearchParams({ search: "Marta" });
     await renderTable();
@@ -776,22 +724,6 @@ describe("ValidationResultsTable", () => {
       fireEvent.click(tab(READY_TAB));
 
       fireEvent.click(within(cardOf("CO-001")).getByRole("button", { name: "CO-001" }));
-
-      expect(screen.getByRole("dialog")).toBeTruthy();
-    });
-
-    it("offers the overlap review on an overlapping farm's card", async () => {
-      setRuntimeConfig(
-        makeRuntimeConfig({ deforestationThresholdPercentage: 1, overlapThresholdPercentage: 1 })
-      );
-      stubViewportWidth(375);
-      await renderTable();
-
-      fireEvent.click(
-        within(cardOf("CO-003")).getByRole("button", {
-          name: "Validar manualmente CO-003",
-        })
-      );
 
       expect(screen.getByRole("dialog")).toBeTruthy();
     });

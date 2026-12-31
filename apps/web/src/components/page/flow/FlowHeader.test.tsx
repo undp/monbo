@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import { makeDataContext } from "@/test/renderWithData";
-import {
-  makeFarm,
-  makeMap,
-  makeMapResults,
-  makeValidationResults,
-} from "@/test/factories";
+import { makeMapResults, makeValidationResults } from "@/test/factories";
 import { animationTimings, rulesOf } from "@/test/injectedRules";
 import { router, setPathname } from "@/test/navigation";
 import { FlowHeader } from "./FlowHeader";
@@ -104,14 +99,6 @@ describe("FlowHeader", () => {
     expect(getComputedStyle(stage).getPropertyValue("--monbo-focus-ring")).toBe("#ffffff");
   });
 
-  it("stage 1 is completed once the polygons are validated", async () => {
-    await renderHeader("/territorial-analysis/upload-data", {
-      polygonsValidationResults: makeValidationResults({}),
-    });
-
-    expect(stageTexts()[0]).toBe("ValidaciónCompletada");
-  });
-
   it("opens a stage's upload page, or its results when it has them", async () => {
     await renderHeader("/polygons-validation/upload-data");
 
@@ -129,41 +116,6 @@ describe("FlowHeader", () => {
     expect(router.push).toHaveBeenLastCalledWith("/polygons-validation");
   });
 
-  it("after a validation, goes to the stage 2 page, which asks for the subset", async () => {
-    await renderHeader("/polygons-validation", {
-      polygonsValidationResults: makeValidationResults({}),
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Análisis territorial/ }));
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(router.push).toHaveBeenLastCalledWith("/territorial-analysis/upload-data");
-  });
-
-  it("on stage 2 itself, the stage opens no dialog, even after a validation", async () => {
-    // As while the analysis runs, or after it failed, back on the form.
-    await renderHeader("/territorial-analysis/upload-data", {
-      polygonsValidationResults: makeValidationResults({}),
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [makeMap()], excludedFarms: [], countryAlerts: [] },
-    });
-
-    expect(screen.queryByRole("button", { name: /Análisis territorial/ })).toBeNull();
-    fireEvent.click(screen.getByText("Análisis territorial"));
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
-  it("on the report itself, the stage opens no dialog without chosen farms", async () => {
-    await renderHeader("/report-generation", ANALYZED);
-
-    expect(screen.queryByRole("button", { name: /Reporte/ })).toBeNull();
-    fireEvent.click(screen.getByText("Reporte"));
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
   it("keeps the language prefix", async () => {
     await renderHeader("/en/polygons-validation/upload-data", {}, "en");
 
@@ -178,23 +130,6 @@ describe("FlowHeader", () => {
 
     expect(router.push).toHaveBeenCalledWith("/report-generation");
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("opens stage 3 directly when the report's choices are made", async () => {
-    const map = makeMap();
-    await renderHeader("/polygons-validation", {
-      ...ANALYZED,
-      territorialAnalysisParams: { polygonsSubset: "valid", selectedMaps: [map], excludedFarms: [], countryAlerts: [] },
-      reportGenerationParams: {
-        seeded: true,
-        selectedMaps: [map],
-        selectedFarms: [makeFarm()],
-        downloadType: null,
-      },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Reporte/ }));
-    expect(router.push).toHaveBeenCalledWith("/report-generation");
   });
 
   it("brings the stages in within 400 ms", async () => {

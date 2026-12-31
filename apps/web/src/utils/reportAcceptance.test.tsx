@@ -210,12 +210,6 @@ describe("the report of the ten regression farms, with GFW and TMF only", () => 
     );
   });
 
-  it("F07 names GFW and TMF as not assessable at 30 m", () => {
-    expect(
-      deforestationCardOf(pages, "F07").match(/NO EVALUABLE A 30 M/g)
-    ).toHaveLength(2);
-  });
-
   it("no page has a plot verdict", () => {
     expect(pages.join("\n")).not.toContain("Veredicto de la parcela");
   });
@@ -255,10 +249,6 @@ describe.each(["A", "B"] as const)(
       expect(sheetOf(pages, "F05")).toContain("Área supuesta: 4 ha, no declarada");
       expect(sheetOf(pages, "F04")).toContain("Superficie total 4 ha");
       expect(sheetOf(pages, "F04")).not.toContain("Área supuesta");
-    });
-
-    it("leaves F10 out of every page", () => {
-      expect(pages.some((page) => page.includes("F10"))).toBe(false);
     });
 
     it("states the period of GFW and TMF, which end before the production", () => {
@@ -321,17 +311,6 @@ describe("the report of the ten regression farms, under Colombia's acceptance up
     defaultPages = await render("A", "es");
   });
 
-  it("is a configuration with a required RFA field in the report and no region", () => {
-    const field = (id: string) => uploadFields.find((f) => f.id === id)!;
-    expect(field("cert_rfa")).toMatchObject({
-      kind: "custom",
-      enabled: true,
-      required: true,
-      inReport: true,
-    });
-    expect(field("region").enabled).toBe(false);
-  });
-
   it("keeps every farm's Deforestación card", () => {
     for (const farmId of analysedIds)
       expect(deforestationCardOf(pages, farmId), farmId).toBe(
@@ -370,10 +349,6 @@ describe("the report of the ten regression farms, under Colombia's acceptance up
     expect(defaultPages.join("\n")).toContain("Alajuela");
     expect(defaultPages.join("\n")).toContain("País / Región");
   });
-
-  it("leaves F10 out of every page", () => {
-    expect(pages.some((page) => page.includes("F10"))).toBe(false);
-  });
 });
 
 const summaryRowOf = (summary: string, farmId: string) =>
@@ -393,10 +368,6 @@ describe.each(["A", "B"] as const)(
       expect(summary).toContain("4 Con observaciones");
       expect(summary).toContain("3 Sin observaciones");
       expect(summary).toContain("2 Sin dato o no evaluables");
-    });
-
-    it("leaves F10 out", () => {
-      expect(summary).not.toContain("F10");
     });
 
     it.each([

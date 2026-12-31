@@ -15,7 +15,7 @@ is the classic failure: the rule silently matches nothing and protects nothing.
 | Required check (job name) | Workflow | File |
 | --- | --- | --- |
 | `Test and static checks` | `CI` | `.github/workflows/ci.yml` (job `api`) |
-| `Tests, type-check, lint, build` | `CI` | `.github/workflows/ci.yml` (job `web`) |
+| `Tests, type-check, lint, build` | `CI` | `.github/workflows/ci.yml` (job `web`, which passes when `web-tests` and `web-checks` do) |
 
 Copy those two strings exactly. They are the `jobs.<id>.name` values, and they are
 what appears in the "Checks" list on a pull request. Because the match is by job
@@ -74,6 +74,11 @@ Detection fails open. If `Detect changes` fails (an API error, a timeout), or th
 has more files than the API can list, every job runs. Without that rule, a
 job skipped because what it depends on failed would also count as passed, and a
 broken detection would let untested code merge.
+
+The web runs as two parallel jobs, `Web tests` and `Web type-check, lint, build`, so its
+tests don't wait for its build. Neither is a required check: `Tests, type-check, lint,
+build` is the job that reports both. It uses `always()` and fails unless both succeeded,
+because skipped, it would count as passed.
 
 When a file outside `apps/` starts affecting an app (a shared package, a root
 lint config an app reads), add it to the classification in `ci.yml` in the same PR.

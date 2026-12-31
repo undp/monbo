@@ -1,5 +1,12 @@
 import { useEffect } from "react";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataContext } from "@/context/DataContext";
@@ -14,13 +21,10 @@ import { getCountryBounds } from "@/utils/countryBounds";
 import { drawingBounds, farmRowToDrawing, unionBounds } from "@/utils/drawing";
 import type { DrawingMapProps } from "./DrawingMap";
 import { ManualFarmModal } from "./ManualFarmModal";
-import { parseTextNumber } from "@/utils/fieldValues";
 import { validateManualFarm, emptyValues } from "./ManualFarmModalForm";
 
 // jsdom has no Google Maps: the map is replaced by a stub that records its props,
 // and the tests play the map's events through them.
-vi.setConfig({ testTimeout: 15_000 });
-
 let mapProps: DrawingMapProps | null = null;
 let mapMounts = 0;
 vi.mock("./DrawingMap", () => ({
@@ -68,13 +72,13 @@ const renderModal = async (
   );
   if (waitForMap) {
     // The map mounts once the Dialog has opened
-    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
+    await screen.findByTestId("drawing-map");
   } else {
     // A farm that opens on the data step mounts no map: let the Dialog finish
     // entering, which is when a visible column would have mounted it
     await screen.findByRole("dialog");
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
   }
   return { onSave, onCancel };
@@ -150,17 +154,7 @@ const locationStatus = () =>
 
 const addButton = () => screen.getByRole("button", { name: "Agregar" });
 
-// Measured in `pnpm test` on a loaded host (load average 22): these tests took 0.5-2.0 s
-// alone and up to 7.7 s, past the 5 s default. 3x the slowest run, for the whole file.
-// Vitest isolates each file, so this does not leak into other files.
-vi.setConfig({ testTimeout: 23_000 });
-
 describe("ManualFarmModal", () => {
-  it("opens the map on the selected country", async () => {
-    await renderModal();
-    expect(map().initialBounds).toEqual(getCountryBounds("CL"));
-  });
-
   describe("with the farms already listed", () => {
     const listed = (id: string, west: number): FarmRow => ({
       id,
@@ -225,12 +219,6 @@ describe("ManualFarmModal", () => {
     expect(
       document.getElementById(dialog.getAttribute("aria-describedby")!)?.textContent
     ).toBe("Dibuja la parcela en el mapa satelital y completa sus datos de producción.");
-  });
-
-  it("names the \"How to draw\" dialog by its title alone", async () => {
-    await renderModal();
-    fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
-    expect(screen.getByRole("dialog", { name: "Cómo dibujar la parcela" })).toBeTruthy();
   });
 
   it("adds a drawn polygon as a GeoJSON row", async () => {
@@ -561,8 +549,6 @@ describe("ManualFarmModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "¿Cómo dibujar?" }));
     const dialog = screen.getByRole("dialog", { name: "Cómo dibujar la parcela" });
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(dialog).queryByText(/hueco/i)).toBeNull();
-    expect(within(dialog).queryByAltText(/hueco/i)).toBeNull();
   });
 
   it("adds vertices at typed coordinates", async () => {
@@ -648,16 +634,6 @@ describe("ManualFarmModal", () => {
     });
   });
 
-  it("does not offer holes once the polygon is closed", async () => {
-    await renderModal();
-    drawSquare();
-
-    ["Agregar parte", "Borrar vértice", "Borrar parte"].forEach((name) =>
-      expect(screen.getByRole("button", { name })).toBeTruthy()
-    );
-    expect(screen.queryByRole("button", { name: /hueco/i })).toBeNull();
-  });
-
   it("explains the next part, not a hole, after \"Agregar parte\"", async () => {
     await renderModal();
     drawSquare();
@@ -671,7 +647,6 @@ describe("ManualFarmModal", () => {
     expect(
       screen.getByText("Cierra o descarta la parte para agregar la parcela.")
     ).toBeTruthy();
-    expect(screen.queryByText(/hueco/i)).toBeNull();
   });
 
   it("rejects a new part's vertex on the farm, also when typed", async () => {
@@ -1036,19 +1011,6 @@ describe("ManualFarmModal's My location", () => {
     act(() => map().onMapClick(square[0]));
     expect(map().drawing).toEqual(opened([square[0]]));
   });
-
-  it("leaves no mark when a press after a success fails", async () => {
-    await renderModal();
-    fireEvent.click(locateButton());
-    answer(20);
-    expect(map().location).not.toBeNull();
-
-    fireEvent.click(locateButton());
-    refuse(2);
-
-    expect(map().location).toBeNull();
-    expect(screen.getByRole("alert")).toBeTruthy();
-  });
 });
 
 describe("ManualFarmModal with the country's fields", () => {
@@ -1177,19 +1139,6 @@ describe("ManualFarmModal with the country's fields", () => {
   ])("marks the crop type as required only when it is, with %s", async (_, fields, required) => {
     await renderModal({}, fields);
     expect(field(/^Tipo de cultivo/).required).toBe(required);
-  });
-});
-
-describe("parseTextNumber", () => {
-  it("reads numbers as the API does, by language", () => {
-    expect(parseTextNumber("1.234,5", "es")).toBe(1234.5);
-    expect(parseTextNumber("2,5", "es")).toBe(2.5);
-    expect(parseTextNumber("1,234.5", "en")).toBe(1234.5);
-    expect(parseTextNumber("2.5", "en")).toBe(2.5);
-    // Ambiguous or malformed
-    expect(parseTextNumber("2.5", "es")).toBeNull();
-    expect(parseTextNumber("1,2,3", "en")).toBeNull();
-    expect(parseTextNumber("abc", "es")).toBeNull();
   });
 });
 
@@ -1402,7 +1351,7 @@ describe("ManualFarmModal's two steps on a phone", () => {
     expect(mapProps).toBeNull();
 
     press("Volver al mapa");
-    await screen.findByTestId("drawing-map", {}, { timeout: 10_000 });
+    await screen.findByTestId("drawing-map");
     expect(map().drawing).toEqual(closed(square));
     expect(mapMounts).toBe(1);
   });

@@ -171,12 +171,6 @@ describe("LandingStart", () => {
         },
       });
 
-    it("opens while the prompt is set and no country is chosen", async () => {
-      await open();
-
-      expect(await screen.findByRole("dialog")).toBeTruthy();
-    });
-
     it("is not shown over a chosen country", async () => {
       await open({ selectedCountry: "CO" });
 

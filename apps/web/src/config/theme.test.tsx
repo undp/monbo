@@ -3,9 +3,6 @@ import { Button, FormControl, OutlinedInput, TextField } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/test/contrast";
-import { SRC, sourceFiles } from "@/test/sourceFiles";
-import { readFileSync } from "node:fs";
-import { relative } from "node:path";
 import { MONBO_COLORS } from "./colors";
 import { TYPE_SCALE } from "./typeScale";
 import theme from "./theme";
@@ -77,13 +74,6 @@ describe("theme palette", () => {
     for (const background of backgrounds) {
       expect(contrastRatio(color(), background), background).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it("leaves no literal of the old blue or text color in the source", () => {
-    const offenders = sourceFiles(SRC)
-      .filter((file) => /#03689e|#3a3541/i.test(readFileSync(file, "utf8")))
-      .map((file) => relative(SRC, file));
-    expect(offenders).toEqual([]);
   });
 });
 

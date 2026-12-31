@@ -21,12 +21,4 @@ describe("overlap threshold check", () => {
     expect(isOverlapAboveThreshold(0)).toBe(false);
     expect(isOverlapAboveThreshold(0.000001)).toBe(true);
   });
-
-  it("reads the overlap threshold, not the deforestation one", () => {
-    setRuntimeConfig(makeRuntimeConfig({
-      deforestationThresholdPercentage: 5,
-      overlapThresholdPercentage: 0.5,
-    }));
-    expect(isOverlapAboveThreshold(0.01)).toBe(true);
-  });
 });

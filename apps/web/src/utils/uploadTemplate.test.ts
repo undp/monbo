@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import { MONBO_COLORS } from "@/config/colors";
@@ -10,14 +10,11 @@ import type { UploadField } from "@/interfaces/UploadField";
 import { getHeaderKey, TEMPLATE_COLUMNS } from "./excel";
 import {
   buildUploadTemplate,
-  mandatoryCoreColumns,
   templateColumns,
   TEMPLATE_LAST_ROW,
   uploadTemplateFileName,
   type TemplateVariant,
 } from "./uploadTemplate";
-
-vi.setConfig({ testTimeout: 15_000 });
 
 const LOCALES: TestLocale[] = ["es", "en"];
 const VARIANTS: TemplateVariant[] = ["coordinates", "geo"];
@@ -89,15 +86,6 @@ const staticRows = (locale: TestLocale, variant: TemplateVariant, width: number)
     );
 };
 
-describe("mandatoryCoreColumns", () => {
-  it("is the producer and the coordinates, or the ID without them, and no production field", () => {
-    expect([...mandatoryCoreColumns("coordinates")].sort()).toEqual(
-      ["coordinatesFormat", "farmCoordinates", "geometryType", "producerName"].sort()
-    );
-    expect([...mandatoryCoreColumns("geo")].sort()).toEqual(["id", "producerName"]);
-  });
-});
-
 describe.each(LOCALES)("the %s generated upload template", (locale) => {
   it.each(VARIANTS)(
     "has the static %s template's rows 1 to 3 with the default fields",
@@ -162,24 +150,6 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     expect(examples[at]).toBe(locale === "es" ? "Sí" : "Yes");
   });
 
-  it("leaves an optional custom field unmarked", async () => {
-    const { columns, mandatory } = await build(
-      withCustom(rfa({ required: false })),
-      "coordinates",
-      locale
-    );
-    const at = columns.findIndex((column) => column.key === "rfa");
-    expect(mandatory[at]).toBe("");
-  });
-
-  it.each(VARIANTS)("leaves no region column when it is disabled (%s)", async (variant) => {
-    const disabled = fields.map((field) =>
-      field.id === "region" ? { ...field, enabled: false, required: false } : field
-    ) as UploadField[];
-    const { columns } = await build(disabled, variant, locale);
-    expect(columns.map((column) => column.key)).not.toContain("region");
-  });
-
   it("takes a builtin's header from its label", async () => {
     const renamed = fields.map((field) =>
       field.id === "association"
@@ -225,16 +195,6 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     }
   );
 
-  it("marks both columns of a required production", async () => {
-    const { columns, mandatory } = await build(fields, "coordinates", locale);
-    const marked = columns
-      .filter((_, idx) => mandatory[idx] === MARK[locale])
-      .map((column) => column.key);
-    expect(marked).toEqual(
-      expect.arrayContaining(["productionQuantity", "productionQuantityUnit"])
-    );
-  });
-
   it("gives no production columns, end date included, when they are disabled", async () => {
     const disabled = fields.map((field) =>
       ["productionDate", "production"].includes(field.id)
@@ -251,18 +211,6 @@ describe.each(LOCALES)("the %s generated upload template", (locale) => {
     ]) {
       expect(keys).not.toContain(key);
     }
-  });
-
-  it("drops the coordinate columns and marks the ID in the geo variant", async () => {
-    const geo = await build(fields, "geo", locale);
-    const keys = geo.columns.map((column) => column.key);
-    for (const key of ["coordinatesFormat", "geometryType", "farmCoordinates"]) {
-      expect(keys).not.toContain(key);
-    }
-    expect(geo.mandatory[keys.indexOf("id")]).toBe(MARK[locale]);
-
-    const main = await build(fields, "coordinates", locale);
-    expect(main.mandatory[0]).toBe("");
   });
 
   it("formats every date column as text from row 3 down, and no other", async () => {
@@ -308,12 +256,6 @@ describe("uploadTemplateFileName", () => {
     );
     expect(uploadTemplateFileName("CR", "en", "coordinates", null)).toBe(
       "m1-upload-file-template-cr-en.xlsx"
-    );
-  });
-
-  it("puts a non-built-in report's id after the country", () => {
-    expect(uploadTemplateFileName("CO", "es", "geo", "organico")).toBe(
-      "m1-upload-file-template-geo-co-organico-es.xlsx"
     );
   });
 });

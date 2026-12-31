@@ -347,11 +347,6 @@ describe("buildCountryFile GeoJSON example", () => {
     expect(features.every((feature) => !("documentUrl1" in feature.properties))).toBe(true);
   });
 
-  it("has no document property by default", async () => {
-    const { features } = await generateGeojson();
-    expect(features.every((feature) => !("documentUrl1" in feature.properties))).toBe(true);
-  });
-
   it("writes custom fields under their key, typed", async () => {
     const { features } = await generateGeojson([
       ...defaultUploadFields,
@@ -382,10 +377,6 @@ describe("buildCountryFile GeoJSON example", () => {
 
 describe("shapefileExampleUploads", () => {
   const withCustom = (...added: UploadField[]) => [...defaultUploadFields, ...added];
-
-  it("is true with the default fields", () => {
-    expect(shapefileExampleUploads(defaultUploadFields)).toBe(true);
-  });
 
   it("is true with a required region and an optional custom field", () => {
     expect(

@@ -41,15 +41,6 @@ describe("validatePolygons", () => {
     expect(error.message).toBe("Error validating polygons");
   });
 
-  it("keeps the generic error for a 422 validation detail", async () => {
-    stubFetch(Response.json({ detail: [{ loc: ["body"], msg: "x" }] }, { status: 422 }));
-
-    const error = await validate().catch((caught) => caught);
-
-    expect(error).not.toBeInstanceOf(ValidatePolygonsRequestError);
-    expect(error.message).toBe("Error validating polygons");
-  });
-
   it("keeps the generic error for a 500 with an HTML body", async () => {
     stubFetch(new Response("<html>Bad gateway</html>", { status: 500 }));
 

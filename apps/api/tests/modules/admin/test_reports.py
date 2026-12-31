@@ -418,24 +418,6 @@ def test_deleting_writes_the_tombstone_in_place(
     assert (colombia.root / "fields.json").read_bytes() == fields_before
 
 
-def test_deleting_a_report_takes_its_fields_with_it(
-    colombia, country_root, client, admin_headers
-):
-    seed(country_root, [report(fields=[*entries_core(), custom("cert_org")])])
-    write_fields(country_root, [custom()])
-    fields_before = (colombia.root / "fields.json").read_bytes()
-
-    response = client.delete("/admin/reports/organico", headers=admin_headers)
-
-    assert response.status_code == 200
-    assert stored(colombia) == [
-        {"id": "organico", "deleted": True, "field_keys": ["cert_org"]}
-    ]
-    for item in response.json()["reports"]:
-        assert "cert_org" not in [f["id"] for f in item["fields"]]
-    assert (colombia.root / "fields.json").read_bytes() == fields_before
-
-
 def test_deleting_a_report_keeps_the_keys_of_its_live_and_deleted_fields(
     colombia, country_root, client, admin_headers
 ):

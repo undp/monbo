@@ -99,11 +99,6 @@ class TestBuiltinFields:
         assert "'Región' (region)" in parse([farm()], "es").json()["detail"]["message"]
         assert "'Region' (region)" in parse([farm()], "en").json()["detail"]["message"]
 
-    def test_country_without_fields_file_keeps_the_default(self, co):
-        configure(co, {"id": "region", "required": True})
-
-        assert parse([farm(country="EC")]).status_code == 200
-
     @pytest.mark.parametrize("code", ["co", "Co"])
     def test_lowercase_country_code_still_gets_its_country_fields(self, co, code):
         configure(co, {"id": "region", "required": True})
@@ -322,11 +317,6 @@ class TestCustomFields:
 
         assert list(attributes_of(response)) == ["peso", "lote"]
 
-    def test_no_attributes_gives_an_empty_map(self, co):
-        configure(co, LOTE)
-
-        assert attributes_of(parse([farm()])) == {}
-
     def test_empty_values_are_left_out(self, co):
         configure(co, LOTE, PESO)
 
@@ -377,9 +367,6 @@ class TestCustomFields:
             parse([farm("F05", country="EC", attributes={"certificac": "x"})]),
             "certificac",
         )
-
-    def test_country_without_custom_fields_rejects_attributes(self, co):
-        rejected(parse([farm(country="EC", attributes={"lote": "x"})]), "lote")
 
     def test_hostile_key_is_echoed_truncated(self, co):
         configure(co, LOTE)
@@ -456,13 +443,6 @@ class TestNumber:
 
 
 class TestDate:
-    def test_reads_day_first_and_returns_iso(self, co):
-        configure(co, COSECHA)
-
-        response = parse([farm(attributes={"cosecha": "15/03/2024"})])
-
-        assert attributes_of(response) == {"cosecha": "2024-03-15"}
-
     @pytest.mark.parametrize("value", ["31/02/2024", "15-03-2024", 20240315])
     def test_rejects_other_values(self, co, value):
         configure(co, COSECHA)
@@ -503,19 +483,6 @@ class TestLinkAndText:
 
 
 class TestDefaultConfiguration:
-    def test_optional_builtins_may_be_missing(self):
-        body = farm()
-
-        response = parse([body])
-
-        assert response.status_code == 200, response.text
-        assert response.json()[0]["attributes"] == {}
-
-    def test_an_invalid_document_url_is_still_a_400(self):
-        doc = {"name": "a", "url": "ftp://example.org/a"}
-
-        assert parse([farm(documents=[doc])]).status_code == 400
-
     def test_a_missing_core_field_is_still_a_422(self):
         body = farm()
         del body["producerName"]

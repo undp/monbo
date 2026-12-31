@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -14,12 +20,9 @@ import type { AdminCategories } from "@/interfaces/AdminLayer";
 import { makeAdminCategory, makeAdminLayer, makeRuntimeConfig} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { router } from "@/test/navigation";
-import { AdminCategoryEditorPageContent } from "./AdminCategoryEditorPageContent";
-
-// Measured in `pnpm test` on a loaded host: these tests take about 2 s alone and one took
-// 5.6 s, past the 5 s default. 3x the slowest run, for the whole file. Vitest isolates
-// each file, so this does not leak into other files.
-vi.setConfig({ testTimeout: 17_000 });
+import {
+  AdminCategoryEditorPageContent,
+} from "./AdminCategoryEditorPageContent";
 
 vi.mock("@/api/adminCategories", () => ({
   createAdminCategory: vi.fn(),

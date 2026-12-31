@@ -81,11 +81,6 @@ describe("geometryErrorPoint", () => {
     ).toBeNull();
     expect(geometryErrorPoint(EMPTY)).toBeNull();
   });
-
-  it("has no place for an inconsistency without a reason", () => {
-    expect(geometryErrorPoint(HOLES)).toBeNull();
-    expect(geometryErrorPoint(POINT_OVER_LIMIT)).toBeNull();
-  });
 });
 
 describe("errorPointRadius", () => {

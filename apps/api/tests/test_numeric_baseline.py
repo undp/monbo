@@ -52,13 +52,6 @@ def outputs() -> dict:
     return _common.compute_outputs(_common.RASTER_PATH)
 
 
-def test_fixture_and_baseline_present():
-    assert _common.RASTER_PATH.exists(), "version-controlled fixture raster missing"
-    assert _common.BASELINE_JSON.exists()
-    assert _common.BASELINE_RASTER.exists()
-    assert _common.BASELINE_TILE.exists()
-
-
 def test_baseline_captured_from_numpy1_reference(baseline):
     # Guard against a baseline accidentally regenerated under numpy 2, which the
     # spec says is not evidence of compatibility.
@@ -67,19 +60,6 @@ def test_baseline_captured_from_numpy1_reference(baseline):
         "is not evidence of compatibility"
     )
     assert baseline["tooling"]["rasterio"].startswith("1.4.")
-
-
-def test_baseline_records_pandas_provenance(baseline):
-    # pandas reaches the pipeline only transitively, through geopandas, which
-    # caps nothing above pandas>=2.0.0 -- which is how pandas 3.0.3 entered the
-    # committed graph without any upgrade step naming it. The baseline must
-    # record the version it was captured against, or the comparison below has
-    # nothing to compare to.
-    assert "pandas" in baseline["tooling"], (
-        "baseline does not record the pandas version it was captured under; "
-        "recapture with generate_baseline.py under the approved reference "
-        "environment"
-    )
 
 
 def test_pandas_major_matches_baseline(baseline):

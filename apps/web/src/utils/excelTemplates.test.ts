@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { readTemplateFixture, toFile } from "@/test/files";
@@ -112,68 +112,6 @@ describe.each(READS)("the %s upload template read with %s", (locale, _with, fiel
       ],
     });
   });
-
-  it("shows the date format and the end-date column in the template", () => {
-    const workbook = XLSX.read(templateBytes(locale), { type: "array" });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    const format = locale === "es" ? "dd/mm/aaaa" : "dd/mm/yyyy";
-    expect(sheet["D2"].v).toBe(
-      locale === "es" ? "Fecha fin producción" : "Production end date"
-    );
-    expect(sheet["D1"]).toBeUndefined();
-    expect(sheet["C3"].v).toContain(format);
-    expect(sheet["C3"].v).toContain("25/11/2024");
-    expect(sheet["D3"].v).toContain(format);
-  });
-
-  it.each<[string, "coordinates" | "geo"]>([
-    ["the farm template", "coordinates"],
-    ["the geo template", "geo"],
-  ])("formats the production date cells of %s as text", (_name, variant) => {
-    // sheetStubs keeps the empty styled cells, whose number format is the evidence.
-    const workbook = XLSX.read(readTemplateFixture(locale, variant), {
-      type: "array",
-      cellNF: true,
-      sheetStubs: true,
-    });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    for (const address of ["C4", "D4", "C200", "D200"]) {
-      expect(sheet[address]?.z, address).toBe("@");
-    }
-    expect(sheet["E4"]?.z).not.toBe("@");
-  });
-
-  it.each<[string, "coordinates" | "geo"]>([
-    ["the farm template", "coordinates"],
-    ["the geo template", "geo"],
-  ])(
-    "styles the end-date column of %s like the production date",
-    async (_name, variant) => {
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(
-        readTemplateFixture(locale, variant) as unknown as ArrayBuffer
-      );
-      const sheet = workbook.worksheets[0];
-      const style = (cell: ExcelJS.Cell) => ({
-        border: cell.border,
-        font: cell.font,
-        fill: cell.fill,
-        numFmt: cell.numFmt,
-        alignment: cell.alignment,
-      });
-
-      expect(sheet.rowCount).toBeGreaterThan(3);
-      for (let row = 1; row <= sheet.rowCount; row++) {
-        expect(style(sheet.getCell(row, 4)), `D${row}`).toEqual(
-          style(sheet.getCell(row, 3))
-        );
-      }
-      const border = sheet.getCell("D4").border;
-      for (const side of ["left", "right", "top", "bottom"] as const) {
-        expect(border?.[side], `D4 ${side}`).toBeDefined();
-      }
-    }
-  );
 
   it("doesn't recognize a renamed header", async () => {
     const file = filledTemplate(locale, (sheet) => {

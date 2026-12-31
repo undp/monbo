@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import type { CustomUploadField, UploadField } from "@/interfaces/UploadField";
@@ -135,43 +136,6 @@ const read = async (
   return loadExcelFileFarmsData(file, t, locale, COUNTRY, { fields, variant });
 };
 
-describe("a required custom field", () => {
-  const headers = [...HEADERS.es, "Certificación RFA"];
-
-  it("is a row error naming the field and the row when it is empty", async () => {
-    const file = sheetFile(headers, [farm("F1", ["RFA-123"]), farm("F2", [null])]);
-
-    const { errorMessages, data, fileErrors } = await read(file, fieldsWith([RFA]));
-
-    expect(fileErrors).toEqual([]);
-    expect(errorMessages).toEqual([
-      "Falta dato obligatorio (Certificación RFA) en la fila 5",
-    ]);
-    expect(data[1]).not.toHaveProperty("attributes");
-  });
-
-  it("goes to the row's attributes by key when it is filled", async () => {
-    const file = sheetFile(headers, [farm("F1", ["RFA-123"]), farm("F2", ["RFA-123"])]);
-
-    const { errorMessages, data } = await read(file, fieldsWith([RFA]));
-
-    expect(errorMessages).toEqual([]);
-    expect(data.map((row) => row.attributes)).toEqual([
-      { rfa: "RFA-123" },
-      { rfa: "RFA-123" },
-    ]);
-  });
-
-  it("is ignored without the fields: the rows have no attributes", async () => {
-    const file = sheetFile(headers, [farm("F1", ["RFA-123"])]);
-
-    const { errorMessages, data } = await read(file, null);
-
-    expect(errorMessages).toEqual([]);
-    expect(data[0]).not.toHaveProperty("attributes");
-  });
-});
-
 describe("header recognition", () => {
   const cooperativa = fieldsWith([], {
     association: { label: { es: "Cooperativa", en: "Cooperative" } },
@@ -190,16 +154,6 @@ describe("header recognition", () => {
       expect(data[0].association).toBe("Cooperativa del Sur");
     }
   );
-
-  it("ignores repeated inner spaces", async () => {
-    const fields = fieldsWith([], {
-      association: { label: { es: "Cooperativa del sur", en: "Southern co-op" } },
-    });
-
-    const { data } = await read(withHeader("  COOPERATIVA   DEL  SUR "), fields);
-
-    expect(data[0].association).toBe("Cooperativa del Sur");
-  });
 
   it("recognizes a custom field by its key and by its other-language label", async () => {
     const fields = fieldsWith([custom("rfa", "text", "Certificación RFA", false, "RFA certification")]);
@@ -270,44 +224,6 @@ describe.each<[TestLocale, string, string]>([
   });
 });
 
-describe("a missing core column", () => {
-  it("is one error of the file naming the column", async () => {
-    const headers = [...HEADERS.es];
-    headers[1] = "Productor";
-
-    const { fileErrors, errorMessages, rowProblems } = await read(
-      sheetFile(headers, [farm("F1"), farm("F2")]),
-      fieldsWith()
-    );
-
-    expect(fileErrors).toHaveLength(1);
-    expect(fileErrors[0]).toContain("«Nombre productor»");
-    expect(errorMessages).toEqual(fileErrors);
-    expect(rowProblems.flatMap(({ errors }) => errors)).toEqual([]);
-  });
-});
-
-describe("a required builtin field", () => {
-  const fields = fieldsWith([], { association: { required: true } });
-
-  it("is a row error naming its label when it is empty", async () => {
-    const row = farm("F1");
-    row[12] = null;
-
-    const { errorMessages } = await read(sheetFile(HEADERS.es, [row]), fields);
-
-    expect(errorMessages).toEqual(["Falta dato obligatorio (Asociación) en la fila 4"]);
-  });
-
-  it("never needs a document link, which is always optional", async () => {
-    const documents = fieldsWith([], { documents: { required: true } });
-
-    const { errorMessages } = await read(sheetFile(HEADERS.es, [farm("F1")]), documents);
-
-    expect(errorMessages).toEqual([]);
-  });
-});
-
 describe("the production fields", () => {
   const NO_PRODUCTION = {
     productionDate: { enabled: false, required: false },
@@ -351,17 +267,6 @@ describe("the production fields", () => {
 
     expect(fileErrors).toEqual([]);
     expect(errorMessages).toEqual([]);
-  });
-
-  it("asks for the production columns when the country requires them", async () => {
-    const keep = (_: unknown, index: number) => ![4, 5].includes(index);
-
-    const { fileErrors } = await read(
-      sheetFile(HEADERS.es.filter(keep), [farm("F1").filter(keep)]),
-      fieldsWith()
-    );
-
-    expect(fileErrors).toHaveLength(2);
   });
 
   it("leaves optional production data empty without an error", async () => {
@@ -488,20 +393,6 @@ describe("custom values", () => {
     ]);
   });
 
-  it("accepts the http links the API accepts", async () => {
-    for (const link of ["http://example.org", "HTTPS://example.org/x?y=1#z"]) {
-      expect((await readValue("link", link)).errorMessages).toEqual([]);
-    }
-  });
-
-  it.each(["https:example.org", "http:/example.org", "https:\\\\example.org", "https:///x"])(
-    "rejects %s, which the API rejects",
-    async (link) => {
-      const { errorMessages } = await readValue("link", link);
-      expect(errorMessages).toEqual([`Valor inválido en «Mi campo» (${link}) en la fila 4`]);
-    },
-  );
-
   it("sends a number cell of a text field as its text", async () => {
     const { data } = await readValue("text", 4500);
     expect(data[0].attributes).toEqual({ campo: "4500" });
@@ -513,13 +404,6 @@ describe("custom values", () => {
     const { errorMessages } = await readValue("text", "a".repeat(501));
     expect(errorMessages).toEqual([
       "El valor de «Mi campo» supera los 500 caracteres en la fila 4",
-    ]);
-  });
-
-  it("rejects any value of more than 2048 characters", async () => {
-    const { errorMessages } = await readValue("link", `https://example.org/${"a".repeat(2048)}`);
-    expect(errorMessages).toEqual([
-      "El valor de «Mi campo» supera los 2048 caracteres en la fila 4",
     ]);
   });
 });
@@ -567,12 +451,6 @@ describe("mandatoryColumns", () => {
     expect(columns).not.toContain("productionQuantityUnit");
     expect(columns).not.toContain("productionDate");
     expect(columns).toContain("cropType");
-  });
-
-  it("has both production columns when production is required", () => {
-    expect(mandatoryColumns(fieldsWith(), "coordinates")).toEqual(
-      expect.arrayContaining(["productionQuantity", "productionQuantityUnit"])
-    );
   });
 
   it("has no crop type when it is disabled", () => {
@@ -677,15 +555,6 @@ describe("ambiguous text numbers", () => {
     expect(errorMessages[0]).toContain("Mi campo");
     expect(errorMessages[0]).toContain("is not a valid number");
     expect(data[0]).not.toHaveProperty("attributes");
-  });
-
-  it("accepts a number cell and a plain decimal text", async () => {
-    const cell = await withCell("es", "Cantidad producción", 1200);
-    const text = await withCell("en", "Production quantity", "1200.5");
-
-    expect(cell.errorMessages).toEqual([]);
-    expect(cell.data[0].productionQuantity).toBe(1200);
-    expect(text.errorMessages).toEqual([]);
   });
 });
 

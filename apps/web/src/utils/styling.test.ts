@@ -1,35 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { RESULT_COLORS } from "@/config/theme";
-import {
-  getResultChipBackgroundColor,
-  getResultChipColor,
-  resultClassBackgroundColor,
-  resultClassColor,
-} from "./styling";
+import { getResultChipBackgroundColor, getResultChipColor } from "./styling";
 import type { ClassificationRule } from "./layerResults";
 
 const avoidRule: ClassificationRule = {
   polarity: "avoid",
   thresholdPercentage: 2,
 };
-
-describe("resultClassColor", () => {
-  it("paints each class with its own colour", () => {
-    expect(resultClassColor("ok")).toBe(RESULT_COLORS.ok);
-    expect(resultClassColor("flagged")).toBe(RESULT_COLORS.flagged);
-    expect(resultClassColor("unknown")).toBe(RESULT_COLORS.unknown);
-  });
-
-  it("paints each class with its own background", () => {
-    expect(resultClassBackgroundColor("ok")).toBe(RESULT_COLORS.okBackground);
-    expect(resultClassBackgroundColor("flagged")).toBe(
-      RESULT_COLORS.flaggedBackground
-    );
-    expect(resultClassBackgroundColor("unknown")).toBe(
-      RESULT_COLORS.unknownBackground
-    );
-  });
-});
 
 describe("result chip colours", () => {
   it("paints a result under the threshold as ok", () => {

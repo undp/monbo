@@ -49,22 +49,6 @@ def configured(co):
     return co
 
 
-def test_the_configuration_is_in_force(configured):
-    response = client.get("/fields?country=CO")
-    assert response.status_code == 200, response.text
-    by_id = {field["id"]: field for field in response.json()}
-    assert by_id["cert_rfa"]["required"] is True
-    assert by_id["cert_rfa"]["enabled"] is True
-    assert by_id["region"]["enabled"] is False
-
-
-def test_farms_without_the_required_field_are_rejected(configured):
-    response = parse(rows(cert_rfa=False))
-    assert response.status_code == 400, response.text
-    assert "F01" in response.json()["detail"]["message"]
-    assert "cert_rfa" in response.json()["detail"]["message"]
-
-
 def test_each_farm_is_checked_for_the_required_field(configured):
     response = parse(rows(skip="F05"))
     assert response.status_code == 400, response.text

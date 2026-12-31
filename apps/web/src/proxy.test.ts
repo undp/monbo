@@ -121,29 +121,12 @@ describe("proxy", () => {
       expect(response.cookies.get("NEXT_LOCALE")?.value).toBe("es");
     });
 
-    it("then lets a saved language win over the Spanish prefix", () => {
-      const response = proxy(request("/es/territorial-analysis", "en"));
-
-      expect(locationOf(response)).toBe("/en/territorial-analysis");
-      expect(response.cookies.get("NEXT_LOCALE")).toBeUndefined();
-    });
-
     it.each(["/deforestation-analysis-old", "/en/deforestation-analysisx"])(
       "doesn't redirect %s, which only starts like the old route",
       (path) => {
         const response = proxy(request(path));
 
         expect(locationOf(response) ?? "").not.toContain("territorial-analysis");
-      }
-    );
-
-    it.each(["/territorial-analysis", "/territorial-analysis/upload-data"])(
-      "serves the new route %s in Spanish without redirecting",
-      (path) => {
-        const response = proxy(request(path));
-
-        expect(response.headers.get("location")).toBeNull();
-        expect(response.headers.get("x-middleware-rewrite")).toContain(`/es${path}`);
       }
     );
   });

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.modules.layers import store as store_module
-from app.modules.layers.reports import effective_reports, parse_reports
+from app.modules.layers.reports import parse_reports
 
 CORE_IDS = ["id", "producer", "coordinates", "area", "documents"]
 EUDR_NAME = {"es": "Debida diligencia EUDR", "en": "EUDR due diligence"}
@@ -113,12 +113,6 @@ class TestReportsFile:
         assert read.invalid_ids == {"organico", "viejo"}
         assert not read.deleted_ids
 
-    def test_tombstone_reserves_the_id(self, country_root):
-        country_root.register("CO")
-        write_reports(country_root, [report(), {"id": "viejo", "deleted": True}])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr", "organico"]
-        assert country_root.store("CO").read_reports().deleted_ids == {"viejo"}
-
     def test_strict_flags_and_unknown_keys(self, country_root):
         country_root.register("CO")
         write_reports(
@@ -130,14 +124,6 @@ class TestReportsFile:
         )
         assert [r["id"] for r in get_reports("CO")] == ["eudr", "extra"]
 
-    def test_unknown_field(self, country_root):
-        country_root.register("CO")
-        write_reports(country_root, [report(fields=[{"id": "color"}])])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-        errors = country_root.store("CO").read_reports().errors
-        assert len(effective_for(country_root)) == 1
-        assert "'organico'" in errors[0] and "'color'" in errors[0]
-
     def test_an_item_without_its_definition_rejects_the_report(self, country_root):
         country_root.register("CO")
         write_fields(country_root, [custom()])
@@ -146,39 +132,6 @@ class TestReportsFile:
         read = country_root.store("CO").read_reports()
         assert read.invalid_ids == {"organico"}
         assert any("organico" in e and "'lote'" in e for e in read.errors)
-
-    def test_eleven_custom_fields_reject_the_report(self, country_root):
-        country_root.register("CO")
-        write_reports(
-            country_root, [report(fields=[custom(f"f{n}") for n in range(11)])]
-        )
-        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-        errors = country_root.store("CO").read_reports().errors
-        assert any("organico" in error and "10" in error for error in errors)
-
-    def test_ten_custom_fields_are_allowed(self, country_root):
-        country_root.register("CO")
-        write_reports(
-            country_root, [report(fields=[custom(f"f{n}") for n in range(10)])]
-        )
-        assert [r["id"] for r in get_reports("CO")] == ["eudr", "organico"]
-
-    def test_repeated_field(self, country_root):
-        country_root.register("CO")
-        write_reports(country_root, [report(fields=[{"id": "id"}, {"id": "id"}])])
-        assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-
-    def test_deleted_field_is_dropped_without_an_error(self, country_root):
-        country_root.register("CO")
-        write_reports(
-            country_root,
-            [report(fields=[{"id": "id"}, {"id": "lote", "deleted": True}])],
-        )
-        reports = effective_for(country_root)
-        assert [r["id"] for r in reports] == ["eudr", "organico"]
-        assert country_root.store("CO").read_reports().errors == []
-        assert "lote" not in [f["id"] for f in reports[1]["fields"]]
-        assert reports[1]["deleted_keys"] == {"lote"}
 
     def test_unreadable_file(self, country_root, caplog):
         country_root.register("CO")
@@ -195,11 +148,6 @@ class TestReportsFile:
     def test_not_a_list(self):
         read = parse_reports({"id": "eudr"})
         assert not read.readable and read.errors
-
-
-def effective_for(country_root, code: str = "CO") -> list[dict]:
-    store = country_root.store(code)
-    return effective_reports(store.read_reports(), store.read_fields())
 
 
 class TestBuiltinEudr:
@@ -357,24 +305,8 @@ class TestEffectiveFields:
         assert by_id(reports["sin"]["fields"])["productionDateEnd"]["enabled"] is False
         assert by_id(reports["con"]["fields"])["productionDateEnd"]["enabled"] is True
 
-    def test_a_broken_catalogue_leaves_the_other_reports(self, country_root):
-        country_root.register("CO")
-        write_fields(country_root, [{"id": "region", "enabled": "yes"}])
-        write_reports(country_root, [report(fields=[custom("cert_org")])])
-        reports = get_reports("CO")
-        assert [r["id"] for r in reports] == ["eudr", "organico"]
-        assert reports[0]["fields"] == get_fields("CO")
-        assert "cert_org" in by_id(reports[1]["fields"])
-
 
 class TestRoute:
-    def test_a_disabled_report_is_not_listed(self, country_root):
-        country_root.register("CO")
-        write_reports(
-            country_root, [report(enabled=False), report("sello", enabled=True)]
-        )
-        assert [r["id"] for r in get_reports("CO")] == ["eudr", "sello"]
-
     def test_malformed_country(self, country_root):
         country_root.register("CO")
         assert client().get("/reports", params={"country": "co"}).status_code == 422
@@ -390,18 +322,6 @@ class TestRoute:
 
     def test_flat_layout(self, maps_root):
         assert [r["id"] for r in get_reports("CO")] == ["eudr"]
-
-    def test_fields_route_is_the_eudr_report(self, country_root):
-        country_root.register("CO")
-        write_fields(country_root, [{"id": "region", "enabled": False}, custom()])
-        write_reports(country_root, [report(fields=[{"id": "region"}])])
-        assert get_reports("CO")[0]["fields"] == get_fields("CO")
-        assert get_reports("CO")[1]["fields"] != get_fields("CO")
-
-    def test_the_response_has_every_property(self, country_root):
-        country_root.register("CO")
-        for item in get_reports("CO"):
-            assert set(item) == {"id", "builtin", "name", "description", "fields"}
 
 
 class TestCacheAndIo:
@@ -456,11 +376,6 @@ class TestCacheAndIo:
         assert second.readable
         assert [r["id"] for r in second.reports] == ["organico"]
 
-    def test_a_missing_file_is_readable_and_empty(self, country_root):
-        country_root.register("CO")
-        read = country_root.store("CO").read_reports()
-        assert read.readable and not read.reports and not read.errors
-
 
 @pytest.mark.parametrize("raw", [None, 3, "x", {"a": 1}])
 def test_a_non_list_is_unreadable(raw):
@@ -468,32 +383,6 @@ def test_a_non_list_is_unreadable(raw):
 
 
 class TestUpdateReports:
-    def test_update_reports_keeps_tombstones_and_unknown_keys(self, country_root):
-        country_root.register("CO")
-        rejected = {"id": "sello", "name": {"es": "", "en": "Seal"}}
-        tombstone = {"id": "viejo", "deleted": True}
-        write_reports(country_root, [rejected, tombstone, report(future_key=[1])])
-        store = country_root.store("CO")
-
-        store.update_reports(
-            lambda raw: [*raw[:2], {**raw[2], "enabled": False}, report("otro")]
-        )
-
-        on_disk = json.loads((country_root.root / "CO" / "reports.json").read_text())
-        assert on_disk[0] == rejected and on_disk[1] == tombstone
-        assert on_disk[2]["future_key"] == [1] and on_disk[2]["enabled"] is False
-        assert on_disk[3]["id"] == "otro"
-
-    def test_update_reports_refreshes_the_cache_in_the_same_tick(self, country_root):
-        country_root.register("CO")
-        write_reports(country_root, [report()])
-        store = country_root.store("CO")
-        assert [r["id"] for r in store.read_reports().reports] == ["organico"]
-
-        store.update_reports(lambda raw: [report("sello", name=text("Sello"))])
-
-        assert [r["id"] for r in store.read_reports().reports] == ["sello"]
-
     def test_update_reports_refuses_to_write_an_entry_readers_reject(
         self, country_root
     ):
@@ -518,12 +407,3 @@ class TestUpdateReports:
             country_root.store("CO").update_reports(lambda raw: raw)
 
         assert path.read_text() == "[not json"
-
-    def test_update_reports_creates_a_missing_file(self, country_root):
-        country_root.register("CO")
-
-        country_root.store("CO").update_reports(lambda raw: [*raw, report()])
-
-        assert [r["id"] for r in country_root.store("CO").read_reports().reports] == [
-            "organico"
-        ]

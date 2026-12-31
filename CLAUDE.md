@@ -64,8 +64,8 @@ CI runs these per app (`.github/workflows/ci.yml`):
   - the check that `src/api/schema.d.ts` matches `openapi.json`;
   - `pnpm exec tsc --noEmit`;
   - `pnpm run lint`;
-  - `pnpm test`;
-  - `pnpm run build`.
+  - `pnpm run build`;
+  - `pnpm test`, in its own job.
 - `infra/terraform`: `terraform fmt -check -recursive`, then validate and test.
 
 ## Code conventions
@@ -243,8 +243,9 @@ export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`,
   `tests/numeric_baseline/`. Changes to the math, masking, reprojection or area, and upgrades of
   numpy, rasterio, shapely, pyproj or geopandas must keep it green. **Regenerating the baseline
   to make CI pass is the bug.** If the numbers truly change, the PR explains why.
-- **Web:** Vitest with Testing Library in jsdom. Tests sit next to the code as
-  `src/**/*.test.ts(x)`, with shared helpers in `src/test/`. A test mocks `@/api/*`, never
+- **Web:** Vitest with Testing Library. Tests sit next to the code: `src/**/*.test.tsx` runs
+  in jsdom and `src/**/*.test.ts` in node (first line `// @vitest-environment jsdom` when it
+  needs a DOM), with shared helpers in `src/test/`. A test mocks `@/api/*`, never
   `fetch`. Run one file with `pnpm exec vitest run <path>` from `apps/web`. What is covered and
   how the setup resets state is in `apps/web/README.md`, "Testing".
 - Translation parity (`src/locales/locales.test.ts`) fails on a key in only one locale. A bug
@@ -255,8 +256,8 @@ export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`,
 - `dev` is the default branch, and every PR targets it. `main` changes only through a release
   or a hotfix. See `docs/branch_protection.md`.
 - The required checks are the job names `Test and static checks` (API) and
-  `Tests, type-check, lint, build` (web). Renaming either one follows the steps in
-  `docs/branch_protection.md`. Draft PRs don't run CI.
+  `Tests, type-check, lint, build` (web: it passes when the two web jobs do). Renaming either
+  one follows the steps in `docs/branch_protection.md`. Draft PRs don't run CI.
 - Changes are specified in `openspec/changes/<name>/` (proposal, design, specs, tasks) and
   archived into `openspec/specs/` when done. Don't edit `openspec/specs/` by hand.
 - A change that alters something stated here, or in `docs/onboarding.md`, updates it in the same

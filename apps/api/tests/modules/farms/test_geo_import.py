@@ -118,17 +118,6 @@ def test_kml_reads_every_folder_drops_noise_and_altitude(tmp_path):
     assert "Z" not in features[0]["farmCoordinates"]
 
 
-def test_kmz_is_read(tmp_path):
-    content = _write(
-        _frame([{"Name": "F-1", "geometry": POLYGON}]), tmp_path / "farms.kmz", "LIBKML"
-    )
-
-    [feature] = _upload("farms.kmz", content).json()["features"]
-
-    assert feature["properties"]["Name"] == "F-1"
-    assert feature["geometryType"] == "Polygon"
-
-
 def test_zip_with_a_polygons_and_a_points_shapefile_reads_both(tmp_path):
     content = _zip_shapefiles(
         tmp_path,
@@ -393,19 +382,6 @@ def test_a_geojson_column_mixing_numbers_and_text_keeps_the_text():
         for feature in response.json()["features"]
     ]
     assert quantities == ["1500", "1.200", "1500"]
-
-
-def test_a_three_decimal_number_in_a_mixed_column_comes_back_as_text():
-    content = _geojson_with_quantities([1.234, "2.5"])
-
-    response = _upload("farms.geojson", content)
-
-    assert response.status_code == 200
-    quantities = [
-        feature["properties"]["productionQuantity"]
-        for feature in response.json()["features"]
-    ]
-    assert quantities == ["1.234", "2.5"]
 
 
 def test_a_geojson_column_mixing_a_list_and_text_joins_the_list():

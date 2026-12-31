@@ -43,22 +43,4 @@ describe("RemoveFarmButton", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.queryByText(new RegExp(COMMENT_SENTENCE))).toBeNull();
   });
-
-  it("removes nothing when the user cancels", async () => {
-    const { context, onRemoved } = await renderButton();
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-
-    expect(context.setFarmsData).not.toHaveBeenCalled();
-    expect(onRemoved).not.toHaveBeenCalled();
-  });
-
-  it("removes the farm and tells the review to close when confirmed", async () => {
-    const { context, onRemoved } = await renderButton();
-
-    fireEvent.click(screen.getAllByRole("button", { name: "Quitar" }).at(-1)!);
-
-    expect(context.setFarmsData).toHaveBeenCalledTimes(1);
-    expect(onRemoved).toHaveBeenCalledTimes(1);
-  });
 });

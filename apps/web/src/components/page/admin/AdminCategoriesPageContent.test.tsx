@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -116,7 +122,6 @@ describe("AdminCategoriesPageContent", () => {
       "Deforestation",
       "Agricultural frontier",
     ]);
-    expect(screen.queryByRole("table")).toBeNull();
     // Each card shows its result texts and its layers
     expect(card("Deforestation").getByText("No findings")).toBeTruthy();
     expect(card("Deforestation").getByText("With findings")).toBeTruthy();

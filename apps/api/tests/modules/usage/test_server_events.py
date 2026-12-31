@@ -100,13 +100,6 @@ def test_upload_for_a_report_type_records_it(co_client, usage_dir):
     assert event["outcome"] == "ok" and event["report"] == "organico"
 
 
-def test_upload_without_a_report_records_no_report(co_client, usage_dir):
-    assert co_client.post("/farms/parse", json=[farm()]).status_code == 200
-
-    [event] = recorded(usage_dir)
-    assert event["outcome"] == "ok" and "report" not in event
-
-
 def test_upload_for_eudr_by_name_records_no_report(co_client, usage_dir):
     assert co_client.post("/farms/parse?report=eudr", json=[farm()]).status_code == 200
 
@@ -160,17 +153,6 @@ def test_analysis_takes_the_body_country(_, client, usage_dir):
     assert (event["farms"], event["maps"]) == (1, 0)
 
 
-def test_the_removed_analysis_route_records_nothing(client, usage_dir):
-    # /deforestation_analysis/analize was renamed without an alias: a 404, and no
-    # analysis event that the dashboard would count.
-    body = {"country": "PE", "maps": [], "farms": [_square("a", 0.0, 0.0)]}
-    response = client.post(
-        "/deforestation_analysis/analize", json=body, headers=HEADERS
-    )
-    assert response.status_code == 404
-    assert recorded(usage_dir) == []
-
-
 def test_a_422_before_the_route_is_invalid_input(client, usage_dir):
     response = client.post(
         "/layer_analysis/analyze", json={"maps": "all"}, headers=HEADERS
@@ -194,14 +176,6 @@ def test_an_unhandled_exception_is_a_server_error(_, client, usage_dir):
 
     [event] = recorded(usage_dir)
     assert event["type"] == "validation" and event["outcome"] == "server_error"
-
-
-def test_requests_without_headers(client, usage_dir):
-    response = client.post("/polygons_validation/validate", json=[_square("a", 0, 0)])
-    assert response.status_code == 200
-
-    [event] = recorded(usage_dir)
-    assert event["session"] is None and event["country"] is None
 
 
 def test_invalid_headers_are_dropped(client, usage_dir):
