@@ -29,6 +29,13 @@ class RequestLimits:
     IMPORT_MULTIPART_ALLOWANCE_BYTES = 1024 * 1024
 
 
+class RasterLimits:
+    """Upper bound on an admin raster upload, whose validation scans every pixel."""
+
+    # Room for a 10 m layer of a large country; the largest real layer has ~6.7e9.
+    MAX_PIXELS = 50_000_000_000
+
+
 # Natural Earth 1:50m admin-0 boundaries of every country, written by
 # apps/web/scripts/generate-country-bounds.py. A plain file, not LFS: module 1 must
 # work without `git lfs pull`.

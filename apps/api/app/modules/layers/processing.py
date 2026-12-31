@@ -16,6 +16,8 @@ import rasterio.shutil
 from rasterio.errors import NotGeoreferencedWarning, RasterioIOError
 from rasterio.windows import Window
 
+from app.config.constants import RasterLimits
+
 WINDOW_SIZE = 2048
 MAX_REPORTED_VALUES = 10
 # Values that look like years: a temporal layer (one with a baseline) uploaded with
@@ -228,6 +230,15 @@ def validate_raster(
             raise IngestionError(
                 "no_crs", "The raster must have a coordinate reference system"
             )
+        if src.width * src.height > RasterLimits.MAX_PIXELS:
+            raise IngestionError(
+                "too_many_pixels",
+                f"The raster has {src.width} x {src.height} pixels, more than the "
+                f"maximum of {RasterLimits.MAX_PIXELS}",
+                width=src.width,
+                height=src.height,
+                maxPixels=RasterLimits.MAX_PIXELS,
+            )
 
         found_warnings: list[dict] = []
         declared = nodata = src.nodata
@@ -311,25 +322,28 @@ def validate_raster(
 
 
 def set_nodata(path: Path, nodata: float) -> None:
-    with rasterio.open(path, "r+") as dataset:
+    with rasterio.open(path, "r+", driver="GTiff") as dataset:
         dataset.nodata = nodata
 
 
 def convert_to_cog(src_path: Path, dst_path: Path) -> None:
     options = dict(COG_OPTIONS)
-    with rasterio.open(src_path) as src:
+    with rasterio.open(src_path, driver="GTiff") as src:
         nbits = src.tags(1, ns="IMAGE_STRUCTURE").get("NBITS")  # a band tag
-    if nbits and int(nbits) < 8:
-        # Bit-packed input (e.g. ecuador2.tif is 2-bit): the predictor needs whole
-        # bytes, so store 8-bit samples. The values don't change.
-        options["NBITS"] = 8
-    rasterio.shutil.copy(str(src_path), str(dst_path), driver="COG", **options)
+        if nbits and int(nbits) < 8:
+            # Bit-packed input (e.g. ecuador2.tif is 2-bit): the predictor needs
+            # whole bytes, so store 8-bit samples. The values don't change.
+            options["NBITS"] = 8
+        rasterio.shutil.copy(src, str(dst_path), driver="COG", **options)
 
 
 def verify_same_pixels(
     original: Path, converted: Path, on_window: OnWindow | None = None
 ) -> None:
-    with rasterio.open(original) as a, rasterio.open(converted) as b:
+    with (
+        rasterio.open(original, driver="GTiff") as a,
+        rasterio.open(converted, driver="GTiff") as b,
+    ):
         same_grid = (a.width, a.height, a.crs, a.transform, a.nodata) == (
             b.width,
             b.height,

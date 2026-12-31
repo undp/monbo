@@ -2730,7 +2730,12 @@ values. A raster must be:
   `required` (see [Categories](#categories)). The check doesn't catch either.
 - have a pixel area consistent with the layer's `pixel_size` (within 5% at every
   latitude of the raster).
-- no larger than `ADMIN_MAX_UPLOAD_MB` (500 MB by default).
+- no larger than `ADMIN_MAX_UPLOAD_MB` (500 MB by default);
+- no more than **50,000,000,000 pixels** (width × height). That leaves room for a 10 m
+  layer of a large country; the largest real layer, GFW, has about 6.7 billion
+  (93,601 × 72,001). A larger raster is refused with `too_many_pixels`, which names its
+  size and the maximum, before any pixel is read: crop it to the layer's area. The
+  maximum is `RasterLimits.MAX_PIXELS` in `app/config/constants.py`.
 
 If the file doesn't declare its nodata value, enter it in the upload form.
 
@@ -2757,6 +2762,11 @@ warning `no_positive_pixels`.
    `<stem>` is `layer-<id>` for layers created in the admin, and the original name
    for the seeded ones (e.g. `gfw`). A new layer's first raster is `v1`, because the
    layer is created at version 0.
+
+The upload is only ever read as a GeoTIFF: every open of the staged file and of its
+converted COG (validation, setting nodata, conversion and verification) names GDAL's
+`GTiff` driver instead of letting GDAL pick a format, and the conversion reads from
+that opened dataset.
 
 Rasters are never overwritten: previous versions stay on the share until the layer
 is deleted, which removes them all (see [Deleting a layer](#deleting-a-layer)). The

@@ -617,6 +617,7 @@
       "not_geotiff": "El archivo no es un GeoTIFF legible.",
       "band_count": "El raster debe tener exactamente una banda (tiene {{bands}}).",
       "not_integer": "El raster debe tener valores enteros (tiene {{dtype}}). Usa 0 fuera de la capa y 1 dentro de ella.",
+      "too_many_pixels": "El raster tiene {{width, number(useGrouping: always)}} × {{height, number(useGrouping: always)}} píxeles, más que el máximo de {{maxPixels, number(useGrouping: always)}}. Recórtalo a la zona de la capa.",
       "no_crs": "El raster debe tener un sistema de referencia de coordenadas.",
       "nodata_is_positive": "Nodata no puede ser 1, porque 1 marca los píxeles dentro de la capa. Usa otro valor nodata.",
       "resolution_unavailable": "No se pudo determinar el tamaño de píxel del raster a partir de su sistema de referencia y su grilla.",
