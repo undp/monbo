@@ -666,6 +666,48 @@ coded refusals: the page shows its generic error. So does a validation refusal w
 `code` the web doesn't know, and a new code fails `tsc` until it has a text
 (`VALIDATION_REFUSAL_CODES`).
 
+## The web app's security headers
+
+monbo-front sends the same security headers on every response, pages and static
+assets alike, as defence in depth. They are declared in `headers()` in
+`apps/web/next.config.ts`, on `source: "/:path*"`, and not in `src/proxy.tsx`, whose
+matcher skips static files and `_next`. `poweredByHeader: false` drops `X-Powered-By`.
+The values are fixed when the image is built and read no environment variable.
+`src/config/nextConfig.test.ts` pins each one.
+
+| Header | Value | What it does |
+|---|---|---|
+| `X-Frame-Options` | `DENY` | No other site can frame Monbo, for browsers that only understand this header |
+| `Content-Security-Policy` (enforced) | `frame-ancestors 'self'` | The modern framing control, which browsers that support it use instead of `X-Frame-Options`: no other site can frame any page, `/admin` included, while Monbo can frame its own documents, such as the PDF preview of the report step |
+| `X-Content-Type-Options` | `nosniff` | The browser uses the declared content type |
+| `Strict-Transport-Security` | `max-age=31536000` | One year of HTTPS-only. No `includeSubDomains` and no `preload`, because the hosts are subdomains of a shared Azure domain. Browsers ignore it over plain HTTP, so local `next dev` is unaffected |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Paths and query strings stay out of cross-origin referrers |
+| `Content-Security-Policy-Report-Only` | see below | Blocks nothing; reports violations in the browser console |
+
+**The report-only policy is the step before enforcing one.** It states the policy the
+app is expected to meet, and the browser reports in its console whatever breaks it,
+without blocking anything, so a missed origin can't break the map or the PDF. There
+is no reporting endpoint. Its directives are an array in `next.config.ts`:
+
+- `default-src 'self'`, `object-src 'none'`, `base-uri 'self'` and
+  `form-action 'self'`;
+- `script-src 'self' 'unsafe-inline'` plus the Google Maps JavaScript API origins
+  (`https://*.googleapis.com`, `https://*.gstatic.com`, `https://*.google.com`);
+- `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com` and
+  `font-src 'self' data: https://fonts.gstatic.com`;
+- `img-src 'self' data: blob: https:`, `connect-src 'self' https:` and
+  `worker-src 'self' blob:` (the PDF worker).
+
+Two directives are wider than an enforced policy would be. `connect-src` allows any
+HTTPS origin because the API's URL is only known when the container starts
+(`entrypoint.sh` writes it into the built files), after `headers()` was evaluated.
+`script-src` allows inline scripts because Next's bootstrap scripts carry no nonce.
+The change that enforces the policy narrows both, after checking the console on the
+upload, map, analysis and PDF flows. `frame-ancestors` lives only in the enforced
+header, because browsers ignore it in a report-only policy. A new origin the browser
+loads (a script, font, image or API host) goes into this list, so the enforcing change
+starts from a complete policy.
+
 ## A farm's geometry
 
 Nothing is stored, so a farm travels between the web and the API on every call
@@ -1217,10 +1259,13 @@ flowchart LR
    (500 MB).
 2. A background job validates it on that disk, much faster than over SMB:
    - one integer band and a CRS;
+   - at most 50,000,000,000 pixels, read from the header before any pixel is scanned
+     (`too_many_pixels`), so one oversized raster can't hold the single ingestion slot;
    - only 0, 1 and nodata, every pixel checked;
    - a pixel size matching the layer's.
 
    It then converts the raster to a COG and checks the conversion pixel by pixel.
+   Every open of the upload and of the COG names the `GTiff` driver.
 3. Only the verified COG is copied to the share and renamed to its versioned name.
    The index is then updated in one write.
 4. The job's state is kept in `.jobs/` on the share:
