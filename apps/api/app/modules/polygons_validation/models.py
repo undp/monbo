@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.farms import FarmPolygonDetailData, FarmPolygonDetailDataWithPolygon
 from app.models.maps import CountryCode
@@ -116,3 +116,23 @@ class PolygonInconsistenciesResponse(BaseModel):
     farmResults: list[FarmResult]
     inconsistencies: list[PolygonInconsistency]
     countryAlerts: list[CountryAlert]
+
+
+ValidationRefusalCode = Literal["too_many_overlaps"]
+
+
+class ValidationRefusal(BaseModel):
+    """Why `/polygons_validation/validate` refused the farms. The web translates it
+    by `code` (with `params`); `message` is the English fallback."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    code: ValidationRefusalCode
+    message: str
+    params: dict[str, int] = Field(default_factory=dict)
+
+
+class ValidationRefusalResponse(BaseModel):
+    """Body of a refused validation: a coded refusal, or the reason as text."""
+
+    detail: ValidationRefusal | str

@@ -557,14 +557,17 @@ image is exactly what it was before December 2026, when they were added.
 | Area of one farm | 10,000 ha | the same three, and `/layer_analysis/generate-image` |
 | Vertices of one farm | 50,000 | the same four |
 | Extent of one farm | 50 km on either side of its bounding box | the same four, polygons only |
+| Pairs of farms the overlap check compares | 50,000 pairs whose bounding boxes touch | `/polygons_validation/validate` |
+| Layers per analysis | 100 layer ids in `maps` | `/layer_analysis/analyze` |
 | JSON request body | 32 MB | `/farms/parse`, `/polygons_validation/validate`, `/layer_analysis/analyze`, `/layer_analysis/generate-image` |
 | Imported geo file | 20 MB (21 MB of request body) | `/farms/import` |
 | Usage event body | 2 KB | `/events` (see "Usage events" in `docs/maps.md`) |
 
 The values live in `RequestLimits` (`app/config/constants.py`), and the farm checks in
-`app/utils/farm_limits.py`, so every route applies the same rule. Changing a limit is
-changing one constant (and its statement in the specs and in this table): the web's
-texts read the limit from the refusal's `params`, so they need no change.
+`app/utils/farm_limits.py`, so every route applies the same rule. The pair count is
+made in `detect_overlaps` (`app/modules/polygons_validation/helpers.py`). Changing a
+limit is changing one constant (and its statement in the specs and in this table): the
+web's texts read the limit from the refusal's `params`, so they need no change.
 
 **How a farm is measured.**
 
@@ -599,8 +602,10 @@ limits, so the web doesn't meet it in its flow.
   `maxItems`).
 - Both answer 400, with a plain-text `detail` naming the farm and the limit, to a
   polygon farm over the vertex, extent or area limit, before any validation runs or
-  any raster is opened. A farm whose geometry can't be built doesn't fail the
-  request: it keeps its per-farm outcome (`value: null` in the analysis).
+  any raster is opened. (The OpenAPI schema documents the 400 of `/validate` as
+  `ValidationRefusalResponse`: its `detail` is either such a text or the coded
+  refusal of the overlap check below.) A farm whose geometry can't be built doesn't
+  fail the request: it keeps its per-farm outcome (`value: null` in the analysis).
 - `/layer_analysis/analyze` also refuses a point whose radius is over 5,641.9 m, the
   radius `/farms/parse` gives a point of exactly 10,000 ha, rounded the same way. A
   point is compared by its radius, without building its circle, so a point the parse
@@ -612,6 +617,24 @@ limits, so the web doesn't meet it in its flow.
   extent or area limit, before drawing. A point keeps its `pointRadiusMeters` bound
   (see "4. Report images" below).
 
+**Two limits belong to their own route**, because no other route can check them first.
+
+- **The overlap check of `/polygons_validation/validate`** compares only the pairs of
+  farms whose bounding boxes touch (the candidates an `STRtree` returns), each pair
+  once. When a request has more than 50,000 candidate pairs, the route answers 400
+  with a coded refusal, before any overlap is measured:
+  `{"detail": {"code": "too_many_overlaps", "message": "…", "params": {"max": 50000}}}`
+  (`ValidationRefusal`, `app/modules/polygons_validation/models.py`). `message` is the
+  English fallback; the web translates the refusal by `code`. Real uploads stay far
+  below the limit: a dense grid of 5,000 neighbouring farms has about 19,000 pairs, and
+  the same 5,000 farms uploaded twice have 5,000. Below it, the overlaps found, their
+  percentages and their order are unchanged. `/farms/parse` doesn't compare farms with
+  each other, so this is the one limit the web can meet in its own flow. The usage
+  event of the validation is recorded as `invalid_input`.
+- **`/layer_analysis/analyze`** answers FastAPI's 422 to more than 100 layer ids in
+  `maps`, before any work (`maxItems` in the OpenAPI schema). A country has far fewer
+  layers, so the web never sends that many.
+
 **Request bodies.** The usage middleware (`BODY_CAPS` in
 `app/modules/usage/tracking.py`) answers 413 to a POST body over its route's cap,
 before the route parses it: at once when `Content-Length` is over the cap, and as soon
@@ -622,7 +645,9 @@ answer `{"detail": "Body over <cap> bytes"}`. `/farms/import` answers the
 refused upload, validation or analysis is still recorded, as `invalid_input`.
 
 **What the user sees.** The upload pages show the four parse refusals in the page's
-language, naming the farm by the ID the user wrote:
+language, naming the farm by the ID the user wrote, and the two pages that call the
+validation (the upload page of module 1, and the layers page on a direct entry) show
+the overlap refusal (`validationRefusalMessage` in `utils/validationRefusal.ts`):
 
 | `code` | Spanish | English |
 |---|---|---|
@@ -630,13 +655,16 @@ language, naming the farm by the ID the user wrote:
 | `area_over_limit` | «La parcela F08 supera el máximo de 10.000 ha.» | "Farm F08 is over the 10,000 ha limit." |
 | `too_many_vertices` | «El polígono de la parcela F08 tiene más de 50.000 vértices.» | "The polygon of farm F08 has more than 50,000 vertices." |
 | `extent_over_limit` | «La parcela F08 se extiende más de 50 km de lado a lado.» | "Farm F08 spans more than 50 km across." |
+| `too_many_overlaps` | «Hay demasiadas parcelas encimadas en un mismo lugar. Revisa si hay parcelas repetidas o si subiste el mismo archivo varias veces.» | "Too many farms are stacked on the same place. Check for repeated farms, or whether you uploaded the same file several times." |
 
 The limits are written with their thousands grouped as the page's language writes
 them, through i18next's formatter (`{{maxHa, number(useGrouping: always)}}` in
 `common:parseRefusals`). `useGrouping: always` is needed because plain `es` doesn't
 group a four-digit number ("5000"). An imported file over 20 MB reads «El archivo pesa
 más de 20 MB». A 413 on the JSON routes, and a 400 of the second barrier, are not
-coded refusals: the page shows its generic error.
+coded refusals: the page shows its generic error. So does a validation refusal whose
+`code` the web doesn't know, and a new code fails `tsc` until it has a text
+(`VALIDATION_REFUSAL_CODES`).
 
 ## A farm's geometry
 

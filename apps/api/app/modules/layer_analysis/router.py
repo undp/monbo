@@ -48,12 +48,13 @@ def analyze(body: AnalyzeBody, request: Request):
     maps = get_country_maps(body.country)
 
     farms = body.farms
+    requested_ids = set(body.maps)
     requested_maps = [
         map
         for map in maps
-        if layer_id_of(map) in body.maps and is_layer(map, body.country, map["id"])
+        if layer_id_of(map) in requested_ids and is_layer(map, body.country, map["id"])
     ]
-    unknown = sorted(set(body.maps) - {map["id"] for map in requested_maps})
+    unknown = sorted(requested_ids - {map["id"] for map in requested_maps})
     if unknown:
         # An empty "successful" analysis would hide the mistake.
         raise HTTPException(

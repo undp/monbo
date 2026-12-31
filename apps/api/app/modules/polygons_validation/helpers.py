@@ -6,12 +6,20 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.validation import explain_validity
 
-from app.config.constants import FarmDefaults
+from app.config.constants import FarmDefaults, RequestLimits
 from app.config.env import OVERLAP_THRESHOLD_PERCENTAGE
 from app.helpers.GeometryCalculator import GeometryCalculator
 from app.models.farms import FarmPolygonDetailDataWithPolygon
 from app.models.polygons import PointDetails
 from app.utils.polygons import geometry_to_parts, get_point_area_and_radius
+
+
+class TooManyOverlapsError(Exception):
+    """The farms have more candidate pairs than one request may compare."""
+
+    def __init__(self, limit: int):
+        super().__init__(f"More than {limit} pairs of farms to compare")
+        self.limit = limit
 
 
 def detect_overlaps(polygons: List[Polygon]):
@@ -31,25 +39,37 @@ def detect_overlaps(polygons: List[Polygon]):
     """
     tree = STRtree(polygons)
 
-    overlaps = []
-    polygons_intersections_index = []
-
+    pairs = []
+    candidates = 0
     for i in range(0, len(polygons)):
         for idx in tree.query(polygons[i]):
-            if idx == i or f"{idx}-{i}" in polygons_intersections_index:
+            if idx <= i:
                 continue
-            if not polygons[i].is_valid or not polygons[idx].is_valid:
-                continue
+            candidates += 1
+            if candidates > RequestLimits.MAX_OVERLAP_CANDIDATE_PAIRS:
+                raise TooManyOverlapsError(RequestLimits.MAX_OVERLAP_CANDIDATE_PAIRS)
+            pairs.append((i, int(idx)))
 
-            if polygons[i].intersects(polygons[idx]):
-                polygons_intersections_index.append(f"{i}-{idx}")
-                overlaps.append(
-                    {
-                        "intersection_polygon": polygons[i].intersection(polygons[idx]),
-                        "polygon1_idx": i,
-                        "polygon2_idx": int(idx),
-                    }
-                )
+    validity: dict[int, bool] = {}
+
+    def is_valid(index: int) -> bool:
+        if index not in validity:
+            validity[index] = polygons[index].is_valid
+        return validity[index]
+
+    overlaps = []
+    for i, idx in pairs:
+        if not is_valid(i) or not is_valid(idx):
+            continue
+
+        if polygons[i].intersects(polygons[idx]):
+            overlaps.append(
+                {
+                    "intersection_polygon": polygons[i].intersection(polygons[idx]),
+                    "polygon1_idx": i,
+                    "polygon2_idx": idx,
+                }
+            )
 
     return overlaps
 
@@ -99,6 +119,13 @@ def get_overlap_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon
 
     overlaps = detect_overlaps(polygons)
 
+    areas: dict[int, float] = {}
+
+    def farm_area(index: int) -> float:
+        if index not in areas:
+            areas[index] = GeometryCalculator.calculate_polygon_area(polygons[index])
+        return areas[index]
+
     inconsistencies = []
     for overlap in overlaps:
         intersection = polygonal_part(overlap["intersection_polygon"])
@@ -109,12 +136,8 @@ def get_overlap_inconsistencies(farms: Sequence[FarmPolygonDetailDataWithPolygon
 
         overlap_ratio = get_overlap_ratio(
             overlap_area,
-            GeometryCalculator.calculate_polygon_area(
-                polygons[overlap["polygon1_idx"]]
-            ),
-            GeometryCalculator.calculate_polygon_area(
-                polygons[overlap["polygon2_idx"]]
-            ),
+            farm_area(overlap["polygon1_idx"]),
+            farm_area(overlap["polygon2_idx"]),
         )
 
         if is_overlap_above_threshold(overlap_ratio):

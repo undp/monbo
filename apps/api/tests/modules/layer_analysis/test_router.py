@@ -1149,3 +1149,11 @@ def test_generate_image_refuses_a_multipolygon_over_the_area_limit(image_generat
     assert response.status_code == 400
     assert "ha" in response.json()["detail"]
     image_generate.assert_not_called()
+
+
+def test_analyze_refuses_more_layers_than_the_limit():
+    response = client.post(
+        "/layer_analysis/analyze",
+        json={"country": "CO", "maps": list(range(101)), "farms": []},
+    )
+    assert response.status_code == 422

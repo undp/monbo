@@ -16,3 +16,5 @@ export const FarmValidationStatus = {
   VALID_MANUALLY: "VALID_MANUALLY",
   NOT_VALID: "NOT_VALID",
 } as const satisfies Record<FarmValidationStatus, FarmValidationStatus>;
+
+export type ValidationRefusal = components["schemas"]["ValidationRefusal"];

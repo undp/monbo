@@ -89,6 +89,9 @@
     "moreUploadErrors_other": "Y {{count}} errores más en el archivo"
   },
   "unknownReportFallback": "El tipo de informe «{{report}}» ya no está disponible. Tus archivos y parcelas siguen cargados y se revisarán con «{{fallback}}»; si prefieres otro tipo de informe, elígelo y vuelve a continuar.",
+  "validationRefusals": {
+    "too_many_overlaps": "Hay demasiadas parcelas encimadas en un mismo lugar. Revisa si hay parcelas repetidas o si subiste el mismo archivo varias veces."
+  },
   "parseRefusals": {
     "invalid_locale": "No se pudieron procesar las parcelas: idioma no soportado ({{locale}}).",
     "duplicate_ids": "Hay IDs de parcela repetidos: {{ids}}. Cada parcela necesita un ID distinto.",

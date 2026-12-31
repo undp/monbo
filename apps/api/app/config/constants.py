@@ -19,6 +19,9 @@ class RequestLimits:
     MAX_FARM_AREA_HECTARES = 10_000
     MAX_FARM_VERTICES = 50_000
     MAX_FARM_EXTENT_KM = 50
+    # Pairs of farms whose bounding boxes touch, which the overlap check compares.
+    MAX_OVERLAP_CANDIDATE_PAIRS = 50_000
+    MAX_LAYERS_PER_REQUEST = 100
     # About 5,000 farms of ~100 vertices.
     MAX_JSON_BODY_BYTES = 32 * 1024 * 1024
     MAX_IMPORT_FILE_MB = 20

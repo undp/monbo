@@ -297,6 +297,36 @@ describe("the upload section's data by country", () => {
   });
 });
 
+describe("the request limits in the upload and validation sections", () => {
+  const detailsText = (source: string) =>
+    containerDirectives(source)
+      .found.filter(({ name }) => name === "details")
+      .map((block) => source.slice(block.position!.start.offset, block.position!.end.offset))
+      .join("\n");
+
+  it.each([
+    ["es", ["5.000", "10.000 ha", "50.000", "50 km"]],
+    ["en", ["5,000", "10,000 ha", "50,000", "50 km"]],
+  ] as const)("states the upload limits inside the upload details in %s", async (locale, limits) => {
+    const { upload } = await readDocumentation(locale);
+
+    for (const limit of limits) {
+      expect(detailsText(upload), `${locale} ${limit}`).toContain(limit);
+    }
+  });
+
+  it.each([
+    ["es", "repetidas"],
+    ["en", "repeated"],
+  ] as const)("tells a stopped validation to check for repeated farms in %s", async (locale, word) => {
+    const { validation } = await readDocumentation(locale);
+    const [first] = containerDirectives(validation).found.filter(({ name }) => name === "details");
+    const block = validation.slice(first.position!.start.offset, first.position!.end.offset);
+
+    expect(block, locale).toContain(word);
+  });
+});
+
 describe("the categories section's detail on the raster's 0s and 1s", () => {
   it.each([
     ["es", "Más detalle: los 0 y 1 de la capa", ["píxeles 1", "píxeles 0", "sin dato", "N/D"]],

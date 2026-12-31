@@ -89,6 +89,9 @@
     "moreUploadErrors_other": "And {{count}} more errors in the file"
   },
   "unknownReportFallback": "The report type «{{report}}» is no longer available. Your files and farms are still loaded and will be checked against «{{fallback}}»; if you prefer another report type, choose it and continue again.",
+  "validationRefusals": {
+    "too_many_overlaps": "Too many farms are stacked on the same place. Check for repeated farms, or whether you uploaded the same file several times."
+  },
   "parseRefusals": {
     "invalid_locale": "The farms could not be processed: unsupported language ({{locale}}).",
     "duplicate_ids": "Some farm IDs are repeated: {{ids}}. Each farm needs a different ID.",
