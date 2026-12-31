@@ -65,7 +65,7 @@ CI runs these per app (`.github/workflows/ci.yml`):
   - `pnpm exec tsc --noEmit`;
   - `pnpm run lint`;
   - `pnpm run build`;
-  - `pnpm test`, in its own job.
+  - `pnpm test`, split over three parallel jobs.
 - `infra/terraform`: `terraform fmt -check -recursive`, then validate and test.
 
 ## Code conventions
@@ -256,7 +256,7 @@ export property is reserved in `modules/admin/fields.py` (`READER_HEADER_NAMES`,
 - `dev` is the default branch, and every PR targets it. `main` changes only through a release
   or a hotfix. See `docs/branch_protection.md`.
 - The required checks are the job names `Test and static checks` (API) and
-  `Tests, type-check, lint, build` (web: it passes when the two web jobs do). Renaming either
+  `Tests, type-check, lint, build` (web: it passes when every web job does). Renaming either
   one follows the steps in `docs/branch_protection.md`. Draft PRs don't run CI.
 - Changes are specified in `openspec/changes/<name>/` (proposal, design, specs, tasks) and
   archived into `openspec/specs/` when done. Don't edit `openspec/specs/` by hand.

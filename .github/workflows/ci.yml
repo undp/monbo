@@ -11,8 +11,8 @@ name: CI
 # (docs/branch_protection.md). Renaming either job means changing both rulesets in
 # the same step (docs/branch_protection.md, "Renaming a required check").
 #
-# The web's tests and its static checks and build run in two parallel jobs, and
-# "Tests, type-check, lint, build" is the job that reports both as one check.
+# The web's tests (in three parts) and its static checks and build run in parallel, and
+# "Tests, type-check, lint, build" is the job that reports them as one check.
 
 on:
   pull_request:
@@ -147,13 +147,20 @@ jobs:
       - name: Contract up to date (openapi.json)
         run: uv run python -m app.openapi --check
 
+  # The unit tests are the slowest part of the workflow, so each of three runners takes a
+  # third of the files.
   web-tests:
-    name: Web tests
+    name: Web tests (${{ matrix.shard }}/3)
     needs: changes
     # Same rules as the api job (fail-open, drafts skipped).
     if: >-
       github.event.pull_request.draft == false && !cancelled() &&
       (needs.changes.result != 'success' || needs.changes.outputs.web == 'true')
+    strategy:
+      # Every part runs to the end, so one failure doesn't hide another.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -186,7 +193,7 @@ jobs:
 
       # Vitest unit tests (apps/web/README.md, Testing)
       - name: Test
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.shard }}/3
         env:
           # Production's API URL, which the sample reports link (sampleReports.test.ts)
           SAMPLE_REPORTS_API_URL: ${{ vars.SAMPLE_REPORTS_API_URL }}
@@ -235,7 +242,7 @@ jobs:
       - name: Build
         run: pnpm run build
 
-  # The required check: it passes only when both web jobs passed.
+  # The required check: it passes only when every web job passed.
   web:
     name: Tests, type-check, lint, build
     needs: [changes, web-tests, web-checks]
@@ -247,7 +254,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Both web jobs passed
+      - name: Every web job passed
         env:
           TESTS: ${{ needs.web-tests.result }}
           CHECKS: ${{ needs.web-checks.result }}

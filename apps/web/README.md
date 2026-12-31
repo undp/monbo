@@ -309,16 +309,16 @@ pnpm test:watch   # re-runs the affected tests on save
 
 ### Continuous Integration
 
-Pull requests into `dev` and `main` marked "ready for review" are validated by two parallel
+Pull requests into `dev` and `main` marked "ready for review" are validated by parallel
 jobs of the `CI` GitHub Actions workflow (`.github/workflows/ci.yml`), on Node 24 and with
 the pnpm store cached:
 
-- `Web tests` runs `pnpm test`;
+- `Web tests` runs `pnpm test` in three jobs, each with a third of the files (`--shard`);
 - `Web type-check, lint, build` runs a check that `src/api/schema.d.ts` matches
   `apps/api/openapi.json`, `tsc --noEmit`, `pnpm run lint` and `pnpm run build`, caching
   `.next/cache`.
 
-The required check, `Tests, type-check, lint, build`, passes when both do. It runs when the PR changes `apps/web/` or the API contract
+The required check, `Tests, type-check, lint, build`, passes when all of them do. It runs when the PR changes `apps/web/` or the API contract
 (`apps/api/openapi.json`), or the workflow itself; otherwise it is skipped, which counts
 as passed. Draft PRs are skipped.
 

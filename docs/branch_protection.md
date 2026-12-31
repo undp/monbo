@@ -15,7 +15,7 @@ is the classic failure: the rule silently matches nothing and protects nothing.
 | Required check (job name) | Workflow | File |
 | --- | --- | --- |
 | `Test and static checks` | `CI` | `.github/workflows/ci.yml` (job `api`) |
-| `Tests, type-check, lint, build` | `CI` | `.github/workflows/ci.yml` (job `web`, which passes when `web-tests` and `web-checks` do) |
+| `Tests, type-check, lint, build` | `CI` | `.github/workflows/ci.yml` (job `web`, which passes when every `web-tests` job and `web-checks` do) |
 
 Copy those two strings exactly. They are the `jobs.<id>.name` values, and they are
 what appears in the "Checks" list on a pull request. Because the match is by job
@@ -75,9 +75,10 @@ has more files than the API can list, every job runs. Without that rule, a
 job skipped because what it depends on failed would also count as passed, and a
 broken detection would let untested code merge.
 
-The web runs as two parallel jobs, `Web tests` and `Web type-check, lint, build`, so its
-tests don't wait for its build. Neither is a required check: `Tests, type-check, lint,
-build` is the job that reports both. It uses `always()` and fails unless both succeeded,
+The web runs as parallel jobs, `Web tests` (three, each with a third of the test files)
+and `Web type-check, lint, build`, so its tests don't wait for its build. None is a
+required check: `Tests, type-check, lint,
+build` is the job that reports them. It uses `always()` and fails unless all succeeded,
 because skipped, it would count as passed.
 
 When a file outside `apps/` starts affecting an app (a shared package, a root
