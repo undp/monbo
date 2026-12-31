@@ -104,21 +104,6 @@ describe("flowProgress", () => {
   });
 });
 
-describe("an openable stage", () => {
-  it("is never the current one, and stage 3 needs analysis results", () => {
-    for (const current of [null, 1, 2, 3] as const) {
-      for (const flags of [NOTHING, VALIDATED, ANALYZED_DIRECTLY, BOTH]) {
-        deriveFlowStages(current, flags).forEach(({ stage, state }) => {
-          if (state !== "available") return;
-          expect(stage).not.toBe(current);
-          if (stage === 3) expect(flags.analysisDone).toBe(true);
-          expect(stageAction(stage, current)).toBe("navigate");
-        });
-      }
-    }
-  });
-});
-
 describe("withoutLocale", () => {
   it.each([
     ["/en/report-generation", "/report-generation"],

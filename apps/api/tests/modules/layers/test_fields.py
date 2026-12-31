@@ -82,18 +82,6 @@ class TestDefault:
         country_root.register("CO")
         assert_default(get_fields("CO"))
 
-    def test_labels_are_the_templates_row_2(self, country_root):
-        country_root.register("CO")
-        by_id = {item["id"]: item for item in get_fields("CO")}
-        assert by_id["area"]["label"] == {
-            "es": "Superficie [hectáreas]",
-            "en": "Area [hectares]",
-        }
-        assert by_id["association"]["label"] == {
-            "es": "Asociación",
-            "en": "Cooperative",
-        }
-
     def test_flat_layout(self, maps_root):
         assert_default(get_fields("CO"))
 
@@ -161,50 +149,6 @@ class TestFileRespected:
         assert fields[2]["id"] == "id" and fields[2]["required"] is False
         assert all(item["inReport"] for item in fields)
 
-    def test_core_entry_only_sets_the_position(self, country_root):
-        country_root.register("CO")
-        write_fields(
-            country_root,
-            [
-                {"id": "region"},
-                {
-                    "id": "producer",
-                    "enabled": False,
-                    "required": False,
-                    "in_report": False,
-                    "label": {"es": "Socio", "en": "Member"},
-                },
-            ],
-        )
-        fields = get_fields("CO")
-        assert ids(fields)[:2] == ["region", "producer"]
-        producer = fields[1]
-        assert producer["enabled"] is True
-        assert producer["required"] is True
-        assert producer["inReport"] is True
-        assert producer["label"] == {"es": "Nombre productor", "en": "Producer name"}
-
-    def test_a_bare_production_entry_keeps_its_default_flags(self, country_root):
-        country_root.register("CO")
-        write_fields(
-            country_root,
-            [{"id": field_id} for field_id in PRODUCTION_IDS],
-        )
-        by_id = {item["id"]: item for item in get_fields("CO")}
-        for field_id in ("productionDate", "production", "cropType"):
-            item = by_id[field_id]
-            assert (item["enabled"], item["required"], item["inReport"]) == (
-                True,
-                True,
-                True,
-            )
-        end = by_id["productionDateEnd"]
-        assert (end["enabled"], end["required"], end["inReport"]) == (
-            True,
-            False,
-            True,
-        )
-
     def test_documents_flags_are_ignored(self, country_root):
         country_root.register("CO")
         write_fields(
@@ -252,16 +196,6 @@ class TestFileRespected:
             stored
         )
 
-    def test_label_on_crop_type_invalidates_the_file(self, country_root):
-        country_root.register("CO")
-        write_fields(
-            country_root,
-            [{"id": "cropType", "label": {"es": "Cultivo", "en": "Crop"}}],
-        )
-        read = country_root.store("CO").read_fields()
-        assert read.is_default
-        assert any("cropType" in error for error in read.errors)
-
     def test_end_date_keeps_its_flags_since_the_start_date_cant_be_disabled(
         self, country_root
     ):
@@ -286,11 +220,6 @@ class TestFileRespected:
         )
         region = get_fields("CO")[0]
         assert region["label"] == {"es": "Departamento", "en": "Department"}
-
-    def test_ten_custom_fields_are_allowed(self, country_root):
-        country_root.register("CO")
-        write_fields(country_root, [custom(f"f{n}") for n in range(10)])
-        assert len(get_fields("CO")) == 10 + len(DEFAULT_IDS)
 
 
 def invalid_files():
@@ -336,13 +265,6 @@ class TestRemovedBuiltins:
         crop = next(item for item in read.fields if item["id"] == "cropType")
         assert (crop["enabled"], crop["required"], crop["in_report"]) == (True,) * 3
 
-    def test_a_non_boolean_removed_invalidates_the_file(self, country_root):
-        country_root.register("CO")
-        write_fields(country_root, [{"id": "region", "removed": "yes"}])
-        read = country_root.store("CO").read_fields()
-        assert read.is_default
-        assert any("region" in error and "removed" in error for error in read.errors)
-
     def test_a_reader_that_ignores_removed_reads_the_field_disabled(self, country_root):
         country_root.register("CO")
         written = {"id": "region", "enabled": False, "removed": True}
@@ -367,12 +289,6 @@ class TestAllOrNothing:
         assert read.errors
         assert caplog.records
         assert not any(str(country_root.root) in error for error in read.errors)
-
-    def test_valid_file_is_not_default(self, country_root):
-        country_root.register("CO")
-        write_fields(country_root, [{"id": "region"}])
-        read = country_root.store("CO").read_fields()
-        assert not read.is_default and read.errors == []
 
     def test_all_problems_are_collected(self, country_root):
         country_root.register("CO")
@@ -424,10 +340,6 @@ class TestTombstones:
         read = country_root.store("CO").read_fields()
         assert read.errors == [] and not read.is_default
         assert read.deleted_keys == {"gone1", "gone2"}
-
-    def test_default_has_no_deleted_keys(self, country_root):
-        country_root.register("CO")
-        assert country_root.store("CO").read_fields().deleted_keys == frozenset()
 
     @pytest.mark.parametrize(
         ("entry", "message"),

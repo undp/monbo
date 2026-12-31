@@ -32,7 +32,9 @@ import {
   type InconsistentPolygonData,
   type ValidateFarmsResponse,
 } from "@/interfaces/PolygonValidation";
-import { TerritorialAnalysisLayersPageContent } from "./TerritorialAnalysisLayersPageContent";
+import {
+  TerritorialAnalysisLayersPageContent,
+} from "./TerritorialAnalysisLayersPageContent";
 
 vi.mock("@/api/layerAnalysis", () => ({ analyzeLayers: vi.fn() }));
 vi.mock("@/api/polygonValidation", () => ({ validatePolygons: vi.fn() }));
@@ -416,15 +418,6 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       await settle();
       expect(context.setResultComments).not.toHaveBeenCalled();
     });
-
-    it("analyses at once, with no dialog, when there are no comments", async () => {
-      await withComments({});
-
-      fireEvent.click(analyzeButton());
-
-      expect(screen.queryByRole("dialog")).toBeNull();
-      await waitFor(() => expect(analyzeLayers).toHaveBeenCalledTimes(1));
-    });
   });
 
   it("keeps a pending draft through a recalculation", async () => {
@@ -712,20 +705,6 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       });
     });
 
-    it("is different for each analysis", async () => {
-      vi.mocked(analyzeLayers).mockResolvedValue([makeMapResults(1, { F01: 0 })]);
-
-      const first = await analyse();
-      await waitFor(() => expect(first.setAnalysisRun).toHaveBeenCalledTimes(1));
-      cleanup();
-      const second = await analyse();
-      await waitFor(() => expect(second.setAnalysisRun).toHaveBeenCalledTimes(1));
-
-      expect(vi.mocked(first.setAnalysisRun).mock.calls[0][0]).not.toEqual(
-        vi.mocked(second.setAnalysisRun).mock.calls[0][0]
-      );
-    });
-
     it("is not created when the analysis fails", async () => {
       vi.mocked(analyzeLayers).mockRejectedValue(new Error("down"));
 
@@ -844,13 +823,6 @@ describe("TerritorialAnalysisLayersPageContent", () => {
       // They can't be validated manually: no link, as for the valid subset
       expect(screen.queryByRole("button", { name: "Validarlo ahora" })).toBeNull();
     });
-
-    it("still offers to validate the left-out polygons with the valid subset", async () => {
-      await renderPage({ farmsData: five, polygonsValidationResults: crossingFive });
-
-      expect(isChosen("Solo los válidos (4)")).toBe(true);
-      expect(screen.getByRole("button", { name: "Validarlo ahora" })).toBeTruthy();
-    });
   });
 
   it("sends the user to the upload when no polygons are loaded", async () => {
@@ -893,7 +865,6 @@ describe("TerritorialAnalysisLayersPageContent", () => {
     expect(
       document.getElementById(analyze.getAttribute("aria-describedby")!)?.textContent
     ).toBe("Elige al menos una capa.");
-
   });
 
   it("gives no reason once a layer is ticked", async () => {

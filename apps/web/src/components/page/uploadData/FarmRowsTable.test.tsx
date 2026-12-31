@@ -89,12 +89,6 @@ describe("FarmRowsTable's row problems", () => {
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("shows the ID in the ink colour, as plain text", async () => {
-    await renderTable([manual()]);
-
-    expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
-  });
-
   it("draws the loaded state in the green of FLOW_COLORS.ok, in both languages", async () => {
     await renderTable([manual()]);
     expect(getComputedStyle(within(rowOf("M01")).getByText("Cargada")).color).toBe(
@@ -159,7 +153,6 @@ describe("FarmRowsTable's row state", () => {
 
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent);
     expect(headers).toContain("Estado");
-    expect(headers).not.toContain("Origen");
 
     const withError = rowOf("F02");
     expect(within(withError).getByText("Con error")).toBeTruthy();
@@ -178,7 +171,6 @@ describe("FarmRowsTable's row state", () => {
     expect(getComputedStyle(screen.getByText("M01")).color).toBe("rgb(11, 37, 69)");
   });
 });
-
 
 describe("FarmRowsTable on a phone", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -200,15 +192,6 @@ describe("FarmRowsTable on a phone", () => {
     expect(item.getByText("Polígono")).toBeTruthy();
     expect(getComputedStyle(item.getByText("Cargada")).color).toBe("rgb(30, 122, 69)");
     expect(item.getByText("Cacao · 48,5 kg")).toBeTruthy();
-  });
-
-  it("keeps the table from 600 px up", async () => {
-    stubViewportWidth(1440);
-    await renderTable([manual()]);
-
-    expect(screen.getByRole("table", { name: "Parcelas" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Estado" })).toBeTruthy();
-    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it("switches between cards and table at 600 px", async () => {

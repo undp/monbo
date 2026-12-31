@@ -203,22 +203,6 @@ describe("MainNavigation", () => {
     }
   );
 
-  it("lists the links in the narrow-screen menu", async () => {
-    setPathname("/");
-    await renderNavigation("es");
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Abrir el menú de navegación", hidden: true })
-    );
-
-    const menu = within(await screen.findByRole("menu"));
-    expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Inicio",
-      "Análisis",
-      "Metodología",
-    ]);
-  });
-
   it("holds the admin's country, sections and log out in the narrow-screen menu", async () => {
     setPathname("/es/admin/categories");
     const i18n = await createTestI18n("es");

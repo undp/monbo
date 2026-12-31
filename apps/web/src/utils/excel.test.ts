@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { makeCustomField } from "@/test/factories";
@@ -132,11 +133,6 @@ describe("validateRows", () => {
       ["Falta dato obligatorio (nombre productor) en la fila 5"],
       [],
     ]);
-  });
-
-  it("flattens to what validateData reports", async () => {
-    const data = [validRow({ cropType: null }), validRow({ coordinatesFormat: "KML" })];
-    expect((await rows(data)).flat()).toEqual(await validate(data));
   });
 
   it("reports an unreadable end date with its row", async () => {

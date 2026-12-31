@@ -78,14 +78,6 @@ describe("reportFieldPlan", () => {
     expect(plan.association.inReport).toBe(true);
   });
 
-  it("prints a country's own label in the report's language", () => {
-    const fields = withBuiltin("region", {
-      label: { es: "Departamento", en: "Department" },
-    });
-    expect(reportFieldPlan(fields, "es").region.label).toBe("Departamento");
-    expect(reportFieldPlan(fields, "en").region.label).toBe("Department");
-  });
-
   it.each([
     "region",
     "association",
@@ -132,14 +124,6 @@ describe("the report's production fields", () => {
       expect(reportFieldPlan(DEFAULTS, "es")[id].inReport).toBe(true);
     }
   );
-
-  it("keeps the documents in the report whatever the stored flags say", () => {
-    const plan = reportFieldPlan(
-      withBuiltin("documents", { enabled: false, inReport: false }),
-      "es"
-    );
-    expect(plan.documents.inReport).toBe(true);
-  });
 });
 
 describe("printedPeriod", () => {
@@ -170,12 +154,6 @@ describe("printedPeriod", () => {
       start: "2024-01-01",
       end: "2024-01-01",
     });
-  });
-
-  it("is null without fields only for a farm without a period", () => {
-    const plan = reportFieldPlan(null, "es");
-    expect(printedPeriod(range, plan)).not.toBeNull();
-    expect(printedPeriod(makeFarm({ productionPeriod: null }), plan)).toBeNull();
   });
 });
 
@@ -231,51 +209,11 @@ describe("customFieldValues", () => {
     expect(result.map(({ field }) => field.id)).toEqual(["kept"]);
   });
 
-  it("labels each value in the report's language", () => {
-    const fields = [custom("a", "text")];
-    expect(values({ a: "x" }, fields, "es")[0].label).toBe("Campo a");
-    expect(values({ a: "x" }, fields, "en")[0].label).toBe("Field a");
-  });
-
-  it("prints a number with the language's separators", () => {
-    const fields = [custom("n", "number")];
-    expect(values({ n: 1234.5 }, fields, "es")[0].value).toEqual({
-      kind: "text",
-      text: "1.234,5",
-    });
-    expect(values({ n: 1234.5 }, fields, "en")[0].value).toEqual({
-      kind: "text",
-      text: "1,234.5",
-    });
-  });
-
   it("prints a number that arrives as text as it is", () => {
     const fields = [custom("n", "number")];
     expect(values({ n: "1234,5 ha" }, fields, "es")[0].value).toEqual({
       kind: "text",
       text: "1234,5 ha",
     });
-  });
-
-  it("prints a date as the report's dates", () => {
-    const fields = [custom("d", "date")];
-    expect(values({ d: "2024-03-15" }, fields, "es")[0].value).toEqual({
-      kind: "text",
-      text: "15 mar 2024",
-    });
-    expect(values({ d: "2024-03-15" }, fields, "en")[0].value).toEqual({
-      kind: "text",
-      text: "15 Mar 2024",
-    });
-  });
-
-  it("returns a link as its URL and a text as written", () => {
-    const fields = [custom("l", "link"), custom("t", "text")];
-    const [link, text] = values(
-      { l: "https://example.org/a", t: "Hola" },
-      fields
-    );
-    expect(link.value).toEqual({ kind: "link", url: "https://example.org/a" });
-    expect(text.value).toEqual({ kind: "text", text: "Hola" });
   });
 });

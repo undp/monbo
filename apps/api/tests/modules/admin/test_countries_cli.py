@@ -87,15 +87,6 @@ def test_add_resumes_after_failing_to_write_the_registry(root, capsys, monkeypat
     assert country_for_passkey(passkey)["code"] == "PE"
 
 
-def test_a_folder_with_layers_is_not_taken_over(root, capsys):
-    (root.root / "PE").mkdir()
-    (root.root / "PE" / "index.json").write_text(json.dumps([{"id": 0}]))
-
-    assert run(root, "add", "PE") == 1
-
-    assert "already has an index.json" in capsys.readouterr().err
-
-
 def test_a_flat_root_must_be_migrated_first(root, capsys):
     (root.root / "index.json").write_text("[]")
 

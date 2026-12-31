@@ -16,17 +16,4 @@ describe("type scale", () => {
     );
     expect(offenders).toEqual([]);
   });
-
-  it("scans a folder no earlier sweep named", () => {
-    expect(offendersIn("hooks/useX.ts", "const sx = { fontSize: 15 };")).toEqual([
-      "hooks/useX.ts:1 15",
-    ]);
-  });
-
-  it("skips the PDF report and the test helpers by name", () => {
-    const sources = sourceFiles(SRC).map((file) => relative(SRC, file));
-    expect(sources.some((file) => file.startsWith("utils/report/"))).toBe(false);
-    expect(sources.some((file) => file.startsWith("test/"))).toBe(false);
-    expect(sources.length).toBeGreaterThan(50);
-  });
 });

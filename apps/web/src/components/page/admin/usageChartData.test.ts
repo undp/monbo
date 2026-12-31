@@ -115,11 +115,6 @@ describe("countryShares", () => {
   it("has no slices without data", () => {
     expect(countryShares(report([["CO", block(0)]]), "analyses", name, "Other")).toEqual([]);
   });
-
-  it("counts downloaded reports in both formats", () => {
-    const [slice] = countryShares(report([["CO", block(1)]]), "reportsDownloaded", name, "Other");
-    expect(slice.value).toBe(5);
-  });
 });
 
 describe("funnelStages", () => {

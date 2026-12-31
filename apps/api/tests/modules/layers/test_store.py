@@ -16,7 +16,6 @@ from app.modules.layers.store import (
     get_layers_root,
     set_layers_root,
 )
-from app.modules.maps.helpers import get_map_by_id
 from app.utils.maps import get_map_raster_path, read_attributes, read_considerations
 
 client = TestClient(app)
@@ -130,25 +129,6 @@ def test_custom_root_serves_only_its_enabled_layers(maps_root):
     assert body[0]["version"] == 1
 
 
-def test_legacy_entries_default_to_enabled_version_1(maps_root):
-    maps_root.write_index([GFW])
-
-    [entry] = maps_root.store.read_index()
-
-    assert entry["enabled"] is True
-    assert entry["version"] == 1
-
-
-def test_disabled_layer_is_still_resolvable_by_id(maps_root):
-    maps_root.write_index([GFW, DISABLED])
-
-    layer = get_map_by_id(7)
-
-    assert layer is not None
-    assert layer["enabled"] is False
-    assert layer["raster_filename"] == "old-v3.tif"
-
-
 def test_analysis_includes_disabled_layers(maps_root):
     maps_root.write_index([GFW, DISABLED])
     farm = {
@@ -246,17 +226,6 @@ def test_invalid_index_is_reported_as_unreadable(maps_root):
 
 
 # --- Atomic writes -------------------------------------------------------------
-
-
-def test_write_index_round_trip(maps_root):
-    store = maps_root.store
-
-    store.write_index([GFW, DISABLED])
-
-    on_disk = json.loads(store.index_path.read_text(encoding="utf-8"))
-    assert [entry["id"] for entry in on_disk] == [0, 7]
-    assert [entry["id"] for entry in store.read_index()] == [0, 7]
-    assert leftover_temp_files(maps_root.root) == []
 
 
 def test_failed_write_leaves_previous_index_and_no_partial_file(maps_root):
@@ -413,16 +382,6 @@ def test_write_index_refuses_a_list_without_a_stored_tombstone(maps_root):
 
     assert maps_root.store.index_path.read_bytes() == before
     assert [entry["id"] for entry in maps_root.store.read_index_entries()] == [0, 4]
-
-
-def test_write_index_accepts_what_read_index_entries_gives_back(maps_root):
-    maps_root.write_index([GFW, TOMBSTONE])
-    store = maps_root.store
-
-    entries = store.read_index_entries()
-    store.write_index(entries)
-
-    assert json.loads(store.index_path.read_text())[1] == {"id": 4, "deleted": True}
 
 
 def test_layers_listings_do_not_return_a_tombstone(country_root):

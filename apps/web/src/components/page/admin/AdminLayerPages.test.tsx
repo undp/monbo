@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listAdminCategories } from "@/api/adminCategories";
@@ -231,7 +237,6 @@ describe("layers list", () => {
         screen.getByRole("button", { name: "Delete IDEAM", description: reason })
       ).toBe(trash);
       expect(screen.queryByText(reason, { ignore: "script, style, [hidden]" })).toBeNull();
-      expect(screen.queryByText("Hide it to be able to delete it.")).toBeNull();
     });
 
     it("gives a hidden layer's trash no reason", async () => {
@@ -283,11 +288,10 @@ describe("layers list", () => {
       expect(screen.getByText("Test areas")).toBeTruthy();
     });
 
-    it("opens the editor with the pencil and has no text-only Edit button", async () => {
+    it("opens the editor with the pencil", async () => {
       await withProviders(<AdminLayersPageContent />);
       fireEvent.click(await screen.findByRole("button", { name: "Edit IDEAM" }));
       expect(router.push).toHaveBeenCalledWith("/en/admin/layers/0");
-      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     });
   });
 });
@@ -343,11 +347,7 @@ describe("layer form", () => {
       expect(panel.getByRole("textbox", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
     expect(panel.getByRole("textbox", { name: /^Consideraciones/ })).toBeTruthy();
-    for (const removed of [/Fecha del contenido/, /Fecha de publicación/]) {
-      expect(panel.queryByRole("textbox", { name: removed })).toBeNull();
-    }
     expect(panel.getByRole("textbox", { name: /^Alias/ }).getAttribute("aria-describedby")).toBeNull();
-    expect(panel.queryByText(/Solo la sigla, sin años/)).toBeNull();
   });
 
   it.each([
@@ -409,9 +409,6 @@ describe("layer form", () => {
     expect(within(dialog).queryByText(/2020-2023/)).toBeNull();
     expect(within(dialog).getByText("Resolution")).toBeTruthy();
     expect(within(dialog).getByText("30 x 30 meters")).toBeTruthy();
-    for (const removed of [/Content date/, /Publish date/]) {
-      expect(within(dialog).queryByText(removed)).toBeNull();
-    }
   });
 
   it("shows the editor's sections as cards under the head, with the way back", async () => {

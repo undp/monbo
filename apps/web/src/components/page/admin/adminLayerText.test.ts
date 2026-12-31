@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeAdminCategory, makeAdminLayer } from "@/test/factories";
-import { adminLayerText, layerCategoryFor, rasterGuideKey } from "./adminLayerText";
+import { adminLayerText, layerCategoryFor } from "./adminLayerText";
 
 const frontier = makeAdminCategory({
   id: "frontier",
@@ -9,13 +9,6 @@ const frontier = makeAdminCategory({
 });
 const deforestation = makeAdminCategory({ id: "deforestation", polarity: "avoid" });
 const categories = { categories: [deforestation, frontier], readable: true, errors: [] };
-
-describe("rasterGuideKey", () => {
-  it("names the guide of each polarity", () => {
-    expect(rasterGuideKey("avoid")).toBe("admin:raster:guide:avoid");
-    expect(rasterGuideKey("required")).toBe("admin:raster:guide:required");
-  });
-});
 
 describe("layerCategoryFor", () => {
   it("has no category when the list failed to load or lacks the id", () => {

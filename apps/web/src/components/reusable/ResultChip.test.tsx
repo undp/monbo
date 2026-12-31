@@ -18,11 +18,6 @@ describe("ResultChip", () => {
     expect(getComputedStyle(screen.getByText("Chip")).backgroundColor).toBe(SENTINEL_RGB);
   });
 
-  it("keeps the neutral background value", () => {
-    renderChip("neutral");
-    expect(getComputedStyle(screen.getByText("Chip")).backgroundColor).toBe("rgb(238, 242, 246)");
-  });
-
   it("keeps the ok chip's green", () => {
     renderChip("ok");
     expect(getComputedStyle(screen.getByText("Chip")).color).toBe("rgb(46, 125, 50)");

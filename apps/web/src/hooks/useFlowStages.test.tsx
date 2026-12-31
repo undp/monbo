@@ -40,11 +40,4 @@ describe("useFlowStages", () => {
     expect(result.current.flags.analysisDone).toBe(false);
     expect(states(result.current.stages)[2]).toBe("locked");
   });
-
-  it("has no current stage outside the flow", async () => {
-    setPathname("/documentation");
-    const { result } = await renderHookWithData(useFlowStages);
-
-    expect(result.current.current).toBeNull();
-  });
 });

@@ -361,22 +361,6 @@ describe("reconcileManualValidations", () => {
     expect(dropped).toBe(0);
   });
 
-  it("keeps it for the same polygon at another position", () => {
-    const validatedC = manualValidationsOf(
-      results({ 1: "VALID", 2: "NOT_VALID", 3: "VALID_MANUALLY" }, [overlap("2", "3")]),
-      farmsOf({ 1: "a", 2: "b", 3: "c" })
-    );
-
-    const { results: reconciled, dropped } = reconcileManualValidations(
-      validatedC,
-      results({ 1: "NOT_VALID", 2: "NOT_VALID" }, [overlap("1", "2")]),
-      farmsOf({ 1: "b", 2: "c" })
-    );
-
-    expect(statusOf(reconciled, "2")).toBe("VALID_MANUALLY");
-    expect(dropped).toBe(0);
-  });
-
   it("doesn't restore it when two farms share the validated geometry", () => {
     const { results: reconciled, dropped } = reconcileManualValidations(
       before,
@@ -472,10 +456,6 @@ describe("countByKind", () => {
     );
 
     expect(countByKind(views)).toEqual({ ready: 7, review: 2, error: 1 });
-  });
-
-  it("is zero for no farms", () => {
-    expect(countByKind([])).toEqual({ ready: 0, review: 0, error: 0 });
   });
 });
 

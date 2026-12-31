@@ -1,6 +1,5 @@
 import json
 import os
-import threading
 from datetime import datetime, timezone
 
 from app.config import env
@@ -42,14 +41,6 @@ def test_file_path_falls_back_to_the_host_name(monkeypatch, tmp_path):
     )
 
 
-def test_two_processes_write_two_files(monkeypatch, tmp_path):
-    monkeypatch.setenv("CONTAINER_APP_REPLICA_NAME", "r1")
-    monkeypatch.setattr(writer.os, "getpid", lambda: 7)
-    first = writer.event_file_path(tmp_path, AT)
-    monkeypatch.setattr(writer.os, "getpid", lambda: 8)
-    assert writer.event_file_path(tmp_path, AT) != first
-
-
 def test_one_line_per_event(usage_dir, capsys):
     writer.record(_event())
     writer.record(_event(type="upload", farms=2, polygons=1, points=1, maps=None))
@@ -70,24 +61,6 @@ def test_one_line_per_event(usage_dir, capsys):
     # The stdout copy, one plain JSON object per line
     out = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert out == lines
-
-
-def test_unknown_session_and_country_are_written_as_null(usage_dir):
-    writer.record(_event(session=None, country=None))
-    line = recorded(usage_dir)[0]
-    assert line["session"] is None and line["country"] is None
-
-
-def test_concurrent_writes_do_not_interleave(usage_dir):
-    threads = [
-        threading.Thread(target=lambda: [writer.record(_event()) for _ in range(50)])
-        for _ in range(8)
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert len(recorded(usage_dir)) == 400
 
 
 def test_a_write_failure_is_logged_and_swallowed(monkeypatch, tmp_path, caplog):

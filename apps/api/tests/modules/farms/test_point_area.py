@@ -86,4 +86,3 @@ def test_the_estimated_flag_is_required_boolean_in_the_openapi() -> None:
 
     assert "areaEstimated" in schema["required"]
     assert schema["properties"]["areaEstimated"]["type"] == "boolean"
-    assert "areaAssumed" not in schema["properties"]

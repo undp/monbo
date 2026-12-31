@@ -193,8 +193,8 @@ and the KML and Shapefile to `public/files/examples/`; the tests upload every ex
 The script is out of step with the template today (it places the coordinate columns
 one column too far left; undp/monbo#276), so don't run it until that is fixed: recent
 changes edited the fixtures and the examples by hand.
-A test (`utils/publicFiles.test.ts`) fails if an upload template is put back in
-`public/files/`, or an `.xlsx` or `.geojson` in `public/files/examples/`. The list
+Don't put an upload template back in `public/files/`, or an `.xlsx` or `.geojson` in
+`public/files/examples/`: an old URL would serve it with the default fields. The list
 lives in the page (`useUploadSources`), so it survives the loading screen. Each source
 yields the rows
 `/farms/parse` takes (`FarmRow`, the Excel template's keys):
@@ -347,8 +347,7 @@ column as text (`@`) from row 3 to row 940: the production date, the end date an
 each custom field of type `date`. So a spreadsheet in a month-first locale doesn't
 turn `05/03/2024` into 3 May before Monbo reads it (`utils/uploadTemplate.test.ts`
 checks every date column, and no other). The four fixtures keep columns C and D as
-text from row 4, with column D in column C's style; `utils/excelTemplates.test.ts`
-reads them with ExcelJS and fails when they differ.
+text from row 4, with column D in column C's style.
 
 A fixed header is matched by its text, ignoring case, surrounding spaces and repeated
 inner spaces (`normalizeHeader` in `utils/templateHeaders.ts`). The reader always

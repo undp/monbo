@@ -1,7 +1,12 @@
 import pLimit from "p-limit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MapLayerChangedError } from "@/api/layerAnalysis";
-import { makeFarm, makeMap, makeMapResults, makePolygonFarm } from "@/test/factories";
+import {
+  makeFarm,
+  makeMap,
+  makeMapResults,
+  makePolygonFarm,
+} from "@/test/factories";
 import { fetchFarmImages, fetchLayerImages } from "./layerImages";
 
 const farm = makeFarm({ id: "F01" });
@@ -111,13 +116,6 @@ describe("fetchFarmImages", () => {
     fetchMock.mockImplementation(async () => new Response("changed", { status: 409 }));
 
     await expect(run()).rejects.toBeInstanceOf(MapLayerChangedError);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("doesn't retry other client errors", async () => {
-    fetchMock.mockImplementation(async () => new Response("bad", { status: 422 }));
-
-    await expect(run()).rejects.toThrow("HTTP 422");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

@@ -226,9 +226,9 @@ files. `pnpm generate:api-types` regenerates only the types, from the committed
 
 ### Testing
 
-Unit tests run with [Vitest](https://vitest.dev) in a jsdom environment, with
+Unit tests run with [Vitest](https://vitest.dev), with
 [Testing Library](https://testing-library.com/docs/react-testing-library/intro/) for
-hooks:
+components and hooks:
 
 ```bash
 pnpm test         # the whole suite, once
@@ -273,6 +273,17 @@ pnpm test:watch   # re-runs the affected tests on save
 
   The PDF rendering itself (`reportPdf.worker.tsx`) and the other components aren't
   covered.
+- **Environment:** a `*.test.tsx` file runs in jsdom, and a `*.test.ts` file in node, which
+  starts faster. A `*.test.ts` that needs a DOM, storage or `FileReader` starts with
+  `// @vitest-environment jsdom`; without it, it fails with "document is not defined".
+- **No waiting for fades:** in jsdom, MUI's dialogs and menus open and close in 0 ms
+  (`src/test/setup.dom.ts`), with every callback still run in order. A test waits for what
+  it expects (`findBy*`, `waitFor`), never for a fixed time. Timeouts are set once, in
+  `vitest.config.mts` and `setup.dom.ts`, and are long on purpose: they are for a test that
+  hangs, not for a busy machine.
+- **Worth writing:** a test names a mistake in our code that nothing else catches. Leave out
+  one that can't fail, repeats what the types prove, tests a library, or checks that a
+  removed feature is still gone.
 - **What is replaced** (`src/test/setup.ts`): `next/navigation` (a shared router whose
   methods are spies; `setSearchParams` and `setParams` control what the hooks read),
   `file-saver`, and `fetch`. A request a test didn't stub fails that test; a test that
@@ -298,12 +309,16 @@ pnpm test:watch   # re-runs the affected tests on save
 
 ### Continuous Integration
 
-Pull requests into `dev` and `main` marked "ready for review" are validated by the
-`Tests, type-check, lint, build` job of the `CI` GitHub Actions workflow
-(`.github/workflows/ci.yml`), which runs `pnpm install --frozen-lockfile`,
-a check that `src/api/schema.d.ts` matches `apps/api/openapi.json`, `tsc --noEmit`,
-`pnpm run lint`, `pnpm test`, and `pnpm run build` on Node 24, caching the pnpm store and
-`.next/cache`. It runs when the PR changes `apps/web/` or the API contract
+Pull requests into `dev` and `main` marked "ready for review" are validated by parallel
+jobs of the `CI` GitHub Actions workflow (`.github/workflows/ci.yml`), on Node 24 and with
+the pnpm store cached:
+
+- `Web tests` runs `pnpm test` in three jobs, each with a third of the files (`--shard`);
+- `Web type-check, lint, build` runs a check that `src/api/schema.d.ts` matches
+  `apps/api/openapi.json`, `tsc --noEmit`, `pnpm run lint` and `pnpm run build`, caching
+  `.next/cache`.
+
+The required check, `Tests, type-check, lint, build`, passes when all of them do. It runs when the PR changes `apps/web/` or the API contract
 (`apps/api/openapi.json`), or the workflow itself; otherwise it is skipped, which counts
 as passed. Draft PRs are skipped.
 

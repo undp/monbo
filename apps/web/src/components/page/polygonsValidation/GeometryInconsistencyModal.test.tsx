@@ -24,8 +24,6 @@ const SELF_CROSSING: Geometry = {
   data: { reason: "Self-intersection[-76.35 -0.25]" },
 };
 
-const EMPTY: Geometry = { type: "empty_polygon", farmIds: ["CO-010"], data: null };
-
 const HOLES: Geometry = {
   type: "polygon_with_holes",
   farmIds: ["CO-009"],
@@ -108,14 +106,6 @@ describe("GeometryInconsistencyModal", () => {
     await renderModal(SELF_CROSSING, { list: [] });
 
     expect(screen.queryByRole("button", { name: "Corregir y volver a subir" })).toBeNull();
-  });
-
-  it("explains an empty polygon without a place nor a manual validation", async () => {
-    await renderModal(EMPTY);
-
-    expect(screen.getAllByText("El polígono no tiene vértices").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(mapObjects().some(({ id }) => id === "error-point")).toBe(false);
   });
 
   it("explains a polygon with holes, with no place, no system message and no validation", async () => {

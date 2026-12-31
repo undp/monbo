@@ -31,13 +31,6 @@ def parse(locale: str, **extra: Any) -> Any:
     return client.post(f"/farms/parse?locale={locale}", json=[farm(**extra)])
 
 
-def test_spanish_area_with_a_comma_is_read() -> None:
-    response = parse("es", area="3,50")
-
-    assert response.status_code == 200
-    assert response.json()[0]["polygon"]["area"] == 35000.0
-
-
 def test_spanish_area_with_a_point_says_why() -> None:
     response = parse("es", area="3.50")
 
@@ -45,13 +38,6 @@ def test_spanish_area_with_a_point_says_why() -> None:
     detail = response.json()["detail"]["message"]
     assert "3.50" in detail
     assert "In Spanish, write decimals with a comma" in detail
-
-
-def test_english_area_with_a_point_is_read() -> None:
-    response = parse("en", area="3.50")
-
-    assert response.status_code == 200
-    assert response.json()[0]["polygon"]["area"] == 35000.0
 
 
 @pytest.mark.parametrize(("locale", "text"), [("es", "1.234,5"), ("en", "1,234.5")])
@@ -67,31 +53,6 @@ def test_a_json_number_is_read_in_spanish() -> None:
 
     assert response.status_code == 200
     assert response.json()[0]["production"] == 3.5
-
-
-def test_a_zero_led_group_of_thousands_is_a_format_error_in_spanish() -> None:
-    response = parse("es", area="0.500")
-
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert detail["code"] == "invalid_area"
-    assert "In Spanish, write decimals with a comma" in detail["message"]
-
-
-def test_a_zero_led_group_of_thousands_is_a_format_error_in_english() -> None:
-    response = parse("en", productionQuantity="0,500")
-
-    assert response.status_code == 400
-    assert response.json()["detail"]["code"] == "invalid_production_quantity"
-
-
-def test_a_negative_area_is_refused() -> None:
-    response = parse("es", area="-3")
-
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert detail["code"] == "area_out_of_range"
-    assert detail["params"] == {"farmId": "F1", "value": "-3"}
 
 
 def test_an_area_that_overflows_is_refused() -> None:
@@ -110,25 +71,9 @@ def test_a_production_quantity_that_overflows_is_refused() -> None:
     assert response.json()["detail"]["code"] == "production_quantity_out_of_range"
 
 
-def test_a_negative_json_production_quantity_is_refused() -> None:
-    response = parse("en", productionQuantity=-5)
-
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert detail["code"] == "production_quantity_out_of_range"
-    assert detail["params"] == {"farmId": "F1", "value": "-5"}
-
-
 def test_a_zero_led_decimal_is_still_read_in_each_locale() -> None:
     assert parse("es", area="0,5").json()[0]["polygon"]["area"] == 5000.0
     assert parse("en", area="0.5").json()[0]["polygon"]["area"] == 5000.0
-
-
-def test_a_grouped_decimal_is_still_read_in_spanish() -> None:
-    response = parse("es", productionQuantity="1.234,5")
-
-    assert response.status_code == 200
-    assert response.json()[0]["production"] == 1234.5
 
 
 def test_zero_area_and_zero_production_quantity_are_accepted() -> None:

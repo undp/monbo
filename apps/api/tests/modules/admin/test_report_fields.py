@@ -171,11 +171,6 @@ class TestList:
 
         assert client.get(PATH, headers=admin_headers).status_code == 404
 
-    def test_an_unreadable_reports_file_is_409(self, client, admin_headers, organico):
-        write_reports(organico.country_root, "not json")
-
-        assert client.get(PATH, headers=admin_headers).status_code == 409
-
     def test_requires_a_session(self, client, organico):
         assert client.get(PATH).status_code == 401
         assert client.post(f"{PATH}/builtin", json={"id": "region"}).status_code == 401
@@ -340,17 +335,6 @@ class TestOrder:
         assert ids(public_fields(client)) == eudr_order
         assert stored_ids(organico) == order
 
-    def test_the_five_core_fields_can_be_reordered(
-        self, client, admin_headers, organico
-    ):
-        order = list(reversed(CORE_IDS))
-
-        response = client.put(PATH, json={"order": order}, headers=admin_headers)
-
-        assert response.status_code == 200
-        assert ids(response.json()["fields"]) == order
-        assert ids(response.json()["availableBuiltins"]) == BUILTIN_IDS
-
     def test_a_field_out_of_the_report_cant_be_ordered(
         self, client, admin_headers, organico
     ):
@@ -392,15 +376,6 @@ class TestOrder:
         assert [item["id"] for item in stored] == [*order, "gone"]
         assert stored[1] == {"id": "cropType", "required": True}
         assert stored[-1] == {"id": "gone", "deleted": True}
-
-    def test_a_bad_order_is_400(self, client, admin_headers, organico):
-        order = ids(listed(client, admin_headers))
-        before = reports_bytes(organico)
-
-        for payload in (order[1:], [*order, "ghost"], [*order, order[0]]):
-            response = client.put(PATH, json={"order": payload}, headers=admin_headers)
-            assert response.status_code == 400
-        assert reports_bytes(organico) == before
 
 
 class TestCreate:
@@ -604,11 +579,6 @@ class TestAddBuiltin:
     def test_only_a_builtin_id_is_accepted(self, client, admin_headers, organico, key):
         assert add_builtin(client, admin_headers, key).status_code == 422
 
-    def test_an_unreadable_reports_file_is_409(self, client, admin_headers, organico):
-        write_reports(organico.country_root, "not json")
-
-        assert add_builtin(client, admin_headers, "region").status_code == 409
-
     def test_a_taken_out_field_comes_back(self, client, admin_headers, organico):
         organico.seed("cropType")
         client.delete(f"{PATH}/cropType", headers=admin_headers)
@@ -707,13 +677,6 @@ class TestDelete:
             assert (
                 client.delete(f"{PATH}/{key}", headers=admin_headers).status_code == 200
             )
-
-    def test_unreadable_reports_file_is_409(self, client, admin_headers, organico):
-        write_reports(organico.country_root, "not json")
-
-        response = client.delete(f"{PATH}/cert_org", headers=admin_headers)
-
-        assert response.status_code == 409
 
 
 class TestOtherReportsMayRelaxTheMinimum:

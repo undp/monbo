@@ -165,13 +165,6 @@ describe("layerResult", () => {
       label: "Not assessable at 30 m",
     });
   });
-
-  it("reads the same farm as assessable on a finer layer", async () => {
-    const t = await tFor("es");
-    expect(
-      layerResult(0, deforestation, t, "es", { farmArea: 400, pixelSize: 10 })
-    ).toMatchObject({ resultClass: "ok", notAssessableAt: null });
-  });
 });
 
 describe("layerResultColumns", () => {

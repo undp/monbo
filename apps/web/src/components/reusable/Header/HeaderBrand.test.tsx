@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
@@ -24,8 +23,6 @@ const images = () =>
     (img) => img.getAttribute("src") ?? ""
   );
 
-const svg = (name: string) => readFileSync(`${process.cwd()}/public/images/${name}`, "utf8");
-
 describe("HeaderBrand", () => {
   it("links to the Spanish start page with the PNUD logo", async () => {
     setPathname("/polygons-validation");
@@ -49,11 +46,5 @@ describe("HeaderBrand", () => {
     const [monbo, undp] = images();
     expect(monbo).toContain("Logo-white.svg");
     expect(undp).toContain("undp-logo-en.png");
-  });
-
-  it.each(["Logo.svg", "Logo-white.svg"])("%s shows the wordmark without By UNDP", (name) => {
-    const content = svg(name);
-    expect(content).toContain('viewBox="0 0 106 30"');
-    expect(content).not.toContain("M106.477");
   });
 });

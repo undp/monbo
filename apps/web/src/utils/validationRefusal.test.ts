@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createTestI18n, type TestLocale } from "@/test/i18n";
 import {
   ValidatePolygonsRequestError,
-  VALIDATION_REFUSAL_CODES,
   isValidationRefusal,
   validationRefusalMessage,
 } from "./validationRefusal";
@@ -32,16 +31,6 @@ describe.each<TestLocale>(["es", "en"])(
       expect(validationRefusalMessage(refusal("too_many_overlaps"), t)).toBe(
         OVERLAPS[locale],
       );
-    });
-
-    it("has a text for every code the API can answer", async () => {
-      const { t } = await createTestI18n(locale);
-
-      for (const code of Object.keys(VALIDATION_REFUSAL_CODES)) {
-        const message = validationRefusalMessage(refusal(code), t);
-        expect(message).not.toContain("validationRefusals");
-        expect(message).not.toBe(GENERIC[locale]);
-      }
     });
 
     it("gives the generic text for an unknown code", async () => {

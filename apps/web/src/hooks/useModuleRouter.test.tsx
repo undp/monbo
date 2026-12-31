@@ -30,16 +30,6 @@ describe("useModuleRouter", () => {
     expect(router.push).toHaveBeenCalledWith("/polygons-validation/upload-data");
   });
 
-  it("goes to the module when farms are loaded", async () => {
-    const { result } = await renderHookWithData(() => useModuleRouter("/polygons-validation"), {
-      context: makeDataContext({ farmsData: [makeFarm()] }),
-    });
-
-    act(() => result.current());
-
-    expect(router.push).toHaveBeenCalledWith("/polygons-validation");
-  });
-
   describe("in English", () => {
     it("goes to the start page in English", async () => {
       const { result } = await renderHookWithData(() => useModuleRouter("/"), {

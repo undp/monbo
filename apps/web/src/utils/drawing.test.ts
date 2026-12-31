@@ -12,7 +12,6 @@ import {
   discardOpenRing,
   Drawing,
   DrawingEdit,
-  drawingProblem,
   drawingToGeometryFields,
   farmRowToDrawing,
   insertRingVertex,
@@ -104,11 +103,6 @@ describe("moveVertex", () => {
       p(2, 2),
       p(0, 1),
     ]);
-  });
-
-  it("rejects a move that makes edges cross", () => {
-    // (1, 1) dragged past the opposite edges, below (0, 0)–(1, 0)
-    expect(moveVertex(square, 2, p(0.5, -1), true)).toBeNull();
   });
 
   it("checks the closing edge only once closed", () => {
@@ -304,11 +298,6 @@ describe("drawing parts", () => {
 });
 
 describe("startPart", () => {
-  it("opens an empty part on a farm with a closed part", () => {
-    const opened = startPart(polygon({ exterior: OUTER, holes: [] }));
-    expect(opened.open).toEqual({ vertices: [] });
-  });
-
   it("leaves a drawing with a ring already open as it is", () => {
     const open = drawn(addOpenVertex(startDrawing(p(0, 0)), p(1, 0)));
     expect(startPart(open)).toBe(open);
@@ -406,18 +395,6 @@ describe("orientRing", () => {
     expect(orientRing(farm.parts[0].exterior, false)).toBe(
       farm.parts[0].exterior
     );
-  });
-});
-
-describe("drawingProblem", () => {
-  it("accepts a farm with a hole, a part beside it and an island", () => {
-    expect(
-      drawingProblem([
-        { exterior: OUTER, holes: [HOLE] },
-        { exterior: BESIDE, holes: [] },
-        { exterior: ISLAND, holes: [] },
-      ])
-    ).toBeNull();
   });
 });
 

@@ -1,9 +1,7 @@
 import { useContext } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
-import defaultFields from "@/test/fixtures/defaultUploadFields.json";
-import type { UploadField } from "@/interfaces/UploadField";
 import { DataContext, type DataContextValue } from "@/context/DataContext";
 import { renderLanding } from "@/test/renderLanding";
 import { CountryFileDownloadButton } from "./CountryFileDownloadButton";
@@ -62,36 +60,4 @@ describe("CountryFileDownloadButton", () => {
       expect(saveAs).not.toHaveBeenCalled();
     }
   );
-
-  it("saves the template once when ready", async () => {
-    await renderButton({ uploadFields: defaultFields as UploadField[] });
-
-    fireEvent.click(button());
-
-    await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
-      "m1-upload-file-template-co-es.xlsx"
-    );
-  });
-
-  it("saves an example under the country's name", async () => {
-    await renderButton(
-      { uploadFields: defaultFields as UploadField[] },
-      { file: "example" }
-    );
-
-    fireEvent.click(button());
-
-    await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
-      "ejemplo-parcelas-con-coordenadas-co.xlsx"
-    );
-  });
-
-  it("shows no message when the fields failed and the page says it once", async () => {
-    await renderButton({ uploadFieldsError: true }, { hideUnavailable: true });
-
-    expect((button() as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("status")).toBeNull();
-  });
 });

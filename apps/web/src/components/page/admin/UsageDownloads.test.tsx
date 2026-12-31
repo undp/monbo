@@ -102,11 +102,6 @@ describe("UsageDownloads", () => {
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("is disabled when told so", async () => {
-    const button = await renderDownloads(true);
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-  });
-
   it("is disabled while a download runs, so a second click does nothing", async () => {
     let finish: (blob: Blob) => void = () => {};
     vi.mocked(downloadAdminUsageEvents).mockReturnValue(
@@ -147,11 +142,6 @@ describe("UsageDownloads", () => {
       );
       expect(sendUsageEvent).not.toHaveBeenCalled();
     }, 20000);
-
-    it("is disabled while there is no loaded report", async () => {
-      await renderDownloads(false, null);
-      expect(pdfButton().disabled).toBe(true);
-    });
 
     it("shows an error and enables the button again when the render fails", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});

@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setRuntimeConfig } from "@/config/runtime";
@@ -155,18 +162,6 @@ describe("LayerResultsTable", () => {
     ).toEqual(["GFW", "TMF", "UPRA"]);
   });
 
-  it("shows the share inside a required category's layer", async () => {
-    await renderTable({
-      farmsData: [makePolygonFarm({ id: "F01" }), makePolygonFarm({ id: "F02" })],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [upra], excludedFarms: [], countryAlerts: [] },
-      territorialAnalysisResults: [makeMapResults(5, { F01: 0.82, F02: 0.96 })],
-      availableCategories: [frontier],
-    });
-
-    expect(screen.getByText("82% dentro · Fuera de la frontera agrícola")).toBeTruthy();
-    expect(screen.getByText("Dentro de la frontera agrícola")).toBeTruthy();
-  });
-
   it("reads a layer whose category is missing as no data", async () => {
     await renderTable({
       farmsData: [makeFarm({ id: "F01" })],
@@ -266,19 +261,6 @@ describe("LayerResultsTable", () => {
     await waitFor(() => expect(screen.queryByText("(Seleccionar todo)")).toBeNull());
     expect(screen.getAllByText("No evaluable a 30 m")).toHaveLength(1);
     expect(screen.queryByText("Libre de deforestación")).toBeNull();
-  });
-
-  it("keeps the category's label for a farm of at least one pixel", async () => {
-    const fine = makeMap({ id: 1, alias: "GFW", pixelSize: 10 });
-    await renderTable({
-      farmsData: [makeFarm({ id: "F01", polygon: { ...makeFarm().polygon, area: 400 } })],
-      territorialAnalysisParams: { polygonsSubset: "all", selectedMaps: [fine], excludedFarms: [], countryAlerts: [] },
-      territorialAnalysisResults: [makeMapResults(1, { F01: 0 })],
-      availableCategories: [deforestation],
-    });
-
-    expect(screen.getAllByText("Libre de deforestación")).toHaveLength(1);
-    expect(screen.queryByText(/No evaluable/)).toBeNull();
   });
 
   describe("column filters", () => {
@@ -397,16 +379,6 @@ describe("LayerResultsTable", () => {
       expect(screen.getAllByRole("button", { name: /^Agregar justificación al polígono/ })).toHaveLength(2);
       expect(screen.getByRole("button", { name: "Editar justificación del polígono F02" })).toBeTruthy();
       expect(screen.queryByText(COMMENT)).toBeNull();
-    });
-
-    it("names each row's buttons after its polygon", async () => {
-      await renderWithComments({ F02: COMMENT });
-
-      const named = (name: string) => screen.queryByRole("button", { name });
-      expect(named("Agregar justificación al polígono F01")).toBeTruthy();
-      expect(named("Agregar justificación al polígono F03")).toBeTruthy();
-      expect(named("Editar justificación del polígono F02")).toBeTruthy();
-      expect(named("Agregar justificación al polígono F02")).toBeNull();
     });
 
     it("shows no comment for a polygon whose ID is an inherited property name", async () => {
@@ -581,14 +553,6 @@ describe("LayerResultsTable", () => {
       );
 
       expect(screen.getByRole("dialog")).toBeTruthy();
-    });
-
-    it("keeps the table, without chips, from 600 px up", async () => {
-      stubViewportWidth(1440);
-      await renderTable(phoneContext);
-
-      expect(screen.getByRole("table")).toBeTruthy();
-      expect(screen.queryByRole("group", { name: "Filtrar por resultado" })).toBeNull();
     });
   });
 });

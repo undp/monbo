@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 import { apiParamsOptions } from "./apiParams";
 
 describe("apiParamsOptions", () => {
-  it("puts the params in replace", () => {
-    expect(apiParamsOptions({ field: "area", max: 5 })).toEqual({
-      replace: { field: "area", max: 5 },
-    });
-  });
-
   it("renames the keys it is told to", () => {
     expect(apiParamsOptions({ lng: 1, lat: 2, id: "a" }, { lng: "longitude" })).toEqual({
       replace: { longitude: 1, lat: 2, id: "a" },

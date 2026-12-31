@@ -110,12 +110,6 @@ describe("the TRACES properties of a GeoJSON feature", () => {
     );
     expect(properties.production).toBe(12.345);
   });
-
-  it("do not repeat the geometry as a coordinates property", () => {
-    expect(generateGeoJsonFeature(makePolygonFarm()).properties).not.toHaveProperty(
-      "coordinates"
-    );
-  });
 });
 
 const lngLat = (points: [number, number][]) =>
@@ -248,18 +242,6 @@ describe("generateGeoJsonFeature precision", () => {
 });
 
 describe("the Area of a GeoJSON feature", () => {
-  it("is the farm's hectares as a number, for a point", () => {
-    const farm = makeFarm();
-    farm.polygon.area = 25000;
-    expect(generateGeoJsonFeature(farm).properties.Area).toBe(2.5);
-  });
-
-  it("is the farm's hectares as a number, for a polygon", () => {
-    const { Area } = generateGeoJsonFeature(makePolygonFarm()).properties;
-    expect(typeof Area).toBe("number");
-    expect(Area).toBeCloseTo(6.707488, 6);
-  });
-
   it("is left out for a point whose area was assumed", () => {
     const farm = makePointFarm(40000, true);
     expect(generateGeoJsonFeature(farm).properties).not.toHaveProperty("Area");

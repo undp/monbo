@@ -5,7 +5,7 @@ The web's unit-test suite: Vitest in jsdom, run by `pnpm test` and in CI. It cov
 ## Requirements
 ### Requirement: Web unit-test toolchain
 
-`apps/web` SHALL have a unit-test suite run by Vitest in a jsdom environment, with `@testing-library/react` for hooks. `pnpm test` in `apps/web` SHALL run the whole suite once and exit non-zero if any test fails. The root `pnpm test` SHALL run the API suite and the web suite. Test files SHALL import the test API from `vitest` explicitly, with no injected globals, and SHALL be type-checked by the same `tsc --noEmit` that checks the application. Tests SHALL resolve the `@/` import alias the same way as the application.
+`apps/web` SHALL have a unit-test suite run by Vitest, with `@testing-library/react` for components and hooks. A `*.test.tsx` file SHALL run in a jsdom environment. A `*.test.ts` file SHALL run in a node environment, unless its first line asks for jsdom (`// @vitest-environment jsdom`). In jsdom, MUI's transitions SHALL last 0 ms and still run every callback, so no test waits for a fade. `pnpm test` in `apps/web` SHALL run the whole suite once and exit non-zero if any test fails. The root `pnpm test` SHALL run the API suite and the web suite. Test files SHALL import the test API from `vitest` explicitly, with no injected globals, and SHALL be type-checked by the same `tsc --noEmit` that checks the application. Tests SHALL resolve the `@/` import alias the same way as the application.
 
 #### Scenario: Running the web suite
 
@@ -22,6 +22,16 @@ The web's unit-test suite: Vitest in jsdom, run by `pnpm test` and in CI. It cov
 
 - **WHEN** a test file passes a value of the wrong type to the code under test
 - **THEN** `tsc --noEmit` in `apps/web` fails
+
+#### Scenario: A test without a DOM
+
+- **WHEN** a `*.test.ts` file with no environment comment reads `document`
+- **THEN** it fails, naming `document`
+
+#### Scenario: A dialog closes in a test
+
+- **WHEN** a test closes an MUI dialog
+- **THEN** the dialog reports that it closed (`onTransitionExited`) and leaves the page without waiting for its fade
 
 ### Requirement: Tests do not reach the network or depend on order
 
@@ -82,30 +92,6 @@ Formatting assertions SHALL state the expected text for each language, not repro
 
 - **WHEN** the classification tests run
 - **THEN** they cover polarity `avoid` and `required`, a value exactly on the threshold, and a `null` value
-
-### Requirement: The upload templates parse
-
-The suite SHALL read the default upload templates, kept as test fixtures in `src/test/fixtures/upload-templates/` (`m1-upload-file-template-en.xlsx` and `-es.xlsx`, and option 3's `-geo-` ones), through `loadExcelFileFarmsData`, the same function the upload page uses. The templates generated from the default configuration SHALL equal these fixtures in rows 1 to 3. No upload template SHALL be served from `public/files/`. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
-
-#### Scenario: Empty template
-
-- **WHEN** an unmodified template is loaded, in its own language, with a selected country
-- **THEN** no farms and no error messages are returned
-
-#### Scenario: Filled template
-
-- **WHEN** a template gets one complete farm row after the example row, with two documents
-- **THEN** one farm is returned with its producer, production date as an ISO string, coordinates and both documents, and no error messages
-
-#### Scenario: A template header stops matching
-
-- **WHEN** a header in a template is renamed so that no attribute recognizes it
-- **THEN** the template test fails
-
-#### Scenario: No template is served
-
-- **WHEN** the suite lists `public/files/`
-- **THEN** it holds no `m1-upload-file-template` file
 
 ### Requirement: Translation namespaces stay in parity
 
@@ -316,4 +302,23 @@ The web suite SHALL check the keyboard focus ring on a rendered control by its c
 
 - **WHEN** a themed `Button` inside an element styled with `FOCUS_RING_ON_DARK` receives the keyboard focus
 - **THEN** its computed `outline` is `3px solid rgb(255, 255, 255)`
+
+### Requirement: The default upload templates parse
+
+The suite SHALL read the default upload templates, kept as test fixtures in `src/test/fixtures/upload-templates/` (`m1-upload-file-template-en.xlsx` and `-es.xlsx`, and option 3's `-geo-` ones), through `loadExcelFileFarmsData`, the same function the upload page uses. The templates generated from the default configuration SHALL equal these fixtures in rows 1 to 3. Every header in each template's header row SHALL map to a known farm attribute, the example row SHALL NOT be returned as a farm, and farm rows added after it SHALL be returned with their fields mapped.
+
+#### Scenario: Empty template
+
+- **WHEN** an unmodified template is loaded, in its own language, with a selected country
+- **THEN** no farms and no error messages are returned
+
+#### Scenario: Filled template
+
+- **WHEN** a template gets one complete farm row after the example row, with two documents
+- **THEN** one farm is returned with its producer, production date as an ISO string, coordinates and both documents, and no error messages
+
+#### Scenario: A template header stops matching
+
+- **WHEN** a header in a template is renamed so that no attribute recognizes it
+- **THEN** the template test fails
 

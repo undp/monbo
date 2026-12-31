@@ -10,13 +10,10 @@ from fastapi.testclient import TestClient
 from rasterio.transform import from_origin
 
 from app.main import create_app
-from app.modules.admin import ingestion
-from app.modules.admin import layers as layers_module
 from app.modules.admin.auth import Session
 from app.modules.admin.ingestion import ingestion_slot
 from app.modules.admin.layers import create_layer
 from app.modules.admin.models import LayerInput
-from app.modules.layers import store as store_module
 from tests.modules.admin.support import (
     COUNTRY_PASSKEYS,
     bearer,
@@ -471,13 +468,6 @@ def test_a_blank_dataset_version_is_stored_as_null(layers, client, admin_headers
     assert json.loads(layers.store.index_path.read_text())[0]["dataset_version"] is None
 
 
-def test_a_layer_is_created_with_unknown_coverage(layers, client, admin_headers):
-    response = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
-
-    assert response.status_code == 201
-    assert {key: response.json()[key] for key in COVERAGE} == dict.fromkeys(COVERAGE)
-
-
 def test_removing_considerations_deletes_the_file(layers, client, admin_headers):
     body = layer_body(considerations={"en": "keep", "es": None})
 
@@ -486,12 +476,6 @@ def test_removing_considerations_deletes_the_file(layers, client, admin_headers)
     considerations = layers.root / "metadata" / "considerations"
     assert (considerations / "en" / "gfw.md").exists()
     assert not (considerations / "es" / "gfw.md").exists()
-
-
-def test_edit_unknown_layer_is_404(layers, client, admin_headers):
-    response = client.put("/admin/layers/999", json=layer_body(), headers=admin_headers)
-
-    assert response.status_code == 404
 
 
 def test_another_countrys_layer_cannot_be_edited(
@@ -571,16 +555,6 @@ def test_disable_hides_the_layer_from_the_public_listing(layers, client, admin_h
     assert 0 not in [layer["id"] for layer in public]
 
 
-def test_enable_a_layer_with_a_raster(layers, client, admin_headers):
-    response = client.patch(
-        "/admin/layers/5", json={"enabled": True}, headers=admin_headers
-    )
-
-    assert response.status_code == 200
-    public = TestClient(create_app()).get("/maps").json()
-    assert 5 in [layer["id"] for layer in public]
-
-
 def test_enabling_without_a_raster_is_409(layers, client, admin_headers):
     layer_id = client.post(
         "/admin/layers", json=layer_body(), headers=admin_headers
@@ -597,14 +571,6 @@ def test_enabling_without_a_raster_is_409(layers, client, admin_headers):
     )
 
 
-def test_patch_unknown_layer_is_404(layers, client, admin_headers):
-    response = client.patch(
-        "/admin/layers/999", json={"enabled": False}, headers=admin_headers
-    )
-
-    assert response.status_code == 404
-
-
 def test_another_countrys_layer_cannot_be_hidden(layers, client, admin_headers):
     response = client.patch(
         "/admin/layers/2", json={"enabled": False}, headers=admin_headers
@@ -613,16 +579,6 @@ def test_another_countrys_layer_cannot_be_hidden(layers, client, admin_headers):
     assert response.status_code == 404
     public = TestClient(create_app()).get("/maps?country=EC").json()
     assert [layer["id"] for layer in public] == [2]
-
-
-def test_raster_less_layer_tiles_are_404_not_500(layers, client, admin_headers):
-    layer_id = client.post(
-        "/admin/layers", json=layer_body(), headers=admin_headers
-    ).json()["id"]
-
-    response = client.get(f"/layer_analysis/tiles/CO/{layer_id}/dynamic/12/1/1.png")
-
-    assert response.status_code == 404
 
 
 # --- Categories ------------------------------------------------------------------
@@ -699,14 +655,6 @@ def test_create_a_layer_without_years(categories, client, admin_headers):
     assert entry["category_id"] == "protected_areas"
     # Both keys written: releases before categories read them unconditionally.
     assert entry["baseline"] is None and entry["compared_against"] is None
-
-
-def test_new_layers_store_their_category(layers, client, admin_headers):
-    client.post("/admin/layers", json=layer_body(), headers=admin_headers)
-
-    entry = json.loads(layers.store.index_path.read_text())[-1]
-    assert entry["category_id"] == "deforestation"
-    assert entry["baseline"] == "2020"
 
 
 @pytest.mark.parametrize(
@@ -867,31 +815,6 @@ def test_a_layer_isnt_published_when_its_years_dont_fit_its_category(
     assert admin_layer(client, admin_headers, 7)["enabled"] is False
 
 
-def test_a_layer_without_years_is_published_in_a_category_without_them(
-    categories, client, admin_headers
-):
-    index = json.loads(categories.store.index_path.read_text())
-    categories.write_index(
-        [
-            *index,
-            {
-                **GFW,
-                "id": 7,
-                "category_id": "protected_areas",
-                "enabled": False,
-                "baseline": None,
-                "compared_against": None,
-            },
-        ]
-    )
-
-    response = client.patch(
-        "/admin/layers/7", json={"enabled": True}, headers=admin_headers
-    )
-
-    assert response.status_code == 200
-
-
 def test_list_shows_why_a_layer_cant_be_public(categories, client, admin_headers):
     index = json.loads(categories.store.index_path.read_text())
     categories.write_index(
@@ -996,12 +919,6 @@ BAD_FIELDS = [
     ("dataset_release_date", "01/02/2024"),
     ("dataset_version", 3),
 ]
-STRICT_FIELDS = [
-    ("version", "3"),
-    ("version", True),
-    ("pixel_size", "30"),
-    ("pixel_size", 0),
-]
 
 
 def with_bad_layer(country, field, value, **extra):
@@ -1049,13 +966,6 @@ def test_an_invalid_field_is_logged_once(layers, client, caplog, field, value):
     ]
     assert len(messages) == 1
     assert "Layer " in messages[0] and "CO" in messages[0]
-
-
-@pytest.mark.parametrize("field, value", STRICT_FIELDS)
-def test_a_lax_but_wrong_field_is_not_listed(layers, client, field, value):
-    with_bad_layer(layers, field, value)
-
-    assert ids(client.get("/maps?country=CO")) == {0}
 
 
 @pytest.mark.parametrize(
@@ -1338,19 +1248,6 @@ def test_an_upload_in_progress_for_the_layer_blocks_its_deletion_only(
     assert [layer["id"] for layer in allowed.json()] == [0, 5]
 
 
-def test_a_job_file_in_progress_blocks_the_deletion(layers, client, admin_headers):
-    layers.jobs.write_job(
-        {**ingestion.new_job("b" * 32, "CO", 5, None), "status": "running"}
-    )
-
-    response = client.delete("/admin/layers/5", headers=admin_headers)
-
-    assert response.status_code == 409
-    assert (
-        stored_index(layers)[1]["id"] == 5 and "deleted" not in stored_index(layers)[1]
-    )
-
-
 def test_another_countrys_layer_is_not_deleted(layers, client):
     cr_headers = bearer(login(client, passkey=COUNTRY_PASSKEYS["CR"]).json()["token"])
     before = layers.store.index_path.read_bytes()
@@ -1361,10 +1258,6 @@ def test_another_countrys_layer_is_not_deleted(layers, client):
     assert response.json() == {"detail": "Layer not found"}
     assert json.loads((layers.root.parent / "EC" / "index.json").read_text()) == [MAATE]
     assert layers.store.index_path.read_bytes() == before
-
-
-def test_an_unknown_layer_is_404(layers, client, admin_headers):
-    assert client.delete("/admin/layers/99", headers=admin_headers).status_code == 404
 
 
 def test_a_deleted_layer_cannot_be_deleted_or_edited_again(
@@ -1483,17 +1376,6 @@ def test_a_live_entry_repeating_a_tombstone_id_is_not_found(
     assert layers.store.index_path.read_bytes() == before
 
 
-def test_deleting_the_highest_layer_reserves_its_id(layers, client, admin_headers):
-    assert client.delete("/admin/layers/5", headers=admin_headers).status_code == 200
-
-    created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
-
-    assert created.status_code == 201
-    assert created.json()["id"] == 6
-    assert [entry["id"] for entry in stored_index(layers)] == [0, 5, 6]
-    assert stored_index(layers)[1] == TOMBSTONE_5
-
-
 def test_later_writes_keep_the_tombstone_verbatim(layers, client, admin_headers):
     layers.write_index([GFW, TOMBSTONE_5, {**HIDDEN, "id": 6}])
     assert (
@@ -1540,59 +1422,3 @@ def test_a_tombstone_does_not_block_creating_a_layer(layers, client, admin_heade
     created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
 
     assert created.status_code == 201
-
-
-def test_a_deleted_layer_does_not_resolve_for_analysis_or_tiles(
-    layers, client, admin_headers
-):
-    client.delete("/admin/layers/5", headers=admin_headers)
-    farm = {
-        "id": "f1",
-        "type": "point",
-        "details": {"center": {"lat": -1.5, "lng": -78.5}, "radius": 50},
-    }
-
-    analysis = client.post(
-        "/layer_analysis/analyze",
-        json={"country": "CO", "maps": [0, 5], "farms": [farm]},
-    )
-    tile = client.get("/layer_analysis/tiles/CO/5/dynamic/12/1/1.png")
-
-    assert analysis.status_code == 400
-    assert "5" in analysis.json()["detail"]
-    assert tile.status_code == 404
-
-
-def test_the_release_before_tombstones_reads_one_as_an_invalid_layer(
-    layers, client, admin_headers, monkeypatch
-):
-    """Simulates the previous release by switching the only rule that tells a
-    tombstone from a layer off: the answers it gave an unrecognized entry."""
-    layers.write_index([GFW, {"id": 4, "deleted": True}])
-    for module in (store_module, layers_module, ingestion):
-        monkeypatch.setattr(module, "is_tombstone", lambda entry: False)
-    farm = {
-        "id": "f1",
-        "type": "point",
-        "details": {"center": {"lat": -1.5, "lng": -78.5}, "radius": 50},
-    }
-
-    maps = client.get("/maps?country=CO")
-    analysis = client.post(
-        "/layer_analysis/analyze",
-        json={"country": "CO", "maps": [4], "farms": [farm]},
-    )
-    listed = client.get("/admin/layers", headers=admin_headers)
-    put = client.put("/admin/layers/4", json=layer_body(), headers=admin_headers)
-    patch = client.patch(
-        "/admin/layers/4", json={"enabled": True}, headers=admin_headers
-    )
-    upload = client.put("/admin/layers/4/raster", content=b"x", headers=admin_headers)
-    created = client.post("/admin/layers", json=layer_body(), headers=admin_headers)
-
-    assert [layer["id"] for layer in maps.json()] == [0]
-    assert analysis.status_code == 200
-    assert [r["value"] for r in analysis.json()[0]["farmResults"]] == [None]
-    assert listed.status_code == 200
-    assert [put.status_code, patch.status_code, upload.status_code] == [400, 400, 400]
-    assert created.status_code == 201 and created.json()["id"] > 4

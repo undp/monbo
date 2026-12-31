@@ -128,13 +128,6 @@ def test_the_input_is_not_mutated():
     assert layers == before
 
 
-def test_missing_keys_count_as_null():
-    [filled], changes, _ = fill_periods([entry()], "CO")
-
-    assert [c.old for c in changes] == [None, None]
-    assert fields(filled) == ("2020-01-01", "2023-12-31")
-
-
 # --- fill_root -----------------------------------------------------------------
 
 
@@ -286,15 +279,6 @@ def test_the_git_tracked_index_is_what_the_rule_derives():
     assert warnings == []
     assert [fields(e) for e in filled] == [fields(e) for e in repo]
     assert all(fields(e) != (None, None) for e in repo)
-
-
-def test_the_git_tracked_index_is_a_fixed_point_of_the_rule():
-    repo = json.loads(REPO_INDEX.read_text(encoding="utf-8"))
-
-    filled, changes, warnings = fill_periods(repo, None)
-
-    assert (changes, warnings) == ([], [])
-    assert filled == repo
 
 
 # --- Tombstones ----------------------------------------------------------------

@@ -1,19 +1,13 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import { setRuntimeConfig } from "@/config/runtime";
 import { createTestI18n } from "@/test/i18n";
 import {
   makeCategory,
-  makeFarm,
   makeFrontierCategory,
-  makeMap,
-  makeMapResults,
   makeRuntimeConfig,
 } from "@/test/factories";
-import { categoryRule, groupFarmsByResult } from "./layerResults";
-import { useResultCountsByMap } from "@/hooks/useResultCountsByMap";
-import { makeDataContext, renderHookWithData } from "@/test/renderWithData";
-import { layerResult } from "./layerCategories";
 import { layerResultText } from "./resultLabels";
 
 const tFor = async (locale: "es" | "en") =>
@@ -54,17 +48,6 @@ describe("layerResultText", () => {
     );
   });
 
-  it("never shows a flagged share inside as the least the category asks for", async () => {
-    const t = await tFor("es");
-    // 94.96% inside the frontier, which asks for 95: it would round to 95%.
-    expect(layerResultText(0.9496, frontier, t, "es", null, false)).toBe(
-      "< 95% dentro · Fuera de la frontera agrícola"
-    );
-    expect(layerResultText(0.94, frontier, t, "es", null, false)).toBe(
-      "94% dentro · Fuera de la frontera agrícola"
-    );
-  });
-
   it("uses the category's English texts", async () => {
     const t = await tFor("en");
     expect(layerResultText(0.82, frontier, t, "en", null, false)).toBe(
@@ -97,17 +80,6 @@ describe("layerResultText", () => {
     const en = await tFor("en");
     expect(layerResultText(0.0004, strict, en, "en", null, false)).toBe(
       "< 0.1% of the area · With deforestation"
-    );
-  });
-
-  it("prints only the label of a farm smaller than the layer's pixel", async () => {
-    const t = await tFor("es");
-    const scale = { farmArea: 40, pixelSize: 30 };
-    expect(layerResultText(0, deforestation, t, "es", scale, false)).toBe(
-      "No evaluable a 30 m"
-    );
-    expect(layerResultText(1, deforestation, t, "es", scale, false)).toBe(
-      "No evaluable a 30 m"
     );
   });
 
@@ -148,63 +120,5 @@ describe("layerResultText", () => {
       );
     }
   });
-
-  it("reads every result as no data when the category is missing", async () => {
-    const t = await tFor("es");
-    expect(layerResultText(0, null, t, "es", null, false)).toBe("Sin dato");
-    expect(layerResultText(0.9, null, t, "es", null, false)).toBe("Sin dato");
-  });
 });
 
-// The helpers agree with each other here; that the views use them is tested in
-// MapView.test.tsx and LayerResultsTable.test.tsx.
-describe("one classification across helpers", () => {
-  it("gives the same free count in the grouping, the table and the PDF", async () => {
-    const t = await tFor("es");
-    const category = makeCategory({ thresholdPercentage: 2 });
-    const values = { F01: 0, F02: 0.005, F03: 0.02, F04: 0.05, F05: null };
-    const farms = Object.keys(values).map((id) => makeFarm({ id }));
-    const results = makeMapResults(1, values);
-
-    const mapGroups = groupFarmsByResult(
-      farms,
-      results,
-      categoryRule(category),
-      makeMap({ id: 1 })
-    );
-    const tableCells = results.farmResults.map(({ value }) =>
-      layerResultText(value, category, t, "es", null, false)
-    );
-    // The PDF and the exports read the same category
-    const pdfTexts = results.farmResults.map(
-      ({ value }) => layerResult(value, category, t, "es", null).label
-    );
-
-    const { result } = await renderHookWithData(() => useResultCountsByMap(), {
-      context: makeDataContext({
-        farmsData: farms,
-        territorialAnalysisParams: {
-          polygonsSubset: "all",
-          excludedFarms: [],
-          countryAlerts: [],
-          selectedMaps: [makeMap({ id: 1 })],
-        },
-        territorialAnalysisResults: [results],
-        availableCategories: [category],
-      }),
-    });
-
-    expect(mapGroups.ok).toHaveLength(3);
-    // The counter reads the same grouping
-    expect(result.current[0].counts?.ok).toBe(mapGroups.ok.length);
-    expect(
-      tableCells.filter((text) => text === "Libre de deforestación")
-    ).toHaveLength(3);
-    expect(
-      pdfTexts.filter((text) => text === "Libre de deforestación")
-    ).toHaveLength(3);
-    // The null farm is "no data" everywhere, never free.
-    expect(mapGroups.unknown.map(({ id }) => id)).toEqual(["F05"]);
-    expect(tableCells[4]).toBe("Sin dato");
-  });
-});

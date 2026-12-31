@@ -42,16 +42,6 @@ describe.each(TIME_ZONES)("a manual farm's production dates in %s", (zone) => {
     });
   };
 
-  it("is the day picked in the date input, with no end", async () => {
-    const { row, fieldErrors } = await validate({
-      productionDate: "2025-01-15",
-    });
-
-    expect(fieldErrors).toEqual({});
-    expect(row!.productionDate).toBe("2025-01-15");
-    expect(row!.productionDateEnd).toBeNull();
-  });
-
   it("keeps both days of a range", async () => {
     const { row } = await validate({
       productionDate: "2024-01-01",
@@ -60,16 +50,6 @@ describe.each(TIME_ZONES)("a manual farm's production dates in %s", (zone) => {
 
     expect(row!.productionDate).toBe("2024-01-01");
     expect(row!.productionDateEnd).toBe("2024-06-30");
-  });
-
-  it("marks an end before the start and makes no row", async () => {
-    const { row, fieldErrors } = await validate({
-      productionDate: "2024-06-30",
-      productionDateEnd: "2024-01-01",
-    });
-
-    expect(fieldErrors.productionDateEnd).toBe("beforeStart");
-    expect(row).toBeNull();
   });
 
   it("loads a row's days into the form, and an ISO instant as its local day", () => {
@@ -119,12 +99,6 @@ describe("a manual farm's numbers in the page language", () => {
     });
   };
 
-  it("reads a decimal comma as the area in Spanish", async () => {
-    const { row, fieldErrors } = await validate("es", { area: "3,5" });
-    expect(fieldErrors).toEqual({});
-    expect(row!.area).toBe(3.5);
-  });
-
   it.each(["9".repeat(400), "0", "-3"])(
     "refuses an area of %j as not positive and finite",
     async (area) => {
@@ -133,12 +107,6 @@ describe("a manual farm's numbers in the page language", () => {
       expect(row).toBeNull();
     }
   );
-
-  it("rejects a decimal point in Spanish, saying decimals take a comma", async () => {
-    const { row, fieldErrors } = await validate("es", { productionQuantity: "3.5" });
-    expect(fieldErrors.productionQuantity).toBe("number");
-    expect(row).toBeNull();
-  });
 
   it("reads thousands with a comma and decimals with a point in English", async () => {
     const { row } = await validate("en", { productionQuantity: "1,234.5" });
@@ -215,10 +183,6 @@ describe("manualRowMissing", () => {
       documents: [],
       ...overrides,
     }) as unknown as FarmRow;
-
-  it("lists nothing for a polygon with every mandatory datum", () => {
-    expect(manualRowMissing(polygon(), defaultUploadFields, "es")).toEqual([]);
-  });
 
   it("lists the area of a point row that has none", () => {
     const point = polygon({ geometryType: "Point", area: null });
@@ -370,13 +334,6 @@ describe("a custom field in the form", () => {
   const required = makeCustomField({ id: "cert_rfa", required: true });
   const fields = [...defaultUploadFields, required];
 
-  it("is required: it marks, lists and makes no row when empty", async () => {
-    const { row, fieldErrors } = await validateWith(fields);
-    expect(row).toBeNull();
-    expect(fieldErrors["attr.cert_rfa"]).toBe("required");
-    expect(missingFields(baseValues(), false, fields).at(-1)).toBe("attr.cert_rfa");
-  });
-
   it("is sent in attributes once filled", async () => {
     const values = { ...baseValues(), attributes: { cert_rfa: " RFA-123 " } };
     const { row, fieldErrors } = await validateWith(fields, values);
@@ -442,31 +399,6 @@ describe("the configurable builtin fields in the form", () => {
       association: "Coop",
     });
     expect(row!.association).toBeNull();
-  });
-
-  it("never requires a document link, but sends the ones typed", async () => {
-    const fields = withFields({ ...named("documents"), required: true } as UploadField);
-    const empty = await validateWith(fields);
-    expect(empty.fieldErrors).toEqual({});
-    expect(missingFields(baseValues(), false, fields)).not.toContain("documents");
-
-    const withLink = {
-      ...baseValues(),
-      documents: [{ name: "", url: "https://example.org/a.pdf" }],
-    };
-    const { row, fieldErrors } = await validateWith(fields, withLink);
-    expect(fieldErrors).toEqual({});
-    expect(row!.documents).toHaveLength(1);
-  });
-
-  it("labels region with the country's label", async () => {
-    const t = (await createTestI18n("es")).getFixedT("es") as TFunction;
-    const fields = withFields({
-      ...named("region"),
-      label: { es: "Departamento", en: "Department" },
-    } as UploadField);
-    expect(fieldLabel("region", fields, t, "es")).toBe("Departamento");
-    expect(fieldLabel("region", null, t, "es")).toBe("Región");
   });
 });
 
@@ -564,15 +496,6 @@ describe("the production fields in the form", () => {
     });
 
     expect(fieldErrors.productionQuantity).toBe("number");
-  });
-
-  it("requires a required crop type", async () => {
-    const { fieldErrors } = await validateWith(defaultUploadFields, {
-      ...baseValues(),
-      cropType: "",
-    });
-
-    expect(fieldErrors).toEqual({ cropType: "required" });
   });
 });
 

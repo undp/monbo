@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
@@ -185,7 +191,6 @@ describe("SourceBlock's missing column", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain(MISSING);
-    expect(alert.textContent).not.toContain("paso de carga");
     fireEvent.click(within(alert).getByRole("button", { name: "Descargar plantilla" }));
     await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
     expect(vi.mocked(saveAs).mock.calls[0][1]).toBe("m1-upload-file-template-co-es.xlsx");

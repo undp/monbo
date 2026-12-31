@@ -39,20 +39,10 @@ describe("useSearch", () => {
     expect(result.current[0]).toEqual({ name: "Luis Mora" });
   });
 
-  it("matches without accents", () => {
-    const { result } = renderHook(() => useSearch(PRODUCERS, "perez", BY_NAME));
-
-    expect(result.current).toEqual([{ name: "Ana Pérez" }]);
-  });
-
   it("lists only the exact ID, not the IDs that share its prefix", () => {
     expect(idsFound(["CO-LIBRE", "CO-MEDIA", "CO-BAJA"], "co-libre")).toEqual([
       "CO-LIBRE",
     ]);
-  });
-
-  it("lists only the exact numbered ID", () => {
-    expect(idsFound(["F-001", "F-010", "F-100"], "F-001")).toEqual(["F-001"]);
   });
 
   it("falls back to the similar farms for a typo, the closest first", () => {

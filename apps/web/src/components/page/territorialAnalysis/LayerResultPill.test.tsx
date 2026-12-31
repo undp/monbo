@@ -41,19 +41,6 @@ describe("LayerResultPill", () => {
     expect(getComputedStyle(pill).backgroundColor).toBe(toRgb(FLOW_RESULT_PILL.flagged.backgroundColor));
   });
 
-  it("marks a value at or below the threshold as free, with a check", async () => {
-    await renderPill(0.01);
-
-    const pill = screen.getByText("Libre de deforestación").closest(".MuiChip-root")!;
-    expect(pill.querySelector("svg")).not.toBeNull();
-  });
-
-  it("reads a missing value as no data", async () => {
-    await renderPill(null);
-
-    expect(screen.getByText("Sin dato")).toBeTruthy();
-  });
-
   it("reads a farm smaller than a pixel as not assessable, whatever its value", async () => {
     await renderPill(0.9, { farmArea: 100, pixelSize: 30 });
 

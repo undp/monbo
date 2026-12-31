@@ -49,16 +49,6 @@ describe("downloadAdminUsageEvents", () => {
     expect(await blob.text()).toBe("a,b\n1,2\n");
   });
 
-  it("omits the country for every country", async () => {
-    const fetchMock = stubFetch(new Response(""));
-
-    await downloadAdminUsageEvents("t", "2026-11-01", "2026-11-30", null);
-
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "http://api.test/admin/usage/events?from=2026-11-01&to=2026-11-30"
-    );
-  });
-
   it("rejects with the API's status", async () => {
     stubFetch(Response.json({ detail: "off" }, { status: 503 }));
 

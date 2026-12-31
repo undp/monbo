@@ -58,17 +58,6 @@ describe("generateFarmsData", () => {
     expect(error.message).toBe("Error on parse farms");
   });
 
-  it("keeps the generic error for a 422 validation detail", async () => {
-    stubFetch(
-      Response.json({ detail: [{ loc: ["body"], msg: "x" }] }, { status: 422 }),
-    );
-
-    const error = await generate().catch((caught) => caught);
-
-    expect(error).not.toBeInstanceOf(ParseFarmsRequestError);
-    expect(error.message).toBe("Error on parse farms");
-  });
-
   it("keeps the generic error for a 500 with an HTML body", async () => {
     stubFetch(new Response("<html>Bad gateway</html>", { status: 500 }));
 

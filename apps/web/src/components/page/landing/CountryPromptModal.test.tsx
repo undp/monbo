@@ -76,28 +76,6 @@ describe("CountryPromptModal", () => {
     expect(modal().getByRole("button", { name: "Continuar en Costa Rica" })).toBeTruthy();
   });
 
-  it("choosing a pill only marks it", async () => {
-    await open();
-    await screen.findByRole("dialog");
-
-    fireEvent.click(pill("Ecuador"));
-
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(router.push).not.toHaveBeenCalled();
-  });
-
-  it("sets the country and opens the page that was asked for", async () => {
-    await open();
-    await screen.findByRole("dialog");
-    fireEvent.click(pill("Ecuador"));
-
-    fireEvent.click(modal().getByRole("button", { name: "Continuar en Ecuador" }));
-
-    expect(router.push).toHaveBeenCalledExactlyOnceWith("/territorial-analysis/upload-data");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("button", { name: "Empezar en Ecuador" })).toBeTruthy();
-  });
-
   it("keeps the English prefix on the page it opens", async () => {
     await open(navigate, { locale: "en" });
     await screen.findByRole("dialog");

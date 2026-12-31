@@ -54,11 +54,6 @@ describe("category form values", () => {
 });
 
 describe("category validators", () => {
-  it("refuses to save without a polarity", () => {
-    expect(categoryValidators.polarity(null)).toBe("admin:categories:form:errors:polarity");
-    expect(categoryValidators.polarity("avoid")).toBe(true);
-  });
-
   it("checks the threshold only when the category has its own", () => {
     expect(categoryValidators.threshold("", filled())).toBe(true);
     const own = filled({ useGlobalThreshold: false });

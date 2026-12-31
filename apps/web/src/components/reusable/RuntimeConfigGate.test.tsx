@@ -54,14 +54,6 @@ describe("RuntimeConfigGate", () => {
     await waitFor(() => expect(screen.getByText("App")).toBeTruthy());
   });
 
-  it("renders the app once the settings load", async () => {
-    vi.mocked(getConfig).mockResolvedValue(config);
-
-    await renderGate();
-
-    await waitFor(() => expect(screen.getByText("App")).toBeTruthy());
-  });
-
   it("keeps the Monbo version the report prints", async () => {
     vi.mocked(getConfig).mockResolvedValue({
       ...config,

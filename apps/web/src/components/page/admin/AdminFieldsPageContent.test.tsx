@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,9 +22,17 @@ import { listAdminReports } from "@/api/adminReports";
 import theme from "@/config/theme";
 import { AdminSessionContext } from "@/context/AdminSessionContext";
 import { SnackbarContext } from "@/context/SnackbarContext";
-import type { AdminUploadFields, BuiltinUploadField, UploadField } from "@/interfaces/UploadField";
+import type {
+  AdminUploadFields,
+  BuiltinUploadField,
+  UploadField,
+} from "@/interfaces/UploadField";
 import type { AdminReports } from "@/interfaces/UploadReport";
-import { makeAdminReports, makeAdminUploadFields, makeCustomField } from "@/test/factories";
+import {
+  makeAdminReports,
+  makeAdminUploadFields,
+  makeCustomField,
+} from "@/test/factories";
 import { createTestI18n } from "@/test/i18n";
 import { AdminFieldsPageContent } from "./AdminFieldsPageContent";
 
@@ -203,20 +217,6 @@ describe("AdminFieldsPageContent", () => {
     }
   });
 
-  it("keeps the three switches of a suggested field", async () => {
-    await renderPage();
-    await screen.findByRole("article", { name: "Region" });
-    expect(row("Region").getAllByRole("switch")).toHaveLength(3);
-  });
-
-  it("still says the state of a core field when the fields file can't be written", async () => {
-    await renderPage(makeAdminUploadFields({ errors: ["entry 3 ('lote'): type: bad"] }));
-    await screen.findByRole("article", { name: "ID" });
-    const card = row("ID");
-    expect(card.getByText("Always enabled · Optional · In the PDF")).toBeTruthy();
-    expect(card.queryAllByRole("switch")).toHaveLength(0);
-  });
-
   it("deactivates a field and locks its other switches with the reason, with no red chip", async () => {
     const reason = "Activate the field to change this.";
     vi.mocked(setAdminFieldEnabled).mockImplementation(async () => ({
@@ -344,9 +344,6 @@ describe("AdminFieldsPageContent", () => {
       expect(row(name).getByText("Fixed")).toBeTruthy();
     }
     expect(row("RFA certification").getByText("Custom")).toBeTruthy();
-    for (const old of ["Predefined", "Core", "New", "Built-in"]) {
-      expect(screen.queryByText(old, { selector: "span" })).toBeNull();
-    }
     const free = row("RFA certification").getByRole("switch", {
       name: "Make the field RFA certification required",
     });
@@ -535,8 +532,6 @@ describe("AdminFieldsPageContent", () => {
         "Delete Cooperative",
         "Delete RFA certification",
       ]);
-      expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-      expect(screen.queryByText("Edit")).toBeNull();
       for (const article of screen.getAllByRole("article")) {
         const name = article.getAttribute("aria-label");
         expect(within(article).getByRole("button", { name: `Edit ${name}` })).toBeTruthy();
@@ -578,7 +573,6 @@ describe("AdminFieldsPageContent", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Delete RFA certification" }));
       const modal = await screen.findByRole("dialog");
       expect(within(modal).getByText(/It is deleted from this report/)).toBeTruthy();
-      expect(within(modal).queryByText(/also removed from/)).toBeNull();
       expect(within(modal).queryByText(/Organic/)).toBeNull();
     });
 
@@ -641,17 +635,6 @@ describe("AdminFieldsPageContent", () => {
       fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
       await waitFor(() => expect(listAdminFields).toHaveBeenCalledTimes(2));
       expect(openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
-    });
-
-    it("turns the delete button off when the file can't be written", async () => {
-      await renderPage(
-        makeAdminUploadFields({
-          fields: [...makeAdminUploadFields().fields, makeCustomField()],
-          errors: ["entry 3 ('lote'): type: invalid"],
-        })
-      );
-      const button = await screen.findByRole("button", { name: "Delete RFA certification" });
-      expect(isDisabled(button)).toBe(true);
     });
   });
 

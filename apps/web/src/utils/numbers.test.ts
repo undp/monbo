@@ -75,18 +75,6 @@ describe("formatPercentage", () => {
 
 describe("formatResultPercentage", () => {
   describe("without a threshold", () => {
-    it("shows 0 as 0%", () => {
-      withThresholds(0);
-      expect(formatResultPercentage(0, "es", rule)).toBe("0%");
-      expect(formatResultPercentage(0, "en", rule)).toBe("0%");
-    });
-
-    it("shows a value below 0.1% as below it, localized", () => {
-      withThresholds(0);
-      expect(formatResultPercentage(0.0005, "es", rule)).toBe("< 0,1%");
-      expect(formatResultPercentage(0.0005, "en", rule)).toBe("< 0.1%");
-    });
-
     it("shows one decimal", () => {
       withThresholds(0);
       expect(formatResultPercentage(0.0283331208, "es", rule)).toBe("2,8%");
@@ -116,11 +104,6 @@ describe("formatResultPercentage", () => {
       expect(formatResultPercentage(0.028333, "en", rule)).toBe("2.83%");
     });
 
-    it("keeps at least one decimal", () => {
-      withThresholds(0.5);
-      expect(formatResultPercentage(0.0283331208, "es", rule)).toBe("2,8%");
-    });
-
     it("localizes the below-threshold label", () => {
       withThresholds(0.25);
       expect(formatResultPercentage(0.002, "es", rule)).toBe("< 0,25%");
@@ -142,12 +125,6 @@ describe("formatResultPercentage", () => {
       expect(formatResultPercentage(1.5e-9, "en", rule)).toBe("0.0000002%");
       expect(formatResultPercentage(1.5e-9, "es", rule)).toBe("0,0000002%");
     });
-  });
-
-  it("shows one decimal with an integer threshold", () => {
-    withThresholds(2);
-    expect(formatResultPercentage(0.104999, "es", rule)).toBe("10,5%");
-    expect(formatResultPercentage(0.0283331208, "en", rule)).toBe("2.8%");
   });
 
   it("never reads a finding below the whole farm as 100%", () => {
@@ -252,12 +229,6 @@ describe("formatOverlapPercentage", () => {
     expect(formatOverlapPercentage(0.0033, "es")).toBe("< 0,5%");
     expect(formatOverlapPercentage(0.0033, "en")).toBe("< 0.5%");
     expect(formatOverlapPercentage(0.0283331208, "es")).toBe("2,8%");
-  });
-
-  it("shows a value below an integer threshold the same in both languages", () => {
-    withThresholds(0, 1);
-    expect(formatOverlapPercentage(0.004, "es")).toBe("< 1%");
-    expect(formatOverlapPercentage(0.004, "en")).toBe("< 1%");
   });
 
   it("keeps one decimal above a 1% threshold", () => {

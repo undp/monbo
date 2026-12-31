@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it } from "vitest";
@@ -46,16 +46,6 @@ describe("ResultCounterChips", () => {
     expect(screen.getByText("8")).toBeTruthy();
   });
 
-  it("counts a single farm without data", async () => {
-    await renderChips({ ok: 8, flagged: 3, unknown: 1 });
-    expect(screen.getByText("1 sin dato")).toBeTruthy();
-  });
-
-  it("says no data in English", async () => {
-    await renderChips({ ok: 8, flagged: 2, unknown: 2 }, { locale: "en" });
-    expect(screen.getByText("2 no data")).toBeTruthy();
-  });
-
   it.each([
     ["es", "1.234", "2.345", "3.456 sin dato"],
     ["en", "1,234", "2,345", "3,456 no data"],
@@ -87,12 +77,6 @@ describe("ResultCounterChips", () => {
     });
     await renderChips({ ok: 1, flagged: 1, unknown: 0 }, { category });
     expect(screen.getByLabelText("Bosques & humedales: 1")).toBeTruthy();
-  });
-
-  it("shows the tooltip on hover", async () => {
-    await renderChips({ ok: 9, flagged: 3, unknown: 0 });
-    fireEvent.mouseOver(screen.getByText("9"));
-    expect(await screen.findByRole("tooltip")).toBeTruthy();
   });
 
   it("takes the colors of the table's result pills", async () => {

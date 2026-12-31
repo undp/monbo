@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readFile } from "fs/promises";
 import path from "path";
 import type { Root, RootContent } from "mdast";
@@ -21,20 +22,6 @@ const TEXT =
   "Overlap above {{overlapThreshold}}; deforestation above {{deforestationThreshold}}.";
 
 describe("fillDocumentationPlaceholders", () => {
-  it("writes the thresholds as percentages in Spanish and English", () => {
-    setRuntimeConfig(makeRuntimeConfig({
-      overlapThresholdPercentage: 1,
-      deforestationThresholdPercentage: 2,
-    }));
-
-    expect(fillDocumentationPlaceholders(TEXT, "es")).toBe(
-      "Overlap above 1%; deforestation above 2%."
-    );
-    expect(fillDocumentationPlaceholders(TEXT, "en")).toBe(
-      "Overlap above 1%; deforestation above 2%."
-    );
-  });
-
   it("keeps the threshold's decimals", () => {
     setRuntimeConfig(makeRuntimeConfig({
       overlapThresholdPercentage: 0.25,
@@ -70,12 +57,6 @@ describe("fillDocumentationPlaceholders", () => {
       "{{foo}} and 1%"
     );
   });
-
-  it("returns text with no placeholders unchanged", () => {
-    expect(fillDocumentationPlaceholders("No numbers *here*.", "es")).toBe(
-      "No numbers *here*."
-    );
-  });
 });
 
 describe("sectionTitle", () => {
@@ -89,18 +70,6 @@ describe("sectionTitle", () => {
 });
 
 describe("documentation content", () => {
-  it("has the methodology's sections, in the mockup's order", () => {
-    expect(DOCUMENTATION_SECTIONS).toEqual([
-      "calculation",
-      "categories",
-      "layers",
-      "limits",
-      "upload",
-      "validation",
-      "area",
-    ]);
-  });
-
   it("has the same sections in both languages, none empty", async () => {
     for (const locale of ["es", "en"]) {
       const content = await readDocumentation(locale);

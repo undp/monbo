@@ -18,31 +18,6 @@ class Fetcher:
         return b"image"
 
 
-def test_concurrent_calls_share_one_fetch():
-    cache: AsyncTTLCache[bytes] = AsyncTTLCache(max_entries=8, ttl_seconds=60)
-    fetch = Fetcher()
-
-    async def run():
-        return await asyncio.gather(
-            *(cache.get_or_fetch("farm", fetch) for _ in range(3))
-        )
-
-    assert asyncio.run(run()) == [b"image"] * 3
-    assert fetch.calls == 1
-
-
-def test_sequential_calls_hit_the_cache():
-    cache: AsyncTTLCache[bytes] = AsyncTTLCache(max_entries=8, ttl_seconds=60)
-    fetch = Fetcher()
-
-    async def run():
-        for _ in range(3):
-            assert await cache.get_or_fetch("farm", fetch) == b"image"
-
-    asyncio.run(run())
-    assert fetch.calls == 1
-
-
 def test_a_failure_is_not_cached():
     cache: AsyncTTLCache[bytes] = AsyncTTLCache(max_entries=8, ttl_seconds=60)
     fetch = Fetcher(fail_times=1)

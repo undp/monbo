@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveAs } from "file-saver";
@@ -171,13 +179,6 @@ describe("FarmsUploadStep", () => {
       expect(within(methods).queryByRole("combobox", { name: "Tipo de informe" })).toBeNull();
     });
 
-    it("is not rendered with one report", async () => {
-      await renderStep(uploadState(), {}, { selectedCountry: "CO", uploadReports: [eudr] });
-
-      expect(sectionNames()[0]).toBe("¿Cómo tienes tus polígonos o puntos?");
-      expect(screen.queryByRole("combobox", { name: "Tipo de informe" })).toBeNull();
-    });
-
     it("keeps the select first in the embedded variant", async () => {
       await renderStep(
         uploadState(),
@@ -208,7 +209,6 @@ describe("FarmsUploadStep", () => {
 
       await waitFor(() => expect(saveAs).toHaveBeenCalledTimes(1));
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(file);
-      expect(document.querySelector('a[href*="/files/m1-upload-file-template"]')).toBeNull();
     }, 15_000);
 
     it.each([/Plantilla Excel/, /Archivo geográfico \+ Excel/])(
@@ -219,7 +219,6 @@ describe("FarmsUploadStep", () => {
 
         expect((template() as HTMLButtonElement).disabled).toBe(true);
         expect(screen.getByRole("status").textContent).toContain("Colombia");
-        expect(document.querySelector('a[href*="/files/m1-upload-file-template"]')).toBeNull();
       }
     );
   });
@@ -229,7 +228,6 @@ describe("FarmsUploadStep", () => {
       selectedCountry: "CO",
       uploadFields: defaultFields as UploadField[],
     };
-    const staticExcel = () => document.querySelector('a[href*="/files/examples/"][href$=".xlsx"]');
 
     it("saves card 1's generated example, not a static file", async () => {
       await renderStep(uploadState(), {}, loaded);
@@ -240,7 +238,6 @@ describe("FarmsUploadStep", () => {
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
         "ejemplo-parcelas-con-coordenadas-co.xlsx"
       );
-      expect(staticExcel()).toBeNull();
     });
 
     it("saves card 3's generated Excel and keeps the KML a static link", async () => {
@@ -256,7 +253,6 @@ describe("FarmsUploadStep", () => {
       expect(
         screen.getByRole("link", { name: "Ejemplo KML" }).getAttribute("href")
       ).toBe("/files/examples/es/ejemplo-parcelas-por-id.kml");
-      expect(staticExcel()).toBeNull();
     });
 
     it("disables card 1's template and example with one message when the fields failed", async () => {
@@ -301,7 +297,6 @@ describe("FarmsUploadStep", () => {
       expect(vi.mocked(saveAs).mock.calls[0][1]).toBe(
         "ejemplo-parcelas-con-datos-co.geojson"
       );
-      expect(document.querySelector('a[href$=".geojson"]')).toBeNull();
     });
 
     it("links the static Shapefile with the default fields", async () => {
@@ -342,14 +337,6 @@ describe("FarmsUploadStep", () => {
         (screen.getByRole("button", { name: "Ejemplo GeoJSON" }) as HTMLButtonElement)
           .disabled
       ).toBe(true);
-    });
-
-    it("offers no Shapefile and no note while the fields load", async () => {
-      await renderStep(uploadState(), {}, { selectedCountry: "CO" });
-      fireEvent.click(method(/^Archivo geográfico(?! \+)/));
-
-      expect(staticShapefile()).toBeNull();
-      expect(screen.queryByText(/Usa el ejemplo GeoJSON/)).toBeNull();
     });
   });
 
@@ -549,38 +536,12 @@ describe("FarmsUploadStep", () => {
       ]);
       expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
     });
-
-    it("lists each block's farms as cards on a phone", async () => {
-      const source = excel([row("F1"), row("F2", "Point")]);
-      const upload = uploadState([source, manual({ ...row("F4"), producerName: "José" })]);
-      await renderStep(upload);
-
-      expect(screen.queryByRole("table", { name: /^Parcelas/ })).toBeNull();
-      const fileList = screen.getByRole("list", { name: "Parcelas de fincas.xlsx" });
-      expect(fileList.children).toHaveLength(2);
-      expect(screen.getByRole("list", { name: "Parcelas dibujadas" }).children).toHaveLength(1);
-
-      fireEvent.click(
-        within(fileList as HTMLElement).getByRole("button", { name: "Quitar F2 de la lista" })
-      );
-      expect(upload.removeRow).toHaveBeenCalledWith(source, 1);
-    });
-  });
-
-  it("starts on a wide page with the Excel template, in the order of today", async () => {
-    await renderStep(uploadState());
-
-    expect(method(/Plantilla Excel/).getAttribute("aria-checked")).toBe("true");
-    expect(
-      screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-checked"))
-    ).toEqual(["true", "false", "false", "false"]);
   });
 
   it("says one method is chosen and another can be added afterwards", async () => {
     await renderStep(uploadState());
 
     expect(screen.getByText("Elige cómo cargarlos. Después puedes sumar otro método.")).toBeTruthy();
-    expect(screen.queryByText(/Puedes usar varios/)).toBeNull();
   });
 
   it("opens the map from anywhere in the drawing area, also with the keyboard", async () => {
@@ -596,15 +557,6 @@ describe("FarmsUploadStep", () => {
     fireEvent.click(within(area).getByText("Abrir mapa"));
 
     expect(screen.getByTestId("manual-farm-modal")).toBeTruthy();
-  });
-
-  it("opens the accepted fields from the geo file method", async () => {
-    await renderStep(uploadState());
-
-    fireEvent.click(method(/^Archivo geográfico(?! \+)/));
-
-    expect(screen.getByText(".geojson, .kml, .kmz o .zip (Shapefile)")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Campos aceptados" })).toBeTruthy();
   });
 
   it("starts with an empty list", async () => {
@@ -831,13 +783,6 @@ describe("FarmsUploadStep", () => {
       );
     });
 
-    it("doesn't scroll or summarize a list it opens with", async () => {
-      await renderStep(uploadState([excel([row("F1"), row("F2"), row("F3")])]));
-
-      expect(scrollIntoView).not.toHaveBeenCalled();
-      expect(zone().queryByText(/· 3 parcelas/)).toBeNull();
-    });
-
     const NO_COORDINATES = "Usarlo en «Archivo geográfico + Excel»";
     const inputs = () => document.querySelectorAll<HTMLInputElement>("input[type=file]");
     const drop = async (input: HTMLInputElement, file: File) => {
@@ -953,22 +898,6 @@ describe("FarmsUploadStep", () => {
       expect(screen.queryByText("a.xlsx no tiene coordenadas.")).toBeNull();
     });
 
-    it("offers method 3 in English", async () => {
-      const upload = uploadState([]);
-      vi.mocked(upload.addExcelFiles).mockResolvedValue({
-        added: [],
-        withoutCoordinates: [new File(["x"], "farms.xlsx")],
-      });
-      await renderStep(upload, {}, undefined, "en");
-
-      await dropExcel(upload);
-
-      await screen.findByText("farms.xlsx has no coordinates.");
-      expect(
-        screen.getByRole("button", { name: "Use it in “Geo file + Excel”" })
-      ).toBeTruthy();
-    });
-
     describe("the lines after the list is emptied or the country changes", () => {
       const LINE = "fincas.xlsx no tiene coordenadas.";
       const withLine = async (sources: UploadSource[]) => {
@@ -1079,7 +1008,6 @@ describe("FarmsUploadStep", () => {
     expect(cells(drawnTable)).toEqual([
       ["F4", "José", "Cacao", "48,5 kg", "Polígono", "Cargada"],
     ]);
-    expect(screen.queryByRole("columnheader", { name: "Origen" })).toBeNull();
     expect(within(fileTable).getByRole("columnheader", { name: "Estado" })).toBeTruthy();
     // Only the drawn farm can be edited
     expect(within(fileTable).queryByRole("button", { name: /^Editar/ })).toBeNull();

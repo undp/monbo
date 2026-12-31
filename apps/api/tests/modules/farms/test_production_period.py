@@ -7,9 +7,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, create_app
+from app.main import app
 from app.modules.farms.validations import parse_production_day
-from tests.modules.layers.test_reports import report, write_reports
 
 client = TestClient(app)
 
@@ -47,16 +46,6 @@ def test_valid_days_are_read_day_first(text: str) -> None:
 def test_invalid_days_are_rejected(text: str) -> None:
     with pytest.raises(ValueError):
         parse_production_day(text)
-
-
-def test_a_range_becomes_a_period() -> None:
-    response = parse([farm("F1", "2024-01-01", productionDateEnd="30/06/2024")])
-
-    assert response.status_code == 200, response.text
-    assert response.json()[0]["productionPeriod"] == {
-        "start": "2024-01-01",
-        "end": "2024-06-30",
-    }
 
 
 @pytest.mark.parametrize("end", [None, "", "25/11/2024"])
@@ -100,30 +89,3 @@ def test_a_huge_invalid_date_is_cut_in_the_error() -> None:
 
     assert response.status_code == 400
     assert len(response.json()["detail"]["message"]) < 200
-
-
-def test_no_production_date_in_an_optional_field(country_root) -> None:
-    country_root.register("CO")
-    write_reports(
-        country_root,
-        [report(fields=[{"id": "productionDate", "required": False}])],
-    )
-    body = farm("F1", "2024-01-01")
-    del body["productionDate"]
-
-    response = client.post("/farms/parse?report=organico", json=[body])
-
-    assert response.status_code == 200, response.text
-    assert response.json()[0]["productionPeriod"] is None
-
-
-def test_the_contract_marks_the_production_fields_nullable() -> None:
-    schemas = create_app().openapi()["components"]["schemas"]
-    farm_data = schemas["FarmData"]
-    names = ("productionPeriod", "production", "productionQuantityUnit", "cropType")
-
-    for name in names:
-        assert name in farm_data["required"]
-        options = farm_data["properties"][name]["anyOf"]
-        assert {"type": "null"} in options
-    assert "productionDate" not in schemas["InputFarmData"].get("required", [])

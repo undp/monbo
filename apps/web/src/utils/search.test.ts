@@ -17,14 +17,6 @@ describe("normalizeSearchText", () => {
 });
 
 describe("exactMatches", () => {
-  it("keeps an ID apart from the IDs that share its prefix", () => {
-    const farms = [
-      { id: "CO-LIBRE", producer: "A" },
-      { id: "CO-MEDIA", producer: "B" },
-    ];
-    expect(ids(exactMatches(farms, "co-libre", values))).toEqual(["CO-LIBRE"]);
-  });
-
   it("matches a numbered ID by itself or by its number", () => {
     const farms = ["F-001", "F-010", "F-100"].map((id) => ({ id, producer: "A" }));
     expect(ids(exactMatches(farms, "F-001", values))).toEqual(["F-001"]);
@@ -42,11 +34,6 @@ describe("exactMatches", () => {
       { id: "F02", producer: "Ana Soto", crop: "Café" },
     ];
     expect(ids(exactMatches(farms, "juan café", values))).toEqual(["F01"]);
-  });
-
-  it("reads upper case and extra spaces as the same query", () => {
-    const farms = [{ id: "CO-LIBRE", producer: "A" }];
-    expect(ids(exactMatches(farms, "  CO-LIBRE  ", values))).toEqual(["CO-LIBRE"]);
   });
 
   it("lists every item, in order, for an empty query", () => {

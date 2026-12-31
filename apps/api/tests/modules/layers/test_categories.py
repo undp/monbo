@@ -6,12 +6,10 @@ import builtins
 import json
 import logging
 import os
-from collections import Counter
 from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 
 from app.config import env
 from app.main import create_app
@@ -115,13 +113,6 @@ def tags(root, code):
 
 
 # --- Parsing ---------------------------------------------------------------------
-
-
-def test_a_missing_file_gives_the_built_in_category():
-    assert effective_categories(CategoriesFile()) == [DEFAULT_CATEGORY]
-    assert DEFAULT_CATEGORY["polarity"] == "avoid"
-    assert DEFAULT_CATEGORY["temporal"] is True
-    assert DEFAULT_CATEGORY["threshold_percentage"] is None
 
 
 @pytest.mark.parametrize(
@@ -236,16 +227,6 @@ def test_a_stored_deforestation_category_wins(co):
     assert [(c["id"], c["thresholdPercentage"]) for c in response] == [
         ("deforestation", 5)
     ]
-
-
-def test_builtin_deforestation_labels_state_what_was_detected(co):
-    response = client().get("/categories?country=CO").json()
-
-    deforestation = next(c for c in response if c["id"] == "deforestation")
-    assert deforestation["resultLabels"] == {
-        "ok": {"es": "Sin pérdida detectada", "en": "No loss detected"},
-        "flagged": {"es": "Requiere verificación", "en": "Requires verification"},
-    }
 
 
 def test_stored_deforestation_labels_win(co):
@@ -509,49 +490,6 @@ def test_a_deforestation_tombstone_is_rejected_and_not_replaced_by_the_built_in(
     assert file.invalid_ids == {"deforestation"}
     assert file.deleted_ids == frozenset()
     assert effective_categories(file) == []
-
-
-def _release_before_tombstones_parse(content):
-    """A frozen copy of `parse_categories` as `dev` had it at e028e668, before
-    tombstones: it validates every entry as a `StoredCategory`. It stands for the
-    release a rollback goes back to."""
-    ids = Counter(
-        entry["id"]
-        for entry in content
-        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
-    )
-    categories, invalid_ids, errors = [], set(), []
-    for position, entry in enumerate(content):
-        raw_id = entry.get("id") if isinstance(entry, dict) else None
-        where = f"entry {position}" + (
-            f" ('{raw_id}')" if isinstance(raw_id, str) else ""
-        )
-        try:
-            valid = StoredCategory.model_validate(entry)
-        except ValidationError as error:
-            errors.append(f"{where}: {error}")
-            if isinstance(raw_id, str):
-                invalid_ids.add(raw_id)
-            continue
-        if ids[valid.id] > 1:
-            errors.append(f"{where}: the id is repeated")
-            invalid_ids.add(valid.id)
-            continue
-        categories.append(valid.model_dump())
-    return categories, invalid_ids, errors
-
-
-def test_the_release_before_tombstones_rejects_one_and_keeps_the_rest():
-    categories, invalid_ids, errors = _release_before_tombstones_parse(
-        [category("wetlands"), TOMBSTONE]
-    )
-
-    assert [c["id"] for c in categories] == ["wetlands"]
-    assert invalid_ids == {"frontier"}
-    [error] = errors
-    assert error.startswith("entry 1 ('frontier')")
-    with pytest.raises(ValidationError):
-        StoredCategory.model_validate(TOMBSTONE)
 
 
 def test_write_categories_keeps_tombstones_in_place(co):

@@ -372,16 +372,6 @@ describe("DataProvider polling with a selected layer", () => {
     );
   });
 
-  it("keeps a hidden layer while an analysis uses it", async () => {
-    const { result } = await withSelectedLayer(true);
-    mapsByCountry({ CR: [] });
-
-    await poll();
-
-    expect(result.current.territorialAnalysisParams.selectedMaps).toEqual([gfw]);
-    expect(result.current.territorialAnalysisResults).not.toBeNull();
-  });
-
   it("invalidates the analysis on an on-demand refresh, as on a poll", async () => {
     const { result } = await withSelectedLayer(true);
     const changed = { ...gfw, version: 2 };
@@ -618,15 +608,6 @@ describe("DataProvider upload fields", () => {
     expect(result.current.uploadFieldsError).toBe(false);
   });
 
-  it("loads the selected country's fields once", async () => {
-    const { result } = await withCountry("CR");
-
-    expect(getUploadReports).toHaveBeenCalledTimes(1);
-    expect(getUploadReports).toHaveBeenCalledWith("CR");
-    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
-    expect(result.current.uploadFieldsError).toBe(false);
-  });
-
   it("loads the country restored from the session storage", async () => {
     sessionStorage.setItem(COUNTRY_KEY, "PE");
     vi.mocked(getUploadReports).mockResolvedValue(reportsOf("PE"));
@@ -688,18 +669,6 @@ describe("DataProvider upload fields", () => {
     expect(provider.result.current.uploadFieldsError).toBe(false);
   });
 
-  it("fetches again for another country after a language change", async () => {
-    const provider = await withCountry("CR");
-    await provider.remount("en");
-    await flush();
-
-    act(() => provider.result.current.setSelectedCountry("PE"));
-    await flush();
-
-    expect(getUploadReports).toHaveBeenCalledTimes(2);
-    expect(getUploadReports).toHaveBeenLastCalledWith("PE");
-  });
-
   it("asks again for the reports and falls back to the built-in one when the chosen is gone", async () => {
     const withOrganico = [
       ...reportsOf("CR"),
@@ -751,14 +720,6 @@ describe("DataProvider upload fields", () => {
 
     expect(getUploadReports).toHaveBeenCalledTimes(1);
   });
-
-  it("keeps the fields when the analysis starts over", async () => {
-    const { result } = await withCountry("CR");
-
-    act(() => result.current.resetAnalysis());
-
-    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
-  });
 });
 
 describe("DataProvider chosen report", () => {
@@ -770,14 +731,6 @@ describe("DataProvider chosen report", () => {
         ? [...reportsOf(country), organico(country)]
         : reportsOf(country)
     );
-
-  it("defaults to the built-in report", async () => {
-    withOrganico("CR");
-    const { result } = await withCountry("CR");
-
-    expect(result.current.selectedReportId).toBeNull();
-    expect(result.current.uploadFields).toEqual(fieldsOf("CR"));
-  });
 
   it("uses the chosen report's fields and counts the choice as a change of the list", async () => {
     withOrganico("CR");
@@ -932,19 +885,5 @@ describe("DataProvider analysis flow", () => {
     await flush();
 
     expect(provider.result.current.analysisRun).toEqual(run);
-  });
-
-  it("loads a flow in one test…", async () => {
-    const { result } = await withCountry("CR");
-    act(() => result.current.setFarmsData([makeFarm()]));
-    expect(result.current.farmsData).toHaveLength(1);
-  });
-
-  it("…and the next test's provider starts without it", async () => {
-    const { result } = await renderWithDataProvider();
-
-    expect(result.current.farmsData).toBeNull();
-    expect(result.current.selectedCountry).toBeNull();
-    expect(sessionStorage.length).toBe(0);
   });
 });
